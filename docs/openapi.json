@@ -4151,6 +4151,18 @@
             "default": true,
             "description": "Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only)."
           },
+          "allowPageKeyTwins": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+          },
+          "apiKeys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { \"api-data-gov\": \"...\" }). Forces visibility=\"private\" and never enters shared cache."
+          },
           "target": {
             "type": "string",
             "enum": [
@@ -4257,6 +4269,18 @@
             "type": "boolean",
             "default": true,
             "description": "Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only)."
+          },
+          "allowPageKeyTwins": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+          },
+          "apiKeys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { \"api-data-gov\": \"...\" }). Forces visibility=\"private\" and never enters shared cache."
           },
           "target": {
             "type": "string",
@@ -6532,6 +6556,18 @@
             "default": true,
             "description": "Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only)."
           },
+          "allowPageKeyTwins": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+          },
+          "apiKeys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { \"api-data-gov\": \"...\" }). Forces visibility=\"private\" and never enters shared cache."
+          },
           "target": {
             "type": "string",
             "enum": [
@@ -6640,6 +6676,18 @@
             "type": "boolean",
             "default": true,
             "description": "Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only)."
+          },
+          "allowPageKeyTwins": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+          },
+          "apiKeys": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { \"api-data-gov\": \"...\" }). Forces visibility=\"private\" and never enters shared cache."
           },
           "target": {
             "type": "string",

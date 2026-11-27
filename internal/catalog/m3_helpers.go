@@ -28,6 +28,24 @@ func init() {
 	extract.RegisterExternalHTMLMode("shopware_magento_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, currentMD, extractorID))
 	})
+	extract.RegisterExternalHTMLMode("vtex_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "vtex"))
+	})
+	extract.RegisterExternalHTMLMode("sap_occ_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "sap-commerce-occ"))
+	})
+	extract.RegisterExternalHTMLMode("oracle_commerce_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "oracle-commerce"))
+	})
+	extract.RegisterExternalHTMLMode("hcl_wcs_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "hcl-websphere-commerce"))
+	})
+	extract.RegisterExternalHTMLMode("lightspeed_ecom_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "lightspeed-ecom"))
+	})
+	extract.RegisterExternalHTMLMode("smartetailing_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractSmartEtailingHTML(baseURL, rawHTML, currentMD, extractorID))
+	})
 
 	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
@@ -45,6 +63,19 @@ func init() {
 		doc := FormatMagento2RenderInfoJSON(string(rawBytes), origURL, "")
 		return twinDocToExtract(doc), doc != nil
 	})
+	for _, w2aMode := range []string{
+		"vtex_product",
+		"sap_occ_product",
+		"oracle_commerce_product",
+		"hcl_wcs_product",
+		"lightspeed_ecom_json",
+	} {
+		modeCopy := w2aMode
+		extract.RegisterExternalCommerceMode(modeCopy, func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+			doc := FormatWave2aCommerceMode(modeCopy, string(rawBytes), origURL)
+			return twinDocToExtract(doc), doc != nil
+		})
+	}
 }
 
 func catalogRecordsToMaps(recs []CatalogRecord) []map[string]any {
@@ -90,6 +121,10 @@ func twinDocToExtract(doc *TwinFormattedDoc) *extract.DeclarativeFormattedDoc {
 		Markdown:      doc.Markdown,
 		Links:         doc.Links,
 		Records:       catalogRecordsToMaps(doc.Records),
+		Total:         doc.Total,
+		Returned:      doc.Returned,
+		Truncated:     doc.Truncated,
+		NextCursor:    doc.NextCursor,
 	}
 }
 
@@ -203,6 +238,9 @@ func extractJSONLDOffersList(prodLD map[string]any) []map[string]any {
 		return nil
 	}
 	rawOffers := prodLD["hasVariant"]
+	if hvArr, ok := rawOffers.([]any); ok && len(hvArr) == 0 {
+		rawOffers = nil
+	}
 	if rawOffers == nil {
 		rawOffers = prodLD["offers"]
 	}
@@ -232,11 +270,10 @@ func formatGenericMoneyDisplay(amount *float64, currency *string) string {
 	if amount == nil || math.IsNaN(*amount) || math.IsInf(*amount, 0) {
 		return "-"
 	}
-	cur := "USD"
-	if currency != nil && *currency != "" {
-		cur = *currency
+	if currency != nil && strings.TrimSpace(*currency) != "" {
+		return fmt.Sprintf("%s %.2f", strings.TrimSpace(*currency), *amount)
 	}
-	return fmt.Sprintf("%s %.2f", cur, *amount)
+	return fmt.Sprintf("%.2f", *amount)
 }
 
 func parseJSONLDPriceOffer(off map[string]any) (price *float64, currency *string, avail *bool) {

@@ -12,7 +12,13 @@ import { buildBlockedInfo, type BlockedSuggestion } from './jobs';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type OtelEnvConfig, type RequestTracer, type TraceContext } from './otel';
 import { ensureD1ColumnIfMissing } from './search-index';
-import { isPrivateRequestPayload, sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  sanitizeStorageUserId,
+  type OptionalStorageBindings,
+} from './storage';
 import {
   acquireIsolateByteBudget,
   callCoreWasm,
@@ -1242,6 +1248,14 @@ export async function executeCatalogCall(params: {
   const { payload, env, executeHubFetch } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const sleep = params.sleepFn ?? defaultSleep;
+
+  const cookieReject = findCallerCookieRejection(payload);
+  if (cookieReject.rejected) {
+    return {
+      status: 400,
+      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, params.userId ?? params.principal)),
+    };
+  }
 
   const existingId =
     typeof payload.catalogId === 'string' && payload.catalogId.trim()

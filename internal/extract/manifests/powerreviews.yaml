@@ -1,0 +1,49 @@
+# Shared Go + TypeScript Declarative Site Adapter: PowerReviews (page-key opt-in)
+id: powerreviews
+name: PowerReviews Product Reviews
+category: commerce-social
+description: "Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+domains:
+  - readservices-b2c.powerreviews.com
+  - www.skechers.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://www.skechers.com/skechers-slip-ins-arch-fit-arcade---see-ya-there/177197_BLK.html"
+
+routes:
+  - match:
+      hosts:
+        - readservices-b2c.powerreviews.com
+      pathSegments:
+        - m
+        - param: merchantId
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 40
+        - l
+        - param: locale
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 24
+        - product
+        - param: pageId
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+        - reviews
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: powerreviews_reviews
+
+htmlRoutes:
+  - id: powerreviews
+    match:
+      exactSegments: false
+    mode: powerreviews_html

@@ -32,6 +32,7 @@ const VALID_CATEGORIES = new Set([
   'research-health',
   'commerce-social',
 ]);
+export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html', 'detect-only']);
 export const VALID_CATALOG_PLATFORMS = new Set(['shopify', 'woocommerce']);
 export const VALID_HTML_MODES = new Set([
   'dom',
@@ -56,6 +57,26 @@ export const VALID_HTML_MODES = new Set([
   'dover_html',
   'sitecore_jss_html',
   'giant_liv_html',
+  'vtex_html',
+  'sap_occ_html',
+  'oracle_commerce_html',
+  'hcl_wcs_html',
+  'lightspeed_ecom_html',
+  'algolia_html',
+  'searchspring_html',
+  'bazaarvoice_html',
+  'powerreviews_html',
+  'yotpo_html',
+  'stockist_html',
+  'storemapper_html',
+  'storerocket_html',
+  'yext_locator_html',
+  'smartetailing_html',
+  'khoros_html',
+  'statuspage_html',
+  'aem_html',
+  'arc_xp_html',
+  'townnews_blox_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -252,6 +273,7 @@ function isExemptSapAtsExactClaim(wildOwnerId, wildPat, exactOwnerId, exactDom) 
 const SCHEMA_KEYS = {
   manifest: new Set([
     'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'exampleUrls',
+    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'detect_only',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
   route: new Set(['match', 'twin', 'extract']),
@@ -280,6 +302,10 @@ const SCHEMA_KEYS = {
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
     'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept', 'maxBytes',
+    'requires_page_key_opt_in', 'auth_mode',
+  ]),
+  detectOnly: new Set([
+    'official_api', 'recommended_mcp', 'handoff_adapter', 'allow_json_ld_fallback', 'reason', 'guidance',
   ]),
   overridePathIf: new Set(['matchPaths', 'newPath']),
   extract: new Set([
@@ -445,9 +471,15 @@ function validateExtract(ext, ctxPath) {
   }
   for (const [i, ml] of (ext.metaLine ?? []).entries()) {
     assertAllowedKeys(ml, SCHEMA_KEYS.bullet, `${ctxPath}.metaLine[${i}]`);
+    if (typeof ml.label === 'string' && /[{}]/.test(ml.label)) {
+      throw new Error(`${ctxPath}.metaLine[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
   }
   for (const [i, b] of (ext.bullets ?? []).entries()) {
     assertAllowedKeys(b, SCHEMA_KEYS.bullet, `${ctxPath}.bullets[${i}]`);
+    if (typeof b.label === 'string' && /[{}]/.test(b.label)) {
+      throw new Error(`${ctxPath}.bullets[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
   }
   for (const [i, sec] of (ext.sections ?? []).entries()) {
     assertAllowedKeys(sec, SCHEMA_KEYS.section, `${ctxPath}.sections[${i}]`);
@@ -521,6 +553,12 @@ function validateTwin(manifest, twin, ctxPath) {
   }
   if (twin.id !== undefined && !VALID_ID_RE.test(twin.id)) {
     throw new Error(`${ctxPath}.id: invalid twin id "${twin.id}"`);
+  }
+  if (twin.requires_page_key_opt_in !== undefined && typeof twin.requires_page_key_opt_in !== 'boolean') {
+    throw new Error(`${ctxPath}.requires_page_key_opt_in: must be boolean`);
+  }
+  if (twin.auth_mode !== undefined && (typeof twin.auth_mode !== 'string' || !VALID_AUTH_MODES.has(twin.auth_mode))) {
+    throw new Error(`${ctxPath}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
   }
   if (
     twin.maxBytes !== undefined &&
@@ -638,6 +676,48 @@ export function validateManifest(m, fileLabel) {
   if (!Array.isArray(m.exampleUrls) || m.exampleUrls.length === 0 || !m.exampleUrls.every((u) => typeof u === 'string' && u.startsWith('https://'))) {
     throw new Error(`${fileLabel}: exampleUrls must be non-empty https:// string[]`);
   }
+  if (m.auth_mode !== undefined && (typeof m.auth_mode !== 'string' || !VALID_AUTH_MODES.has(m.auth_mode))) {
+    throw new Error(`${fileLabel}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
+  }
+  if (m.requires_page_key_opt_in !== undefined && typeof m.requires_page_key_opt_in !== 'boolean') {
+    throw new Error(`${fileLabel}.requires_page_key_opt_in: must be boolean`);
+  }
+  if (
+    m.user_agent_profile !== undefined &&
+    (!isAsciiPrintable(m.user_agent_profile) || m.user_agent_profile.length > 128)
+  ) {
+    throw new Error(`${fileLabel}.user_agent_profile: must be a printable ASCII string (<= 128 chars)`);
+  }
+  if (
+    m.min_interval_ms !== undefined &&
+    (!Number.isInteger(m.min_interval_ms) || m.min_interval_ms < 0 || m.min_interval_ms > 604_800_000)
+  ) {
+    throw new Error(`${fileLabel}.min_interval_ms: must be an integer between 0 and 604800000`);
+  }
+  if (
+    m.max_cache_ttl_ms !== undefined &&
+    (!Number.isInteger(m.max_cache_ttl_ms) || m.max_cache_ttl_ms < 0 || m.max_cache_ttl_ms > 604_800_000)
+  ) {
+    throw new Error(`${fileLabel}.max_cache_ttl_ms: must be an integer between 0 and 604800000`);
+  }
+  if (m.detect_only !== undefined) {
+    assertAllowedKeys(m.detect_only, SCHEMA_KEYS.detectOnly, `${fileLabel}.detect_only`);
+    for (const sField of ['official_api', 'recommended_mcp', 'handoff_adapter', 'reason', 'guidance']) {
+      if (m.detect_only[sField] !== undefined && typeof m.detect_only[sField] !== 'string') {
+        throw new Error(`${fileLabel}.detect_only.${sField}: must be string`);
+      }
+    }
+    if (
+      m.detect_only.handoff_adapter !== undefined &&
+      m.detect_only.handoff_adapter !== '' &&
+      !VALID_ID_RE.test(m.detect_only.handoff_adapter)
+    ) {
+      throw new Error(`${fileLabel}.detect_only.handoff_adapter: invalid adapter id "${m.detect_only.handoff_adapter}"`);
+    }
+    if (m.detect_only.allow_json_ld_fallback !== undefined && typeof m.detect_only.allow_json_ld_fallback !== 'boolean') {
+      throw new Error(`${fileLabel}.detect_only.allow_json_ld_fallback: must be boolean`);
+    }
+  }
 
   const hasSingle = Boolean(m.match || m.twin || m.extract);
   if (hasSingle && (!m.match || !m.twin || !m.extract)) {
@@ -711,6 +791,9 @@ export function validateManifest(m, fileLabel) {
     }
     for (const [bi, b] of (hr.bullets ?? []).entries()) {
       assertAllowedKeys(b, SCHEMA_KEYS.bullet, `${fileLabel}.htmlRoutes[${i}].bullets[${bi}]`);
+      if (typeof b.label === 'string' && /[{}]/.test(b.label)) {
+        throw new Error(`${fileLabel}.htmlRoutes[${i}].bullets[${bi}].label: template variables ({...}) are forbidden in labels`);
+      }
     }
     if (hr.extract) {
       validateExtract(hr.extract, `${fileLabel}.htmlRoutes[${i}].extract`);
@@ -728,9 +811,14 @@ export function validateManifest(m, fileLabel) {
     }
   }
 
-  const totalRoutes = (hasSingle ? 1 : 0) + (m.routes?.length ?? 0) + (m.htmlRoutes?.length ?? 0) + (m.catalog ? 1 : 0);
+  const totalRoutes =
+    (hasSingle ? 1 : 0) +
+    (m.routes?.length ?? 0) +
+    (m.htmlRoutes?.length ?? 0) +
+    (m.catalog ? 1 : 0) +
+    (m.detect_only ? 1 : 0);
   if (totalRoutes === 0) {
-    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, or catalog`);
+    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, catalog, or detect_only`);
   }
 }
 

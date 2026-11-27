@@ -1,0 +1,36 @@
+{
+  "adapterId": "lightspeed-ecom",
+  "mode": "twin",
+  "inputUrl": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+  "expectedFetchUrl": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json",
+  "mockPayload": "{\"product\":{\"id\":164963150,\"title\":\"GRATIS ARMBAND bij aankoop vanaf €20\",\"fulltitle\":\"KAYA sieraden GRATIS ARMBAND bij aankoop vanaf €20\",\"code\":\"\",\"brand\":{\"title\":\"KAYA sieraden\"},\"price\":{\"price\":24.95,\"price_incl\":24.95,\"price_excl\":20.62},\"stock\":{\"available\":true,\"level\":96693}}}",
+  "expectTitleIncludes": "GRATIS ARMBAND",
+  "expectMarkdownIncludes": [
+    "KAYA sieraden",
+    "24.95"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product page not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.kayasieraden.nl/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Could not load item.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Shop maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/bundle.js\"></script></body></html>"
+    }
+  ]
+}

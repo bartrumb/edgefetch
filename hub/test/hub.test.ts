@@ -2373,35 +2373,59 @@ test('V2-12: v2.3.0 Handoff Regression Suite (P1-P12 + structured jobs tool)', a
   assert.equal(wellfoundScrape.body.filtersMayBeLost, true);
   assert.match(String(wellfoundScrape.body.redirectNote), /filters.*lost/i);
 
-  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges ---
-  const liBlocked = await executeScrapeCall({
+  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges (and pre-fetch detect-only on LinkedIn/Indeed) ---
+  const liDetectOnly = await executeScrapeCall({
     payload: { url: 'https://www.linkedin.com/jobs/view/123456789' },
+    env: {},
+    executeHubFetch: async () => {
+      throw new Error('detect-only linkedin.com must refuse pre-fetch without calling executeHubFetch');
+    },
+  });
+  assert.equal(liDetectOnly.status, 422);
+  assert.equal(liDetectOnly.body.error, 'detect_only');
+  assert.equal(liDetectOnly.body.status, 'detect_only');
+  assert.equal(liDetectOnly.body.adapter, 'linkedin');
+  assert.match(String(liDetectOnly.body.guidance), /use the official API or user-authorized MCP/i);
+
+  const indeedDetectOnly = await executeScrapeCall({
+    payload: { url: 'https://www.indeed.com/viewjob?jk=abcd1234' },
+    env: {},
+    executeHubFetch: async () => {
+      throw new Error('detect-only indeed.com must refuse pre-fetch without calling executeHubFetch');
+    },
+  });
+  assert.equal(indeedDetectOnly.status, 422);
+  assert.equal(indeedDetectOnly.body.error, 'detect_only');
+  assert.equal(indeedDetectOnly.body.adapter, 'indeed');
+
+  const zrBlocked = await executeScrapeCall({
+    payload: { url: 'https://www.ziprecruiter.com/jobs/acme/123456789' },
     env: {},
     executeHubFetch: async () => ({
       status: 200,
       via: 'agent:site-arm64',
       bodyText: JSON.stringify({
-        results: [{ id: 'scrape-1', url: 'https://www.linkedin.com/jobs/view/123456789', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /jobs/view/123456789' }],
+        results: [{ id: 'scrape-1', url: 'https://www.ziprecruiter.com/jobs/acme/123456789', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /jobs/acme/123456789' }],
       }),
     }),
   });
-  assert.equal(liBlocked.status, 422);
-  assert.equal((liBlocked.body.blocked as { reason: string }).reason, 'robots');
-  assert.match((liBlocked.body.blocked as { suggestion: string }).suggestion, /site:job-boards\.greenhouse\.io/);
+  assert.equal(zrBlocked.status, 422);
+  assert.equal((zrBlocked.body.blocked as { reason: string }).reason, 'robots');
+  assert.match((zrBlocked.body.blocked as { suggestion: string }).suggestion, /site:job-boards\.greenhouse\.io/);
 
-  const indeedChallenge = await executeScrapeCall({
-    payload: { url: 'https://www.indeed.com/viewjob?jk=abcd1234' },
+  const startupChallenge = await executeScrapeCall({
+    payload: { url: 'https://startup.jobs/software-engineer-123' },
     env: {},
     executeHubFetch: async () => ({
       status: 200,
       via: 'agent:site-x86',
       bodyText: JSON.stringify({
-        results: [{ id: 'scrape-1', url: 'https://www.indeed.com/viewjob?jk=abcd1234', status: 403, outcome: 'challenge', problem: 'Cloudflare challenge (cf-mitigated)' }],
+        results: [{ id: 'scrape-1', url: 'https://startup.jobs/software-engineer-123', status: 403, outcome: 'challenge', problem: 'Cloudflare challenge (cf-mitigated)' }],
       }),
     }),
   });
-  assert.equal(indeedChallenge.status, 403);
-  assert.equal((indeedChallenge.body.blocked as { reason: string }).reason, 'challenge');
+  assert.equal(startupChallenge.status, 403);
+  assert.equal((startupChallenge.body.blocked as { reason: string }).reason, 'challenge');
 
   // --- P12: MCP `fetch_batch` sends `concurrency: 4` and surfaces `stageTimingsMs` ---
   let capturedBatchConcurrency = 0;

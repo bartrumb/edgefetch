@@ -2,6 +2,168 @@
   "version": 2,
   "manifests": [
     {
+      "id": "aem",
+      "name": "Adobe Experience Manager (AEM)",
+      "category": "developer",
+      "description": "Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling model twins, with clean HTML fallback when disabled or on 404/403.",
+      "domains": [
+        "wknd.site"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://wknd.site/content/wknd/us/en.html",
+        "https://wknd.site/content/wknd/us/en.model.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "excludeHosts": [
+              "www.govinfo.gov",
+              "govinfo.gov"
+            ],
+            "pathSuffix": ".model.json"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "aem_model"
+          }
+        },
+        {
+          "match": {
+            "excludeHosts": [
+              "www.govinfo.gov",
+              "govinfo.gov"
+            ],
+            "pathSuffix": ".infinity.json"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "aem_model"
+          }
+        },
+        {
+          "match": {
+            "excludeHosts": [
+              "www.govinfo.gov",
+              "govinfo.gov"
+            ],
+            "pathSuffix": ".html",
+            "pathSegments": [
+              "content",
+              {
+                "param": "siteSeg",
+                "charset": "url_seg",
+                "reserved": [
+                  "pkg",
+                  "dam"
+                ],
+                "minLen": 1,
+                "maxLen": 120
+              },
+              {
+                "param": "pagePath",
+                "charset": "safe_subpath",
+                "stripSuffix": ".html",
+                "greedy": true,
+                "minLen": 1,
+                "maxLen": 400
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/content/{siteSeg}/{pagePath}.model.json",
+            "rawPathParams": [
+              "pagePath"
+            ],
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "aem_model"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "aem",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "aem_html"
+        }
+      ]
+    },
+    {
+      "id": "algolia",
+      "name": "Algolia On-Site Search",
+      "category": "developer",
+      "description": "Opt-in page-key adapter for Algolia search index JSON twins; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "latency-dsn.algolia.net"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".algolia.net",
+              "param": "appHost"
+            },
+            "pathSegments": [
+              "1",
+              "indexes",
+              {
+                "param": "indexName",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 120
+              },
+              {
+                "param": "op",
+                "allowValues": [
+                  "query"
+                ],
+                "optional": true
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "algolia_search"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "algolia",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "algolia_html"
+        }
+      ]
+    },
+    {
       "id": "apple-app-store",
       "name": "Apple App Store",
       "category": "developer",
@@ -165,6 +327,44 @@
               "textVar": "desc"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "arc-xp",
+      "name": "Arc XP Publishing (Fusion / ANS)",
+      "category": "commerce-social",
+      "description": "Extracts Arc XP /pf/api/v3/content/fetch ANS JSON twins and inline Fusion.globalContent publisher articles.",
+      "domains": [
+        "www.clickondetroit.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/pf/api/v3/content/fetch/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "arc_xp_ans"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "arc-xp",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "arc_xp_html"
         }
       ]
     },
@@ -519,6 +719,52 @@
             "https://arxiv.org/pdf/{arxivId}",
             "https://arxiv.org/html/{arxivId}"
           ]
+        }
+      ]
+    },
+    {
+      "id": "atlassian-statuspage",
+      "name": "Atlassian Statuspage",
+      "category": "developer",
+      "description": "Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints (when robots.txt permits) plus Statuspage HTML pages.",
+      "domains": [
+        "statuspage.io",
+        "www.statuspage.io",
+        "www.githubstatus.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.githubstatus.com/",
+        "https://discord.statuspage.io/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/api/v2/summary.json",
+              "/api/v2/incidents.json",
+              "/api/v2/status.json",
+              "/api/v2/components.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "statuspage_v2"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "atlassian-statuspage",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "statuspage_html"
         }
       ]
     },
@@ -1142,6 +1388,54 @@
               ]
             }
           }
+        }
+      ]
+    },
+    {
+      "id": "bazaarvoice",
+      "name": "Bazaarvoice Product Reviews",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Bazaarvoice Display API reviews; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "api.bazaarvoice.com",
+        "www.bazaarvoice.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://www.bazaarvoice.com/products/ratings-and-reviews/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.bazaarvoice.com"
+            ],
+            "pathEquals": [
+              "/data/reviews.json",
+              "/data/display/0.2alpha/product/summary"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "bazaarvoice_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bazaarvoice",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "bazaarvoice_html"
         }
       ]
     },
@@ -6283,6 +6577,93 @@
       }
     },
     {
+      "id": "hcl-websphere-commerce",
+      "name": "HCL / WebSphere Commerce (WCS)",
+      "category": "commerce-social",
+      "description": "Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST JSON and storefront HTML/companion twins.",
+      "domains": [
+        "www.childrensplace.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathSegments": [
+              "wcs",
+              "resources",
+              "store",
+              {
+                "param": "storeId",
+                "charset": "digits",
+                "minLen": 2,
+                "maxLen": 16
+              },
+              "productview",
+              "byPartNumber",
+              {
+                "param": "partNumber",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "hcl_wcs_product"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "wcs",
+              "resources",
+              "store",
+              {
+                "param": "storeId",
+                "charset": "digits",
+                "minLen": 2,
+                "maxLen": 16
+              },
+              "productview",
+              "byId",
+              {
+                "param": "productId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "hcl_wcs_product"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "hcl-websphere-commerce",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "hcl_wcs_html"
+        }
+      ]
+    },
+    {
       "id": "hex-pm",
       "name": "Hex.pm Elixir & Erlang Registry",
       "category": "developer",
@@ -7625,6 +8006,107 @@
       ]
     },
     {
+      "id": "khoros-lithium",
+      "name": "Khoros / Lithium Communities",
+      "category": "developer",
+      "description": "Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messages/<msgId> JSON twins with HTML fallback.",
+      "domains": [
+        "community.qlik.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "min_interval_ms": 5000,
+      "exampleUrls": [
+        "https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737",
+        "https://community.qlik.com/api/2.0/messages/2560737"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/t5/",
+            "anyOf": [
+              {
+                "scanSegment": {
+                  "afterLiteral": "td-p",
+                  "param": "msgId",
+                  "charset": "digits",
+                  "minLen": 1,
+                  "maxLen": 16
+                }
+              },
+              {
+                "scanSegment": {
+                  "afterLiteral": "m-p",
+                  "param": "msgId",
+                  "charset": "digits",
+                  "minLen": 1,
+                  "maxLen": 16
+                }
+              },
+              {
+                "scanSegment": {
+                  "afterLiteral": "ba-p",
+                  "param": "msgId",
+                  "charset": "digits",
+                  "minLen": 1,
+                  "maxLen": 16
+                }
+              },
+              {
+                "scanSegment": {
+                  "afterLiteral": "ta-p",
+                  "param": "msgId",
+                  "charset": "digits",
+                  "minLen": 1,
+                  "maxLen": 16
+                }
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/2.0/messages/{msgId}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "khoros_message"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "api",
+              "2.0",
+              "messages",
+              {
+                "param": "msgId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "khoros_message"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "khoros-lithium",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "khoros_html"
+        }
+      ]
+    },
+    {
       "id": "legistar",
       "name": "Legistar Municipal Council Legislation & Meetings",
       "category": "public-records",
@@ -7807,6 +8289,52 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "lightspeed-ecom",
+      "name": "Lightspeed eCom (C-Series)",
+      "category": "commerce-social",
+      "description": "Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus custom-domain storefront HTML/companion discovery.",
+      "domains": [
+        "www.kayasieraden.nl"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "min_interval_ms": 2000,
+      "exampleUrls": [
+        "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+        "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.kayasieraden.nl"
+            ],
+            "pathSuffix": ".html"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "json"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "lightspeed_ecom_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "lightspeed-ecom",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "lightspeed_ecom_html"
         }
       ]
     },
@@ -10166,6 +10694,93 @@
       }
     },
     {
+      "id": "oracle-commerce",
+      "name": "Oracle Commerce Cloud (ccstore)",
+      "category": "commerce-social",
+      "description": "Extracts Oracle Commerce Cloud /ccstore/v1 and /ccstoreui/v1 product and search JSON endpoints plus storefront HTML/companion twins.",
+      "domains": [
+        "www.dollartree.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.dollartree.com/ccstore/v1/products/805937",
+        "https://www.dollartree.com/ccstore/v1/search?Ntt=bag"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathSegments": [
+              "ccstore",
+              "v1",
+              "products",
+              {
+                "param": "productId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "oracle_commerce_product"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "ccstoreui",
+              "v1",
+              "products",
+              {
+                "param": "productId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "oracle_commerce_product"
+          }
+        },
+        {
+          "match": {
+            "pathEquals": [
+              "/ccstore/v1/search"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "oracle_commerce_product"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "oracle-commerce",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "oracle_commerce_html"
+        }
+      ]
+    },
+    {
       "id": "osv-ghsa",
       "name": "OSV & GitHub Security Advisories",
       "category": "developer",
@@ -11395,6 +12010,74 @@
           }
         ]
       }
+    },
+    {
+      "id": "powerreviews",
+      "name": "PowerReviews Product Reviews",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "readservices-b2c.powerreviews.com",
+        "www.skechers.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://www.skechers.com/skechers-slip-ins-arch-fit-arcade---see-ya-there/177197_BLK.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "readservices-b2c.powerreviews.com"
+            ],
+            "pathSegments": [
+              "m",
+              {
+                "param": "merchantId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 40
+              },
+              "l",
+              {
+                "param": "locale",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 24
+              },
+              "product",
+              {
+                "param": "pageId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              },
+              "reviews"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "powerreviews_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "powerreviews",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "powerreviews_html"
+        }
+      ]
     },
     {
       "id": "pubchem",
@@ -13971,6 +14654,125 @@
       }
     },
     {
+      "id": "sap-commerce-occ",
+      "name": "SAP Commerce Cloud (OCC v2)",
+      "category": "commerce-social",
+      "description": "Extracts SAP Commerce Cloud OCC v2 /rest/v2 product and search JSON endpoints plus Spartacus storefront HTML/companion twins.",
+      "domains": [
+        "www.kay.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathSegments": [
+              "occ",
+              "v2",
+              {
+                "param": "site",
+                "charset": "slug",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "products",
+              "search"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "sap_occ_product"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "occ",
+              "v2",
+              {
+                "param": "site",
+                "charset": "slug",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "products",
+              {
+                "param": "code",
+                "charset": "pkg",
+                "reserved": [
+                  "search"
+                ],
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "fields": "FULL"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "sap_occ_product"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "rest",
+              "v2",
+              {
+                "param": "site",
+                "charset": "slug",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "products",
+              {
+                "param": "code",
+                "charset": "pkg",
+                "reserved": [
+                  "search"
+                ],
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "fields": "FULL"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "sap_occ_product"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "sap-commerce-occ",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "sap_occ_html"
+        }
+      ]
+    },
+    {
       "id": "sap-rmk-jibe",
       "name": "SAP SuccessFactors RMK & Jibe Enterprise Career Feeds",
       "category": "jobs",
@@ -14286,6 +15088,56 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "searchspring",
+      "name": "Searchspring On-Site Search",
+      "category": "commerce-social",
+      "description": "Extracts public Searchspring JSON search API payloads and discovers siteId markers from storefront HTML.",
+      "domains": [
+        "api.searchspring.net",
+        "www.searchspring.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/api/search/search.json"
+            ],
+            "queryParams": [
+              {
+                "name": "siteId",
+                "param": "siteId",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 32
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "searchspring_search"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "searchspring",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "searchspring_html"
         }
       ]
     },
@@ -14843,6 +15695,29 @@
       ]
     },
     {
+      "id": "smartetailing",
+      "name": "SmartEtailing IBD Storefronts",
+      "category": "commerce-social",
+      "description": "Structurally detects SmartEtailing independent bicycle dealer storefronts and extracts Product JSON-LD, spec tables, and dealer pickup info.",
+      "domains": [
+        "www.trekchicago.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "smartetailing",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "smartetailing_html"
+        }
+      ]
+    },
+    {
       "id": "socrata",
       "name": "Socrata Open Data Portals (SODA Universal Engine)",
       "category": "public-records",
@@ -15396,6 +16271,193 @@
             ]
           },
           "mode": "stackexchange_html"
+        }
+      ]
+    },
+    {
+      "id": "stockist",
+      "name": "Stockist Dealer Locator",
+      "category": "commerce-social",
+      "description": "Extracts public Stockist store/dealer locator JSON payloads and discovers Stockist widget tags on merchant HTML pages.",
+      "domains": [
+        "stockist.co",
+        "www.stockist.co"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://stockist.co/api/v1/map_93wm75n3/locations/all"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "stockist.co",
+              "www.stockist.co"
+            ],
+            "pathSegments": [
+              "api",
+              "v1",
+              {
+                "param": "tag",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "locations.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "stockist_locations"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "stockist.co",
+              "www.stockist.co"
+            ],
+            "pathSegments": [
+              "api",
+              "v1",
+              {
+                "param": "tag",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "locations",
+              "all"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "stockist_locations"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "stockist",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "stockist_html"
+        }
+      ]
+    },
+    {
+      "id": "storemapper",
+      "name": "Storemapper Dealer Locator",
+      "category": "commerce-social",
+      "description": "Extracts public Storemapper store locator JSON feeds and discovers Storemapper widget IDs on merchant HTML pages.",
+      "domains": [
+        "www.storemapper.co",
+        "storemapper.co"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.storemapper.co/api/users/12873/stores.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.storemapper.co",
+              "storemapper.co"
+            ],
+            "pathSegments": [
+              "api",
+              "users",
+              {
+                "param": "userId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 64
+              },
+              "stores.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "storemapper_locations"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "storemapper",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "storemapper_html"
+        }
+      ]
+    },
+    {
+      "id": "storerocket",
+      "name": "StoreRocket Dealer Locator",
+      "category": "commerce-social",
+      "description": "Extracts public StoreRocket store locator JSON payloads and discovers StoreRocket widget IDs on merchant HTML pages.",
+      "domains": [
+        "storerocket.io",
+        "www.storerocket.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://storerocket.io/api/user/OdJERNO8WE/locations"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "storerocket.io",
+              "www.storerocket.io"
+            ],
+            "pathSegments": [
+              "api",
+              "user",
+              {
+                "param": "userId",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 64
+              },
+              "locations"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "storerocket_locations"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "storerocket",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "storerocket_html"
         }
       ]
     },
@@ -16693,6 +17755,50 @@
       ]
     },
     {
+      "id": "townnews-blox",
+      "name": "TownNews BLOX CMS",
+      "category": "commerce-social",
+      "description": "Extracts TownNews BLOX ?f=json news asset twins and discovers tncms/bloxcms markers on local publisher HTML pages.",
+      "domains": [
+        "lancasteronline.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "lancasteronline.com"
+            ],
+            "pathSuffix": ".html"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "f": "json"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "townnews_blox_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "townnews-blox",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "townnews_blox_html"
+        }
+      ]
+    },
+    {
       "id": "tq-ebike",
       "name": "TQ e-Mobility Products & Support",
       "category": "commerce-social",
@@ -17359,6 +18465,85 @@
           }
         ]
       }
+    },
+    {
+      "id": "vtex",
+      "name": "VTEX Storefronts & Catalog API",
+      "category": "commerce-social",
+      "description": "Extracts VTEX storefront product JSON from /api/catalog_system/pub/products/search and /variations endpoints, plus post-HTML storefront JSON-LD and companion discovery.",
+      "domains": [
+        "www.motorola.com.br"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/api/catalog_system/pub/products/search"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "vtex_product"
+          }
+        },
+        {
+          "match": {
+            "pathPrefix": "/api/catalog_system/pub/products/search/",
+            "pathSuffix": "/p"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "vtex_product"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "api",
+              "catalog_system",
+              "pub",
+              "products",
+              "variations",
+              {
+                "param": "productId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "vtex_product"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "vtex",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "vtex_html"
+        }
+      ]
     },
     {
       "id": "wikidata-openlibrary",
@@ -19298,6 +20483,153 @@
               "websiteHttps"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "yext-locator",
+      "name": "Yext Store & Dealer Locator",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "liveapi.yext.com",
+        "cdn.yextapis.com",
+        "locations.chipotle.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://locations.chipotle.com/tx"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "liveapi.yext.com",
+              "cdn.yextapis.com"
+            ],
+            "pathSegments": [
+              "v2",
+              "accounts",
+              {
+                "param": "accountId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 64
+              },
+              "entities"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "yext_locator"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "liveapi.yext.com",
+              "cdn.yextapis.com"
+            ],
+            "pathSegments": [
+              "v2",
+              "accounts",
+              {
+                "param": "accountId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 64
+              },
+              "answers",
+              "query"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "yext_locator"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "yext-locator",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "yext_locator_html"
+        }
+      ]
+    },
+    {
+      "id": "yotpo",
+      "name": "Yotpo Product Reviews",
+      "category": "commerce-social",
+      "description": "Extracts public Yotpo reviews widget JSON payloads and discovers Yotpo widget markers on storefront HTML pages.",
+      "domains": [
+        "api-cdn.yotpo.com",
+        "api.yotpo.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api-cdn.yotpo.com",
+              "api.yotpo.com"
+            ],
+            "pathSegments": [
+              "v1",
+              "widget",
+              {
+                "param": "appKey",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 80
+              },
+              "products",
+              {
+                "param": "productId",
+                "charset": "pkg",
+                "minLen": 1,
+                "maxLen": 120
+              },
+              "reviews.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "yotpo_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "yotpo",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "yotpo_html"
         }
       ]
     },

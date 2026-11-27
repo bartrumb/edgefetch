@@ -1,0 +1,62 @@
+# Shared Go + TypeScript Declarative Site Adapter: HCL / IBM WebSphere Commerce
+id: hcl-websphere-commerce
+name: HCL / WebSphere Commerce (WCS)
+category: commerce-social
+description: "Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST JSON and storefront HTML/companion twins."
+domains:
+  - www.childrensplace.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4"
+
+routes:
+  - match:
+      pathSegments:
+        - wcs
+        - resources
+        - store
+        - param: storeId
+          charset: digits
+          minLen: 2
+          maxLen: 16
+        - productview
+        - byPartNumber
+        - param: partNumber
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: hcl_wcs_product
+
+  - match:
+      pathSegments:
+        - wcs
+        - resources
+        - store
+        - param: storeId
+          charset: digits
+          minLen: 2
+          maxLen: 16
+        - productview
+        - byId
+        - param: productId
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: hcl_wcs_product
+
+htmlRoutes:
+  - id: hcl-websphere-commerce
+    match:
+      exactSegments: false
+    mode: hcl_wcs_html

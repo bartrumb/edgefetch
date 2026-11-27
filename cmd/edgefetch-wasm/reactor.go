@@ -592,6 +592,15 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		return map[string]any{"result": extract.ExtractUniversalSchemaOrg(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
 
+	case "extract_detect_only_jsonld":
+		var m struct {
+			BaseURL string `json:"baseUrl"`
+		}
+		if len(env.Meta) > 0 {
+			_ = json.Unmarshal(env.Meta, &m)
+		}
+		return map[string]any{"result": extract.ExtractDetectOnlyProductJSONLD(rawStr, m.BaseURL, defaultHTMLToMD)}, nil
+
 	case "inspect_raw_schema_org":
 		return map[string]any{"out": extract.InspectRawSchemaOrgJSONLD(rawStr)}, nil
 
@@ -668,22 +677,24 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 
 	case "manifest_format_twin":
 		var p struct {
-			AdapterID string                              `json:"adapterId"`
-			Manifest  *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL       string                              `json:"url"`
-			OrigURL   string                              `json:"origUrl"`
+			AdapterID         string                              `json:"adapterId"`
+			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
+			URL               string                              `json:"url"`
+			OrigURL           string                              `json:"origUrl"`
+			AllowPageKeyTwins bool                                `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
 		}
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
 		if p.AdapterID != "" {
 			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				doc, ok = extract.FormatTwinOnValidatedManifest(bm, p.URL, rawStr, p.OrigURL)
+				doc, ok = extract.FormatTwinOnValidatedManifestWithOptions(bm, p.URL, rawStr, p.OrigURL, opts)
 			}
 		} else if p.Manifest != nil {
-			doc, ok = extract.FormatTwinOnManifest(p.Manifest, p.URL, rawStr, p.OrigURL)
+			doc, ok = extract.FormatTwinOnManifestWithOptions(p.Manifest, p.URL, rawStr, p.OrigURL, opts)
 		}
 		if !ok || doc == nil {
 			return map[string]any{"ok": false}, nil
@@ -737,6 +748,28 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			return nil, err
 		}
 		doc, ok := extract.FormatJSONWithExtractSpec(rawStr, p.Extract, p.Params, p.OrigURL)
+		return map[string]any{"ok": ok, "doc": doc}, nil
+
+	case "discover_platform_twin":
+		var p extract.PlatformTwinDiscoveryInput
+		if len(env.Meta) > 0 {
+			if err := json.Unmarshal(env.Meta, &p); err != nil {
+				return nil, err
+			}
+		}
+		return extract.DiscoverPlatformCompanionTwin(rawStr, p), nil
+
+	case "format_wave2a_json":
+		var p struct {
+			Mode    string `json:"mode"`
+			OrigURL string `json:"origUrl"`
+		}
+		if len(env.Meta) > 0 {
+			if err := json.Unmarshal(env.Meta, &p); err != nil {
+				return nil, err
+			}
+		}
+		doc, ok := extract.FormatWave2aJSONPublic(p.Mode, []byte(rawStr), p.OrigURL, defaultHTMLToMD)
 		return map[string]any{"ok": ok, "doc": doc}, nil
 
 	case "validate_easyprivacy":
@@ -1084,36 +1117,51 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	case "resolve_twin":
 		var p struct {
-			URL string `json:"url"`
+			URL               string `json:"url"`
+			AllowPageKeyTwins bool   `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		m, ok := extract.ResolveDeclarativeTwin(p.URL)
+		m, ok := extract.ResolveDeclarativeTwinWithOptions(p.URL, extract.DeclarativeResolveOptions{
+			AllowPageKeyTwins: p.AllowPageKeyTwins,
+		})
 		if !ok || m == nil {
 			return map[string]any{"matched": false}, nil
 		}
-		return map[string]any{
-			"matched":      true,
-			"id":           m.ID,
-			"adapterId":    m.AdapterID,
-			"fetchUrl":     m.FetchURL,
-			"kind":         string(m.Kind),
-			"accept":       m.Accept,
-			"rawAccept":    m.RawAccept(),
-			"maxBytes":     m.EffectiveMaxBytes(),
-			"commerceMode": m.CommerceMode(),
-		}, nil
+		out := map[string]any{
+			"matched":              true,
+			"id":                   m.ID,
+			"adapterId":            m.AdapterID,
+			"fetchUrl":             m.FetchURL,
+			"kind":                 string(m.Kind),
+			"accept":               m.Accept,
+			"rawAccept":            m.RawAccept(),
+			"maxBytes":             m.EffectiveMaxBytes(),
+			"commerceMode":         m.CommerceMode(),
+			"requiresPageKeyOptIn": m.RequiresPageKeyOptIn,
+			"authMode":             m.AuthMode,
+			"userAgentProfile":     m.UserAgentProfile,
+			"minIntervalMs":        m.MinIntervalMs,
+			"maxCacheTtlMs":        m.MaxCacheTtlMs,
+		}
+		if m.FallbackFetchURL != "" {
+			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		return out, nil
 
 	case "validate_twin_redirect":
 		var p struct {
-			URL      string `json:"url"`
-			FinalURL string `json:"finalUrl"`
+			URL               string `json:"url"`
+			FinalURL          string `json:"finalUrl"`
+			AllowPageKeyTwins bool   `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		m, ok := extract.ResolveDeclarativeTwin(p.URL)
+		m, ok := extract.ResolveDeclarativeTwinWithOptions(p.URL, extract.DeclarativeResolveOptions{
+			AllowPageKeyTwins: p.AllowPageKeyTwins,
+		})
 		if !ok || m == nil {
 			return map[string]any{"valid": false}, nil
 		}
@@ -1121,14 +1169,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	case "format_twin":
 		var p struct {
-			URL     string `json:"url"`
-			RawBody string `json:"rawBody"`
-			OrigURL string `json:"origUrl"`
+			URL               string `json:"url"`
+			RawBody           string `json:"rawBody"`
+			OrigURL           string `json:"origUrl"`
+			AllowPageKeyTwins bool   `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		doc, ok := extract.FormatDeclarativeTwinByURL(p.URL, p.RawBody, p.OrigURL)
+		doc, ok := extract.FormatDeclarativeTwinByURLWithOptions(p.URL, p.RawBody, p.OrigURL, extract.DeclarativeResolveOptions{
+			AllowPageKeyTwins: p.AllowPageKeyTwins,
+		})
 		if !ok || doc == nil {
 			return map[string]any{"ok": false}, nil
 		}
@@ -1207,56 +1258,69 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 
 	case "manifest_resolve_twin":
 		var p struct {
-			AdapterID string                              `json:"adapterId"`
-			Manifest  *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL       string                              `json:"url"`
+			AdapterID         string                              `json:"adapterId"`
+			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
+			URL               string                              `json:"url"`
+			AllowPageKeyTwins bool                                `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var m *extract.DeclarativeTwinMatch
 		var ok bool
 		if p.AdapterID != "" {
 			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				m, ok = extract.ResolveTwinOnValidatedManifest(bm, p.URL)
+				m, ok = extract.ResolveTwinOnValidatedManifestWithOptions(bm, p.URL, opts)
 			}
 		} else if p.Manifest != nil {
-			m, ok = extract.ResolveTwinOnManifest(p.Manifest, p.URL)
+			m, ok = extract.ResolveTwinOnManifestWithOptions(p.Manifest, p.URL, opts)
 		}
 		if !ok || m == nil {
 			return map[string]any{"matched": false}, nil
 		}
-		return map[string]any{
-			"matched":      true,
-			"id":           m.ID,
-			"adapterId":    m.AdapterID,
-			"fetchUrl":     m.FetchURL,
-			"kind":         string(m.Kind),
-			"accept":       m.Accept,
-			"rawAccept":    m.RawAccept(),
-			"maxBytes":     m.EffectiveMaxBytes(),
-			"commerceMode": m.CommerceMode(),
-		}, nil
+		out := map[string]any{
+			"matched":              true,
+			"id":                   m.ID,
+			"adapterId":            m.AdapterID,
+			"fetchUrl":             m.FetchURL,
+			"kind":                 string(m.Kind),
+			"accept":               m.Accept,
+			"rawAccept":            m.RawAccept(),
+			"maxBytes":             m.EffectiveMaxBytes(),
+			"commerceMode":         m.CommerceMode(),
+			"requiresPageKeyOptIn": m.RequiresPageKeyOptIn,
+			"authMode":             m.AuthMode,
+			"userAgentProfile":     m.UserAgentProfile,
+			"minIntervalMs":        m.MinIntervalMs,
+			"maxCacheTtlMs":        m.MaxCacheTtlMs,
+		}
+		if m.FallbackFetchURL != "" {
+			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		return out, nil
 
 	case "manifest_format_twin":
 		var p struct {
-			AdapterID string                              `json:"adapterId"`
-			Manifest  *extract.DeclarativeAdapterManifest `json:"manifest"`
-			URL       string                              `json:"url"`
-			RawBody   string                              `json:"rawBody"`
-			OrigURL   string                              `json:"origUrl"`
+			AdapterID         string                              `json:"adapterId"`
+			Manifest          *extract.DeclarativeAdapterManifest `json:"manifest"`
+			URL               string                              `json:"url"`
+			RawBody           string                              `json:"rawBody"`
+			OrigURL           string                              `json:"origUrl"`
+			AllowPageKeyTwins bool                                `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
+		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
 		if p.AdapterID != "" {
 			if bm := extract.LookupBuiltInManifest(p.AdapterID); bm != nil {
-				doc, ok = extract.FormatTwinOnValidatedManifest(bm, p.URL, p.RawBody, p.OrigURL)
+				doc, ok = extract.FormatTwinOnValidatedManifestWithOptions(bm, p.URL, p.RawBody, p.OrigURL, opts)
 			}
 		} else if p.Manifest != nil {
-			doc, ok = extract.FormatTwinOnManifest(p.Manifest, p.URL, p.RawBody, p.OrigURL)
+			doc, ok = extract.FormatTwinOnManifestWithOptions(p.Manifest, p.URL, p.RawBody, p.OrigURL, opts)
 		}
 		if !ok || doc == nil {
 			return map[string]any{"ok": false}, nil
@@ -1863,6 +1927,57 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		return map[string]any{
 			"eligible": classify.IsEligibleForWaybackFallback(p.Status, diagOutcome, p.WAFCategory, p.URL, p.Method, p.HasAuthHeaders),
 		}, nil
+
+	case "classify_detect_only":
+		var p struct {
+			URL       string `json:"url"`
+			AdapterID string `json:"adapterId"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return classify.ClassifyDetectOnly(p.URL, p.AdapterID), nil
+
+	case "resolve_user_agent_profile":
+		var p struct {
+			Profile  string `json:"profile"`
+			Host     string `json:"host"`
+			Fallback string `json:"fallback"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{
+			"userAgent": extract.ResolveEffectiveUserAgent(p.Profile, p.Host, p.Fallback),
+		}, nil
+
+	case "resolve_adapter_policy":
+		var p struct {
+			AdapterID string `json:"adapterId"`
+			URL       string `json:"url"`
+			MaxAgeMs  *int   `json:"maxAgeMs"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if p.MaxAgeMs != nil {
+			return map[string]any{
+				"clampedMaxAgeMs": extract.ClampMaxAgeMsByPolicy(*p.MaxAgeMs, p.URL, p.AdapterID),
+			}, nil
+		}
+		if strings.TrimSpace(p.URL) != "" {
+			return extract.ResolveAdapterPolicyForURL(p.URL), nil
+		}
+		return extract.ResolveAdapterPolicyByID(p.AdapterID), nil
+
+	case "scrub_twin_url_secrets":
+		var p struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"url": extract.ScrubTwinURLSecrets(p.URL)}, nil
 
 	case "refine_blocked_map":
 		var p classify.RefineBlockedMapInput

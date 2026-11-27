@@ -20,6 +20,17 @@ export type AdapterCategory =
   | 'research-health'
   | 'commerce-social';
 
+export type AdapterAuthMode = 'pub' | 'page-key' | 'key' | 'html' | 'detect-only';
+
+export interface DeclarativeDetectOnlySpec {
+  official_api?: string;
+  recommended_mcp?: string;
+  handoff_adapter?: string;
+  allow_json_ld_fallback?: boolean;
+  reason?: string;
+  guidance?: string;
+}
+
 export interface PaginationInfo {
   page: number;
   returned: number;
@@ -105,9 +116,15 @@ export interface HtmlFragmentConverter {
 export interface SiteExtractorTwin {
   id: string;
   fetchUrl: string;
+  fallbackFetchUrl?: string;
   kind: 'json' | 'text';
   accept: string;
   maxBytes?: number;
+  requiresPageKeyOptIn?: boolean;
+  authMode?: AdapterAuthMode;
+  userAgentProfile?: string;
+  minIntervalMs?: number;
+  maxCacheTtlMs?: number;
   formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => TwinFormattedDoc | null;
 }
 
@@ -133,6 +150,7 @@ export interface TwinMatchContext {
   host: string;
   path: string;
   parts: string[];
+  allowPageKeyTwins?: boolean;
 }
 
 export interface HtmlExtractContext {
@@ -169,6 +187,18 @@ export interface SiteAdapter {
   universalEngine?: boolean;
   /** One or more sample `https://` URLs used for documentation and automated self-tests. */
   exampleUrls: string[];
+  /** Optional Wave 2 auth classification (`pub`, `page-key`, `key`, `html`, `detect-only`). */
+  authMode?: AdapterAuthMode;
+  /** True when the adapter requires explicit `allowPageKeyTwins` opt-in. */
+  requiresPageKeyOptIn?: boolean;
+  /** Optional allowlisted User-Agent profile identifier (`weather-gov`, `openstreetmap`, etc.). */
+  userAgentProfile?: string;
+  /** Optional per-host minimum pacing interval in milliseconds (e.g. `1000` for `openstreetmap`). */
+  minIntervalMs?: number;
+  /** Optional maximum cache TTL ceiling in milliseconds (e.g. `86400000` for `yelp-fusion`). */
+  maxCacheTtlMs?: number;
+  /** Optional detect-only official-API / MCP guidance specification. */
+  detectOnly?: DeclarativeDetectOnlySpec;
   /** Optional pre-fetch 1-hop upgrade to an official public JSON, Markdown, or patch endpoint. */
   resolveTwin?: (ctx: TwinMatchContext) => SiteExtractorTwin | null;
   /** Optional post-fetch HTML / DOM / Markdown extractor when live HTML was retrieved. */
@@ -182,10 +212,15 @@ export interface AdapterCatalogEntry {
   name: string;
   category: AdapterCategory;
   description: string;
-  modes: Array<'twin' | 'html' | 'ats' | 'catalog'>;
+  modes: Array<'twin' | 'html' | 'ats' | 'catalog' | 'detect-only'>;
   domains: string[];
   universalEngine: boolean;
   exampleUrls: string[];
+  authMode?: AdapterAuthMode;
+  requiresPageKeyOptIn?: boolean;
+  userAgentProfile?: string;
+  minIntervalMs?: number;
+  maxCacheTtlMs?: number;
 }
 
 /** Type-safe helper for authoring self-contained adapters in `hub/src/extractors/providers/`. */

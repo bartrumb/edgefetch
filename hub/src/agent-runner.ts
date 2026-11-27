@@ -59,7 +59,12 @@ import {
 } from './otel';
 import { executeInteractCall, executeScrapeCall, extractStructuredJsonFromPage, type ScrapeRequestPayload } from './scrape';
 import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
-import { isPrivateRequestPayload, type OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+} from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
 
@@ -374,6 +379,13 @@ export async function startOrExecuteAgentCall(params: {
   const effectiveUserId = params.userId ?? resolveCallerUserId({ principal });
   const userId = effectiveUserId;
   const agentTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    return {
+      kind: 'json',
+      status: 400,
+      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, userId)),
+    };
+  }
 
   const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
   if (!prompt) {

@@ -17,13 +17,16 @@ import {
   formatSfccProductVariationJson,
   formatShopifyProductsFeedTwin,
   formatSquarespaceCommerceJson,
+  formatWave2aCommerceMode,
   formatWcStoreApiListTwin,
   formatWcStoreApiProductTwin,
   VALID_CATALOG_PLATFORMS,
   type DeclarativeCatalogConfig,
 } from './commerce-engine';
 import type {
+  AdapterAuthMode,
   AdapterCategory,
+  DeclarativeDetectOnlySpec,
   HtmlExtractContext,
   HtmlFragmentConverter,
   PostFetchSiteResult,
@@ -32,6 +35,8 @@ import type {
   TwinFormattedDoc,
   TwinMatchContext,
 } from './types';
+
+export type { DeclarativeDetectOnlySpec };
 
 export type DeclarativeCharset =
   | 'alnum'
@@ -174,6 +179,8 @@ export interface DeclarativeTwinSpec {
   kind: 'json' | 'text';
   accept: string;
   maxBytes?: number;
+  requires_page_key_opt_in?: boolean;
+  auth_mode?: AdapterAuthMode;
 }
 
 export interface DeclarativeDynamicKeyPath {
@@ -392,16 +399,39 @@ export type DeclarativeCommerceMode =
   | 'squarespace_json'
   | 'bigcommerce_sitemap'
   | 'sfcc_variation'
-  | 'magento2_render_info';
+  | 'magento2_render_info'
+  | 'vtex_product'
+  | 'sap_occ_product'
+  | 'oracle_commerce_product'
+  | 'hcl_wcs_product'
+  | 'lightspeed_ecom_json';
 
 export interface DeclarativeCodeByPathSpec {
   pathParam: string;
   rawIfMarkdown?: boolean;
 }
 
+export type DeclarativeJsonMode =
+  | 'nuget_registration'
+  | 'paylocity_feed'
+  | 'algolia_search'
+  | 'searchspring_search'
+  | 'bazaarvoice_reviews'
+  | 'powerreviews_reviews'
+  | 'yotpo_reviews'
+  | 'stockist_locations'
+  | 'storemapper_locations'
+  | 'storerocket_locations'
+  | 'yext_locator'
+  | 'khoros_message'
+  | 'statuspage_v2'
+  | 'aem_model'
+  | 'arc_xp_ans'
+  | 'townnews_blox_json';
+
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
-  jsonMode?: 'nuget_registration' | 'paylocity_feed';
+  jsonMode?: DeclarativeJsonMode;
   icimsPortal?: boolean;
   textMode?: 'yaml_frontmatter_card' | 'ietf_rfc' | 'code_by_path' | 'git_patch' | 'plain_markdown' | 'html_document';
   pathParam?: string;
@@ -483,7 +513,27 @@ export type DeclarativeHtmlMode =
   | 'paylocity_html'
   | 'dover_html'
   | 'sitecore_jss_html'
-  | 'giant_liv_html';
+  | 'giant_liv_html'
+  | 'vtex_html'
+  | 'sap_occ_html'
+  | 'oracle_commerce_html'
+  | 'hcl_wcs_html'
+  | 'lightspeed_ecom_html'
+  | 'algolia_html'
+  | 'searchspring_html'
+  | 'bazaarvoice_html'
+  | 'powerreviews_html'
+  | 'yotpo_html'
+  | 'stockist_html'
+  | 'storemapper_html'
+  | 'storerocket_html'
+  | 'yext_locator_html'
+  | 'smartetailing_html'
+  | 'khoros_html'
+  | 'statuspage_html'
+  | 'aem_html'
+  | 'arc_xp_html'
+  | 'townnews_blox_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -521,6 +571,12 @@ export interface DeclarativeAdapterManifest {
   domains: string[];
   universalEngine?: boolean;
   exampleUrls: string[];
+  auth_mode?: AdapterAuthMode;
+  requires_page_key_opt_in?: boolean;
+  user_agent_profile?: string;
+  min_interval_ms?: number;
+  max_cache_ttl_ms?: number;
+  detect_only?: DeclarativeDetectOnlySpec;
   match?: DeclarativeMatchSpec;
   twin?: DeclarativeTwinSpec;
   extract?: DeclarativeExtractSpec;
@@ -615,6 +671,13 @@ function formatCommerceTwinDoc(
     case 'magento2_render_info':
       commDoc = formatMagento2RenderInfoJson(rawBody, origUrl);
       break;
+    case 'vtex_product':
+    case 'sap_occ_product':
+    case 'oracle_commerce_product':
+    case 'hcl_wcs_product':
+    case 'lightspeed_ecom_json':
+      commDoc = formatWave2aCommerceMode(mode, rawBody, origUrl);
+      break;
   }
   if (!commDoc) return null;
   return {
@@ -696,6 +759,14 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
 
   const manifestSelector = isBuiltIn ? { adapterId: manifest.id } : { manifest };
 
+  const isPageKeyManifest = Boolean(
+    manifest.requires_page_key_opt_in ||
+      manifest.auth_mode === 'page-key' ||
+      manifest.twin?.requires_page_key_opt_in ||
+      manifest.twin?.auth_mode === 'page-key' ||
+      manifest.routes?.some((r) => Boolean(r.twin?.requires_page_key_opt_in || r.twin?.auth_mode === 'page-key')),
+  );
+
   return {
     id: manifest.id,
     name: manifest.name,
@@ -704,25 +775,43 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
     domains: [...manifest.domains],
     ...(manifest.universalEngine ? { universalEngine: true } : {}),
     exampleUrls: [...manifest.exampleUrls],
+    ...(manifest.auth_mode ? { authMode: manifest.auth_mode } : {}),
+    ...(isPageKeyManifest ? { requiresPageKeyOptIn: true } : {}),
+    ...(manifest.user_agent_profile ? { userAgentProfile: manifest.user_agent_profile } : {}),
+    ...(typeof manifest.min_interval_ms === 'number' && manifest.min_interval_ms > 0
+      ? { minIntervalMs: manifest.min_interval_ms }
+      : {}),
+    ...(typeof manifest.max_cache_ttl_ms === 'number' && manifest.max_cache_ttl_ms > 0
+      ? { maxCacheTtlMs: manifest.max_cache_ttl_ms }
+      : {}),
+    ...(manifest.detect_only ? { detectOnly: manifest.detect_only } : {}),
     ...(hasRoutes
       ? {
           resolveTwin(ctx: TwinMatchContext): SiteExtractorTwin | null {
             const reqUrl = ctx.url.toString();
+            const allowPageKeyTwins = Boolean(ctx.allowPageKeyTwins);
             const resolved = callCoreWasm<{
               matched: boolean;
               id?: string;
               adapterId?: string;
               fetchUrl?: string;
+              fallbackFetchUrl?: string;
               kind?: 'json' | 'text';
               accept?: string;
               rawAccept?: string;
               maxBytes?: number;
               commerceMode?: DeclarativeCommerceMode;
-            }>('manifest_resolve_twin', { ...manifestSelector, url: reqUrl });
+              requiresPageKeyOptIn?: boolean;
+              authMode?: AdapterAuthMode;
+              userAgentProfile?: string;
+              minIntervalMs?: number;
+              maxCacheTtlMs?: number;
+            }>('manifest_resolve_twin', { ...manifestSelector, url: reqUrl, allowPageKeyTwins });
             if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
             return {
               id: resolved.id || manifest.id,
               fetchUrl: resolved.fetchUrl,
+              ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
               kind: resolved.kind,
               accept:
                 resolved.rawAccept ||
@@ -734,6 +823,15 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
                   : resolved.kind === 'json'
                     ? 2 * 1024 * 1024
                     : 4 * 1024 * 1024,
+              ...(resolved.requiresPageKeyOptIn ? { requiresPageKeyOptIn: true } : {}),
+              ...(resolved.authMode ? { authMode: resolved.authMode } : {}),
+              ...(resolved.userAgentProfile ? { userAgentProfile: resolved.userAgentProfile } : {}),
+              ...(typeof resolved.minIntervalMs === 'number' && resolved.minIntervalMs > 0
+                ? { minIntervalMs: resolved.minIntervalMs }
+                : {}),
+              ...(typeof resolved.maxCacheTtlMs === 'number' && resolved.maxCacheTtlMs > 0
+                ? { maxCacheTtlMs: resolved.maxCacheTtlMs }
+                : {}),
               formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
                 if (resolved.commerceMode) {
                   return formatCommerceTwinDoc(
@@ -750,6 +848,7 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
                     ...manifestSelector,
                     url: reqUrl,
                     origUrl: String(originalUrl || reqUrl),
+                    allowPageKeyTwins,
                   },
                   String(rawBody ?? ''),
                 );

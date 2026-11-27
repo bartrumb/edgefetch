@@ -1,0 +1,37 @@
+{
+  "adapterId": "algolia",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple",
+  "expectedFetchUrl": "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple",
+  "mockPayload": "{\"hits\":[{\"name\":\"Apple - MacBook Air® (Latest Model) - 13.3\\\" Display - Intel Core i5 - 8GB Memory - 128GB Flash Storage - Silver\",\"description\":\"MacBook Air features up to 8GB of memory, a fifth-generation Intel Core processor, Thunderbolt 2, great built-in apps, and all-day battery life.1 Its thin, light, and durable enough to take everywhere you go-and powerful enough to do everything once you get there, better.\",\"brand\":\"Apple\",\"categories\":[\"Computers & Tablets\",\"Laptops\",\"All Laptops\",\"MacBooks\"],\"hierarchicalCategories\":{\"lvl0\":\"Computers & Tablets\",\"lvl1\":\"Computers & Tablets > Laptops\",\"lvl2\":\"Computers & Tablets > Laptops > All Laptops\",\"lvl3\":\"Computers & Tablets > Laptops > All Laptops > MacBooks\"},\"type\":\"Apple\",\"price\":999.99,\"price_range\":\"500 - 2000\",\"image\":\"https://cdn-demo.algolia.com/bestbuy-0118/6443034_sb.jpg\",\"url\":\"https://api.bestbuy.com/click/-/6443034/pdp\",\"free_shipping\":true,\"rating\":4,\"popularity\":21465,\"_geoloc\":{\"lat\":40.748817,\"lng\":-73.985428},\"objectID\":\"6443034\",\"_snippetResult\":{\"description\":{\"value\":\"MacBook Air features up to 8GB of memory, a fifth\",\"matchLevel\":\"none\"}},\"_highlightResult\":{\"name\":{\"value\":\"<em>Apple</em> - MacBook Air® (Latest Model) - 13.3\\\" Display - Intel Core i5 - 8GB Memory - 128GB Flash Storage - Silver\",\"matchLevel\":\"full\",\"fullyHighlighted\":false,\"matchedWords\":[\"apple\"]},\"description\":{\"value\":\"MacBook Air features up to 8GB of memory, a fifth-generation Intel Core processor, Thunderbolt 2, great built-in apps, and all-day battery life.1 Its thin, light, and durable enough to take everywhere you go-and powerful enough to do everything once you get there, better.\",\"matchLevel\":\"none\",\"matchedWords\":[]},\"brand\":{\"value\":\"<em>Apple</em>\",\"matchLevel\":\"full\",\"fullyHighlighted\":true,\"matchedWords\":[\"apple\"]},\"categories\":[{\"value\":\"Computers & Tablets\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"Laptops\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"All Laptops\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"MacBooks\",\"matchLevel\":\"none\",\"matchedWords\":[]}]}},{\"name\":\"Apple - EarPods™ with Remote and Mic - White\",\"description\":\"Control media playback, adjust the volume and answer and end calls on your Apple&#174; iPod&#174;, iPhone&#174; or iPad&#174; with these Apple EarPods&#8482; MD827LL/A, which feature an in-line remote and mic for ease of use.\",\"brand\":\"Apple\",\"categories\":[\"Audio\",\"Headphones\",\"All Headphones\"],\"hierarchicalCategories\":{\"lvl0\":\"Audio\",\"lvl1\":\"Audio > Headphones\",\"lvl2\":\"Audio > Headphones > All Headphones\"},\"type\":\"Earbud headphones\",\"price\":29.99,\"price_range\":\"1 - 50\",\"image\":\"https://cdn-demo.algolia.com/bestbuy-0118/6848136_sb.jpg\",\"url\":\"https://api.bestbuy.com/click/-/6848136/pdp\",\"free_shipping\":true,\"rating\":4,\"popularity\":21462,\"objectID\":\"6848136\",\"_snippetResult\":{\"description\":{\"value\":\"and end calls on your <em>Apple</em>® iPod®, iPhone\",\"matchLevel\":\"full\"}},\"_highlightResult\":{\"name\":{\"value\":\"<em>Apple</em> - EarPods™ with Remote and Mic - White\",\"matchLevel\":\"full\",\"fullyHighlighted\":false,\"matchedWords\":[\"apple\"]},\"description\":{\"value\":\"Control media playback, adjust the volume and answer and end calls on your <em>Apple</em>® iPod®, iPhone® or iPad® with these <em>Apple</em> EarPods™ MD827LL/A, which feature an in-line remote and mic for ease of use.\",\"matchLevel\":\"full\",\"fullyHighlighted\":false,\"matchedWords\":[\"apple\"]},\"brand\":{\"value\":\"<em>Apple</em>\",\"matchLevel\":\"full\",\"fullyHighlighted\":true,\"matchedWords\":[\"apple\"]},\"categories\":[{\"value\":\"Audio\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"Headphones\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"All Headphones\",\"matchLevel\":\"none\",\"matchedWords\":[]}]}},{\"name\":\"Apple - MacBook Pro with Retina display - 13.3\\\" Display - 8GB Memory - 128GB Flash Storage - Silver\",\"description\":\"With fifth-generation Intel Core processors, the latest graphics, and faster flash storage, the incredibly advanced MacBook Pro with Retina display moves even further ahead in performance and battery life.*  *Compared with the previous generation.\",\"brand\":\"Apple\",\"categories\":[\"Name Brands\",\"Apple\",\"Mac\"],\"hierarchicalCategories\":{\"lvl0\":\"Name Brands\",\"lvl1\":\"Name Brands > Apple\",\"lvl2\":\"Name Brands > Apple > Mac\"},\"type\":\"Apple\",\"price\":1299.99,\"price_range\":\"500 - 2000\",\"image\":\"https://cdn-demo.algolia.com/bestbuy-0118/8532557_sb.jpg\",\"url\":\"https://api.bestbuy.com/click/-/8532557/pdp\",\"free_shipping\":true,\"rating\":4,\"popularity\":21442,\"objectID\":\"8532557\",\"_snippetResult\":{\"description\":{\"value\":\"With fifth-generation Intel Core processors, the latest graphics, and\",\"matchLevel\":\"none\"}},\"_highlightResult\":{\"name\":{\"value\":\"<em>Apple</em> - MacBook Pro with Retina display - 13.3\\\" Display - 8GB Memory - 128GB Flash Storage - Silver\",\"matchLevel\":\"full\",\"fullyHighlighted\":false,\"matchedWords\":[\"apple\"]},\"description\":{\"value\":\"With fifth-generation Intel Core processors, the latest graphics, and faster flash storage, the incredibly advanced MacBook Pro with Retina display moves even further ahead in performance and battery life.*  *Compared with the previous generation.\",\"matchLevel\":\"none\",\"matchedWords\":[]},\"brand\":{\"value\":\"<em>Apple</em>\",\"matchLevel\":\"full\",\"fullyHighlighted\":true,\"matchedWords\":[\"apple\"]},\"categories\":[{\"value\":\"Name Brands\",\"matchLevel\":\"none\",\"matchedWords\":[]},{\"value\":\"<em>Apple</em>\",\"matchLevel\":\"full\",\"fullyHighlighted\":true,\"matchedWords\":[\"apple\"]},{\"value\":\"Mac\",\"matchLevel\":\"none\",\"matchedWords\":[]}]}}],\"nbHits\":7519,\"query\":\"apple\",\"params\":\"query=apple\"}",
+  "expectTitleIncludes": "apple",
+  "expectMarkdownIncludes": [
+    "MacBook Air",
+    "999.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Index not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://latency-dsn.algolia.net/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Query failed.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Search cluster undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

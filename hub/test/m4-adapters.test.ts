@@ -2384,23 +2384,18 @@ test('M4-9: Iteration 7 headers/cookies isolation and location public caching', 
   assert.equal(acceptObjRes.body.visibility, 'private');
   assert.equal(seenObjAccept, 'text/plain');
 
-  // Cookie header isolation & changes format isolation
+  // Cookie header rejection + changes format isolation with private Authorization
   const cookieHdrUrl = 'https://cookie-hdr.example.com/me';
-  const chAlice = await executeScrapeCall({
+  const chRejected = await executeScrapeCall({
     payload: { url: cookieHdrUrl, headers: { Cookie: 'sid=alice' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
-    executeHubFetch: async () => okReply(cookieHdrUrl, 'text/html; charset=utf-8', '<html><body><main><p>COOKIE_HDR_ALICE</p></main></body></html>'),
+    executeHubFetch: async () => {
+      throw new Error('Cookie header must be rejected before executeHubFetch');
+    },
   });
-  assert.equal(chAlice.body.cached, false);
-  const chBob = await executeScrapeCall({
-    payload: { url: cookieHdrUrl, headers: { Cookie: 'sid=bob' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
-    env,
-    userId: 'owner',
-    executeHubFetch: async () => okReply(cookieHdrUrl, 'text/html; charset=utf-8', '<html><body><main><p>COOKIE_HDR_BOB</p></main></body></html>'),
-  });
-  assert.equal(chBob.body.cached, false);
-  assert.ok(!String(chBob.body.markdown).includes('COOKIE_HDR_ALICE'));
+  assert.equal(chRejected.status, 400);
+  assert.equal(chRejected.body.error, 'session_cookies_not_supported');
   const changesWithHdr = await executeScrapeCall({
     payload: { url: authUrl, formats: ['markdown', 'changes'], headers: { Authorization: 'Bearer BOB_TOKEN' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
@@ -2462,22 +2457,35 @@ test('M4-9: Iteration 7 headers/cookies isolation and location public caching', 
   assert.equal(wikiBobRes.body.cached, false);
   assert.ok(String(wikiBobRes.body.markdown).includes('wiki-bob-public'));
 
-  // 2. payload.cookies isolation (Alice vs Bob vs uncookied vs identical Alice -> cached: true; scoped noCache)
+  // 2. payload.cookies rejection + per-caller apiKeys private isolation (Alice vs Bob vs unkeyed vs identical Alice -> cached: true; scoped noCache)
   const cookiesUrl = 'https://cookies-isolation.example.com/profile';
+  const ckRejected = await executeScrapeCall({
+    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000, discoverLlmsTxt: false } as Record<string, unknown>,
+    env,
+    userId: 'owner',
+    executeHubFetch: async () => {
+      throw new Error('payload.cookies must be rejected before executeHubFetch');
+    },
+  });
+  assert.equal(ckRejected.status, 400);
+  assert.equal(ckRejected.body.error, 'session_cookies_not_supported');
+
   const ckAlice1 = await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'alice-secret-key' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => okReply(cookiesUrl, 'text/html; charset=utf-8', '<html><body><main><p>CK_ALICE_DATA</p></main></body></html>'),
   });
   assert.equal(ckAlice1.body.cached, false);
+  assert.equal(ckAlice1.body.visibility, 'private');
   const ckBob1 = await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'bob' }], maxAgeMs: 60_000, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'bob-secret-key' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => okReply(cookiesUrl, 'text/html; charset=utf-8', '<html><body><main><p>CK_BOB_DATA</p></main></body></html>'),
   });
   assert.equal(ckBob1.body.cached, false);
+  assert.equal(ckBob1.body.visibility, 'private');
   assert.ok(!String(ckBob1.body.markdown).includes('CK_ALICE_DATA'));
 
   const ckUncookied = await executeScrapeCall({
@@ -2490,19 +2498,19 @@ test('M4-9: Iteration 7 headers/cookies isolation and location public caching', 
   assert.ok(String(ckUncookied.body.markdown).includes('CK_UNAUTH_DATA'));
 
   const ckAlice2 = await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'alice-secret-key' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => {
-      throw new Error('Identical cookies under same userId should hit isolated OptionsScrapeCache');
+      throw new Error('Identical apiKeys under same userId should hit isolated OptionsScrapeCache');
     },
   });
   assert.equal(ckAlice2.body.cached, true);
   assert.ok(String(ckAlice2.body.markdown).includes('CK_ALICE_DATA'));
 
-  // noCache scoped to Alice's cookie slot leaves Bob's slot cached
+  // noCache scoped to Alice's key slot leaves Bob's slot cached
   await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'alice' }], noCache: true, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'alice-secret-key' }, noCache: true, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => ({
@@ -2512,7 +2520,7 @@ test('M4-9: Iteration 7 headers/cookies isolation and location public caching', 
     }),
   });
   const ckAlice3 = await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'alice-secret-key' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => okReply(cookiesUrl, 'text/html; charset=utf-8', '<html><body><main><p>CK_ALICE_V2</p></main></body></html>'),
@@ -2521,11 +2529,11 @@ test('M4-9: Iteration 7 headers/cookies isolation and location public caching', 
   assert.ok(String(ckAlice3.body.markdown).includes('CK_ALICE_V2'));
 
   const ckBob2 = await executeScrapeCall({
-    payload: { url: cookiesUrl, cookies: [{ name: 'sid', value: 'bob' }], maxAgeMs: 60_000, discoverLlmsTxt: false },
+    payload: { url: cookiesUrl, apiKeys: { 'api-data-gov': 'bob-secret-key' }, maxAgeMs: 60_000, discoverLlmsTxt: false },
     env,
     userId: 'owner',
     executeHubFetch: async () => {
-      throw new Error('Bob cookie slot should remain cached after Alice noCache');
+      throw new Error('Bob key slot should remain cached after Alice noCache');
     },
   });
   assert.equal(ckBob2.body.cached, true);
@@ -2686,7 +2694,7 @@ test('M4-10: Iteration 7 executeScrapeCall <-> executeExtractCall cache isolatio
   assert.equal(r6.cached, false);
   assert.ok(String(r6.rawContent).includes('EXT_V2'));
 
-  // 7. extract headers/cookies isolation
+  // 7. extract headers isolation + cookies rejection
   const extAuthUrl = 'https://ext-iso-auth.example.com/me';
   await executeExtractCall({
     payload: { urls: [extAuthUrl], headers: { Authorization: 'Bearer ALICE' }, maxAgeMs: 60_000 },
@@ -2699,19 +2707,15 @@ test('M4-10: Iteration 7 executeScrapeCall <-> executeExtractCall cache isolatio
     executeHubFetch: async () => okExtractReply(extAuthUrl, 'text/html; charset=utf-8', '<html><body><main><p>EXT_BOB</p></main></body></html>'),
   });
   assert.equal((extBob.body.results as Array<Record<string, unknown>>)[0]!.cached, false);
-  const extCkAlice = await executeExtractCall({
-    payload: { urls: [extAuthUrl], cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000 },
+  const extCkRejected = await executeExtractCall({
+    payload: { urls: [extAuthUrl], cookies: [{ name: 'sid', value: 'alice' }], maxAgeMs: 60_000 } as Record<string, unknown>,
     env,
-    executeHubFetch: async () => okExtractReply(extAuthUrl, 'text/html; charset=utf-8', '<html><body><main><p>EXT_CK_ALICE</p></main></body></html>'),
+    executeHubFetch: async () => {
+      throw new Error('extract cookies must be rejected');
+    },
   });
-  assert.equal((extCkAlice.body.results as Array<Record<string, unknown>>)[0]!.cached, false);
-  const extCkBob = await executeExtractCall({
-    payload: { urls: [extAuthUrl], cookies: [{ name: 'sid', value: 'bob' }], maxAgeMs: 60_000, includeRawContent: true },
-    env,
-    executeHubFetch: async () => okExtractReply(extAuthUrl, 'text/html; charset=utf-8', '<html><body><main><p>EXT_CK_BOB</p></main></body></html>'),
-  });
-  assert.equal((extCkBob.body.results as Array<Record<string, unknown>>)[0]!.cached, false);
-  assert.ok(!String((extCkBob.body.results as Array<Record<string, unknown>>)[0]!.rawContent).includes('EXT_CK_ALICE'));
+  assert.equal(extCkRejected.status, 400);
+  assert.equal(extCkRejected.body.error, 'session_cookies_not_supported');
 
   // 8. Public cached URL in META D1 + extract renderMode: 'always' bypasses public cache
   const pubUrl = 'https://ext-pub-rm.example.com/spa';
@@ -5377,7 +5381,7 @@ test('M4-22 (M5 Iter 2): private error Cache-Control, origin-429 Retry-After hea
   const privMarkers = [
     { label: 'visibility', tok: ownerTok, extra: { visibility: 'private' } },
     { label: 'headers', tok: ownerTok, extra: { headers: { Authorization: 'Bearer upstream' } } },
-    { label: 'cookies', tok: ownerTok, extra: { cookies: 'sid=secret' } },
+    { label: 'apiKeys', tok: ownerTok, extra: { apiKeys: { 'api-data-gov': 'secret-key' } } },
     { label: 'preferMcp', tok: ownerTok, extra: { preferMcp: true, useConnectedMcp: false } },
     { label: 'non-owner', tok: bobTok, extra: {} },
   ] as const;
@@ -5452,10 +5456,10 @@ test('M4-22 (M5 Iter 2): private error Cache-Control, origin-429 Retry-After hea
     assert.equal(unit429.body.visibility, 'private');
   }
 
-  // 4. Private 400 (invalid URL) across all 6 scrape/extract endpoints
+  // 4. Private 400 (invalid URL) + explicit 400 session_cookies_not_supported across all 6 scrape/extract endpoints
   for (const [label, tok, extra] of [
     ['visibility', ownerTok, { visibility: 'private' }],
-    ['cookies', ownerTok, { cookies: 'sid=secret' }],
+    ['apiKeys', ownerTok, { apiKeys: { 'api-data-gov': 'secret-key' } }],
     ['non-owner', bobTok, {}],
   ] as const) {
     for (const scrPath of ['/v1/scrape', '/v2/scrape', '/compat/firecrawl/v2/scrape']) {
@@ -5470,6 +5474,18 @@ test('M4-22 (M5 Iter 2): private error Cache-Control, origin-429 Retry-After hea
       assert.equal(r400.headers.get('cache-control'), 'private, no-store', `${extPath} (${label}) 400 Cache-Control`);
       assert.equal(((await r400.json()) as { visibility?: string }).visibility, 'private');
     }
+  }
+  for (const scrPath of ['/v1/scrape', '/v2/scrape', '/compat/firecrawl/v2/scrape']) {
+    const ck400 = await post(scrPath, { url: 'https://example.com/public', cookies: 'sid=secret' }, ownerTok);
+    assert.equal(ck400.status, 400, `${scrPath} cookies rejection`);
+    assert.equal(ck400.headers.get('cache-control'), 'private, no-store', `${scrPath} cookies 400 Cache-Control`);
+    assert.equal(((await ck400.json()) as { error?: string }).error, 'session_cookies_not_supported');
+  }
+  for (const extPath of ['/v1/extract', '/v2/extract', '/compat/firecrawl/v2/extract']) {
+    const ck400 = await post(extPath, { urls: ['https://example.com/public'], cookies: 'sid=secret' }, ownerTok);
+    assert.equal(ck400.status, 400, `${extPath} cookies rejection`);
+    assert.equal(ck400.headers.get('cache-control'), 'private, no-store', `${extPath} cookies 400 Cache-Control`);
+    assert.equal(((await ck400.json()) as { error?: string }).error, 'session_cookies_not_supported');
   }
 
   // Also verify executeExtractCall upstream hub error preserves visibility: 'private'

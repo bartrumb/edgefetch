@@ -1,0 +1,38 @@
+# Shared Go + TypeScript Declarative Site Adapter: StoreRocket Dealer Locator
+id: storerocket
+name: StoreRocket Dealer Locator
+category: commerce-social
+description: "Extracts public StoreRocket store locator JSON payloads and discovers StoreRocket widget IDs on merchant HTML pages."
+domains:
+  - storerocket.io
+  - www.storerocket.io
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://storerocket.io/api/user/OdJERNO8WE/locations"
+
+routes:
+  - match:
+      hosts:
+        - storerocket.io
+        - www.storerocket.io
+      pathSegments:
+        - api
+        - user
+        - param: userId
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 64
+        - locations
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: storerocket_locations
+
+htmlRoutes:
+  - id: storerocket
+    match:
+      exactSegments: false
+    mode: storerocket_html

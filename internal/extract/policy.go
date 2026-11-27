@@ -1,0 +1,219 @@
+package extract
+
+import (
+	"net/url"
+	"strings"
+)
+
+// DefaultPolicyUserAgent is the default honest EdgeFetch User-Agent header.
+const DefaultPolicyUserAgent = "EdgeFetch/2.7 (bot@edgefetch.dev)"
+
+// AllowlistedUserAgentProfiles maps vetted User-Agent profile identifiers to compliant header values.
+var AllowlistedUserAgentProfiles = map[string]string{
+	"default":       DefaultPolicyUserAgent,
+	"weather-gov":   "EdgeFetch/2.7 (bot@edgefetch.dev; weather-gov-client)",
+	"openstreetmap": "EdgeFetch/2.7 (bot@edgefetch.dev; osm-polite-client)",
+	"sec-edgar":     "EdgeFetch/2.7 (bot@edgefetch.dev; sec-edgar-client)",
+	"usajobs":       "EdgeFetch/2.7 (bot@edgefetch.dev; usajobs-client)",
+}
+
+// AdapterPolicy describes per-adapter politeness, User-Agent profile, host pacing, and cache TTL rules.
+type AdapterPolicy struct {
+	AdapterID        string `json:"adapterId,omitempty"`
+	UserAgentProfile string `json:"userAgentProfile,omitempty"`
+	MinIntervalMs    int    `json:"minIntervalMs,omitempty"`
+	MaxCacheTtlMs    int    `json:"maxCacheTtlMs,omitempty"`
+}
+
+// IsValidUserAgentHeaderValue verifies that a User-Agent string is 1..256 printable ASCII characters.
+func IsValidUserAgentHeaderValue(ua string) bool {
+	trimmed := strings.TrimSpace(ua)
+	if trimmed == "" || len(trimmed) > 256 {
+		return false
+	}
+	for i := 0; i < len(ua); i++ {
+		b := ua[i]
+		if b < 0x20 || b > 0x7E {
+			return false
+		}
+	}
+	return true
+}
+
+// ResolveHostPolicyDefaults returns built-in Wave 2 host guardrail rules for weather.gov, OSM/Overpass, and Yelp.
+func ResolveHostPolicyDefaults(host string) AdapterPolicy {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	switch {
+	case h == "weather.gov" || strings.HasSuffix(h, ".weather.gov"):
+		return AdapterPolicy{AdapterID: "weather-gov", UserAgentProfile: "weather-gov"}
+	case h == "openstreetmap.org" || strings.HasSuffix(h, ".openstreetmap.org") ||
+		h == "overpass-api.de" || strings.HasSuffix(h, ".overpass-api.de"):
+		return AdapterPolicy{AdapterID: "openstreetmap", UserAgentProfile: "openstreetmap", MinIntervalMs: 1000}
+	case h == "api.yelp.com":
+		return AdapterPolicy{AdapterID: "yelp-fusion", MaxCacheTtlMs: 86_400_000}
+	default:
+		return AdapterPolicy{}
+	}
+}
+
+// ResolveEffectiveUserAgent resolves an allowlisted User-Agent profile override for a request/host,
+// never accepting arbitrary unvetted caller User-Agent strings.
+func ResolveEffectiveUserAgent(profile, host, fallback string) string {
+	key := strings.ToLower(strings.TrimSpace(profile))
+	if key == "" && strings.TrimSpace(host) != "" {
+		key = ResolveHostPolicyDefaults(host).UserAgentProfile
+	}
+	if mapped, ok := AllowlistedUserAgentProfiles[key]; ok && IsValidUserAgentHeaderValue(mapped) {
+		return mapped
+	}
+	if IsValidUserAgentHeaderValue(fallback) {
+		return strings.TrimSpace(fallback)
+	}
+	return DefaultPolicyUserAgent
+}
+
+// ResolveEffectiveMinIntervalMs returns the effective pacing floor for a host in milliseconds.
+func ResolveEffectiveMinIntervalMs(reqMinIntervalMs int, host string) int {
+	hostDefault := ResolveHostPolicyDefaults(host).MinIntervalMs
+	eff := reqMinIntervalMs
+	if eff < hostDefault {
+		eff = hostDefault
+	}
+	if eff > 60_000 {
+		eff = 60_000
+	}
+	if eff < 0 {
+		eff = 0
+	}
+	return eff
+}
+
+// ResolveAdapterPolicyByID resolves merged manifest + built-in policy metadata for an adapter ID.
+func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
+	id := strings.ToLower(strings.TrimSpace(adapterID))
+	if id == "" {
+		return AdapterPolicy{}
+	}
+	pol := AdapterPolicy{AdapterID: id}
+	if m := LookupBuiltInManifest(id); m != nil {
+		if m.UserAgentProfile != "" {
+			pol.UserAgentProfile = m.UserAgentProfile
+		}
+		if m.MinIntervalMs > 0 {
+			pol.MinIntervalMs = m.MinIntervalMs
+		}
+		if m.MaxCacheTtlMs > 0 {
+			pol.MaxCacheTtlMs = m.MaxCacheTtlMs
+		}
+	}
+	if id == "weather-gov" && pol.UserAgentProfile == "" {
+		pol.UserAgentProfile = "weather-gov"
+	}
+	if id == "openstreetmap" {
+		if pol.UserAgentProfile == "" {
+			pol.UserAgentProfile = "openstreetmap"
+		}
+		if pol.MinIntervalMs < 1000 {
+			pol.MinIntervalMs = 1000
+		}
+	}
+	if id == "yelp-fusion" {
+		if pol.MaxCacheTtlMs <= 0 || pol.MaxCacheTtlMs > 86_400_000 {
+			pol.MaxCacheTtlMs = 86_400_000
+		}
+	}
+	return pol
+}
+
+// ResolveAdapterPolicyForURL resolves merged built-in host policy + non-universal manifest policy for a URL.
+func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
+	u, err := url.Parse(strings.TrimSpace(urlStr))
+	if err != nil {
+		return AdapterPolicy{}
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return AdapterPolicy{}
+	}
+	merged := ResolveHostPolicyDefaults(host)
+
+	reg := loadRegistry()
+	if reg == nil {
+		return merged
+	}
+	var cands []*DeclarativeAdapterManifest
+	seen := make(map[*DeclarativeAdapterManifest]bool)
+	push := func(a *DeclarativeAdapterManifest) {
+		if a == nil || a.UniversalEngine || seen[a] {
+			return
+		}
+		if a.UserAgentProfile != "" || a.MinIntervalMs > 0 || a.MaxCacheTtlMs > 0 {
+			seen[a] = true
+			cands = append(cands, a)
+		}
+	}
+	for _, a := range reg.byHost[host] {
+		push(a)
+	}
+	for _, w := range reg.wildcards {
+		switch w.kind {
+		case "suffix":
+			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
+				push(w.adapter)
+			}
+		case "prefix":
+			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
+				push(w.adapter)
+			}
+		case "infix":
+			if matchesHostPatternLinearGo(host, w.pattern) {
+				push(w.adapter)
+			}
+		}
+	}
+
+	for _, cand := range cands {
+		if merged.AdapterID == "" {
+			merged.AdapterID = cand.ID
+		}
+		if merged.UserAgentProfile == "" && cand.UserAgentProfile != "" {
+			merged.UserAgentProfile = cand.UserAgentProfile
+		}
+		if cand.MinIntervalMs > 0 && cand.MinIntervalMs > merged.MinIntervalMs {
+			merged.MinIntervalMs = cand.MinIntervalMs
+		}
+		if cand.MaxCacheTtlMs > 0 {
+			if merged.MaxCacheTtlMs <= 0 || cand.MaxCacheTtlMs < merged.MaxCacheTtlMs {
+				merged.MaxCacheTtlMs = cand.MaxCacheTtlMs
+			}
+		}
+	}
+	return merged
+}
+
+// ClampMaxAgeMsByPolicy clamps a requested maxAgeMs against URL and adapter-ID cache TTL ceilings.
+func ClampMaxAgeMsByPolicy(maxAgeMs int, urlStr, adapterID string) int {
+	if maxAgeMs <= 0 {
+		return 0
+	}
+	urlPolicy := ResolveAdapterPolicyForURL(urlStr)
+	var idPolicy AdapterPolicy
+	if strings.TrimSpace(adapterID) != "" {
+		idPolicy = ResolveAdapterPolicyByID(adapterID)
+	}
+	capMs := 0
+	if urlPolicy.MaxCacheTtlMs > 0 && idPolicy.MaxCacheTtlMs > 0 {
+		capMs = urlPolicy.MaxCacheTtlMs
+		if idPolicy.MaxCacheTtlMs < capMs {
+			capMs = idPolicy.MaxCacheTtlMs
+		}
+	} else if urlPolicy.MaxCacheTtlMs > 0 {
+		capMs = urlPolicy.MaxCacheTtlMs
+	} else if idPolicy.MaxCacheTtlMs > 0 {
+		capMs = idPolicy.MaxCacheTtlMs
+	}
+	if capMs > 0 && maxAgeMs > capMs {
+		return capMs
+	}
+	return maxAgeMs
+}

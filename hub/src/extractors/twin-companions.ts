@@ -6,6 +6,8 @@
  * and validated via `isTrustedTwinRedirectUrl`. All JSON parsing/formatting runs inside Go WASM.
  */
 
+import { callCoreWasm, callCoreWasmRaw } from '../wasm-bridge';
+import { formatWave2aCommerceMode } from './commerce-engine';
 import { formatJsonWithExtractSpec, isSafeDeclarativeTwinUrl, type DeclarativeExtractSpec } from './declarative';
 import { resolveSiteExtractorTwin } from './registry';
 import type { HtmlFragmentConverter, TwinFormattedDoc } from './types';
@@ -22,6 +24,9 @@ export type FetchBoundedTwinFn = (params: {
   kind: 'json' | 'text';
   accept: string;
   trustAdapterId: string;
+  method?: string;
+  requestBody?: string;
+  contentType?: string;
 }) => Promise<BoundedTwinFetchReply | null>;
 
 const ZENDESK_ARTICLE_TWIN_RE = /^https:\/\/([^/]+)\/api\/v2\/help_center\/([a-z0-9-]+)\/articles\/(\d+)\.json(?:\?|$)/i;
@@ -340,4 +345,161 @@ export async function enrichCpscRecallFromSaferProducts(params: {
   } catch {
     return null;
   }
+}
+
+/**
+ * Removes credential/key query parameters (`api_key`, `apikey`, `passkey`, `x-algolia-api-key`,
+ * `token`, `auth_key`, `access_token`, `key`) from twin URLs before returning `alternateMarkdownUrl` / metadata.
+ */
+export function scrubTwinUrlSecrets(rawUrl: string): string {
+  const trimmed = String(rawUrl ?? '').trim();
+  if (!trimmed) return '';
+  const res = callCoreWasm<{ url?: string }>('scrub_twin_url_secrets', { url: trimmed });
+  return res?.url ?? trimmed;
+}
+
+export interface PlatformTwinCandidate {
+  matched: boolean;
+  adapterId?: string;
+  fetchUrl?: string;
+  fallbackFetchUrl?: string;
+  method?: string;
+  requestBody?: string;
+  contentType?: string;
+  accept?: string;
+  requiresPageKeyOptIn?: boolean;
+  formatMode?: string;
+}
+
+export function discoverPlatformCompanionTwin(params: {
+  rawHtml: string;
+  pageUrl: string;
+  allowPageKeyTwins: boolean;
+  headers?: Record<string, string | undefined>;
+  selfHost?: string;
+  existingExtractorId?: string;
+}): PlatformTwinCandidate {
+  const cleanHeaders: Record<string, string> = {};
+  if (params.headers) {
+    for (const [k, v] of Object.entries(params.headers)) {
+      if (typeof v === 'string') cleanHeaders[k] = v;
+    }
+  }
+  return callCoreWasmRaw<PlatformTwinCandidate>(
+    'discover_platform_twin',
+    {
+      pageUrl: String(params.pageUrl ?? ''),
+      allowPageKeyTwins: Boolean(params.allowPageKeyTwins),
+      ...(Object.keys(cleanHeaders).length > 0 ? { headers: cleanHeaders } : {}),
+      ...(params.selfHost ? { selfHost: params.selfHost } : {}),
+      ...(params.existingExtractorId ? { existingExtractorId: params.existingExtractorId } : {}),
+    },
+    String(params.rawHtml ?? '').slice(0, 512 * 1024),
+  );
+}
+
+export function formatPlatformCompanionTwinPayload(params: {
+  formatMode: string;
+  rawBody: string;
+  origUrl: string;
+}): TwinFormattedDoc | null {
+  const mode = String(params.formatMode ?? '');
+  if (!mode || !params.rawBody.trim()) return null;
+  if (mode.startsWith('commerce:')) {
+    return formatWave2aCommerceMode(mode.slice('commerce:'.length), params.rawBody, params.origUrl);
+  }
+  if (mode.startsWith('json:')) {
+    const res = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
+      'format_wave2a_json',
+      { mode: mode.slice('json:'.length), origUrl: String(params.origUrl ?? '') },
+      String(params.rawBody ?? ''),
+    );
+    return res.ok && res.doc ? res.doc : null;
+  }
+  return null;
+}
+
+/**
+ * Post-HTML companion twin discovery & bounded fetch for Wave 2A platform multipliers.
+ * Strictly honors `allowPageKeyTwins`, `isSafeDeclarativeTwinUrl`, `respectRobots` (via `fetchBoundedTwin`),
+ * `.model.json` -> `.infinity.json` fallback for AEM, and query secret scrubbing.
+ */
+export async function resolveAndFetchPlatformCompanionTwin(params: {
+  finalUrl: string;
+  rawHtml: string;
+  allowPageKeyTwins: boolean;
+  headers?: Record<string, string | undefined>;
+  selfHost?: string;
+  existingExtractorId?: string;
+  fetchBoundedTwin: FetchBoundedTwinFn;
+}): Promise<{
+  extractorId: string;
+  twinUrl: string;
+  doc: TwinFormattedDoc;
+  requiresPageKeyOptIn: boolean;
+} | null> {
+  const cand = discoverPlatformCompanionTwin({
+    rawHtml: params.rawHtml,
+    pageUrl: params.finalUrl,
+    allowPageKeyTwins: params.allowPageKeyTwins,
+    headers: params.headers,
+    selfHost: params.selfHost,
+    ...(params.existingExtractorId ? { existingExtractorId: params.existingExtractorId } : {}),
+  });
+  if (!cand.matched || !cand.adapterId || !cand.fetchUrl || !cand.formatMode) {
+    return null;
+  }
+  if (cand.requiresPageKeyOptIn && !params.allowPageKeyTwins) {
+    return null;
+  }
+  if (!isSafeDeclarativeTwinUrl(cand.fetchUrl)) {
+    return null;
+  }
+
+  const tryFetchAndFormat = async (targetUrl: string, tag: string, usePost: boolean): Promise<TwinFormattedDoc | null> => {
+    if (!isSafeDeclarativeTwinUrl(targetUrl)) return null;
+    try {
+      const reply = await params.fetchBoundedTwin({
+        url: targetUrl,
+        tag,
+        kind: 'json',
+        accept: cand.accept || 'application/json',
+        trustAdapterId: cand.adapterId!,
+        ...(usePost && cand.method === 'POST'
+          ? {
+              method: 'POST',
+              ...(cand.requestBody ? { requestBody: cand.requestBody } : {}),
+              ...(cand.contentType ? { contentType: cand.contentType } : {}),
+            }
+          : {}),
+      });
+      if (!reply || !reply.body.trim()) return null;
+      const doc = formatPlatformCompanionTwinPayload({
+        formatMode: cand.formatMode!,
+        rawBody: reply.body,
+        origUrl: params.finalUrl,
+      });
+      return doc && doc.markdown.trim() ? doc : null;
+    } catch {
+      return null;
+    }
+  };
+
+  let usedUrl = cand.fetchUrl;
+  let doc = await tryFetchAndFormat(cand.fetchUrl, `wave2a-${cand.adapterId}`, true);
+  if (!doc && cand.fallbackFetchUrl) {
+    const fbDoc = await tryFetchAndFormat(cand.fallbackFetchUrl, `wave2a-${cand.adapterId}-fallback`, false);
+    if (fbDoc) {
+      doc = fbDoc;
+      usedUrl = cand.fallbackFetchUrl;
+    }
+  }
+  if (!doc) return null;
+
+  return {
+    extractorId: cand.adapterId,
+    twinUrl: scrubTwinUrlSecrets(usedUrl),
+    doc,
+    requiresPageKeyOptIn: Boolean(cand.requiresPageKeyOptIn),
+  };
 }

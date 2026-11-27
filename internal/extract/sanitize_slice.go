@@ -87,8 +87,25 @@ var (
 	reJsonLdScriptTypeSliceGo    = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:"application/ld\+json(?:[ \t]*;[^"]*)?[ \t]*"|'application/ld\+json(?:[ \t]*;[^']*)?[ \t]*'|application/ld\+json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
 	reProductTypeNameSliceGo     = newLazyRegexp(`(?i)^(?:schema:)?(?:Product|ProductGroup|IndividualProduct|SoftwareApplication)$`)
 	reSchemaOrgPrefixSliceGo     = newLazyRegexp(`(?i)^https?://schema\.org/`)
-	reBarcodeProductPathSliceGo  = newLazyRegexp(`(?i)/product/(\d{8,14})(?:/|$)`)
+	reBarcodeProductPathSliceGo  = newLazyRegexp(`(?i)/product/(\d{8}|\d{12,14})(?:/|$)`)
 )
+
+// NormalizeStrictGTIN validates and returns a canonical GTIN consisting solely of
+// 8, 12, 13, or 14 ASCII digits (`^(?:[0-9]{8}|[0-9]{12,14})$`), rejecting store IDs,
+// hex strings, SKUs, 9/10/11-digit codes, and ISBN-10s.
+func NormalizeStrictGTIN(raw string) string {
+	s := strings.TrimSpace(raw)
+	n := len(s)
+	if n != 8 && (n < 12 || n > 14) {
+		return ""
+	}
+	for i := 0; i < n; i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return ""
+		}
+	}
+	return s
+}
 
 var disallowedHostSuffixesSliceGo = []string{
 	".localhost",
@@ -2855,9 +2872,10 @@ func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescript
 			}
 		}
 		for _, gtinKey := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
-			if gv, ok := productLd[gtinKey].(string); ok && strings.TrimSpace(gv) != "" {
-				if cleanG := SanitizePlainMetadataText(gv, 64); cleanG != "" {
-					out["gtin"] = cleanG
+			if rawVal := productLd[gtinKey]; rawVal != nil {
+				gv := jsonScalarToString(rawVal)
+				if normG := NormalizeStrictGTIN(SanitizePlainMetadataText(gv, 64)); normG != "" {
+					out["gtin"] = normG
 					break
 				}
 			}
@@ -3013,7 +3031,9 @@ func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescript
 				out["brand"] = brandFromTitle
 			}
 			if len(barcodeMatch) >= 2 && barcodeMatch[1] != "" {
-				out["gtin"] = barcodeMatch[1]
+				if normG := NormalizeStrictGTIN(barcodeMatch[1]); normG != "" {
+					out["gtin"] = normG
+				}
 			}
 			if ogImage != "" {
 				out["images"] = []string{ogImage}

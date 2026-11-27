@@ -87,11 +87,12 @@ var (
 	reSimpleTagAttrCSGo        = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
 	reWidgetSameHostHintCSGo   = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
 
-	reClosedPostingCSGo    = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
-	reSoft404H1CSGo        = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo  = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
-	reNotFoundBodyCSGo     = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
-	reLoginGateHeadingCSGo = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
+	reClosedPostingCSGo         = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
+	reSoft404H1CSGo             = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
+	reNotFoundHeadingCSGo       = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
+	reUnambiguousErrorTitleCSGo = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
+	reNotFoundBodyCSGo          = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
+	reLoginGateHeadingCSGo      = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
@@ -877,8 +878,9 @@ func HasExternalOrWidgetIframe(rawHTML, pageURL string) IframeScanResult {
 }
 
 var (
-	reGHJobPathCSGo    = newLazyRegexp(`(?i)/jobs/(\d+)`)
-	reBoardJobUUIDCSGo = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
+	reGHJobPathCSGo       = newLazyRegexp(`(?i)/jobs/(\d+)`)
+	reBoardJobUUIDCSGo    = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
+	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found)(?:/.*|\.html?)?/?$`)
 )
 
 // ClassifyContentStateFull evaluates ContentStateInput with full ATS silent-redirect, validThrough expiry, and rendered-iframe awareness.
@@ -909,6 +911,26 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 			isGhOrig := origHost == "boards.greenhouse.io" || origHost == "job-boards.greenhouse.io" || origHost == "eu-boards.greenhouse.io" || origHost == "job-boards.eu.greenhouse.io"
 			if (isGhFin || isGhOrig) && finU.Query().Get("error") == "true" {
 				return ContentStateResult{State: "closed_posting", Reason: "Greenhouse redirected closed posting to ?error=true.", Confidence: 0.98}
+			}
+			if in.FinalURL != "" && in.FinalURL != in.URL {
+				finPath := strings.TrimSpace(finU.Path)
+				origPath := strings.TrimSpace(origU.Path)
+				if reRedirectErrorPathCS.MatchString(finPath) && !reRedirectErrorPathCS.MatchString(origPath) {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Response redirected to an error/not-found path (" + finPath + ").",
+						Confidence: 0.95,
+					}
+				}
+				finErr := strings.ToLower(strings.TrimSpace(finU.Query().Get("error")))
+				origErr := strings.ToLower(strings.TrimSpace(origU.Query().Get("error")))
+				if !isGhFin && !isGhOrig && (finErr == "true" || finErr == "1") && origErr != "true" && origErr != "1" {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Response redirected to an ?error=" + finErr + " error page.",
+						Confidence: 0.92,
+					}
+				}
 			}
 			origToken := ""
 			if isGhOrig {
@@ -1051,7 +1073,17 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
-	// 2. Soft-404 check (HTTP 2xx with compact < 120-word body & 404/not-found title/H1 or < 60-word not-found body)
+	// 2. Soft-404 check (unambiguous 404/not-found <title> even with >= 120 words of nav chrome, OR HTTP 2xx with compact < 120-word body & 404/not-found title/H1 or < 60-word not-found body)
+	if status >= 200 && status < 300 {
+		trimmedTitle := strings.TrimSpace(title)
+		if trimmedTitle != "" && reUnambiguousErrorTitleCSGo.MatchString(trimmedTitle) {
+			return ContentStateResult{
+				State:      "soft_404",
+				Reason:     "HTTP 200 response has an unambiguous 404/Not Found <title>.",
+				Confidence: 0.91,
+			}
+		}
+	}
 	if status >= 200 && status < 300 && words < 120 {
 		h1Text := ""
 		if m := reSoft404H1CSGo.FindStringSubmatch(proseOnly); len(m) == 2 {
@@ -1101,7 +1133,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
-	// 4. Unrendered thin `<iframe>` shell check (< 50 extracted words on HTTP 2xx)
+	// 4. Unrendered thin `<iframe>` or SPA mount shell check (< 50 extracted words on HTTP 2xx)
 	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
 		iframeShell, isIcims := scanIframesInternalCSGo(rawHTML, finalURL, true)
 		if iframeShell.HasExternalIframe {
@@ -1113,6 +1145,25 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				State:      "empty_shell",
 				Reason:     reason,
 				Confidence: 0.88,
+			}
+		}
+		if words < 20 {
+			lowRaw := strings.ToLower(rawHTML)
+			hasSpaMarker := strings.Contains(lowRaw, `id="root"`) ||
+				strings.Contains(lowRaw, `id='root'`) ||
+				strings.Contains(lowRaw, `id="app"`) ||
+				strings.Contains(lowRaw, `id='app'`) ||
+				strings.Contains(lowRaw, `id="__next"`) ||
+				strings.Contains(lowRaw, `<app-root`) ||
+				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`))
+			if hasSpaMarker {
+				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Unrendered SPA HTML shell with < 15 visible words.",
+						Confidence: 0.88,
+					}
+				}
 			}
 		}
 	}

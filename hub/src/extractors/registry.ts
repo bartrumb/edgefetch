@@ -262,7 +262,10 @@ function isSafePublicTwinUrl(fetchUrl: string): boolean {
  * Resolves a pre-fetch 1-hop JSON / raw / XML / patch twin endpoint when a URL matches a registered adapter.
  * Returns `null` when standard HTML fetching should proceed.
  */
-export function resolveSiteExtractorTwin(urlStr: string): SiteExtractorTwin | null {
+export function resolveSiteExtractorTwin(
+  urlStr: string,
+  opts?: { allowPageKeyTwins?: boolean },
+): SiteExtractorTwin | null {
   if (!urlStr || urlStr !== urlStr.trim() || /[\s\\\u0000-\u001f\u007f]/.test(urlStr)) {
     return null;
   }
@@ -284,7 +287,7 @@ export function resolveSiteExtractorTwin(urlStr: string): SiteExtractorTwin | nu
   const host = u.hostname.toLowerCase();
   const path = u.pathname;
   const parts = path.split('/').filter(Boolean);
-  const ctx = { url: u, urlStr, host, path, parts };
+  const ctx = { url: u, urlStr, host, path, parts, allowPageKeyTwins: Boolean(opts?.allowPageKeyTwins) };
 
   for (const adapter of DEFAULT_INDEX.candidatesForHost(host)) {
     if (!adapter.resolveTwin) continue;
@@ -295,6 +298,9 @@ export function resolveSiteExtractorTwin(urlStr: string): SiteExtractorTwin | nu
       const rawFormat = twin.formatTwin;
       return {
         ...twin,
+        ...(twin.fallbackFetchUrl && isSafePublicTwinUrl(twin.fallbackFetchUrl)
+          ? { fallbackFetchUrl: twin.fallbackFetchUrl }
+          : { fallbackFetchUrl: undefined }),
         accept: normalizeTwinAcceptForGo(twin.kind, twin.accept),
         formatTwin: (rawBody, originalUrl, htmlToMd) => {
           const fmtRes = runAdapterSyncInBulkhead(
@@ -407,10 +413,11 @@ const BUILTIN_ATS_CORE_CATALOG: AdapterCatalogEntry[] = [
 /** Returns all registered Site & ATS Adapters for `GET /v1/extractors`, CLI/SDK inspection, and test verification. */
 export function listRegisteredAdapters(categoryFilter?: string): AdapterCatalogEntry[] {
   const fromModular: AdapterCatalogEntry[] = DEFAULT_INDEX.all.map((a) => {
-    const modes: Array<'twin' | 'html' | 'ats' | 'catalog'> = [];
+    const modes: Array<'twin' | 'html' | 'ats' | 'catalog' | 'detect-only'> = [];
     if (a.resolveTwin) modes.push('twin');
     if (a.extractHtml) modes.push('html');
     if (a.catalog) modes.push('catalog');
+    if (a.detectOnly) modes.push('detect-only');
     return {
       id: a.id,
       name: a.name,
@@ -420,6 +427,11 @@ export function listRegisteredAdapters(categoryFilter?: string): AdapterCatalogE
       domains: [...a.domains],
       universalEngine: Boolean(a.universalEngine),
       exampleUrls: [...a.exampleUrls],
+      ...(a.authMode ? { authMode: a.authMode } : {}),
+      ...(a.requiresPageKeyOptIn ? { requiresPageKeyOptIn: true } : {}),
+      ...(a.userAgentProfile ? { userAgentProfile: a.userAgentProfile } : {}),
+      ...(typeof a.minIntervalMs === 'number' && a.minIntervalMs > 0 ? { minIntervalMs: a.minIntervalMs } : {}),
+      ...(typeof a.maxCacheTtlMs === 'number' && a.maxCacheTtlMs > 0 ? { maxCacheTtlMs: a.maxCacheTtlMs } : {}),
     };
   });
 
@@ -429,9 +441,62 @@ export function listRegisteredAdapters(categoryFilter?: string): AdapterCatalogE
   return combined.filter((c) => c.category === norm);
 }
 
+/** Exposes manifest-declared policy metadata for a specific host (exact/wildcard matches). */
+export function findRegisteredAdapterPoliciesForHost(host: string): Array<{
+  adapterId: string;
+  userAgentProfile?: string;
+  minIntervalMs?: number;
+  maxCacheTtlMs?: number;
+}> {
+  const h = host.trim().toLowerCase().replace(/\.+$/, '');
+  if (!h) return [];
+  const out: Array<{
+    adapterId: string;
+    userAgentProfile?: string;
+    minIntervalMs?: number;
+    maxCacheTtlMs?: number;
+  }> = [];
+  for (const a of DEFAULT_INDEX.candidatesForHost(h)) {
+    if (a.universalEngine) continue;
+    if (a.userAgentProfile || (a.minIntervalMs && a.minIntervalMs > 0) || (a.maxCacheTtlMs && a.maxCacheTtlMs > 0)) {
+      out.push({
+        adapterId: a.id,
+        ...(a.userAgentProfile ? { userAgentProfile: a.userAgentProfile } : {}),
+        ...(typeof a.minIntervalMs === 'number' && a.minIntervalMs > 0 ? { minIntervalMs: a.minIntervalMs } : {}),
+        ...(typeof a.maxCacheTtlMs === 'number' && a.maxCacheTtlMs > 0 ? { maxCacheTtlMs: a.maxCacheTtlMs } : {}),
+      });
+    }
+  }
+  return out;
+}
+
 /** Exposes raw `SiteAdapter` objects for automated test validation. */
 export function getRawRegisteredSiteAdapters(): readonly SiteAdapter[] {
   return DEFAULT_INDEX.all;
+}
+
+/** Registers a temporary `SiteAdapter` in the default index for tests and returns an unregister callback. */
+export function registerTemporarySiteAdapterForTests(adapter: SiteAdapter): () => void {
+  DEFAULT_INDEX.register(adapter);
+  return () => {
+    const allIdx = DEFAULT_INDEX.all.indexOf(adapter);
+    if (allIdx >= 0) DEFAULT_INDEX.all.splice(allIdx, 1);
+    for (const [host, list] of DEFAULT_INDEX.byExactHost.entries()) {
+      const filtered = list.filter((a) => a !== adapter);
+      if (filtered.length === 0) DEFAULT_INDEX.byExactHost.delete(host);
+      else if (filtered.length !== list.length) DEFAULT_INDEX.byExactHost.set(host, filtered);
+    }
+    for (let i = DEFAULT_INDEX.wildcards.length - 1; i >= 0; i--) {
+      if (DEFAULT_INDEX.wildcards[i]!.adapter === adapter) {
+        DEFAULT_INDEX.wildcards.splice(i, 1);
+      }
+    }
+    for (let i = DEFAULT_INDEX.universalEngines.length - 1; i >= 0; i--) {
+      if (DEFAULT_INDEX.universalEngines[i] === adapter) {
+        DEFAULT_INDEX.universalEngines.splice(i, 1);
+      }
+    }
+  };
 }
 
 /** Returns all registered `SiteAdapter` definitions that implement a `CatalogSpec` (`shopify`, `woocommerce`, etc.). */

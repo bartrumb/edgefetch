@@ -10,6 +10,7 @@
  *  - `respectRobots: false` is rejected unless every target host matches the owner's explicit `ROBOTS_BYPASS_HOSTS` allowlist
  *    (empty/off by default) and emits a security event when used.
  */
+import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { parseExactRetryAfterMs, recomputeSummary, type CrawlResultItem } from './agent-hub';
 import { signOutboundBotHeaders } from './bot-auth';
 import { filterSafeResponseHeaders } from './framework-detect';
@@ -955,9 +956,19 @@ async function readBoundedBytes(
 }
 
 const hubRobotsTtlCache = new Map<string, { entry: ParsedRobots; expiresAt: number }>();
+const processHostLastFetchAt = new Map<string, number>();
 
 export function resetOverflowRobotsCacheForTests(): void {
   hubRobotsTtlCache.clear();
+  processHostLastFetchAt.clear();
+}
+
+function recordProcessHostFetch(host: string, atMs: number): void {
+  if (processHostLastFetchAt.size >= MAX_ROBOTS_CACHE_ENTRIES && !processHostLastFetchAt.has(host)) {
+    const oldest = processHostLastFetchAt.keys().next().value;
+    if (oldest !== undefined) processHostLastFetchAt.delete(oldest);
+  }
+  processHostLastFetchAt.set(host, atMs);
 }
 
 function readCachedHubRobots(cacheKey: string, now: number): ParsedRobots | undefined {
@@ -1238,6 +1249,8 @@ export async function cloudflareOverflowFetch(
       ifNoneMatch?: string;
       ifModifiedSince?: string;
       maxBytes?: number;
+      userAgentProfile?: string;
+      minIntervalMs?: number;
     }>;
     options?: { includeBody?: boolean; maxBytes?: number; pauseMs?: number; timeoutMs?: number; respectRobots?: boolean; robots?: boolean };
   };
@@ -1331,20 +1344,32 @@ export async function cloudflareOverflowFetch(
       }
 
       const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
+      const hostPolicy = resolveAdapterPolicyForUrl(parsedUrl.toString());
+      const effectiveUa = resolveUserAgentProfile(
+        (hop === 0 ? r.userAgentProfile : undefined) ?? hostPolicy.userAgentProfile,
+        userAgent,
+      );
+      const effectiveUaToken = canonicalProductToken(effectiveUa) || uaCacheToken;
+      const reqMinIntervalMs =
+        hop === 0 && typeof r.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs)
+          ? Math.max(0, Math.floor(r.minIntervalMs))
+          : 0;
+      const policyMinIntervalMs = Math.max(hostPolicy.minIntervalMs ?? 0, reqMinIntervalMs);
       const enforceRobotsOnHop = callerWantsRobots || !isHostInAllowlist(host, bypassAllowlist);
 
       let robotsEntry: ParsedRobots | undefined;
       if (enforceRobotsOnHop) {
-        robotsEntry = robotsCache.get(host);
+        const batchRobotsKey = `${host}|${effectiveUaToken}`;
+        robotsEntry = robotsCache.get(batchRobotsKey);
         if (!robotsEntry && useSharedRobotsCache) {
-          robotsEntry = readCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${uaCacheToken}`, Date.now());
-          if (robotsEntry) robotsCache.set(host, robotsEntry);
+          robotsEntry = readCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${effectiveUaToken}`, Date.now());
+          if (robotsEntry) robotsCache.set(batchRobotsKey, robotsEntry);
         }
         if (!robotsEntry) {
-          robotsEntry = await fetchOverflowRobots(parsedUrl.origin, userAgent, fetchFn, budgetDeadlineAt, canonicalSelf);
-          robotsCache.set(host, robotsEntry);
+          robotsEntry = await fetchOverflowRobots(parsedUrl.origin, effectiveUa, fetchFn, budgetDeadlineAt, canonicalSelf);
+          robotsCache.set(batchRobotsKey, robotsEntry);
           if (useSharedRobotsCache) {
-            storeCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${uaCacheToken}`, robotsEntry, Date.now());
+            storeCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${effectiveUaToken}`, robotsEntry, Date.now());
           }
         }
         if (robotsEntry.dnsNotFound) {
@@ -1386,8 +1411,13 @@ export async function cloudflareOverflowFetch(
         }
       }
 
-      const effectivePause = Math.max(pauseMs, robotsEntry?.crawlDelayMs ?? 0);
-      const prevDone = hostLastDone.get(host);
+      const effectivePause = Math.max(pauseMs, robotsEntry?.crawlDelayMs ?? 0, policyMinIntervalMs);
+      const batchPrevDone = hostLastDone.get(host);
+      const procPrevDone = policyMinIntervalMs > 0 ? processHostLastFetchAt.get(host) : undefined;
+      const prevDone =
+        batchPrevDone !== undefined && procPrevDone !== undefined
+          ? Math.max(batchPrevDone, procPrevDone)
+          : (batchPrevDone ?? procPrevDone);
       if (prevDone !== undefined && effectivePause > 0) {
         const wait = prevDone + effectivePause - Date.now();
         if (wait > 0) {
@@ -1442,9 +1472,13 @@ export async function cloudflareOverflowFetch(
           }
           activeSignal = AbortSignal.timeout(Math.min(perReqCapMs, strikeRemainingMs));
           const headers = new Headers({
-            'user-agent': userAgent,
+            'user-agent': effectiveUa,
             accept: acceptHeader,
           });
+          // Defense-in-depth: never accept or forward session cookies on outbound crawler requests.
+          headers.delete('cookie');
+          headers.delete('cookie2');
+          headers.delete('set-cookie');
           if (callerAcceptLang) {
             headers.set('accept-language', callerAcceptLang);
           }
@@ -1481,7 +1515,9 @@ export async function cloudflareOverflowFetch(
             redirect: 'manual',
             signal: activeSignal,
           });
-          hostLastDone.set(host, Date.now());
+          const doneAtMs = Date.now();
+          hostLastDone.set(host, doneAtMs);
+          if (policyMinIntervalMs > 0) recordProcessHostFetch(host, doneAtMs);
           cfMitigated = resp.headers.get('cf-mitigated') ?? undefined;
 
           if (resp.status === 429 && !cfMitigated && strike < 3) {
@@ -1499,7 +1535,9 @@ export async function cloudflareOverflowFetch(
               if (now429 + waitMs + 1_500 < budgetDeadlineAt) {
                 await resp.body?.cancel().catch(() => undefined);
                 await sleepFn(waitMs);
-                hostLastDone.set(host, Date.now());
+                const afterSleepMs = Date.now();
+                hostLastDone.set(host, afterSleepMs);
+                if (policyMinIntervalMs > 0) recordProcessHostFetch(host, afterSleepMs);
                 continue;
               }
             }

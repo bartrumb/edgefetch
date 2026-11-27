@@ -23,6 +23,15 @@ import {
   type McpTurnRecordInput,
 } from './activity-log';
 import { handleAdminRoute } from './admin';
+import {
+  API_KEYS_VAULT_SQLITE_SCHEMA,
+  createApiKeyVaultStore,
+  createSqliteApiKeyVaultStore,
+  type ApiKeyVaultStore,
+  type PublicUserApiKeySummary,
+  type StoredUserApiKeyRow,
+} from './api-keys';
+import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import { queryHostGapRadar } from './gap-radar';
 import {
   createSqliteHubSettingsStore,
@@ -184,6 +193,8 @@ import { listRegisteredAdapters } from './extractors/registry';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
 import {
   buildCapabilities,
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   handleAgentArtifactUpload,
   handleArtifactGetRequest,
   hydrateReplyBodiesFromR2,
@@ -273,6 +284,7 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly engine: AgentHubEngine;
   private readonly oauth: OAuthStore;
   private readonly mcpVault: McpVaultStore;
+  private readonly apiKeyVault: ApiKeyVaultStore;
   private readonly activity: ActivityStore;
   private readonly settings: HubSettingsStore;
   private readonly helloLogBySocket = new WeakMap<WebSocket, number>();
@@ -314,6 +326,7 @@ export class AgentHubDO extends DurableObject<Env> {
         );
         ${OAUTH_SQLITE_SCHEMA}
         ${MCP_VAULT_SQLITE_SCHEMA}
+        ${API_KEYS_VAULT_SQLITE_SCHEMA}
         ${ACTIVITY_SQLITE_SCHEMA}
         ${HUB_SETTINGS_SQLITE_SCHEMA}
       `);
@@ -556,6 +569,7 @@ export class AgentHubDO extends DurableObject<Env> {
     });
     this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.mcpVault = createSqliteMcpVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.apiKeyVault = createSqliteApiKeyVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.settings = createSqliteHubSettingsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
   }
@@ -955,6 +969,20 @@ export class AgentHubDO extends DurableObject<Env> {
     return await this.mcpVault.consumeOAuthState(stateHash, userId, now);
   }
 
+  // Per-user AES-256-GCM Official API Key Vault SQLite RPC methods
+  async apiKeyGetEncryptedRow(userId: string, provider: string): Promise<StoredUserApiKeyRow | null> {
+    return await this.apiKeyVault.getEncryptedRow(userId, provider);
+  }
+  async apiKeyPutEncryptedRow(row: StoredUserApiKeyRow): Promise<void> {
+    await this.apiKeyVault.putEncryptedRow(row);
+  }
+  async apiKeyListUserKeys(userId: string): Promise<PublicUserApiKeySummary[]> {
+    return await this.apiKeyVault.listUserKeys(userId);
+  }
+  async apiKeyDeleteUserKey(userId: string, provider: string): Promise<boolean> {
+    return await this.apiKeyVault.deleteUserKey(userId, provider);
+  }
+
   async getHubSetting(key: string): Promise<string | null> {
     return await this.settings.getSetting(key);
   }
@@ -1132,6 +1160,29 @@ function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>): McpVaultSto
         : null;
     },
   };
+}
+
+function hubApiKeyVaultStore(hub: () => DurableObjectStub<AgentHubDO>): ApiKeyVaultStore {
+  return createApiKeyVaultStore({
+    getEncryptedRow: async (userId, provider) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyGetEncryptedRow === 'function'
+        ? await stub.apiKeyGetEncryptedRow(userId, provider)
+        : null;
+    },
+    putEncryptedRow: async (row) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      if (typeof stub.apiKeyPutEncryptedRow === 'function') await stub.apiKeyPutEncryptedRow(row);
+    },
+    listUserKeys: async (userId) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyListUserKeys === 'function' ? await stub.apiKeyListUserKeys(userId) : [];
+    },
+    deleteUserKey: async (userId, provider) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyDeleteUserKey === 'function' ? await stub.apiKeyDeleteUserKey(userId, provider) : false;
+    },
+  });
 }
 
 function hubActivityProxy(hub: () => DurableObjectStub<AgentHubDO>): ActivityStore {
@@ -1768,6 +1819,7 @@ export default {
             putOAuthState: () => undefined,
             consumeOAuthState: () => null,
           };
+      const apiKeyVaultStore: ApiKeyVaultStore | undefined = env.AGENT_HUB ? hubApiKeyVaultStore(hub) : undefined;
       const activity = hubActivityProxy(hub);
       const safePublicFetch = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
 
@@ -1977,11 +2029,14 @@ export default {
               };
             }
             try {
-              const hasCallerCookies =
-                (typeof cleanArgs.cookies === 'string' && cleanArgs.cookies.trim().length > 0) ||
-                (Array.isArray(cleanArgs.cookies) && cleanArgs.cookies.length > 0) ||
-                (cleanArgs.cookies !== null && typeof cleanArgs.cookies === 'object' && Object.keys(cleanArgs.cookies as object).length > 0);
-              if (hasCallerCookies || cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
+              const cookieRejection = findCallerCookieRejection(cleanArgs);
+              if (cookieRejection.rejected) {
+                return {
+                  status: 400,
+                  body: buildSessionCookieRejectedBody(isPrivateRequestPayload(cleanArgs, effectiveUserId)),
+                };
+              }
+              if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
                 cleanArgs.visibility = 'private';
               }
               if (
@@ -2458,6 +2513,7 @@ export default {
         metaDb: env.META,
         vaultMasterKey: env.VAULT_MASTER_KEY,
         vaultStore,
+        apiKeyVaultStore,
         safePublicFetch,
         selfHost: url.hostname,
         oauthStore,
@@ -3118,13 +3174,14 @@ export default {
             );
           }
           try {
-            const hasCallerCookies =
-              (typeof cleanScrapeObj.cookies === 'string' && cleanScrapeObj.cookies.trim().length > 0) ||
-              (Array.isArray(cleanScrapeObj.cookies) && cleanScrapeObj.cookies.length > 0) ||
-              (cleanScrapeObj.cookies !== null &&
-                typeof cleanScrapeObj.cookies === 'object' &&
-                Object.keys(cleanScrapeObj.cookies as object).length > 0);
-            if (hasCallerCookies || cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
+            const cookieRejection = findCallerCookieRejection(cleanScrapeObj);
+            if (cookieRejection.rejected) {
+              return Response.json(buildSessionCookieRejectedBody(isPrivateScrapeReq), {
+                status: 400,
+                headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' },
+              });
+            }
+            if (cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
               cleanScrapeObj.visibility = 'private';
             }
             const cleanPayload = cleanScrapeObj as ScrapeRequestPayload;
@@ -3522,6 +3579,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const releaseInteractSlot = tryAcquireUserConcurrencySlot(
             inFlightInteractsByUser,
             callerUserId,
@@ -3608,6 +3671,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
           if (!releaseMapSlot) {
             return userQuotaExceededResponse(
@@ -3687,6 +3756,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const out = await executeSearchCall({
             payload,
             env,
@@ -3815,6 +3890,12 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const batchHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: batchHdrs,
+            });
+          }
           if ((inFlightScrapesByUser.get(callerUserId) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
             return userQuotaExceededResponse(
               `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
@@ -4014,6 +4095,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
           const agentWaitUntil = trackedCtx?.waitUntil
             ? (p: Promise<unknown>) => trackedCtx.waitUntil(p)
@@ -4242,6 +4329,12 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const crawlHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: crawlHdrs,
+            });
+          }
           let displayCollectionId: string | undefined;
           if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
             const resolvedColl = resolveUserCollectionId(payload.collectionId, auth.userId, isPrivateReq ? 'private' : 'public');
@@ -4571,6 +4664,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const callerAuthTier = auth.role ?? (callerUserId === 'owner' ? 'owner' : 'member');
           const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
             inFlightScrapesByUser,
@@ -4851,8 +4950,21 @@ export default {
               return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
             }
             const parsedReq = parsedRaw as Record<string, unknown>;
+            if (findCallerCookieRejection(parsedReq).rejected || findCallerCookieRejection(parsedReq.options).rejected) {
+              return Response.json(buildSessionCookieRejectedBody(false), {
+                status: 400,
+                headers: { 'cache-control': 'no-store' },
+              });
+            }
             if (url.pathname === '/fetch') {
               if (typeof parsedReq.url === 'string') {
+                const detectOnlyHit = classifyDetectOnly(parsedReq.url);
+                if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+                  return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
+                    status: 422,
+                    headers: { 'cache-control': 'no-store' },
+                  });
+                }
                 const wikiArt = parseWikipediaArticleUrl(parsedReq.url);
                 if (wikiArt) {
                   const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });
@@ -4871,11 +4983,30 @@ export default {
                   ? (parsedReq.urls as unknown[])
                   : [];
               for (const item of rawItems) {
+                if (
+                  item &&
+                  typeof item === 'object' &&
+                  !Array.isArray(item) &&
+                  (findCallerCookieRejection(item).rejected ||
+                    findCallerCookieRejection((item as Record<string, unknown>).options).rejected)
+                ) {
+                  return Response.json(buildSessionCookieRejectedBody(false), {
+                    status: 400,
+                    headers: { 'cache-control': 'no-store' },
+                  });
+                }
                 const rawItemUrl =
                   item && typeof item === 'object' && !Array.isArray(item)
                     ? (item as Record<string, unknown>).url
                     : item;
                 if (typeof rawItemUrl === 'string') {
+                  const detectOnlyHit = classifyDetectOnly(rawItemUrl);
+                  if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+                    return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
+                      status: 422,
+                      headers: { 'cache-control': 'no-store' },
+                    });
+                  }
                   const wikiArt = parseWikipediaArticleUrl(rawItemUrl);
                   if (wikiArt) {
                     const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });

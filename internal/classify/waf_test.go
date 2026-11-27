@@ -467,3 +467,52 @@ func TestClassifyWAFLayer3DOMDetectors(t *testing.T) {
 		})
 	}
 }
+
+func TestClassifyContentStateLocalizedRedirectsAndErrorTitle(t *testing.T) {
+	// 1. Localized, nested, 404-page, and ?error=1 redirects -> soft_404
+	longBody := strings.Repeat("Navigation link item in site header and footer. ", 40)
+	for _, finURL := range []string{
+		"https://site.example/en-us/error/",
+		"https://site.example/error/404",
+		"https://site.example/errors/not-found",
+		"https://site.example/not-found/item",
+		"https://site.example/404-page.html",
+		"https://site.example/catalog?error=1",
+	} {
+		res := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      "https://site.example/products/widget",
+			FinalURL: finURL,
+			Markdown: longBody,
+		})
+		if res.State != "soft_404" {
+			t.Fatalf("expected redirect to %q to classify soft_404, got %+v", finURL, res)
+		}
+	}
+
+	// 2. Non-redirected 180-word nav-chrome HTML with unambiguous <title>404 Page Not Found</title> -> soft_404
+	navChrome180 := strings.Repeat("navitem ", 180)
+	titleSoft404 := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://site.example/missing-item",
+		FinalURL: "https://site.example/missing-item",
+		RawHTML:  "<html><head><title>404 Page Not Found</title></head><body><nav>" + navChrome180 + "</nav><h1>Page Not Found</h1></body></html>",
+		Markdown: navChrome180,
+	})
+	if titleSoft404.State != "soft_404" {
+		t.Fatalf("expected 180-word <title>404 Page Not Found</title> to classify soft_404, got %+v", titleSoft404)
+	}
+
+	// 3. Technical article discussing HTTP 404 Not Found with >= 120 words must stay active
+	techDoc := strings.Repeat("Detailed HTTP status code documentation explaining server routing and client handling. ", 25)
+	techActive := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example/http-status-codes",
+		FinalURL: "https://docs.example/http-status-codes",
+		RawHTML:  "<html><head><title>How to Handle HTTP 404 Not Found Errors in Go</title></head><body><main><p>" + techDoc + "</p></main></body></html>",
+		Markdown: techDoc,
+	})
+	if techActive.State != "active" {
+		t.Fatalf("expected technical article discussing 404 to stay active, got %+v", techActive)
+	}
+}

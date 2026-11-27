@@ -1,0 +1,36 @@
+{
+  "adapterId": "storerocket",
+  "mode": "twin",
+  "inputUrl": "https://storerocket.io/api/user/OdJERNO8WE/locations",
+  "expectedFetchUrl": "https://storerocket.io/api/user/OdJERNO8WE/locations",
+  "mockPayload": "{\"success\":true,\"results\":{\"locations\":[{\"id\":31731122,\"name\":\"A Better Way Pet Care\",\"lat\":\"34.6980997\",\"lng\":\"-118.1708251\",\"phone\":\"661-948-3939\",\"email\":\"abwpc@icloud.com\",\"url\":\"http://abetterwaypetcare.com\",\"slug\":\"a-better-way-pet-care-lancaster-ca\",\"visible\":1,\"marker_id\":null,\"address\":\"44830 Valley Central Way, Lancaster, CA, 93536\",\"display_address\":\"44830 Valley Central Way, Lancaster, CA, 93536\",\"address_line_1\":\"44830 Valley Central Way\",\"address_line_2\":null,\"city\":\"Lancaster\",\"state\":\"CA\",\"postcode\":\"93536\",\"country\":null,\"location_type_id\":11967,\"image_url\":null,\"timezone\":\"America/New_York\",\"facebook\":null,\"instagram\":null,\"x_twitter\":null,\"yelp_id\":null,\"location_type_name\":\"Standard\",\"priority\":1,\"location_type_show_label\":0,\"marker_image\":null,\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null,\"filters\":[],\"fields\":[],\"callsToAction\":[],\"images\":[],\"cover_image\":null,\"locationType\":{\"id\":11967,\"name\":\"Standard\",\"priority\":1,\"show_label\":0},\"marker\":{\"id\":null,\"image\":null},\"hours\":{\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null},\"socials\":[],\"obf_id\":\"gprnD7mEpX\",\"postcode_first\":false},{\"id\":7137036,\"name\":\"A Natural Pet Pantry\",\"lat\":\"27.1810522\",\"lng\":\"-82.4838422\",\"phone\":\"\",\"email\":\"\",\"url\":\"\",\"slug\":\"a-natural-pet-pantry-osprey-fl\",\"visible\":1,\"marker_id\":null,\"address\":\"1086 S Tamiami Trl, Osprey, FL, 34229, US\",\"display_address\":\"1086 S Tamiami Trl, Osprey, FL, 34229, US\",\"address_line_1\":\"1086 S Tamiami Trl,\",\"address_line_2\":\"\",\"city\":\"Osprey\",\"state\":\"FL\",\"postcode\":\"34229\",\"country\":\"US\",\"location_type_id\":11967,\"image_url\":null,\"timezone\":\"America/Havana\",\"facebook\":null,\"instagram\":null,\"x_twitter\":null,\"yelp_id\":null,\"location_type_name\":\"Standard\",\"priority\":1,\"location_type_show_label\":0,\"marker_image\":null,\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null,\"filters\":[],\"fields\":[],\"callsToAction\":[],\"images\":[],\"cover_image\":null,\"locationType\":{\"id\":11967,\"name\":\"Standard\",\"priority\":1,\"show_label\":0},\"marker\":{\"id\":null,\"image\":null},\"hours\":{\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null},\"socials\":[],\"obf_id\":\"OJNxVA5npn\",\"postcode_first\":false},{\"id\":10580828,\"name\":\"A Natural Pet Pantry\",\"lat\":\"27.1810522\",\"lng\":\"-82.4838422\",\"phone\":\"(941) 228-5610\",\"email\":\"\",\"url\":\"\",\"slug\":\"a-natural-pet-pantry-osprey-fl-2\",\"visible\":1,\"marker_id\":2950,\"address\":\"1086 S. Tamiami Trail, Osprey, FL, US, 34229\",\"display_address\":\"1086 S. Tamiami Trail, Osprey, FL, US, 34229\",\"address_line_1\":\"1086 S. Tamiami Trail\",\"address_line_2\":\"\",\"city\":\"Osprey\",\"state\":\"FL\",\"postcode\":\"US\",\"country\":\"34229\",\"location_type_id\":11967,\"image_url\":null,\"timezone\":\"America/Havana\",\"facebook\":null,\"instagram\":null,\"x_twitter\":null,\"yelp_id\":null,\"location_type_name\":\"Standard\",\"priority\":1,\"location_type_show_label\":0,\"marker_image\":\"yi7qjXJc.png\",\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null,\"filters\":[],\"fields\":[],\"callsToAction\":[],\"images\":[],\"cover_image\":null,\"locationType\":{\"id\":11967,\"name\":\"Standard\",\"priority\":1,\"show_label\":0},\"marker\":{\"id\":2950,\"image\":\"yi7qjXJc.png\"},\"hours\":{\"mon\":null,\"tue\":null,\"wed\":null,\"thu\":null,\"fri\":null,\"sat\":null,\"sun\":null},\"socials\":[],\"obf_id\":\"k4Y6Lk5mJX\",\"postcode_first\":false}]}}",
+  "expectTitleIncludes": "A Better Way Pet Care",
+  "expectMarkdownIncludes": [
+    "44830 Valley Central Way",
+    "Lancaster"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Widget not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://storerocket.io/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Locator failed.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/storerocket.js\"></script></body></html>"
+    }
+  ]
+}

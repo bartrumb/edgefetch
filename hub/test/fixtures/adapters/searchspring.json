@@ -1,0 +1,36 @@
+{
+  "adapterId": "searchspring",
+  "mode": "twin",
+  "inputUrl": "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native",
+  "expectedFetchUrl": "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native",
+  "mockPayload": "{\"pagination\":{\"totalResults\":951},\"results\":[{\"uid\":\"44886\",\"sku\":\"GRP41034\",\"name\":\"Rockler Pro Lift Router Lift\",\"brand\":\"Rockler\",\"price\":\"399.99\",\"url\":\"/rockler-pro-lift-router-lift\"}]}",
+  "expectTitleIncludes": "Rockler Pro Lift Router Lift",
+  "expectMarkdownIncludes": [
+    "Rockler Pro Lift Router Lift",
+    "399.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Search endpoint not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.searchspring.net/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Search error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Search service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Enable JavaScript to search.</noscript><script src=\"/search.js\"></script></body></html>"
+    }
+  ]
+}

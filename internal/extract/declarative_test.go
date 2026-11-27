@@ -55,6 +55,16 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		t.Fatalf("expected at least 56 .yaml files in manifests/, got %d", yamlCount)
 	}
 
+	htmlExampleOnlyWithTwinRoutes := map[string]bool{
+		// Intentionally HTML-only exampleUrls (page-key twin endpoints require merchant keys or robots.txt forbids /api/).
+		"arc-xp":                 true,
+		"atlassian-statuspage":   true,
+		"bazaarvoice":            true,
+		"hcl-websphere-commerce": true,
+		"powerreviews":           true,
+		"sap-commerce-occ":       true,
+		"yext-locator":           true,
+	}
 	validCats := map[string]bool{
 		"developer": true, "genai": true, "jobs": true, "finance": true,
 		"public-records": true, "research-health": true, "commerce-social": true,
@@ -78,8 +88,13 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 			}
 		}
 		resolvedCount := 0
+		isPageKeyAdapter := entry.RequiresPageKeyOptIn || entry.AuthMode == "page-key"
 		for _, ex := range entry.ExampleURLs {
-			m, ok := ResolveDeclarativeTwin(ex)
+			mDefault, okDefault := ResolveDeclarativeTwin(ex)
+			if isPageKeyAdapter && okDefault && mDefault != nil && mDefault.RequiresPageKeyOptIn {
+				t.Fatalf("page-key adapter %q unexpectedly resolved with default AllowPageKeyTwins=false on %q", entry.ID, ex)
+			}
+			m, ok := ResolveDeclarativeTwinWithOptions(ex, DeclarativeResolveOptions{AllowPageKeyTwins: isPageKeyAdapter})
 			if !ok || m == nil {
 				continue
 			}
@@ -91,11 +106,62 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 				t.Fatalf("adapter %q unexpected kind %q", entry.ID, m.Kind)
 			}
 		}
-		if hasTwinMode && resolvedCount == 0 {
+		if hasTwinMode && resolvedCount == 0 && !htmlExampleOnlyWithTwinRoutes[entry.ID] {
 			t.Fatalf("twin-capable adapter %q failed to resolve any of its exampleUrls: %v", entry.ID, entry.ExampleURLs)
 		}
 		if !hasTwinMode && resolvedCount > 0 {
 			t.Fatalf("non-twin adapter %q unexpectedly resolved twin on exampleUrls", entry.ID)
+		}
+	}
+	// Verify twin routes for every page-key and HTML-example hybrid adapter explicitly.
+	for _, tc := range []struct {
+		id      string
+		url     string
+		pageKey bool
+	}{
+		{"algolia", "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple", true},
+		{"bazaarvoice", "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4", true},
+		{"powerreviews", "https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews", true},
+		{"yext-locator", "https://liveapi.yext.com/v2/accounts/me/entities", true},
+		{"atlassian-statuspage", "https://status.example.com/api/v2/summary.json", false},
+		{"arc-xp", "https://news.example.com/pf/api/v3/content/fetch/story", false},
+		{"sap-commerce-occ", "https://store.example.com/occ/v2/electronics/products/300938", false},
+		{"hcl-websphere-commerce", "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/ABC100", false},
+	} {
+		if tc.pageKey {
+			if mOff, okOff := ResolveDeclarativeTwin(tc.url); okOff || mOff != nil {
+				t.Fatalf("expected page-key twin %q to stay disabled by default, got %+v", tc.id, mOff)
+			}
+		}
+		mOn, okOn := ResolveDeclarativeTwinWithOptions(tc.url, DeclarativeResolveOptions{AllowPageKeyTwins: tc.pageKey})
+		if !okOn || mOn == nil || mOn.AdapterID != tc.id {
+			t.Fatalf("expected %q twin route %q to resolve, got ok=%v m=%+v", tc.id, tc.url, okOn, mOn)
+		}
+	}
+	if defaultReg != nil {
+		checkBullets := func(adapterID, scope string, specs []DeclarativeBulletSpec) {
+			for _, b := range specs {
+				if strings.ContainsAny(b.Label, "{}") {
+					t.Fatalf("adapter %q %s label %q contains template braces", adapterID, scope, b.Label)
+				}
+			}
+		}
+		for _, man := range defaultReg.manifests {
+			if man.Extract != nil {
+				checkBullets(man.ID, "extract.metaLine", man.Extract.MetaLine)
+				checkBullets(man.ID, "extract.bullets", man.Extract.Bullets)
+			}
+			for _, r := range man.Routes {
+				checkBullets(man.ID, "route.metaLine", r.Extract.MetaLine)
+				checkBullets(man.ID, "route.bullets", r.Extract.Bullets)
+			}
+			for _, hr := range man.HTMLRoutes {
+				checkBullets(man.ID, "htmlRoute.bullets", hr.Bullets)
+				if hr.Extract != nil {
+					checkBullets(man.ID, "htmlRoute.extract.metaLine", hr.Extract.MetaLine)
+					checkBullets(man.ID, "htmlRoute.extract.bullets", hr.Extract.Bullets)
+				}
+			}
 		}
 	}
 
@@ -482,15 +548,15 @@ func TestDeclarativeRegistryFSAndWildcardMatching(t *testing.T) {
 	}
 
 	// Wildcard suffix (*.wild.example.com) and prefix (prefix.*) resolution + {host} expansion
-	mSuf, ok := resolveDeclarativeTwinWithRegistry(reg, "https://sub.wild.example.com/a")
+	mSuf, ok := resolveDeclarativeTwinWithRegistry(reg, "https://sub.wild.example.com/a", DeclarativeResolveOptions{})
 	if !ok || mSuf.FetchURL != "https://sub.wild.example.com/api" || mSuf.Accept != "application/json" {
 		t.Fatalf("wildcard suffix twin failed: ok=%v m=%+v", ok, mSuf)
 	}
-	mPre, ok := resolveDeclarativeTwinWithRegistry(reg, "https://prefix.org/a")
+	mPre, ok := resolveDeclarativeTwinWithRegistry(reg, "https://prefix.org/a", DeclarativeResolveOptions{})
 	if !ok || mPre.FetchURL != "https://prefix.org/api" {
 		t.Fatalf("wildcard prefix twin failed: ok=%v m=%+v", ok, mPre)
 	}
-	if _, ok := resolveDeclarativeTwinWithRegistry(reg, "https:///a"); ok {
+	if _, ok := resolveDeclarativeTwinWithRegistry(reg, "https:///a", DeclarativeResolveOptions{}); ok {
 		t.Fatal("empty host URL must return false")
 	}
 }
@@ -731,7 +797,7 @@ func TestDeclarativeHelpersAndSyntheticTwinCoverage(t *testing.T) {
 		}},
 	}
 	uA, _ := url.Parse("https://ex.com/a")
-	if _, ok := resolveManifestTwinOnParsedURL(unsafeAdapter, uA, "ex.com", []string{"a"}); ok {
+	if _, ok := resolveManifestTwinOnParsedURL(unsafeAdapter, uA, "ex.com", []string{"a"}, DeclarativeResolveOptions{}); ok {
 		t.Fatal("unsafe twin fetchUrl must be rejected")
 	}
 
@@ -1699,5 +1765,83 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	}
 	if hasUnescapedClickableEvilLinkR10(jvDoc.Markdown) || !strings.Contains(jvDoc.Markdown, `\*bad\*\*`) {
 		t.Fatalf("R4-GO-3c: jobvite MetaItalicTemplate leaked link or asterisk breakout:\n%s", jvDoc.Markdown)
+	}
+}
+
+func TestDeclarativePageKeyOptInAndWave2SchemaFields(t *testing.T) {
+	yamlManifest := `
+id: sample-pagekey
+name: Sample PageKey Adapter
+category: commerce-social
+description: Sample page-key adapter manifest for Wave 2A schema and opt-in gate tests.
+domains:
+  - shop.example.com
+exampleUrls:
+  - https://shop.example.com/search?q=gravel
+auth_mode: page-key
+requires_page_key_opt_in: true
+user_agent_profile: openstreetmap
+min_interval_ms: 1000
+max_cache_ttl_ms: 86400000
+match:
+  pathPrefix: /search
+twin:
+  fetchUrl: https://shop.example.com/api/search?q=gravel
+  kind: json
+  accept: application/json
+  requires_page_key_opt_in: true
+  auth_mode: page-key
+extract:
+  titleTemplate: "Search Results"
+  vars:
+    body:
+      paths: ["summary"]
+  bodyVar: body
+`
+	m, err := ParseDeclarativeYAMLManifest([]byte(yamlManifest))
+	if err != nil {
+		t.Fatalf("ParseDeclarativeYAMLManifest(sample-pagekey) failed: %v", err)
+	}
+	if m.AuthMode != "page-key" || !m.RequiresPageKeyOptIn || m.UserAgentProfile != "openstreetmap" || m.MinIntervalMs != 1000 || m.MaxCacheTtlMs != 86400000 {
+		t.Fatalf("unexpected parsed Wave 2A schema fields: %+v", m)
+	}
+	// Default OFF: page-key twin MUST NOT resolve when AllowPageKeyTwins is false/omitted!
+	if tmOff, okOff := ResolveTwinOnManifest(m, "https://shop.example.com/search?q=gravel"); okOff || tmOff != nil {
+		t.Fatalf("expected page-key twin to remain OFF by default, got %+v", tmOff)
+	}
+	// Opt-in ON: page-key twin resolves with propagated policy metadata!
+	tmOn, okOn := ResolveTwinOnManifestWithOptions(m, "https://shop.example.com/search?q=gravel", DeclarativeResolveOptions{AllowPageKeyTwins: true})
+	if !okOn || tmOn == nil {
+		t.Fatal("expected page-key twin to resolve when AllowPageKeyTwins=true")
+	}
+	if !tmOn.RequiresPageKeyOptIn || tmOn.AuthMode != "page-key" || tmOn.UserAgentProfile != "openstreetmap" || tmOn.MinIntervalMs != 1000 || tmOn.MaxCacheTtlMs != 86400000 {
+		t.Fatalf("unexpected resolved twin policy metadata: %+v", tmOn)
+	}
+
+	// detect_only manifest without routes/htmlRoutes/catalog must also validate cleanly
+	detectOnlyYAML := `
+id: sample-detect-only
+name: Sample Detect Only
+category: public-records
+description: Detect-only manifest verifying schema parity without twin or htmlRoutes.
+domains:
+  - portal.example.gov
+exampleUrls:
+  - https://portal.example.gov/records
+auth_mode: detect-only
+detect_only:
+  official_api: Official Portal API
+  recommended_mcp: portal-mcp
+  handoff_adapter: courtlistener
+  allow_json_ld_fallback: false
+  reason: Disallows automated scraping.
+  guidance: Use the official API or user-authorized MCP.
+`
+	dm, dErr := ParseDeclarativeYAMLManifest([]byte(detectOnlyYAML))
+	if dErr != nil {
+		t.Fatalf("ParseDeclarativeYAMLManifest(sample-detect-only) failed: %v", dErr)
+	}
+	if dm.DetectOnly == nil || dm.DetectOnly.HandoffAdapter != "courtlistener" || dm.AuthMode != "detect-only" {
+		t.Fatalf("unexpected detect_only manifest parse: %+v", dm)
 	}
 }

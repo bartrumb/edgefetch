@@ -12,7 +12,12 @@
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { compileSafeUserRegex } from './safe-input';
-import type { OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+} from './storage';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from './wasm-bridge';
 
 export type PayPeriod = 'year' | 'month' | 'week' | 'day' | 'hour';
@@ -1507,6 +1512,14 @@ export async function executeJobsCall(params: {
 
   const runJobs = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
     const { payload, env } = params;
+    if (findCallerCookieRejection(payload).rejected) {
+      return {
+        status: 400,
+        body: buildSessionCookieRejectedBody(
+          isPrivateRequestPayload(payload as Record<string, unknown>, resolvedCallerId === 'public' ? 'owner' : resolvedCallerId),
+        ),
+      };
+    }
     const rawExecuteSearch = params.executeSearch;
     const executeSearch = (args: Record<string, unknown>) =>
       activeTracer ? activeTracer.run(() => rawExecuteSearch(args)) : rawExecuteSearch(args);

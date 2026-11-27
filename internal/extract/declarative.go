@@ -213,15 +213,27 @@ type DeclarativePathOverrideSpec struct {
 
 // DeclarativeTwinSpec describes the 1-hop HTTPS JSON/text endpoint upgrade.
 type DeclarativeTwinSpec struct {
-	ID                 string                       `json:"id,omitempty"`
-	FetchURL           string                       `json:"fetchUrl"`
-	RawPathParams      []string                     `json:"rawPathParams,omitempty"`
-	OverridePathIf     *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
-	SetQueryParams     map[string]string            `json:"setQueryParams,omitempty"`
-	DefaultQueryParams map[string]string            `json:"defaultQueryParams,omitempty"`
-	Kind               string                       `json:"kind"`
-	Accept             string                       `json:"accept"`
-	MaxBytes           int                          `json:"maxBytes,omitempty"`
+	ID                   string                       `json:"id,omitempty"`
+	FetchURL             string                       `json:"fetchUrl"`
+	RawPathParams        []string                     `json:"rawPathParams,omitempty"`
+	OverridePathIf       *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
+	SetQueryParams       map[string]string            `json:"setQueryParams,omitempty"`
+	DefaultQueryParams   map[string]string            `json:"defaultQueryParams,omitempty"`
+	Kind                 string                       `json:"kind"`
+	Accept               string                       `json:"accept"`
+	MaxBytes             int                          `json:"maxBytes,omitempty"`
+	RequiresPageKeyOptIn bool                         `json:"requires_page_key_opt_in,omitempty"`
+	AuthMode             string                       `json:"auth_mode,omitempty"`
+}
+
+// DeclarativeDetectOnlySpec describes structured guidance for detect-only / official-API-only targets.
+type DeclarativeDetectOnlySpec struct {
+	OfficialAPI         string `json:"official_api,omitempty"`
+	RecommendedMCP      string `json:"recommended_mcp,omitempty"`
+	HandoffAdapter      string `json:"handoff_adapter,omitempty"`
+	AllowJSONLDFallback bool   `json:"allow_json_ld_fallback,omitempty"`
+	Reason              string `json:"reason,omitempty"`
+	Guidance            string `json:"guidance,omitempty"`
 }
 
 // DeclarativeDynamicKeyPath looks up root[Base][vars[KeyVar]][SubPath].
@@ -662,19 +674,25 @@ type DeclarativeCatalogConfig struct {
 
 // DeclarativeAdapterManifest is the canonical shared Go + TypeScript declarative YAML v2 adapter contract.
 type DeclarativeAdapterManifest struct {
-	ID              string                     `json:"id"`
-	Name            string                     `json:"name"`
-	Category        string                     `json:"category"`
-	Description     string                     `json:"description"`
-	Domains         []string                   `json:"domains"`
-	UniversalEngine bool                       `json:"universalEngine,omitempty"`
-	ExampleURLs     []string                   `json:"exampleUrls"`
-	Match           *DeclarativeMatchSpec      `json:"match,omitempty"`
-	Twin            *DeclarativeTwinSpec       `json:"twin,omitempty"`
-	Extract         *DeclarativeExtractSpec    `json:"extract,omitempty"`
-	Routes          []DeclarativeRouteSpec     `json:"routes,omitempty"`
-	HTMLRoutes      []DeclarativeHTMLRouteSpec `json:"htmlRoutes,omitempty"`
-	Catalog         *DeclarativeCatalogConfig  `json:"catalog,omitempty"`
+	ID                   string                     `json:"id"`
+	Name                 string                     `json:"name"`
+	Category             string                     `json:"category"`
+	Description          string                     `json:"description"`
+	Domains              []string                   `json:"domains"`
+	UniversalEngine      bool                       `json:"universalEngine,omitempty"`
+	ExampleURLs          []string                   `json:"exampleUrls"`
+	AuthMode             string                     `json:"auth_mode,omitempty"`
+	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`
+	UserAgentProfile     string                     `json:"user_agent_profile,omitempty"`
+	MinIntervalMs        int                        `json:"min_interval_ms,omitempty"`
+	MaxCacheTtlMs        int                        `json:"max_cache_ttl_ms,omitempty"`
+	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
+	Match                *DeclarativeMatchSpec      `json:"match,omitempty"`
+	Twin                 *DeclarativeTwinSpec       `json:"twin,omitempty"`
+	Extract              *DeclarativeExtractSpec    `json:"extract,omitempty"`
+	Routes               []DeclarativeRouteSpec     `json:"routes,omitempty"`
+	HTMLRoutes           []DeclarativeHTMLRouteSpec `json:"htmlRoutes,omitempty"`
+	Catalog              *DeclarativeCatalogConfig  `json:"catalog,omitempty"`
 }
 
 // DeclarativeManifest is an alias for DeclarativeAdapterManifest.
@@ -687,14 +705,24 @@ type compiledManifestBundle struct {
 
 // DeclarativeAdapterSummary describes an embedded declarative site adapter in `GET /v1/extractors` and MCP `find_extractors`.
 type DeclarativeAdapterSummary struct {
-	ID              string   `json:"id"`
-	Name            string   `json:"name"`
-	Category        string   `json:"category"`
-	Description     string   `json:"description"`
-	Modes           []string `json:"modes"`
-	Domains         []string `json:"domains"`
-	UniversalEngine bool     `json:"universalEngine"`
-	ExampleURLs     []string `json:"exampleUrls"`
+	ID                   string   `json:"id"`
+	Name                 string   `json:"name"`
+	Category             string   `json:"category"`
+	Description          string   `json:"description"`
+	Modes                []string `json:"modes"`
+	Domains              []string `json:"domains"`
+	UniversalEngine      bool     `json:"universalEngine"`
+	ExampleURLs          []string `json:"exampleUrls"`
+	AuthMode             string   `json:"authMode,omitempty"`
+	RequiresPageKeyOptIn bool     `json:"requiresPageKeyOptIn,omitempty"`
+	UserAgentProfile     string   `json:"userAgentProfile,omitempty"`
+	MinIntervalMs        int      `json:"minIntervalMs,omitempty"`
+	MaxCacheTtlMs        int      `json:"maxCacheTtlMs,omitempty"`
+}
+
+// DeclarativeResolveOptions controls opt-in twin resolution behavior (e.g. `page-key` twins default OFF).
+type DeclarativeResolveOptions struct {
+	AllowPageKeyTwins bool
 }
 
 // DeclarativeFormattedDoc holds the structured Markdown and metadata produced from a declarative twin payload.
@@ -714,11 +742,17 @@ type DeclarativeFormattedDoc struct {
 
 // DeclarativeTwinMatch represents a resolved 1-hop declarative twin upgrade ready to fetch and format.
 type DeclarativeTwinMatch struct {
-	ID        string
-	AdapterID string
-	FetchURL  string
-	Kind      classify.Kind
-	Accept    string
+	ID                   string
+	AdapterID            string
+	FetchURL             string
+	FallbackFetchURL     string
+	Kind                 classify.Kind
+	Accept               string
+	RequiresPageKeyOptIn bool
+	AuthMode             string
+	UserAgentProfile     string
+	MinIntervalMs        int
+	MaxCacheTtlMs        int
 
 	route           DeclarativeRouteSpec
 	params          map[string]string
@@ -1048,12 +1082,43 @@ func validateStrictASCIIJSONKeys(raw []byte) error {
 	return validateValueAgainstReflectTypeGo(top, reflect.TypeOf(DeclarativeAdapterManifest{}), "manifest")
 }
 
+func isValidAuthModeGo(mode string) bool {
+	switch mode {
+	case "", "pub", "page-key", "key", "html", "detect-only":
+		return true
+	default:
+		return false
+	}
+}
+
 func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	if !isValidAdapterIDGo(m.ID) {
 		return fmt.Errorf("manifest has invalid id %q", m.ID)
 	}
 	if strings.TrimSpace(m.Name) == "" || len(m.Domains) == 0 || len(m.ExampleURLs) == 0 {
 		return fmt.Errorf("manifest %q missing required metadata", m.ID)
+	}
+	if !isValidAuthModeGo(m.AuthMode) {
+		return fmt.Errorf("manifest %q has invalid auth_mode %q", m.ID, m.AuthMode)
+	}
+	if m.UserAgentProfile != "" {
+		if len(m.UserAgentProfile) > 128 {
+			return fmt.Errorf("manifest %q user_agent_profile exceeds 128 chars", m.ID)
+		}
+		for idx := 0; idx < len(m.UserAgentProfile); idx++ {
+			if m.UserAgentProfile[idx] < 0x20 || m.UserAgentProfile[idx] > 0x7e {
+				return fmt.Errorf("manifest %q user_agent_profile must be printable ASCII", m.ID)
+			}
+		}
+	}
+	if m.MinIntervalMs < 0 || m.MinIntervalMs > 604_800_000 {
+		return fmt.Errorf("manifest %q min_interval_ms (%d) out of range", m.ID, m.MinIntervalMs)
+	}
+	if m.MaxCacheTtlMs < 0 || m.MaxCacheTtlMs > 604_800_000 {
+		return fmt.Errorf("manifest %q max_cache_ttl_ms (%d) out of range", m.ID, m.MaxCacheTtlMs)
+	}
+	if m.DetectOnly != nil && m.DetectOnly.HandoffAdapter != "" && !isValidAdapterIDGo(m.DetectOnly.HandoffAdapter) {
+		return fmt.Errorf("manifest %q detect_only.handoff_adapter %q is invalid", m.ID, m.DetectOnly.HandoffAdapter)
 	}
 	switch m.Category {
 	case "developer", "genai", "jobs", "finance", "public-records", "research-health", "commerce-social":
@@ -1108,8 +1173,13 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	}
 
 	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil
-	if m.Twin != nil && m.Twin.MaxBytes != 0 && (m.Twin.MaxBytes < 16_384 || m.Twin.MaxBytes > (4<<20)) {
-		return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
+	if m.Twin != nil {
+		if !isValidAuthModeGo(m.Twin.AuthMode) {
+			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
+		}
+		if m.Twin.MaxBytes != 0 && (m.Twin.MaxBytes < 16_384 || m.Twin.MaxBytes > (4<<20)) {
+			return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
+		}
 	}
 	if hasSingle && (m.Match == nil || m.Twin == nil || m.Extract == nil) {
 		return fmt.Errorf("manifest %q single-route shorthand requires match, twin, and extract", m.ID)
@@ -1121,11 +1191,14 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			Extract: *m.Extract,
 		}}
 	}
-	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil {
-		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, or catalog", m.ID)
+	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil && m.DetectOnly == nil {
+		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, catalog, or detect_only", m.ID)
 	}
 
 	for i, r := range m.Routes {
+		if !isValidAuthModeGo(r.Twin.AuthMode) {
+			return fmt.Errorf("manifest %q route %d twin has invalid auth_mode %q", m.ID, i, r.Twin.AuthMode)
+		}
 		if r.Twin.Kind != "json" && r.Twin.Kind != "text" {
 			return fmt.Errorf("manifest %q route %d has unsupported twin kind %q", m.ID, i, r.Twin.Kind)
 		}
@@ -1370,6 +1443,9 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	if m.Catalog != nil {
 		modes = append(modes, "catalog")
 	}
+	if m.DetectOnly != nil {
+		modes = append(modes, "detect-only")
+	}
 
 	reg.manifests = append(reg.manifests, m)
 	if reg.byID == nil {
@@ -1377,14 +1453,19 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	}
 	reg.byID[m.ID] = m
 	reg.summaries = append(reg.summaries, DeclarativeAdapterSummary{
-		ID:              m.ID,
-		Name:            m.Name,
-		Category:        m.Category,
-		Description:     m.Description,
-		Modes:           modes,
-		Domains:         append([]string(nil), m.Domains...),
-		UniversalEngine: m.UniversalEngine,
-		ExampleURLs:     append([]string(nil), m.ExampleURLs...),
+		ID:                   m.ID,
+		Name:                 m.Name,
+		Category:             m.Category,
+		Description:          m.Description,
+		Modes:                modes,
+		Domains:              append([]string(nil), m.Domains...),
+		UniversalEngine:      m.UniversalEngine,
+		ExampleURLs:          append([]string(nil), m.ExampleURLs...),
+		AuthMode:             m.AuthMode,
+		RequiresPageKeyOptIn: m.RequiresPageKeyOptIn || m.AuthMode == "page-key",
+		UserAgentProfile:     m.UserAgentProfile,
+		MinIntervalMs:        m.MinIntervalMs,
+		MaxCacheTtlMs:        m.MaxCacheTtlMs,
 	})
 
 	for _, d := range m.Domains {
@@ -1529,14 +1610,19 @@ func ListDeclarativeAdapters() []DeclarativeAdapterSummary {
 	out := make([]DeclarativeAdapterSummary, len(reg.summaries))
 	for i, s := range reg.summaries {
 		out[i] = DeclarativeAdapterSummary{
-			ID:              s.ID,
-			Name:            s.Name,
-			Category:        s.Category,
-			Description:     s.Description,
-			Modes:           append([]string(nil), s.Modes...),
-			Domains:         append([]string(nil), s.Domains...),
-			UniversalEngine: s.UniversalEngine,
-			ExampleURLs:     append([]string(nil), s.ExampleURLs...),
+			ID:                   s.ID,
+			Name:                 s.Name,
+			Category:             s.Category,
+			Description:          s.Description,
+			Modes:                append([]string(nil), s.Modes...),
+			Domains:              append([]string(nil), s.Domains...),
+			UniversalEngine:      s.UniversalEngine,
+			ExampleURLs:          append([]string(nil), s.ExampleURLs...),
+			AuthMode:             s.AuthMode,
+			RequiresPageKeyOptIn: s.RequiresPageKeyOptIn,
+			UserAgentProfile:     s.UserAgentProfile,
+			MinIntervalMs:        s.MinIntervalMs,
+			MaxCacheTtlMs:        s.MaxCacheTtlMs,
 		}
 	}
 	return out
@@ -1646,12 +1732,18 @@ func matchesHostPatternLinearGo(host, rawPat string) bool {
 	return true
 }
 
-// ResolveDeclarativeTwin checks if `rawURL` matches any embedded declarative adapter and returns its 1-hop twin descriptor.
+// ResolveDeclarativeTwin checks if `rawURL` matches any embedded declarative adapter and returns its 1-hop twin descriptor
+// (with `page-key` opt-in twins disabled by default).
 func ResolveDeclarativeTwin(rawURL string) (*DeclarativeTwinMatch, bool) {
-	return resolveDeclarativeTwinWithRegistry(loadRegistry(), rawURL)
+	return ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})
 }
 
-func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string) (*DeclarativeTwinMatch, bool) {
+// ResolveDeclarativeTwinWithOptions checks if `rawURL` matches any embedded declarative adapter under the given options.
+func ResolveDeclarativeTwinWithOptions(rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
+	return resolveDeclarativeTwinWithRegistry(loadRegistry(), rawURL, opts)
+}
+
+func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	trimmed := strings.TrimSpace(rawURL)
 	u, err := url.Parse(trimmed)
 	if err != nil || u.Scheme != "https" || u.User != nil {
@@ -1701,15 +1793,25 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string)
 
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, adapter := range candidates {
-		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts); ok {
+		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts, opts); ok {
 			return match, true
 		}
 	}
 	return nil, false
 }
 
-func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.URL, host string, rawParts []string) (*DeclarativeTwinMatch, bool) {
+func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.URL, host string, rawParts []string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	for _, route := range adapter.Routes {
+		twinAuthMode := strings.TrimSpace(route.Twin.AuthMode)
+		if twinAuthMode == "" {
+			twinAuthMode = strings.TrimSpace(adapter.AuthMode)
+		}
+		requiresOptIn := route.Twin.RequiresPageKeyOptIn ||
+			twinAuthMode == "page-key" ||
+			(strings.TrimSpace(route.Twin.AuthMode) == "" && adapter.RequiresPageKeyOptIn)
+		if requiresOptIn && !opts.AllowPageKeyTwins {
+			continue
+		}
 		params, matched := matchDeclarativeRoute(route.Match, u, host, rawParts)
 		if !matched {
 			continue
@@ -1729,17 +1831,30 @@ func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.
 		cleanOrig := *u
 		cleanOrig.Fragment = ""
 		cleanOrig.User = nil
+		fallbackFetchURL := ""
+		if adapter.ID == "aem" && strings.HasSuffix(fetchURL, ".model.json") {
+			candInf := fetchURL[:len(fetchURL)-len(".model.json")] + ".infinity.json"
+			if isSafePublicTwinURL(candInf) {
+				fallbackFetchURL = candInf
+			}
+		}
 		return &DeclarativeTwinMatch{
-			ID:              twinID,
-			AdapterID:       adapter.ID,
-			FetchURL:        fetchURL,
-			Kind:            kind,
-			Accept:          normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
-			route:           route,
-			params:          params,
-			origURL:         cleanOrig.String(),
-			domains:         append([]string(nil), adapter.Domains...),
-			universalEngine: adapter.UniversalEngine,
+			ID:                   twinID,
+			AdapterID:            adapter.ID,
+			FetchURL:             fetchURL,
+			FallbackFetchURL:     fallbackFetchURL,
+			Kind:                 kind,
+			Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
+			RequiresPageKeyOptIn: requiresOptIn,
+			AuthMode:             twinAuthMode,
+			UserAgentProfile:     adapter.UserAgentProfile,
+			MinIntervalMs:        adapter.MinIntervalMs,
+			MaxCacheTtlMs:        adapter.MaxCacheTtlMs,
+			route:                route,
+			params:               params,
+			origURL:              cleanOrig.String(),
+			domains:              append([]string(nil), adapter.Domains...),
+			universalEngine:      adapter.UniversalEngine,
 		}, true
 	}
 	return nil, false
@@ -4423,6 +4538,9 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if ext.JSONMode == "paylocity_feed" {
 		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
+	}
+	if doc, handled := formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL); handled || ext.JSONMode != "" && strings.Contains(" algolia_search searchspring_search bazaarvoice_reviews powerreviews_reviews yotpo_reviews stockist_locations storemapper_locations storerocket_locations yext_locator khoros_message statuspage_v2 aem_model arc_xp_ans townnews_blox_json ", " "+ext.JSONMode+" ") {
+		return doc, handled
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {

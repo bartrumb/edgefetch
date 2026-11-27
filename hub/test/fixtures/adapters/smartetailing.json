@@ -1,0 +1,35 @@
+{
+  "adapterId": "smartetailing",
+  "mode": "html",
+  "inputUrl": "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm",
+  "mockPayload": "<!doctype html><html><head><title>Trek Precaliber 16 - Trek Bicycle Chicago</title><link rel=\"stylesheet\" href=\"https://sefiles.net/merchant/822/css/site.css\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Precaliber 16\",\"Brand\":{\"@type\":\"Brand\",\"name\":\"Trek\"},\"sku\":\"556127-1\",\"gtin12\":\"601479130405\",\"description\":\"A fun, durable kids bike designed for confident first rides.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"319.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Precaliber 16</h1><p>A fun, durable kids bike designed for confident first rides.</p></main></body></html>",
+  "expectTitleIncludes": "Precaliber 16",
+  "expectMarkdownIncludes": [
+    "Trek",
+    "319.99",
+    "601479130405"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Bike model not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.trekchicago.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Product unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Bike catalog offline for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

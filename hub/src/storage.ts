@@ -6,6 +6,7 @@
  * operating unchanged when `ARTIFACTS` / `META` / `SEARCH` / `INGEST` are unconfigured.
  */
 
+import { hasExplicitCallerApiKeys } from './api-keys';
 import type { LlmEnvBindings } from './llm';
 import { getActiveCallerAuthContext } from './oauth';
 import { encodeBodyForWire } from './overflow';
@@ -29,7 +30,56 @@ export interface IngestWorkflowParams {
   via: string;
 }
 
-export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings {
+export interface Wave2EnvBindings {
+  EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string;
+  DATA_GOV_API_KEY?: string;
+  COURTLISTENER_API_KEY?: string;
+  SAM_GOV_API_KEY?: string;
+  SENATE_LDA_API_KEY?: string;
+  OPENSTATES_API_KEY?: string;
+  LEGISCAN_API_KEY?: string;
+  OPENCORPORATES_API_KEY?: string;
+  FRED_API_KEY?: string;
+  BLS_API_KEY?: string;
+  BEA_API_KEY?: string;
+  CENSUS_API_KEY?: string;
+  EIA_API_KEY?: string;
+  USDA_NASS_API_KEY?: string;
+  USDA_FDC_API_KEY?: string;
+  NOAA_NCEI_TOKEN?: string;
+  NASA_API_KEY?: string;
+  AIRNOW_API_KEY?: string;
+  RECREATION_GOV_API_KEY?: string;
+  FMCSA_WEB_KEY?: string;
+  TRANSITLAND_API_KEY?: string;
+  USPTO_API_KEY?: string;
+  NARA_API_KEY?: string;
+  DPLA_API_KEY?: string;
+  BESTBUY_API_KEY?: string;
+  WALMART_API_KEY?: string;
+  EBAY_API_KEY?: string;
+  ETSY_API_KEY?: string;
+  KROGER_API_KEY?: string;
+  NYT_API_KEY?: string;
+  TWITCH_API_TOKEN?: string;
+  USAJOBS_API_KEY?: string;
+  USAJOBS_USER_AGENT?: string;
+  LIBRARIES_IO_API_KEY?: string;
+  KAGGLE_API_KEY?: string;
+  YELP_API_KEY?: string;
+  GOOGLE_PLACES_API_KEY?: string;
+  FOURSQUARE_API_KEY?: string;
+  EVENTBRITE_API_KEY?: string;
+  TICKETMASTER_API_KEY?: string;
+  HUD_API_KEY?: string;
+  TRAILFORKS_API_KEY?: string;
+  STRAVA_ACCESS_TOKEN?: string;
+  VAULT_MASTER_KEY?: string;
+  SAFE_PUBLIC_FETCH?: typeof fetch;
+  SAFE_FETCH?: typeof fetch;
+}
+
+export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings, Wave2EnvBindings {
   ARTIFACTS?: R2Bucket;
   META?: D1Database;
   SEARCH?: D1Database;
@@ -122,7 +172,24 @@ export interface NormalizeVisibilityOptions {
   cookies?: unknown;
   preferMcp?: unknown;
   hasAuthContext?: boolean;
+  hasApiKeys?: boolean;
   userId?: string;
+}
+
+export function isTruthyEnvFlag(raw: unknown): boolean {
+  if (typeof raw !== 'string') return false;
+  const v = raw.trim().toLowerCase();
+  return v === 'true' || v === '1';
+}
+
+export function resolveAllowPageKeyTwins(
+  payload?: { allowPageKeyTwins?: unknown } | null,
+  env?: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string } | null,
+): boolean {
+  if (typeof payload?.allowPageKeyTwins === 'boolean') {
+    return payload.allowPageKeyTwins;
+  }
+  return isTruthyEnvFlag(env?.EDGEFETCH_ALLOW_PAGE_KEY_TWINS);
 }
 
 const CALLER_HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -187,10 +254,62 @@ export function hasAnyCallerCookies(cookies: unknown): boolean {
   return false;
 }
 
+export function findCallerCookieRejection(payload: unknown): { rejected: boolean; reason?: string } {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { rejected: false };
+  }
+  const obj = payload as Record<string, unknown>;
+  if (hasAnyCallerCookies(obj.cookies)) {
+    return { rejected: true, reason: 'payload.cookies' };
+  }
+  const hdrs = normalizeCallerHeadersRecord(obj.headers);
+  for (const key of Object.keys(hdrs)) {
+    const lower = key.toLowerCase();
+    if (lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie') {
+      return { rejected: true, reason: `headers.${key}` };
+    }
+  }
+  if (obj.headers && typeof obj.headers === 'object') {
+    if (Array.isArray(obj.headers)) {
+      for (const entry of obj.headers) {
+        if (Array.isArray(entry) && typeof entry[0] === 'string') {
+          const lower = entry[0].trim().toLowerCase();
+          if (lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie') {
+            return { rejected: true, reason: `headers.${entry[0].trim()}` };
+          }
+        }
+      }
+    } else {
+      for (const [k, v] of Object.entries(obj.headers as Record<string, unknown>)) {
+        const lower = k.trim().toLowerCase();
+        if (
+          (lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie') &&
+          v !== undefined &&
+          v !== null &&
+          String(v).trim() !== ''
+        ) {
+          return { rejected: true, reason: `headers.${k.trim()}` };
+        }
+      }
+    }
+  }
+  return { rejected: false };
+}
+
+export function buildSessionCookieRejectedBody(isPrivate = false): Record<string, unknown> {
+  return {
+    ok: false,
+    success: false,
+    error: 'session_cookies_not_supported',
+    message: 'Caller session cookies (payload.cookies / Cookie header) are never accepted or replayed by EdgeFetch.',
+    ...(isPrivate ? { visibility: 'private' as const } : {}),
+  };
+}
+
 /**
  * Determines storage/cache visibility (`'public' | 'private'`).
  * Security Invariant (H4): ANY caller-supplied request header, custom cookie, `preferMcp`, explicit auth context,
- * or non-owner multi-user tenant (`userId !== 'owner'`) ALWAYS forces `'private'`, even if `raw === 'public'`.
+ * caller-supplied API keys, or non-owner multi-user tenant (`userId !== 'owner'`) ALWAYS forces `'private'`, even if `raw === 'public'`.
  */
 export function normalizeVisibility(
   raw: unknown,
@@ -203,7 +322,13 @@ export function normalizeVisibility(
   if (hasAnyCallerHeader(headers)) {
     return 'private';
   }
-  if (opts && (opts.preferMcp === true || opts.hasAuthContext === true || hasAnyCallerCookies(opts.cookies))) {
+  if (
+    opts &&
+    (opts.preferMcp === true ||
+      opts.hasAuthContext === true ||
+      opts.hasApiKeys === true ||
+      hasAnyCallerCookies(opts.cookies))
+  ) {
     return 'private';
   }
   const effectiveUser = opts?.userId ?? getActiveCallerAuthContext()?.userId;
@@ -224,6 +349,7 @@ export function isPrivateRequestPayload(payload: unknown, userId?: string): bool
       cookies: obj.cookies,
       preferMcp: obj.useConnectedMcp === true || obj.preferMcp === true,
       hasAuthContext: Boolean(obj.auth),
+      hasApiKeys: hasExplicitCallerApiKeys(obj, obj.headers),
       userId,
     }) === 'private'
   ) {

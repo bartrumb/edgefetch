@@ -1,0 +1,36 @@
+{
+  "adapterId": "yotpo",
+  "mode": "twin",
+  "inputUrl": "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json",
+  "expectedFetchUrl": "https://api-cdn.yotpo.com/v1/widget/MdtpPOdzecvdDWwA3pFvhLyB6ab4osWf5p8TQHpj/products/8158162911322/reviews.json",
+  "mockPayload": "{\"status\":{\"code\":200,\"message\":\"OK\"},\"response\":{\"bottomline\":{\"total_review\":4,\"average_score\":5},\"products\":[{\"id\":1137317291,\"name\":\"Super Fluff Throw Blanket\"}],\"reviews\":[{\"id\":929435755,\"score\":5,\"title\":\"Luxuriously soft warm and fluffy\",\"content\":\"Soft, fluffy, all four of my pets love them!\",\"created_at\":\"2026-11-26T21:07:02.000Z\",\"user\":{\"display_name\":\"Caroline I.\"}}]}}",
+  "expectTitleIncludes": "Super Fluff Throw Blanket",
+  "expectMarkdownIncludes": [
+    "Luxuriously soft warm and fluffy",
+    "Caroline I."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product reviews not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api-cdn.yotpo.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Error loading reviews.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Reviews temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/yotpo.js\"></script></body></html>"
+    }
+  ]
+}

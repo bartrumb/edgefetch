@@ -12,6 +12,7 @@
 import { redactUrlForLog, sanitizeDetails, type ActivityStore, type HubEventInput } from './activity-log';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import { SITE_ID_PATTERN } from './auth';
+import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import { filterSafeResponseHeaders } from './framework-detect';
 import { analyzeUrlRedirect, buildBlockedInfo } from './jobs';
 import { authorizeMcpRequest, isTrustedMcpBrowserOrigin, type OAuthStore } from './oauth';
@@ -30,7 +31,12 @@ import {
   type TargetUrlRejectionReason,
 } from './overflow';
 import { readBodyTextCapped } from './safe-input';
-import { isPrivateRequestPayload, sanitizeStorageUserId } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  sanitizeStorageUserId,
+} from './storage';
 import { classifyWafAndChallenge, refineBlockedInfo } from './waf';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
 
@@ -754,6 +760,18 @@ export function buildCanonicalMcpToolSchemas(options?: {
             description:
               'Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only).',
           },
+          allowPageKeyTwins: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback).',
+          },
+          apiKeys: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+            description:
+              'Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { "api-data-gov": "..." }). Forces visibility="private" and never enters shared cache.',
+          },
           target: { type: 'string', enum: allowedTargets, default: defaultTarget },
           site: { type: 'string', description: 'Optional worker site ID when target="agent".' },
         },
@@ -830,6 +848,18 @@ export function buildCanonicalMcpToolSchemas(options?: {
             default: true,
             description:
               'Abort third-party tracking subresources during headless Chromium renders using the Hub EasyPrivacy host list (default true when loaded; set false to disable for this request only).',
+          },
+          allowPageKeyTwins: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback).',
+          },
+          apiKeys: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+            description:
+              'Optional per-call official API key overrides keyed by provider or adapter ID (e.g. { "api-data-gov": "..." }). Forces visibility="private" and never enters shared cache.',
           },
           target: { type: 'string', enum: allowedTargets, default: defaultTarget },
           site: { type: 'string', description: 'Optional worker site ID when target="agent".' },
@@ -1712,6 +1742,13 @@ async function handleToolCallInner(
     if (args.respectRobots === false || args.robots === false) {
       return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
     }
+    const topCookieReject = findCallerCookieRejection(args);
+    if (topCookieReject.rejected) {
+      return {
+        content: [{ type: 'text', text: JSON.stringify(buildSessionCookieRejectedBody(sanitizeStorageUserId(userId) !== 'owner'), null, 2) }],
+        isError: true,
+      };
+    }
     const explicitKind =
       args.kind === 'feed' || args.kind === 'json' || args.kind === 'text' || args.kind === 'page' ? args.kind : undefined;
     const respectRobots = true;
@@ -1757,6 +1794,13 @@ async function handleToolCallInner(
       const kind = explicitKind ?? inferKindForUrl(check.url);
       const accept = textAcceptFor(kind, check.url, args.accept);
       if (!accept.ok) return { content: [{ type: 'text', text: accept.error }], isError: true };
+      const detectOnlyHit = classifyDetectOnly(check.url);
+      if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+        return {
+          content: [{ type: 'text', text: JSON.stringify(buildDetectOnlyResponseBody(detectOnlyHit), null, 2) }],
+          isError: true,
+        };
+      }
       const singleWikiArt = parseWikipediaArticleUrl(check.url);
       if (singleWikiArt) {
         const wikiQuota = checkAndRecordWikipediaArticleQuota({
@@ -1794,6 +1838,16 @@ async function handleToolCallInner(
           entryObj && (entryObj.kind === 'feed' || entryObj.kind === 'json' || entryObj.kind === 'text' || entryObj.kind === 'page')
             ? entryObj.kind
             : explicitKind;
+        const itemCookieReject = entryObj ? findCallerCookieRejection(entryObj) : { rejected: false };
+        if (itemCookieReject.rejected) {
+          preBlockedByIndex.set(i, {
+            id: `mcp-${i + 1}`,
+            url: typeof rawUrlVal === 'string' ? rawUrlVal : String(rawUrlVal ?? ''),
+            status: 400,
+            ...buildSessionCookieRejectedBody(sanitizeStorageUserId(userId) !== 'owner'),
+          });
+          continue;
+        }
         const check = validatePublicHttpsUrl(rawUrlVal, deps.selfHost);
         if (!check.ok) {
           preBlockedByIndex.set(i, {
@@ -1811,6 +1865,16 @@ async function handleToolCallInner(
               retryable: false,
               message: check.error,
             },
+          });
+          continue;
+        }
+        const detectOnlyHit = classifyDetectOnly(check.url);
+        if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+          preBlockedByIndex.set(i, {
+            id: `mcp-${i + 1}`,
+            url: check.url,
+            status: 422,
+            ...buildDetectOnlyResponseBody(detectOnlyHit),
           });
           continue;
         }
@@ -2095,6 +2159,22 @@ async function handleToolCallInner(
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
+    const cookieRejection = findCallerCookieRejection(args);
+    if (cookieRejection.rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
     if (!deps.executeScrape) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'scrape_not_configured' }) }], isError: true };
     }
@@ -2110,6 +2190,22 @@ async function handleToolCallInner(
   if (name === 'extract') {
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
+    }
+    const cookieRejection = findCallerCookieRejection(args);
+    if (cookieRejection.rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
     }
     if (!deps.executeExtract) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'extract_not_configured' }) }], isError: true };
@@ -2154,6 +2250,21 @@ async function handleToolCallInner(
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
     if (!deps.executeInteract) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'interact_not_configured' }) }], isError: true };
     }
@@ -2167,6 +2278,21 @@ async function handleToolCallInner(
   if (name === 'map') {
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
+    }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
     }
     if (!deps.executeMap) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'map_not_configured' }) }], isError: true };
@@ -2182,6 +2308,21 @@ async function handleToolCallInner(
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
     if (!deps.executeCrawl) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'crawl_not_configured' }) }], isError: true };
     }
@@ -2195,6 +2336,21 @@ async function handleToolCallInner(
   if (name === 'search') {
     if (!scopes.includes('crawl:read') && !scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:read is required.' }], isError: true };
+    }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
     }
     if (!deps.executeSearch) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'search_not_configured' }) }], isError: true };
@@ -2210,6 +2366,21 @@ async function handleToolCallInner(
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
     }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
     if (!deps.executeJobs) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'jobs_not_configured' }) }], isError: true };
     }
@@ -2223,6 +2394,22 @@ async function handleToolCallInner(
   if (name === 'catalog') {
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
+    }
+    const cookieRejection = findCallerCookieRejection(args);
+    if (cookieRejection.rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
     }
     if (!deps.executeCatalog) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'catalog_not_configured' }) }], isError: true };
@@ -2253,6 +2440,21 @@ async function handleToolCallInner(
   if (name === 'agent') {
     if (!scopes.includes('crawl:fetch')) {
       return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
+    }
+    if (findCallerCookieRejection(args).rejected) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              buildSessionCookieRejectedBody(isPrivateRequestPayload(args, userId)),
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
     }
     if (!deps.executeAgent) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'agent_not_configured' }) }], isError: true };

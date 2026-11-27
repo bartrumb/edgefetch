@@ -2852,21 +2852,25 @@ func extractShopifyProductHTMLDeclHTML(ctx *htmlExtractContextDeclHTML, extracto
 			skuAny = skuStr
 		}
 
-		var barcodeRaw any
-		for _, bk := range []string{"gtin13", "gtin12", "gtin"} {
+		barcodeStr := ""
+		for _, bk := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
 			if off[bk] != nil {
-				barcodeRaw = off[bk]
-				break
+				if norm := NormalizeStrictGTIN(sanitizeCommerceFieldDeclHTML(off[bk], 64)); norm != "" {
+					barcodeStr = norm
+					break
+				}
 			}
 		}
-		if barcodeRaw == nil {
-			if subOffer["gtin13"] != nil {
-				barcodeRaw = subOffer["gtin13"]
-			} else {
-				barcodeRaw = subOffer["gtin12"]
+		if barcodeStr == "" {
+			for _, bk := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
+				if subOffer[bk] != nil {
+					if norm := NormalizeStrictGTIN(sanitizeCommerceFieldDeclHTML(subOffer[bk], 64)); norm != "" {
+						barcodeStr = norm
+						break
+					}
+				}
 			}
 		}
-		barcodeStr := sanitizeCommerceFieldDeclHTML(barcodeRaw, 160)
 
 		rawPrice := subOffer["price"]
 		if rawPrice == nil {
@@ -4111,6 +4115,11 @@ func executeDeclarativeHTMLRouteDeclHTML(
 		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
 	case "giant_liv_html":
 		out = runGiantLivHTMLExtractorDeclHTML(ctx, extractorID)
+	case "algolia_html", "searchspring_html", "bazaarvoice_html", "powerreviews_html",
+		"yotpo_html", "stockist_html", "storemapper_html", "storerocket_html",
+		"yext_locator_html", "khoros_html", "statuspage_html", "aem_html",
+		"arc_xp_html", "townnews_blox_html":
+		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
 	case "dom":
@@ -4224,9 +4233,14 @@ func ApplyDeclarativeHTMLExtractor(
 	return nil, false
 }
 
-// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL, overrides origURL when non-empty, and formats rawBody.
+// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL (with `page-key` twins off by default), overrides origURL when non-empty, and formats rawBody.
 func FormatDeclarativeTwinByURL(requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := ResolveDeclarativeTwin(requestURL)
+	return FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatDeclarativeTwinByURLWithOptions resolves the declarative twin for requestURL using the given options and formats rawBody.
+func FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	m, ok := ResolveDeclarativeTwinWithOptions(requestURL, opts)
 	if !ok || m == nil {
 		return nil, false
 	}
@@ -4267,6 +4281,11 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 
 // ResolveTwinOnManifest evaluates twin resolution against an explicit (ad-hoc or custom) DeclarativeAdapterManifest.
 func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+	return ResolveTwinOnManifestWithOptions(m, rawURL, DeclarativeResolveOptions{})
+}
+
+// ResolveTwinOnManifestWithOptions evaluates twin resolution against an explicit DeclarativeAdapterManifest under the given options.
+func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if m == nil {
 		return nil, false
 	}
@@ -4274,11 +4293,16 @@ func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*Decla
 	if err := validateManifestRulesGo(&cp); err != nil {
 		return nil, false
 	}
-	return ResolveTwinOnValidatedManifest(&cp, rawURL)
+	return ResolveTwinOnValidatedManifestWithOptions(&cp, rawURL, opts)
 }
 
 // ResolveTwinOnValidatedManifest evaluates twin resolution against an already-validated DeclarativeAdapterManifest.
 func ResolveTwinOnValidatedManifest(cp *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+	return ResolveTwinOnValidatedManifestWithOptions(cp, rawURL, DeclarativeResolveOptions{})
+}
+
+// ResolveTwinOnValidatedManifestWithOptions evaluates twin resolution against an already-validated DeclarativeAdapterManifest under the given options.
+func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if cp == nil {
 		return nil, false
 	}
@@ -4305,12 +4329,17 @@ func ResolveTwinOnValidatedManifest(cp *DeclarativeAdapterManifest, rawURL strin
 		return nil, false
 	}
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	return resolveManifestTwinOnParsedURL(cp, u, host, rawParts)
+	return resolveManifestTwinOnParsedURL(cp, u, host, rawParts, opts)
 }
 
 // FormatTwinOnValidatedManifest resolves and formats a twin body against an already-validated DeclarativeAdapterManifest.
 func FormatTwinOnValidatedManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	tm, ok := ResolveTwinOnValidatedManifest(m, requestURL)
+	return FormatTwinOnValidatedManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatTwinOnValidatedManifestWithOptions resolves and formats a twin body against an already-validated DeclarativeAdapterManifest under the given options.
+func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveTwinOnValidatedManifestWithOptions(m, requestURL, opts)
 	if !ok || tm == nil {
 		return nil, false
 	}
@@ -4322,7 +4351,12 @@ func FormatTwinOnValidatedManifest(m *DeclarativeAdapterManifest, requestURL, ra
 
 // FormatTwinOnManifest resolves and formats a twin body against an explicit DeclarativeAdapterManifest.
 func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	tm, ok := ResolveTwinOnManifest(m, requestURL)
+	return FormatTwinOnManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatTwinOnManifestWithOptions resolves and formats a twin body against an explicit DeclarativeAdapterManifest under the given options.
+func FormatTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveTwinOnManifestWithOptions(m, requestURL, opts)
 	if !ok || tm == nil {
 		return nil, false
 	}

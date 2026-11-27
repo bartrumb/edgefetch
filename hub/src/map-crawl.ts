@@ -49,6 +49,8 @@ import {
   sanitizeExtractedTitle,
 } from './search-index';
 import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   isPrivateRequestPayload,
   r2DerivedKey,
   r2PrivateDerivedKey,
@@ -412,6 +414,13 @@ export async function executeMapCall(params: {
 }): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
   const { payload, executeHubFetch, selfHost, source = 'map' } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    return {
+      status: 400,
+      via: 'hub',
+      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload)),
+    };
+  }
   const check = validatePublicHttpsUrl(payload.url, selfHost);
   if (!check.ok) {
     return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_url', message: check.message } };
@@ -1752,6 +1761,15 @@ export async function createCrawlJob(params: {
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
+  if (findCallerCookieRejection(payload).rejected) {
+    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
+    return {
+      ok: false,
+      status: 400,
+      error: 'session_cookies_not_supported',
+      message: String(rejected.message),
+    };
+  }
   const urlCheck = validatePublicHttpsUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };
@@ -2875,6 +2893,15 @@ export async function startOrExecuteBatchScrape(params: {
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
   const activeTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
+    return {
+      ok: false,
+      status: 400,
+      error: 'session_cookies_not_supported',
+      message: String(rejected.message),
+    };
+  }
   if (!Array.isArray(payload.urls) || payload.urls.length === 0) {
     return { ok: false, status: 400, error: 'missing_urls', message: 'urls must be a non-empty array of public https:// URLs' };
   }

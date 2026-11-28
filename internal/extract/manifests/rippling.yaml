@@ -7,7 +7,7 @@ domains:
   - ats.rippling.com
 exampleUrls:
   - "https://ats.rippling.com/rippling/jobs"
-  - "https://ats.rippling.com/en-GB/acme/jobs"
+  - "https://ats.rippling.com/rippling/jobs/96601a74-e7b6-469d-8c69-6fdfd1c83bc0"
 
 # Matches /[locale/]<org>[/jobs] while allowing detail URLs (/<org>/jobs/<uuid>) to use htmlRoutes
 match:

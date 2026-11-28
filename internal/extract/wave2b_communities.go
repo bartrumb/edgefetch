@@ -455,9 +455,6 @@ func formatVanillaForumsDiscussionList(items []any, origURL string) (*Declarativ
 }
 
 func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
@@ -468,8 +465,12 @@ func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 		!strings.Contains(probe, "vanillaforums") {
 		return nil
 	}
+	if ctx.getCommunityNeg() {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCommunityMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bCommunityMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -608,22 +609,22 @@ func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 }
 
 func runClassicForumPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
 	}
 
 	// Reject XenForo pages so we never preempt xenforo-thread
-	if strings.Contains(probe, "message--post") && strings.Contains(probe, "bbWrapper") {
+	if (strings.Contains(probe, "message--post") || strings.Contains(probe, "MessageCard")) && strings.Contains(probe, "bbWrapper") {
 		return nil
 	}
 
 	// 1. Invision Community (IPS)
 	if (strings.Contains(probe, "cPost") || strings.Contains(probe, "ipsComment")) &&
 		(strings.Contains(probe, "ipsType_richText") || strings.Contains(probe, "cAuthorPane_author") || strings.Contains(probe, "ipsQuote")) {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runInvisionForumHTML(ctx, extractorID)
 	}
 
@@ -634,12 +635,18 @@ func runClassicForumPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 		if strings.Contains(probe, "vBulletin Message") && !strings.Contains(probe, "post_message_") && !strings.Contains(probe, "js-post__content-text") {
 			return nil
 		}
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runVBulletinForumHTML(ctx, extractorID)
 	}
 
 	// 3. phpBB
 	if (strings.Contains(probe, "postbody") || strings.Contains(probe, "postprofile")) &&
 		(strings.Contains(probe, "topic-title") || strings.Contains(probe, "viewtopic") || strings.Contains(probe, "post_content") || strings.Contains(probe, "phpbb")) {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runPHPBBForumHTML(ctx, extractorID)
 	}
 
@@ -647,7 +654,8 @@ func runClassicForumPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 }
 
 func runInvisionForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCommunityMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bCommunityMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -704,7 +712,8 @@ func runInvisionForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 }
 
 func runVBulletinForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCommunityMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bCommunityMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -811,7 +820,8 @@ func runVBulletinForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 }
 
 func runPHPBBForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCommunityMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bCommunityMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -888,6 +898,12 @@ func buildClassicForumResult(
 	topAuthor := ""
 	topDate := ""
 	for _, el := range postEls {
+		if len(recs) >= wave2bCommunityMaxRecords {
+			if strings.TrimSpace(el.Text()) != "" {
+				total++
+			}
+			continue
+		}
 		pid, author, date, bodyMD, links := extractFn(el)
 		if strings.TrimSpace(bodyMD) == "" {
 			continue
@@ -899,9 +915,6 @@ func buildClassicForumResult(
 		if total == 1 {
 			topAuthor = author
 			topDate = date
-		}
-		if len(recs) >= wave2bCommunityMaxRecords {
-			continue
 		}
 		label := "### Original Post"
 		if total > 1 {
@@ -958,9 +971,6 @@ func buildClassicForumResult(
 }
 
 func runModernCommunityPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
@@ -974,6 +984,9 @@ func runModernCommunityPackHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 		if reWave2bCommHLErrorCode.MatchString(probe) && !strings.Contains(probe, "DiscussionContentContainer") {
 			return nil
 		}
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runHigherLogicHTML(ctx, extractorID)
 	}
 
@@ -982,6 +995,9 @@ func runModernCommunityPackHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 		strings.Contains(probe, "__BM_DATA__") ||
 		strings.Contains(probe, "tribe-s3-production") ||
 		strings.Contains(probe, "bettermode") {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runBettermodeHTML(ctx, extractorID)
 	}
 
@@ -990,6 +1006,9 @@ func runModernCommunityPackHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 		strings.Contains(probe, "assets-v2.circle.so") ||
 		strings.Contains(probe, "circle.so") && (strings.Contains(probe, "post__body") || strings.Contains(probe, "tpr-content") || strings.Contains(probe, "post-show__content") || strings.Contains(probe, "article.post-card")) ||
 		strings.Contains(probe, "post__body") || strings.Contains(probe, "tpr-content") {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		return runCircleHTML(ctx, extractorID)
 	}
 

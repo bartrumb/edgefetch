@@ -581,10 +581,82 @@ func TestWave2dRedirectShellsWithLongBody(t *testing.T) {
 				RawHTML: `{"message":"not found"}`,
 			},
 		},
+		{
+			name: "transtats-error-page-meta-with-heading",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://www.transtats.bts.gov/error",
+				Title:    "BTS",
+				RawHTML:  `<html><head><title>BTS</title><meta name="description" content="TranStats error page"></head><body><h1>An error has occurred</h1></body></html>`,
+				Markdown: "# An error has occurred",
+			},
+		},
+		{
+			name: "iasworld-commonsearch-form-shell",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid",
+				FinalURL: "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid",
+				RawHTML:  `<!doctype html><html><head><title>Fairfax County - Map Number Search</title><meta name="Description" content="iasWorld"></head><body><div id='divSMaint' style='display:none;'>The System is currently unavailable due to maintenance.</div><form id="frmSearch"><input name="parid" /></form></body></html>`,
+				Markdown: "",
+			},
+		},
+		{
+			name: "icims-generic-job-details-shell",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+				FinalURL: "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+				RawHTML:  `<!doctype html><html><head><title>Job Details</title></head><body><h1>Job Details</h1></body></html>`,
+				Markdown: "",
+			},
+		},
 	} {
 		got := ClassifyContentStateFull(tc.in)
 		if got.State == "active" {
 			t.Fatalf("%s: expected non-active state, got %+v", tc.name, got)
 		}
+	}
+}
+
+func TestClassifyContentStateSalesforceAuraCSRShell(t *testing.T) {
+	// 1. Live Salesforce Experience Cloud unhydrated Aura CSR shell (<40 words, no TechArticle/forceCommunityRichText) -> empty_shell
+	auraShellHTML := `<!doctype html><html><head><title>Salesforce Help</title></head><body class="null loading"><div class="auraMsgBox auraLoadingBox" id="auraLoadingBox"><span>Loading</span></div><div id="auraErrorMask"><div class="auraErrorBox" id="auraError"><span id="auraErrorTitle">Sorry to interrupt</span><div id="auraErrorMessage">CSS Error</div><a id="auraErrorReload" href="?">Refresh</a></div></div><script src="/s/sfsites/auraFW/javascript/abc/aura_prod.js"></script></body></html>`
+	gotLive := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		FinalURL: "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		Title:    "Salesforce Help",
+		RawHTML:  auraShellHTML,
+		Markdown: "# Salesforce Help\n\nLoading × Sorry to interrupt CSS Error Refresh",
+	})
+	if gotLive.State != "empty_shell" {
+		t.Fatalf("expected Salesforce Aura CSR shell to classify empty_shell, got %+v", gotLive)
+	}
+
+	// 2. Fixture-style siteforce:communityApp unhydrated Aura shell -> empty_shell
+	gotSiteforce := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.mulesoft.com/s/article/example",
+		FinalURL: "https://help.mulesoft.com/s/article/example",
+		Title:    "Salesforce Help",
+		RawHTML:  `<!doctype html><html><head><title>Salesforce Help</title><script type="application/ld+json">{"@type":"WebSite","name":"Salesforce Help"}</script></head><body><div id="root"></div><noscript>Please enable JavaScript to continue.</noscript><script>/* markup://siteforce:communityApp */</script><div>Loading × Sorry to interrupt CSS Error Refresh</div></body></html>`,
+		Markdown: "Loading × Sorry to interrupt CSS Error Refresh",
+	})
+	if gotSiteforce.State != "empty_shell" {
+		t.Fatalf("expected siteforce Aura shell to classify empty_shell, got %+v", gotSiteforce)
+	}
+
+	// 3. Hydrated Salesforce Knowledge page with TechArticle or .forceCommunityRichText MUST stay active
+	gotHydrated := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		FinalURL: "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		Title:    "Configure SAML Single Sign-On | Salesforce Help",
+		RawHTML:  `<!doctype html><html><head><title>Configure SAML</title><script type="application/ld+json">{"@type":"TechArticle","headline":"Configure SAML"}</script></head><body><div id="auraErrorMask">Sorry to interrupt CSS Error</div><div class="forceCommunityRichText"><p>Enable SAML 2.0 SSO.</p></div></body></html>`,
+		Markdown: "# Configure SAML\n\nEnable SAML 2.0 SSO.",
+	})
+	if gotHydrated.State != "active" {
+		t.Fatalf("expected hydrated Salesforce TechArticle/.forceCommunityRichText page to stay active, got %+v", gotHydrated)
 	}
 }

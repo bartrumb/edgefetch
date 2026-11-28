@@ -1,13 +1,36 @@
 {
   "adapterId": "workable-board",
   "mode": "twin",
-  "inputUrl": "https://apply.workable.com/identiv/",
-  "expectedFetchUrl": "https://apply.workable.com/api/v1/widget/accounts/identiv?details=true",
-  "mockPayload": "{\"name\":\"Identiv\",\"jobs\":[{\"shortcode\":\"ABC1234\",\"title\":\"Staff Firmware Engineer\",\"city\":\"Fremont\",\"state\":\"CA\",\"country\":\"United States\",\"telecommuting\":true,\"department\":\"Engineering\",\"published_on\":\"2026-11-18\"},{\"shortcode\":\"ABC1234\",\"title\":\"Staff Firmware Engineer\",\"city\":\"Austin\",\"state\":\"TX\",\"country\":\"United States\",\"telecommuting\":true,\"department\":\"Engineering\",\"published_on\":\"2026-11-18\"}]}",
-  "expectTitleIncludes": "Identiv — Open Roles (1)",
+  "inputUrl": "https://apply.workable.com/huggingface/",
+  "expectedFetchUrl": "https://apply.workable.com/api/v1/widget/accounts/huggingface?details=true",
+  "mockPayload": "{\"name\":\"Hugging Face\",\"jobs\":[{\"shortcode\":\"81B46579FE\",\"title\":\"Open-Source Machine Learning Engineer - EMEA Remote\",\"url\":\"https://apply.workable.com/j/81B46579FE\",\"city\":\"London\",\"state\":\"England\",\"country\":\"United Kingdom\",\"telecommuting\":true,\"department\":\"Open-Source\",\"published_on\":\"2026-11-18\"},{\"shortcode\":\"81B46579FE\",\"title\":\"Open-Source Machine Learning Engineer - EMEA Remote\",\"url\":\"https://apply.workable.com/j/81B46579FE\",\"city\":\"Paris\",\"state\":\"Ile-de-France\",\"country\":\"France\",\"telecommuting\":true,\"department\":\"Open-Source\",\"published_on\":\"2026-11-18\"}]}",
+  "expectTitleIncludes": "Hugging Face — Open Roles (1)",
   "expectMarkdownIncludes": [
-    "Staff Firmware Engineer",
-    "Fremont, CA, United States; Austin, TX, United States",
+    "Open-Source Machine Learning Engineer - EMEA Remote",
+    "London, England, United Kingdom; Paris, Ile-de-France, France",
     "Remote"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apply.workable.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-object-json",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "non-json-html-404",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    }
   ]
 }

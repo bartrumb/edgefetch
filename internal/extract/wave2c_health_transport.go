@@ -254,6 +254,13 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 	case "transitland_html":
 		return wave2cHTExtractTransitlandHTML(rawHTML, baseURL, extractorID)
 	case "auto_dealer_html":
+		if indexFoldASCIIExtract(rawHTML, "application/ld+json") < 0 &&
+			indexFoldASCIIExtract(rawHTML, "vehicle-card") < 0 &&
+			indexFoldASCIIExtract(rawHTML, "srp-vehicle-item") < 0 &&
+			indexFoldASCIIExtract(rawHTML, "inventory-listing") < 0 &&
+			indexFoldASCIIExtract(rawHTML, "data-vin") < 0 {
+			return nil
+		}
 		return wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID)
 	default:
 		return nil
@@ -2587,32 +2594,31 @@ func wave2cHTHasNegativeShell(rawHTML, baseURL string) bool {
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "the requested url was rejected") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "transtats error page") ||
-		strings.Contains(lower, "must provide webkey") ||
-		strings.Contains(lower, "webkey not found") ||
-		strings.Contains(lower, "no aircraft found") {
+	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
+		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
+		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
+		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
+		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
+		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
+		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
+		indexFoldASCIIExtract(probe, "transtats error page") >= 0 ||
+		indexFoldASCIIExtract(probe, "must provide webkey") >= 0 ||
+		indexFoldASCIIExtract(probe, "webkey not found") >= 0 ||
+		indexFoldASCIIExtract(probe, "no aircraft found") >= 0 {
 		return true
 	}
 	if title := wave2cHTExtractTitleQuick(probe); wave2cHTIsNegativeTitle(title) {
 		return true
 	}
 	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
+		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
+		indexFoldASCIIExtract(probe, "<article") < 0 &&
+		indexFoldASCIIExtract(probe, "<table") < 0 &&
+		indexFoldASCIIExtract(probe, "<h1") < 0 &&
+		indexFoldASCIIExtract(probe, "application/ld+json") < 0 {
 		return true
 	}
 	return false
@@ -2814,14 +2820,19 @@ func wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID string) *Decla
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
 	var paras []string
 	seen := make(map[string]bool)
-	for _, p := range doc.Select("#topic-summary p, article p, main p, p", 18) {
-		txt := SanitizeSchemaPlainField(p.Text(), 900)
-		if len(txt) < 20 || seen[txt] {
-			continue
+	for _, sel := range []string{"#topic-summary p", "article p, main p", "p"} {
+		for _, p := range doc.Select(sel, 18) {
+			txt := SanitizeSchemaPlainField(p.Text(), 900)
+			if len(txt) < 20 || seen[txt] {
+				continue
+			}
+			seen[txt] = true
+			paras = append(paras, txt)
+			if len(paras) >= 10 {
+				break
+			}
 		}
-		seen[txt] = true
-		paras = append(paras, txt)
-		if len(paras) >= 10 {
+		if len(paras) > 0 {
 			break
 		}
 	}
@@ -3272,8 +3283,9 @@ func wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID string) *Declar
 	}
 
 	// 2. Dealer.com / Dealer Inspire / DealerOn DOM card fallback when JSON-LD yielded < 1 item
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
+	var doc *HTMLDoc
 	if len(vehicles) == 0 {
+		doc = ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
 		for _, card := range doc.Select(".vehicle-card, .srp-vehicle-item, .inventory-listing, [data-vin]", 40) {
 			if len(vehicles) >= wave2cHTMaxRecords {
 				break
@@ -3304,9 +3316,15 @@ func wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID string) *Declar
 		return nil
 	}
 
-	pageTitle := SanitizeSchemaPlainField(doc.Text("title"), 200)
+	pageTitle := wave2cHTExtractTitleQuick(rawHTML)
 	if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
-		pageTitle = SanitizeSchemaPlainField(doc.Text("h1"), 200)
+		if doc == nil {
+			doc = ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
+		}
+		pageTitle = SanitizeSchemaPlainField(doc.Text("title"), 200)
+		if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
+			pageTitle = SanitizeSchemaPlainField(doc.Text("h1"), 200)
+		}
 	}
 	if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
 		pageTitle = wave2cHTFirstNonEmpty(dealerName, vehicles[0].Title)

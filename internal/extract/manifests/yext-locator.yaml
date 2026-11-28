@@ -11,7 +11,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://locations.chipotle.com/tx"
+  - "https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=01db1d1e5ebbaa7ea2e6807ad2196ab3&v=20220511&experienceKey=yext-help-hitchhikers&input=locator"
 
 routes:
   - match:

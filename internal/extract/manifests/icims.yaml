@@ -6,8 +6,8 @@ description: "Upgrades *.icims.com/jobs/... portals and postings to their server
 domains:
   - "*.icims.com"
 exampleUrls:
-  - "https://careers-acme.icims.com/jobs/search?ss=1"
-  - "https://careers-acme.icims.com/jobs/12345/senior-software-engineer/job"
+  - "https://careers-compsych.icims.com/jobs/search?ss=1"
+  - "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
 
 # Matches <org>.icims.com/ and <org>.icims.com/jobs/... while rejecting marketing/support subdomains
 routes:

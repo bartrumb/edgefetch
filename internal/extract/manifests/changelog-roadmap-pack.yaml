@@ -14,7 +14,6 @@ auth_mode: pub
 exampleUrls:
   - "https://feedback.canny.io/changelog"
   - "https://portal.productboard.com/pb/1-productboard-portal/tabs/7-under-consideration"
-  - "https://headwayapp.co/headway-changelog"
   - "https://app.getbeamer.com/beamer/changelog"
   - "https://updates.launchnotes.io/"
 

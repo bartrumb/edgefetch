@@ -1,0 +1,38 @@
+{
+  "adapterId": "usaspending",
+  "mode": "twin",
+  "inputUrl": "https://www.usaspending.gov/award/CONT_AWD_ZSMG_9700_HTC71114DR027_9700",
+  "expectedFetchUrl": "https://api.usaspending.gov/api/v2/awards/CONT_AWD_ZSMG_9700_HTC71114DR027_9700/",
+  "mockPayload": "{\"id\":350871436,\"generated_unique_award_id\":\"CONT_AWD_ZSMG_9700_HTC71114DR027_9700\",\"piid\":\"ZSMG\",\"category\":\"contract\",\"description\":\"LEASE OF CONTAINERS FOR CONUS/OCONUS DELIVERY\",\"total_obligation\":7112.26,\"period_of_performance\":{\"start_date\":\"2018-02-02\",\"end_date\":\"2019-03-20\"},\"awarding_agency\":{\"toptier_agency\":{\"name\":\"Department of Defense\"}},\"funding_agency\":{\"toptier_agency\":{\"name\":\"Department of Defense\"}},\"recipient\":{\"recipient_name\":\"TEXTAINER EQUIPMENT MANAGEMENT (U.S.) LIMITED\"}}",
+  "expectTitleIncludes": "ZSMG",
+  "expectMarkdownIncludes": [
+    "TEXTAINER EQUIPMENT MANAGEMENT (U.S.) LIMITED",
+    "Department of Defense",
+    "LEASE OF CONTAINERS",
+    "2018-02-02"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-award-not-found",
+      "status": 404,
+      "payload": "{\"detail\":\"No Award found with the provided ID.\"}"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.usaspending.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>USAspending.gov</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

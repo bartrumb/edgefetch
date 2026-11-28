@@ -1,0 +1,37 @@
+{
+  "adapterId": "legistar",
+  "mode": "twin",
+  "inputUrl": "https://seattle.legistar.com/Legislation.aspx",
+  "expectedFetchUrl": "https://webapi.legistar.com/v1/seattle/matters?$top=25&$orderby=MatterIntroDate%20desc",
+  "mockPayload": "[{\"MatterId\":17723,\"MatterFile\":\"IRC 541\",\"MatterTitle\":\"November 20, 2026\",\"MatterTypeName\":\"Introduction & Referral Calendar (IRC)\",\"MatterStatusName\":\"Adopted\",\"MatterBodyName\":\"City Council\",\"MatterIntroDate\":\"2026-11-19T00:00:00\"},{\"MatterId\":17717,\"MatterFile\":\"Appt 03684\",\"MatterTitle\":\"Appointment of Jarrett Coulson as member, Urban Forestry Commission\",\"MatterTypeName\":\"Appointment (Appt)\",\"MatterStatusName\":\"Filed with City Clerk\",\"MatterBodyName\":\"City Clerk\",\"MatterIntroDate\":\"2026-11-13T00:00:00\"}]",
+  "expectTitleIncludes": "SEATTLE Municipal Legislation",
+  "expectMarkdownIncludes": [
+    "IRC 541",
+    "Appt 03684",
+    "Adopted"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-matters-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "http-403-forbidden",
+      "status": 403,
+      "payload": "{\"Message\":\"Access denied\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://seattle.legistar.com/Error.aspx",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Legistar</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

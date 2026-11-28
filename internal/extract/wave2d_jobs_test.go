@@ -486,3 +486,40 @@ func TestWave2dJobsFixtures(t *testing.T) {
 		}
 	}
 }
+
+func TestWave2dJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
+	// Cornerstone CSOD JobPosting JSON-LD uses PascalCase field names.
+	csodHTML := `<!doctype html><html><head><title>Careers at Cornerstone</title><script type="application/ld+json">{"@type":"JobPosting","Title":"Software Engineer","DatePosted":"2026-11-20","ValidThrough":"2026-12-31","HiringOrganization":{"@type":"Organization","Name":"CyberU"},"JobLocation":{"@type":"Place","Address":{"@type":"PostalAddress","AddressLocality":"Santa Monica","AddressRegion":"CA","AddressCountry":"US"}},"Description":"<p>Build scalable enterprise learning APIs.</p>"}</script></head><body><h1>Software Engineer</h1></body></html>`
+	rawCSOD, okCSOD := RunWave2dJobsHTMLMode("enterprise_ats_full_html", csodHTML, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone")
+	if !okCSOD {
+		t.Fatalf("expected Cornerstone PascalCase JSON-LD to extract cleanly")
+	}
+	resCSOD := wave2dJobsDecodeHTMLResult(t, rawCSOD)
+	if !strings.Contains(resCSOD.Title, "Software Engineer") || !strings.Contains(resCSOD.Markdown, "Santa Monica, CA, US") || !strings.Contains(resCSOD.Markdown, "Build scalable enterprise learning APIs.") {
+		t.Fatalf("unexpected Cornerstone output: %+v", resCSOD)
+	}
+	if _, negCSOD := RunWave2dJobsHTMLMode("enterprise_ats_full_html", `<!doctype html><html><head><title>Careers</title></head><body><div id="root"></div></body></html>`, "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/0?c=cornerstone"); negCSOD {
+		t.Fatalf("expected empty Cornerstone shell to be rejected")
+	}
+
+	// NY StateJobs vacancyDetailsView.cfm uses <p class="row"><span class="leftCol">...</span><span class="rightCol">...</span></p>.
+	nyHTML := `<!doctype html><html><head><title>Vacancy Details</title></head><body>
+		<p class="row"><span class="leftCol">Vacancy ID</span><span class="rightCol">229697</span></p>
+		<p class="row"><span class="leftCol">Title</span><span class="rightCol">Licensed Master Social Worker</span></p>
+		<p class="row"><span class="leftCol">Agency</span><span class="rightCol">Mental Health, Office of</span></p>
+		<p class="row"><span class="leftCol">Location</span><span class="rightCol">Buffalo, NY</span></p>
+		<p class="row"><span class="leftCol">Salary Grade</span><span class="rightCol">20</span></p>
+		<p class="row"><span class="leftCol">Duties Description</span><span class="rightCol">Provide clinical social work assessments across mobile teams.</span></p>
+	</body></html>`
+	rawNY, okNY := RunWave2dJobsHTMLMode("state_workforce_boards_html", nyHTML, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697")
+	if !okNY {
+		t.Fatalf("expected NY StateJobs p.row extraction to succeed")
+	}
+	resNY := wave2dJobsDecodeHTMLResult(t, rawNY)
+	if resNY.Title != "Licensed Master Social Worker" || !strings.Contains(resNY.Markdown, "229697") || !strings.Contains(resNY.Markdown, "Mental Health, Office of") || !strings.Contains(resNY.Markdown, "Buffalo, NY") {
+		t.Fatalf("unexpected NY StateJobs output: %+v", resNY)
+	}
+	if _, negNY := RunWave2dJobsHTMLMode("state_workforce_boards_html", `<!doctype html><html><head><title>Error</title></head><body><p>Invalid Vacancy ID requested.</p></body></html>`, "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=999999999"); negNY {
+		t.Fatalf("expected invalid NY StateJobs vacancy to be rejected")
+	}
+}

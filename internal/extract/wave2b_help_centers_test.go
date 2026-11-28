@@ -660,3 +660,24 @@ func TestWave2bHelpCenters_Group7_H2SubsectionsAndPortalWrapperSoft404(t *testin
 		}
 	}
 }
+
+func TestWave2bIntercomIntlAndConfluenceLargeStyles(t *testing.T) {
+	// 1. Intercom Next.js intl bundle contains "Uh oh." / "That page doesn't exist." translation strings on valid articles
+	intercomIntlHTML := `<!doctype html><html><head><title>Using Claude | Claude Help Center</title></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"intl":{"messages":{"errors.not_found":"Uh oh. That page doesn't exist."}},"articleContent":{"title":"Using Claude","description":"Starter guide.","blocks":[{"type":"paragraph","text":"Ask Claude a question."}]}}}}</script><article><div class="intercom-interblocks"><h1>Using Claude</h1><p>Ask Claude a question.</p></div></article></body></html>`
+	resI, okI := ApplyDeclarativeHTMLExtractor(intercomIntlHTML, "https://support.claude.com/en/articles/7996845-using-claude", "", nil)
+	if !okI || resI == nil || resI.ExtractorID != "intercom-help" || resI.Title != "Using Claude" || !strings.Contains(resI.Markdown, "Ask Claude a question.") {
+		t.Fatalf("expected valid Intercom article with __NEXT_DATA__ intl dictionary not to false-negative, got ok=%v res=%+v", okI, resI)
+	}
+	intercomVisible404 := `<!doctype html><html><head><title>Claude Help Center</title></head><body><main><h1>Uh oh.</h1><p>That page doesn't exist.</p></main></body></html>`
+	if resI404, okI404 := ApplyDeclarativeHTMLExtractor(intercomVisible404, "https://support.claude.com/en/articles/000-missing", "", nil); okI404 || resI404 != nil {
+		t.Fatalf("expected visible Intercom 404 body to still be rejected, got %+v", resI404)
+	}
+
+	// 2. Confluence Cloud with >550KB of inline <style> before .ak-renderer-document must still match & extract
+	bigStyle := "<style>" + strings.Repeat(".css-x{color:#000;}", 30000) + "</style>"
+	confLargeHTML := `<!doctype html><html><head><title>Docs Overview - OpenMRS</title>` + bigStyle + `</head><body><main><div class="ak-renderer-document"><h1>Docs Overview</h1><p>OpenMRS architecture and setup guide.</p></div></main></body></html>`
+	resC, okC := ApplyDeclarativeHTMLExtractor(confLargeHTML, "https://openmrs.atlassian.net/wiki/spaces/docs/overview", "", nil)
+	if !okC || resC == nil || resC.ExtractorID != "confluence-public" || !strings.Contains(resC.Markdown, "OpenMRS architecture and setup guide.") {
+		t.Fatalf("expected Confluence extraction past >512KB inline <style>, got ok=%v res=%+v", okC, resC)
+	}
+}

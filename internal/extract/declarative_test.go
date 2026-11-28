@@ -60,6 +60,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"arc-xp":                   true,
 		"atlassian-statuspage":     true,
 		"bazaarvoice":              true,
+		"bls":                      true,
 		"changelog-roadmap-pack":   true,
 		"dealer-locator-pack":      true,
 		"ecwid":                    true,
@@ -69,11 +70,14 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"medusa":                   true,
 		"midmarket-career-portals": true,
 		"nces-ipeds":               true,
+		"openstreetmap":            true,
 		"powerreviews":             true,
 		"prestashop":               true,
 		"saleor":                   true,
 		"sap-commerce-occ":         true,
 		"spree-solidus":            true,
+		"state-sos-business":       true,
+		"weather-gov":              true,
 		"yext-locator":             true,
 	}
 	validCats := map[string]bool{
@@ -162,6 +166,10 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		{"status-page-pack", "https://deno.instatus.com/summary.json", false},
 		{"vanilla-forums", "https://forum.onshape.com/discussion/32195/new-feature-codes", false},
 		{"nces-ipeds", "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027", false},
+		{"bls", "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0", false},
+		{"openstreetmap", "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2", false},
+		{"state-sos-business", "https://bizfileonline.sos.ca.gov/search/business/8600001", false},
+		{"weather-gov", "https://api.weather.gov/points/39.7456,-97.0892", false},
 	} {
 		if tc.pageKey {
 			if mOff, okOff := ResolveDeclarativeTwin(tc.url); okOff || mOff != nil {

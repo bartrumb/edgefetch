@@ -77,6 +77,7 @@ routes:
       queryParams:
         - name: tqx
           param: tqx
+          charset: url_seg
           allowValues:
             - "out:csv"
     twin:

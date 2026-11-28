@@ -6,8 +6,8 @@ description: "Upgrades apply.workable.com boards to /api/v1/widget/accounts/<org
 domains:
   - apply.workable.com
 exampleUrls:
-  - "https://apply.workable.com/identiv/"
-  - "https://apply.workable.com/identiv/j/ABCD1234EF/"
+  - "https://apply.workable.com/huggingface/"
+  - "https://apply.workable.com/huggingface/j/81B46579FE/"
 
 routes:
   # 1. Single job posting (apply.workable.com/<org>/j/<code> -> /api/v2/accounts/<org>/jobs/<code>)

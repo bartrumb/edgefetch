@@ -11,7 +11,7 @@ domains:
   - www.netlify.com
 auth_mode: pub
 exampleUrls:
-  - "https://developers.cloudflare.com/changelog/rss/index.xml"
+  - "https://developers.cloudflare.com/changelog/rss/d1.xml"
   - "https://vercel.com/atom"
   - "https://www.netlify.com/changelog/feed.xml"
 
@@ -19,9 +19,12 @@ routes:
   - match:
       hosts:
         - developers.cloudflare.com
-      pathEquals:
-        - /changelog/rss/index.xml
-        - /changelog/index.xml
+      anyOf:
+        - pathEquals:
+            - /changelog/rss/index.xml
+            - /changelog/index.xml
+        - pathPrefix: /changelog/rss/
+          pathSuffix: .xml
     twin:
       fetchUrl: "{requestUrl}"
       kind: text

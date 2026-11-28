@@ -18,7 +18,6 @@ exampleUrls:
   - "https://snapcraft.io/firefox"
   - "https://aur.archlinux.org/packages/yay"
   - "https://winget.run/pkg/Microsoft/PowerToys"
-  - "https://community.chocolatey.org/packages/git"
 
 routes:
   - match:
@@ -174,6 +173,31 @@ routes:
       textMode: chocolatey_xml
 
 htmlRoutes:
+  - id: os-package-pack
+    match:
+      hosts:
+        - snapcraft.io
+      exactSegments: true
+      reservedFirstSegment:
+        - account
+        - admin
+        - login
+        - logout
+        - store
+        - docs
+        - blog
+        - about
+        - publisher
+        - search
+        - first-snap
+        - build
+      pathSegments:
+        - param: snap
+          charset: pkg
+          minLen: 1
+          maxLen: 80
+    mode: snapcraft_html
+
   - id: os-package-pack
     match:
       hosts:

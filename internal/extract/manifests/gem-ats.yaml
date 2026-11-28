@@ -6,7 +6,7 @@ description: "Upgrades jobs.gem.com/<org> boards and job posts to the keyless ap
 domains:
   - jobs.gem.com
 exampleUrls:
-  - "https://jobs.gem.com/linear"
+  - "https://jobs.gem.com/gem"
 
 routes:
   # 1. Single job post (jobs.gem.com/<org>/<postId> -> api.gem.com/job_board/v0/<org>/job_posts/, falling back to board)

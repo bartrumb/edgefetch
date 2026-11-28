@@ -5,10 +5,12 @@ category: developer
 description: "Universal HTML extractor for Sphinx and Read the Docs documentation sites (requests.readthedocs.io, docs.python.org, and Sphinx-themed portals)."
 domains:
   - docs.python.org
+  - numpy.org
+  - matplotlib.org
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://requests.readthedocs.io/en/latest/user/quickstart/"
+  - "https://numpy.org/doc/stable/user/absolute_beginners.html"
   - "https://docs.python.org/3/library/json.html"
 
 htmlRoutes:

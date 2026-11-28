@@ -9,9 +9,8 @@ domains:
   - waterdata.usgs.gov
 auth_mode: pub
 exampleUrls:
-  - "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01646500&parameterCd=00060,00065"
-  - "https://waterservices.usgs.gov/nwis/site/?format=rdb&sites=01646500"
-  - "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?limit=1"
+  - "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json"
+  - "https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json"
 
 routes:
   - match:

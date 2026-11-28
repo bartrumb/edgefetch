@@ -1,0 +1,40 @@
+{
+  "adapterId": "pypi-project",
+  "mode": "html",
+  "inputUrl": "https://pypi.org/project/httpx/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>httpx · PyPI</title></head><body><main><h1 class=\"package-header__name\">httpx 0.28.1</h1><p class=\"package-description__summary\">The next generation HTTP client.</p><span id=\"pip-command\">pip install httpx</span><div id=\"description\"><p>HTTPX is a fully featured HTTP client for Python 3, which provides sync and async APIs, and support for both HTTP/1.1 and HTTP/2.</p></div></main></body></html>",
+  "expectTitleIncludes": "httpx",
+  "expectMarkdownIncludes": [
+    "pip install httpx",
+    "The next generation HTTP client.",
+    "HTTPX is a fully featured HTTP client"
+  ],
+  "negativeCases": [
+    {
+      "name": "fastly-client-challenge-200",
+      "status": 200,
+      "payload": "<!DOCTYPE html><html lang=\"en\"><head><title>Client Challenge</title></head><body><noscript><p>Please enable JavaScript to proceed.</p></noscript><script src=\"/_fs-ch-1T1wmsGaOgGaSxcX/errors.js\"></script></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found · PyPI</title></head><body><h1>404 Not Found</h1><p>We looked everywhere but couldn't find this page.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://pypi.org/error",
+      "payload": "<!doctype html><html><head><title>Error · PyPI</title></head><body><h1>Error</h1><p>Package lookup failed.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>PyPI is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript></body></html>"
+    }
+  ]
+}

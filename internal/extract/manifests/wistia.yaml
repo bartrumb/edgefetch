@@ -13,7 +13,7 @@ auth_mode: pub
 exampleUrls:
   - "https://fast.wistia.com/embed/medias/29b0fbf547.json"
   - "https://fast.wistia.com/embed/iframe/29b0fbf547"
-  - "https://wistia.com/learn/production/what-is-a-video-podcast"
+  - "https://wistia.com/blog/video-marketing-statistics"
 
 routes:
   - match:

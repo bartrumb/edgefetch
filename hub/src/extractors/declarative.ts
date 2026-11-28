@@ -829,6 +829,7 @@ export type DeclarativeHtmlMode =
   | 'cran_html'
   | 'cocoapods_html'
   | 'chocolatey_html'
+  | 'snapcraft_html'
   | 'repology_html'
   | 'mcp_directory_html'
   | 'api_docs_portal_html'

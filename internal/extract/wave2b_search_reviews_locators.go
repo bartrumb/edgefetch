@@ -1,8 +1,8 @@
 package extract
 
 import (
-	"encoding/xml"
 	"fmt"
+	stdhtml "html"
 	"math"
 	"net/url"
 	"strconv"
@@ -2236,9 +2236,6 @@ func formatKMLPlacemarksGo(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 		links     []string
 	}
 
-	dec := xml.NewDecoder(strings.NewReader(clean))
-	dec.Strict = false
-
 	var stack []string
 	var folderNames []string
 	var docName string
@@ -2252,157 +2249,227 @@ func formatKMLPlacemarksGo(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 	var allPlacemarks []kmlPlacemark
 	tokens := 0
 	scannedPlacemarks := 0
+	validCountSoFar := 0
 
-	for tokens < wave2bMaxKMLTokens {
-		tok, err := dec.Token()
-		if err != nil {
-			break
+	unescapeKMLText := func(s string) string {
+		if strings.IndexByte(s, '&') >= 0 {
+			return stdhtml.UnescapeString(s)
 		}
-		tokens++
-		switch t := tok.(type) {
-		case xml.StartElement:
-			if len(stack) >= wave2bMaxKMLDepth {
-				continue
-			}
-			local := strings.ToLower(t.Name.Local)
-			parent := ""
-			if len(stack) > 0 {
-				parent = stack[len(stack)-1]
-			}
-			stack = append(stack, local)
+		return s
+	}
 
-			switch local {
-			case "folder":
-				folderNames = append(folderNames, "")
-			case "placemark":
-				if scannedPlacemarks < wave2bMaxKMLScanCap {
-					fName := ""
-					for i := len(folderNames) - 1; i >= 0; i-- {
-						if folderNames[i] != "" {
-							fName = folderNames[i]
-							break
-						}
-					}
-					curPM = &kmlPlacemark{folder: fName}
-				}
-			case "name":
-				if parent == "document" || parent == "folder" || (parent == "placemark" && curPM != nil) {
-					capturingText = true
-					capturingTarget = "name:" + parent
-					textBuf.Reset()
-				}
-			case "description":
-				if parent == "document" || (parent == "placemark" && curPM != nil) {
-					capturingText = true
-					capturingTarget = "desc:" + parent
-					textBuf.Reset()
-				}
-			case "coordinates":
-				if curPM != nil && parent == "point" {
-					capturingText = true
-					capturingTarget = "coords"
-					textBuf.Reset()
-				}
-			case "data":
-				if curPM != nil {
-					curDataName = ""
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "name") {
-							curDataName = SanitizeSchemaPlainField(a.Value, 64)
-							break
-						}
-					}
-				}
-			case "value":
-				if curPM != nil && parent == "data" && curDataName != "" {
-					capturingText = true
-					capturingTarget = "data_value"
-					textBuf.Reset()
-				}
-			case "simpledata":
-				if curPM != nil {
-					curDataName = ""
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "name") {
-							curDataName = SanitizeSchemaPlainField(a.Value, 64)
-							break
-						}
-					}
-					if curDataName != "" {
-						capturingText = true
-						capturingTarget = "data_value"
-						textBuf.Reset()
-					}
+	flushCaptured := func() {
+		if !capturingText {
+			return
+		}
+		rawVal := textBuf.String()
+		switch capturingTarget {
+		case "name:document":
+			if docName == "" {
+				docName = SanitizeSchemaPlainField(rawVal, 240)
+			}
+		case "name:folder":
+			if len(folderNames) > 0 && folderNames[len(folderNames)-1] == "" {
+				folderNames[len(folderNames)-1] = SanitizeSchemaPlainField(rawVal, 160)
+			}
+		case "name:placemark":
+			if curPM != nil && curPM.name == "" {
+				curPM.name = SanitizeSchemaPlainField(rawVal, 200)
+			}
+		case "desc:document":
+			if docDesc == "" {
+				docDesc = SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 400)
+			}
+		case "desc:placemark":
+			if curPM != nil && curPM.desc == "" {
+				if validCountSoFar < maxWave2aExtractRecords {
+					curPM.desc = SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 320)
+				} else if strings.TrimSpace(rawVal) != "" {
+					curPM.desc = "1"
 				}
 			}
-
-		case xml.CharData:
-			if capturingText && textBuf.Len() < 16_384 {
-				textBuf.Write(t)
+		case "coords":
+			if curPM != nil && curPM.coordsRaw == "" {
+				curPM.coordsRaw = strings.TrimSpace(rawVal)
 			}
-
-		case xml.EndElement:
-			local := strings.ToLower(t.Name.Local)
-			if capturingText {
-				rawVal := textBuf.String()
-				switch capturingTarget {
-				case "name:document":
-					if docName == "" {
-						docName = SanitizeSchemaPlainField(rawVal, 240)
-					}
-				case "name:folder":
-					if len(folderNames) > 0 && folderNames[len(folderNames)-1] == "" {
-						folderNames[len(folderNames)-1] = SanitizeSchemaPlainField(rawVal, 160)
-					}
-				case "name:placemark":
-					if curPM != nil && curPM.name == "" {
-						curPM.name = SanitizeSchemaPlainField(rawVal, 200)
-					}
-				case "desc:document":
-					if docDesc == "" {
-						docDesc = SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 400)
-					}
-				case "desc:placemark":
-					if curPM != nil && curPM.desc == "" {
-						curPM.desc = SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 320)
-					}
-				case "coords":
-					if curPM != nil && curPM.coordsRaw == "" {
-						curPM.coordsRaw = strings.TrimSpace(rawVal)
-					}
-				case "data_value":
-					if curPM != nil && curDataName != "" {
-						cleanVal := SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 200)
-						if cleanVal != "" {
-							if strings.EqualFold(curDataName, "gx_media_links") {
-								for _, part := range strings.Fields(cleanVal) {
-									if safeU := SanitizeSchemaHTTPSURL(part, origURL); safeU != "" {
-										curPM.links = append(curPM.links, safeU)
-									}
-								}
-							} else {
-								if curPM.extData == nil {
-									curPM.extData = make(map[string]string)
-								}
-								if len(curPM.extData) < wave2bMaxExtDataKeys {
-									curPM.extData[curDataName] = cleanVal
+		case "data_value":
+			if curPM != nil && curDataName != "" {
+				if validCountSoFar < maxWave2aExtractRecords {
+					cleanVal := SanitizeSchemaPlainField(stripTagsInlineLinear(rawVal), 200)
+					if cleanVal != "" {
+						if strings.EqualFold(curDataName, "gx_media_links") {
+							for _, part := range strings.Fields(cleanVal) {
+								if safeU := SanitizeSchemaHTTPSURL(part, origURL); safeU != "" {
+									curPM.links = append(curPM.links, safeU)
 								}
 							}
+						} else {
+							if curPM.extData == nil {
+								curPM.extData = make(map[string]string)
+							}
+							if len(curPM.extData) < wave2bMaxExtDataKeys {
+								curPM.extData[curDataName] = cleanVal
+							}
 						}
-						curDataName = ""
+					}
+				} else if strings.TrimSpace(rawVal) != "" {
+					if curPM.extData == nil {
+						curPM.extData = map[string]string{"_": "1"}
 					}
 				}
-				capturingText = false
-				capturingTarget = ""
-				textBuf.Reset()
+				curDataName = ""
 			}
+		}
+		capturingText = false
+		capturingTarget = ""
+		textBuf.Reset()
+	}
 
+	extractAttrNameXML := func(attrStr string) string {
+		if attrStr == "" {
+			return ""
+		}
+		attrs := parseHTMLTagAttrsGo("<x " + attrStr + ">")
+		return attrs["name"]
+	}
+
+	pos := 0
+	n := len(clean)
+	for pos < n && tokens < wave2bMaxKMLTokens {
+		ltRel := strings.IndexByte(clean[pos:], '<')
+		if ltRel < 0 {
+			if capturingText && textBuf.Len() < 16_384 {
+				textBuf.WriteString(unescapeKMLText(clean[pos:]))
+			}
+			break
+		}
+		if ltRel > 0 && capturingText && textBuf.Len() < 16_384 {
+			textBuf.WriteString(unescapeKMLText(clean[pos : pos+ltRel]))
+		}
+		lt := pos + ltRel
+		if lt+1 >= n {
+			break
+		}
+		c1 := clean[lt+1]
+		if c1 == '!' {
+			if lt+3 < n && clean[lt+2] == '-' && clean[lt+3] == '-' {
+				endRel := strings.Index(clean[lt+4:], "-->")
+				if endRel < 0 {
+					break
+				}
+				pos = lt + 4 + endRel + 3
+				tokens++
+				continue
+			}
+			if lt+8 < n && strings.HasPrefix(clean[lt+2:], "[CDATA[") {
+				endRel := strings.Index(clean[lt+9:], "]]>")
+				if endRel < 0 {
+					break
+				}
+				if capturingText && textBuf.Len() < 16_384 {
+					rem := 16_384 - textBuf.Len()
+					chunk := clean[lt+9 : lt+9+endRel]
+					if len(chunk) > rem {
+						chunk = chunk[:rem]
+					}
+					textBuf.WriteString(chunk)
+				}
+				pos = lt + 9 + endRel + 3
+				tokens++
+				continue
+			}
+			gtRel := strings.IndexByte(clean[lt+2:], '>')
+			if gtRel < 0 {
+				break
+			}
+			pos = lt + 2 + gtRel + 1
+			tokens++
+			continue
+		}
+		if c1 == '?' {
+			endRel := strings.Index(clean[lt+2:], "?>")
+			if endRel < 0 {
+				gtRel := strings.IndexByte(clean[lt+2:], '>')
+				if gtRel < 0 {
+					break
+				}
+				pos = lt + 2 + gtRel + 1
+			} else {
+				pos = lt + 2 + endRel + 2
+			}
+			tokens++
+			continue
+		}
+
+		isClosing := false
+		nameStart := lt + 1
+		if c1 == '/' {
+			isClosing = true
+			nameStart++
+		}
+		p := nameStart
+		colonPos := -1
+		for p < n {
+			b := clean[p]
+			if b == ':' {
+				colonPos = p
+				p++
+			} else if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' {
+				p++
+			} else {
+				break
+			}
+		}
+		localStart := nameStart
+		if colonPos >= nameStart {
+			localStart = colonPos + 1
+		}
+		fullTag := clean[nameStart:p]
+		local := internLowerTagNameFullDocGo(clean[localStart:p])
+
+		// Quote-aware scan to '>'
+		j := p
+		var quote byte
+		for j < n {
+			b := clean[j]
+			if quote != 0 {
+				if qRel := strings.IndexByte(clean[j:], quote); qRel >= 0 {
+					j += qRel
+					quote = 0
+				} else {
+					j = n
+					break
+				}
+			} else {
+				if b == '"' || b == '\'' {
+					quote = b
+				} else if b == '>' {
+					break
+				}
+			}
+			j++
+		}
+		if j >= n {
+			break
+		}
+		tagEnd := j + 1
+		pos = tagEnd
+		tokens++
+
+		if isClosing {
+			flushCaptured()
 			switch local {
 			case "placemark":
 				if curPM != nil {
 					scannedPlacemarks++
 					if len(allPlacemarks) < wave2bMaxKMLScanCap {
 						allPlacemarks = append(allPlacemarks, *curPM)
+						if validCountSoFar < maxWave2aExtractRecords {
+							_, _, hasC := parseKMLCoordinatesWave2b(curPM.coordsRaw)
+							if curPM.name != "" || hasC || curPM.desc != "" || len(curPM.extData) > 0 {
+								validCountSoFar++
+							}
+						}
 					}
 					curPM = nil
 				}
@@ -2411,12 +2478,98 @@ func formatKMLPlacemarksGo(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 					folderNames = folderNames[:len(folderNames)-1]
 				}
 			}
-
-			// Pop matching tag from stack
 			for idx := len(stack) - 1; idx >= 0; idx-- {
 				if stack[idx] == local {
 					stack = stack[:idx]
 					break
+				}
+			}
+			continue
+		}
+
+		selfClosing := j > p && clean[j-1] == '/'
+		attrEnd := j
+		if selfClosing {
+			attrEnd--
+		}
+		attrStr := ""
+		if attrEnd > p {
+			attrStr = clean[p:attrEnd]
+		}
+
+		// Skip heavy geometry & style subtrees that never contain Placemarks/Folders/Data
+		if !selfClosing && (local == "style" || local == "stylemap" || local == "linestring" || local == "polygon" || local == "linearring" || local == "multigeometry" || local == "lookat" || local == "camera") {
+			closeIdx := findNextValidCloseTagFoldGo(clean, "</"+strings.ToLower(fullTag), tagEnd)
+			if closeIdx >= 0 {
+				if closeGt := strings.IndexByte(clean[closeIdx:], '>'); closeGt >= 0 {
+					pos = closeIdx + closeGt + 1
+					continue
+				}
+			}
+		}
+
+		if len(stack) >= wave2bMaxKMLDepth {
+			continue
+		}
+		parent := ""
+		if len(stack) > 0 {
+			parent = stack[len(stack)-1]
+		}
+		if !selfClosing {
+			stack = append(stack, local)
+		}
+
+		switch local {
+		case "folder":
+			if !selfClosing {
+				folderNames = append(folderNames, "")
+			}
+		case "placemark":
+			if !selfClosing && scannedPlacemarks < wave2bMaxKMLScanCap {
+				fName := ""
+				for i := len(folderNames) - 1; i >= 0; i-- {
+					if folderNames[i] != "" {
+						fName = folderNames[i]
+						break
+					}
+				}
+				curPM = &kmlPlacemark{folder: fName}
+			}
+		case "name":
+			if !selfClosing && (parent == "document" || parent == "folder" || (parent == "placemark" && curPM != nil)) {
+				capturingText = true
+				capturingTarget = "name:" + parent
+				textBuf.Reset()
+			}
+		case "description":
+			if !selfClosing && (parent == "document" || (parent == "placemark" && curPM != nil)) {
+				capturingText = true
+				capturingTarget = "desc:" + parent
+				textBuf.Reset()
+			}
+		case "coordinates":
+			if !selfClosing && curPM != nil && parent == "point" {
+				capturingText = true
+				capturingTarget = "coords"
+				textBuf.Reset()
+			}
+		case "data":
+			if !selfClosing && curPM != nil {
+				curDataName = SanitizeSchemaPlainField(extractAttrNameXML(attrStr), 64)
+			}
+		case "value":
+			if !selfClosing && curPM != nil && parent == "data" && curDataName != "" {
+				capturingText = true
+				capturingTarget = "data_value"
+				textBuf.Reset()
+			}
+		case "simpledata":
+			if !selfClosing && curPM != nil {
+				curDataName = SanitizeSchemaPlainField(extractAttrNameXML(attrStr), 64)
+				if curDataName != "" {
+					capturingText = true
+					capturingTarget = "data_value"
+					textBuf.Reset()
 				}
 			}
 		}

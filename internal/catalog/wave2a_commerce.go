@@ -1540,7 +1540,13 @@ func extractGenericCommerceProductHTML(rawURL, rawHTML, platform string) *PostFe
 	if prodLD == nil {
 		microProd = extract.ExtractMicrodataProduct(rawHTML, rawURL, "", "")
 	}
-	doc := extract.ParseHTMLDoc(rawHTML, 512*1024)
+	var doc *extract.HTMLDoc
+	getDoc := func() *extract.HTMLDoc {
+		if doc == nil {
+			doc = extract.ParseHTMLDoc(rawHTML, 512*1024)
+		}
+		return doc
+	}
 
 	var title, sku, brand, barcode, desc string
 	var pricePtr *float64
@@ -1645,9 +1651,10 @@ func extractGenericCommerceProductHTML(rawURL, rawHTML, platform string) *PostFe
 		}
 	} else if platform == "hcl-websphere-commerce" {
 		// Only match HCL WCS DOM when genuine product DOM (partNumber input or offerPrice/CatalogEntry) exists.
-		partEl := doc.First(`input[name="partNumber"]`)
-		priceEl := doc.First(`[id^="offerPrice_"], .product_info .price`)
-		entryEl := doc.First(`[id^="WC_CatalogEntryDBThumbnailDisplayJSPF_"], [id^="ProductInfoName_"]`)
+		d := getDoc()
+		partEl := d.First(`input[name="partNumber"]`)
+		priceEl := d.First(`[id^="offerPrice_"], .product_info .price`)
+		entryEl := d.First(`[id^="WC_CatalogEntryDBThumbnailDisplayJSPF_"], [id^="ProductInfoName_"]`)
 		if partEl == nil && priceEl == nil && entryEl == nil {
 			return nil
 		}
@@ -1671,11 +1678,12 @@ func extractGenericCommerceProductHTML(rawURL, rawHTML, platform string) *PostFe
 	}
 
 	if title == "" {
+		d := getDoc()
 		title = SanitizeCommerceField(firstNonEmptyStrWave2a(
-			doc.Text("h1"),
-			doc.AttrOf(`meta[property="og:title"]`, "content"),
-			doc.AttrOf(`meta[property="og:site_name"]`, "content"),
-			doc.Text("title"),
+			d.Text("h1"),
+			d.AttrOf(`meta[property="og:title"]`, "content"),
+			d.AttrOf(`meta[property="og:site_name"]`, "content"),
+			d.Text("title"),
 			honestCommerceTitleFromURL(rawURL),
 		), 400)
 	}
@@ -1683,7 +1691,8 @@ func extractGenericCommerceProductHTML(rawURL, rawHTML, platform string) *PostFe
 		return nil
 	}
 	if desc == "" {
-		desc = SanitizeCommerceField(doc.AttrOf(`meta[name="description"]`, "content"), 1000)
+		d := getDoc()
+		desc = SanitizeCommerceField(d.AttrOf(`meta[name="description"]`, "content"), 1000)
 	}
 
 	var bullets []string

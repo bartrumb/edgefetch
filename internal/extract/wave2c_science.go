@@ -1241,6 +1241,176 @@ func wave2cScienceFormatUsgsWaterJSON(parsed any, origURL string) (*DeclarativeF
 		return doc, true
 	}
 
+	// 1b. OGC API Collections list (/ogcapi/v0/collections?f=json)
+	if colsArr, hasCols := obj["collections"].([]any); hasCols && len(colsArr) > 0 {
+		var recs []map[string]any
+		var rows [][]string
+		var links []string
+		seenLinks := make(map[string]bool)
+		for _, item := range colsArr {
+			if len(recs) >= wave2cScienceMaxRecords {
+				break
+			}
+			cm, okCM := item.(map[string]any)
+			if !okCM {
+				continue
+			}
+			cid := wave2cSciencePlain(cm["id"], 80)
+			ctitle := wave2cSciencePlain(cm["title"], 200)
+			cdesc := wave2cSciencePlain(cm["description"], 300)
+			itype := wave2cSciencePlain(cm["itemType"], 48)
+			if cid == "" && ctitle == "" {
+				continue
+			}
+			rec := map[string]any{
+				"source": "usgs-water",
+				"kind":   "ogc-collection",
+			}
+			if cid != "" {
+				rec["id"] = cid
+			}
+			if ctitle != "" {
+				rec["title"] = ctitle
+			}
+			if cdesc != "" {
+				rec["description"] = cdesc
+			}
+			if itype != "" {
+				rec["itemType"] = itype
+			}
+			if clinks, okCL := cm["links"].([]any); okCL {
+				for _, l := range clinks {
+					lm, okLM := l.(map[string]any)
+					if !okLM {
+						continue
+					}
+					href := SanitizeSchemaHTTPSURL(jsonScalarToString(lm["href"]), origURL)
+					if href != "" && !seenLinks[href] {
+						seenLinks[href] = true
+						links = append(links, href)
+						if _, hasURL := rec["url"]; !hasURL {
+							rec["url"] = href
+						}
+					}
+				}
+			}
+			recs = append(recs, rec)
+			rows = append(rows, []string{
+				wave2cScienceFirstNonEmpty(cid, "-"),
+				wave2cScienceFirstNonEmpty(ctitle, "-"),
+				wave2cScienceFirstNonEmpty(itype, "-"),
+				wave2cScienceFirstNonEmpty(cdesc, "-"),
+			})
+		}
+		if len(recs) == 0 {
+			return nil, false
+		}
+		title := "USGS Water OGC API Collections"
+		blocks := []string{
+			"# " + title,
+			fmt.Sprintf("- **Returned**: %d of %d collections", len(recs), len(colsArr)),
+			"## Collections\n\n" + formatDeclarativeGFMTable([]string{"ID", "Title", "Item Type", "Description"}, rows),
+		}
+		truncated := len(colsArr) > len(recs)
+		doc := &DeclarativeFormattedDoc{
+			Title:     title,
+			Markdown:  strings.Join(blocks, "\n\n"),
+			Links:     links,
+			Records:   recs,
+			Total:     wave2cScienceIntPtr(len(colsArr)),
+			Returned:  wave2cScienceIntPtr(len(recs)),
+			Truncated: wave2cScienceBoolPtr(truncated),
+		}
+		if truncated {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	// 1c. OGC API Single Collection metadata (/ogcapi/v0/collections/{id}?f=json)
+	if colID := wave2cSciencePlain(obj["id"], 80); colID != "" && obj["links"] != nil {
+		colTitle := wave2cScienceFirstNonEmpty(wave2cSciencePlain(obj["title"], 200), colID)
+		colDesc := wave2cSciencePlain(obj["description"], 1200)
+		itemType := wave2cSciencePlain(obj["itemType"], 48)
+		var kw []string
+		if kwArr, okKW := obj["keywords"].([]any); okKW {
+			for _, k := range kwArr {
+				if ks := wave2cSciencePlain(k, 64); ks != "" {
+					kw = append(kw, ks)
+				}
+			}
+		}
+		var links []string
+		var linkLines []string
+		seenLinks := make(map[string]bool)
+		if linksArr, okL := obj["links"].([]any); okL {
+			for _, l := range linksArr {
+				lm, okLM := l.(map[string]any)
+				if !okLM {
+					continue
+				}
+				href := SanitizeSchemaHTTPSURL(jsonScalarToString(lm["href"]), origURL)
+				if href == "" {
+					continue
+				}
+				if !seenLinks[href] {
+					seenLinks[href] = true
+					links = append(links, href)
+				}
+				lTitle := wave2cScienceFirstNonEmpty(wave2cSciencePlain(lm["title"], 120), wave2cSciencePlain(lm["rel"], 48), "Link")
+				if len(linkLines) < 12 {
+					linkLines = append(linkLines, fmt.Sprintf("- **%s**: %s", escapeDeclMarkdownBrackets(lTitle), href))
+				}
+			}
+		}
+		if colDesc == "" && len(links) == 0 {
+			return nil, false
+		}
+		rec := map[string]any{
+			"source": "usgs-water",
+			"kind":   "ogc-collection",
+			"id":     colID,
+			"title":  colTitle,
+		}
+		if itemType != "" {
+			rec["itemType"] = itemType
+		}
+		if colDesc != "" {
+			rec["description"] = colDesc
+		}
+		if len(kw) > 0 {
+			rec["keywords"] = strings.Join(kw, ", ")
+		}
+		var bullets []string
+		bullets = append(bullets, "- **Collection ID**: `"+colID+"`")
+		if itemType != "" {
+			bullets = append(bullets, "- **Item Type**: "+itemType)
+		}
+		if len(kw) > 0 {
+			bullets = append(bullets, "- **Keywords**: "+escapeDeclMarkdownBrackets(strings.Join(kw, ", ")))
+		}
+		blocks := []string{
+			"# USGS Water Collection: " + escapeDeclMarkdownBrackets(colTitle),
+			strings.Join(bullets, "\n"),
+		}
+		if colDesc != "" {
+			blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBlock(colDesc))
+		}
+		if len(linkLines) > 0 {
+			blocks = append(blocks, "## Links\n\n"+strings.Join(linkLines, "\n"))
+		}
+		return &DeclarativeFormattedDoc{
+			Title:       "USGS Water Collection: " + colTitle,
+			Description: colDesc,
+			Markdown:    strings.Join(blocks, "\n\n"),
+			Links:       links,
+			Records:     []map[string]any{rec},
+			Total:       wave2cScienceIntPtr(1),
+			Returned:    wave2cScienceIntPtr(1),
+			Truncated:   wave2cScienceBoolPtr(false),
+		}, true
+	}
+
 	// 2. NWIS WaterServices JSON (value.timeSeries[])
 	valObj, okVal := obj["value"].(map[string]any)
 	if !okVal || valObj == nil {

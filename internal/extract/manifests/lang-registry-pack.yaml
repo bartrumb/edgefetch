@@ -12,9 +12,8 @@ domains:
 auth_mode: pub
 exampleUrls:
   - "https://pub.dev/packages/http"
-  - "https://cran.r-project.org/web/packages/ggplot2/index.html"
   - "https://cocoapods.org/pods/Alamofire"
-  - "https://anaconda.org/conda-forge/numpy"
+  - "https://anaconda.org/conda-forge/six"
 
 routes:
   - match:

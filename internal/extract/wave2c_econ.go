@@ -24,6 +24,8 @@ var (
 	wave2cEconRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error(?:\s*-\s*st\.\s*louis\s*fed)?)$`)
 	wave2cEconRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
 	wave2cEconRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
+	wave2cEconRxGenericTitle  = newLazyRegexp(`(?i)^\s*(?:home|index|untitled|loading(?:\.\.\.)?|welcome|careers?|job\s+details?)\s*[:.!]?\s*$`)
+	wave2cEconRxTitleSplit    = newLazyRegexp(`\s*:\s+|\s+:\s*|\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 )
 
 // IsWave2cEconJSONMode reports whether mode is handled by the Category K Economy & Statistics JSON formatter.
@@ -1961,16 +1963,15 @@ func wave2cEconHasNegativeShell(rawHTML, baseURL string) bool {
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "the requested url was rejected") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "missing_key.html") ||
-		strings.Contains(lower, "invalid api key") {
+	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
+		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
+		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
+		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
+		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
+		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
+		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
+		indexFoldASCIIExtract(probe, "missing_key.html") >= 0 ||
+		indexFoldASCIIExtract(probe, "invalid api key") >= 0 {
 		return true
 	}
 	if title := wave2cEconExtractTitleQuick(probe); wave2cEconIsNegativeTitle(title) {
@@ -1978,14 +1979,14 @@ func wave2cEconHasNegativeShell(rawHTML, baseURL string) bool {
 	}
 	// Empty SPA shell guard (React/Next/Vue/Angular)
 	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
+		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
+		indexFoldASCIIExtract(probe, "<article") < 0 &&
+		indexFoldASCIIExtract(probe, "<table") < 0 &&
+		indexFoldASCIIExtract(probe, "<h1") < 0 &&
+		indexFoldASCIIExtract(probe, "application/ld+json") < 0 {
 		return true
 	}
 	return false
@@ -2040,15 +2041,83 @@ func wave2cEconExtractTableBlock(doc *HTMLDoc) (string, int) {
 	return formatDeclarativeGFMTable(cleanHdr, dataRows), len(dataRows)
 }
 
+func wave2cEconIsGenericTitle(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return trimmed == "" || wave2cEconRxGenericTitle.MatchString(trimmed)
+}
+
+func wave2cEconCleanCompositeTitle(raw string) string {
+	clean := SanitizeSchemaPlainField(raw, 256)
+	if clean == "" {
+		return ""
+	}
+	if !wave2cEconIsGenericTitle(clean) {
+		parts := wave2cEconRxTitleSplit.Split(clean, 8)
+		if len(parts) <= 1 {
+			return clean
+		}
+		var kept []string
+		dropped := false
+		for _, p := range parts {
+			seg := strings.TrimSpace(strings.Trim(p, ":|-"))
+			if seg == "" || wave2cEconIsGenericTitle(seg) {
+				dropped = true
+				continue
+			}
+			kept = append(kept, seg)
+		}
+		if !dropped {
+			return clean
+		}
+		if len(kept) > 0 {
+			return SanitizeSchemaPlainField(strings.Join(kept, " — "), 256)
+		}
+	}
+	return ""
+}
+
+func wave2cEconPickNonGenericTitle(doc *HTMLDoc, rawHTML, baseURL string) string {
+	if doc != nil {
+		if h1 := wave2cEconCleanCompositeTitle(doc.Text("h1")); h1 != "" {
+			return h1
+		}
+	}
+	if ogTitle := wave2cEconCleanCompositeTitle(extractMetaContentDeclHTML(rawHTML, "og:title")); ogTitle != "" {
+		return ogTitle
+	}
+	if quickTitle := wave2cEconCleanCompositeTitle(wave2cEconExtractTitleQuick(rawHTML)); quickTitle != "" {
+		return quickTitle
+	}
+	if doc != nil {
+		if docTitle := wave2cEconCleanCompositeTitle(doc.Text("title")); docTitle != "" {
+			return docTitle
+		}
+		for _, h2 := range doc.Select("main h2, article h2, h2", 6) {
+			if cand := wave2cEconCleanCompositeTitle(h2.Text()); cand != "" {
+				return cand
+			}
+		}
+	}
+	siteName := wave2cEconCleanCompositeTitle(extractMetaContentDeclHTML(rawHTML, "og:site_name"))
+	slugTitle := wave2cEconCleanCompositeTitle(ExtractSlugTitleFromURL(baseURL))
+	if siteName != "" && slugTitle != "" && !strings.EqualFold(siteName, slugTitle) {
+		return SanitizeSchemaPlainField(siteName+" — "+slugTitle, 256)
+	}
+	if slugTitle != "" {
+		return slugTitle
+	}
+	if siteName != "" {
+		return siteName
+	}
+	if u, err := url.Parse(strings.TrimSpace(baseURL)); err == nil && u.Hostname() != "" {
+		return SanitizeSchemaPlainField(strings.ToLower(u.Hostname()), 256)
+	}
+	return ""
+}
+
 func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cEconMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
+	title := wave2cEconPickNonGenericTitle(doc, rawHTML, baseURL)
 	if title == "" || wave2cEconIsNegativeTitle(title) {
 		return nil
 	}
@@ -2124,13 +2193,7 @@ func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *Declarativ
 
 func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cEconMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
+	title := wave2cEconPickNonGenericTitle(doc, rawHTML, baseURL)
 	if title == "" || wave2cEconIsNegativeTitle(title) {
 		return nil
 	}
@@ -2140,18 +2203,26 @@ func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source strin
 	}
 	var paras []string
 	seen := make(map[string]bool)
-	for _, p := range doc.Select("main p, article p, p", 24) {
-		txt := SanitizeSchemaPlainField(p.Text(), 900)
-		if len(txt) < 20 || seen[txt] {
-			continue
+	for _, sel := range []string{"main p, article p", "p"} {
+		for _, p := range doc.Select(sel, 24) {
+			txt := SanitizeSchemaPlainField(p.Text(), 900)
+			if len(txt) < 20 || seen[txt] {
+				continue
+			}
+			seen[txt] = true
+			paras = append(paras, txt)
+			if len(paras) >= 10 {
+				break
+			}
 		}
-		seen[txt] = true
-		paras = append(paras, txt)
-		if len(paras) >= 10 {
+		if len(paras) > 0 {
 			break
 		}
 	}
-	tableMD, _ := wave2cEconExtractTableBlock(doc)
+	var tableMD string
+	if indexFoldASCIIExtract(rawHTML, "<table") >= 0 {
+		tableMD, _ = wave2cEconExtractTableBlock(doc)
+	}
 	if desc == "" && len(paras) == 0 && tableMD == "" {
 		return nil
 	}

@@ -6,8 +6,8 @@ description: "Upgrades <org>[.na].teamtailor.com career roots to their /jobs.rss
 domains:
   - "*.teamtailor.com"
 exampleUrls:
-  - "https://acme.teamtailor.com/"
-  - "https://acme.na.teamtailor.com/jobs"
+  - "https://stratio.teamtailor.com/"
+  - "https://stratio.teamtailor.com/jobs"
 
 # Matches <org>[.<region>].teamtailor.com/ or /jobs while skipping www/app/career
 match:

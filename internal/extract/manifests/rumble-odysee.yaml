@@ -13,7 +13,7 @@ auth_mode: pub
 exampleUrls:
   - "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"
   - "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json"
-  - "https://odysee.com/@Odysee:8"
+  - "https://www.rumble.com/c/Rumble"
 
 routes:
   - match:

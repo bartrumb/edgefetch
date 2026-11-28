@@ -18,7 +18,8 @@ routes:
     twin:
       fetchUrl: "{requestUrl}"
       kind: text
-      accept: application/xml
+      # DailyMed returns HTTP 406 on Accept: application/xml, text/xml, or text/plain, but 200 application/xml on text/html
+      accept: text/html
       maxBytes: 4194304
     extract:
       textMode: dailymed_spl_xml
@@ -51,7 +52,8 @@ routes:
     twin:
       fetchUrl: "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{setid}.xml"
       kind: text
-      accept: application/xml
+      # DailyMed returns HTTP 406 on Accept: application/xml, text/xml, or text/plain, but 200 application/xml on text/html
+      accept: text/html
       maxBytes: 4194304
     extract:
       textMode: dailymed_spl_xml

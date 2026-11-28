@@ -23,7 +23,6 @@ exampleUrls:
   - "https://www.workingnomads.com/api/exposed_jobs/"
   - "https://www.themuse.com/api/public/jobs?page=1"
   - "https://jobicy.com/api/v2/remote-jobs?count=20"
-  - "https://www.arbeitnow.com/api/job-board-api"
   - "https://remoteok.com/api"
 
 routes:
@@ -736,6 +735,7 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
+      maxBytes: 4194304
     extract:
       vars:
         jobCount:
@@ -799,6 +799,7 @@ routes:
       fetchUrl: "https://www.arbeitnow.com/api/job-board-api"
       kind: json
       accept: application/json
+      maxBytes: 4194304
     extract:
       vars:
         jobCount:

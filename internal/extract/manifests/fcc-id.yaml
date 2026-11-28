@@ -38,18 +38,21 @@ htmlRoutes:
         metaKeys:
           - og:title
         trim: true
-      body:
-        cssHtmlToMd:
-          - main
-          - article
-          - body
-        format: strip_leading_h1
+      summary:
+        cssText:
+          - "main p"
+          - "article p"
+        minLen: 20
+        sliceMax: 400
         trim: true
     requireVars:
       - title
+      - summary
     titleTemplate: "{title}"
+    descriptionVar: summary
+    introVar: summary
     bullets:
       - label: FCC ID
         template: "`{grantee}`"
-    bodyVar: body
-    preserveBodyLinksFromVar: body
+    appendCurrentMdDelta:
+      minExtraChars: 0

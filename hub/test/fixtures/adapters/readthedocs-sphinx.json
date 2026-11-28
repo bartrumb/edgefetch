@@ -1,12 +1,12 @@
 {
   "adapterId": "readthedocs-sphinx",
   "mode": "html",
-  "inputUrl": "https://requests.readthedocs.io/en/latest/user/quickstart/",
-  "mockPayload": "<!doctype html><html lang=\"en\" data-content_root=\"../../\"><head><title>Quickstart — Requests 2.34.2 documentation</title><script src=\"_static/documentation_options.js\"></script><script src=\"_static/doctools.js\"></script></head><body><div class=\"wy-nav-content\"><div role=\"main\"><h1>Quickstart¶</h1><p>Eager to get started? This page gives a good introduction in how to get started with Requests.</p></div></div></body></html>",
-  "expectTitleIncludes": "Quickstart",
+  "inputUrl": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+  "mockPayload": "<!doctype html><html lang=\"en\" data-content_root=\"../\"><head><title>NumPy: the absolute basics for beginners — NumPy v2.2 Manual</title><script src=\"_static/documentation_options.js\"></script><script src=\"_static/doctools.js\"></script></head><body><div class=\"bd-article-container\"><article class=\"bd-article\" role=\"main\"><h1>NumPy: the absolute basics for beginners<a class=\"headerlink\" href=\"#numpy\">#</a></h1><p>Welcome to the absolute beginner's guide to NumPy.</p></article></div></body></html>",
+  "expectTitleIncludes": "NumPy: the absolute basics for beginners",
   "expectMarkdownIncludes": [
     "Sphinx / Read the Docs",
-    "Eager to get started?"
+    "Welcome to the absolute beginner's guide to NumPy."
   ],
   "negativeCases": [
     {

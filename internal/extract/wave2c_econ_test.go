@@ -141,6 +141,38 @@ func TestWave2cEconBlsJSONAndHTML(t *testing.T) {
 	if _, badOK := RunWave2cEconHTMLMode("bls_html", wafHTML, "https://www.bls.gov/cpi/"); badOK {
 		t.Fatalf("expected BLS 403 Access Denied HTML to be rejected")
 	}
+
+	// Rule 5: Never emit generic "Home" as title or records[0].title on https://www.bls.gov/ooh/
+	oohHTML := `<!doctype html><html><head>` +
+		`<title>    Home :     Occupational Outlook Handbook: :     U.S. Bureau of Labor Statistics</title>` +
+		`<meta property="og:title" content="Home">` +
+		`<meta name="description" content="The Occupational Outlook Handbook is the government's premier source of career guidance.">` +
+		`</head><body><main><h1>    Home</h1><h2>OCCUPATION GROUPS</h2><p>Explore hundreds of occupations and employment projections.</p></main></body></html>`
+	oohRaw, oohOK := RunWave2cEconHTMLMode("bls_html", oohHTML, "https://www.bls.gov/ooh/")
+	if !oohOK {
+		t.Fatalf("bls_html failed on /ooh/ page")
+	}
+	oohRes := wave2cEconDecodeHTMLResult(t, oohRaw)
+	if strings.EqualFold(oohRes.Title, "Home") || !strings.Contains(oohRes.Title, "Occupational Outlook Handbook") {
+		t.Fatalf("expected non-generic OOH title, got %q", oohRes.Title)
+	}
+	if len(oohRes.Records) == 0 {
+		t.Fatalf("expected OOH record")
+	}
+	if recTitle, _ := oohRes.Records[0]["title"].(string); strings.EqualFold(recTitle, "Home") || recTitle != oohRes.Title {
+		t.Fatalf("expected records[0].title=%q (not Home), got %q", oohRes.Title, recTitle)
+	}
+
+	// All-generic H1/og:title/title falls back to URL slug, never "Home"
+	allGenericHTML := `<!doctype html><html><head><title>Home</title><meta property="og:title" content="Home"><meta name="description" content="Bureau of Labor Statistics career outlook handbook."></head><body><main><h1>Home</h1></main></body></html>`
+	agRaw, agOK := RunWave2cEconHTMLMode("bls_html", allGenericHTML, "https://www.bls.gov/ooh/")
+	if !agOK {
+		t.Fatalf("bls_html failed on all-generic /ooh/ fallback")
+	}
+	agRes := wave2cEconDecodeHTMLResult(t, agRaw)
+	if strings.EqualFold(agRes.Title, "Home") || agRes.Title == "" {
+		t.Fatalf("expected URL fallback title when all headings are generic Home, got %q", agRes.Title)
+	}
 }
 
 func TestWave2cEconBeaJSONAndHTML(t *testing.T) {
@@ -310,6 +342,9 @@ func TestWave2cEconManifestsParseAndRoutingGuards(t *testing.T) {
 		if slug == "census" {
 			if missing, okMiss := wave2cEconTestResolveManifest(t, m, "https://api.census.gov/data/missing_key.html"); okMiss || missing != nil {
 				t.Fatalf("census must NOT match /data/missing_key.html as API twin, got %+v", missing)
+			}
+			if acsPub, okPub := wave2cEconTestResolveManifest(t, m, "https://api.census.gov/data/2023/acs/acs1.json"); !okPub || acsPub == nil || acsPub.AuthMode != "pub" {
+				t.Fatalf("census /data/2023/acs/acs1.json must match pub route, got ok=%v match=%+v", okPub, acsPub)
 			}
 		}
 	}

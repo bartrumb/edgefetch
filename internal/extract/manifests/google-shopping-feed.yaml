@@ -4,11 +4,11 @@ name: Google Shopping Merchant Center XML/Atom Feed
 category: commerce-social
 description: "Universal XML/Atom parser for Google Merchant Center RSS 2.0 and Atom 1.0 product feeds with strict GTIN validation and compact records."
 domains:
-  - shoppingfeed.example.com
+  - btrsports.co.uk
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://shoppingfeed.example.com/feeds/google-merchant.xml"
+  - "https://raw.githubusercontent.com/web3at50/btr-feed/main/affiliate-feed.xml"
 
 routes:
   - match:
@@ -71,6 +71,10 @@ routes:
           pathSuffix: .xml
         - pathContainsSegment: google-shopping
           pathSuffix: .xml
+        - hosts:
+            - raw.githubusercontent.com
+          pathEquals:
+            - /web3at50/btr-feed/main/affiliate-feed.xml
     twin:
       fetchUrl: "{requestUrl}"
       kind: text

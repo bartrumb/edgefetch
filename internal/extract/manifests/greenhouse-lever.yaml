@@ -11,9 +11,9 @@ domains:
   - jobs.lever.co
   - jobs.eu.lever.co
 exampleUrls:
-  - "https://job-boards.greenhouse.io/cloudflare"
-  - "https://eu-boards.greenhouse.io/celonis"
-  - "https://jobs.lever.co/mistral"
+  - "https://job-boards.greenhouse.io/anthropic"
+  - "https://job-boards.greenhouse.io/celonis"
+  - "https://jobs.lever.co/spotify"
 
 routes:
   # 1. Greenhouse US whole-board API

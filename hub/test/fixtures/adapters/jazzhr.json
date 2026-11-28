@@ -1,0 +1,35 @@
+{
+  "adapterId": "jazzhr",
+  "mode": "twin",
+  "inputUrl": "https://axiomcloud.applytojob.com/apply",
+  "expectedFetchUrl": "https://app.jazz.co/feeds/export/jobs/axiomcloud",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><jobs><publisher>JazzHR</publisher><company><![CDATA[Axiom Cloud]]></company><job><id><![CDATA[job_20260507022005]]></id><status><![CDATA[Open]]></status><title><![CDATA[Software Engineer (Fully Remote)]]></title><url><![CDATA[https://axiomcloud.applytojob.com/apply/abc123/Software-Engineer]]></url><city><![CDATA[Remote]]></city></job></jobs>",
+  "expectTitleIncludes": "axiomcloud — JazzHR Job Board (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Software Engineer (Fully Remote)",
+    "https://axiomcloud.applytojob.com/apply/abc123/Software-Engineer"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://app.jazz.co/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-html-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    }
+  ]
+}

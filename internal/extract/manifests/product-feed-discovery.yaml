@@ -4,12 +4,15 @@ name: Storefront Product Feed Discovery
 category: commerce-social
 description: "Universal XML/Atom/RSS parser for storefront product discovery endpoints (/products.atom, /feed/, and /sitemap_products_*.xml)."
 domains:
-  - storefrontfeed.example.com
+  - www.gymshark.com
+  - henryrose.com
+  - janji.com
 universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://www.gymshark.com/sitemap_products_1.xml"
-  - "https://storefrontfeed.example.com/products.atom"
+  - "https://henryrose.com/sitemap_products_1.xml?from=1645692747866&to=15498254843994"
+  - "https://janji.com/sitemap_products_1.xml?from=310052787&to=15293477683563"
 
 routes:
   - match:

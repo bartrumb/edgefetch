@@ -44,6 +44,13 @@ func TestWave2cMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 			}
 			continue
 		}
+		if id == "state-sos-business" {
+			// CA bizfileonline.sos.ca.gov twin routes are behind Incapsula WAF, so live exampleUrls use comptroller.texas.gov HTML.
+			if caTwin, okCA := resolveDeclarativeTwinWithRegistry(reg, "https://bizfileonline.sos.ca.gov/search/business/8600001", DeclarativeResolveOptions{}); !okCA || caTwin == nil || caTwin.AdapterID != id {
+				t.Fatalf("state-sos-business CA twin route failed: ok=%v match=%+v", okCA, caTwin)
+			}
+			continue
+		}
 		if len(m.Routes) > 0 {
 			resolvedAny := false
 			for _, ex := range m.ExampleURLs {
@@ -226,6 +233,13 @@ func TestWave2cMoneyHTMLAndNegativeRejections(t *testing.T) {
 	deHTML := `<!doctype html><html><head><title>Division of Corporations - Filing</title></head><body><h1>Entity Details</h1><table><tr><th>Entity Name</th><td>ACME HOLDINGS LLC</td></tr><tr><th>File Number</th><td>3857729</td></tr></table></body></html>`
 	if md, ok := RunWave2cMoneyHTMLMode("state_sos_html", deHTML, "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx"); !ok || !strings.Contains(md, "ACME HOLDINGS LLC") {
 		t.Fatalf("State SOS DE HTML failed: ok=%v md=%s", ok, md)
+	}
+
+	// 3b. State SOS TX Comptroller HTML extraction skips nav <p> and selects main <p>
+	txHTML := `<!doctype html><html><head><title>Franchise Tax</title></head><body><nav><p>Global navigation link description that is long enough to be skipped.</p></nav><main><h1>Franchise Tax</h1><p>Texas franchise tax is a privilege tax imposed on each taxable entity formed or organized in Texas.</p></main></body></html>`
+	txMD, okTX := RunWave2cMoneyHTMLMode("state_sos_html", txHTML, "https://comptroller.texas.gov/taxes/franchise/")
+	if !okTX || !strings.Contains(txMD, "Texas franchise tax is a privilege tax") || strings.Contains(txMD, "Global navigation link") {
+		t.Fatalf("State SOS TX HTML failed or included nav <p>: ok=%v md=%s", okTX, txMD)
 	}
 
 	// 4. Negative HTML / WAF / Maintenance / Incapsula / Cloudflare / Empty SPA / Error URL checks

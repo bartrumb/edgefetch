@@ -152,7 +152,7 @@ class AdapterRegistryIndex {
     }
   }
 
-  candidatesForHost(host: string): SiteAdapter[] {
+  explicitCandidatesForHost(host: string): SiteAdapter[] {
     const seen = new Set<SiteAdapter>();
     const out: SiteAdapter[] = [];
     const push = (a: SiteAdapter) => {
@@ -175,8 +175,17 @@ class AdapterRegistryIndex {
         push(w.adapter);
       }
     }
+    return out;
+  }
+
+  candidatesForHost(host: string): SiteAdapter[] {
+    const out = this.explicitCandidatesForHost(host);
+    const seen = new Set<SiteAdapter>(out);
     for (const u of this.universalEngines) {
-      push(u);
+      if (!seen.has(u)) {
+        seen.add(u);
+        out.push(u);
+      }
     }
     return out;
   }
@@ -348,9 +357,10 @@ export function hasHtmlSiteAdapterForHost(urlStr: string): boolean {
     return false;
   }
   const host = parsedUrl.hostname.toLowerCase();
-  // Universal engines (content-detected platforms) are candidates for every host; only host-specific adapters count.
-  return DEFAULT_INDEX.candidatesForHost(host).some(
-    (a) => !a.universalEngine && typeof a.extractHtml === 'function' && (!a.hasHtmlRouteForUrl || a.hasHtmlRouteForUrl(parsedUrl)),
+  // Check adapters whose declared exact/wildcard domains match this host (including declared BigCommerce/platform domains)
+  // without pulling in unmatched universal engines for arbitrary hosts.
+  return DEFAULT_INDEX.explicitCandidatesForHost(host).some(
+    (a) => typeof a.extractHtml === 'function' && (!a.hasHtmlRouteForUrl || a.hasHtmlRouteForUrl(parsedUrl)),
   );
 }
 

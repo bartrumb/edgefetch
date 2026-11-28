@@ -13,8 +13,7 @@ user_agent_profile: weather-gov
 strict_robots: true
 exampleUrls:
   - "https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892"
-  - "https://api.weather.gov/points/39.7456,-97.0892"
-  - "https://api.weather.gov/alerts/active?area=KS"
+  - "https://forecast.weather.gov/MapClick.php?lat=40.7128&lon=-74.0060"
 
 routes:
   - match:

@@ -10,9 +10,7 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://www.hubspot.com/products/cms"
-  - "https://www.smartbugmedia.com/"
-  - "https://developers.hubspot.com/docs/cms/start-building"
+  - "https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs"
 
 routes:
   - match:

@@ -10,7 +10,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://www.bazaarvoice.com/products/ratings-and-reviews/"
+  - "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=lgnkpccztvv6hpje273tu0cx8&Filter=ProductId:YWSHTS&Include=Products&Stats=Reviews&Limit=5"
 
 routes:
   - match:

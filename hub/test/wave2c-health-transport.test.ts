@@ -86,7 +86,8 @@ test('Wave 2C Group A: Routing, Socrata coexistence, policies & DailyMed/FAA/Tra
   const dmTwin = resolveSiteExtractorTwin('https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b');
   assert.equal(dmTwin?.id, 'dailymed');
   assert.equal(dmTwin?.kind, 'text');
-  assert.equal(dmTwin?.accept, 'application/xml');
+  // DailyMed returns HTTP 406 on Accept: application/xml, text/xml, or text/plain, but HTTP 200 (application/xml) on Accept: text/html
+  assert.equal(dmTwin?.accept, 'text/html');
   assert.equal(
     dmTwin?.fetchUrl,
     'https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml',

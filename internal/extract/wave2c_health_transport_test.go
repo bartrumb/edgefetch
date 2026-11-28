@@ -358,8 +358,8 @@ func TestWave2cHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 	if badDM, ok := wave2cHTTestResolveManifest(t, dm, "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.json"); ok || badDM != nil {
 		t.Fatalf("dailymed must NOT match /spls/<setid>.json (returns 415!), got %+v", badDM)
 	}
-	if goodDM, ok := wave2cHTTestResolveManifest(t, dm, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b"); !ok || !strings.HasSuffix(goodDM.FetchURL, ".xml") {
-		t.Fatalf("dailymed drugInfo.cfm must upgrade to .xml twin, got ok=%v twin=%+v", ok, goodDM)
+	if goodDM, ok := wave2cHTTestResolveManifest(t, dm, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b"); !ok || !strings.HasSuffix(goodDM.FetchURL, ".xml") || goodDM.Accept != "text/html" {
+		t.Fatalf("dailymed drugInfo.cfm must upgrade to .xml twin with text/html Accept (avoiding 406), got ok=%v twin=%+v", ok, goodDM)
 	}
 
 	// #100 cdc-wonder-healthdata & socrata coexistence

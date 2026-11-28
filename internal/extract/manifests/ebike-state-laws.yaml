@@ -12,7 +12,7 @@ auth_mode: html
 exampleUrls:
   - "https://www.peopleforbikes.org/electric-bikes/state-laws"
   - "https://www.peopleforbikes.org/electric-bikes/policies-and-laws"
-  - "https://bikeleague.org/bike-laws/state-bike-laws/"
+  - "https://bikeleague.org/bike-laws/state-bike-laws/?bikelaw-by-state=colorado"
 
 htmlRoutes:
   - id: ebike-state-laws

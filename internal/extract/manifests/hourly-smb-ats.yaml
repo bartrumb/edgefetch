@@ -15,7 +15,6 @@ auth_mode: html
 exampleUrls:
   - "https://careers.hireology.com/hireology2/2908935/description"
   - "https://harri.com/Kitchen-Putters-Cw"
-  - "https://web.fountain.com/apply/fountain"
 
 htmlRoutes:
   - id: hourly-smb-ats

@@ -14,9 +14,7 @@ strict_robots: true
 min_interval_ms: 2000
 max_concurrent: 1
 exampleUrls:
-  - "https://bizfileonline.sos.ca.gov/search/business/8600001"
-  - "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx"
-  - "https://comptroller.texas.gov/taxes/franchise/account-status/search"
+  - "https://comptroller.texas.gov/taxes/franchise/"
 
 routes:
   - match:

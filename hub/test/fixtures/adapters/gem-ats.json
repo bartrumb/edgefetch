@@ -1,0 +1,36 @@
+{
+  "adapterId": "gem-ats",
+  "mode": "twin",
+  "inputUrl": "https://jobs.gem.com/gem",
+  "expectedFetchUrl": "https://api.gem.com/job_board/v0/gem/job_posts/",
+  "mockPayload": "[{\"id\":\"am9icG9zdDoxt66p\",\"title\":\"Engineering Manager (AI Products)\",\"absolute_url\":\"https://jobs.gem.com/gem/am9icG9zdDoxt66p\",\"location\":{\"name\":\"San Francisco, United States\"},\"employment_type\":\"full_time\",\"departments\":[{\"name\":\"Engineering\"}],\"first_published_at\":\"2026-11-20T18:00:00Z\"}]",
+  "expectTitleIncludes": "gem — Gem Job Board (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Engineering Manager (AI Products)",
+    "San Francisco, United States",
+    "Engineering"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"error\":\"Board not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jobs.gem.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-html-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "non-json-404-html",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

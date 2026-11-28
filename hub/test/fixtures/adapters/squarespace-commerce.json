@@ -1,10 +1,34 @@
 {
   "adapterId": "squarespace-commerce",
   "mode": "html",
-  "inputUrl": "https://commerce.squarespace.com/shop",
-  "mockPayload": "<!doctype html><html><head><script>Static = {}; Static.SQUARESPACE_CONTEXT = {\"productType\":1};</script></head><body><h1>Studio Shop</h1><div class=\"ProductList\"><div class=\"ProductList-item\" data-item-id=\"sq-1\"><a href=\"/shop/p/poster\"><span class=\"ProductList-title\">Trail Poster</span></a><span class=\"ProductList-price\">$35.00</span></div></div></body></html>",
+  "inputUrl": "https://www.trice-co.com/shop/p/pink-flare-leggings",
+  "mockPayload": "<!doctype html><html><head><title>Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.</title><script>Static = {}; Static.SQUARESPACE_CONTEXT = {\"productType\":1};</script><script type=\"application/ld+json\">{\"name\":\"Pink Flare Leggings | High-Waisted Moiré Flares — Trice Co.\",\"description\":\"High-waisted flare leggings in hot pink and magenta with an exclusive moiré op art print.\",\"brand\":\"Trice Co.\",\"offers\":{\"lowPrice\":65.00,\"highPrice\":65.00,\"priceCurrency\":\"USD\",\"offerCount\":11,\"availability\":\"InStock\",\"@context\":\"http://schema.org\",\"@type\":\"AggregateOffer\"},\"@context\":\"http://schema.org\",\"@type\":\"Product\"}</script></head><body><div class=\"ProductItem\"><h1>Pink Flare Leggings</h1></div></body></html>",
+  "expectTitleIncludes": "Pink Flare Leggings",
   "expectMarkdownIncludes": [
-    "Trail Poster",
-    "USD 35.00"
+    "Pink Flare Leggings",
+    "USD 65.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.trice-co.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Item unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Store temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
   ]
 }

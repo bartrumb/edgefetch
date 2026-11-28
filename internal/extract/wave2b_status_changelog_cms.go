@@ -559,9 +559,6 @@ func formatCachetListJSON(items []any, origURL string) (*DeclarativeFormattedDoc
 }
 
 func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
@@ -570,15 +567,18 @@ func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	if strings.Contains(probe, "cdn.statuspage.io") || strings.Contains(probe, "sp-container") || strings.Contains(probe, "Powered by Statuspage") {
 		return nil
 	}
-	// Reject Instatus Next.js error boundary or Status.io JSON-in-HTML errors
-	if strings.Contains(probe, `id="__next_error__"`) || strings.Contains(probe, "Application error: a client-side exception") {
-		return nil
-	}
 	isInstatus := strings.Contains(probe, "instatus")
 	isBetterStack := strings.Contains(probe, "betterstack") || strings.Contains(probe, "betteruptime") || strings.Contains(probe, "status-page__")
 	isStatusIO := strings.Contains(probe, "status.io") || strings.Contains(probe, "/pages/5") || strings.Contains(probe, "statusio")
 	isCachet := strings.Contains(probe, "Cachet") || strings.Contains(probe, "cachethq")
 	if !isInstatus && !isBetterStack && !isStatusIO && !isCachet {
+		return nil
+	}
+	// Reject Instatus Next.js error boundary or Status.io JSON-in-HTML errors
+	if strings.Contains(probe, `id="__next_error__"`) || strings.Contains(probe, "Application error: a client-side exception") {
+		return nil
+	}
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 
@@ -900,9 +900,6 @@ func sanitizeJSUndefinedOutsideStrings(s string) string {
 }
 
 func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
@@ -910,7 +907,11 @@ func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	// 1. Beamer: NEVER emit empty `.feature.mockup` skeletons!
 	if strings.Contains(probe, "Powered by Beamer") || strings.Contains(probe, "getbeamer.com") ||
-		strings.Contains(probe, "feature mockup") || reWave2bBeamerIDAttr.MatchString(probe) {
+		strings.Contains(probe, "feature mockup") ||
+		(indexFoldASCIIExtract(probe, "data-description-id") >= 0 && reWave2bBeamerIDAttr.MatchString(probe)) {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		if formatted, ok := formatChangelogBeamerHTML([]byte(ctx.rawHTML), ctx.baseURL, ctx.htmlToMD); ok && formatted != nil {
 			return &DeclarativePostFetchResult{
 				ExtractorID: extractorID,
@@ -929,6 +930,9 @@ func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	// 2. Canny (`window.__data = {...}` with `:undefined` tolerance)
 	if strings.Contains(probe, "window.__data") && (strings.Contains(probe, "changelogEntries") || strings.Contains(probe, "canny.io") || strings.Contains(probe, "roadmapPosts")) {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		if res := runCannyHTML(ctx, extractorID); res != nil {
 			return res
 		}
@@ -936,6 +940,9 @@ func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	// 3. Productboard Portal (`window.pbData = {...}`)
 	if strings.Contains(probe, "window.pbData") || strings.Contains(probe, "portalCards") {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		if res := runProductboardHTML(ctx, extractorID); res != nil {
 			return res
 		}
@@ -943,6 +950,9 @@ func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	// 4. Headway (`schema.org/BlogPosting` + `.changelogItem`)
 	if strings.Contains(probe, "changelogItem") && (strings.Contains(probe, "BlogPosting") || strings.Contains(probe, "headwayapp")) {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		if res := runHeadwayHTML(ctx, extractorID); res != nil {
 			return res
 		}
@@ -950,6 +960,9 @@ func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	// 5. LaunchNotes (`Built with LaunchNotes` / `.release.announcement`)
 	if strings.Contains(probe, "Built with LaunchNotes") || strings.Contains(probe, "release announcement") || strings.Contains(probe, "launchnotes") {
+		if ctx.getCommunityNeg() {
+			return nil
+		}
 		if res := runLaunchNotesHTML(ctx, extractorID); res != nil {
 			return res
 		}
@@ -1574,9 +1587,6 @@ func buildSingleHeadlessCMSDoc(provider, docID, published string, fields, meta m
 }
 
 func runHeadlessCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
 		probe = probe[:150_000]
@@ -1593,6 +1603,9 @@ func runHeadlessCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 		strings.Contains(probe, "cdn.prismic.io") ||
 		strings.Contains(probe, "a.storyblok.com")
 	if !isCMSHost && !hasCMSMarker {
+		return nil
+	}
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 
@@ -1795,12 +1808,9 @@ func formatHubSpotHubDBJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 }
 
 func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getCommunityNeg() {
-		return nil
-	}
 	probe := ctx.rawHTML
-	if len(probe) > 150_000 {
-		probe = probe[:150_000]
+	if len(probe) > 512*1024 {
+		probe = probe[:512*1024]
 	}
 	if !strings.Contains(probe, `content="HubSpot"`) &&
 		!strings.Contains(probe, `content='HubSpot'`) &&
@@ -1809,10 +1819,17 @@ func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 		!strings.Contains(probe, "hubspotusercontent") {
 		return nil
 	}
+	if ctx.getCommunityNeg() {
+		return nil
+	}
 
 	// Reject HubSpot 404s where hsVars has `page_id: 0` alongside empty `<title>` or 404 markers
-	rawTitle := extractTitleLinearQuick(probe)
-	if reWave2bHubSpotZeroPageID.MatchString(probe) && (strings.TrimSpace(rawTitle) == "" || isHelpCenterNegativeTitleDeclHTML(rawTitle)) {
+	headProbe := probe
+	if len(headProbe) > 65536 {
+		headProbe = headProbe[:65536]
+	}
+	rawTitle := extractTitleLinearQuick(headProbe)
+	if strings.Contains(probe, "page_id") && reWave2bHubSpotZeroPageID.MatchString(probe) && (strings.TrimSpace(rawTitle) == "" || isHelpCenterNegativeTitleDeclHTML(rawTitle)) {
 		return nil
 	}
 
@@ -1824,7 +1841,8 @@ func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 		ldDesc = firstNonEmptyWave2a(ldDesc, SanitizeSchemaPlainField(jsonScalarToString(ld["description"]), 400))
 	}
 
-	doc := ParseHTMLDoc(stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML), wave2bStatusCMSMaxHTMLBytes)
+	stripped := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(stripped, wave2bStatusCMSMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}

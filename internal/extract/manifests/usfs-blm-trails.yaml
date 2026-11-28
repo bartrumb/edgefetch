@@ -8,8 +8,6 @@ domains:
   - gis.blm.gov
 auth_mode: pub
 exampleUrls:
-  - "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0?f=json"
-  - "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?where=1%3D1&outFields=trail_name,trail_no,trail_type,trail_class,trail_surface,segment_length,admin_org,managing_org,national_trail_designation,accessibility_status&returnGeometry=false&resultRecordCount=2&f=json"
   - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json"
   - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json"
   - "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer?f=json"

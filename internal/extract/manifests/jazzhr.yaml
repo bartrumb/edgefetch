@@ -6,7 +6,7 @@ description: "Upgrades <org>.applytojob.com boards to app.jazz.co/feeds/export/j
 domains:
   - "*.applytojob.com"
 exampleUrls:
-  - "https://acme.applytojob.com/apply"
+  - "https://axiomcloud.applytojob.com/apply"
 
 # Matches board root (/) or /apply on <org>.applytojob.com
 match:

@@ -286,10 +286,25 @@ func TestWave2cLawHTMLExtractorsAndNegatives(t *testing.T) {
 	}
 
 	// #66 US Code section + browse
-	uscHTML := `<!doctype html><html><head><title>17 USC 107</title></head><body><div class="contextHeadline">17 U.S.C. 107 - Limitations on exclusive rights: Fair use</div><div class="lawsInEffect">In effect as of 2025-01-01</div><div class="titleExpcite">TITLE 17—COPYRIGHTS</div><div class="statutory-body-container"><p class="statutory-body">Notwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work is not an infringement of copyright.</p></div><p class="source-credit">(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)</p></body></html>`
+	uscHTML := `<!doctype html><html><head><title>17 USC 107</title></head><body><div class="contextHeadline">17 U.S.C. 107 - Limitations on exclusive rights: Fair use</div><div class="lawsInEffect">Text contains those laws in effect through Public Law 119-142 (November 10, 2026).</div><div class="titleExpcite">TITLE 17—COPYRIGHTS</div><div class="statutory-body-container"><p class="statutory-body">Notwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work is not an infringement of copyright.</p></div><p class="source-credit">(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)</p></body></html>`
 	uscRes := mustHTML("uscode_house_html", uscHTML, "https://uscode.house.gov/us/usc/t17/s107/")
 	if uscRes.ExtractorID != "uscode-house" || !strings.Contains(uscRes.Markdown, "Fair use") || !strings.Contains(uscRes.Markdown, "Pub. L. 94-553") {
 		t.Fatalf("unexpected uscode output: %+v", uscRes)
+	}
+	if len(uscRes.Records) != 1 {
+		t.Fatalf("expected 1 uscode record, got %d", len(uscRes.Records))
+	}
+	if _, hasCurrency := uscRes.Records[0]["currency"]; hasCurrency {
+		t.Fatalf("uscode-house must NOT put lawsInEffect prose in rec[\"currency\"]")
+	}
+	if got, _ := uscRes.Records[0]["lawsInEffect"].(string); !strings.Contains(got, "Public Law 119-142") {
+		t.Fatalf("uscode-house rec[\"lawsInEffect\"] = %q, want Public Law 119-142", got)
+	}
+
+	uscBrowseHTML := `<!doctype html><html><head><title>Search &amp; Browse - US Code</title></head><body><div id="content"><div class="browse-titles"><details class="tree-title"><summary>Front Matter</summary><ul class="tree-sections"><li><a href="static/constitution.html">Constitution of the United States</a></li></ul></details><div id="titles-list"><details class="tree-title" data-lazy-title="1"><summary>* Title 1 — GENERAL PROVISIONS</summary><ul class="tree-sections"><li><a href="us/usc/t1/frontmatter/">TITLE 1—Front Matter</a></li></ul></details><details class="tree-title" data-lazy-title="17"><summary>* Title 17 — COPYRIGHTS</summary><ul class="tree-sections"><li><a href="us/usc/t17/frontmatter/">TITLE 17—Front Matter</a></li></ul></details></div></div></div></body></html>`
+	uscBrowseRes := mustHTML("uscode_house_html", uscBrowseHTML, "https://uscode.house.gov/browse.html")
+	if uscBrowseRes.ExtractorID != "uscode-house" || len(uscBrowseRes.Records) < 3 || !strings.Contains(uscBrowseRes.Markdown, "TITLE 17") {
+		t.Fatalf("unexpected uscode browse.html output: %+v", uscBrowseRes)
 	}
 
 	// #70 eCode360 & #71 American Legal Publishing

@@ -2285,7 +2285,18 @@ func wave2dSportsExtractPublicShareHTML(rawHTML, baseURL, extractorID string) *D
 	}
 
 	canonURL, platform := wave2dSportsTransformShareURL(baseURL)
-	ext := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+	extractInput := rawHTML
+	if doc != nil {
+		if mainHTML := doc.HTML("main"); len(mainHTML) > 120 {
+			extractInput = mainHTML
+		} else if artHTML := doc.HTML("article"); len(artHTML) > 120 {
+			extractInput = artHTML
+		}
+	}
+	if len(extractInput) > 256*1024 {
+		extractInput = extractInput[:256*1024]
+	}
+	ext := ExtractHTMLDocumentFull(extractInput, FullExtractOptions{
 		BaseURL:         baseURL,
 		OnlyMainContent: true,
 		IncludeImages:   false,
@@ -2880,7 +2891,18 @@ func wave2dSportsExtractGenericNewsSportsHTML(rawHTML, baseURL, extractorID, lea
 	}
 	desc := wave2dSportsFirstNonEmpty(ldDesc, metaDesc)
 
-	ext := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+	extractInput := rawHTML
+	if doc != nil {
+		if mainHTML := doc.HTML("main"); len(mainHTML) > 120 {
+			extractInput = mainHTML
+		} else if artHTML := doc.HTML("article"); len(artHTML) > 120 {
+			extractInput = artHTML
+		}
+	}
+	if len(extractInput) > 256*1024 {
+		extractInput = extractInput[:256*1024]
+	}
+	ext := ExtractHTMLDocumentFull(extractInput, FullExtractOptions{
 		BaseURL:         baseURL,
 		OnlyMainContent: true,
 		IncludeImages:   false,

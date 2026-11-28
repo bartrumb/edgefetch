@@ -128,14 +128,80 @@ func FormatMedusaPriceAmountGo(amount float64, currency string, isMinorUnits boo
 	return math.Round(amount) / 100.0, true
 }
 
-func isSoftErrorOrBlockedHTMLWave2b(rawURL, rawHTML string) bool {
+func containsFoldASCII(haystack, needle string) bool {
+	n := len(needle)
+	if n == 0 {
+		return true
+	}
+	if len(haystack) < n {
+		return false
+	}
+	firstLo := needle[0]
+	if firstLo >= 'A' && firstLo <= 'Z' {
+		firstLo += 'a' - 'A'
+	}
+	firstHi := firstLo - ('a' - 'A')
+	isLetter := firstLo >= 'a' && firstLo <= 'z'
+	limit := len(haystack) - n
+	for i := 0; i <= limit; i++ {
+		b := haystack[i]
+		if b != firstLo && (!isLetter || b != firstHi) {
+			continue
+		}
+		if strings.EqualFold(haystack[i:i+n], needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func extractScriptElementTextByIDWave2b(rawHTML, id string) string {
+	if rawHTML == "" || id == "" {
+		return ""
+	}
+	for _, pat := range []string{`id="` + id + `"`, `id='` + id + `'`} {
+		start := 0
+		for start < len(rawHTML) {
+			idx := strings.Index(rawHTML[start:], pat)
+			if idx < 0 {
+				break
+			}
+			pos := start + idx
+			openStart := strings.LastIndexByte(rawHTML[:pos], '<')
+			if openStart >= 0 && pos-openStart <= 512 && containsFoldASCII(rawHTML[openStart:pos], "<script") {
+				tagEnd := strings.IndexByte(rawHTML[pos:], '>')
+				if tagEnd >= 0 {
+					bodyStart := pos + tagEnd + 1
+					endSearch := len(rawHTML)
+					if endSearch-bodyStart > maxWave2aCommerceJSONBytes+4096 {
+						endSearch = bodyStart + maxWave2aCommerceJSONBytes + 4096
+					}
+					closeRel := strings.Index(strings.ToLower(rawHTML[bodyStart:endSearch]), "</script")
+					if closeRel >= 0 {
+						return rawHTML[bodyStart : bodyStart+closeRel]
+					}
+				}
+			}
+			start = pos + len(pat)
+		}
+	}
+	return ""
+}
+
+func isSoftErrorOrBlockedHTMLWave2b(rawURL, rawHTML, title, markdown string) bool {
 	if reWave2bErrorPathHint.MatchString(rawURL) {
 		return true
 	}
+	probeHTML := rawHTML
+	if len(probeHTML) > 65_536 {
+		probeHTML = probeHTML[:65_536]
+	}
 	cs := classify.ClassifyContentStateFull(classify.ContentStateInput{
-		Status:  200,
-		URL:     rawURL,
-		RawHTML: rawHTML,
+		Status:   200,
+		URL:      rawURL,
+		Title:    title,
+		Markdown: markdown,
+		RawHTML:  probeHTML,
 	})
 	switch cs.State {
 	case "soft_404", "temporarily_unavailable", "login_wall", "waf_challenge", "closed_posting", "blocked":
@@ -1691,7 +1757,7 @@ func ExtractWave2bCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *P
 	default:
 		return nil
 	}
-	if res == nil || isSoftErrorOrBlockedHTMLWave2b(rawURL, rawHTML) {
+	if res == nil || isSoftErrorOrBlockedHTMLWave2b(rawURL, rawHTML, res.Title, res.Markdown) {
 		return nil
 	}
 	return res
@@ -1782,8 +1848,7 @@ func extractWixStoresHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 	}
 
 	if hasWarmupApp {
-		doc := extract.ParseHTMLDoc(rawHTML, 2*1024*1024)
-		warmupRaw := strings.TrimSpace(doc.HTML("#wix-warmup-data"))
+		warmupRaw := strings.TrimSpace(extractScriptElementTextByIDWave2b(rawHTML, "wix-warmup-data"))
 		if warmupRaw != "" && len(warmupRaw) <= maxWave2aCommerceJSONBytes {
 			if parsed, ok := decodeWave2aCommerceJSON(warmupRaw); ok {
 				if root, okR := parsed.(map[string]any); okR {
@@ -2199,48 +2264,65 @@ func extractMedusaHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 
 	doc := extract.ParseHTMLDoc(rawHTML, 512*1024)
 	rscTitle := ""
-	if m := reWave2bMedusaRSCTitle.FindStringSubmatch(rawHTML); len(m) == 2 {
-		rscTitle = SanitizeCommerceField(m[1], 300)
+	if strings.Contains(rawHTML, `title":`) || strings.Contains(rawHTML, `title\":`) {
+		if m := reWave2bMedusaRSCTitle.FindStringSubmatch(rawHTML); len(m) == 2 {
+			rscTitle = SanitizeCommerceField(m[1], 300)
+		}
 	}
 	rscHandle := ""
-	if m := reWave2bMedusaRSCHandle.FindStringSubmatch(rawHTML); len(m) == 2 {
-		rscHandle = SanitizeCommerceField(m[1], 160)
+	if strings.Contains(rawHTML, `handle":`) || strings.Contains(rawHTML, `handle\":`) {
+		if m := reWave2bMedusaRSCHandle.FindStringSubmatch(rawHTML); len(m) == 2 {
+			rscHandle = SanitizeCommerceField(m[1], 160)
+		}
 	}
 	rscSKU := ""
-	if m := reWave2bMedusaRSCSKU.FindStringSubmatch(rawHTML); len(m) == 2 {
-		rscSKU = SanitizeCommerceField(m[1], 120)
+	if strings.Contains(rawHTML, `sku":`) || strings.Contains(rawHTML, `sku\":`) {
+		if m := reWave2bMedusaRSCSKU.FindStringSubmatch(rawHTML); len(m) == 2 {
+			rscSKU = SanitizeCommerceField(m[1], 120)
+		}
 	}
 	rscBarcode := ""
-	if m := reWave2bMedusaRSCBarcode.FindStringSubmatch(rawHTML); len(m) == 2 {
-		rscBarcode = extract.NormalizeStrictGTIN(m[1])
+	if strings.Contains(rawHTML, `barcode":`) || strings.Contains(rawHTML, `barcode\":`) {
+		if m := reWave2bMedusaRSCBarcode.FindStringSubmatch(rawHTML); len(m) == 2 {
+			rscBarcode = extract.NormalizeStrictGTIN(m[1])
+		}
 	}
 	var curPtr *string
-	if m := reWave2bMedusaRSCCurrency.FindStringSubmatch(rawHTML); len(m) == 2 {
-		curPtr = normalizeISOCurrency3Commerce(m[1])
+	if strings.Contains(rawHTML, `currency_code":`) || strings.Contains(rawHTML, `currency_code\":`) {
+		if m := reWave2bMedusaRSCCurrency.FindStringSubmatch(rawHTML); len(m) == 2 {
+			curPtr = normalizeISOCurrency3Commerce(m[1])
+		}
 	}
 	var pricePtr *float64
 	curStr := ""
 	if curPtr != nil {
 		curStr = *curPtr
 	}
-	if m := reWave2bMedusaRSCCalculatedAmount.FindStringSubmatch(rawHTML); len(m) == 2 {
-		if amt, err := strconv.ParseFloat(m[1], 64); err == nil && isFiniteNonNegativeCommerce(amt) {
-			if norm, okN := FormatMedusaPriceAmountGo(amt, curStr, false); okN {
-				pricePtr = &norm
+	if strings.Contains(rawHTML, `calculated_amount`) {
+		if m := reWave2bMedusaRSCCalculatedAmount.FindStringSubmatch(rawHTML); len(m) == 2 {
+			if amt, err := strconv.ParseFloat(m[1], 64); err == nil && isFiniteNonNegativeCommerce(amt) {
+				if norm, okN := FormatMedusaPriceAmountGo(amt, curStr, false); okN {
+					pricePtr = &norm
+				}
 			}
 		}
-	} else if m := reWave2bMedusaRSCAmount.FindStringSubmatch(rawHTML); len(m) == 2 {
-		if amt, err := strconv.ParseFloat(m[1], 64); err == nil && isFiniteNonNegativeCommerce(amt) {
-			isMinor := !strings.Contains(m[1], ".")
-			if norm, okN := FormatMedusaPriceAmountGo(amt, curStr, isMinor); okN {
-				pricePtr = &norm
+	}
+	if pricePtr == nil && (strings.Contains(rawHTML, `amount":`) || strings.Contains(rawHTML, `amount\":`)) {
+		if m := reWave2bMedusaRSCAmount.FindStringSubmatch(rawHTML); len(m) == 2 {
+			if amt, err := strconv.ParseFloat(m[1], 64); err == nil && isFiniteNonNegativeCommerce(amt) {
+				isMinor := !strings.Contains(m[1], ".")
+				if norm, okN := FormatMedusaPriceAmountGo(amt, curStr, isMinor); okN {
+					pricePtr = &norm
+				}
 			}
 		}
 	}
 	var imgs []string
-	if m := reWave2bMedusaRSCThumb.FindStringSubmatch(rawHTML); len(m) == 2 {
-		if safeIm := resolveSafeSameOriginOrPublicHTTPS(m[1], nil); safeIm != "" {
-			imgs = append(imgs, safeIm)
+	if strings.Contains(rawHTML, `thumbnail":`) || strings.Contains(rawHTML, `thumbnail\":`) {
+		if m := reWave2bMedusaRSCThumb.FindStringSubmatch(rawHTML); len(m) == 2 {
+			if safeIm := resolveSafeSameOriginOrPublicHTTPS(m[1], nil); safeIm != "" {
+				imgs = append(imgs, safeIm)
+			}
 		}
 	}
 
@@ -2323,17 +2405,20 @@ func extractSaleorHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 }
 
 func extractPrestaShopHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
+	hasDataProd := strings.Contains(rawHTML, "id_product") &&
+		containsFoldASCII(rawHTML, "data-product") &&
+		reWave2bPrestaShopDataProd.MatchString(rawHTML)
 	hasMarker := strings.Contains(slice, "var prestashop") ||
 		strings.Contains(slice, "prestashop.urls") ||
 		strings.Contains(slice, `content="PrestaShop`) ||
 		strings.Contains(slice, `content='PrestaShop`) ||
-		(reWave2bPrestaShopDataProd.MatchString(rawHTML) && strings.Contains(rawHTML, "id_product"))
+		hasDataProd
 	if !hasMarker {
 		return nil
 	}
 
 	var dataProd map[string]any
-	if reWave2bPrestaShopDataProd.MatchString(rawHTML) {
+	if hasDataProd || (containsFoldASCII(rawHTML, "data-product") && reWave2bPrestaShopDataProd.MatchString(rawHTML)) {
 		doc := extract.ParseHTMLDoc(rawHTML, 512*1024)
 		for _, sel := range []string{"#product-details[data-product]", "[data-product]"} {
 			rawAttr := strings.TrimSpace(doc.AttrOf(sel, "data-product"))
@@ -2552,38 +2637,44 @@ func extractLegacyCartHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
 }
 
 func extractHeadlessCommerceHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult {
-	hasMarker := strings.Contains(slice, "commercetools") ||
-		strings.Contains(slice, "productDetailPageSaga") ||
-		strings.Contains(slice, "page_ProductDetailsPage") ||
-		strings.Contains(slice, "productDetails_htmlContent") ||
-		strings.Contains(slice, "insitesofthosting.com") ||
-		strings.Contains(slice, "api/v1/websites/current") ||
-		strings.Contains(slice, "MozuData") ||
-		strings.Contains(slice, "kibo-") ||
-		strings.Contains(slice, "elasticpath") ||
-		strings.Contains(slice, "ep-product")
+	headlessSlice := rawHTML
+	if len(headlessSlice) > 512*1024 {
+		headlessSlice = headlessSlice[:512*1024]
+	}
+	hasMarker := strings.Contains(headlessSlice, "commercetools") ||
+		strings.Contains(headlessSlice, "productDetailPageSaga") ||
+		strings.Contains(headlessSlice, "page_ProductDetailsPage") ||
+		strings.Contains(headlessSlice, "productDetails_htmlContent") ||
+		strings.Contains(headlessSlice, "insitesofthosting.com") ||
+		strings.Contains(headlessSlice, "api/v1/websites/current") ||
+		strings.Contains(headlessSlice, "MozuData") ||
+		strings.Contains(headlessSlice, "kibo-") ||
+		strings.Contains(headlessSlice, "elasticpath") ||
+		strings.Contains(headlessSlice, "ep-product")
 	if !hasMarker {
 		return nil
 	}
 
 	if res := extractGenericCommerceProductHTML(rawURL, rawHTML, "headless-commerce"); res != nil {
-		if prodLD := firstJSONLDProductCommerce(rawHTML); prodLD != nil {
-			if addProps, okAP := prodLD["additionalProperty"].([]any); okAP && len(addProps) > 0 {
-				var propRows [][]string
-				for _, rp := range addProps {
-					if len(propRows) >= maxWave2aCommerceRecords {
-						break
-					}
-					if pm, okPM := rp.(map[string]any); okPM {
-						pn := SanitizeCommerceField(jsonScalarToStringCommerce(pm["name"]), 120)
-						pv := SanitizeCommerceField(jsonScalarToStringCommerce(pm["value"]), 240)
-						if pn != "" && pv != "" {
-							propRows = append(propRows, []string{pn, pv})
+		if strings.Contains(rawHTML, "additionalProperty") {
+			if prodLD := firstJSONLDProductCommerce(rawHTML); prodLD != nil {
+				if addProps, okAP := prodLD["additionalProperty"].([]any); okAP && len(addProps) > 0 {
+					var propRows [][]string
+					for _, rp := range addProps {
+						if len(propRows) >= maxWave2aCommerceRecords {
+							break
+						}
+						if pm, okPM := rp.(map[string]any); okPM {
+							pn := SanitizeCommerceField(jsonScalarToStringCommerce(pm["name"]), 120)
+							pv := SanitizeCommerceField(jsonScalarToStringCommerce(pm["value"]), 240)
+							if pn != "" && pv != "" {
+								propRows = append(propRows, []string{pn, pv})
+							}
 						}
 					}
-				}
-				if len(propRows) > 0 {
-					res.Markdown += "\n\n## Specifications\n\n" + formatCommerceGFMTable([]string{"Attribute", "Value"}, propRows)
+					if len(propRows) > 0 {
+						res.Markdown += "\n\n## Specifications\n\n" + formatCommerceGFMTable([]string{"Attribute", "Value"}, propRows)
+					}
 				}
 			}
 		}
@@ -2591,9 +2682,8 @@ func extractHeadlessCommerceHTML(rawURL, rawHTML, slice string) *PostFetchSiteRe
 	}
 
 	// Fallback: bounded __NEXT_DATA__ / __INITIAL_STATE__ product JSON extraction.
-	doc := extract.ParseHTMLDoc(rawHTML, 1024*1024)
 	var stateRoot map[string]any
-	if nextRaw := strings.TrimSpace(doc.HTML("#__NEXT_DATA__")); nextRaw != "" && len(nextRaw) <= maxWave2aCommerceJSONBytes {
+	if nextRaw := strings.TrimSpace(extractScriptElementTextByIDWave2b(rawHTML, "__NEXT_DATA__")); nextRaw != "" && len(nextRaw) <= maxWave2aCommerceJSONBytes {
 		if parsed, ok := decodeWave2aCommerceJSON(nextRaw); ok {
 			if rm, okRM := parsed.(map[string]any); okRM {
 				stateRoot = rm

@@ -7,7 +7,7 @@ domains:
   - www.usaspending.gov
   - usaspending.gov
 exampleUrls:
-  - https://www.usaspending.gov/award/CONT_AWD_NNK17MA01B_8000_-NONE-_-NONE-
+  - https://www.usaspending.gov/award/CONT_AWD_ZSMG_9700_HTC71114DR027_9700
 
 match:
   exactSegments: false

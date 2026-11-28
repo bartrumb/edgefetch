@@ -397,3 +397,82 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 		t.Fatalf("rumble_odysee_html must reject Cloudflare challenge")
 	}
 }
+
+func TestWave2dMediumNoRouteCollisionAndPerfFixes(t *testing.T) {
+	// 1. Non-Medium pages with outbound https://medium.com/... hyperlinks, data-post-id, or miro.medium.com images
+	// must NOT match medium_html.
+	calMattersLikeHTML := `<!doctype html><html><head>
+		<title>California News Story</title>
+		<script type="importmap">{"imports":{"jetpack-woocommerce-stats-pkg":"https://calmatters.org/wp-content/plugins/jetpack/stats.js"}}</script>
+		<link rel="stylesheet" href="/wp-content/themes/newspack-theme/style.css">
+		<script type="application/ld+json">{"@type":"NewsArticle","headline":"California Civic Funding Report","author":{"name":"Staff"},"datePublished":"2026-11-27T10:00:00Z","articleBody":"Foundations increased local journalism grants across California counties this quarter to expand statewide civic reporting."}</script>
+	</head><body>
+		<article data-post-id="516249"><h1>California Civic Funding Report</h1><p>Foundations increased local journalism grants.</p></article>
+		<footer><a href="https://medium.com/@calmatters">Follow us on Medium</a><img src="https://miro.medium.com/v2/resize:fit:600/promo.png" alt="promo"></footer>
+	</body></html>`
+
+	if res := Wave2dMediaVideoRunHTML("medium_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "medium"); res != nil {
+		t.Fatalf("medium_html must NOT match non-Medium pages linking to medium.com/, got: %+v", res)
+	}
+	if res := Wave2dMediaVideoRunHTML("wp_vip_newspack_html", calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "wordpress-vip-newspack"); res == nil || res.ExtractorID != "wordpress-vip-newspack" {
+		t.Fatalf("wp_vip_newspack_html must match CalMatters even with jetpack-woocommerce-stats-pkg importmap, got: %+v", res)
+	}
+	fullCal, okCal := ApplyDeclarativeHTMLExtractor(calMattersLikeHTML, "https://calmatters.org/commentary/2026/11/test/", "", nil)
+	if !okCal || fullCal == nil || fullCal.ExtractorID != "wordpress-vip-newspack" {
+		t.Fatalf("ApplyDeclarativeHTMLExtractor(calmatters) got %+v (ok=%v), want wordpress-vip-newspack", fullCal, okCal)
+	}
+
+	nonMediumPages := []struct {
+		name string
+		url  string
+		html string
+	}{
+		{
+			"ebike_state_laws",
+			"https://peopleforbikes.org/state-ebike-laws/",
+			`<!doctype html><html><head><title>California E-Bike Laws</title></head><body><main><h1>State Laws</h1><p>See our summary on <a href="https://medium.com/@ebike/laws">Medium</a>.</p></main></body></html>`,
+		},
+		{
+			"xenforo_thread",
+			"https://forums.electricbikereview.com/threads/battery-care.9912/",
+			`<!doctype html><html><head><title>Battery Care</title></head><body><article data-post-id="9912"><p>Post linking to <a href="https://medium.com/post-123">guide</a>.</p></article></body></html>`,
+		},
+		{
+			"generic_meta_medium",
+			"https://example.org/steaks",
+			`<!doctype html><html><head><title>Steak Guide</title><meta name="doneness" content="medium"></head><body><article><p>Cooking temperatures.</p></article></body></html>`,
+		},
+	}
+	for _, tc := range nonMediumPages {
+		if res := Wave2dMediaVideoRunHTML("medium_html", tc.html, tc.url, "medium"); res != nil {
+			t.Fatalf("%s must NOT match medium_html, got: %+v", tc.name, res)
+		}
+	}
+
+	// Custom-domain Medium blog with reversed attribute order MUST still match.
+	customMediumReversed := `<!doctype html><html><head><title>Custom Medium</title><meta content="Medium" property="al:ios:app_name"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Distributed Queues","articleBody":"Designing bounded work queues with clear backpressure guarantees."}</script></head><body><article><h1>Distributed Queues</h1></article></body></html>`
+	if res := Wave2dMediaVideoRunHTML("medium_html", customMediumReversed, "https://eng.customblog.example/queues", "medium"); res == nil || res.ExtractorID != "medium" {
+		t.Fatalf("custom Medium domain with reversed al:ios:app_name must match medium_html, got: %+v", res)
+	}
+
+	// 2. wave2dFormatFeedXML preserves accurate Total count beyond 25 items while capping Records at 25.
+	var itemsBuf strings.Builder
+	for i := 1; i <= 35; i++ {
+		fmt.Fprintf(&itemsBuf, "<item><title>Post %d</title><link>https://newsletter.example.com/p/%d</link><description><![CDATA[<p>Summary <b>%d</b> body.</p>]]></description></item>", i, i, i)
+	}
+	largeRSS := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Big Feed</title><link>https://newsletter.example.com/</link>` + itemsBuf.String() + `</channel></rss>`
+	feedDoc, okFeed := FormatWave2dMediaVideoTextDoc("newsletter_rss_xml", largeRSS, nil, "https://newsletter.example.com/rss")
+	if !okFeed || feedDoc == nil || len(feedDoc.Records) != 25 || feedDoc.Total == nil || *feedDoc.Total != 35 || feedDoc.Truncated == nil || !*feedDoc.Truncated {
+		t.Fatalf("large RSS feed cap/total mismatch: ok=%v doc=%+v", okFeed, feedDoc)
+	}
+
+	// 3. Large serialized-server-data Apple Podcasts page extracts feedUrl cleanly via linear scan.
+	largeAppleHTML := `<!doctype html><html><head><title>Show</title>` +
+		`<script id=schema:show type="application/ld+json">{"@type":"PodcastSeries","name":"Tech Show","author":{"name":"Host Org"},"description":"Weekly engineering conversations."}</script>` +
+		`<script id="serialized-server-data" type="application/json">[{"blob":"` + strings.Repeat("x", 250000) + `","data":{"feedUrl":"https://feeds.example.org/tech-show.xml"}}]</script>` +
+		`</head><body><h1>Tech Show</h1></body></html>`
+	podRes := Wave2dMediaVideoRunHTML("podcasts_apple_html", largeAppleHTML, "https://podcasts.apple.com/us/podcast/tech-show/id999", "podcasts-apple-lookup")
+	if podRes == nil || podRes.Title != "Tech Show" || !strings.Contains(podRes.Markdown, "https://feeds.example.org/tech-show.xml") {
+		t.Fatalf("large Apple Podcasts linear extraction failed: %+v", podRes)
+	}
+}

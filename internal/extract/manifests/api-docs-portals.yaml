@@ -7,12 +7,12 @@ domains:
   - petstore3.swagger.io
   - redocly.com
   - www.postman.com
+  - learn.openapis.org
 universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://petstore3.swagger.io/api/v3/openapi.json"
-  - "https://redocly.com/docs/cli/commands/"
-  - "https://www.postman.com/postman/postman-public-workspace/overview"
+  - "https://learn.openapis.org/"
 
 routes:
   - match:

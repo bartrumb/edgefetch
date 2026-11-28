@@ -9,7 +9,7 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://demo.saleor.io/en/default/products/mighty-mug"
+  - "https://storefront1.saleor.cloud/graphql/"
 
 routes:
   - match:

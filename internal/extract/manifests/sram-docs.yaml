@@ -6,7 +6,7 @@ description: "Extracts bounded Fluid Topics SSR HTML documentation from docs.sra
 domains:
   - docs.sram.com
 exampleUrls:
-  - "https://docs.sram.com/en-US/publications/7E6x3h233022a92169062b0b32331510?models=fc-red-d1"
+  - "https://docs.sram.com/en-US/publications/2eIzVnWuTRM7vhoKQjadQr"
 
 htmlRoutes:
   - id: sram-docs

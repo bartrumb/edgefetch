@@ -1427,7 +1427,7 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 			if p >= n {
 				break
 			}
-			closeName := strings.ToLower(html[nameStart:p])
+			closeName := internLowerTagNameFullDocGo(html[nameStart:p])
 			gtRel := strings.IndexByte(html[p:], '>')
 			if gtRel < 0 {
 				break
@@ -1492,7 +1492,7 @@ func buildBoundedDocumentDOM(html string) *domNodeDOM {
 		if p >= n {
 			break
 		}
-		tagName := strings.ToLower(html[nameStart:p])
+		tagName := internLowerTagNameFullDocGo(html[nameStart:p])
 		inForeign := isInForeignContextDOM(stack)
 		if tagName == "image" && !inForeign {
 			tagName = "img"

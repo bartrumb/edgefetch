@@ -9,7 +9,7 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://help.salesforce.com/s/articleView?id=000391748&type=1"
+  - "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1"
 
 htmlRoutes:
   - id: salesforce-knowledge

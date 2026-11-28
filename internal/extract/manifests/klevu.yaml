@@ -9,7 +9,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://shopify-demo.klevu.com/"
+  - "https://eucs15v2.ksearchnet.com/cs/v2/search"
 
 routes:
   - match:

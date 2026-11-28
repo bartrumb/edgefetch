@@ -1,8 +1,8 @@
 {
   "adapterId": "edge-cloud-changelogs",
   "mode": "twin",
-  "inputUrl": "https://developers.cloudflare.com/changelog/rss/index.xml",
-  "expectedFetchUrl": "https://developers.cloudflare.com/changelog/rss/index.xml",
+  "inputUrl": "https://developers.cloudflare.com/changelog/rss/d1.xml",
+  "expectedFetchUrl": "https://developers.cloudflare.com/changelog/rss/d1.xml",
   "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Cloudflare Changelog</title><link>https://developers.cloudflare.com/changelog/</link><description>Product updates across Cloudflare.</description><item><title>Workers WASM Startup Improvement</title><link>https://developers.cloudflare.com/changelog/2026-11-20-workers-wasm/</link><pubDate>Fri, 20 Nov 2026 12:00:00 +0000</pubDate><description>Reduced cold-start overhead for WASI reactors.</description></item></channel></rss>",
   "expectTitleIncludes": "Cloudflare Changelog",
   "expectMarkdownIncludes": [

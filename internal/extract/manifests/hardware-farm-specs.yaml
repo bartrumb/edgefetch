@@ -13,7 +13,6 @@ min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
   - "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-kit-with-20-ah-battery-and-charger-59420.html"
-  - "https://www.tractorsupply.com/tsc/product/countyline-3-point-box-blade-14201"
 
 htmlRoutes:
   - id: hardware-farm-specs

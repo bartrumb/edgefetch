@@ -173,7 +173,7 @@ func wave2aIntPtr(n int) *int {
 
 // formatWave2aJSONMode dispatches Wave 2A jsonMode twin formatters.
 func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
+	if mode == "" || !isWave2aOr2bJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
 		return nil, false
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
@@ -216,11 +216,14 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 
 // FormatWave2aJSONPublic exposes Wave 2A jsonMode formatting for companion twin pipelines.
 func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	if len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
+	if mode == "" || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
 		return nil, false
 	}
 	if mode == "changelog_beamer_html" {
 		return formatChangelogBeamerHTML(rawBytes, origURL, htmlToMD)
+	}
+	if !isWave2aOr2bJSONMode(mode) {
+		return nil, false
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {
@@ -1824,14 +1827,14 @@ func extractWave2aSchemaFallbackHTML(ctx *htmlExtractContextDeclHTML, extractorI
 				pubDate := normalizeISODateWave2a(wave2aPlain(ld["datePublished"], 64))
 				artBody := wave2aPlain(ld["articleBody"], 8000)
 				if name != "" {
-					if strings.TrimSpace(ctx.currentMD) != "" {
+					if curMD := ctx.getMD(); strings.TrimSpace(curMD) != "" {
 						return &DeclarativePostFetchResult{
 							ExtractorID:   extractorID,
 							Title:         name,
 							Description:   desc,
 							Author:        author,
 							PublishedTime: pubDate,
-							Markdown:      ctx.currentMD,
+							Markdown:      curMD,
 						}
 					}
 					var parts []string
@@ -1871,10 +1874,10 @@ func extractWave2aGenericHTMLFallback(ctx *htmlExtractContextDeclHTML, extractor
 	if _, err := url.Parse(ctx.baseURL); err != nil {
 		return nil
 	}
-	if strings.TrimSpace(ctx.currentMD) != "" {
+	if curMD := ctx.getMD(); strings.TrimSpace(curMD) != "" {
 		return &DeclarativePostFetchResult{
 			ExtractorID: extractorID,
-			Markdown:    ctx.currentMD,
+			Markdown:    curMD,
 		}
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, 512*1024)

@@ -2,6 +2,9 @@ package extract
 
 import (
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -263,5 +266,50 @@ func TestWave2bCyclingErrorShellAndExtendedWAFProbe(t *testing.T) {
 	deepWAF := `<html><head>` + pad + `<title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server. Reference errors.edgesuite.net</p><table><tr><th>Ref</th><td>18.abc</td></tr></table></body></html>`
 	if wafOut, wafOK := ApplyDeclarativeHTMLExtractor(deepWAF, "https://www.rei.com/product/230456/co-op", "", nil); wafOK || wafOut != nil {
 		t.Fatalf("expected WAF marker at ~12 KB to be rejected, got ok=%v out=%+v", wafOK, wafOut)
+	}
+}
+
+func TestBummDeProduktdetailRouteAndMainScopedSelection(t *testing.T) {
+	manifestRaw, err := os.ReadFile(filepath.Join("manifests", "bumm-de.yaml"))
+	if err != nil {
+		t.Fatalf("reading bumm-de.yaml: %v", err)
+	}
+	manifest, err := ParseDeclarativeYAMLManifest(manifestRaw)
+	if err != nil {
+		t.Fatalf("parsing bumm-de.yaml: %v", err)
+	}
+	for _, uStr := range []string{
+		"https://bumm.de/en/product-detail/iq-xl-highbeam/",
+		"https://bumm.de/de/produktdetail/briq-s/",
+	} {
+		u, err := url.Parse(uStr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
+		matched := false
+		for _, hr := range manifest.HTMLRoutes {
+			if _, ok := matchDeclarativeRoute(hr.Match, u, "bumm.de", rawParts); ok {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			t.Fatalf("expected bumm-de.yaml HTML route to match %s", uStr)
+		}
+	}
+	uBad, _ := url.Parse("https://bumm.de/typo3/index.php")
+	badParts := splitNonEmptyEscapedSegments(uBad.EscapedPath())
+	for _, hr := range manifest.HTMLRoutes {
+		if _, ok := matchDeclarativeRoute(hr.Match, uBad, "bumm.de", badParts); ok {
+			t.Fatalf("expected /typo3/ path not to match bumm-de HTML route")
+		}
+	}
+
+	// Main-scoped <p> selection for CPSC e-bike battery
+	cpscHTML := `<!doctype html><html><head><title>UL 2849 E-Bike Battery Standard</title></head><body><header><p>Site navigation announcement banner text that exceeds length.</p></header><main><h1>UL 2849 Evaluation</h1><p>Electric bicycle electrical systems are evaluated under UL 2849 and EN 15194 for battery safety.</p></main></body></html>`
+	cpscRes, okCpsc := ApplyDeclarativeHTMLExtractor(cpscHTML, "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849", "", nil)
+	if !okCpsc || cpscRes == nil || cpscRes.ExtractorID != "cpsc-ebike-battery" || !strings.Contains(cpscRes.Markdown, "UL 2849") || strings.Contains(cpscRes.Markdown, "Site navigation announcement") {
+		t.Fatalf("cpsc-ebike-battery main-scoped extraction failed: ok=%v res=%+v", okCpsc, cpscRes)
 	}
 }

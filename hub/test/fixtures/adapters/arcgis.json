@@ -1,0 +1,38 @@
+{
+  "adapterId": "arcgis",
+  "mode": "twin",
+  "inputUrl": "https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/2020_Census_State_Apportionment/FeatureServer/0",
+  "expectedFetchUrl": "https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/2020_Census_State_Apportionment/FeatureServer/0?f=json",
+  "mockPayload": "{\"currentVersion\":12,\"id\":0,\"name\":\"States 2020 Apportionment - U.S. House of Representatives Seats\",\"type\":\"Feature Layer\",\"geometryType\":\"esriGeometryPolygon\",\"maxRecordCount\":2000,\"capabilities\":\"Query,Extract\",\"extent\":{\"spatialReference\":{\"wkid\":102100,\"latestWkid\":3857}},\"fields\":[{\"name\":\"OBJECTID\",\"type\":\"esriFieldTypeOID\",\"alias\":\"OBJECTID\"},{\"name\":\"NAME\",\"type\":\"esriFieldTypeString\",\"alias\":\"State Name\"},{\"name\":\"STUSPS\",\"type\":\"esriFieldTypeString\",\"alias\":\"State Abbreviation\"},{\"name\":\"Total_Pop_2020\",\"type\":\"esriFieldTypeInteger\",\"alias\":\"Total Population, 2020\"}]}",
+  "expectTitleIncludes": "States 2020 Apportionment",
+  "expectMarkdownIncludes": [
+    "esriGeometryPolygon",
+    "EPSG:3857",
+    "Query,Extract",
+    "OBJECTID"
+  ],
+  "negativeCases": [
+    {
+      "name": "arcgis-token-required-499",
+      "status": 200,
+      "payload": "{\"error\":{\"code\":499,\"message\":\"Token Required\",\"details\":[]}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Service not found\",\"details\":[]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://services.arcgis.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ArcGIS</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

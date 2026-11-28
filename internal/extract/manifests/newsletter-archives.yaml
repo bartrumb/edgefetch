@@ -7,14 +7,14 @@ domains:
   - ghost.org
   - buttondown.com
   - rss.beehiiv.com
-  - milkroad.beehiiv.com
+  - aibrews.beehiiv.com
 universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://ghost.org/changelog/rss/"
+  - "https://ghost.org/changelog/"
   - "https://buttondown.com/hillelwayne/rss"
-  - "https://buttondown.com/hillelwayne/archive/my-least-favorite-example-in-software-engineering/"
-  - "https://milkroad.beehiiv.com/"
+  - "https://aibrews.beehiiv.com/"
 
 routes:
   - match:

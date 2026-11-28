@@ -114,6 +114,7 @@ func TestClassifyContentStateRedirectToError(t *testing.T) {
 		finalUrl string
 	}{
 		{"https://shop.example.com/products/widget", "https://shop.example.com/error"},
+		{"https://seattle.legistar.com/Legislation.aspx", "https://seattle.legistar.com/Error.aspx"},
 		{"https://shop.example.com/products/widget", "https://shop.example.com/404.html"},
 		{"https://shop.example.com/products/widget", "https://shop.example.com/not-found/"},
 		{"https://shop.example.com/products/widget", "https://shop.example.com/search?error=true"},

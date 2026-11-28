@@ -15,6 +15,8 @@ const (
 var (
 	reVTEXProdID        = newLazyRegexp(`(?i)"productId"\s*:\s*"?([0-9A-Za-z_-]{1,64})"?`)
 	reSAPSiteOccBase    = newLazyRegexp(`(?i)(?:occ/v2/|baseSite["']?\s*[:=]\s*["'])([a-z0-9_-]{2,40})`)
+	reSAPBackendBaseURL = newLazyRegexp(`(?i)occ-backend-base-url["']?\s*(?:content\s*=\s*|[:=]\s*)["'](https?://[^"'\s>]+)`)
+	reSAPBackendMetaRev = newLazyRegexp(`(?i)content\s*=\s*["'](https?://[^"'\s>]+)["'][^>]{0,120}name\s*=\s*["']occ-backend-base-url["']`)
 	reSAPPathCode       = newLazyRegexp(`(?i)/p/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
 	reOracleProdPath    = newLazyRegexp(`(?i)/product/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
 	reOracleRepoID      = newLazyRegexp(`(?i)"repositoryId"\s*:\s*"([A-Za-z0-9_.-]{2,80})"`)
@@ -618,14 +620,32 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		strings.Contains(markerSlice, "spartacus-") ||
 		strings.Contains(markerSlice, "cx-page-layout") ||
 		strings.Contains(markerSlice, "/occ/v2/") {
-		if cm := reSAPPathCode.FindStringSubmatch(pageU.Path); len(cm) == 2 {
-			site := "electronics"
-			if sm := reSAPSiteOccBase.FindStringSubmatch(configSlice); len(sm) == 2 {
-				site = sm[1]
+		crossHostBackend := false
+		if strings.Contains(markerSlice, "occ-backend-base-url") {
+			rawBackend := ""
+			if bm := reSAPBackendBaseURL.FindStringSubmatch(markerSlice); len(bm) == 2 {
+				rawBackend = bm[1]
+			} else if bm := reSAPBackendMetaRev.FindStringSubmatch(markerSlice); len(bm) == 2 {
+				rawBackend = bm[1]
 			}
-			cand := fmt.Sprintf("https://%s/occ/v2/%s/products/%s?fields=FULL", pageHost, url.PathEscape(site), url.PathEscape(cm[1]))
-			if target := validatePlatformCandidateURL("sap-commerce-occ", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "sap-commerce-occ", FetchURL: target, Accept: "application/json", FormatMode: "commerce:sap_occ_product"}
+			if rawBackend != "" {
+				if bu, bErr := url.Parse(strings.TrimSpace(rawBackend)); bErr == nil {
+					if bHost := strings.ToLower(strings.TrimSuffix(bu.Hostname(), ".")); bHost != "" && !strings.EqualFold(bHost, pageHost) {
+						crossHostBackend = true
+					}
+				}
+			}
+		}
+		if !crossHostBackend {
+			if cm := reSAPPathCode.FindStringSubmatch(pageU.Path); len(cm) == 2 {
+				site := "electronics"
+				if sm := reSAPSiteOccBase.FindStringSubmatch(configSlice); len(sm) == 2 {
+					site = sm[1]
+				}
+				cand := fmt.Sprintf("https://%s/occ/v2/%s/products/%s?fields=FULL", pageHost, url.PathEscape(site), url.PathEscape(cm[1]))
+				if target := validatePlatformCandidateURL("sap-commerce-occ", cand, pageHost, in.SelfHost); target != "" {
+					return PlatformTwinCandidate{Matched: true, AdapterID: "sap-commerce-occ", FetchURL: target, Accept: "application/json", FormatMode: "commerce:sap_occ_product"}
+				}
 			}
 		}
 	}

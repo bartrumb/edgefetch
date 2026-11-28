@@ -1,0 +1,35 @@
+{
+  "adapterId": "ukg-paylocity-dover",
+  "mode": "html",
+  "inputUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Career Opportunities</title></head><body><script>window.pageData = {\"Jobs\":[{\"JobId\":4130578,\"JobTitle\":\"Head of Cloud Infrastructure\",\"LocationName\":\"Brentwood, TN\",\"PublishedDate\":\"2026-11-25T12:01:51-06:00\"}]};</script></body></html>",
+  "expectTitleIncludes": "Career Opportunities",
+  "expectMarkdownIncludes": [
+    "Head of Cloud Infrastructure",
+    "Brentwood, TN",
+    "2026-11-25"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://recruiting.paylocity.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "soft-404-invalid-board",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-jobs-pagedata",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div><script>window.pageData = {\"Jobs\":[]};</script></body></html>"
+    }
+  ]
+}

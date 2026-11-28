@@ -11,9 +11,8 @@ domains:
 auth_mode: pub
 strict_robots: true
 exampleUrls:
-  - "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"
-  - "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0"
   - "https://www.bls.gov/cpi/"
+  - "https://www.bls.gov/ooh/"
 
 routes:
   - match:

@@ -2,6 +2,7 @@ package extract
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	stdhtml "html"
@@ -193,9 +194,6 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 		return nil
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if wave2dHasNegativeHTMLShell(rawHTML, trimmedBase) {
-		return nil
-	}
 
 	var out *DeclarativePostFetchResult
 	switch mode {
@@ -233,6 +231,9 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 		out = wave2dRunRumbleOdyseeHTML(rawHTML, trimmedBase, extractorID)
 	}
 	if out == nil || strings.TrimSpace(out.Markdown) == "" {
+		return nil
+	}
+	if wave2dHasNegativeHTMLShell(rawHTML, trimmedBase) {
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
@@ -425,6 +426,17 @@ func wave2dHTMLFragmentToPlain(frag string, maxLen int) string {
 	if strings.IndexByte(clean, '<') < 0 {
 		return SanitizeSchemaPlainField(clean, maxLen)
 	}
+	if maxLen > 0 && maxLen <= 600 {
+		capLen := maxLen * 32
+		if capLen < 16384 {
+			capLen = 16384
+		}
+		probe := clean
+		if len(probe) > capLen {
+			probe = probe[:capLen]
+		}
+		return SanitizeSchemaPlainField(stripTagsInlineLinear(probe), maxLen)
+	}
 	ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+clean+"</body></html>", FullExtractOptions{
 		OnlyMainContent: false,
 		IncludeImages:   false,
@@ -438,6 +450,145 @@ func wave2dHTMLFragmentToPlain(frag string, maxLen int) string {
 		txt = sliceRunesMax(txt, maxLen)
 	}
 	return txt
+}
+
+func wave2dContainsASCIIFold(haystack, needleLower string) bool {
+	return indexFoldASCIIExtract(haystack, needleLower) >= 0
+}
+
+func wave2dIndexASCIIFold(haystack, needleLower string) int {
+	nl := len(needleLower)
+	if nl == 0 {
+		return 0
+	}
+	hl := len(haystack)
+	if nl > hl {
+		return -1
+	}
+	b0 := needleLower[0]
+	u0 := b0
+	if b0 >= 'a' && b0 <= 'z' {
+		u0 = b0 - 32
+	}
+	limit := hl - nl
+	for i := 0; i <= limit; i++ {
+		c := haystack[i]
+		if c != b0 && c != u0 {
+			continue
+		}
+		match := true
+		for j := 1; j < nl; j++ {
+			hc := haystack[i+j]
+			nc := needleLower[j]
+			if hc != nc {
+				if nc >= 'a' && nc <= 'z' && hc == nc-32 {
+					continue
+				}
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
+func wave2dPrefixProbe(rawHTML string, maxBytes int) string {
+	if maxBytes > 0 && len(rawHTML) > maxBytes {
+		return rawHTML[:maxBytes]
+	}
+	return rawHTML
+}
+
+func wave2dHeadProbe(rawHTML string, maxBytes int) string {
+	probe := wave2dPrefixProbe(rawHTML, maxBytes)
+	if idx := wave2dIndexASCIIFold(probe, "</head>"); idx >= 0 {
+		return probe[:idx+len("</head>")]
+	}
+	if len(probe) > 48*1024 {
+		return probe[:48*1024]
+	}
+	return probe
+}
+
+func wave2dHasMediumMetaTag(head string) bool {
+	pos := 0
+	for {
+		idx := wave2dIndexASCIIFold(head[pos:], "<meta")
+		if idx < 0 {
+			return false
+		}
+		start := pos + idx
+		endRel := strings.IndexByte(head[start:], '>')
+		if endRel < 0 {
+			return false
+		}
+		tag := head[start : start+endRel+1]
+		pos = start + endRel + 1
+
+		hasContentMedium := wave2dContainsASCIIFold(tag, `content="medium"`) || wave2dContainsASCIIFold(tag, `content='medium'`)
+		if hasContentMedium && (wave2dContainsASCIIFold(tag, "al:ios:app_name") ||
+			wave2dContainsASCIIFold(tag, "al:android:app_name") ||
+			wave2dContainsASCIIFold(tag, "twitter:app:name:iphone") ||
+			wave2dContainsASCIIFold(tag, `name="generator"`) ||
+			wave2dContainsASCIIFold(tag, `name='generator'`) ||
+			wave2dContainsASCIIFold(tag, "og:site_name")) {
+			return true
+		}
+		if wave2dContainsASCIIFold(tag, `content="medium://`) || wave2dContainsASCIIFold(tag, `content='medium://`) {
+			return true
+		}
+	}
+}
+
+func wave2dExtractJSONStringAfterKey(raw, keyLower string) string {
+	pos := 0
+	for {
+		idx := strings.Index(raw[pos:], keyLower)
+		if idx < 0 {
+			return ""
+		}
+		i := pos + idx + len(keyLower)
+		for i < len(raw) && (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\r' || raw[i] == '\n') {
+			i++
+		}
+		if i < len(raw) && raw[i] == ':' {
+			i++
+			for i < len(raw) && (raw[i] == ' ' || raw[i] == '\t' || raw[i] == '\r' || raw[i] == '\n') {
+				i++
+			}
+			if i < len(raw) && raw[i] == '"' {
+				qStart := i
+				i++
+				escaped := false
+				for i < len(raw) {
+					c := raw[i]
+					if escaped {
+						escaped = false
+						i++
+						continue
+					}
+					if c == '\\' {
+						escaped = true
+						i++
+						continue
+					}
+					if c == '"' {
+						var val string
+						if err := json.Unmarshal([]byte(raw[qStart:i+1]), &val); err == nil && val != "" {
+							return val
+						}
+						break
+					}
+					i++
+				}
+				return ""
+			}
+		}
+		pos = pos + idx + len(keyLower)
+	}
 }
 
 func wave2dFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
@@ -477,6 +628,35 @@ func wave2dHostMatchesAny(host string, targets ...string) bool {
 	return false
 }
 
+func wave2dExtractFirstTagTextLinear(probe string, tagLower string) string {
+	idx := indexFoldASCIIExtract(probe, "<"+tagLower)
+	for idx >= 0 {
+		nameEnd := idx + 1 + len(tagLower)
+		if nameEnd < len(probe) && isTagNameBoundaryByteFullDocGo(probe[nameEnd]) {
+			gt := strings.IndexByte(probe[nameEnd:], '>')
+			if gt < 0 {
+				return ""
+			}
+			innerStart := nameEnd + gt + 1
+			closeIdx := indexFoldASCIIExtract(probe[innerStart:], "</"+tagLower)
+			if closeIdx < 0 {
+				return ""
+			}
+			inner := probe[innerStart : innerStart+closeIdx]
+			if strings.IndexByte(inner, '<') >= 0 {
+				inner = stripHTMLTagsQuoteAwareLinearFullDocGo(inner, " ", 4096)
+			}
+			return strings.TrimSpace(DecodeHTMLEntities(inner))
+		}
+		next := indexFoldASCIIExtract(probe[idx+1:], "<"+tagLower)
+		if next < 0 {
+			break
+		}
+		idx = idx + 1 + next
+	}
+	return ""
+}
+
 func wave2dHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
 	if strings.TrimSpace(rawHTML) == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return true
@@ -485,7 +665,6 @@ func wave2dHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
 	if len(probe) > 64*1024 {
 		probe = probe[:64*1024]
 	}
-	low := asciiLowerExtractString(probe)
 
 	for _, marker := range []string{
 		"just a moment...",
@@ -498,41 +677,57 @@ func wave2dHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
 		"geo.captcha-delivery.com",
 		"datadome",
 		"px-captcha",
+		"<title>access restricted</title>",
+		"<h1>access restricted</h1>",
 	} {
-		if strings.Contains(low, marker) {
+		if wave2dContainsASCIIFold(probe, marker) {
 			return true
 		}
 	}
-	if strings.Contains(low, "<title>access restricted</title>") || strings.Contains(low, "<h1>access restricted</h1>") {
-		return true
-	}
 
-	doc := ParseHTMLDoc(probe, 64*1024)
-	title := strings.TrimSpace(doc.Text("title"))
-	h1 := strings.TrimSpace(doc.Text("h1"))
+	title := wave2dExtractFirstTagTextLinear(probe, "title")
 	if title != "" && (wave2dRxNotFoundTitle.MatchString(title) || wave2dRxMaintTitle.MatchString(title) || wave2dRxErrorTitle.MatchString(title)) {
 		return true
 	}
+	h1 := wave2dExtractFirstTagTextLinear(probe, "h1")
 	if h1 != "" && (wave2dRxNotFoundTitle.MatchString(h1) || wave2dRxMaintTitle.MatchString(h1) || wave2dRxErrorTitle.MatchString(h1)) {
 		return true
 	}
 
-	// Empty SPA shell guard: no JSON-LD, no serialized-server-data, and near-empty body text.
-	if !strings.Contains(low, "application/ld+json") && !strings.Contains(low, "serialized-server-data") {
-		bodyText := strings.TrimSpace(doc.Text("body"))
-		if len(bodyText) < 20 && (strings.Contains(low, `id="root"`) || strings.Contains(low, `id="app"`) || strings.Contains(low, `id="__next"`) || strings.Contains(low, "enable javascript")) {
+	// Empty SPA shell guard: only parse DOM when markers actually warrant body inspection.
+	needSPABodyCheck := false
+	if !wave2dContainsASCIIFold(probe, "application/ld+json") && !wave2dContainsASCIIFold(probe, "serialized-server-data") {
+		if wave2dContainsASCIIFold(probe, `id="root"`) ||
+			wave2dContainsASCIIFold(probe, `id="app"`) ||
+			wave2dContainsASCIIFold(probe, `id="__next"`) ||
+			wave2dContainsASCIIFold(probe, "enable javascript") ||
+			wave2dRxGenericTitle.MatchString(title) {
+			needSPABodyCheck = true
+		}
+	}
+	isErrPath := false
+	if u, err := url.Parse(baseURL); err == nil {
+		p := strings.ToLower(u.Path)
+		if p == "/error" || p == "/404" || p == "/not-found" {
+			isErrPath = true
+		}
+	}
+	if !needSPABodyCheck && !isErrPath {
+		return false
+	}
+
+	doc := ParseHTMLDoc(probe, 64*1024)
+	bodyText := strings.TrimSpace(doc.Text("body"))
+	if needSPABodyCheck {
+		if len(bodyText) < 20 && (wave2dContainsASCIIFold(probe, `id="root"`) || wave2dContainsASCIIFold(probe, `id="app"`) || wave2dContainsASCIIFold(probe, `id="__next"`) || wave2dContainsASCIIFold(probe, "enable javascript")) {
 			return true
 		}
 		if len(bodyText) < 12 && wave2dRxGenericTitle.MatchString(title) {
 			return true
 		}
 	}
-
-	if u, err := url.Parse(baseURL); err == nil {
-		p := strings.ToLower(u.Path)
-		if (p == "/error" || p == "/404" || p == "/not-found") && len(strings.TrimSpace(doc.Text("body"))) < 400 {
-			return true
-		}
+	if isErrPath && len(bodyText) < 400 {
+		return true
 	}
 	return false
 }
@@ -1987,6 +2182,7 @@ func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*Decla
 	var stack []string
 	var channelTitle, channelLink, channelDesc string
 	var items []wave2dFeedItem
+	totalItems := 0
 	var cur *wave2dFeedItem
 	tokens := 0
 
@@ -2009,9 +2205,18 @@ func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*Decla
 			if name == "item" || name == "entry" {
 				cur = &wave2dFeedItem{}
 			} else if cur != nil && name == "link" {
-				for _, attr := range t.Attr {
-					if strings.EqualFold(attr.Name.Local, "href") && cur.link == "" {
-						cur.link = wave2dValidHTTPS(attr.Value)
+				if len(items) < wave2dMaxRecords {
+					for _, attr := range t.Attr {
+						if strings.EqualFold(attr.Name.Local, "href") && cur.link == "" {
+							cur.link = wave2dValidHTTPS(attr.Value)
+						}
+					}
+				} else if cur.link == "" {
+					for _, attr := range t.Attr {
+						if strings.EqualFold(attr.Name.Local, "href") && strings.TrimSpace(attr.Value) != "" {
+							cur.link = "1"
+							break
+						}
 					}
 				}
 			} else if cur == nil && name == "link" {
@@ -2025,7 +2230,10 @@ func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*Decla
 			name := strings.ToLower(t.Name.Local)
 			if (name == "item" || name == "entry") && cur != nil {
 				if cur.title != "" || cur.link != "" {
-					items = append(items, *cur)
+					totalItems++
+					if len(items) < wave2dMaxRecords {
+						items = append(items, *cur)
+					}
 				}
 				cur = nil
 			}
@@ -2036,11 +2244,24 @@ func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*Decla
 			if len(stack) == 0 {
 				continue
 			}
+			curTag := stack[len(stack)-1]
+			if cur != nil && len(items) >= wave2dMaxRecords {
+				if (curTag == "title" || curTag == "link") && len(t) > 0 {
+					txt := strings.TrimSpace(string(t))
+					if txt != "" {
+						if curTag == "title" && cur.title == "" {
+							cur.title = "1"
+						} else if curTag == "link" && cur.link == "" {
+							cur.link = "1"
+						}
+					}
+				}
+				continue
+			}
 			txt := strings.TrimSpace(string(t))
 			if txt == "" {
 				continue
 			}
-			curTag := stack[len(stack)-1]
 			if cur != nil {
 				switch curTag {
 				case "title":
@@ -2135,7 +2356,10 @@ func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*Decla
 	}
 	blocks = append(blocks, formatDeclarativeGFMTable([]string{"Title", "Author", "Published", "URL"}, rows))
 
-	total := len(items)
+	total := totalItems
+	if total < len(recs) {
+		total = len(recs)
+	}
 	truncated := total > len(recs)
 	doc := &DeclarativeFormattedDoc{
 		Title:       channelTitle,
@@ -2217,57 +2441,96 @@ func wave2dExtractAuthorLD(v any) string {
 	return ""
 }
 
-func wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID string, bodySelectors ...string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+func wave2dBuildArticleHTMLResultWithDoc(rawHTML, baseURL, extractorID string, preDoc *HTMLDoc, bodySelectors ...string) *DeclarativePostFetchResult {
 	ldTitle, ldDesc, ldAuthor, ldPub, ldBody, hasLD := wave2dExtractNewsArticleLD(rawHTML)
 
-	selText := ""
-	for _, sel := range bodySelectors {
-		if t := SanitizeSchemaPlainField(doc.Text(sel), 12000); len(t) > len(selText) {
-			selText = t
+	var doc *HTMLDoc
+	ensureDoc := func() *HTMLDoc {
+		if doc != nil {
+			return doc
 		}
+		if preDoc != nil {
+			doc = preDoc
+			return doc
+		}
+		doc = ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+		return doc
 	}
-	if selText == "" && ldBody == "" {
-		var paras []string
-		for _, pNode := range doc.Select("p", 40) {
-			if t := SanitizeSchemaPlainField(pNode.Text(), 1500); t != "" {
-				paras = append(paras, t)
+
+	selText := ""
+	if !(hasLD && ldTitle != "" && len(ldBody) >= 200) {
+		d := ensureDoc()
+		for _, sel := range bodySelectors {
+			if t := SanitizeSchemaPlainField(d.Text(sel), 12000); len(t) > len(selText) {
+				selText = t
+				if len(selText) >= 120 && sel != "article" && sel != "main" && sel != "section" && sel != "body" {
+					break
+				}
 			}
 		}
-		if len(paras) > 0 {
-			selText = strings.Join(paras, "\n\n")
-			if len(selText) > 12000 {
-				selText = sliceRunesMax(selText, 12000)
+		if selText == "" && ldBody == "" {
+			var paras []string
+			for _, pNode := range d.Select("p", 40) {
+				if t := SanitizeSchemaPlainField(pNode.Text(), 1500); t != "" {
+					paras = append(paras, t)
+				}
+			}
+			if len(paras) > 0 {
+				selText = strings.Join(paras, "\n\n")
+				if len(selText) > 12000 {
+					selText = sliceRunesMax(selText, 12000)
+				}
 			}
 		}
 	}
 
-	title := wave2dFirstNonEmpty(
-		ldTitle,
-		SanitizeSchemaPlainField(doc.Text("h1"), 320),
-		SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:title"]`, "content"), 320),
-		SanitizeSchemaPlainField(doc.Text("title"), 320),
-		ExtractSlugTitleFromURL(baseURL),
-	)
+	var headDoc *HTMLDoc
+	ensureHeadOrDoc := func() *HTMLDoc {
+		if doc != nil {
+			return doc
+		}
+		if preDoc != nil {
+			return preDoc
+		}
+		if headDoc == nil {
+			head := wave2dHeadProbe(rawHTML, 64*1024)
+			headDoc = ParseHTMLDoc(head, 64*1024)
+		}
+		return headDoc
+	}
+
+	title := ldTitle
+	if title == "" {
+		d := ensureDoc()
+		title = wave2dFirstNonEmpty(
+			SanitizeSchemaPlainField(d.Text("h1"), 320),
+			SanitizeSchemaPlainField(d.AttrOf(`meta[property="og:title"]`, "content"), 320),
+			SanitizeSchemaPlainField(d.Text("title"), 320),
+			ExtractSlugTitleFromURL(baseURL),
+		)
+	}
 	if title == "" {
 		return nil
 	}
 	if wave2dRxNotFoundTitle.MatchString(title) || wave2dRxMaintTitle.MatchString(title) || wave2dRxErrorTitle.MatchString(title) {
 		return nil
 	}
-	author := wave2dFirstNonEmpty(
-		ldAuthor,
-		SanitizeSchemaPlainField(doc.AttrOf(`meta[name="author"]`, "content"), 160),
-	)
-	pubDate := wave2dFirstNonEmpty(
-		ldPub,
-		wave2dNormalizeDate(doc.AttrOf(`meta[property="article:published_time"]`, "content")),
-	)
-	desc := wave2dFirstNonEmpty(
-		ldDesc,
-		SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:description"]`, "content"), 500),
-		SanitizeSchemaPlainField(doc.AttrOf(`meta[name="description"]`, "content"), 500),
-	)
+	author := ldAuthor
+	if author == "" {
+		author = SanitizeSchemaPlainField(ensureHeadOrDoc().AttrOf(`meta[name="author"]`, "content"), 160)
+	}
+	pubDate := ldPub
+	if pubDate == "" {
+		pubDate = wave2dNormalizeDate(ensureHeadOrDoc().AttrOf(`meta[property="article:published_time"]`, "content"))
+	}
+	desc := ldDesc
+	if desc == "" {
+		hd := ensureHeadOrDoc()
+		desc = wave2dFirstNonEmpty(
+			SanitizeSchemaPlainField(hd.AttrOf(`meta[property="og:description"]`, "content"), 500),
+			SanitizeSchemaPlainField(hd.AttrOf(`meta[name="description"]`, "content"), 500),
+		)
+	}
 	body := wave2dFirstNonEmpty(selText, ldBody, desc)
 	if ldBody != "" && (len(ldBody) > len(selText) || strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(selText, "# ")), title)) {
 		body = ldBody
@@ -2312,42 +2575,54 @@ func wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID string, bodySele
 	}
 }
 
+func wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID string, bodySelectors ...string) *DeclarativePostFetchResult {
+	return wave2dBuildArticleHTMLResultWithDoc(rawHTML, baseURL, extractorID, nil, bodySelectors...)
+}
+
 func wave2dRunBrightspotHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	if !wave2dHostMatchesAny(host, "latimes.com", "news.byu.edu") &&
-		!strings.Contains(low, "brightspotcdn.") &&
-		!strings.Contains(low, "brightspot.cached") &&
-		!strings.Contains(low, "bspcontentuuid") &&
-		!strings.Contains(low, "bsp-") &&
-		!strings.Contains(low, "richtextarticlebody") &&
-		!strings.Contains(low, "richtextstorybody") &&
-		!strings.Contains(low, "page-headline") {
-		return nil
+	if !wave2dHostMatchesAny(host, "latimes.com", "news.byu.edu") {
+		probe := wave2dPrefixProbe(rawHTML, 256*1024)
+		if !containsAnyFoldASCIIExtract(probe,
+			"brightspotcdn.",
+			"brightspot.cached",
+			"bspcontentuuid",
+			"bsp-",
+			"richtextarticlebody",
+			"richtextstorybody",
+			"page-headline",
+		) {
+			return nil
+		}
 	}
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".RichTextArticleBody", ".RichTextStoryBody", "article", "main")
 }
 
 func wave2dRunGannettHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	if strings.Contains(low, "access restricted") || strings.Contains(low, "unable to allow access") {
+	probe := wave2dPrefixProbe(rawHTML, 64*1024)
+	if wave2dContainsASCIIFold(probe, "access restricted") || wave2dContainsASCIIFold(probe, "unable to allow access") {
 		return nil
 	}
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".gnt_ar_b", "article", "main")
 }
 
 func wave2dRunWPVipNewspackHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	// Never hijack WooCommerce sites.
-	if strings.Contains(low, "woocommerce") || strings.Contains(low, "wc-block") || strings.Contains(low, "/wp-json/wc/") {
+	probe := wave2dPrefixProbe(rawHTML, 128*1024)
+	// Never hijack WooCommerce storefronts (avoid matching Jetpack analytics identifiers like jetpack-woocommerce-stats).
+	if wave2dContainsASCIIFold(probe, "woocommerce-page") ||
+		wave2dContainsASCIIFold(probe, `class="woocommerce`) ||
+		wave2dContainsASCIIFold(probe, "/wp-content/plugins/woocommerce/") ||
+		wave2dContainsASCIIFold(probe, `content="woocommerce`) ||
+		wave2dContainsASCIIFold(probe, "wc-block") ||
+		wave2dContainsASCIIFold(probe, "/wp-json/wc/") {
 		return nil
 	}
 	// Require explicit Newspack / WordPress VIP markers or claimed newsroom hosts so standard WordPress blogs stay on Tier 1B wordpress-rest.
 	if !wave2dHostMatchesAny(host, "calmatters.org", "missionlocal.org", "berkeleyside.org") &&
-		!strings.Contains(low, "newspack-") &&
-		!strings.Contains(low, "newspack_") &&
-		!strings.Contains(low, "wpcomvip") &&
-		!strings.Contains(low, "automattic.com/vip") &&
-		!strings.Contains(low, "wp-vip") {
+		!wave2dContainsASCIIFold(probe, "newspack-") &&
+		!wave2dContainsASCIIFold(probe, "newspack_") &&
+		!wave2dContainsASCIIFold(probe, "wpcomvip") &&
+		!wave2dContainsASCIIFold(probe, "automattic.com/vip") &&
+		!wave2dContainsASCIIFold(probe, "wp-vip") {
 		return nil
 	}
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".entry-content", ".newspack-post", "article", "main")
@@ -2369,29 +2644,32 @@ func wave2dRunAPNewsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostF
 }
 
 func wave2dRunMediumHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	if !wave2dHostMatchesAny(host, "medium.com") &&
-		!strings.Contains(low, "miro.medium.com") &&
-		!strings.Contains(low, `content="medium"`) &&
-		!strings.Contains(low, "data-post-id") &&
-		!strings.Contains(low, "medium.com/") {
-		return nil
+	if !wave2dHostMatchesAny(host, "medium.com") {
+		// Inspect only <head> metadata and Medium runtime CDN signals; NEVER match outbound medium.com/ hyperlinks in body/footer.
+		head := wave2dHeadProbe(rawHTML, 128*1024)
+		if !wave2dHasMediumMetaTag(head) &&
+			!wave2dContainsASCIIFold(head, "cdn-client.medium.com") &&
+			!wave2dContainsASCIIFold(head, "glyph.medium.com") {
+			return nil
+		}
 	}
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, "article", "section", "main")
 }
 
 func wave2dRunNewsletterArchivesHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	isPlatform := wave2dHostMatchesAny(host, "ghost.org", "buttondown.com", "beehiiv.com", "ghost.io", "ck.page", "kit.com") ||
-		strings.Contains(low, "media.beehiiv.com") ||
-		strings.Contains(low, "beehiivusercontent.com") ||
-		strings.Contains(low, `name="generator" content="ghost`) ||
-		strings.Contains(low, "storage.ghost.io") ||
-		strings.Contains(low, "gh-content") ||
-		strings.Contains(low, `name="generator" content="buttondown"`) ||
-		strings.Contains(low, "static-assets.buttondown.com") ||
-		strings.Contains(low, "convertkit.com") ||
-		strings.Contains(low, "ck.page")
+	isPlatform := wave2dHostMatchesAny(host, "ghost.org", "buttondown.com", "beehiiv.com", "ghost.io", "ck.page", "kit.com")
+	if !isPlatform {
+		probe := wave2dPrefixProbe(rawHTML, 128*1024)
+		isPlatform = wave2dContainsASCIIFold(probe, "media.beehiiv.com") ||
+			wave2dContainsASCIIFold(probe, "beehiivusercontent.com") ||
+			wave2dContainsASCIIFold(probe, `name="generator" content="ghost`) ||
+			wave2dContainsASCIIFold(probe, "storage.ghost.io") ||
+			wave2dContainsASCIIFold(probe, "gh-content") ||
+			wave2dContainsASCIIFold(probe, `name="generator" content="buttondown"`) ||
+			wave2dContainsASCIIFold(probe, "static-assets.buttondown.com") ||
+			wave2dContainsASCIIFold(probe, "convertkit.com") ||
+			wave2dContainsASCIIFold(probe, "ck.page")
+	}
 	if !isPlatform {
 		return nil
 	}
@@ -2403,17 +2681,15 @@ func wave2dRunNewswireHTML(rawHTML, baseURL, extractorID string) *DeclarativePos
 }
 
 func wave2dRunApplePodcastsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
 	var title, author, desc, feedURL, pubDate, genre string
 	var recs []map[string]any
 	var rows [][]string
 
 	var showLD, ssd string
 	scanScriptBlocksLinearSchemaGo(rawHTML, wave2dMaxHTMLBytes, func(attrStr, inner string) bool {
-		lowAttr := asciiLowerExtractString(attrStr)
-		if showLD == "" && strings.Contains(lowAttr, "schema:show") {
+		if showLD == "" && wave2dContainsASCIIFold(attrStr, "schema:show") {
 			showLD = strings.TrimSpace(inner)
-		} else if ssd == "" && strings.Contains(lowAttr, "serialized-server-data") {
+		} else if ssd == "" && wave2dContainsASCIIFold(attrStr, "serialized-server-data") {
 			ssd = strings.TrimSpace(inner)
 		}
 		return showLD == "" || ssd == ""
@@ -2458,44 +2734,61 @@ func wave2dRunApplePodcastsHTML(rawHTML, baseURL, extractorID string) *Declarati
 		}
 	}
 
-	// 2. Parse <script id="serialized-server-data"> for feedUrl & metadata
+	// 2. Fast linear extraction on <script id="serialized-server-data"> before full JSON tree decode.
 	if ssd != "" {
-		if parsed, ok := decodeJSONWithNumbers([]byte(ssd)); ok {
-			var scan func(v any, depth int)
-			scan = func(v any, depth int) {
-				if depth > 10 {
-					return
-				}
-				switch tv := v.(type) {
-				case map[string]any:
-					if feedURL == "" {
-						if fu := wave2dValidHTTPS(wave2dPlain(tv["feedUrl"], 400)); fu != "" {
-							feedURL = fu
-						}
-					}
-					if title == "" {
-						if t := wave2dPlain(tv["title"], 280); t != "" {
-							title = t
-						}
-					}
-					if author == "" {
-						if a := wave2dPlain(tv["artistName"], 160); a != "" {
-							author = a
-						}
-					}
-					for _, child := range tv {
-						scan(child, depth+1)
-					}
-				case []any:
-					for i, child := range tv {
-						if i >= 20 {
-							break
-						}
-						scan(child, depth+1)
-					}
-				}
+		if feedURL == "" {
+			if fu := wave2dValidHTTPS(wave2dExtractJSONStringAfterKey(ssd, `"feedUrl"`)); fu != "" {
+				feedURL = fu
 			}
-			scan(parsed, 0)
+		}
+		if title == "" {
+			if t := SanitizeSchemaPlainField(wave2dExtractJSONStringAfterKey(ssd, `"title"`), 280); t != "" {
+				title = t
+			}
+		}
+		if author == "" {
+			if a := SanitizeSchemaPlainField(wave2dExtractJSONStringAfterKey(ssd, `"artistName"`), 160); a != "" {
+				author = a
+			}
+		}
+		if feedURL == "" && title == "" && len(ssd) <= 128*1024 {
+			if parsed, ok := decodeJSONWithNumbers([]byte(ssd)); ok {
+				var scan func(v any, depth int)
+				scan = func(v any, depth int) {
+					if depth > 10 {
+						return
+					}
+					switch tv := v.(type) {
+					case map[string]any:
+						if feedURL == "" {
+							if fu := wave2dValidHTTPS(wave2dPlain(tv["feedUrl"], 400)); fu != "" {
+								feedURL = fu
+							}
+						}
+						if title == "" {
+							if t := wave2dPlain(tv["title"], 280); t != "" {
+								title = t
+							}
+						}
+						if author == "" {
+							if a := wave2dPlain(tv["artistName"], 160); a != "" {
+								author = a
+							}
+						}
+						for _, child := range tv {
+							scan(child, depth+1)
+						}
+					case []any:
+						for i, child := range tv {
+							if i >= 20 {
+								break
+							}
+							scan(child, depth+1)
+						}
+					}
+				}
+				scan(parsed, 0)
+			}
 		}
 	}
 
@@ -2515,6 +2808,7 @@ func wave2dRunApplePodcastsHTML(rawHTML, baseURL, extractorID string) *Declarati
 		}
 	}
 	if title == "" {
+		doc := ParseHTMLDoc(wave2dHeadProbe(rawHTML, 128*1024), 128*1024)
 		title = SanitizeSchemaPlainField(wave2dFirstNonEmpty(
 			doc.Text("h1"),
 			doc.AttrOf(`meta[property="og:title"]`, "content"),
@@ -2573,13 +2867,29 @@ func wave2dRunApplePodcastsHTML(rawHTML, baseURL, extractorID string) *Declarati
 }
 
 func wave2dRunVideoHTML(rawHTML, baseURL, extractorID, fallbackPrefix string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+	return wave2dRunVideoHTMLWithDoc(rawHTML, baseURL, extractorID, fallbackPrefix, nil)
+}
+
+func wave2dRunVideoHTMLWithDoc(rawHTML, baseURL, extractorID, fallbackPrefix string, preDoc *HTMLDoc) *DeclarativePostFetchResult {
 	title, desc, author, pubDate, dur, contentURL, hasLD := wave2dExtractVideoLD(rawHTML)
+	var doc *HTMLDoc
+	ensureDoc := func() *HTMLDoc {
+		if doc != nil {
+			return doc
+		}
+		if preDoc != nil {
+			doc = preDoc
+			return doc
+		}
+		doc = ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+		return doc
+	}
 	if title == "" {
+		d := ensureDoc()
 		title = SanitizeSchemaPlainField(wave2dFirstNonEmpty(
-			doc.AttrOf(`meta[property="og:title"]`, "content"),
-			doc.Text("h1"),
-			doc.Text("title"),
+			d.AttrOf(`meta[property="og:title"]`, "content"),
+			d.Text("h1"),
+			d.Text("title"),
 			ExtractSlugTitleFromURL(baseURL),
 		), 280)
 	}
@@ -2587,12 +2897,25 @@ func wave2dRunVideoHTML(rawHTML, baseURL, extractorID, fallbackPrefix string) *D
 		return nil
 	}
 	if desc == "" {
+		var metaDoc *HTMLDoc
+		if doc != nil {
+			metaDoc = doc
+		} else if preDoc != nil {
+			metaDoc = preDoc
+		} else {
+			head := wave2dHeadProbe(rawHTML, 64*1024)
+			metaDoc = ParseHTMLDoc(head, 64*1024)
+		}
 		desc = SanitizeSchemaPlainField(wave2dFirstNonEmpty(
-			doc.AttrOf(`meta[property="og:description"]`, "content"),
-			doc.AttrOf(`meta[name="description"]`, "content"),
+			metaDoc.AttrOf(`meta[property="og:description"]`, "content"),
+			metaDoc.AttrOf(`meta[name="description"]`, "content"),
 		), 600)
 	}
-	bodyFallback := SanitizeSchemaPlainField(wave2dFirstNonEmpty(doc.Text("article"), doc.Text("main")), 4000)
+	bodyFallback := ""
+	if !hasLD && desc == "" {
+		d := ensureDoc()
+		bodyFallback = SanitizeSchemaPlainField(wave2dFirstNonEmpty(d.Text("article"), d.Text("main")), 4000)
+	}
 	if !hasLD && desc == "" && bodyFallback == "" {
 		return nil
 	}
@@ -2646,8 +2969,7 @@ func wave2dRunVideoHTML(rawHTML, baseURL, extractorID, fallbackPrefix string) *D
 }
 
 func wave2dRunWistiaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	low := asciiLowerExtractString(rawHTML)
-	if strings.Contains(low, "sign in to your wistia account") {
+	if wave2dContainsASCIIFold(wave2dPrefixProbe(rawHTML, 64*1024), "sign in to your wistia account") {
 		return nil
 	}
 	if res := wave2dRunVideoHTML(rawHTML, baseURL, extractorID, "Wistia Video"); res != nil {
@@ -2739,18 +3061,23 @@ func wave2dRunTwitchKickHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 	if res := wave2dRunVideoHTML(rawHTML, baseURL, extractorID, "Twitch / Kick"); res != nil {
 		return res
 	}
-	doc := ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+	headDoc := ParseHTMLDoc(wave2dHeadProbe(rawHTML, 64*1024), 64*1024)
 	title := SanitizeSchemaPlainField(wave2dFirstNonEmpty(
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-		doc.Text("h1"),
-		doc.Text("title"),
+		headDoc.AttrOf(`meta[property="og:title"]`, "content"),
+		headDoc.Text("title"),
 	), 240)
 	desc := SanitizeSchemaPlainField(wave2dFirstNonEmpty(
-		doc.AttrOf(`meta[property="og:description"]`, "content"),
-		doc.AttrOf(`meta[name="description"]`, "content"),
+		headDoc.AttrOf(`meta[property="og:description"]`, "content"),
+		headDoc.AttrOf(`meta[name="description"]`, "content"),
 	), 600)
-	if title == "" || (desc == "" && len(strings.TrimSpace(doc.Text("main"))) < 20) {
-		return nil
+	if title == "" || desc == "" {
+		doc := ParseHTMLDoc(rawHTML, wave2dMaxHTMLBytes)
+		if title == "" {
+			title = SanitizeSchemaPlainField(wave2dFirstNonEmpty(doc.Text("h1"), title), 240)
+		}
+		if title == "" || (desc == "" && len(strings.TrimSpace(doc.Text("main"))) < 20) {
+			return nil
+		}
 	}
 	var blocks []string
 	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))

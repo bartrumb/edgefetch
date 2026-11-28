@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
@@ -65,11 +66,18 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	if len(raw) == 0 || len(raw) > wave2cIpArchivesMaxJSONBytes {
 		return nil, false
 	}
-	trimmed := strings.TrimSpace(strings.TrimPrefix(string(raw), "\ufeff"))
-	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
+	trimmedBytes := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf")))
+	if len(trimmedBytes) == 0 || (trimmedBytes[0] != '{' && trimmedBytes[0] != '[') {
 		return nil, false
 	}
-	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
+	if mode == "loc_gov_json" || mode == "chronicling_america_json" {
+		doc, handled := wave2cIpFormatLocOrChroniclingSlim(mode, trimmedBytes, origURL)
+		if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+			return nil, false
+		}
+		return wave2cIpFinalizeDoc(doc), true
+	}
+	parsed, ok := decodeJSONWithNumbers(trimmedBytes)
 	if !ok || parsed == nil {
 		return nil, false
 	}
@@ -82,10 +90,6 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2cIpFormatTsdrJSON(parsed, params, origURL)
 	case "copyright_office_json":
 		doc, handled = wave2cIpFormatCopyrightOfficeJSON(parsed, origURL)
-	case "loc_gov_json":
-		doc, handled = wave2cIpFormatLocGovJSON(parsed, origURL, "loc-gov", "Library of Congress")
-	case "chronicling_america_json":
-		doc, handled = wave2cIpFormatChroniclingAmericaJSON(parsed, origURL)
 	case "national_archives_json":
 		doc, handled = wave2cIpFormatNationalArchivesJSON(parsed, origURL)
 	case "dpla_json":
@@ -1124,6 +1128,419 @@ func wave2cIpFormatCopyrightOfficeJSON(parsed any, _ string) (*DeclarativeFormat
 
 // ── #125 Library of Congress & #126 Chronicling America JSON Formatters ───────────────────────────
 
+type wave2cIpLocEnvelopeSlim struct {
+	Success           *bool             `json:"success"`
+	Error             any               `json:"error"`
+	Errors            any               `json:"errors"`
+	ErrorMessage      any               `json:"error_message"`
+	ErrorMessageCamel any               `json:"errorMessage"`
+	ErrorCode         any               `json:"errorCode"`
+	Message           any               `json:"message"`
+	Detail            any               `json:"detail"`
+	Status            any               `json:"status"`
+	Code              any               `json:"code"`
+	Title             any               `json:"title"`
+	Total             any               `json:"total"`
+	Item              json.RawMessage   `json:"item"`
+	Results           []json.RawMessage `json:"results"`
+	Content           *struct {
+		Results []json.RawMessage `json:"results"`
+	} `json:"content"`
+	Pagination *struct {
+		Total any `json:"total"`
+	} `json:"pagination"`
+	LCCN               any               `json:"lccn"`
+	Name               any               `json:"name"`
+	PlaceOfPublication any               `json:"place_of_publication"`
+	Publisher          any               `json:"publisher"`
+	StartYear          any               `json:"start_year"`
+	EndYear            any               `json:"end_year"`
+	Issues             []json.RawMessage `json:"issues"`
+	Items              []json.RawMessage `json:"items"`
+	Newspapers         []json.RawMessage `json:"newspapers"`
+	TotalItems         any               `json:"totalItems"`
+}
+
+type wave2cIpLocResultItemSlim struct {
+	Title       any `json:"title"`
+	URL         any `json:"url"`
+	ID          any `json:"id"`
+	Date        any `json:"date"`
+	Contributor any `json:"contributor"`
+}
+
+type wave2cIpLegacyIssueSlim struct {
+	DateIssued any `json:"date_issued"`
+	URL        any `json:"url"`
+}
+
+type wave2cIpLegacySearchItemSlim struct {
+	Title any `json:"title"`
+	LCCN  any `json:"lccn"`
+	Date  any `json:"date"`
+	URL   any `json:"url"`
+}
+
+func wave2cIpLocEnvHasError(env *wave2cIpLocEnvelopeSlim) bool {
+	if env == nil {
+		return true
+	}
+	errObj := make(map[string]any, 10)
+	if env.Success != nil {
+		errObj["success"] = *env.Success
+	}
+	if env.Error != nil {
+		errObj["error"] = env.Error
+	}
+	if env.Errors != nil {
+		errObj["errors"] = env.Errors
+	}
+	if env.ErrorMessage != nil {
+		errObj["error_message"] = env.ErrorMessage
+	}
+	if env.ErrorMessageCamel != nil {
+		errObj["errorMessage"] = env.ErrorMessageCamel
+	}
+	if env.ErrorCode != nil {
+		errObj["errorCode"] = env.ErrorCode
+	}
+	if env.Message != nil {
+		errObj["message"] = env.Message
+	}
+	if env.Detail != nil {
+		errObj["detail"] = env.Detail
+	}
+	if env.Status != nil {
+		errObj["status"] = env.Status
+	}
+	if env.Code != nil {
+		errObj["code"] = env.Code
+	}
+	return wave2cIpIsGenericJSONError(errObj)
+}
+
+func wave2cIpFormatLocOrChroniclingSlim(mode string, raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if len(raw) == 0 || raw[0] != '{' {
+		return nil, false
+	}
+	var env *wave2cIpLocEnvelopeSlim
+	if len(raw) > 16*1024 {
+		if fastEnv, okFast := parseLocEnvelopeFast(raw, wave2cIpArchivesMaxRecords); okFast {
+			env = fastEnv
+		}
+	}
+	if env == nil {
+		var decEnv wave2cIpLocEnvelopeSlim
+		if err := json.Unmarshal(raw, &decEnv); err != nil {
+			return nil, false
+		}
+		env = &decEnv
+	}
+	if wave2cIpLocEnvHasError(env) {
+		return nil, false
+	}
+
+	source := "loc-gov"
+	defaultHeading := "Library of Congress"
+	if mode == "chronicling_america_json" {
+		source = "chronicling-america"
+		defaultHeading = "Chronicling America Historic Newspapers"
+	}
+
+	// 1. Single item (?fo=json)
+	itemTrim := bytes.TrimSpace(env.Item)
+	if len(itemTrim) > 0 && itemTrim[0] == '{' {
+		if parsedItem, okItem := decodeJSONWithNumbers(itemTrim); okItem {
+			if itemObj, okMap := parsedItem.(map[string]any); okMap && len(itemObj) > 0 {
+				top := map[string]any{
+					"title": env.Title,
+					"item":  itemObj,
+				}
+				return wave2cIpFormatLocGovJSON(top, origURL, source, defaultHeading)
+			}
+		}
+	}
+
+	// 2. Collection / Search results ([]results or content.results) skipping facets/datasets/pages
+	rawResults := env.Results
+	if len(rawResults) == 0 && env.Content != nil {
+		rawResults = env.Content.Results
+	}
+	if len(rawResults) > 0 {
+		totalCount := len(rawResults)
+		if env.Pagination != nil {
+			if tot, okT := wave2cIpParseInt(env.Pagination.Total); okT && tot > totalCount {
+				totalCount = tot
+			}
+		} else if tot, okT := wave2cIpParseInt(env.Total); okT && tot > totalCount {
+			totalCount = tot
+		}
+		var recs []map[string]any
+		var rows [][]string
+		var links []string
+		seenLinks := make(map[string]bool)
+		for _, r := range rawResults {
+			if len(recs) >= wave2cIpArchivesMaxRecords {
+				break
+			}
+			rt := bytes.TrimSpace(r)
+			if len(rt) == 0 || rt[0] != '{' {
+				continue
+			}
+			var m wave2cIpLocResultItemSlim
+			if err := json.Unmarshal(rt, &m); err != nil {
+				continue
+			}
+			title := wave2cIpPlain(m.Title, 240)
+			itemURL := SanitizeSchemaHTTPSURL(wave2cIpFirstNonEmpty(
+				jsonScalarToString(m.URL),
+				jsonScalarToString(m.ID),
+			), origURL)
+			date := wave2cIpNormalizeDate(jsonScalarToString(m.Date))
+			if date == "" {
+				date = wave2cIpPlain(m.Date, 48)
+			}
+			contrib := wave2cIpJoinStringList(m.Contributor, 3, 100)
+			if title == "" && itemURL == "" {
+				continue
+			}
+			rec := map[string]any{
+				"source": source,
+			}
+			if title != "" {
+				rec["title"] = title
+			}
+			if date != "" {
+				rec["date"] = date
+			}
+			if contrib != "" {
+				rec["contributors"] = contrib
+			}
+			if itemURL != "" {
+				rec["url"] = itemURL
+				if !seenLinks[itemURL] {
+					seenLinks[itemURL] = true
+					links = append(links, itemURL)
+				}
+			}
+			recs = append(recs, rec)
+			rows = append(rows, []string{title, date, contrib, itemURL})
+		}
+		if len(recs) == 0 {
+			return nil, false
+		}
+		colTitle := wave2cIpFirstNonEmpty(wave2cIpPlain(env.Title, 200), defaultHeading)
+		blocks := []string{
+			"# " + escapeDeclMarkdownBrackets(colTitle),
+			fmt.Sprintf("- **Returned**: %d of %d items", len(recs), totalCount),
+			"## Items\n\n" + formatDeclarativeGFMTable([]string{"Title", "Date", "Contributors", "URL"}, rows),
+		}
+		truncated := totalCount > len(recs)
+		doc := &DeclarativeFormattedDoc{
+			Title:     colTitle,
+			Markdown:  strings.Join(blocks, "\n\n"),
+			Links:     links,
+			Records:   recs,
+			Total:     wave2cIpIntPtr(totalCount),
+			Returned:  wave2cIpIntPtr(len(recs)),
+			Truncated: wave2cIpBoolPtr(truncated),
+		}
+		if truncated {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	if mode != "chronicling_america_json" {
+		return nil, false
+	}
+
+	// 3. Legacy chroniclingamerica.loc.gov title JSON (lccn, name, issues[])
+	if env.LCCN != nil || env.Name != nil || env.Issues != nil {
+		lccn := wave2cIpValidateLCCN(jsonScalarToString(env.LCCN))
+		name := wave2cIpPlain(wave2cIpFirstNonEmpty(jsonScalarToString(env.Name), jsonScalarToString(env.Title)), 240)
+		place := wave2cIpPlain(env.PlaceOfPublication, 140)
+		publisher := wave2cIpPlain(env.Publisher, 140)
+		startYr := wave2cIpNormalizeDate(jsonScalarToString(env.StartYear))
+		endYr := wave2cIpNormalizeDate(jsonScalarToString(env.EndYear))
+		if name == "" && lccn == "" {
+			return nil, false
+		}
+		var recs []map[string]any
+		var rows [][]string
+		var links []string
+		for _, is := range env.Issues {
+			if len(recs) >= wave2cIpArchivesMaxRecords {
+				break
+			}
+			it := bytes.TrimSpace(is)
+			if len(it) == 0 || it[0] != '{' {
+				continue
+			}
+			var im wave2cIpLegacyIssueSlim
+			if err := json.Unmarshal(it, &im); err != nil {
+				continue
+			}
+			dt := wave2cIpNormalizeDate(jsonScalarToString(im.DateIssued))
+			iURL := SanitizeSchemaHTTPSURL(jsonScalarToString(im.URL), origURL)
+			if dt == "" && iURL == "" {
+				continue
+			}
+			rec := map[string]any{
+				"source": "chronicling-america",
+			}
+			if lccn != "" {
+				rec["lccn"] = lccn
+			}
+			if dt != "" {
+				rec["dateIssued"] = dt
+			}
+			if iURL != "" {
+				rec["url"] = iURL
+				links = append(links, iURL)
+			}
+			recs = append(recs, rec)
+			rows = append(rows, []string{dt, iURL})
+		}
+		if len(recs) == 0 {
+			rec := map[string]any{
+				"source": "chronicling-america",
+			}
+			if lccn != "" {
+				rec["lccn"] = lccn
+			}
+			if name != "" {
+				rec["title"] = name
+			}
+			if place != "" {
+				rec["placeOfPublication"] = place
+			}
+			if publisher != "" {
+				rec["publisher"] = publisher
+			}
+			if startYr != "" {
+				rec["startYear"] = startYr
+			}
+			if endYr != "" {
+				rec["endYear"] = endYr
+			}
+			recs = append(recs, rec)
+		}
+		title := wave2cIpFirstNonEmpty(name, "Chronicling America LCCN "+lccn)
+		var bullets []string
+		if lccn != "" {
+			bullets = append(bullets, "- **LCCN**: `"+lccn+"`")
+		}
+		if place != "" {
+			bullets = append(bullets, "- **Place of Publication**: "+escapeDeclMarkdownBrackets(place))
+		}
+		if publisher != "" {
+			bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(publisher))
+		}
+		if startYr != "" || endYr != "" {
+			bullets = append(bullets, fmt.Sprintf("- **Years**: %s–%s", wave2cIpFirstNonEmpty(startYr, "?"), wave2cIpFirstNonEmpty(endYr, "?")))
+		}
+		blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
+		if len(bullets) > 0 {
+			blocks = append(blocks, strings.Join(bullets, "\n"))
+		}
+		if len(rows) > 0 {
+			blocks = append(blocks, "## Issues\n\n"+formatDeclarativeGFMTable([]string{"Date Issued", "URL"}, rows))
+		}
+		totalCount := len(env.Issues)
+		if totalCount == 0 {
+			totalCount = len(recs)
+		}
+		truncated := totalCount > len(recs)
+		doc := &DeclarativeFormattedDoc{
+			Title:         title,
+			Author:        publisher,
+			PublishedTime: startYr,
+			Markdown:      strings.Join(blocks, "\n\n"),
+			Links:         links,
+			Records:       recs,
+			Total:         wave2cIpIntPtr(totalCount),
+			Returned:      wave2cIpIntPtr(len(recs)),
+			Truncated:     wave2cIpBoolPtr(truncated),
+		}
+		if truncated {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	// 4. Legacy newspapers[] or items[] search results
+	for _, rawArr := range [][]json.RawMessage{env.Items, env.Newspapers} {
+		if len(rawArr) == 0 {
+			continue
+		}
+		totalCount := len(rawArr)
+		if ti, okTI := wave2cIpParseInt(env.TotalItems); okTI && ti > totalCount {
+			totalCount = ti
+		}
+		var recs []map[string]any
+		var rows [][]string
+		var links []string
+		for _, el := range rawArr {
+			if len(recs) >= wave2cIpArchivesMaxRecords {
+				break
+			}
+			et := bytes.TrimSpace(el)
+			if len(et) == 0 || et[0] != '{' {
+				continue
+			}
+			var m wave2cIpLegacySearchItemSlim
+			if err := json.Unmarshal(et, &m); err != nil {
+				continue
+			}
+			title := wave2cIpPlain(m.Title, 240)
+			lccn := wave2cIpValidateLCCN(jsonScalarToString(m.LCCN))
+			dt := wave2cIpNormalizeDate(jsonScalarToString(m.Date))
+			u := SanitizeSchemaHTTPSURL(jsonScalarToString(m.URL), origURL)
+			if title == "" && lccn == "" {
+				continue
+			}
+			rec := map[string]any{
+				"source": "chronicling-america",
+			}
+			if title != "" {
+				rec["title"] = title
+			}
+			if lccn != "" {
+				rec["lccn"] = lccn
+			}
+			if dt != "" {
+				rec["date"] = dt
+			}
+			if u != "" {
+				rec["url"] = u
+				links = append(links, u)
+			}
+			recs = append(recs, rec)
+			rows = append(rows, []string{title, lccn, dt, u})
+		}
+		if len(recs) == 0 {
+			return nil, false
+		}
+		truncated := totalCount > len(recs)
+		doc := &DeclarativeFormattedDoc{
+			Title:     "Chronicling America Newspapers",
+			Markdown:  "# Chronicling America Newspapers\n\n" + formatDeclarativeGFMTable([]string{"Title", "LCCN", "Date", "URL"}, rows),
+			Links:     links,
+			Records:   recs,
+			Total:     wave2cIpIntPtr(totalCount),
+			Returned:  wave2cIpIntPtr(len(recs)),
+			Truncated: wave2cIpBoolPtr(truncated),
+		}
+		if truncated {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	return nil, false
+}
+
 func wave2cIpFormatLocGovJSON(parsed any, origURL string, source string, defaultHeading string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
 	if !ok || wave2cIpIsGenericJSONError(obj) {
@@ -1333,195 +1750,6 @@ func wave2cIpFirstNonEmptyVal(a, b any) any {
 		return a
 	}
 	return b
-}
-
-func wave2cIpFormatChroniclingAmericaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
-		return nil, false
-	}
-
-	// 1. Modern www.loc.gov ?fo=json shape (item / results)
-	if obj["item"] != nil || obj["results"] != nil || obj["content"] != nil {
-		return wave2cIpFormatLocGovJSON(parsed, origURL, "chronicling-america", "Chronicling America Historic Newspapers")
-	}
-
-	// 2. Legacy chroniclingamerica.loc.gov title JSON (lccn, name, place_of_publication, start_year, end_year, issues[])
-	if obj["lccn"] != nil || obj["name"] != nil || obj["issues"] != nil {
-		lccn := wave2cIpValidateLCCN(jsonScalarToString(obj["lccn"]))
-		name := wave2cIpPlain(wave2cIpFirstNonEmpty(jsonScalarToString(obj["name"]), jsonScalarToString(obj["title"])), 240)
-		place := wave2cIpPlain(obj["place_of_publication"], 140)
-		publisher := wave2cIpPlain(obj["publisher"], 140)
-		startYr := wave2cIpNormalizeDate(jsonScalarToString(obj["start_year"]))
-		endYr := wave2cIpNormalizeDate(jsonScalarToString(obj["end_year"]))
-		if name == "" && lccn == "" {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		issues, _ := obj["issues"].([]any)
-		for _, is := range issues {
-			if len(recs) >= wave2cIpArchivesMaxRecords {
-				break
-			}
-			im, okIM := is.(map[string]any)
-			if !okIM {
-				continue
-			}
-			dt := wave2cIpNormalizeDate(jsonScalarToString(im["date_issued"]))
-			iURL := SanitizeSchemaHTTPSURL(jsonScalarToString(im["url"]), origURL)
-			if dt == "" && iURL == "" {
-				continue
-			}
-			rec := map[string]any{
-				"source": "chronicling-america",
-			}
-			if lccn != "" {
-				rec["lccn"] = lccn
-			}
-			if dt != "" {
-				rec["dateIssued"] = dt
-			}
-			if iURL != "" {
-				rec["url"] = iURL
-				links = append(links, iURL)
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{dt, iURL})
-		}
-		if len(recs) == 0 {
-			rec := map[string]any{
-				"source": "chronicling-america",
-			}
-			if lccn != "" {
-				rec["lccn"] = lccn
-			}
-			if name != "" {
-				rec["title"] = name
-			}
-			if place != "" {
-				rec["placeOfPublication"] = place
-			}
-			if publisher != "" {
-				rec["publisher"] = publisher
-			}
-			if startYr != "" {
-				rec["startYear"] = startYr
-			}
-			if endYr != "" {
-				rec["endYear"] = endYr
-			}
-			recs = append(recs, rec)
-		}
-		title := wave2cIpFirstNonEmpty(name, "Chronicling America LCCN "+lccn)
-		var bullets []string
-		if lccn != "" {
-			bullets = append(bullets, "- **LCCN**: `"+lccn+"`")
-		}
-		if place != "" {
-			bullets = append(bullets, "- **Place of Publication**: "+escapeDeclMarkdownBrackets(place))
-		}
-		if publisher != "" {
-			bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(publisher))
-		}
-		if startYr != "" || endYr != "" {
-			bullets = append(bullets, fmt.Sprintf("- **Years**: %s–%s", wave2cIpFirstNonEmpty(startYr, "?"), wave2cIpFirstNonEmpty(endYr, "?")))
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Issues\n\n"+formatDeclarativeGFMTable([]string{"Date Issued", "URL"}, rows))
-		}
-		totalCount := len(issues)
-		if totalCount == 0 {
-			totalCount = len(recs)
-		}
-		truncated := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:         title,
-			Author:        publisher,
-			PublishedTime: startYr,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-			Total:         wave2cIpIntPtr(totalCount),
-			Returned:      wave2cIpIntPtr(len(recs)),
-			Truncated:     wave2cIpBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	// 3. Legacy newspapers[] or items[] search results
-	for _, key := range []string{"items", "newspapers"} {
-		if arr, hasArr := obj[key].([]any); hasArr && len(arr) > 0 {
-			totalCount := len(arr)
-			if ti, okTI := wave2cIpParseInt(obj["totalItems"]); okTI && ti > totalCount {
-				totalCount = ti
-			}
-			var recs []map[string]any
-			var rows [][]string
-			var links []string
-			for _, el := range arr {
-				if len(recs) >= wave2cIpArchivesMaxRecords {
-					break
-				}
-				m, okM := el.(map[string]any)
-				if !okM {
-					continue
-				}
-				title := wave2cIpPlain(m["title"], 240)
-				lccn := wave2cIpValidateLCCN(jsonScalarToString(m["lccn"]))
-				dt := wave2cIpNormalizeDate(jsonScalarToString(m["date"]))
-				u := SanitizeSchemaHTTPSURL(jsonScalarToString(m["url"]), origURL)
-				if title == "" && lccn == "" {
-					continue
-				}
-				rec := map[string]any{
-					"source": "chronicling-america",
-				}
-				if title != "" {
-					rec["title"] = title
-				}
-				if lccn != "" {
-					rec["lccn"] = lccn
-				}
-				if dt != "" {
-					rec["date"] = dt
-				}
-				if u != "" {
-					rec["url"] = u
-					links = append(links, u)
-				}
-				recs = append(recs, rec)
-				rows = append(rows, []string{title, lccn, dt, u})
-			}
-			if len(recs) == 0 {
-				return nil, false
-			}
-			truncated := totalCount > len(recs)
-			doc := &DeclarativeFormattedDoc{
-				Title:     "Chronicling America Newspapers",
-				Markdown:  "# Chronicling America Newspapers\n\n" + formatDeclarativeGFMTable([]string{"Title", "LCCN", "Date", "URL"}, rows),
-				Links:     links,
-				Records:   recs,
-				Total:     wave2cIpIntPtr(totalCount),
-				Returned:  wave2cIpIntPtr(len(recs)),
-				Truncated: wave2cIpBoolPtr(truncated),
-			}
-			if truncated {
-				doc.NextCursor = strconv.Itoa(len(recs))
-			}
-			return doc, true
-		}
-	}
-
-	return nil, false
 }
 
 // ── #127 National Archives (NARA) JSON Formatter ──────────────────────────────────────────────────
@@ -2254,38 +2482,37 @@ func wave2cIpHasNegativeShell(rawHTML, baseURL string) bool {
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "<title>error 403 forbidden</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "the requested url was rejected") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "smithsonian request verification") ||
-		strings.Contains(lower, "x-amzn-waf-action") ||
-		strings.Contains(lower, "challenge.js") ||
-		strings.Contains(lower, "invalid api key") {
+	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
+		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
+		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
+		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
+		indexFoldASCIIExtract(probe, "<title>error 403 forbidden</title>") >= 0 ||
+		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
+		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
+		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
+		indexFoldASCIIExtract(probe, "smithsonian request verification") >= 0 ||
+		indexFoldASCIIExtract(probe, "x-amzn-waf-action") >= 0 ||
+		indexFoldASCIIExtract(probe, "challenge.js") >= 0 ||
+		indexFoldASCIIExtract(probe, "invalid api key") >= 0 {
 		return true
 	}
 	if title := wave2cIpExtractTitleQuick(probe); wave2cIpIsNegativeTitle(title) {
 		return true
 	}
 	// Empty SPA shell guard (React/Next/Vue/Angular/USPTO PPUBS `<div class="layout">`)
-	hasStructuralContent := strings.Contains(lower, "<article") ||
-		strings.Contains(lower, "<table") ||
-		strings.Contains(lower, "<h1") ||
-		strings.Contains(lower, "application/ld+json")
+	hasStructuralContent := indexFoldASCIIExtract(probe, "<article") >= 0 ||
+		indexFoldASCIIExtract(probe, "<table") >= 0 ||
+		indexFoldASCIIExtract(probe, "<h1") >= 0 ||
+		indexFoldASCIIExtract(probe, "application/ld+json") >= 0
 	if !hasStructuralContent &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`) ||
-			strings.Contains(lower, `<app-root>`) ||
-			strings.Contains(lower, `<div class="layout"></div>`) ||
-			strings.Contains(lower, `<div class="layout">`)) {
-		if len(rawHTML) < 8192 {
+		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<app-root>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div class="layout"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div class="layout">`) >= 0) {
+		if len(rawHTML) < 32768 {
 			return true
 		}
 	}

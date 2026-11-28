@@ -272,3 +272,24 @@ func TestWave2bHubSpotCMS(t *testing.T) {
 		t.Fatalf("expected HubSpot page_id:0 empty-title 404 to be rejected, got %+v", res404)
 	}
 }
+
+func TestWave2bChangelogAndHubSpotRegressions(t *testing.T) {
+	// 1. changelog-roadmap-pack: extracts Beamer data-description-id entries and skips unrelated pages without triggering Beamer regexes
+	beamerHTML := `<!doctype html><html><head><title>Acme Product Changelog</title></head><body><main><div class="feature" data-description-id="98123"><div class="featureDate">Nov 18, 2026</div><h2 class="featureTitle">SSO Support</h2><div class="featureContent"><p>SAML 2.0 single sign-on is now live.</p></div></div></main></body></html>`
+	resB, okB := ApplyDeclarativeHTMLExtractor(beamerHTML, "https://app.getbeamer.com/acme/en", "", nil)
+	if !okB || resB == nil || resB.ExtractorID != "changelog-roadmap-pack" || !strings.Contains(resB.Markdown, "SAML 2.0 single sign-on") {
+		t.Fatalf("expected changelog-roadmap-pack Beamer extraction, got ok=%v res=%+v", okB, resB)
+	}
+	nonChangelogHTML := `<!doctype html><html><head><title>Storefront</title></head><body><main><h1>Widget</h1><p>Everyday home widget with zero changelog markers.</p></main></body></html>`
+	if resNeg, okNeg := ApplyDeclarativeHTMLExtractor(nonChangelogHTML, "https://shop.example.com/widget", "", nil); okNeg || (resNeg != nil && resNeg.ExtractorID == "changelog-roadmap-pack") {
+		t.Fatalf("expected non-changelog page not to match changelog-roadmap-pack, got ok=%v res=%+v", okNeg, resNeg)
+	}
+
+	// 2. hubspot-cms: 512KB probe matches when hsVars/hs_cos_wrapper appears beyond 128KB head markup
+	padding := "<!-- " + strings.Repeat("header-nav-css-token ", 10000) + " -->"
+	lateHS := `<!doctype html><html><head><title>Late HubSpot Post</title></head><body>` + padding + `<main><div id="hs_cos_wrapper_post_body" class="hs_cos_wrapper"><h1>Late HubSpot Post</h1><p>Content after 200KB header markup.</p></div></main><script>var hsVars = { page_id: 778899, portal_id: 53 };</script></body></html>`
+	resLate, okLate := ApplyDeclarativeHTMLExtractor(lateHS, "https://www.smartbugmedia.com/blog/late-post", "", nil)
+	if !okLate || resLate == nil || resLate.ExtractorID != "hubspot-cms" || !strings.Contains(resLate.Markdown, "Content after 200KB header markup.") {
+		t.Fatalf("expected hubspot-cms to match past 128KB probe boundary, got ok=%v res=%+v", okLate, resLate)
+	}
+}

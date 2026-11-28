@@ -2,6 +2,7 @@ package extract
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -152,5 +153,38 @@ func TestWave2bModernCommunityPack(t *testing.T) {
 	}
 	if cCF, okCF := ApplyDeclarativeHTMLExtractor(`<html><head><title>Just a moment...</title></head><body><div class="cf-browser-verification">Checking your browser</div></body></html>`, "https://community.example.com/c/announcements/q4", "", nil); okCF || cCF != nil {
 		t.Fatalf("expected Cloudflare challenge page to be rejected")
+	}
+}
+
+func TestWave2bClassicForumPostCapAndVerticalScopeIsolation(t *testing.T) {
+	// 1. 30-post phpBB thread still counts Total=30 while capping rendered/extracted records at 25
+	var sb strings.Builder
+	sb.WriteString(`<!doctype html><html><head><title>Long Topic</title></head><body><h2 class="topic-title">Long Topic</h2>`)
+	for i := 1; i <= 30; i++ {
+		sb.WriteString(`<div id="p`)
+		sb.WriteString(strconv.Itoa(1000 + i))
+		sb.WriteString(`" class="post has-profile"><dl class="postprofile"><dt><a class="username">User`)
+		sb.WriteString(strconv.Itoa(i))
+		sb.WriteString(`</a></dt></dl><div class="postbody"><div class="content"><p>Message body number `)
+		sb.WriteString(strconv.Itoa(i))
+		sb.WriteString(`.</p></div></div></div>`)
+	}
+	sb.WriteString(`</body></html>`)
+	res, ok := ApplyDeclarativeHTMLExtractor(sb.String(), "https://forum.image-line.com/viewtopic.php?t=55555", "", nil)
+	if !ok || res == nil || res.ExtractorID != "classic-forum-pack" {
+		t.Fatalf("expected classic-forum-pack phpBB extraction, got ok=%v res=%+v", ok, res)
+	}
+	if res.Total == nil || *res.Total != 30 {
+		t.Fatalf("expected Total=30, got %+v", res.Total)
+	}
+	if len(res.Records) != 25 || !strings.Contains(res.Markdown, "Message body number 25.") || strings.Contains(res.Markdown, "Message body number 26.") {
+		t.Fatalf("expected 25-post cap in Records/Markdown, got len=%d", len(res.Records))
+	}
+
+	// 2. VerticalScope XenForo 2 (MessageCard + bbWrapper) must not be preempted by classic-forum-pack
+	vsHTML := `<!doctype html><html><head><title>Trail Bike</title></head><body><h1 class="MessageCard__thread-title">Trail Bike</h1><div class="MessageCard js-post" data-author="Rider1"><div class="bbWrapper"><p>Solid fork setup.</p></div></div></body></html>`
+	vsRes, okVS := ApplyDeclarativeHTMLExtractor(vsHTML, "https://www.mtbr.com/threads/trail-bike.1249288/", "", nil)
+	if !okVS || vsRes == nil || vsRes.ExtractorID != "xenforo-thread" {
+		t.Fatalf("expected VerticalScope XenForo 2 to route to xenforo-thread, got ok=%v res=%+v", okVS, vsRes)
 	}
 }

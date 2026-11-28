@@ -164,6 +164,13 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 	if len(rawHTML) > wave2dLocalMaxHTMLBytes {
 		rawHTML = rawHTML[:wave2dLocalMaxHTMLBytes]
 	}
+	var isVision, isIasWorld, isQPublic bool
+	if mode == "county_assessor_html" {
+		isVision, isIasWorld, isQPublic = wave2dLocalDetectCountyAssessorPlatform(rawHTML, ctx.baseURL)
+		if !isVision && !isIasWorld && !isQPublic {
+			return nil
+		}
+	}
 	if wave2dLocalHasNegativeShell(mode, rawHTML, ctx.baseURL) {
 		return nil
 	}
@@ -182,7 +189,7 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 	case "bbb_html":
 		out = wave2dLocalRunBBBHTML(rawHTML, ctx.baseURL, extractorID)
 	case "county_assessor_html":
-		out = wave2dLocalRunCountyAssessorHTML(rawHTML, ctx.baseURL, extractorID)
+		out = wave2dLocalRunCountyAssessorHTMLWithPlatforms(rawHTML, ctx.baseURL, extractorID, isVision, isIasWorld, isQPublic)
 	case "hud_fhfa_html":
 		out = wave2dLocalRunHUDFHFAHTML(rawHTML, ctx.baseURL, extractorID)
 	}
@@ -450,7 +457,6 @@ func wave2dLocalHasNegativeShell(mode, rawHTML, baseURL string) bool {
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
-	lower := asciiLowerExtractString(probe)
 	for _, marker := range []string{
 		"cf-browser-verification",
 		"cf-turnstile",
@@ -467,33 +473,33 @@ func wave2dLocalHasNegativeShell(mode, rawHTML, baseURL string) bool {
 		"x-amzn-waf-action",
 		"awswaf",
 	} {
-		if strings.Contains(lower, marker) {
+		if indexFoldASCIIExtract(probe, marker) >= 0 {
 			return true
 		}
 	}
-	if mode == "county_assessor_html" && wave2dLocalHasVisibleMaintenanceDiv(probe) {
+	if mode == "county_assessor_html" && indexFoldASCIIExtract(probe, "divsmaint") >= 0 && wave2dLocalHasVisibleMaintenanceDiv(probe) {
 		return true
 	}
 	title := extractTitleLinearQuick(probe)
 	if wave2dLocalIsNegativeTitle(title) {
 		return true
 	}
-	if mode == "county_assessor_html" && strings.Contains(strings.ToLower(baseURL), "usesearch=no") {
-		hasData := strings.Contains(lower, "dataletdata") || strings.Contains(lower, "maincontent_lbl")
+	if mode == "county_assessor_html" && indexFoldASCIIExtract(baseURL, "usesearch=no") >= 0 {
+		hasData := indexFoldASCIIExtract(probe, "dataletdata") >= 0 || indexFoldASCIIExtract(probe, "maincontent_lbl") >= 0
 		if !hasData {
 			return true
 		}
 	}
 	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") &&
-		!strings.Contains(lower, "__next_data__") {
+		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
+			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
+		indexFoldASCIIExtract(probe, "<article") < 0 &&
+		indexFoldASCIIExtract(probe, "<table") < 0 &&
+		indexFoldASCIIExtract(probe, "<h1") < 0 &&
+		indexFoldASCIIExtract(probe, "application/ld+json") < 0 &&
+		indexFoldASCIIExtract(probe, "__next_data__") < 0 {
 		return true
 	}
 	return false
@@ -2722,15 +2728,21 @@ func wave2dLocalMapAssessorKV(kv map[string]string, k, v string) {
 	}
 }
 
-func wave2dLocalRunCountyAssessorHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+func wave2dLocalDetectCountyAssessorPlatform(rawHTML, baseURL string) (isVision, isIasWorld, isQPublic bool) {
+	probe := rawHTML
+	if len(probe) > 256*1024 {
+		probe = probe[:256*1024]
+	}
+	isVision = indexFoldASCIIExtract(probe, "maincontent_lbl") >= 0 || indexFoldASCIIExtract(probe, "vgsi") >= 0
+	isIasWorld = indexFoldASCIIExtract(probe, "iasworld") >= 0 || indexFoldASCIIExtract(probe, "dataletheader") >= 0 || indexFoldASCIIExtract(probe, "dataletdata") >= 0
+	isQPublic = indexFoldASCIIExtract(probe, "qpublic") >= 0 || indexFoldASCIIExtract(probe, "schneidercorp") >= 0 || indexFoldASCIIExtract(probe, "ctlbodypane_") >= 0 || indexFoldASCIIExtract(baseURL, "keyvalue=") >= 0
+	return isVision, isIasWorld, isQPublic
+}
+
+func wave2dLocalRunCountyAssessorHTMLWithPlatforms(rawHTML, baseURL, extractorID string, isVision, isIasWorld, isQPublic bool) *DeclarativePostFetchResult {
 	if extractorID == "" {
 		extractorID = "county-assessor"
 	}
-	lower := asciiLowerExtractString(sliceRunesMax(rawHTML, 180_000))
-	isVision := strings.Contains(lower, "maincontent_lbl") || strings.Contains(lower, "vgsi")
-	isIasWorld := strings.Contains(lower, "iasworld") || strings.Contains(lower, "dataletheader") || strings.Contains(lower, "dataletdata")
-	isQPublic := strings.Contains(lower, "qpublic") || strings.Contains(lower, "schneidercorp") || strings.Contains(lower, "ctlbodypane_") || strings.Contains(strings.ToLower(baseURL), "keyvalue=")
-
 	if !isVision && !isIasWorld && !isQPublic {
 		return nil
 	}

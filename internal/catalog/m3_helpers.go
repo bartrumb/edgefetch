@@ -16,35 +16,35 @@ var (
 )
 
 func init() {
-	extract.RegisterExternalHTMLMode("squarespace_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSquarespaceCommerceHTML(baseURL, rawHTML, currentMD, extractorID))
+	extract.RegisterExternalHTMLModeLazy("squarespace_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractSquarespaceCommerceHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLMode("bigcommerce_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, currentMD, extractorID))
+	extract.RegisterExternalHTMLModeLazy("bigcommerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractBigCommerceHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLMode("sfcc_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSFCCProductHTML(baseURL, rawHTML, currentMD, extractorID))
+	extract.RegisterExternalHTMLModeLazy("sfcc_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractSFCCProductHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLMode("shopware_magento_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, currentMD, extractorID))
+	extract.RegisterExternalHTMLModeLazy("shopware_magento_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractShopwareOrMagentoHTML(baseURL, rawHTML, "", extractorID))
 	})
-	extract.RegisterExternalHTMLMode("vtex_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "vtex"))
+	extract.RegisterExternalHTMLModeLazy("vtex_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "vtex"))
 	})
-	extract.RegisterExternalHTMLMode("sap_occ_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "sap-commerce-occ"))
+	extract.RegisterExternalHTMLModeLazy("sap_occ_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "sap-commerce-occ"))
 	})
-	extract.RegisterExternalHTMLMode("oracle_commerce_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "oracle-commerce"))
+	extract.RegisterExternalHTMLModeLazy("oracle_commerce_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "oracle-commerce"))
 	})
-	extract.RegisterExternalHTMLMode("hcl_wcs_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "hcl-websphere-commerce"))
+	extract.RegisterExternalHTMLModeLazy("hcl_wcs_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "hcl-websphere-commerce"))
 	})
-	extract.RegisterExternalHTMLMode("lightspeed_ecom_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, currentMD, "lightspeed-ecom"))
+	extract.RegisterExternalHTMLModeLazy("lightspeed_ecom_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractWave2aCommerceHTML(baseURL, rawHTML, "", "lightspeed-ecom"))
 	})
-	extract.RegisterExternalHTMLMode("smartetailing_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-		return postFetchResultToExtract(ExtractSmartEtailingHTML(baseURL, rawHTML, currentMD, extractorID))
+	extract.RegisterExternalHTMLModeLazy("smartetailing_html", func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+		return postFetchResultToExtract(ExtractSmartEtailingHTML(baseURL, rawHTML, "", extractorID))
 	})
 	for _, w2bHTML := range []struct {
 		mode string
@@ -62,8 +62,8 @@ func init() {
 		{"headless_commerce_html", "headless-commerce"},
 	} {
 		pair := w2bHTML
-		extract.RegisterExternalHTMLMode(pair.mode, func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
-			return postFetchResultToExtract(ExtractWave2bCommerceHTML(baseURL, rawHTML, currentMD, pair.id))
+		extract.RegisterExternalHTMLModeLazy(pair.mode, func(rawHTML, baseURL string, _ func() string, extractorID string) *extract.DeclarativePostFetchResult {
+			return postFetchResultToExtract(ExtractWave2bCommerceHTML(baseURL, rawHTML, "", pair.id))
 		})
 	}
 

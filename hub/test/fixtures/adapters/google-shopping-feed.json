@@ -1,14 +1,14 @@
 {
   "adapterId": "google-shopping-feed",
   "mode": "twin",
-  "inputUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
-  "expectedFetchUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
-  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>EdgeGear Merchant Catalog</title><link>https://shoppingfeed.example.com/</link><item><g:id>GMC-SKU-143</g:id><title>TrailGuard Carbon Fork</title><description>Tapered carbon gravel fork with rack mounts.</description><link>https://shoppingfeed.example.com/p/trailguard-fork</link><g:price>389.00 USD</g:price><g:availability>in_stock</g:availability><g:brand>EdgeGear</g:brand><g:gtin>0123456789012</g:gtin><g:condition>new</g:condition></item></channel></rss>",
-  "expectTitleIncludes": "EdgeGear Merchant Catalog",
+  "inputUrl": "https://raw.githubusercontent.com/web3at50/btr-feed/main/affiliate-feed.xml",
+  "expectedFetchUrl": "https://raw.githubusercontent.com/web3at50/btr-feed/main/affiliate-feed.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>BTR Sports — Active Product Feed</title><link>https://btrsports.co.uk</link><description>BTR Sports active product catalogue for affiliates.</description><item><g:id>BTR172</g:id><g:title>BTR Waterproof Hi Vis Backpack &amp; Rucksack Cover</g:title><g:description>This waterproof backpack cover slips over your rucksack in seconds and keeps everything inside completely dry.</g:description><g:link>https://btrsports.co.uk/products/high-visibility-reflective-100-waterproof-backpack-cover</g:link><g:image_link>https://cdn.shopify.com/s/files/1/2318/5147/files/btr-waterproof-yellow-backpack-cover.png?v=1773650308&amp;width=800</g:image_link><g:price>11.99 GBP</g:price><g:availability>in stock</g:availability><g:brand>BTR Sports</g:brand><g:gtin>0123456789012</g:gtin><g:condition>new</g:condition></item></channel></rss>",
+  "expectTitleIncludes": "BTR Sports",
   "expectMarkdownIncludes": [
-    "GMC-SKU-143",
-    "TrailGuard Carbon Fork",
-    "389.00 USD",
+    "BTR172",
+    "BTR Waterproof Hi Vis Backpack",
+    "11.99 GBP",
     "0123456789012"
   ],
   "negativeCases": [
@@ -20,7 +20,7 @@
     {
       "name": "redirect-to-error",
       "status": 200,
-      "finalUrl": "https://shoppingfeed.example.com/error",
+      "finalUrl": "https://raw.githubusercontent.com/error",
       "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
     },
     {

@@ -1,11 +1,35 @@
 {
   "adapterId": "bigcommerce-store",
   "mode": "html",
-  "inputUrl": "https://demo.mybigcommerce.com/gravel-frameset/",
-  "mockPayload": "<!doctype html><html><head><script src=\"https://cdn11.bigcommerce.com/s-demo/stencil.js\"></script><script>window.BCData = {\"product_attributes\":{\"sku\":\"BC-FRAME-1\",\"instock\":true,\"price\":{\"without_tax\":{\"value\":899.5,\"currency\":\"USD\"}}}};</script></head><body><h1 class=\"productView-title\">Gravel Frameset</h1><dl class=\"productView-info\"><dt class=\"productView-info-name\">Weight:</dt><dd class=\"productView-info-value\">1,450 g</dd></dl></body></html>",
+  "inputUrl": "https://ascolour.com/classic-organic-tee-5026g/",
+  "mockPayload": "<!doctype html><html><head><title>Classic Organic Tee 5026G</title><script src=\"https://cdn11.bigcommerce.com/s-demo/stencil.js\"></script><script>var BCData = {\"product_attributes\":{\"sku\":\"5026G\",\"instock\":true,\"price\":{\"without_tax\":{\"formatted\":\"$18.20\",\"value\":18.2,\"currency\":\"USD\"}}}};</script></head><body><h1 class=\"productView-title\">Classic Organic Tee 5026G</h1><dl class=\"productView-info\"><dt class=\"productView-info-name\">Fabric:</dt><dd class=\"productView-info-value\">100% organic combed cotton</dd></dl></body></html>",
+  "expectTitleIncludes": "Classic Organic Tee 5026G",
   "expectMarkdownIncludes": [
-    "Gravel Frameset",
-    "BC-FRAME-1",
-    "1,450 g"
+    "Classic Organic Tee 5026G",
+    "5026G",
+    "100% organic combed cotton"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ascolour.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Page unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Store temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
   ]
 }

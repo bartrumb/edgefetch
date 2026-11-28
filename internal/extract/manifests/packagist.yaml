@@ -7,7 +7,7 @@ domains:
   - packagist.org
   - www.packagist.org
 exampleUrls:
-  - https://packagist.org/packages/symfony/console
+  - https://packagist.org/packages/monolog/monolog
 
 match:
   exactSegments: true

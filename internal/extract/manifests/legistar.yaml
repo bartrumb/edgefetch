@@ -6,7 +6,7 @@ description: Upgrades <client>.legistar.com municipal council portals to the key
 domains:
   - "*.legistar.com"
 exampleUrls:
-  - https://nyc.legistar.com/Legislation.aspx
+  - https://seattle.legistar.com/Legislation.aspx
   - https://seattle.legistar.com/Calendar.aspx
 
 routes:

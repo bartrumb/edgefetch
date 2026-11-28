@@ -12,7 +12,6 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://nces.ed.gov/ipeds/use-the-data"
   - "https://nces.ed.gov/programs/digest/current_tables.asp"
-  - "https://educationdata.urban.org/documentation/colleges.html"
 
 routes:
   - match:

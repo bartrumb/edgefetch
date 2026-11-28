@@ -64,6 +64,7 @@ import {
   type StructuredJobPosting,
 } from './jobs';
 import {
+  decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   isSchemeDowngradeError,
@@ -1993,7 +1994,7 @@ export async function executeExtractCall(params: {
       (req, idxPos): req is Record<string, unknown> => req !== null && !pageKeyBlockedIndices.has(toFetch[idxPos]!.idx),
     );
     const call = {
-      maxSeconds: budgetSecs(isEphemeral ? 35 : 60),
+      maxSeconds: budgetSecs(isEphemeral ? 35 : 110),
       options: {
         includeBody: true,
         respectRobots: true,
@@ -2125,6 +2126,78 @@ export async function executeExtractCall(params: {
       }
     }
 
+    const ghOversizedLiteItems = toFetch.filter((item) => {
+      const atsSpec = atsByIdx.get(item.idx);
+      if (!atsSpec || (atsSpec.id !== 'greenhouse-board' && atsSpec.id !== 'greenhouse-eu-board')) return false;
+      const r = resMap.get(`ext-${item.idx + 1}`);
+      if (
+        r?.outcome === 'challenge' ||
+        r?.outcome === 'robots_disallowed' ||
+        r?.outcome === 'content_signal_disallowed' ||
+        r?.waf ||
+        (typeof r?.status === 'number' && r.status >= 400 && r.status < 500)
+      ) {
+        return false;
+      }
+      const rBody = typeof r?.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '';
+      return Boolean(r?.truncated === true || (r?.outcome === 'error' && !rBody.trim()));
+    });
+    if (ghOversizedLiteItems.length > 0 && hasBudgetFor(3)) {
+      const liteRequests: Array<Record<string, unknown>> = [];
+      const liteSpecByIdx = new Map<number, NonNullable<ReturnType<typeof resolveAtsPreFetchSpec>>>();
+      for (const item of ghOversizedLiteItems) {
+        const prevSpec = atsByIdx.get(item.idx);
+        const liteSpec = resolveAtsPreFetchSpec(item.url, { liteBoard: true });
+        if (prevSpec && liteSpec && liteSpec.fetchUrl !== prevSpec.fetchUrl) {
+          liteSpecByIdx.set(item.idx, liteSpec);
+          liteRequests.push({
+            id: `ext-${item.idx + 1}`,
+            url: liteSpec.fetchUrl,
+            method: liteSpec.method,
+            kind: liteSpec.kind,
+            accept: liteSpec.accept,
+            maxBytes: MAX_WASM_INPUT_BYTES,
+          });
+        }
+      }
+      if (liteRequests.length > 0) {
+        const liteOut = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: budgetSecs(isEphemeral ? 25 : 45),
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+              discoverLlms: false,
+              concurrency: 4,
+              pauseMs: isEphemeral ? 500 : 800,
+              pauseJitterMs: isEphemeral ? 150 : 200,
+            },
+            requests: liteRequests,
+          }),
+          site,
+          `${source}:ats-lite-fallback`,
+          retentionMode,
+          isPrivateExtract ? true : !isEphemeral,
+          isPrivateExtract ? undefined : collectionId,
+        );
+        if (liteOut.status === 200) {
+          const liteParsed = JSON.parse(liteOut.bodyText) as { results?: Array<Record<string, unknown>> };
+          for (const lr of liteParsed.results ?? []) {
+            if (typeof lr.id !== 'string' || !lr.id.startsWith('ext-')) continue;
+            const idxNum = Number.parseInt(lr.id.slice(4), 10) - 1;
+            const liteSpec = liteSpecByIdx.get(idxNum);
+            const lrBody = typeof lr.body === 'string' && lr.bodyEncoding !== 'base64' ? lr.body : '';
+            if (liteSpec && lr.outcome === 'ok' && lrBody.trim() && isTrustedTwinRedirectUrl(liteSpec.id, liteSpec.fetchUrl, lr, selfHost)) {
+              atsByIdx.set(idxNum, liteSpec);
+              resMap.set(lr.id, lr);
+            }
+          }
+        }
+      }
+    }
+
     const fallbackHtmlItems = toFetch.filter((item) => {
       if (keyFetchDirectErrorByIdx.has(item.idx)) return false;
       const atsSpec = atsByIdx.get(item.idx);
@@ -2169,7 +2242,7 @@ export async function executeExtractCall(params: {
         resMap.delete(`ext-${fItem.idx + 1}`);
       }
       const retryCall = {
-        maxSeconds: budgetSecs(isEphemeral ? 25 : 45),
+        maxSeconds: budgetSecs(isEphemeral ? 25 : 95),
         options: {
           includeBody: true,
           respectRobots: true,
@@ -2369,7 +2442,15 @@ export async function executeExtractCall(params: {
         continue;
       }
 
-      let rawBodyStr = typeof r.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '';
+      const decodedBase64Text =
+        r.bodyEncoding === 'base64' ? decodeBase64TextWireBody(r.body, r.contentType) : null;
+      let rawBodyStr =
+        decodedBase64Text !== null
+          ? decodedBase64Text
+          : typeof r.body === 'string' && r.bodyEncoding !== 'base64'
+            ? r.body
+            : '';
+      const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : r.bodyEncoding;
       let finalUrl = resolveValidatedFinalUrl(r.finalUrl, item.url, selfHost);
       if (
         r.markdownOverBudget === true ||
@@ -2587,7 +2668,7 @@ export async function executeExtractCall(params: {
         rawBody: rawBodyStr,
         contentType: r.contentType,
         url: item.url,
-        bodyEncoding: r.bodyEncoding,
+        bodyEncoding: effectiveBodyEncoding,
         isPdf,
       });
       if (binaryProblem) {

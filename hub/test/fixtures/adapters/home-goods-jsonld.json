@@ -1,14 +1,13 @@
 {
   "adapterId": "home-goods-jsonld",
   "mode": "html",
-  "inputUrl": "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html",
-  "mockPayload": "<!doctype html><html><head><title>Solid White Oak 5-Tier Bookshelf | Wayfair</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Solid White Oak 5-Tier Bookshelf\",\"sku\":\"WF-140\",\"gtin13\":\"4006381333931\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Birch Lane\"},\"material\":\"Solid Oak\",\"color\":\"Natural\",\"width\":{\"@type\":\"QuantitativeValue\",\"value\":\"36\",\"unitText\":\"in\"},\"height\":{\"@type\":\"QuantitativeValue\",\"value\":\"72\",\"unitText\":\"in\"},\"description\":\"Kiln-dried solid white oak five-tier open bookcase.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"449.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Solid White Oak 5-Tier Bookshelf</h1></body></html>",
-  "expectTitleIncludes": "Solid White Oak 5-Tier Bookshelf",
+  "inputUrl": "https://www.wayfair.com/furniture/pdp/mercury-row-perdue-815-velvet-square-arm-convertible-sofa-w009315804.html?piid=1134429065",
+  "mockPayload": "<!doctype html><html><head><title>Perdue 81.5\" Velvet Square Arm Futon | Wayfair</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Perdue 81.5\\\" Velvet Square Arm Futon\",\"sku\":\"W009315804-1134429065\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Mercury Row\"},\"material\":\"Blue Velvet\",\"description\":\"Convertible velvet sofa that transitions into a twin-size bed.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"344.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Perdue 81.5\" Velvet Square Arm Futon</h1></body></html>",
+  "expectTitleIncludes": "Perdue 81.5\" Velvet Square Arm Futon",
   "expectMarkdownIncludes": [
-    "WF-140",
-    "4006381333931",
-    "Solid Oak",
-    "449.00 USD"
+    "W009315804-1134429065",
+    "Blue Velvet",
+    "344.99 USD"
   ],
   "negativeCases": [
     {

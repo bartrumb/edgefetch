@@ -903,11 +903,111 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(parts.join(''));
 }
 
-export function encodeBodyForWire(bytes: Uint8Array): { body: string; bodyEncoding: 'utf-8' | 'base64' } {
+const TEXTUAL_WIRE_CONTENT_TYPE_RE =
+  /^(?:text\/|application\/(?:xhtml\+xml|xml|json|ld\+json|problem\+json|atom\+xml|rss\+xml)\b|[a-z0-9.+-]+\/[a-z0-9.+-]+\+(?:xml|json)\b)/i;
+const WIRE_CT_CHARSET_RE = /;\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s;]+))/i;
+const HTML_META_CHARSET_RE = /<meta\b[^>]{0,240}\bcharset\s*=\s*(?:["']\s*)?([A-Za-z0-9._-]{2,40})/i;
+
+function isTextualWireContentType(contentType?: unknown): boolean {
+  if (typeof contentType !== 'string') return false;
+  const media = contentType.split(';')[0]!.trim().toLowerCase();
+  if (!media) return false;
+  return TEXTUAL_WIRE_CONTENT_TYPE_RE.test(media);
+}
+
+function hasBinaryControlBytes(bytes: Uint8Array): boolean {
+  const sampleLen = Math.min(bytes.byteLength, 4096);
+  if (sampleLen === 0) return false;
+  let ctrlCount = 0;
+  for (let i = 0; i < sampleLen; i++) {
+    const b = bytes[i]!;
+    if (b === 0) return true;
+    if ((b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d && b !== 0x0c) || b === 0x7f) {
+      ctrlCount++;
+    }
+  }
+  return ctrlCount / sampleLen > 0.02;
+}
+
+function normalizeTextDecoderLabel(rawLabel: string): string {
+  const lower = rawLabel.trim().toLowerCase();
+  if (!lower || lower === 'utf-8' || lower === 'utf8' || lower === 'iso-8859-1' || lower === 'iso_8859-1' || lower === 'latin1' || lower === 'latin-1' || lower === 'us-ascii' || lower === 'ascii') {
+    return 'windows-1252';
+  }
+  return lower;
+}
+
+export function decodeNonUtf8TextBytes(bytes: Uint8Array, contentType?: unknown): string | null {
+  if (!isTextualWireContentType(contentType) || hasBinaryControlBytes(bytes)) {
+    return null;
+  }
+  const ctStr = String(contentType);
+  let label = '';
+  const ctMatch = WIRE_CT_CHARSET_RE.exec(ctStr);
+  if (ctMatch) {
+    label = ctMatch[1] ?? ctMatch[2] ?? ctMatch[3] ?? '';
+  }
+  if (!label && (ctStr.toLowerCase().includes('html') || ctStr.toLowerCase().includes('xml'))) {
+    const headLen = Math.min(bytes.byteLength, 2048);
+    let asciiHead = '';
+    for (let i = 0; i < headLen; i++) {
+      const c = bytes[i]!;
+      asciiHead += c >= 0x20 && c < 0x7f ? String.fromCharCode(c) : ' ';
+    }
+    const metaMatch = HTML_META_CHARSET_RE.exec(asciiHead);
+    if (metaMatch?.[1]) {
+      label = metaMatch[1];
+    }
+  }
+  const normalized = normalizeTextDecoderLabel(label);
+  try {
+    return new TextDecoder(normalized, { fatal: false }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder('windows-1252', { fatal: false }).decode(bytes);
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unknown): string | null {
+  if (typeof base64Body !== 'string' || base64Body.length === 0 || !isTextualWireContentType(contentType)) {
+    return null;
+  }
+  try {
+    const binStr = atob(base64Body);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    try {
+      if (!hasBinaryControlBytes(bytes)) {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      }
+      return null;
+    } catch {
+      return decodeNonUtf8TextBytes(bytes, contentType);
+    }
+  } catch {
+    return null;
+  }
+}
+
+export function encodeBodyForWire(
+  bytes: Uint8Array,
+  contentType?: string,
+): { body: string; bodyEncoding: 'utf-8' | 'base64' } {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return { body: text, bodyEncoding: 'utf-8' };
   } catch {
+    if (contentType) {
+      const decoded = decodeNonUtf8TextBytes(bytes, contentType);
+      if (decoded !== null) {
+        return { body: decoded, bodyEncoding: 'utf-8' };
+      }
+    }
     return { body: bytesToBase64(bytes), bodyEncoding: 'base64' };
   }
 }
@@ -1735,6 +1835,7 @@ export async function cloudflareOverflowFetch(
           finished = true;
           break;
         }
+        const respCt = (resp.headers.get('content-type') ?? '').trim();
         const wafMatch =
           !truncated && !isPaymentRequired
             ? classifyWafAndChallenge({ status: resp.status, headers: resp.headers, rawBody: decodedPreview })
@@ -1742,13 +1843,12 @@ export async function cloudflareOverflowFetch(
         const encodedBody =
           isPaymentRequired
             ? !truncated && bytes.byteLength <= 65_536
-              ? encodeBodyForWire(bytes)
+              ? encodeBodyForWire(bytes, respCt)
               : undefined
             : includeBody && !truncated
-              ? encodeBodyForWire(bytes)
+              ? encodeBodyForWire(bytes, respCt)
               : undefined;
         const isNotModified = resp.status === 304 && Boolean(callerIfNoneMatch || callerIfModifiedSince);
-        const respCt = (resp.headers.get('content-type') ?? '').trim();
         const isAutoKindSkip =
           r.kindAuto === true &&
           resp.status >= 200 &&

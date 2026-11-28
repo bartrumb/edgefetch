@@ -23,14 +23,15 @@ const (
 )
 
 var (
-	wave2dDevRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
-	wave2dDevRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|temporarily\s+down)`)
-	wave2dDevRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|402|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|402|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave2dDevRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|sign\s+in|log\s+in|login|deps\.dev|civitai|replicate|kaggle|repology|docs\.rs)$`)
-	wave2dDevRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	wave2dDevRxVersionShape  = newLazyRegexp(`^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$`)
-	wave2dDevRxPrerelease    = newLazyRegexp(`(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)`)
-	wave2dDevRxH1Version     = newLazyRegexp(`(?i)^(.+?)\s+v?(\d+\.\d+(?:\.\d+)*(?:[-+][0-9A-Za-z._-]+)?)$`)
+	wave2dDevRxNotFoundTitle       = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
+	wave2dDevRxMaintTitle          = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|temporarily\s+down)`)
+	wave2dDevRxErrorTitle          = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|402|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|402|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
+	wave2dDevRxGenericTitle        = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|sign\s+in|log\s+in|login|deps\.dev|civitai|replicate|kaggle|repology|docs\.rs)$`)
+	wave2dDevRxISODatePrefix       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
+	wave2dDevRxVersionShape        = newLazyRegexp(`^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$`)
+	wave2dDevRxStrictSemverVersion = newLazyRegexp(`^[vV]?\d+(?:\.\d+)+(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$`)
+	wave2dDevRxPrerelease          = newLazyRegexp(`(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)`)
+	wave2dDevRxH1Version           = newLazyRegexp(`(?i)^(.+?)\s+v?(\d+\.\d+(?:\.\d+)*(?:[-+][0-9A-Za-z._-]+)?)$`)
 )
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
@@ -151,6 +152,7 @@ func IsWave2dDevHTMLMode(mode string) bool {
 		"cran_html",
 		"cocoapods_html",
 		"chocolatey_html",
+		"snapcraft_html",
 		"repology_html",
 		"mcp_directory_html",
 		"api_docs_portal_html",
@@ -185,9 +187,6 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 		return nil
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if wave2dDevHasNegativeHTMLShell(rawHTML, trimmedBase) {
-		return nil
-	}
 
 	var out *DeclarativePostFetchResult
 	switch mode {
@@ -205,6 +204,8 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 		out = wave2dDevRunCocoaPodsHTML(rawHTML, trimmedBase, extractorID)
 	case "chocolatey_html":
 		out = wave2dDevRunChocolateyHTML(rawHTML, trimmedBase, extractorID)
+	case "snapcraft_html":
+		out = wave2dDevRunSnapcraftHTML(rawHTML, trimmedBase, extractorID)
 	case "repology_html":
 		out = wave2dDevRunRepologyHTML(rawHTML, trimmedBase, extractorID)
 	case "mcp_directory_html":
@@ -223,6 +224,13 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
 	}
+	switch mode {
+	case "readthedocs_sphinx_html", "javadoc_dokka_html", "api_docs_portal_html":
+	default:
+		if wave2dDevHasNegativeHTMLShell(rawHTML, trimmedBase) {
+			return nil
+		}
+	}
 	return sanitizePostFetchResultDeclHTML(out)
 }
 
@@ -238,7 +246,7 @@ func wave2dDevDefaultExtractorID(mode string) string {
 		return "javadoc-dokka"
 	case "cran_html", "cocoapods_html":
 		return "lang-registry-pack"
-	case "chocolatey_html":
+	case "chocolatey_html", "snapcraft_html":
 		return "os-package-pack"
 	case "repology_html":
 		return "repology"
@@ -327,6 +335,11 @@ func wave2dDevUnixToISO(v any) string {
 func wave2dDevLooksLikeVersion(v string) bool {
 	s := strings.TrimSpace(v)
 	return s != "" && len(s) <= 64 && wave2dDevRxVersionShape.MatchString(s)
+}
+
+func wave2dDevIsStrictSemverVersion(v string) bool {
+	s := strings.TrimSpace(v)
+	return s != "" && len(s) <= 64 && wave2dDevRxStrictSemverVersion.MatchString(s)
 }
 
 func wave2dDevIsPrerelease(v string) bool {
@@ -550,11 +563,11 @@ func wave2dDevHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
 	}
 	low := strings.ToLower(probe)
 
+	hasTurnstile := false
 	for _, marker := range []string{
 		"just a moment...",
 		"attention required! | cloudflare",
 		"cf-browser-verification",
-		"cf-turnstile",
 		"challenge-platform",
 		"we're unable to allow access",
 		"you must be logged in",
@@ -568,10 +581,16 @@ func wave2dDevHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
 			return true
 		}
 	}
+	if strings.Contains(low, "cf-turnstile") {
+		hasTurnstile = true
+	}
 
 	doc := ParseHTMLDoc(probe, 64*1024)
 	title := strings.TrimSpace(doc.Text("title"))
 	h1 := strings.TrimSpace(doc.Text("h1"))
+	if hasTurnstile && (len(rawHTML) < 32*1024 || len(strings.TrimSpace(doc.Text("body"))) < 400) {
+		return true
+	}
 	if title != "" && (wave2dDevRxNotFoundTitle.MatchString(title) || wave2dDevRxMaintTitle.MatchString(title) || wave2dDevRxErrorTitle.MatchString(title)) {
 		return true
 	}
@@ -625,10 +644,12 @@ func wave2dDevDecodePkgName(raw string) string {
 	return SanitizeSchemaPlainField(s, 200)
 }
 
-func wave2dDevExtractTrustedDomainLinks(rawHTML string, host string) []string {
+func wave2dDevExtractTrustedDomainLinksFromDoc(doc *HTMLDoc, host string) []string {
+	if doc == nil {
+		return nil
+	}
 	var links []string
 	seen := make(map[string]bool)
-	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
 	for _, a := range doc.Select("a[href]", 60) {
 		rawHref, _ := a.Attr("href")
 		href := strings.TrimSpace(rawHref)
@@ -1114,9 +1135,13 @@ func wave2dDevRunDocsRsHTML(rawHTML, baseURL, urlPath, extractorID string) *Decl
 	if strings.HasPrefix(lowPath, "/releases") || strings.Contains(lowPath, "/^") || strings.Contains(lowPath, "/%5e") || strings.Contains(lowPath, "/~") {
 		return nil
 	}
-	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
-	lowHTML := strings.ToLower(rawHTML)
-	isRustdoc := strings.Contains(lowHTML, `name="generator" content="rustdoc"`) || strings.Contains(lowHTML, "rustdoc-main")
+	probe := rawHTML
+	if len(probe) > 64*1024 {
+		probe = probe[:64*1024]
+	}
+	isRustdoc := indexFoldASCIIExtract(probe, `name="generator" content="rustdoc"`) >= 0 || indexFoldASCIIExtract(probe, "rustdoc-main") >= 0
+	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
 
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
 		doc.Text("h1"),
@@ -1174,7 +1199,7 @@ func wave2dDevRunDocsRsHTML(rawHTML, baseURL, urlPath, extractorID string) *Decl
 		Title:       title,
 		Description: sliceRunesMax(desc, 300),
 		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinks(rawHTML, "docs.rs"),
+		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, "docs.rs"),
 		Records:     []map[string]any{{"source": extractorID, "title": title, "url": baseURL}},
 		Total:       wave2dDevIntPtr(1),
 		Returned:    wave2dDevIntPtr(1),
@@ -1185,24 +1210,28 @@ func wave2dDevRunDocsRsHTML(rawHTML, baseURL, urlPath, extractorID string) *Decl
 // ── #172 Read the Docs & Sphinx Universal HTML ──────────────────────────────────────────────────
 
 func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := strings.ToLower(rawHTML)
-	if len(low) > 128*1024 {
-		low = low[:128*1024]
+	probe := rawHTML
+	if len(probe) > 128*1024 {
+		probe = probe[:128*1024]
 	}
 	isKnownHost := wave2dDevHostMatchesAny(host, "readthedocs.io", "docs.python.org")
-	hasSphinxMarker := strings.Contains(low, "data-content_root") ||
-		strings.Contains(low, "documentation_options.js") ||
-		strings.Contains(low, "doctools.js") ||
-		strings.Contains(low, "sphinxsidebar") ||
-		strings.Contains(low, "wy-nav-content") ||
-		strings.Contains(low, "pydata-sphinx-theme") ||
-		strings.Contains(low, "readthedocs-flyout") ||
-		strings.Contains(low, `name="generator" content="sphinx`)
+	hasSphinxMarker := indexFoldASCIIExtract(probe, "data-content_root") >= 0 ||
+		indexFoldASCIIExtract(probe, "documentation_options.js") >= 0 ||
+		indexFoldASCIIExtract(probe, "doctools.js") >= 0 ||
+		indexFoldASCIIExtract(probe, "sphinxsidebar") >= 0 ||
+		indexFoldASCIIExtract(probe, "wy-nav-content") >= 0 ||
+		indexFoldASCIIExtract(probe, "pydata-sphinx-theme") >= 0 ||
+		indexFoldASCIIExtract(probe, "readthedocs-flyout") >= 0 ||
+		indexFoldASCIIExtract(probe, `name="generator" content="sphinx`) >= 0
 	if !isKnownHost && !hasSphinxMarker {
 		return nil
 	}
+	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
 		doc.Text("h1"),
 		doc.Text("title"),
@@ -1217,6 +1246,9 @@ func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *Declara
 	for _, sel := range []string{`div[role="main"]`, ".document", ".wy-nav-content", "article.bd-article", "main", "article"} {
 		if t := SanitizeSchemaPlainField(doc.Text(sel), 10000); len(t) > len(body) {
 			body = t
+			if len(body) >= 80 {
+				break
+			}
 		}
 	}
 	body = strings.ReplaceAll(body, "¶", "")
@@ -1240,7 +1272,7 @@ func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *Declara
 		Title:       title,
 		Description: desc,
 		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinks(rawHTML, host),
+		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, host),
 		Records:     []map[string]any{{"source": extractorID, "title": title, "url": baseURL}},
 		Total:       wave2dDevIntPtr(1),
 		Returned:    wave2dDevIntPtr(1),
@@ -1335,23 +1367,32 @@ func wave2dDevFormatJavadocElementListText(rawBody, origURL string) (*Declarativ
 }
 
 func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := strings.ToLower(rawHTML)
-	if len(low) > 128*1024 {
-		low = low[:128*1024]
+	probe := rawHTML
+	if len(probe) > 128*1024 {
+		probe = probe[:128*1024]
 	}
-	isJavadoc := strings.Contains(low, "generated by javadoc") ||
-		strings.Contains(low, `content="javadoc/`) ||
-		strings.Contains(low, "class-description") ||
-		strings.Contains(low, "method-summary")
-	isDokka := strings.Contains(low, "dokka") ||
-		strings.Contains(low, "data-dokka") ||
-		strings.Contains(low, "platform-hinted") ||
-		(wave2dDevHostMatchesAny(host, "kotlinlang.org") && strings.Contains(low, "symbol monospace"))
+	isJavadoc := indexFoldASCIIExtract(probe, "generated by javadoc") >= 0 ||
+		indexFoldASCIIExtract(probe, `content="javadoc/`) >= 0 ||
+		indexFoldASCIIExtract(probe, "class-description") >= 0 ||
+		indexFoldASCIIExtract(probe, "method-summary") >= 0
+	isDokka := indexFoldASCIIExtract(probe, "dokka") >= 0 ||
+		indexFoldASCIIExtract(probe, "data-dokka") >= 0 ||
+		indexFoldASCIIExtract(probe, "platform-hinted") >= 0 ||
+		(wave2dDevHostMatchesAny(host, "kotlinlang.org") && indexFoldASCIIExtract(probe, "symbol monospace") >= 0)
 	if !isJavadoc && !isDokka {
 		return nil
 	}
+	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
+	const javadocCap = 128 * 1024
+	bounded := rawHTML
+	if len(bounded) > javadocCap {
+		bounded = truncateUTF8SafeFullDocGo(bounded, javadocCap)
+	}
+	cleaned := stripScriptsStylesNoscriptDeclHTML(bounded)
+	doc := ParseHTMLDoc(cleaned, javadocCap)
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
 		doc.Text("h1"),
 		doc.Text("title"),
@@ -1369,9 +1410,17 @@ func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *D
 		}
 	}
 	desc := ""
-	for _, sel := range []string{".class-description .block", ".block", ".content .paragraph", "main", "article"} {
+	for _, sel := range []string{".class-description .block", ".content .paragraph", ".block"} {
 		if t := SanitizeSchemaPlainField(doc.Text(sel), 8000); len(t) > len(desc) {
 			desc = t
+		}
+	}
+	if len(desc) < 20 {
+		for _, sel := range []string{"main", "article"} {
+			if t := SanitizeSchemaPlainField(doc.Text(sel), 8000); len(t) > len(desc) {
+				desc = t
+				break
+			}
 		}
 	}
 	if sig == "" && desc == "" {
@@ -1397,7 +1446,7 @@ func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *D
 		Title:       title,
 		Description: sliceRunesMax(desc, 300),
 		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinks(rawHTML, host),
+		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, host),
 		Records:     []map[string]any{{"source": extractorID, "engine": engine, "title": title, "url": baseURL}},
 		Total:       wave2dDevIntPtr(1),
 		Returned:    wave2dDevIntPtr(1),
@@ -1679,7 +1728,7 @@ func wave2dDevRunCranHTML(rawHTML, baseURL, extractorID string) *DeclarativePost
 		Description:   sliceRunesMax(desc, 300),
 		PublishedTime: pubDate,
 		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         wave2dDevExtractTrustedDomainLinks(rawHTML, "cran.r-project.org"),
+		Links:         wave2dDevExtractTrustedDomainLinksFromDoc(doc, "cran.r-project.org"),
 		Records:       []map[string]any{rec},
 		Total:         wave2dDevIntPtr(1),
 		Returned:      wave2dDevIntPtr(1),
@@ -1740,7 +1789,7 @@ func wave2dDevRunCocoaPodsHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		Title:       title,
 		Description: sliceRunesMax(desc, 300),
 		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinks(rawHTML, "cocoapods.org"),
+		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, "cocoapods.org"),
 		Records:     []map[string]any{rec},
 		Total:       wave2dDevIntPtr(1),
 		Returned:    wave2dDevIntPtr(1),
@@ -2482,11 +2531,138 @@ func wave2dDevRunChocolateyHTML(rawHTML, baseURL, extractorID string) *Declarati
 		Title:       title,
 		Description: sliceRunesMax(desc, 300),
 		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinks(rawHTML, "community.chocolatey.org"),
+		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, "community.chocolatey.org"),
 		Records:     []map[string]any{rec},
 		Total:       wave2dDevIntPtr(1),
 		Returned:    wave2dDevIntPtr(1),
 		Truncated:   wave2dDevBoolPtr(false),
+	}
+}
+
+func wave2dDevRunSnapcraftHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	var title, desc, category, pubDate, osName, publisher, ver string
+	scanScriptBlocksLinearSchemaGo(rawHTML, wave2dDevMaxHTMLBytes, func(attrStr, inner string) bool {
+		if indexFoldASCIIExtract(attrStr, "ld+json") < 0 {
+			return true
+		}
+		parsed, ok := decodeJSONWithNumbers([]byte(strings.TrimSpace(inner)))
+		if !ok {
+			return true
+		}
+		m, okM := parsed.(map[string]any)
+		if !okM {
+			return true
+		}
+		tp := strings.ToLower(wave2dDevPlain(m["@type"], 48))
+		if tp != "softwareapplication" && tp != "mobileapplication" && tp != "webapplication" {
+			return true
+		}
+		title = wave2dDevPlain(m["name"], 200)
+		desc = wave2dDevPlain(m["description"], 1000)
+		category = wave2dDevPlain(m["applicationCategory"], 100)
+		osName = wave2dDevPlain(m["operatingSystem"], 100)
+		pubDate = wave2dDevNormalizeDate(wave2dDevPlain(m["datePublished"], 48))
+		if verCand := wave2dDevPlain(m["softwareVersion"], 64); wave2dDevIsStrictSemverVersion(verCand) {
+			ver = verCand
+		}
+		return false
+	})
+
+	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
+	if title == "" {
+		title = SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
+			doc.Text("h1"),
+			doc.AttrOf(`meta[property="og:title"]`, "content"),
+			doc.Text("title"),
+		), 200)
+		title = strings.TrimSpace(strings.TrimSuffix(title, "| Snap Store"))
+		title = strings.TrimSpace(strings.TrimPrefix(title, "Install "))
+		title = strings.TrimSpace(strings.TrimSuffix(title, "on Linux"))
+	}
+	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+		return nil
+	}
+	if desc == "" {
+		desc = SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
+			doc.AttrOf(`meta[name="description"]`, "content"),
+			doc.AttrOf(`meta[property="og:description"]`, "content"),
+		), 800)
+	}
+	if publisher == "" {
+		for _, a := range doc.Select(`a[href*="/publisher/"]`, 4) {
+			if txt := SanitizeSchemaPlainField(a.Text(), 120); txt != "" {
+				publisher = txt
+				break
+			}
+		}
+	}
+	if desc == "" && publisher == "" {
+		return nil
+	}
+
+	snapSlug := ""
+	if u, err := url.Parse(baseURL); err == nil {
+		segs := strings.Split(strings.Trim(u.Path, "/"), "/")
+		if len(segs) == 1 && segs[0] != "" {
+			snapSlug = segs[0]
+		}
+	}
+	heading := title + " (Snap Store)"
+	var blocks []string
+	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(heading))
+	var bullets []string
+	bullets = append(bullets, "- **Ecosystem**: Snapcraft")
+	if snapSlug != "" {
+		bullets = append(bullets, "- **Install**: `sudo snap install "+snapSlug+"`")
+	}
+	if publisher != "" {
+		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(publisher))
+	}
+	if category != "" {
+		bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(category))
+	}
+	if ver != "" {
+		bullets = append(bullets, "- **Version**: `"+ver+"`")
+	}
+	if pubDate != "" {
+		bullets = append(bullets, "- **Updated**: "+pubDate)
+	}
+	if osName != "" {
+		bullets = append(bullets, "- **Platform**: "+escapeDeclMarkdownBrackets(osName))
+	}
+	blocks = append(blocks, strings.Join(bullets, "\n"))
+	if desc != "" {
+		blocks = append(blocks, desc)
+	}
+
+	rec := map[string]any{
+		"source":    extractorID,
+		"ecosystem": "snapcraft",
+		"name":      title,
+		"url":       baseURL,
+	}
+	if publisher != "" {
+		rec["publisher"] = publisher
+	}
+	if ver != "" {
+		rec["version"] = ver
+	}
+	if pubDate != "" {
+		rec["publishedAt"] = pubDate
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID:   extractorID,
+		Title:         heading,
+		Description:   sliceRunesMax(desc, 300),
+		Author:        publisher,
+		PublishedTime: pubDate,
+		Markdown:      strings.Join(blocks, "\n\n"),
+		Links:         wave2dDevExtractTrustedDomainLinksFromDoc(doc, "snapcraft.io"),
+		Records:       []map[string]any{rec},
+		Total:         wave2dDevIntPtr(1),
+		Returned:      wave2dDevIntPtr(1),
+		Truncated:     wave2dDevBoolPtr(false),
 	}
 }
 
@@ -3226,24 +3402,30 @@ func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*Declarative
 }
 
 func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	low := strings.ToLower(rawHTML)
-	if len(low) > 128*1024 {
-		low = low[:128*1024]
+	probe := rawHTML
+	if len(probe) > 256*1024 {
+		probe = probe[:256*1024]
 	}
-	isKnownHost := wave2dDevHostMatchesAny(host, "redocly.com", "postman.com", "stoplight.io", "swagger.io")
-	hasPortalMarker := strings.Contains(low, "<redoc") ||
-		strings.Contains(low, "spec-url=") ||
-		strings.Contains(low, "__redoc_state__") ||
-		strings.Contains(low, "redocly") ||
-		strings.Contains(low, "elements-api") ||
-		strings.Contains(low, "stoplight") ||
-		strings.Contains(low, "postman-public") ||
-		strings.Contains(low, "data-spec-url")
+	isKnownHost := wave2dDevHostMatchesAny(host, "redocly.com", "postman.com", "stoplight.io", "swagger.io", "openapis.org")
+	hasPortalMarker := containsAnyFoldASCIIExtract(probe,
+		"<redoc",
+		"spec-url=",
+		"__redoc_state__",
+		"redocly",
+		"elements-api",
+		"stoplight",
+		"postman-public",
+		"data-spec-url",
+	)
 	if !isKnownHost && !hasPortalMarker {
 		return nil
 	}
+	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
 		doc.Text("h1"),
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
@@ -3260,7 +3442,13 @@ func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *
 		doc.AttrOf(`meta[name="description"]`, "content"),
 		doc.AttrOf(`meta[property="og:description"]`, "content"),
 	), 600)
-	body := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(doc.Text("main"), doc.Text("article"), doc.Text("body")), 8000)
+	body := ""
+	for _, sel := range []string{"main", "article", "body"} {
+		if t := SanitizeSchemaPlainField(doc.Text(sel), 8000); t != "" {
+			body = t
+			break
+		}
+	}
 	if specURL == "" && desc == "" && len(body) < 40 {
 		return nil
 	}
@@ -3283,7 +3471,7 @@ func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *
 	if specURL != "" {
 		links = append(links, specURL)
 	}
-	links = append(links, wave2dDevExtractTrustedDomainLinks(rawHTML, host)...)
+	links = append(links, wave2dDevExtractTrustedDomainLinksFromDoc(doc, host)...)
 
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
@@ -3616,7 +3804,10 @@ func wave2dDevRunReplicateHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		"url":    baseURL,
 	}
 	if latestVerID != "" {
-		rec["version"] = latestVerID
+		rec["versionId"] = latestVerID
+		if wave2dDevIsStrictSemverVersion(latestVerID) {
+			rec["version"] = latestVerID
+		}
 	}
 	if hardware != "" {
 		rec["hardware"] = hardware
@@ -3761,7 +3952,11 @@ func wave2dDevRunCivitaiHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 		rec["type"] = modelType
 	}
 	if latestVer != "" {
-		rec["version"] = latestVer
+		if wave2dDevIsStrictSemverVersion(latestVer) {
+			rec["version"] = latestVer
+		} else {
+			rec["versionName"] = latestVer
+		}
 	}
 	if baseModel != "" {
 		rec["baseModel"] = baseModel

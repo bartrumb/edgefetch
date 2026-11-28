@@ -1,7 +1,7 @@
 {
   "adapterId": "hubspot-cms",
   "mode": "html",
-  "inputUrl": "https://www.hubspot.com/products/cms",
+  "inputUrl": "https://www.smartbugmedia.com/blog/hubspot-unbound-2026-recap-7-ai-updates-to-turn-on-first-and-what-each-one-costs",
   "mockPayload": "<!doctype html><html><head><title>Content Hub | HubSpot CMS</title><meta name=\"generator\" content=\"HubSpot\"><meta name=\"description\" content=\"Build and manage content pages with HubSpot CMS and HubDB.\"><script>var hsVars = { render_id: \"r-1\", page_id: 192837465, portal_id: 53, content_group_id: 101 };</script></head><body><main><div id=\"hs_cos_wrapper_post_body\" class=\"hs_cos_wrapper hs_cos_wrapper_type_rich_text\"><h1>Content Hub CMS</h1><p>Create dynamic data-driven pages powered by HubDB tables and serverless functions.</p></div></main></body></html>",
   "expectTitleIncludes": "Content Hub CMS",
   "expectMarkdownIncludes": [

@@ -12,7 +12,7 @@ user_agent_profile: usajobs
 strict_robots: true
 exampleUrls:
   - "https://data.usajobs.gov/api/search?Keyword=software"
-  - "https://www.usajobs.gov/Search/Results?k=software"
+  - "https://www.usajobs.gov/job/893002300"
 
 routes:
   - match:

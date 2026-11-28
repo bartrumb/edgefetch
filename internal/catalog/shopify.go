@@ -50,9 +50,9 @@ func IsShopifyHTMLOrHeaders(rawHTML string, headers map[string]string) bool {
 	if len(headSlice) > 120_000 {
 		headSlice = headSlice[:120_000]
 	}
-	return reMyShopifyDomain.MatchString(headSlice) ||
+	return (containsFoldASCII(headSlice, ".myshopify.com") && reMyShopifyDomain.MatchString(headSlice)) ||
 		strings.Contains(headSlice, "cdn.shopify.com") ||
-		reShopifyShopAssign.MatchString(headSlice) ||
+		(strings.Contains(headSlice, "Shopify.shop") && reShopifyShopAssign.MatchString(headSlice)) ||
 		strings.Contains(headSlice, "shopify-digital-wallet") ||
 		strings.Contains(headSlice, "ShopifyAnalytics") ||
 		strings.Contains(headSlice, "shopify-section")

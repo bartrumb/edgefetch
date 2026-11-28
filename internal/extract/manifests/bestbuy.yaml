@@ -9,8 +9,8 @@ domains:
   - api.bestbuy.com
 auth_mode: key
 exampleUrls:
-  - "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
   - "https://api.bestbuy.com/v1/products/6500131.json"
+  - "https://api.bestbuy.com/v1/products?format=json"
 
 routes:
   - match:

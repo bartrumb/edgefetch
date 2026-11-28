@@ -12,8 +12,7 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173AIE92874820ALRE20847CDE927PIW76526/career-page"
-  - "https://www.paycor.com/company/careers/available-positions/"
+  - "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5"
 
 routes:
   - match:

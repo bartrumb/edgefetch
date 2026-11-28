@@ -569,15 +569,21 @@ func wave2dJobsHasNegativeShell(rawHTML, baseURL string) bool {
 }
 
 func wave2dJobsIsEmptySPAShell(rawHTML string, doc *HTMLDoc) bool {
-	if wave2dJobsRxJobPostingTok.MatchString(rawHTML) {
+	probe := rawHTML
+	if len(probe) > 65536 {
+		probe = probe[:65536]
+	}
+	if wave2dContainsASCIIFold(probe, "jobposting") {
 		return false
 	}
-	low := asciiLowerExtractString(sliceRunesMax(rawHTML, 65536))
-	hasSPAContainer := strings.Contains(low, `id="root"`) ||
-		strings.Contains(low, `id="app"`) ||
-		strings.Contains(low, `id="__next"`) ||
-		strings.Contains(low, `portal-sprawl-loader`)
+	hasSPAContainer := wave2dContainsASCIIFold(probe, `id="root"`) ||
+		wave2dContainsASCIIFold(probe, `id="app"`) ||
+		wave2dContainsASCIIFold(probe, `id="__next"`) ||
+		wave2dContainsASCIIFold(probe, `portal-sprawl-loader`)
 	if !hasSPAContainer || doc == nil {
+		return false
+	}
+	if len(rawHTML) > len(probe) && wave2dJobsRxJobPostingTok.MatchString(rawHTML) {
 		return false
 	}
 	bodyTxt := ""
@@ -730,33 +736,34 @@ func wave2dJobsNormalizeJobPostingLD(obj map[string]any, baseURL string) (wave2d
 	if obj == nil {
 		return out, false
 	}
-	out.Title = wave2dJobsCleanJobTitle(wave2dJobsPlain(obj["title"], 220))
+	out.Title = wave2dJobsCleanJobTitle(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "title"), 220))
 	if out.Title == "" {
-		out.Title = wave2dJobsCleanJobTitle(wave2dJobsPlain(obj["name"], 220))
+		out.Title = wave2dJobsCleanJobTitle(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "name"), 220))
 	}
 	if out.Title == "" {
 		return out, false
 	}
-	switch org := obj["hiringOrganization"].(type) {
+	switch org := caseInsensitiveFieldM4(obj, "hiringOrganization").(type) {
 	case string:
 		cand := wave2dJobsPlain(org, 140)
 		if !wave2dJobsIsGenericHeading(cand) {
 			out.Company = cand
 		}
 	case map[string]any:
-		cand := wave2dJobsPlain(org["name"], 140)
+		cand := wave2dJobsPlain(caseInsensitiveFieldM4(org, "name"), 140)
 		if !wave2dJobsIsGenericHeading(cand) {
 			out.Company = cand
 		}
 	}
-	if strings.EqualFold(wave2dJobsPlain(obj["jobLocationType"], 40), "TELECOMMUTE") {
+	if strings.EqualFold(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "jobLocationType"), 40), "TELECOMMUTE") {
 		out.Remote = true
 	}
+	rawLocVal := caseInsensitiveFieldM4(obj, "jobLocation")
 	var rawLocs []any
-	if arr := wave2dJobsSlice(obj["jobLocation"]); len(arr) > 0 {
+	if arr := wave2dJobsSlice(rawLocVal); len(arr) > 0 {
 		rawLocs = arr
-	} else if obj["jobLocation"] != nil {
-		rawLocs = []any{obj["jobLocation"]}
+	} else if rawLocVal != nil {
+		rawLocs = []any{rawLocVal}
 	}
 	seenLoc := make(map[string]bool)
 	for _, rl := range rawLocs {
@@ -769,18 +776,18 @@ func wave2dJobsNormalizeJobPostingLD(obj map[string]any, baseURL string) (wave2d
 			}
 		case map[string]any:
 			addr := lv
-			if sub := wave2dJobsMap(lv["address"]); sub != nil {
+			if sub := wave2dJobsMap(caseInsensitiveFieldM4(lv, "address")); sub != nil {
 				addr = sub
 			}
 			var parts []string
 			for _, k := range []string{"addressLocality", "addressRegion", "addressCountry"} {
-				if p := wave2dJobsPlain(addr[k], 60); p != "" {
+				if p := wave2dJobsPlain(caseInsensitiveFieldM4(addr, k), 60); p != "" {
 					parts = append(parts, p)
 				}
 			}
 			locStr := strings.Join(parts, ", ")
 			if locStr == "" {
-				locStr = wave2dJobsPlain(lv["name"], 120)
+				locStr = wave2dJobsPlain(caseInsensitiveFieldM4(lv, "name"), 120)
 			}
 			if locStr != "" && !seenLoc[locStr] {
 				seenLoc[locStr] = true
@@ -788,10 +795,10 @@ func wave2dJobsNormalizeJobPostingLD(obj map[string]any, baseURL string) (wave2d
 			}
 		}
 	}
-	if sal := wave2dJobsFormatBaseSalary(obj["baseSalary"]); sal != "" {
+	if sal := wave2dJobsFormatBaseSalary(caseInsensitiveFieldM4(obj, "baseSalary")); sal != "" {
 		out.Salary = sal
 	}
-	switch et := obj["employmentType"].(type) {
+	switch et := caseInsensitiveFieldM4(obj, "employmentType").(type) {
 	case string:
 		out.EmploymentType = wave2dJobsPlain(et, 80)
 	case []any:
@@ -803,10 +810,10 @@ func wave2dJobsNormalizeJobPostingLD(obj map[string]any, baseURL string) (wave2d
 		}
 		out.EmploymentType = strings.Join(ets, ", ")
 	}
-	out.DatePosted = wave2dJobsNormalizeDate(wave2dJobsPlain(obj["datePosted"], 40))
-	out.ValidThrough = wave2dJobsNormalizeDate(wave2dJobsPlain(obj["validThrough"], 40))
-	out.URL = wave2dJobsSafeURL(wave2dJobsPlain(obj["url"], 500), baseURL)
-	if descRaw := jsonScalarToString(obj["description"]); descRaw != "" {
+	out.DatePosted = wave2dJobsNormalizeDate(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "datePosted"), 40))
+	out.ValidThrough = wave2dJobsNormalizeDate(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "validThrough"), 40))
+	out.URL = wave2dJobsSafeURL(wave2dJobsPlain(caseInsensitiveFieldM4(obj, "url"), 500), baseURL)
+	if descRaw := jsonScalarToString(caseInsensitiveFieldM4(obj, "description")); descRaw != "" {
 		out.Description = wave2dJobsRichText(descRaw, baseURL, 16000)
 	}
 	return out, true
@@ -817,15 +824,15 @@ func wave2dJobsFormatBaseSalary(v any) string {
 	if m == nil {
 		return ""
 	}
-	cur := wave2dJobsPlain(m["currency"], 8)
-	val := wave2dJobsMap(m["value"])
+	cur := wave2dJobsPlain(caseInsensitiveFieldM4(m, "currency"), 8)
+	val := wave2dJobsMap(caseInsensitiveFieldM4(m, "value"))
 	if val == nil {
 		val = m
 	}
-	minV := wave2dJobsPlain(val["minValue"], 24)
-	maxV := wave2dJobsPlain(val["maxValue"], 24)
-	exactV := wave2dJobsPlain(val["value"], 24)
-	unit := wave2dJobsPlain(val["unitText"], 20)
+	minV := wave2dJobsPlain(caseInsensitiveFieldM4(val, "minValue"), 24)
+	maxV := wave2dJobsPlain(caseInsensitiveFieldM4(val, "maxValue"), 24)
+	exactV := wave2dJobsPlain(caseInsensitiveFieldM4(val, "value"), 24)
+	unit := wave2dJobsPlain(caseInsensitiveFieldM4(val, "unitText"), 20)
 	var amt string
 	if minV != "" && maxV != "" {
 		amt = minV + " - " + maxV
@@ -1168,14 +1175,14 @@ func wave2dJobsFormatUSAJOBSJSON(parsed any, origURL string) (*DeclarativeFormat
 }
 
 func wave2dJobsExtractUSAJOBSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
-	if doc == nil || wave2dJobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
 	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
 		if jp, ok := wave2dJobsNormalizeJobPostingLD(postings[0], baseURL); ok {
 			return wave2dJobsBuildPostingResult(jp, baseURL, extractorID)
 		}
+	}
+	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
+	if doc == nil || wave2dJobsIsEmptySPAShell(rawHTML, doc) {
+		return nil
 	}
 	// Structured USAJOBS HTML job view (#job-title / .usajobs-joa-banner__title) or search cards.
 	var recs []map[string]any
@@ -1603,10 +1610,6 @@ func wave2dJobsExtractMidmarketHTML(rawHTML, baseURL, extractorID string) *Decla
 // ── #165 Hourly & SMB ATS (Hireology, ApplicantPro, Harri, Fountain, ClearCompany, Workstream) ─
 
 func wave2dJobsExtractHourlySMBHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
 	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
 		if len(postings) == 1 {
 			if jp, ok := wave2dJobsNormalizeJobPostingLD(postings[0], baseURL); ok {
@@ -1635,8 +1638,18 @@ func wave2dJobsExtractHourlySMBHTML(rawHTML, baseURL, extractorID string) *Decla
 			}
 		}
 		if len(recs) > 0 {
-			return wave2dJobsBuildListingsResult(wave2dJobsCleanPageTitle(doc.Text("title")), baseURL, extractorID, recs, len(postings), links)
+			headDoc := ParseHTMLDoc(rawHTML, 65536)
+			pageTitle := ""
+			if headDoc != nil {
+				pageTitle = wave2dJobsCleanPageTitle(headDoc.Text("title"))
+			}
+			return wave2dJobsBuildListingsResult(pageTitle, baseURL, extractorID, recs, len(postings), links)
 		}
+	}
+
+	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
+	if doc == nil {
+		return nil
 	}
 
 	// Hireology / Workstream Next.js __NEXT_DATA__ job lists or single job.
@@ -2230,14 +2243,14 @@ func wave2dJobsExtractTechBoardsJSONLDHTML(rawHTML, baseURL, extractorID string)
 // ── #168 State Workforce Boards (Florida, NY, CalCareers, USNLX) ────────────────────────────────
 
 func wave2dJobsExtractStateWorkforceHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
 	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
 		if jp, ok := wave2dJobsNormalizeJobPostingLD(postings[0], baseURL); ok {
 			return wave2dJobsBuildPostingResult(jp, baseURL, extractorID)
 		}
+	}
+	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
+	if doc == nil {
+		return nil
 	}
 	if wave2dJobsIsEmptySPAShell(rawHTML, doc) {
 		return nil
@@ -2248,10 +2261,17 @@ func wave2dJobsExtractStateWorkforceHTML(rawHTML, baseURL, extractorID string) *
 	// 1. NY StateJobs (`statejobs.ny.gov/public/vacancyDetailsView.cfm?id=...`).
 	if strings.Contains(uLow, "statejobs.ny.gov") {
 		kv := make(map[string]string)
+		for _, row := range doc.Select("p.row", 80) {
+			k := strings.TrimSuffix(strings.TrimSpace(SanitizeSchemaPlainField(row.Text(".leftCol"), 80)), ":")
+			v := strings.TrimSpace(SanitizeSchemaPlainField(row.Text(".rightCol"), 4000))
+			if k != "" && v != "" {
+				kv[strings.ToLower(k)] = v
+			}
+		}
 		for _, row := range doc.TableRows() {
 			if len(row) >= 2 {
 				k := strings.TrimSuffix(strings.TrimSpace(SanitizeSchemaPlainField(row[0], 80)), ":")
-				v := strings.TrimSpace(SanitizeSchemaPlainField(row[1], 1200))
+				v := strings.TrimSpace(SanitizeSchemaPlainField(row[1], 4000))
 				if k != "" && v != "" {
 					kv[strings.ToLower(k)] = v
 				}

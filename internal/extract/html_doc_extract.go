@@ -30,6 +30,11 @@ type FullExtractOptions struct {
 	// StripHiddenSubtrees removes hidden (hidden attr, display:none, aria-hidden, non-content role) subtrees even when
 	// OnlyMainContent is false. Full-page extraction otherwise keeps them; fragments always strip them.
 	StripHiddenSubtrees bool `json:"stripHiddenSubtrees,omitempty"`
+	// SkipUniversalExtractors skips the universal declarative HTML extractor sweep (used when the caller already
+	// dispatched a specific manifest route such as `textMode: html_document`).
+	SkipUniversalExtractors bool `json:"skipUniversalExtractors,omitempty"`
+	// SkipPlainText skips generating `Text` when the caller only needs `Markdown` and metadata.
+	SkipPlainText bool `json:"skipPlainText,omitempty"`
 }
 
 // ExtractedDocumentFull holds the full-fidelity Markdown, metadata, links, images, branding,
@@ -222,17 +227,11 @@ var (
 	reFootnoteBackrefFullDocGo   = newLazyRegexp(`(?is)<a\b[^>]*(?:footnote-backref|#fnref|#user-content-fnref)[^>]*>[\s\S]*?</a>`)
 	reCalloutTitleElemFullDocGo  = newLazyRegexp(`(?is)<(p|div)\b[^>]{0,600}\b(?:markdown-alert-title|admonition-title|callout-title|starlight-aside__title|custom-block-title)\b[^>]{0,600}>([\s\S]{0,600}?)</(?:p|div)>`)
 	reCalloutClassTypeFullDocGo  = newLazyRegexp(`(?i)\b(?:markdown-alert-([a-z]+)|theme-admonition-([a-z]+)|starlight-aside--([a-z]+)|(note|tip|info|warning|caution|danger|important))\b`)
-	reAdjacentAnchorsFullDocGo   = newLazyRegexp(`(?i)(</a>)(<a\b)`)
-	reAdjacentCodeFullDocGo      = newLazyRegexp(`(?i)(</code>)(<code\b)`)
-	reAlnumBeforeAnchorFullDocGo = newLazyRegexp(`([A-Za-z0-9])(<a\b)`)
 	reSummarySeeAllFullDocGo     = newLazyRegexp(`(?i)\s+(?:see all(?:\s+hide)?|show more(?:\s+show less)?)$`)
 	reDtStarSpaceFullDocGo       = newLazyRegexp(`\*([^*\n]+)\*([A-Za-z0-9_` + "`" + `])`)
 	reDtStarPlainFullDocGo       = newLazyRegexp(`\*([^*\n]+)\*`)
 	reBlockInsideInlineFullDocGo = newLazyRegexp(`(?i)<(?:li|ul|ol|table|blockquote|pre)\b`)
 	reListBlockContentFullDocGo  = newLazyRegexp("(?m)```|~~~|@@(?:EFFENCE|EFCODE)_\\d+@@|^\\s*(?:#{1,6}\\s|\\|\\s|>\\s)")
-	reSentinelEffenceFullDocGo   = newLazyRegexp(`@@EFFENCE_(\d+)@@`)
-	reSentinelEfcodeFullDocGo    = newLazyRegexp(`@@EFCODE_(\d+)@@`)
-	reSentinelEfinlineFullDocGo  = newLazyRegexp("`@@EFINLINE_(\\d+)@@`")
 	reSentinelHnCodeFullDocGo    = newLazyRegexp(`@@HNCODE_(\d+)@@`)
 	reTaskLineNormFullDocGo      = newLazyRegexp(`^(\s*-\s+)\[\s*([xX])\s*\]`)
 	reListIndentLineFullDocGo    = newLazyRegexp(`^( {2}| {4}| {6})(-\s+\S[\s\S]*)$`)
@@ -304,6 +303,207 @@ func truncateUTF8SafeFullDocGo(s string, maxBytes int) string {
 		cut--
 	}
 	return s[:cut]
+}
+
+func internLowerTagNameFullDocGo(raw string) string {
+	n := len(raw)
+	if n == 0 || n > 16 {
+		return asciiLowerExtractString(raw)
+	}
+	var buf [16]byte
+	for i := 0; i < n; i++ {
+		c := raw[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	switch n {
+	case 1:
+		switch buf[0] {
+		case 'a':
+			return "a"
+		case 'b':
+			return "b"
+		case 'i':
+			return "i"
+		case 'p':
+			return "p"
+		case 's':
+			return "s"
+		case 'u':
+			return "u"
+		case 'g':
+			return "g"
+		}
+	case 2:
+		switch string(buf[:2]) {
+		case "br":
+			return "br"
+		case "dd":
+			return "dd"
+		case "dl":
+			return "dl"
+		case "dt":
+			return "dt"
+		case "em":
+			return "em"
+		case "h1":
+			return "h1"
+		case "h2":
+			return "h2"
+		case "h3":
+			return "h3"
+		case "h4":
+			return "h4"
+		case "h5":
+			return "h5"
+		case "h6":
+			return "h6"
+		case "hr":
+			return "hr"
+		case "li":
+			return "li"
+		case "ol":
+			return "ol"
+		case "td":
+			return "td"
+		case "th":
+			return "th"
+		case "tr":
+			return "tr"
+		case "ul":
+			return "ul"
+		}
+	case 3:
+		switch string(buf[:3]) {
+		case "del":
+			return "del"
+		case "div":
+			return "div"
+		case "img":
+			return "img"
+		case "nav":
+			return "nav"
+		case "pre":
+			return "pre"
+		case "sub":
+			return "sub"
+		case "sup":
+			return "sup"
+		case "svg":
+			return "svg"
+		case "use":
+			return "use"
+		}
+	case 4:
+		switch string(buf[:4]) {
+		case "body":
+			return "body"
+		case "code":
+			return "code"
+		case "form":
+			return "form"
+		case "head":
+			return "head"
+		case "html":
+			return "html"
+		case "link":
+			return "link"
+		case "main":
+			return "main"
+		case "mark":
+			return "mark"
+		case "menu":
+			return "menu"
+		case "meta":
+			return "meta"
+		case "path":
+			return "path"
+		case "rect":
+			return "rect"
+		case "span":
+			return "span"
+		case "time":
+			return "time"
+		}
+	case 5:
+		switch string(buf[:5]) {
+		case "aside":
+			return "aside"
+		case "input":
+			return "input"
+		case "label":
+			return "label"
+		case "style":
+			return "style"
+		case "table":
+			return "table"
+		case "tbody":
+			return "tbody"
+		case "thead":
+			return "thead"
+		case "title":
+			return "title"
+		}
+	case 6:
+		switch string(buf[:6]) {
+		case "button":
+			return "button"
+		case "canvas":
+			return "canvas"
+		case "circle":
+			return "circle"
+		case "figure":
+			return "figure"
+		case "footer":
+			return "footer"
+		case "header":
+			return "header"
+		case "iframe":
+			return "iframe"
+		case "option":
+			return "option"
+		case "script":
+			return "script"
+		case "select":
+			return "select"
+		case "source":
+			return "source"
+		case "strong":
+			return "strong"
+		}
+	case 7:
+		switch string(buf[:7]) {
+		case "article":
+			return "article"
+		case "details":
+			return "details"
+		case "section":
+			return "section"
+		case "summary":
+			return "summary"
+		}
+	case 8:
+		switch string(buf[:8]) {
+		case "noscript":
+			return "noscript"
+		case "template":
+			return "template"
+		}
+	case 10:
+		if string(buf[:10]) == "figcaption" {
+			return "figcaption"
+		}
+		if string(buf[:10]) == "blockquote" {
+			return "blockquote"
+		}
+	case 13:
+		if string(buf[:13]) == "relative-time" {
+			return "relative-time"
+		}
+	}
+	return string(buf[:n])
 }
 
 func isTagNameBoundaryByteFullDocGo(b byte) bool {
@@ -383,7 +583,7 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 	if p < n && !isTagNameBoundaryByteFullDocGo(src[p]) {
 		return scannedTagFullDocGo{}, false
 	}
-	nameLower := asciiLowerExtractString(src[nameStart:p])
+	nameLower := internLowerTagNameFullDocGo(src[nameStart:p])
 	attrStart := p
 
 	if isClosing {
@@ -403,14 +603,84 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 		}, true
 	}
 
+	if p < n && src[p] == '>' {
+		return scannedTagFullDocGo{
+			index:        pos,
+			end:          p + 1,
+			tagNameLower: nameLower,
+			rawTag:       src[pos : p+1],
+			attrs:        "",
+		}, true
+	}
+
+	if !dead.noCloseDbl && !dead.noCloseSgl {
+		j := p
+		for j < n {
+			gtRel := strings.IndexByte(src[j:], '>')
+			if gtRel < 0 {
+				if strings.IndexByte(src[j:], '"') >= 0 {
+					dead.noCloseDbl = true
+				}
+				if strings.IndexByte(src[j:], '\'') >= 0 {
+					dead.noCloseSgl = true
+				}
+				dead.nextGtPos = -1
+				return scannedTagFullDocGo{}, false
+			}
+			attrWin := src[j : j+gtRel]
+			qDbl := strings.IndexByte(attrWin, '"')
+			qSgl := strings.IndexByte(attrWin, '\'')
+			if qDbl < 0 && qSgl < 0 {
+				endGt := j + gtRel
+				attrEnd := endGt
+				selfClosing := false
+				if attrEnd > attrStart && src[attrEnd-1] == '/' {
+					selfClosing = true
+					attrEnd--
+				}
+				return scannedTagFullDocGo{
+					index:         pos,
+					end:           endGt + 1,
+					tagNameLower:  nameLower,
+					rawTag:        src[pos : endGt+1],
+					attrs:         src[attrStart:attrEnd],
+					isSelfClosing: selfClosing,
+				}, true
+			}
+			var qChar byte
+			var qOff int
+			if qDbl >= 0 && (qSgl < 0 || qDbl < qSgl) {
+				qChar = '"'
+				qOff = j + qDbl
+			} else {
+				qChar = '\''
+				qOff = j + qSgl
+			}
+			closeQ := strings.IndexByte(src[qOff+1:], qChar)
+			if closeQ < 0 {
+				if qChar == '"' {
+					dead.noCloseDbl = true
+				} else {
+					dead.noCloseSgl = true
+				}
+				break
+			}
+			j = qOff + 1 + closeQ + 1
+		}
+	}
+
 	for {
 		j := p
 		var quote byte
 		for j < n {
 			c := src[j]
 			if quote != 0 {
-				if c == quote {
+				if qRel := strings.IndexByte(src[j:], quote); qRel >= 0 {
+					j += qRel
 					quote = 0
+				} else {
+					j = n
+					break
 				}
 			} else {
 				if c == '"' && !dead.noCloseDbl {
@@ -453,6 +723,32 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 }
 
 func scanHTMLTagsLinearFullDocGo(rawHTML string, onTag func(scannedTagFullDocGo) bool, maxChars int, allowDeclarations bool) {
+	scanHTMLTagsLinearFullDocGoOpts(rawHTML, nil, onTag, maxChars, allowDeclarations, false)
+}
+
+func scanHTMLTagsSkippingRawTextLinearFullDocGo(rawHTML string, onTag func(scannedTagFullDocGo) bool, maxChars int, allowDeclarations bool) {
+	scanHTMLTagsLinearFullDocGoOpts(rawHTML, nil, onTag, maxChars, allowDeclarations, true)
+}
+
+func buildTagFirstByteMaskFullDocGo(chars string) [256]bool {
+	var m [256]bool
+	for i := 0; i < len(chars); i++ {
+		c := chars[i]
+		m[c] = true
+		if c >= 'a' && c <= 'z' {
+			m[c-('a'-'A')] = true
+		} else if c >= 'A' && c <= 'Z' {
+			m[c+('a'-'A')] = true
+		}
+	}
+	return m
+}
+
+func scanHTMLTagsFilteredSkippingRawTextFullDocGo(rawHTML string, acceptMask *[256]bool, onTag func(scannedTagFullDocGo) bool, maxChars int, allowDeclarations bool) {
+	scanHTMLTagsLinearFullDocGoOpts(rawHTML, acceptMask, onTag, maxChars, allowDeclarations, true)
+}
+
+func scanHTMLTagsLinearFullDocGoOpts(rawHTML string, acceptMask *[256]bool, onTag func(scannedTagFullDocGo) bool, maxChars int, allowDeclarations bool, skipRawText bool) {
 	if maxChars <= 0 {
 		maxChars = maxHTMLScanCharsFullDocGo
 	}
@@ -471,10 +767,48 @@ func scanHTMLTagsLinearFullDocGo(rawHTML string, onTag func(scannedTagFullDocGo)
 		if dead.nextGtPos == -1 {
 			break
 		}
+		if acceptMask != nil && pos+1 < lastGt {
+			b1 := src[pos+1]
+			if b1 == '/' {
+				if pos+2 < lastGt {
+					b2 := src[pos+2]
+					if isASCIIAlphaByteSliceGo(b2) && !acceptMask[b2] {
+						if endGt, _, okEnd := skipHTMLTagEndQuoteAwareFullDocGo(src, pos+2, &dead); okEnd {
+							searchStart := endGt + 1
+							if searchStart >= len(src) {
+								break
+							}
+							nextRel := strings.IndexByte(src[searchStart:], '<')
+							if nextRel < 0 {
+								break
+							}
+							pos = searchStart + nextRel
+							continue
+						}
+					}
+				}
+			} else if isASCIIAlphaByteSliceGo(b1) && !acceptMask[b1] && !(skipRawText && (b1 == 's' || b1 == 'S')) {
+				if endGt, _, okEnd := skipHTMLTagEndQuoteAwareFullDocGo(src, pos+1, &dead); okEnd {
+					searchStart := endGt + 1
+					if searchStart >= len(src) {
+						break
+					}
+					nextRel := strings.IndexByte(src[searchStart:], '<')
+					if nextRel < 0 {
+						break
+					}
+					pos = searchStart + nextRel
+					continue
+				}
+			}
+		}
 		parsed, ok := tryParseTagAtFullDocGo(src, pos, &dead, allowDeclarations)
 		if !ok {
 			if dead.nextGtPos == -1 {
 				break
+			}
+			for pos+1 < lastGt && src[pos+1] == '<' {
+				pos++
 			}
 			nextRel := strings.IndexByte(src[pos+1:], '<')
 			if nextRel < 0 {
@@ -486,14 +820,31 @@ func scanHTMLTagsLinearFullDocGo(rawHTML string, onTag func(scannedTagFullDocGo)
 		if !onTag(parsed) {
 			break
 		}
-		if parsed.end >= len(src) {
+		searchStart := parsed.end
+		if skipRawText && !parsed.isClosing && !parsed.isSelfClosing &&
+			(parsed.tagNameLower == "script" || parsed.tagNameLower == "style") && searchStart < len(src) {
+			closeTag := "</script"
+			if parsed.tagNameLower == "style" {
+				closeTag = "</style"
+			}
+			if closePos := findNextValidCloseTagFoldGo(src, closeTag, searchStart); closePos >= searchStart {
+				if gtRel := strings.IndexByte(src[closePos+len(closeTag):], '>'); gtRel >= 0 {
+					searchStart = closePos + len(closeTag) + gtRel + 1
+				} else {
+					searchStart = closePos + len(closeTag)
+				}
+			} else {
+				break
+			}
+		}
+		if searchStart >= len(src) {
 			break
 		}
-		nextRel := strings.IndexByte(src[parsed.end:], '<')
+		nextRel := strings.IndexByte(src[searchStart:], '<')
 		if nextRel < 0 {
 			break
 		}
-		pos = parsed.end + nextRel
+		pos = searchStart + nextRel
 	}
 }
 
@@ -591,6 +942,44 @@ func stripHTMLTagsQuoteAwareLinearFullDocGo(rawHTML, replacement string, maxChar
 	}, maxChars, true)
 }
 
+func hasAnyOpenTagFoldASCIIFullDocGo(src string, tagNamesLower []string) bool {
+	if len(tagNamesLower) == 0 {
+		return false
+	}
+	if len(tagNamesLower) == 1 {
+		return indexFoldASCIIExtract(src, "<"+tagNamesLower[0]) >= 0
+	}
+	var firstMask [256]bool
+	for _, t := range tagNamesLower {
+		if len(t) > 0 {
+			c := t[0]
+			firstMask[c] = true
+			if c >= 'a' && c <= 'z' {
+				firstMask[c-('a'-'A')] = true
+			}
+		}
+	}
+	n := len(src)
+	pos := 0
+	for pos < n {
+		rel := strings.IndexByte(src[pos:], '<')
+		if rel < 0 {
+			return false
+		}
+		p := pos + rel + 1
+		if p < n && firstMask[src[p]] {
+			rem := src[p:]
+			for _, t := range tagNamesLower {
+				if hasASCIIPrefixFoldExtractGo(rem, t) {
+					return true
+				}
+			}
+		}
+		pos = p
+	}
+	return false
+}
+
 func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replacer func(scannedTagFullDocGo) string, maxChars int) string {
 	if maxChars <= 0 {
 		maxChars = maxHTMLScanCharsFullDocGo
@@ -609,15 +998,7 @@ func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, 
 		scanSrc = src[:lastGt+1]
 		tail = src[lastGt+1:]
 	}
-	lower := asciiLowerExtractString(scanSrc)
-	hasAny := false
-	for _, t := range tagNamesLower {
-		if strings.Contains(lower, "<"+t) {
-			hasAny = true
-			break
-		}
-	}
-	if !hasAny {
+	if !hasAnyOpenTagFoldASCIIFullDocGo(scanSrc, tagNamesLower) {
 		return src
 	}
 	targetSet := make(map[string]bool, len(tagNamesLower))
@@ -658,6 +1039,221 @@ func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, 
 	return strings.Join(out, "")
 }
 
+func hasAnyExactOpenTagFoldASCIIFullDocGo(src string, tagNamesLower []string) bool {
+	if len(tagNamesLower) == 0 || len(src) < 3 {
+		return false
+	}
+	if len(tagNamesLower) == 1 {
+		t := tagNamesLower[0]
+		if t == "" {
+			return false
+		}
+		c0 := t[0]
+		C0 := c0
+		if c0 >= 'a' && c0 <= 'z' {
+			C0 = c0 - ('a' - 'A')
+		}
+		tLen := len(t)
+		pos := 0
+		for pos < len(src) {
+			rel := strings.IndexByte(src[pos:], '<')
+			if rel < 0 {
+				return false
+			}
+			lt := pos + rel
+			endIdx := lt + 1 + tLen
+			if endIdx >= len(src) {
+				return false
+			}
+			c1 := src[lt+1]
+			if (c1 == c0 || c1 == C0) && isTagNameBoundaryByteFullDocGo(src[endIdx]) {
+				match := true
+				for j := 1; j < tLen; j++ {
+					if asciiLowerExtractByte(src[lt+1+j]) != t[j] {
+						match = false
+						break
+					}
+				}
+				if match {
+					return true
+				}
+			}
+			pos = lt + 1
+		}
+		return false
+	}
+	var firstMask [256]bool
+	for _, t := range tagNamesLower {
+		if t == "" {
+			continue
+		}
+		c := t[0]
+		firstMask[c] = true
+		if c >= 'a' && c <= 'z' {
+			firstMask[c-('a'-'A')] = true
+		}
+	}
+	pos := 0
+	for pos < len(src) {
+		rel := strings.IndexByte(src[pos:], '<')
+		if rel < 0 {
+			return false
+		}
+		lt := pos + rel
+		if lt+2 >= len(src) {
+			return false
+		}
+		c1 := src[lt+1]
+		if firstMask[c1] {
+			for _, t := range tagNamesLower {
+				endIdx := lt + 1 + len(t)
+				if endIdx >= len(src) || !isTagNameBoundaryByteFullDocGo(src[endIdx]) {
+					continue
+				}
+				match := true
+				for j := 0; j < len(t); j++ {
+					if asciiLowerExtractByte(src[lt+1+j]) != t[j] {
+						match = false
+						break
+					}
+				}
+				if match {
+					return true
+				}
+			}
+		}
+		pos = lt + 1
+	}
+	return false
+}
+
+func skipHTMLTagEndQuoteAwareFullDocGo(src string, startIdx int, dead *scannerDeadStateFullDocGo) (int, bool, bool) {
+	j := startIdx
+	n := len(src)
+	for j < n {
+		if dead.noCloseDbl && dead.noCloseSgl {
+			gtRel := strings.IndexByte(src[j:], '>')
+			if gtRel < 0 {
+				dead.nextGtPos = -1
+				return 0, false, false
+			}
+			endGt := j + gtRel
+			return endGt, endGt > startIdx && src[endGt-1] == '/', true
+		}
+		var qChar byte
+		qOff := -1
+		k := j
+		for k < n {
+			b := src[k]
+			if b == '>' {
+				return k, k > startIdx && src[k-1] == '/', true
+			}
+			if b == '"' && !dead.noCloseDbl {
+				qChar = '"'
+				qOff = k
+				break
+			}
+			if b == '\'' && !dead.noCloseSgl {
+				qChar = '\''
+				qOff = k
+				break
+			}
+			k++
+		}
+		if qOff < 0 {
+			dead.nextGtPos = -1
+			return 0, false, false
+		}
+		closeQ := strings.IndexByte(src[qOff+1:], qChar)
+		if closeQ < 0 {
+			if qChar == '"' {
+				dead.noCloseDbl = true
+			} else {
+				dead.noCloseSgl = true
+			}
+			j = qOff + 1
+			continue
+		}
+		j = qOff + 1 + closeQ + 1
+	}
+	dead.nextGtPos = -1
+	return 0, false, false
+}
+
+func closeTagPrefixLowerFullDocGo(tag string) string {
+	switch tag {
+	case "a":
+		return "</a"
+	case "b":
+		return "</b"
+	case "i":
+		return "</i"
+	case "s":
+		return "</s"
+	case "p":
+		return "</p"
+	case "em":
+		return "</em"
+	case "strong":
+		return "</strong"
+	case "code":
+		return "</code"
+	case "kbd":
+		return "</kbd"
+	case "td":
+		return "</td"
+	case "th":
+		return "</th"
+	case "tr":
+		return "</tr"
+	case "table":
+		return "</table"
+	case "div":
+		return "</div"
+	case "span":
+		return "</span"
+	case "li":
+		return "</li"
+	case "h1":
+		return "</h1"
+	case "h2":
+		return "</h2"
+	case "h3":
+		return "</h3"
+	case "h4":
+		return "</h4"
+	case "h5":
+		return "</h5"
+	case "h6":
+		return "</h6"
+	case "pre":
+		return "</pre"
+	case "blockquote":
+		return "</blockquote"
+	default:
+		return "</" + tag
+	}
+}
+
+func matchActiveTagIndexFoldASCIIFullDocGo(name string, tagNamesLower []string) int {
+	for i, t := range tagNamesLower {
+		if len(name) != len(t) {
+			continue
+		}
+		match := true
+		for j := 0; j < len(t); j++ {
+			if asciiLowerExtractByte(name[j]) != t[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
 func replacePairedHTMLElementsLinearFullDocGo(
 	rawHTML string,
 	tagNamesLower []string,
@@ -684,23 +1280,25 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		scanSrc = src[:lastGt+1]
 		tail = src[lastGt+1:]
 	}
-	lower := asciiLowerExtractString(scanSrc)
-	targetSet := make(map[string]bool, len(tagNamesLower))
-	hasAny := false
-	for _, t := range tagNamesLower {
-		targetSet[t] = true
-		if !hasAny && strings.Contains(lower, "<"+t) && (strings.Contains(lower, "</"+t) || strings.Contains(lower, "/>")) {
-			hasAny = true
-		}
-	}
-	if !hasAny {
+	if !hasAnyExactOpenTagFoldASCIIFullDocGo(scanSrc, tagNamesLower) {
 		return src
 	}
 
 	var dead scannerDeadStateFullDocGo
-	cachedClose := make(map[string]int, len(tagNamesLower))
-	for _, t := range tagNamesLower {
-		cachedClose[t] = -2
+	var stackTags [8]string
+	var stackClose [8]int
+	var activeTags []string
+	var cachedClose []int
+	if len(tagNamesLower) <= len(stackTags) {
+		activeTags = stackTags[:len(tagNamesLower)]
+		cachedClose = stackClose[:len(tagNamesLower)]
+	} else {
+		activeTags = make([]string, len(tagNamesLower))
+		cachedClose = make([]int, len(tagNamesLower))
+	}
+	for i, t := range tagNamesLower {
+		activeTags[i] = t
+		cachedClose[i] = -2
 	}
 
 	var out []string
@@ -709,6 +1307,174 @@ func replacePairedHTMLElementsLinearFullDocGo(
 	pos := rel
 
 	for pos >= 0 && pos < len(scanSrc) {
+		if pos+2 < len(scanSrc) {
+			c1 := scanSrc[pos+1]
+			if c1 == '/' {
+				c2 := scanSrc[pos+2]
+				if (c2 >= 'a' && c2 <= 'z') || (c2 >= 'A' && c2 <= 'Z') {
+					p := pos + 3
+					for p < len(scanSrc) {
+						ch := scanSrc[p]
+						if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == ':' || ch == '_' {
+							p++
+						} else {
+							break
+						}
+					}
+					if p < len(scanSrc) && isTagNameBoundaryByteFullDocGo(scanSrc[p]) {
+						endGt, _, ok := skipHTMLTagEndQuoteAwareFullDocGo(scanSrc, p, &dead)
+						if !ok {
+							break
+						}
+						end := endGt + 1
+						if end >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[end:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = end + nextRel
+						continue
+					}
+				}
+			} else if (c1 >= 'a' && c1 <= 'z') || (c1 >= 'A' && c1 <= 'Z') {
+				p := pos + 2
+				for p < len(scanSrc) {
+					ch := scanSrc[p]
+					if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == ':' || ch == '_' {
+						p++
+					} else {
+						break
+					}
+				}
+				if p < len(scanSrc) && isTagNameBoundaryByteFullDocGo(scanSrc[p]) {
+					endGt, isSelfClosing, ok := skipHTMLTagEndQuoteAwareFullDocGo(scanSrc, p, &dead)
+					if !ok {
+						break
+					}
+					end := endGt + 1
+					activeIdx := matchActiveTagIndexFoldASCIIFullDocGo(scanSrc[pos+1:p], activeTags)
+					if activeIdx < 0 {
+						if end >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[end:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = end + nextRel
+						continue
+					}
+					attrEnd := endGt
+					if isSelfClosing {
+						attrEnd = endGt - 1
+					}
+					attrs := scanSrc[p:attrEnd]
+					tag := activeTags[activeIdx]
+					if isSelfClosing {
+						if pos > cursor {
+							out = append(out, scanSrc[cursor:pos])
+						}
+						rep := replacer(scanSrc[pos:end], tag, attrs, "")
+						if rep == "" && end < len(scanSrc) {
+							endSuf := end + 24
+							if endSuf > len(scanSrc) {
+								endSuf = len(scanSrc)
+							}
+							out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[end:endSuf], nil)
+						} else if rep != "" {
+							out = append(out, rep)
+						}
+						cursor = end
+						if cursor >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[cursor:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = cursor + nextRel
+						continue
+					}
+
+					closePos := cachedClose[activeIdx]
+					if closePos != -1 && closePos < end {
+						closePos = findNextValidCloseTagFoldGo(scanSrc, closeTagPrefixLowerFullDocGo(tag), end)
+						cachedClose[activeIdx] = closePos
+					}
+					if closePos < 0 {
+						last := len(activeTags) - 1
+						activeTags[activeIdx] = activeTags[last]
+						cachedClose[activeIdx] = cachedClose[last]
+						activeTags = activeTags[:last]
+						cachedClose = cachedClose[:last]
+						if len(activeTags) == 0 {
+							break
+						}
+						if end >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[end:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = end + nextRel
+						continue
+					}
+					if closePos-end > maxInnerChars {
+						if end >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[end:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = end + nextRel
+						continue
+					}
+					closeEndRel := strings.IndexByte(scanSrc[closePos+2+len(tag):], '>')
+					if closeEndRel < 0 {
+						cachedClose[activeIdx] = -1
+						if end >= len(scanSrc) {
+							break
+						}
+						nextRel := strings.IndexByte(scanSrc[end:], '<')
+						if nextRel < 0 {
+							break
+						}
+						pos = end + nextRel
+						continue
+					}
+					closeEnd := closePos + 2 + len(tag) + closeEndRel
+					if pos > cursor {
+						out = append(out, scanSrc[cursor:pos])
+					}
+					inner := scanSrc[end:closePos]
+					rep := replacer(scanSrc[pos:closeEnd+1], tag, attrs, inner)
+					if rep == "" && closeEnd+1 < len(scanSrc) {
+						endSuf := closeEnd + 25
+						if endSuf > len(scanSrc) {
+							endSuf = len(scanSrc)
+						}
+						out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[closeEnd+1:endSuf], nil)
+					} else if rep != "" {
+						out = append(out, rep)
+					}
+					cursor = closeEnd + 1
+					if cursor >= len(scanSrc) {
+						break
+					}
+					nextRel := strings.IndexByte(scanSrc[cursor:], '<')
+					if nextRel < 0 {
+						break
+					}
+					pos = cursor + nextRel
+					continue
+				}
+			}
+		}
+
 		parsed, ok := tryParseTagAtFullDocGo(scanSrc, pos, &dead, false)
 		if !ok {
 			if dead.nextGtPos == -1 {
@@ -721,7 +1487,11 @@ func replacePairedHTMLElementsLinearFullDocGo(
 			pos = pos + 1 + nextRel
 			continue
 		}
-		if parsed.isClosing || parsed.isDeclaration || !targetSet[parsed.tagNameLower] {
+		activeIdx := -1
+		if !parsed.isClosing && !parsed.isDeclaration {
+			activeIdx = matchActiveTagIndexFoldASCIIFullDocGo(parsed.tagNameLower, activeTags)
+		}
+		if activeIdx < 0 {
 			if parsed.end >= len(scanSrc) {
 				break
 			}
@@ -759,18 +1529,31 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		}
 
 		tag := parsed.tagNameLower
-		closePos := cachedClose[tag]
+		closePos := cachedClose[activeIdx]
 		if closePos != -1 && closePos < parsed.end {
-			closePos = findNextValidCloseTagGo(lower, scanSrc, "</"+tag, parsed.end)
-			cachedClose[tag] = closePos
+			closePos = findNextValidCloseTagFoldGo(scanSrc, closeTagPrefixLowerFullDocGo(tag), parsed.end)
+			cachedClose[activeIdx] = closePos
 		}
 		if closePos < 0 {
-			delete(targetSet, tag)
-			if len(targetSet) == 0 {
+			last := len(activeTags) - 1
+			activeTags[activeIdx] = activeTags[last]
+			cachedClose[activeIdx] = cachedClose[last]
+			activeTags = activeTags[:last]
+			cachedClose = cachedClose[:last]
+			if len(activeTags) == 0 {
 				break
 			}
+			if parsed.end >= len(scanSrc) {
+				break
+			}
+			nextRel := strings.IndexByte(scanSrc[parsed.end:], '<')
+			if nextRel < 0 {
+				break
+			}
+			pos = parsed.end + nextRel
+			continue
 		}
-		if closePos < 0 || closePos-parsed.end > maxInnerChars {
+		if closePos-parsed.end > maxInnerChars {
 			if parsed.end >= len(scanSrc) {
 				break
 			}
@@ -783,7 +1566,7 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		}
 		closeEndRel := strings.IndexByte(scanSrc[closePos+2+len(tag):], '>')
 		if closeEndRel < 0 {
-			cachedClose[tag] = -1
+			cachedClose[activeIdx] = -1
 			if parsed.end >= len(scanSrc) {
 				break
 			}
@@ -856,18 +1639,22 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 		scanSrc = src[:lastGt+1]
 		tail = src[lastGt+1:]
 	}
-	lower := asciiLowerExtractString(scanSrc)
-	targetSet := make(map[string]bool, len(tagNamesLower))
-	hasAny := false
-	for _, t := range tagNamesLower {
-		targetSet[t] = true
-		if !hasAny && strings.Contains(lower, "<"+t) {
-			hasAny = true
-		}
-	}
-	if !hasAny {
+	if !hasAnyOpenTagFoldASCIIFullDocGo(scanSrc, tagNamesLower) {
 		return src
 	}
+	targetSet := make(map[string]bool, len(tagNamesLower))
+	var targetMask [256]bool
+	for _, t := range tagNamesLower {
+		targetSet[t] = true
+		if len(t) > 0 {
+			c := t[0]
+			targetMask[c] = true
+			if c >= 'a' && c <= 'z' {
+				targetMask[c-('a'-'A')] = true
+			}
+		}
+	}
+	var lower string
 
 	// Balanced O(N) stripping so nested `<nav><nav>...</nav></nav>` or `<aside>...<aside>...</aside>...</aside>` strips outer cleanly.
 	var out []string
@@ -876,7 +1663,7 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 	skipDepth := 0
 	skipStartIdx := 0
 
-	scanHTMLTagsLinearFullDocGo(scanSrc, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinearFullDocGoOpts(scanSrc, &targetMask, func(tag scannedTagFullDocGo) bool {
 		tName := tag.tagNameLower
 		isSelf := !tag.isClosing && (voidHTMLTagsFullDocGo[tName] || tag.isSelfClosing)
 		if skipDepth > 0 {
@@ -926,14 +1713,18 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 				skipTag = tName
 				skipDepth = 1
 				skipStartIdx = tag.index
-				if (tName == "script" || tName == "style" || tName == "head" || tName == "noscript" || tName == "template" || tName == "svg" || tName == "iframe") &&
-					findNextValidCloseTagGo(lower, scanSrc, "</"+tName, tag.end) < 0 {
-					return false
+				if tName == "script" || tName == "style" || tName == "head" || tName == "noscript" || tName == "template" || tName == "svg" || tName == "iframe" {
+					if lower == "" {
+						lower = asciiLowerExtractString(scanSrc)
+					}
+					if findNextValidCloseTagGo(lower, scanSrc, "</"+tName, tag.end) < 0 {
+						return false
+					}
 				}
 			}
 		}
 		return true
-	}, maxChars, false)
+	}, maxChars, false, false)
 
 	if len(out) == 0 && skipDepth == 0 {
 		return src
@@ -981,18 +1772,14 @@ func parseTagAttrsFullDocGo(tag string) map[string]string {
 		tag = tag[:65536]
 	}
 	rawAttrs := parseHTMLTagAttrsGo(tag)
-	if len(rawAttrs) == 0 {
-		return rawAttrs
-	}
-	out := make(map[string]string, len(rawAttrs))
 	for k, v := range rawAttrs {
 		if urlOnlyTagAttrsFullDocGo[k] {
-			out[k] = unescapeURLAttrAmpOnlyFullDocGo(v)
+			rawAttrs[k] = unescapeURLAttrAmpOnlyFullDocGo(v)
 		} else {
-			out[k] = DecodeHTMLEntities(v)
+			rawAttrs[k] = DecodeHTMLEntities(v)
 		}
 	}
-	return out
+	return rawAttrs
 }
 
 // faviconRelRankFullDocGo ranks `<link rel>` icon candidates: an explicit `icon` token (`icon`,
@@ -1081,92 +1868,126 @@ func isPunctClusterByteFullDocGo(b byte) bool {
 }
 
 func collapseTagBoundaryPunctuationFullDocGo(s string) string {
-	if s == "" {
+	if s == "" || strings.IndexByte(s, ' ') < 0 {
 		return s
 	}
 	// 1) Collapse spaces before `[,.;:!?)\]}]` when NOT preceded by `[` and when followed by whitespace, EOS, or `[,.;:!?)\]}]`.
-	if strings.IndexByte(s, ' ') >= 0 {
+	maybeApos := false
+	{
 		var sb strings.Builder
-		sb.Grow(len(s))
-		i := 0
+		last := 0
+		pos := 0
 		n := len(s)
-		for i < n {
-			if s[i] == ' ' && (i == 0 || s[i-1] != '[') {
-				j := i
-				for j < n && s[j] == ' ' {
-					j++
-				}
-				if j < n && isPunctClusterByteFullDocGo(s[j]) {
-					after := j + 1
-					if after >= n || isASCIIWhitespaceByte(s[after]) || isPunctClusterByteFullDocGo(s[after]) {
-						sb.WriteByte(s[j])
-						i = after
-						continue
+		for pos < n {
+			rel := strings.IndexByte(s[pos:], ' ')
+			if rel < 0 {
+				break
+			}
+			i := pos + rel
+			j := i + 1
+			for j < n && s[j] == ' ' {
+				j++
+			}
+			if j < n && (s[j] == '\'' || s[j] == 0xe2) {
+				maybeApos = true
+			}
+			if (i == 0 || s[i-1] != '[') && j < n && isPunctClusterByteFullDocGo(s[j]) {
+				after := j + 1
+				if after >= n || isASCIIWhitespaceByte(s[after]) || isPunctClusterByteFullDocGo(s[after]) {
+					if sb.Cap() == 0 {
+						sb.Grow(n)
 					}
+					sb.WriteString(s[last:i])
+					sb.WriteByte(s[j])
+					last = after
+					pos = after
+					continue
 				}
 			}
-			sb.WriteByte(s[i])
-			i++
+			pos = j
 		}
-		s = sb.String()
+		if last > 0 {
+			sb.WriteString(s[last:])
+			s = sb.String()
+		}
 	}
 
 	// 2) Collapse spaces before apostrophe contractions (`'s`, `'t`, `'re`, `'ve`, `'ll`, `'d`, `'m` and curly `’`).
-	if strings.IndexByte(s, ' ') >= 0 && (strings.IndexByte(s, '\'') >= 0 || strings.Contains(s, "\u2019")) {
+	if maybeApos {
 		var sb strings.Builder
-		sb.Grow(len(s))
+		last := 0
 		i := 0
 		n := len(s)
 		for i < n {
-			if s[i] == ' ' {
-				j := i
-				for j < n && s[j] == ' ' {
-					j++
-				}
-				aposLen := 0
-				if j < n && s[j] == '\'' {
-					aposLen = 1
-				} else if j+3 <= n && s[j:j+3] == "\u2019" {
-					aposLen = 3
-				}
-				if aposLen > 0 {
-					tail := s[j+aposLen:]
-					sufLen := matchContractionSuffixFullDocGo(tail)
-					if sufLen > 0 {
-						sb.WriteString(s[j : j+aposLen+sufLen])
-						i = j + aposLen + sufLen
-						continue
+			rel := strings.IndexByte(s[i:], ' ')
+			if rel < 0 {
+				break
+			}
+			spStart := i + rel
+			j := spStart + 1
+			for j < n && s[j] == ' ' {
+				j++
+			}
+			aposLen := 0
+			if j < n && s[j] == '\'' {
+				aposLen = 1
+			} else if j+3 <= n && s[j:j+3] == "\u2019" {
+				aposLen = 3
+			}
+			if aposLen > 0 {
+				tail := s[j+aposLen:]
+				sufLen := matchContractionSuffixFullDocGo(tail)
+				if sufLen > 0 {
+					if sb.Cap() == 0 {
+						sb.Grow(n)
 					}
+					sb.WriteString(s[last:spStart])
+					sb.WriteString(s[j : j+aposLen+sufLen])
+					last = j + aposLen + sufLen
+					i = last
+					continue
 				}
 			}
-			sb.WriteByte(s[i])
-			i++
+			i = j
 		}
-		s = sb.String()
+		if last > 0 {
+			sb.WriteString(s[last:])
+			s = sb.String()
+		}
 	}
 
 	// 3) Collapse `( +` before non-whitespace, non-`)`
 	if strings.Contains(s, "( ") {
 		var sb strings.Builder
-		sb.Grow(len(s))
-		i := 0
+		last := 0
+		pos := 0
 		n := len(s)
-		for i < n {
-			if s[i] == '(' && i+1 < n && s[i+1] == ' ' {
-				j := i + 1
-				for j < n && s[j] == ' ' {
-					j++
-				}
-				if j < n && !isASCIIWhitespaceByte(s[j]) && s[j] != ')' {
-					sb.WriteByte('(')
-					i = j
-					continue
-				}
+		for pos < n {
+			rel := strings.Index(s[pos:], "( ")
+			if rel < 0 {
+				break
 			}
-			sb.WriteByte(s[i])
-			i++
+			i := pos + rel
+			j := i + 2
+			for j < n && s[j] == ' ' {
+				j++
+			}
+			if j < n && !isASCIIWhitespaceByte(s[j]) && s[j] != ')' {
+				if sb.Cap() == 0 {
+					sb.Grow(n)
+				}
+				sb.WriteString(s[last:i])
+				sb.WriteByte('(')
+				last = j
+				pos = j
+				continue
+			}
+			pos = j
 		}
-		s = sb.String()
+		if last > 0 {
+			sb.WriteString(s[last:])
+			s = sb.String()
+		}
 	}
 
 	// 4) Collapse `[\s+(\d{1,4})\s*]` -> `[$1]`
@@ -1200,6 +2021,115 @@ func matchContractionSuffixFullDocGo(tail string) int {
 	return 0
 }
 
+func normalizeSpacesSinglePassFullDocGo(s string) string {
+	n := len(s)
+	if n == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	i := 0
+	for i < n {
+		b := s[i]
+		if b < 0x80 {
+			if isASCIIWhitespaceByte(b) {
+				i++
+				continue
+			}
+			break
+		}
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if !unicode.IsSpace(r) {
+			break
+		}
+		i += w
+	}
+	if i >= n {
+		return ""
+	}
+	start := i
+	lastEmit := start
+	inSpace := false
+	for i < n {
+		b := s[i]
+		if b < 0x80 {
+			if b == ' ' {
+				if inSpace {
+					if sb.Cap() == 0 {
+						sb.Grow(n - start)
+					}
+					sb.WriteString(s[lastEmit:i])
+					for i < n && s[i] == ' ' {
+						i++
+					}
+					lastEmit = i
+					continue
+				}
+				inSpace = true
+				i++
+				continue
+			}
+			if b == '\t' || b == '\n' || b == '\r' || b == '\v' || b == '\f' {
+				if sb.Cap() == 0 {
+					sb.Grow(n - start)
+				}
+				sb.WriteString(s[lastEmit:i])
+				if !inSpace {
+					sb.WriteByte(' ')
+					inSpace = true
+				}
+				i++
+				lastEmit = i
+				continue
+			}
+			inSpace = false
+			i++
+			continue
+		}
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if unicode.IsSpace(r) {
+			if sb.Cap() == 0 {
+				sb.Grow(n - start)
+			}
+			sb.WriteString(s[lastEmit:i])
+			if !inSpace {
+				sb.WriteByte(' ')
+				inSpace = true
+			}
+			i += w
+			lastEmit = i
+			continue
+		}
+		inSpace = false
+		i += w
+	}
+	if sb.Cap() == 0 {
+		// Trim any trailing ASCII/Unicode whitespace already handled? Check end.
+		end := n
+		for end > start {
+			b := s[end-1]
+			if b < 0x80 {
+				if isASCIIWhitespaceByte(b) {
+					end--
+					continue
+				}
+				break
+			}
+			r, w := utf8.DecodeLastRuneInString(s[start:end])
+			if !unicode.IsSpace(r) {
+				break
+			}
+			end -= w
+		}
+		return s[start:end]
+	}
+	sb.WriteString(s[lastEmit:])
+	out := sb.String()
+	for len(out) > 0 && out[len(out)-1] == ' ' {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
 func cleanInlineHTMLFullDocGo(fragment string) string {
 	if fragment == "" {
 		return ""
@@ -1211,7 +2141,7 @@ func cleanInlineHTMLFullDocGo(fragment string) string {
 		return " "
 	}, maxHTMLScanCharsFullDocGo, true)
 	decoded := stripInvisibleSmugglingCharsGo(DecodeHTMLEntities(stripped))
-	joined := strings.Join(strings.Fields(decoded), " ")
+	joined := normalizeSpacesSinglePassFullDocGo(decoded)
 	return collapseTagBoundaryPunctuationFullDocGo(joined)
 }
 
@@ -1312,7 +2242,7 @@ func cleanInlineHTMLMarkdownProseFullDocGo(fragment string) string {
 		return " "
 	}, maxHTMLScanCharsFullDocGo, true)
 	decoded := stripInvisibleSmugglingCharsGo(decodeMarkdownProseEntitiesPreservingLinksAndLtGo(stripped))
-	joined := strings.Join(strings.Fields(decoded), " ")
+	joined := normalizeSpacesSinglePassFullDocGo(decoded)
 	return collapseTagBoundaryPunctuationFullDocGo(joined)
 }
 
@@ -1639,20 +2569,73 @@ func cleanAuthorMetaStringFullDocGo(raw string) string {
 }
 
 func countTextWordsFullDocGo(text string) int {
+	return countTextWordsUpToFullDocGo(text, -1)
+}
+
+var wordASCIIByteTableFullDocGo = func() [256]bool {
+	var t [256]bool
+	for c := 'a'; c <= 'z'; c++ {
+		t[c] = true
+	}
+	for c := 'A'; c <= 'Z'; c++ {
+		t[c] = true
+	}
+	for c := '0'; c <= '9'; c++ {
+		t[c] = true
+	}
+	t['_'] = true
+	t['\''] = true
+	t['-'] = true
+	return t
+}()
+
+func countTextWordsUpToFullDocGo(text string, limit int) int {
 	n := len(text)
 	if n == 0 {
 		return 0
 	}
+	tbl := &wordASCIIByteTableFullDocGo
 	words := 0
 	inWord := false
 	i := 0
+	if limit <= 0 {
+		for i < n {
+			b := text[i]
+			if b < 0x80 {
+				isW := tbl[b]
+				if isW {
+					if !inWord {
+						words++
+						inWord = true
+					}
+				} else {
+					inWord = false
+				}
+				i++
+				continue
+			}
+			r, w := utf8.DecodeRuneInString(text[i:])
+			if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '\'' || r == '-' {
+				if !inWord {
+					words++
+					inWord = true
+				}
+			} else {
+				inWord = false
+			}
+			i += w
+		}
+		return words
+	}
 	for i < n {
 		b := text[i]
 		if b < 0x80 {
-			isW := (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '\'' || b == '-'
-			if isW {
+			if tbl[b] {
 				if !inWord {
 					words++
+					if words >= limit {
+						return words
+					}
 					inWord = true
 				}
 			} else {
@@ -1665,6 +2648,9 @@ func countTextWordsFullDocGo(text string) int {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' || r == '\'' || r == '-' {
 			if !inWord {
 				words++
+				if words >= limit {
+					return words
+				}
 				inWord = true
 			}
 		} else {
@@ -1775,19 +2761,67 @@ func flattenJsonLdEntitiesFullDocGo(rawHTML string) []map[string]any {
 			}
 		}
 	}
-	if strings.Contains(asciiLowerExtractString(rawHTML), "ld+json") ||
+	if indexFoldASCIIExtract(rawHTML, "ld+json") >= 0 ||
 		indexFoldASCIIExtract(rawHTML, "ld&#x2b;json") >= 0 ||
 		indexFoldASCIIExtract(rawHTML, "ld&#43;json") >= 0 {
-		replaceHTMLTagBlocksLinearFullDocGo(rawHTML, "script", func(_, attrStr, inner string) string {
-			attrs := parseTagAttrsFullDocGo(attrStr)
-			if IsJSONLDScriptAttr("type=\"" + attrs["type"] + "\"") {
-				var parsed any
-				if err := json.Unmarshal([]byte(strings.TrimSpace(inner)), &parsed); err == nil {
-					visit(parsed, 0)
+		src := truncateUTF8SafeFullDocGo(rawHTML, maxHTMLScanCharsFullDocGo)
+		n := len(src)
+		pos := 0
+		for pos < n {
+			rel := indexFoldASCIIExtract(src[pos:], "<script")
+			if rel < 0 {
+				break
+			}
+			lt := pos + rel
+			afterIdx := lt + 7
+			if afterIdx >= n {
+				break
+			}
+			after := src[afterIdx]
+			if !isTagNameBoundaryByteFullDocGo(after) {
+				pos = afterIdx
+				continue
+			}
+			openEnd := -1
+			var quote byte
+			for cur := afterIdx; cur < n; cur++ {
+				ch := src[cur]
+				if quote != 0 {
+					if ch == quote {
+						quote = 0
+					}
+				} else if ch == '"' || ch == '\'' {
+					quote = ch
+				} else if ch == '>' {
+					openEnd = cur + 1
+					break
 				}
 			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo)
+			if openEnd < 0 {
+				break
+			}
+			closePos := findNextValidCloseTagFoldGo(src, "</script", openEnd)
+			if closePos < openEnd {
+				break
+			}
+			attrStr := src[afterIdx : openEnd-1]
+			if indexFoldASCIIExtract(attrStr, "ld+json") >= 0 ||
+				indexFoldASCIIExtract(attrStr, "ld&#x2b;json") >= 0 ||
+				indexFoldASCIIExtract(attrStr, "ld&#43;json") >= 0 {
+				attrs := parseTagAttrsFullDocGo(attrStr)
+				if IsJSONLDScriptAttr("type=\"" + attrs["type"] + "\"") {
+					var parsed any
+					if err := json.Unmarshal([]byte(strings.TrimSpace(src[openEnd:closePos])), &parsed); err == nil {
+						visit(parsed, 0)
+					}
+				}
+			}
+			if gtRel := strings.IndexByte(src[closePos+8:], '>'); gtRel >= 0 {
+				pos = closePos + 8 + gtRel + 1
+			} else {
+				pos = closePos + 8
+			}
+		}
 	}
 	return entities
 }
@@ -2148,9 +3182,8 @@ func shouldStripSubtreeOpenTagFullDocGo(tagLower, attrStr string) bool {
 
 func stripHiddenAndChromeSubtreesFullDocGo(rawHTML string) string {
 	src := truncateUTF8SafeFullDocGo(rawHTML, maxHTMLScanCharsFullDocGo)
-	lowSrc := asciiLowerExtractString(src)
-	if !strings.Contains(lowSrc, "hidden") && !strings.Contains(lowSrc, "style") &&
-		!strings.Contains(lowSrc, "role") && !strings.Contains(lowSrc, "class") {
+	if indexFoldASCIIExtract(src, "class") < 0 &&
+		!containsAnyFoldASCIIExtract(src, "hidden", "style", "role") {
 		return src
 	}
 	var chunks []string
@@ -2954,12 +3987,11 @@ func mapCalloutTypeToGFMFullDocGo(rawType string) string {
 }
 
 func convertCalloutsLinearFullDocGo(rawHTML string, stashInline func(string) string) string {
-	low := asciiLowerExtractString(rawHTML)
-	if !strings.Contains(low, "markdown-alert-") &&
-		!strings.Contains(low, "admonition") &&
-		!strings.Contains(low, "starlight-aside--") &&
-		!strings.Contains(low, "data-callout") &&
-		!strings.Contains(low, "custom-block") {
+	if indexFoldASCIIExtract(rawHTML, "markdown-alert-") < 0 &&
+		indexFoldASCIIExtract(rawHTML, "admonition") < 0 &&
+		indexFoldASCIIExtract(rawHTML, "starlight-aside--") < 0 &&
+		indexFoldASCIIExtract(rawHTML, "data-callout") < 0 &&
+		indexFoldASCIIExtract(rawHTML, "custom-block") < 0 {
 		return rawHTML
 	}
 
@@ -3075,24 +4107,176 @@ func convertCalloutsLinearFullDocGo(rawHTML string, stashInline func(string) str
 	return strings.Join(chunks, "")
 }
 
+func propagateSphinxPreLangLinearFullDocGo(out string) string {
+	if !strings.Contains(out, "highlight-") || indexFoldASCIIExtract(out, "<pre") < 0 {
+		return out
+	}
+	var chunks []string
+	cursor := 0
+	searchFrom := 0
+	for searchFrom < len(out) {
+		relPre := indexFoldASCIIExtract(out[searchFrom:], "<pre")
+		if relPre < 0 {
+			break
+		}
+		preIdx := searchFrom + relPre
+		preEnd := preIdx + 4
+		if preEnd >= len(out) || !isTagNameBoundaryByteFullDocGo(out[preEnd]) {
+			searchFrom = preIdx + 4
+			continue
+		}
+		winStart := preIdx - 760
+		if winStart < cursor {
+			winStart = cursor
+		}
+		winBefore := out[winStart:preIdx]
+		if !strings.Contains(winBefore, "highlight-") || indexFoldASCIIExtract(winBefore, "<div") < 0 {
+			searchFrom = preEnd
+			continue
+		}
+		winEnd := preEnd + 1
+		if winEnd > len(out) {
+			winEnd = len(out)
+		}
+		window := out[winStart:winEnd]
+		loc := reSphinxPreFullDocGo.FindStringSubmatchIndex(window)
+		if loc == nil {
+			searchFrom = preEnd
+			continue
+		}
+		sub1 := window[loc[2]:loc[3]]
+		sub2 := window[loc[4]:loc[5]]
+		if !hasClassTokenFullDocGo(sub2, "highlight") {
+			searchFrom = preEnd
+			continue
+		}
+		lm := reSphinxOuterLangFullDocGo.FindStringSubmatch(sub1)
+		if len(lm) < 2 || strings.HasPrefix(strings.ToLower(lm[1]), "source-") {
+			searchFrom = preEnd
+			continue
+		}
+		norm := normalizeFenceLangFullDocGo(lm[1])
+		if norm == "" {
+			searchFrom = preEnd
+			continue
+		}
+		absStart := winStart + loc[0]
+		absEnd := winStart + loc[1]
+		chunks = append(chunks, out[cursor:absStart])
+		chunks = append(chunks, "<div"+sub1+"><div"+sub2+`><pre data-wrapper-lang="`+norm+`"`)
+		cursor = absEnd
+		searchFrom = absEnd
+	}
+	if len(chunks) == 0 {
+		return out
+	}
+	chunks = append(chunks, out[cursor:])
+	return strings.Join(chunks, "")
+}
+
+func propagateVitePressPreLangLinearFullDocGo(out string) string {
+	if indexFoldASCIIExtract(out, "<pre") < 0 {
+		return out
+	}
+	nextLang := indexFoldASCIIExtract(out, "language-")
+	nextShort := indexFoldASCIIExtract(out, "lang-")
+	nextHS := indexFoldASCIIExtract(out, "highlight-source-")
+	if nextLang < 0 && nextShort < 0 && nextHS < 0 {
+		return out
+	}
+	var chunks []string
+	cursor := 0
+	searchFrom := 0
+	for {
+		if nextLang >= 0 && nextLang < searchFrom {
+			if rel := indexFoldASCIIExtract(out[searchFrom:], "language-"); rel >= 0 {
+				nextLang = searchFrom + rel
+			} else {
+				nextLang = -1
+			}
+		}
+		if nextShort >= 0 && nextShort < searchFrom {
+			if rel := indexFoldASCIIExtract(out[searchFrom:], "lang-"); rel >= 0 {
+				nextShort = searchFrom + rel
+			} else {
+				nextShort = -1
+			}
+		}
+		if nextHS >= 0 && nextHS < searchFrom {
+			if rel := indexFoldASCIIExtract(out[searchFrom:], "highlight-source-"); rel >= 0 {
+				nextHS = searchFrom + rel
+			} else {
+				nextHS = -1
+			}
+		}
+		cand := nextLang
+		if nextShort >= 0 && (cand < 0 || nextShort < cand) {
+			cand = nextShort
+		}
+		if nextHS >= 0 && (cand < 0 || nextHS < cand) {
+			cand = nextHS
+		}
+		if cand < 0 {
+			break
+		}
+		winStart := cand - 505
+		if winStart < cursor {
+			winStart = cursor
+		}
+		ltRel := strings.LastIndexByte(out[winStart:cand], '<')
+		if ltRel < 0 {
+			searchFrom = cand + 5
+			continue
+		}
+		divPos := winStart + ltRel
+		if divPos+4 >= cand || !strings.EqualFold(out[divPos:divPos+4], "<div") ||
+			!isTagNameBoundaryByteFullDocGo(out[divPos+4]) ||
+			strings.IndexByte(out[divPos+4:cand], '>') >= 0 {
+			searchFrom = cand + 5
+			continue
+		}
+		winEnd := divPos + 1200
+		if winEnd > len(out) {
+			winEnd = len(out)
+		}
+		window := out[divPos:winEnd]
+		if indexFoldASCIIExtract(window, "<pre") < 0 {
+			searchFrom = cand + 5
+			continue
+		}
+		loc := reVitePressPreFullDocGo.FindStringSubmatchIndex(window)
+		if loc == nil || loc[0] != 0 {
+			searchFrom = cand + 5
+			continue
+		}
+		sub1 := window[loc[2]:loc[3]]
+		sub2 := window[loc[4]:loc[5]]
+		lm := reVitePressLangFullDocGo.FindStringSubmatch(sub1)
+		if len(lm) < 2 {
+			searchFrom = cand + 5
+			continue
+		}
+		cleanedMid := reShortBtnFullDocGo.ReplaceAllString(sub2, "")
+		cleanedMid = reShortLangSpanFullDocGo.ReplaceAllString(cleanedMid, "")
+		absEnd := divPos + loc[1]
+		chunks = append(chunks, out[cursor:divPos])
+		chunks = append(chunks, "<div"+sub1+">"+cleanedMid+`<pre data-wrapper-lang="`+lm[1]+`"`)
+		cursor = absEnd
+		searchFrom = absEnd
+	}
+	if len(chunks) == 0 {
+		return out
+	}
+	chunks = append(chunks, out[cursor:])
+	return strings.Join(chunks, "")
+}
+
 func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) string, stashInline func(string) string) string {
 	out := rawHTML
-	var cachedLowOut string
-	var cachedLowOutFor string
-	hasCachedLowOut := false
-	getLowOut := func() string {
-		if !hasCachedLowOut || cachedLowOutFor != out {
-			cachedLowOut = asciiLowerExtractString(out)
-			cachedLowOutFor = out
-			hasCachedLowOut = true
-		}
-		return cachedLowOut
-	}
-	lowOut := getLowOut()
 
 	// 1. Strip pure line-number gutter cells in 2-column code tables, then unwrap 1x1 `<pre>` layout tables.
-	if strings.Contains(lowOut, "lntd") || strings.Contains(lowOut, "gutter") ||
-		strings.Contains(lowOut, "hljs-ln-numbers") || strings.Contains(lowOut, "blob-num") {
+	if hasAnyExactOpenTagFoldASCIIFullDocGo(out, []string{"td"}) &&
+		containsAnyFoldASCIIExtract(out, "lntd", "gutter", "hljs-ln-numbers", "blob-num") {
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"td"}, func(full, _, attrStr, inner string) string {
 			if !hasClassTokenFullDocGo(attrStr, "lntd") &&
 				!hasClassTokenFullDocGo(attrStr, "gutter") &&
@@ -3132,35 +4316,18 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 2. Propagate Sphinx / ReadTheDocs two-level `<div class="highlight-{lang}"><div class="highlight"><pre>`.
-	if strings.Contains(out, "highlight-") {
-		out = reSphinxPreFullDocGo.ReplaceAllStringFunc(out, func(full string) string {
-			sub := reSphinxPreFullDocGo.FindStringSubmatch(full)
-			if len(sub) < 3 || !hasClassTokenFullDocGo(sub[2], "highlight") {
-				return full
-			}
-			lm := reSphinxOuterLangFullDocGo.FindStringSubmatch(sub[1])
-			if len(lm) < 2 || strings.HasPrefix(strings.ToLower(lm[1]), "source-") {
-				return full
-			}
-			norm := normalizeFenceLangFullDocGo(lm[1])
-			if norm == "" {
-				return full
-			}
-			return "<div" + sub[1] + "><div" + sub[2] + `><pre data-wrapper-lang="` + norm + `"`
-		})
-	}
+	out = propagateSphinxPreLangLinearFullDocGo(out)
 
 	// 3. Convert GitHub / Sphinx `<div class="highlight ..."><pre>...</pre></div>` linearly.
-	if strings.Contains(getLowOut(), "highlight") {
+	if indexFoldASCIIExtract(out, "<pre") >= 0 && indexFoldASCIIExtract(out, "highlight") >= 0 {
 		src := out
-		lowerSrc := getLowOut()
 		var chunks []string
 		lastCopied := 0
 		scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
 			if tag.index < lastCopied || tag.isClosing || tag.isSelfClosing || tag.tagNameLower != "div" {
 				return true
 			}
-			if !strings.Contains(asciiLowerExtractString(tag.attrs), "highlight") || !hasClassTokenFullDocGo(tag.attrs, "highlight") {
+			if indexFoldASCIIExtract(tag.attrs, "highlight") < 0 || !hasClassTokenFullDocGo(tag.attrs, "highlight") {
 				return true
 			}
 			divAttrs := parseTagAttrsFullDocGo(tag.attrs)
@@ -3168,7 +4335,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 			for afterDiv < len(src) && isASCIIWhitespaceByte(src[afterDiv]) {
 				afterDiv++
 			}
-			if afterDiv+4 > len(src) || lowerSrc[afterDiv:afterDiv+4] != "<pre" ||
+			if afterDiv+4 > len(src) || !strings.EqualFold(src[afterDiv:afterDiv+4], "<pre") ||
 				(afterDiv+4 < len(src) && !isTagNameBoundaryByteFullDocGo(src[afterDiv+4])) {
 				return true
 			}
@@ -3178,16 +4345,15 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 			}
 			preOpenGt := afterDiv + 4 + relGt
 			preAttrStr := src[afterDiv+4 : preOpenGt]
-			relClose := strings.Index(lowerSrc[preOpenGt+1:], "</pre>")
-			if relClose < 0 || relClose > 100000 {
+			preCloseIdx := findNextValidCloseTagFoldGo(src, "</pre", preOpenGt+1)
+			if preCloseIdx < 0 || preCloseIdx-(preOpenGt+1) > 100000 {
 				return true
 			}
-			preCloseIdx := preOpenGt + 1 + relClose
 			afterPre := preCloseIdx + 6
 			for afterPre < len(src) && isASCIIWhitespaceByte(src[afterPre]) {
 				afterPre++
 			}
-			if afterPre+6 > len(src) || lowerSrc[afterPre:afterPre+6] != "</div>" {
+			if afterPre+6 > len(src) || !strings.EqualFold(src[afterPre:afterPre+6], "</div>") {
 				return true
 			}
 			preInner := src[preOpenGt+1 : preCloseIdx]
@@ -3216,8 +4382,11 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 4. GFM task-list checkboxes (`<input type="checkbox" checked>`).
-	if strings.Contains(getLowOut(), "<input") {
+	if indexFoldASCIIExtract(out, "<input") >= 0 && indexFoldASCIIExtract(out, "checkbox") >= 0 {
 		out = replaceHTMLOpenTagsLinearFullDocGo(out, []string{"input"}, func(tag scannedTagFullDocGo) string {
+			if indexFoldASCIIExtract(tag.attrs, "checkbox") < 0 {
+				return tag.rawTag
+			}
 			attrs := parseTagAttrsFullDocGo(tag.attrs)
 			if !strings.EqualFold(strings.TrimSpace(attrs["type"]), "checkbox") {
 				return tag.rawTag
@@ -3232,59 +4401,91 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 5. HTML footnotes (`<sup id="fnref:1"><a href="#fn:1">1</a></sup>` + `<section id="footnotes"><ol>...</ol></section>`).
-	lowFn := getLowOut()
-	if strings.Contains(lowFn, "fnref") || strings.Contains(lowFn, "footnote") {
-		out = reSupFootnoteRefFullDocGo.ReplaceAllStringFunc(out, func(full string) string {
-			sub := reSupFootnoteRefFullDocGo.FindStringSubmatch(full)
-			if len(sub) < 3 {
-				return full
-			}
-			sa := parseTagAttrsFullDocGo(sub[1])
-			aa := parseTagAttrsFullDocGo(sub[2])
-			rawHref := strings.TrimSpace(aa["href"])
-			rawID := ""
-			for _, pfx := range []string{"#fn:", "#user-content-fn-", "#footnote-"} {
-				if strings.HasPrefix(strings.ToLower(rawHref), pfx) {
-					rawID = rawHref[len(pfx):]
+	if containsAnyFoldASCIIExtract(out, "fnref", "footnote") {
+		if indexFoldASCIIExtract(out, "<sup") >= 0 &&
+			(indexFoldASCIIExtract(out, "fnref:") >= 0 || indexFoldASCIIExtract(out, "user-content-fnref-") >= 0 ||
+				indexFoldASCIIExtract(out, "#fn:") >= 0 || indexFoldASCIIExtract(out, "#user-content-fn-") >= 0 ||
+				indexFoldASCIIExtract(out, "#footnote-") >= 0) {
+			var supChunks []string
+			supCursor := 0
+			supSearch := 0
+			for supSearch < len(out) {
+				relSup := indexFoldASCIIExtract(out[supSearch:], "<sup")
+				if relSup < 0 {
 					break
 				}
-			}
-			if rawID == "" {
-				supID := strings.TrimSpace(sa["id"])
-				for _, pfx := range []string{"fnref:", "user-content-fnref-"} {
-					if strings.HasPrefix(strings.ToLower(supID), pfx) {
-						rawID = supID[len(pfx):]
+				supPos := supSearch + relSup
+				if supPos+4 >= len(out) || !isTagNameBoundaryByteFullDocGo(out[supPos+4]) {
+					supSearch = supPos + 4
+					continue
+				}
+				winEnd := supPos + 700
+				if winEnd > len(out) {
+					winEnd = len(out)
+				}
+				win := out[supPos:winEnd]
+				loc := reSupFootnoteRefFullDocGo.FindStringSubmatchIndex(win)
+				if loc == nil || loc[0] != 0 {
+					supSearch = supPos + 4
+					continue
+				}
+				sub1 := win[loc[2]:loc[3]]
+				sub2 := win[loc[4]:loc[5]]
+				sa := parseTagAttrsFullDocGo(sub1)
+				aa := parseTagAttrsFullDocGo(sub2)
+				rawHref := strings.TrimSpace(aa["href"])
+				rawID := ""
+				for _, pfx := range []string{"#fn:", "#user-content-fn-", "#footnote-"} {
+					if strings.HasPrefix(strings.ToLower(rawHref), pfx) {
+						rawID = rawHref[len(pfx):]
 						break
 					}
 				}
-			}
-			if rawID == "" {
-				return full
-			}
-			if dashIdx := strings.LastIndexByte(rawID, '-'); dashIdx > 0 {
-				allDigits := true
-				for i := dashIdx + 1; i < len(rawID); i++ {
-					if rawID[i] < '0' || rawID[i] > '9' {
-						allDigits = false
-						break
+				if rawID == "" {
+					supID := strings.TrimSpace(sa["id"])
+					for _, pfx := range []string{"fnref:", "user-content-fnref-"} {
+						if strings.HasPrefix(strings.ToLower(supID), pfx) {
+							rawID = supID[len(pfx):]
+							break
+						}
 					}
 				}
-				if allDigits {
-					rawID = rawID[:dashIdx]
+				if rawID == "" {
+					supSearch = supPos + loc[1]
+					continue
 				}
-			}
-			var cleanID strings.Builder
-			for i := 0; i < len(rawID); i++ {
-				c := rawID[i]
-				if isASCIIAlnumExtract(c) || c == '_' || c == '-' {
-					cleanID.WriteByte(c)
+				if dashIdx := strings.LastIndexByte(rawID, '-'); dashIdx > 0 {
+					allDigits := true
+					for i := dashIdx + 1; i < len(rawID); i++ {
+						if rawID[i] < '0' || rawID[i] > '9' {
+							allDigits = false
+							break
+						}
+					}
+					if allDigits {
+						rawID = rawID[:dashIdx]
+					}
 				}
+				var cleanID strings.Builder
+				for i := 0; i < len(rawID); i++ {
+					c := rawID[i]
+					if isASCIIAlnumExtract(c) || c == '_' || c == '-' {
+						cleanID.WriteByte(c)
+					}
+				}
+				if cleanID.Len() == 0 {
+					supSearch = supPos + loc[1]
+					continue
+				}
+				supChunks = append(supChunks, out[supCursor:supPos], "[^"+cleanID.String()+"]")
+				supCursor = supPos + loc[1]
+				supSearch = supCursor
 			}
-			if cleanID.Len() == 0 {
-				return full
+			if len(supChunks) > 0 {
+				supChunks = append(supChunks, out[supCursor:])
+				out = strings.Join(supChunks, "")
 			}
-			return "[^" + cleanID.String() + "]"
-		})
+		}
 
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"section", "div"}, func(full, _, attrStr, inner string) string {
 			attrs := parseTagAttrsFullDocGo(attrStr)
@@ -3329,23 +4530,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 6. Propagate VitePress / Docusaurus / Prism wrapper `<div class="... language-ts ...">` onto `<pre>`.
-	if lo := getLowOut(); strings.Contains(lo, "<pre") &&
-		(strings.Contains(lo, "language-") || strings.Contains(lo, "lang-") || strings.Contains(lo, "highlight-source-")) &&
-		reVitePressLangFullDocGo.MatchString(out) {
-		out = reVitePressPreFullDocGo.ReplaceAllStringFunc(out, func(full string) string {
-			sub := reVitePressPreFullDocGo.FindStringSubmatch(full)
-			if len(sub) < 3 {
-				return full
-			}
-			lm := reVitePressLangFullDocGo.FindStringSubmatch(sub[1])
-			if len(lm) < 2 {
-				return full
-			}
-			cleanedMid := reShortBtnFullDocGo.ReplaceAllString(sub[2], "")
-			cleanedMid = reShortLangSpanFullDocGo.ReplaceAllString(cleanedMid, "")
-			return "<div" + sub[1] + ">" + cleanedMid + `<pre data-wrapper-lang="` + lm[1] + `"`
-		})
-	}
+	out = propagateVitePressPreLangLinearFullDocGo(out)
 
 	// 7. Strip MediaWiki visual math fallback `<img>` tags.
 	if strings.Contains(out, "mwe-math-fallback-image") {
@@ -3358,8 +4543,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 8. Mark `<math>` inside `.katex-display` or `.MathJax_Display` as block display.
-	lowMathDisp := getLowOut()
-	if strings.Contains(lowMathDisp, "katex-display") || strings.Contains(lowMathDisp, "mathjax_display") {
+	if indexFoldASCIIExtract(out, "katex-display") >= 0 || indexFoldASCIIExtract(out, "mathjax_display") >= 0 {
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"span", "div"}, func(full, _, attrStr, _ string) string {
 			if !hasClassTokenFullDocGo(attrStr, "katex-display") && !hasClassTokenFullDocGo(attrStr, "mathjax_display") {
 				return full
@@ -3374,7 +4558,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 9. Convert `<math>` (KaTeX `<annotation encoding="application/x-tex">`, MathML `alttext`, or Parsoid `data-mw`) to LaTeX.
-	if strings.Contains(getLowOut(), "<math") {
+	if indexFoldASCIIExtract(out, "<math") >= 0 {
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"math"}, func(full, _, attrStr, inner string) string {
 			attrs := parseTagAttrsFullDocGo(attrStr)
 			annotTex := ""
@@ -3425,7 +4609,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	}
 
 	// 10. Convert MathJax `<mjx-container data-latex="...">`.
-	if strings.Contains(getLowOut(), "<mjx-container") {
+	if indexFoldASCIIExtract(out, "<mjx-container") >= 0 {
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"mjx-container"}, func(full, _, attrStr, _ string) string {
 			attrs := parseTagAttrsFullDocGo(attrStr)
 			rawTex := attrs["data-latex"]
@@ -3451,7 +4635,7 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 	out = convertCalloutsLinearFullDocGo(out, stashInline)
 
 	// 12. Upgrade `<picture><source srcset="..."><img></picture>` to highest-resolution image candidate.
-	if strings.Contains(getLowOut(), "<picture") {
+	if indexFoldASCIIExtract(out, "<picture") >= 0 {
 		out = replacePairedHTMLElementsLinearFullDocGo(out, []string{"picture"}, func(full, _, _, inner string) string {
 			bestSrc := ""
 			scanHTMLTagsLinearFullDocGo(inner, func(tag scannedTagFullDocGo) bool {
@@ -3491,21 +4675,15 @@ func standardizeElementsInHTMLFullDocGo(rawHTML string, stashCode func(string) s
 }
 
 func pruneHighLinkDensityBlocksFullDocGo(rawHTML string) string {
-	lowRaw := asciiLowerExtractString(rawHTML)
-	if !strings.Contains(lowRaw, "<a") ||
-		(!strings.Contains(lowRaw, "<div") && !strings.Contains(lowRaw, "<section") && !strings.Contains(lowRaw, "<ul")) {
-		return rawHTML
-	}
-	beforeWords := countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(rawHTML, " ", maxHTMLScanCharsFullDocGo))
-	if beforeWords < 140 {
+	if !hasAnyExactOpenTagFoldASCIIFullDocGo(rawHTML, []string{"a"}) ||
+		!hasAnyExactOpenTagFoldASCIIFullDocGo(rawHTML, []string{"div", "section", "ul"}) {
 		return rawHTML
 	}
 	candidate := replacePairedHTMLElementsLinearFullDocGo(rawHTML, []string{"div", "section", "ul"}, func(full, tag, attrStr, inner string) string {
-		lowInner := asciiLowerExtractString(inner)
-		if strings.Contains(lowInner, "<pre") || strings.Contains(lowInner, "<code") ||
-			strings.Contains(lowInner, "<table") || strings.Contains(lowInner, "<h1") ||
-			strings.Contains(lowInner, "<article") || strings.Contains(lowInner, "<figure") ||
-			strings.Contains(lowInner, "<math") || strings.Contains(lowInner, "<"+tag) {
+		if !hasAnyExactOpenTagFoldASCIIFullDocGo(inner, []string{"a"}) {
+			return full
+		}
+		if hasAnyExactOpenTagFoldASCIIFullDocGo(inner, []string{"pre", "code", "table", "h1", "article", "figure", "math", tag}) {
 			return full
 		}
 		type aPair struct{ attrs, inner string }
@@ -3548,6 +4726,10 @@ func pruneHighLinkDensityBlocksFullDocGo(rawHTML string) string {
 	}, maxHTMLScanCharsFullDocGo, 12000)
 
 	if candidate == rawHTML {
+		return rawHTML
+	}
+	beforeWords := countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(rawHTML, " ", maxHTMLScanCharsFullDocGo))
+	if beforeWords < 140 {
 		return rawHTML
 	}
 	afterWords := countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(candidate, " ", maxHTMLScanCharsFullDocGo))
@@ -3805,6 +4987,628 @@ func extractStackExchangeHTMLFullDocGo(rawHTML, baseURL string, includeImages bo
 		}
 	}
 	return rawH1, strings.Join(sections, "\n\n"), true
+}
+
+func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (string, string, []string, bool) {
+	if rawHTML == "" {
+		return "", "", nil, false
+	}
+	hasRFCNum := strings.Contains(rawHTML, `id="rfcnum"`) || strings.Contains(rawHTML, `id='rfcnum'`)
+	hasSection := strings.Contains(rawHTML, `id="section-`) || strings.Contains(rawHTML, `id='section-`)
+	if !hasRFCNum || !hasSection {
+		return "", "", nil, false
+	}
+
+	title := SanitizeScrapedMeta(docTitle)
+	if title == "" {
+		if tOpen := indexFoldASCIIExtract(rawHTML, "<title"); tOpen >= 0 {
+			if tGt := strings.IndexByte(rawHTML[tOpen:], '>'); tGt >= 0 {
+				tStart := tOpen + tGt + 1
+				if tClose := indexFoldASCIIExtract(rawHTML[tStart:], "</title"); tClose >= 0 && tClose < 1024 {
+					title = SanitizeScrapedMeta(DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(rawHTML[tStart:tStart+tClose], " ", 1024)))
+				}
+			}
+		}
+	}
+
+	slice := rawHTML
+	trackXML2RFCDivDepth := false
+	if xmlIdx := strings.Index(rawHTML, `<div class="xml2rfc">`); xmlIdx >= 0 {
+		slice = rawHTML[xmlIdx:]
+		trackXML2RFCDivDepth = true
+	} else if xmlIdx := strings.Index(rawHTML, `<div class='xml2rfc'>`); xmlIdx >= 0 {
+		slice = rawHTML[xmlIdx:]
+		trackXML2RFCDivDepth = true
+	} else {
+		metaIdx := strings.Index(rawHTML, `<div id="internal-metadata"`)
+		if metaIdx < 0 {
+			metaIdx = strings.Index(rawHTML, `<div id='internal-metadata'`)
+		}
+		rfcIdx := strings.Index(rawHTML, `<h1 id="rfcnum"`)
+		if rfcIdx < 0 {
+			rfcIdx = strings.Index(rawHTML, `<h1 id='rfcnum'`)
+		}
+		startIdx := rfcIdx
+		if metaIdx >= 0 && (startIdx < 0 || metaIdx < startIdx) {
+			startIdx = metaIdx
+		}
+		if startIdx > 0 {
+			slice = rawHTML[startIdx:]
+		}
+	}
+	if len(slice) > maxHTMLScanCharsFullDocGo {
+		slice = truncateUTF8SafeFullDocGo(slice, maxHTMLScanCharsFullDocGo)
+	}
+
+	type rfcListFrame struct {
+		isOL  bool
+		olIdx int
+	}
+
+	var out strings.Builder
+	out.Grow(len(slice) / 2)
+	var links []string
+	seenLinks := make(map[string]bool)
+
+	var rfcNumBuf, rfcTitleBuf strings.Builder
+	var preBuf, headingBuf, linkBuf, codeBuf, cellBuf, dtBuf strings.Builder
+	var tableRows [][]string
+	var curRow []string
+	var listStack []rfcListFrame
+
+	inPre := false
+	preLang := ""
+	inHeading := 0
+	headingRole := "" // "rfcnum" | "title" | ""
+	inLink := false
+	linkHref := ""
+	inCode := false
+	inTable := false
+	inCell := false
+	inDT := false
+	inBlockquote := false
+	liFirstParaPending := false
+	divDepth := 0
+
+	skipTag := ""
+	skipDepth := 0
+	prevEnd := 0
+	needSpace := false
+
+	appendProseChunk := func(dst *strings.Builder, s string, allowSpace bool) {
+		if s == "" {
+			return
+		}
+		dec := s
+		if strings.IndexByte(s, '&') >= 0 {
+			dec = decodeMarkdownProseEntitiesPreservingLinksAndLtGo(s)
+		}
+		nDec := len(dec)
+		if nDec == 0 {
+			return
+		}
+		i := 0
+		for i < nDec && (dec[i] == ' ' || dec[i] == '\t' || dec[i] == '\r' || dec[i] == '\n' || dec[i] == '\f' || dec[i] == '\v') {
+			i++
+		}
+		hadLead := i > 0
+		if i == nDec {
+			if allowSpace && dst.Len() > 0 {
+				needSpace = true
+			}
+			return
+		}
+		end := nDec
+		for end > i && (dec[end-1] == ' ' || dec[end-1] == '\t' || dec[end-1] == '\r' || dec[end-1] == '\n' || dec[end-1] == '\f' || dec[end-1] == '\v') {
+			end--
+		}
+		hadTrail := end < nDec
+		if (needSpace || hadLead) && dst.Len() > 0 {
+			cur := dst.String()
+			lastB := cur[len(cur)-1]
+			if lastB != '\n' && lastB != ' ' && lastB != '\t' {
+				dst.WriteByte(' ')
+			}
+		}
+		// Collapse internal ASCII whitespace runs directly into dst without extra builder allocation.
+		runStart := i
+		for k := i; k < end; {
+			b := dec[k]
+			if b == ' ' || b == '\t' || b == '\r' || b == '\n' || b == '\f' || b == '\v' {
+				if k > runStart {
+					dst.WriteString(dec[runStart:k])
+				}
+				dst.WriteByte(' ')
+				k++
+				for k < end && (dec[k] == ' ' || dec[k] == '\t' || dec[k] == '\r' || dec[k] == '\n' || dec[k] == '\f' || dec[k] == '\v') {
+					k++
+				}
+				runStart = k
+				continue
+			}
+			k++
+		}
+		if runStart < end {
+			dst.WriteString(dec[runStart:end])
+		}
+		needSpace = hadTrail
+	}
+
+	activeBuf := func() *strings.Builder {
+		if inCode {
+			return &codeBuf
+		}
+		if inLink {
+			return &linkBuf
+		}
+		if inHeading > 0 {
+			if headingRole == "rfcnum" {
+				return &rfcNumBuf
+			}
+			if headingRole == "title" {
+				return &rfcTitleBuf
+			}
+			return &headingBuf
+		}
+		if inCell {
+			return &cellBuf
+		}
+		if inDT {
+			return &dtBuf
+		}
+		return &out
+	}
+
+	flushSpaceTo := func(dst *strings.Builder) {
+		if needSpace && dst.Len() > 0 {
+			s := dst.String()
+			last := s[len(s)-1]
+			if last != ' ' && last != '\n' && last != '\t' {
+				dst.WriteByte(' ')
+			}
+		}
+		needSpace = false
+	}
+
+	writeTextSegment := func(seg string) {
+		if seg == "" || skipDepth > 0 {
+			return
+		}
+		if inPre {
+			preBuf.WriteString(seg)
+			return
+		}
+		if inCode {
+			codeBuf.WriteString(seg)
+			return
+		}
+		dst := activeBuf()
+		appendProseChunk(dst, seg, true)
+	}
+
+	ensureLineBreak := func(minNewlines int) {
+		if inPre || inCell || inHeading > 0 || inDT {
+			return
+		}
+		needSpace = false
+		cur := out.String()
+		if cur == "" {
+			return
+		}
+		nl := 0
+		for i := len(cur) - 1; i >= 0 && nl < minNewlines; i-- {
+			if cur[i] == '\n' {
+				nl++
+			} else if cur[i] != ' ' && cur[i] != '\t' {
+				break
+			}
+		}
+		for nl < minNewlines {
+			out.WriteByte('\n')
+			nl++
+		}
+	}
+
+	scanHTMLTagsLinearFullDocGo(slice, func(tag scannedTagFullDocGo) bool {
+		if tag.index > prevEnd {
+			writeTextSegment(slice[prevEnd:tag.index])
+		}
+		prevEnd = tag.end
+
+		t := tag.tagNameLower
+		isSelf := !tag.isClosing && (voidHTMLTagsFullDocGo[t] || tag.isSelfClosing)
+
+		if trackXML2RFCDivDepth && t == "div" && !inPre {
+			if !tag.isClosing && !isSelf {
+				divDepth++
+			} else if tag.isClosing {
+				divDepth--
+				if divDepth <= 0 {
+					return false
+				}
+			}
+		}
+		if tag.isClosing && t == "body" {
+			return false
+		}
+
+		if skipDepth > 0 {
+			if t == skipTag {
+				if tag.isClosing {
+					skipDepth--
+					if skipDepth == 0 {
+						skipTag = ""
+					}
+				} else if !isSelf {
+					skipDepth++
+				}
+			}
+			return true
+		}
+
+		if inPre {
+			if tag.isClosing && t == "pre" {
+				decoded := strings.TrimSpace(DecodeHTMLEntities(preBuf.String()))
+				if decoded != "" {
+					ensureLineBreak(2)
+					out.WriteString(MakeSafeCodeFence(decoded, preLang, false))
+					out.WriteString("\n\n")
+				}
+				preBuf.Reset()
+				preLang = ""
+				inPre = false
+				needSpace = false
+			} else if !tag.isClosing && t == "br" {
+				preBuf.WriteByte('\n')
+			}
+			return true
+		}
+
+		if !tag.isClosing && !isSelf && (t == "script" || t == "style" || t == "noscript" || t == "svg" || t == "nav" || t == "button" || t == "iframe" || t == "head") {
+			skipTag = t
+			skipDepth = 1
+			return true
+		}
+
+		if !tag.isClosing && t == "table" && !isSelf && indexFoldASCIIExtract(tag.attrs, "ears") >= 0 && hasClassTokenFullDocGo(tag.attrs, "ears") {
+			skipTag = "table"
+			skipDepth = 1
+			return true
+		}
+
+		if !tag.isClosing && t == "a" && !isSelf && (indexFoldASCIIExtract(tag.attrs, "pilcrow") >= 0 || indexFoldASCIIExtract(tag.attrs, "toplink") >= 0) &&
+			(hasClassTokenFullDocGo(tag.attrs, "pilcrow") || hasClassTokenFullDocGo(tag.attrs, "toplink")) {
+			skipTag = "a"
+			skipDepth = 1
+			return true
+		}
+
+		switch t {
+		case "pre":
+			if !tag.isClosing && !isSelf {
+				inPre = true
+				preBuf.Reset()
+				preLang = ""
+			}
+		case "code", "kbd":
+			if !tag.isClosing && !isSelf && !inCode {
+				flushSpaceTo(activeBuf())
+				inCode = true
+				codeBuf.Reset()
+			} else if tag.isClosing && inCode {
+				span := formatInlineCodeSpanGo(DecodeHTMLEntities(codeBuf.String()))
+				inCode = false
+				codeBuf.Reset()
+				if span != "" {
+					dst := activeBuf()
+					flushSpaceTo(dst)
+					dst.WriteString(span)
+					needSpace = false
+				}
+			}
+		case "a":
+			if !tag.isClosing && !isSelf && !inLink {
+				flushSpaceTo(activeBuf())
+				inLink = true
+				linkBuf.Reset()
+				linkHref = ""
+				if tag.attrs != "" && indexFoldASCIIExtract(tag.attrs, "href") >= 0 {
+					if rawHref, okHref := getAttrValueLinearDeclHTML(tag.attrs, "href"); okHref {
+						trimmedHref := strings.TrimSpace(rawHref)
+						if trimmedHref != "" && trimmedHref[0] != '#' {
+							linkHref = resolveHTTPSHrefFullDocGo(trimmedHref, baseURL, true)
+							if linkHref != "" && len(links) < 250 && !seenLinks[linkHref] {
+								seenLinks[linkHref] = true
+								links = append(links, linkHref)
+							}
+						}
+					}
+				}
+			} else if tag.isClosing && inLink {
+				rawLink := linkBuf.String()
+				trailSpace := needSpace || (len(rawLink) > 0 && rawLink[len(rawLink)-1] == ' ')
+				lbl := strings.TrimSpace(rawLink)
+				href := linkHref
+				inLink = false
+				linkBuf.Reset()
+				linkHref = ""
+				needSpace = false
+				if lbl != "" {
+					dst := activeBuf()
+					flushSpaceTo(dst)
+					if href != "" && inHeading == 0 {
+						dst.WriteByte('[')
+						dst.WriteString(escapeMarkdownLinkLabelGo(lbl))
+						dst.WriteString("](")
+						dst.WriteString(href)
+						dst.WriteByte(')')
+					} else {
+						dst.WriteString(lbl)
+					}
+				}
+				if trailSpace {
+					needSpace = true
+				}
+			}
+		case "h1", "h2", "h3", "h4", "h5", "h6":
+			lvl := int(t[1] - '0')
+			if !tag.isClosing && !isSelf && inHeading == 0 {
+				inHeading = lvl
+				headingRole = ""
+				headingBuf.Reset()
+				if lvl == 1 && tag.attrs != "" && indexFoldASCIIExtract(tag.attrs, "id") >= 0 {
+					idVal := strings.TrimSpace(parseTagAttrsFullDocGo(tag.attrs)["id"])
+					if idVal == "rfcnum" {
+						headingRole = "rfcnum"
+						rfcNumBuf.Reset()
+					} else if idVal == "title" {
+						headingRole = "title"
+						rfcTitleBuf.Reset()
+					}
+				}
+			} else if tag.isClosing && inHeading > 0 {
+				role := headingRole
+				hLvl := inHeading
+				inHeading = 0
+				headingRole = ""
+				if role == "" {
+					txt := cleanHeadingPermalinksFullDocGo(strings.TrimSpace(headingBuf.String()))
+					headingBuf.Reset()
+					if txt != "" {
+						ensureLineBreak(2)
+						out.WriteString(strings.Repeat("#", hLvl))
+						out.WriteByte(' ')
+						out.WriteString(escapeDeclMarkdownBrackets(txt))
+						out.WriteString("\n\n")
+						needSpace = false
+					}
+				}
+			}
+		case "table":
+			if !tag.isClosing && !isSelf && !inTable {
+				inTable = true
+				tableRows = nil
+				curRow = nil
+			} else if tag.isClosing && inTable {
+				inTable = false
+				inCell = false
+				cellBuf.Reset()
+				if len(tableRows) > 0 {
+					cols := 0
+					for _, r := range tableRows {
+						if len(r) > cols {
+							cols = len(r)
+						}
+					}
+					if cols > 0 {
+						ensureLineBreak(2)
+						for ri, r := range tableRows {
+							out.WriteString("| ")
+							for ci := 0; ci < cols; ci++ {
+								if ci > 0 {
+									out.WriteString(" | ")
+								}
+								if ci < len(r) {
+									out.WriteString(r[ci])
+								}
+							}
+							out.WriteString(" |\n")
+							if ri == 0 {
+								out.WriteByte('|')
+								for ci := 0; ci < cols; ci++ {
+									out.WriteString(" --- |")
+								}
+								out.WriteByte('\n')
+							}
+						}
+						out.WriteByte('\n')
+					}
+				}
+				tableRows = nil
+				curRow = nil
+				needSpace = false
+			}
+		case "tr":
+			if inTable {
+				if !tag.isClosing && !isSelf {
+					curRow = nil
+				} else if tag.isClosing {
+					hasContent := false
+					for _, c := range curRow {
+						if c != "" {
+							hasContent = true
+							break
+						}
+					}
+					if hasContent {
+						tableRows = append(tableRows, curRow)
+					}
+					curRow = nil
+				}
+			}
+		case "th", "td":
+			if inTable {
+				if !tag.isClosing && !isSelf {
+					inCell = true
+					cellBuf.Reset()
+					needSpace = false
+				} else if tag.isClosing && inCell {
+					cellText := strings.ReplaceAll(strings.TrimSpace(cellBuf.String()), "|", `\|`)
+					curRow = append(curRow, cellText)
+					cellBuf.Reset()
+					inCell = false
+					needSpace = false
+				}
+			}
+		case "ul", "ol":
+			if !inTable {
+				if !tag.isClosing && !isSelf {
+					ensureLineBreak(1)
+					listStack = append(listStack, rfcListFrame{isOL: t == "ol"})
+				} else if tag.isClosing && len(listStack) > 0 {
+					listStack = listStack[:len(listStack)-1]
+					liFirstParaPending = false
+					if len(listStack) == 0 {
+						ensureLineBreak(2)
+					}
+				}
+			}
+		case "li":
+			if !inTable && len(listStack) > 0 {
+				if !tag.isClosing && !isSelf {
+					ensureLineBreak(1)
+					indent := strings.Repeat("  ", len(listStack)-1)
+					top := &listStack[len(listStack)-1]
+					out.WriteString(indent)
+					if top.isOL {
+						top.olIdx++
+						out.WriteString(strconv.Itoa(top.olIdx))
+						out.WriteString(". ")
+					} else {
+						out.WriteString("- ")
+					}
+					liFirstParaPending = true
+					needSpace = false
+				} else if tag.isClosing {
+					liFirstParaPending = false
+					ensureLineBreak(1)
+				}
+			}
+		case "dl":
+			if !inTable {
+				ensureLineBreak(2)
+			}
+		case "dt":
+			if !inTable {
+				if !tag.isClosing && !isSelf {
+					inDT = true
+					dtBuf.Reset()
+					needSpace = false
+				} else if tag.isClosing && inDT {
+					term := strings.TrimSpace(dtBuf.String())
+					dtBuf.Reset()
+					inDT = false
+					if term != "" {
+						ensureLineBreak(1)
+						out.WriteString("**")
+						out.WriteString(term)
+						out.WriteString("**: ")
+					}
+					needSpace = false
+				}
+			}
+		case "dd":
+			if !inTable {
+				if tag.isClosing {
+					ensureLineBreak(2)
+				}
+			}
+		case "blockquote":
+			if !tag.isClosing && !isSelf {
+				inBlockquote = true
+				ensureLineBreak(2)
+				out.WriteString("> ")
+				needSpace = false
+			} else if tag.isClosing {
+				inBlockquote = false
+				ensureLineBreak(2)
+			}
+		case "p":
+			if !inTable {
+				if !tag.isClosing && !isSelf {
+					if liFirstParaPending {
+						liFirstParaPending = false
+					} else if len(listStack) > 0 {
+						ensureLineBreak(1)
+						out.WriteString(strings.Repeat("  ", len(listStack)))
+						needSpace = false
+					} else if inBlockquote {
+						ensureLineBreak(1)
+						out.WriteString("> ")
+						needSpace = false
+					} else {
+						ensureLineBreak(2)
+					}
+				} else if tag.isClosing {
+					if len(listStack) > 0 {
+						ensureLineBreak(1)
+					} else {
+						ensureLineBreak(2)
+					}
+				}
+			}
+		case "br":
+			if inCell || inHeading > 0 || inDT || inLink {
+				needSpace = true
+			} else {
+				ensureLineBreak(1)
+			}
+		case "hr":
+			if !inTable {
+				ensureLineBreak(2)
+				out.WriteString("---\n\n")
+			}
+		case "div", "section":
+			if !inTable && len(listStack) == 0 {
+				ensureLineBreak(1)
+			}
+		}
+		return true
+	}, maxHTMLScanCharsFullDocGo, false)
+
+	if prevEnd < len(slice) && !trackXML2RFCDivDepth {
+		writeTextSegment(slice[prevEnd:])
+	}
+
+	rfcNum := strings.TrimSpace(rfcNumBuf.String())
+	rfcT := strings.TrimSpace(rfcTitleBuf.String())
+	if title == "" {
+		if rfcNum != "" && rfcT != "" {
+			title = rfcNum + " - " + rfcT
+		} else if rfcT != "" {
+			title = rfcT
+		} else {
+			title = rfcNum
+		}
+	}
+
+	md := strings.TrimSpace(collapseExcessBlankLinesGo(out.String()))
+	if len(md) < 80 {
+		return "", "", nil, false
+	}
+	if title != "" && !strings.HasPrefix(md, "# ") {
+		md = "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + md
+	}
+	return title, md, links, true
+}
+
+func extractIETFRfcFastFullDocGo(rawHTML, docTitle, baseURL string) (string, string, []string, bool) {
+	if strings.Contains(rawHTML, `class="newpage"`) || strings.Contains(rawHTML, `class='newpage'`) {
+		if rfcMD, ok := extractIETFRfcFullDocGo(rawHTML, "", docTitle); ok {
+			return docTitle, rfcMD, nil, true
+		}
+	}
+	return extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle)
 }
 
 func extractIETFRfcFullDocGo(rawHTML, currentMD, docTitle string) (string, bool) {
@@ -4129,6 +5933,334 @@ func sanitizeHTMLLangAttrFullDocGo(raw string) string {
 
 // ExtractHTMLDocumentFull extracts clean GFM Markdown, metadata, links, images, branding,
 // structured JSON-LD data, and optional paginated slices from raw HTML without external DOM dependencies.
+func insertSpaceBeforeAnchorLinearFullDocGo(s string) string {
+	if !strings.Contains(s, "<a") {
+		return s
+	}
+	var sb strings.Builder
+	last := 0
+	pos := 0
+	n := len(s)
+	for pos < n {
+		rel := strings.Index(s[pos:], "<a")
+		if rel < 0 {
+			break
+		}
+		idx := pos + rel
+		if idx > 0 && isASCIIAlnumExtract(s[idx-1]) {
+			if idx+2 == n || !(isASCIIAlnumExtract(s[idx+2]) || s[idx+2] == '_') {
+				if sb.Cap() == 0 {
+					sb.Grow(n + 32)
+				}
+				sb.WriteString(s[last:idx])
+				sb.WriteByte(' ')
+				last = idx
+			}
+		}
+		pos = idx + 2
+	}
+	if last == 0 {
+		return s
+	}
+	sb.WriteString(s[last:])
+	return sb.String()
+}
+
+func insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(s, closeTagLower, openTagLower string) string {
+	cLen := len(closeTagLower)
+	oLen := len(openTagLower)
+	if len(s) < cLen+oLen {
+		return s
+	}
+	var sb strings.Builder
+	last := 0
+	pos := 0
+	n := len(s)
+	for pos+cLen+oLen <= n {
+		rel := indexFoldASCIIExtract(s[pos:], closeTagLower)
+		if rel < 0 {
+			break
+		}
+		idx := pos + rel
+		mid := idx + cLen
+		if mid+oLen <= n && hasASCIIPrefixFoldExtractGo(s[mid:], openTagLower) {
+			after := mid + oLen
+			if after == n || !(isASCIIAlnumExtract(s[after]) || s[after] == '_') {
+				if sb.Cap() == 0 {
+					sb.Grow(n + 16)
+				}
+				sb.WriteString(s[last:mid])
+				sb.WriteByte(' ')
+				last = mid
+			}
+		}
+		pos = idx + cLen
+	}
+	if last == 0 {
+		return s
+	}
+	sb.WriteString(s[last:])
+	return sb.String()
+}
+
+func replaceMdnLangHeadersLinearFullDocGo(md string) string {
+	if !strings.Contains(md, "```") {
+		return md
+	}
+	var sb strings.Builder
+	last := 0
+	pos := 0
+	n := len(md)
+	for pos < n {
+		rel := strings.Index(md[pos:], "```")
+		if rel < 0 {
+			break
+		}
+		fenceIdx := pos + rel
+		winStart := fenceIdx - 48
+		if winStart < last {
+			winStart = last
+		}
+		lineEndRel := strings.IndexByte(md[fenceIdx+3:], '\n')
+		if lineEndRel >= 0 && lineEndRel <= 64 {
+			winEnd := fenceIdx + 3 + lineEndRel + 1
+			idx := reMdnLangHeaderFullDocGo.FindStringSubmatchIndex(md[winStart:winEnd])
+			if len(idx) >= 8 && !(winStart > 0 && idx[2] == idx[3]) {
+				mStart := winStart + idx[0]
+				mEnd := winStart + idx[1]
+				lang := strings.TrimSpace(md[winStart+idx[6] : winStart+idx[7]])
+				if lang == "" {
+					lang = normalizeFenceLangFullDocGo(md[winStart+idx[4] : winStart+idx[5]])
+				}
+				if sb.Cap() == 0 {
+					sb.Grow(n)
+				}
+				sb.WriteString(md[last:mStart])
+				sb.WriteString(md[winStart+idx[2] : winStart+idx[3]])
+				sb.WriteString("```")
+				sb.WriteString(lang)
+				sb.WriteByte('\n')
+				last = mEnd
+				pos = mEnd
+				continue
+			}
+		}
+		pos = fenceIdx + 3
+	}
+	if last == 0 {
+		return md
+	}
+	sb.WriteString(md[last:])
+	return sb.String()
+}
+
+func hasListBlockMarkerQuickFullDocGo(seg string) bool {
+	if strings.Contains(seg, "```") || strings.Contains(seg, "~~~") || strings.Contains(seg, "@@EFFENCE_") || strings.Contains(seg, "@@EFCODE_") {
+		return reListBlockContentFullDocGo.MatchString(seg)
+	}
+	if strings.IndexByte(seg, '#') < 0 && strings.IndexByte(seg, '|') < 0 && strings.IndexByte(seg, '>') < 0 {
+		return false
+	}
+	pos := 0
+	n := len(seg)
+	for pos < n {
+		for pos < n && (seg[pos] == ' ' || seg[pos] == '\t') {
+			pos++
+		}
+		if pos < n && (seg[pos] == '#' || seg[pos] == '|' || seg[pos] == '>') {
+			return reListBlockContentFullDocGo.MatchString(seg)
+		}
+		rel := strings.IndexByte(seg[pos:], '\n')
+		if rel < 0 {
+			break
+		}
+		pos += rel + 1
+	}
+	return false
+}
+
+func hasPrefixFoldASCIIFullDoc(s, prefixLower string) bool {
+	if len(s) < len(prefixLower) {
+		return false
+	}
+	for i := 0; i < len(prefixLower); i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 32
+		}
+		if c != prefixLower[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func hasSuffixFoldASCIIFullDoc(s, suffixLower string) bool {
+	if len(s) < len(suffixLower) {
+		return false
+	}
+	off := len(s) - len(suffixLower)
+	for i := 0; i < len(suffixLower); i++ {
+		c := s[off+i]
+		if c >= 'A' && c <= 'Z' {
+			c += 32
+		}
+		if c != suffixLower[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func extractPreOnlyDocumentFastFullDocGo(boundedRawHTML string) (string, bool) {
+	md, _, _, ok := extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML)
+	return md, ok
+}
+
+func extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML string) (string, string, int, bool) {
+	headLim := len(boundedRawHTML)
+	if headLim > 4096 {
+		headLim = 4096
+	}
+	preIdx := indexFoldASCIIExtract(boundedRawHTML[:headLim], "<pre")
+	if preIdx < 0 || preIdx+4 >= len(boundedRawHTML) {
+		return "", "", 0, false
+	}
+	after := boundedRawHTML[preIdx+4]
+	if after != '>' && !isASCIIWhitespaceByte(after) && after != '/' {
+		return "", "", 0, false
+	}
+	prefix := boundedRawHTML[:preIdx]
+	for _, dis := range []string{"<main", "<article", "<section", "<table", "<ul", "<ol", "<p", "<h1", "<h2", "<h3", "<div", "<blockquote", "<form", "<nav", "<header", "<aside", "<footer"} {
+		if indexFoldASCIIExtract(prefix, dis) >= 0 {
+			return "", "", 0, false
+		}
+	}
+	preOpenEnd := -1
+	var quote byte
+	for cur := preIdx + 4; cur < len(boundedRawHTML); cur++ {
+		ch := boundedRawHTML[cur]
+		if quote != 0 {
+			if ch == quote {
+				quote = 0
+			}
+		} else if ch == '"' || ch == '\'' {
+			quote = ch
+		} else if ch == '>' {
+			preOpenEnd = cur + 1
+			break
+		}
+	}
+	if preOpenEnd < 0 {
+		return "", "", 0, false
+	}
+	preEnd := len(boundedRawHTML)
+	suffixStart := len(boundedRawHTML)
+	if closeRel := indexFoldASCIIExtract(boundedRawHTML[preOpenEnd:], "</pre"); closeRel >= 0 {
+		closeIdx := preOpenEnd + closeRel
+		if closeIdx-preOpenEnd < 64*1024 {
+			return "", "", 0, false
+		}
+		suffix := boundedRawHTML[closeIdx:]
+		for _, dis := range []string{"<main", "<article", "<section", "<table", "<ul", "<ol", "<p", "<h1", "<h2", "<h3", "<div", "<blockquote"} {
+			if indexFoldASCIIExtract(suffix, dis) >= 0 {
+				return "", "", 0, false
+			}
+		}
+		preEnd = closeIdx
+		suffixStart = closeIdx
+	} else if preEnd-preOpenEnd < 64*1024 {
+		return "", "", 0, false
+	}
+	inner := boundedRawHTML[preOpenEnd:preEnd]
+	if strings.IndexByte(inner, '<') >= 0 && strings.IndexByte(inner, '>') >= 0 {
+		inner = stripHTMLTagsQuoteAwareLinearFullDocGo(inner, "", maxHTMLScanCharsFullDocGo)
+	}
+	if strings.IndexByte(inner, '&') >= 0 {
+		inner = decodeMarkdownProseEntitiesPreservingLinksAndLtGo(inner)
+	}
+	// Single-pass linear whitespace normalization (trim per-line horizontal space, collapse blank lines <= 1)
+	var sb strings.Builder
+	sb.Grow(len(inner))
+	n := len(inner)
+	pos := 0
+	blankRun := 0
+	emittedAny := false
+	for pos < n {
+		nlRel := strings.IndexByte(inner[pos:], '\n')
+		lineEnd := n
+		if nlRel >= 0 {
+			lineEnd = pos + nlRel
+		}
+		line := inner[pos:lineEnd]
+		if len(line) > 0 && line[len(line)-1] == '\r' {
+			line = line[:len(line)-1]
+		}
+		// Trim leading/trailing spaces & tabs
+		s := 0
+		e := len(line)
+		for s < e && (line[s] == ' ' || line[s] == '\t') {
+			s++
+		}
+		for e > s && (line[e-1] == ' ' || line[e-1] == '\t') {
+			e--
+		}
+		if s >= e {
+			if emittedAny {
+				blankRun++
+			}
+		} else {
+			if emittedAny {
+				if blankRun > 0 {
+					sb.WriteString("\n\n")
+				} else {
+					sb.WriteByte('\n')
+				}
+			}
+			blankRun = 0
+			emittedAny = true
+			// Collapse internal runs of >= 2 spaces/tabs to single space using slice writes
+			seg := line[s:e]
+			if strings.Contains(seg, "  ") || strings.IndexByte(seg, '\t') >= 0 {
+				runStart := 0
+				for i := 0; i < len(seg); {
+					ch := seg[i]
+					if ch == ' ' || ch == '\t' {
+						j := i + 1
+						for j < len(seg) && (seg[j] == ' ' || seg[j] == '\t') {
+							j++
+						}
+						if ch == '\t' || j-i > 1 {
+							if i > runStart {
+								sb.WriteString(seg[runStart:i])
+							}
+							sb.WriteByte(' ')
+							runStart = j
+						}
+						i = j
+					} else {
+						i++
+					}
+				}
+				if runStart < len(seg) {
+					sb.WriteString(seg[runStart:])
+				}
+			} else {
+				sb.WriteString(seg)
+			}
+		}
+		if nlRel < 0 {
+			break
+		}
+		pos = lineEnd + 1
+	}
+	out := sb.String()
+	if out == "" {
+		return "", "", 0, false
+	}
+	return out, prefix, suffixStart, true
+}
+
 func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedDocumentFull {
 	baseURL := strings.TrimSpace(opts.BaseURL)
 	onlyMainContent := opts.OnlyMainContent
@@ -4177,38 +6309,59 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	)
 
 	hasClosedTag := strings.IndexByte(boundedRawHTML, '<') >= 0 && strings.IndexByte(boundedRawHTML, '>') >= 0
+	preOnlyFast := false
+	preOnlyMD := ""
+	metaHTML := boundedRawHTML
 
 	if !opts.IsFragment && hasClosedTag {
-		if indexFoldASCIIExtract(boundedRawHTML, "ld+json") >= 0 ||
-			indexFoldASCIIExtract(boundedRawHTML, "ld&#x2b;json") >= 0 ||
-			indexFoldASCIIExtract(boundedRawHTML, "ld&#43;json") >= 0 {
-			jsonLdEntities = flattenJsonLdEntitiesFullDocGo(boundedRawHTML)
+		if opts.SkipUniversalExtractors {
+			if pMD, pPre, pSufStart, pOk := extractPreOnlyDocumentFastPartsFullDocGo(boundedRawHTML); pOk {
+				preOnlyFast = true
+				preOnlyMD = pMD
+				if pSufStart < len(boundedRawHTML) {
+					metaHTML = pPre + boundedRawHTML[pSufStart:]
+				} else {
+					metaHTML = pPre
+				}
+			}
+		}
+		if indexFoldASCIIExtract(metaHTML, "ld+json") >= 0 ||
+			(strings.Contains(metaHTML, "&#") && (indexFoldASCIIExtract(metaHTML, "ld&#x2b;json") >= 0 || indexFoldASCIIExtract(metaHTML, "ld&#43;json") >= 0)) {
+			jsonLdEntities = flattenJsonLdEntitiesFullDocGo(metaHTML)
 			schemaMeta = extractSchemaMetadataAndBodyFullDocGo(jsonLdEntities)
 		}
 
 		rawDocTitle := ""
-		hasDocTitle := false
-		replacePairedHTMLElementsLinearFullDocGo(boundedRawHTML, []string{"title"}, func(_, _, _, inner string) string {
-			if !hasDocTitle {
-				rawDocTitle = cleanInlineHTMLFullDocGo(inner)
-				hasDocTitle = true
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo, 4096)
+		if indexFoldASCIIExtract(metaHTML, "<title") >= 0 {
+			scanHTMLTagsSkippingRawTextLinearFullDocGo(metaHTML, func(tag scannedTagFullDocGo) bool {
+				if tag.isClosing || tag.isDeclaration || tag.tagNameLower != "title" {
+					return true
+				}
+				if tag.isSelfClosing {
+					return false
+				}
+				closePos := findNextValidCloseTagFoldGo(metaHTML, "</title", tag.end)
+				if closePos >= tag.end && closePos-tag.end <= 4096 {
+					rawDocTitle = cleanInlineHTMLFullDocGo(metaHTML[tag.end:closePos])
+				}
+				return false
+			}, maxHTMLScanCharsFullDocGo, false)
+		}
 
 		if rawDocTitle != "" && !isPlaceholderMetaValueFullDocGo(rawDocTitle) {
 			title = rawDocTitle
 		}
 
-		tagProbeHTML := boundedRawHTML
-		if lastGt := strings.LastIndexByte(boundedRawHTML, '>'); lastGt >= 0 && lastGt+1 < len(boundedRawHTML) {
-			tagProbeHTML = boundedRawHTML[:lastGt+1]
+		tagProbeHTML := metaHTML
+		if lastGt := strings.LastIndexByte(metaHTML, '>'); lastGt >= 0 && lastGt+1 < len(metaHTML) {
+			tagProbeHTML = metaHTML[:lastGt+1]
 		}
-		lowBounded := asciiLowerExtractString(tagProbeHTML)
-		if strings.Contains(lowBounded, "<html") || strings.Contains(lowBounded, "<meta") ||
-			strings.Contains(lowBounded, "<link") || strings.Contains(lowBounded, "<time") ||
-			strings.Contains(lowBounded, "<relative-time") || strings.Contains(lowBounded, "<img") {
-			scanHTMLTagsLinearFullDocGo(tagProbeHTML, func(tag scannedTagFullDocGo) bool {
+		if indexFoldASCIIExtract(tagProbeHTML, "<html") >= 0 || indexFoldASCIIExtract(tagProbeHTML, "<meta") >= 0 ||
+			indexFoldASCIIExtract(tagProbeHTML, "<link") >= 0 || indexFoldASCIIExtract(tagProbeHTML, "<time") >= 0 ||
+			indexFoldASCIIExtract(tagProbeHTML, "<relative-time") >= 0 || indexFoldASCIIExtract(tagProbeHTML, "<img") >= 0 {
+			headMask := buildTagFirstByteMaskFullDocGo("hmltri")
+			bodyProbeMask := buildTagFirstByteMaskFullDocGo("tri")
+			probeCallback := func(tag scannedTagFullDocGo) bool {
 				if tag.isClosing || tag.isDeclaration {
 					return true
 				}
@@ -4321,7 +6474,28 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 					}
 				}
 				return true
-			}, maxHTMLScanCharsFullDocGo, false)
+			}
+			headCloseIdx := -1
+			if len(tagProbeHTML) > 64*1024 {
+				searchLim := len(tagProbeHTML)
+				if searchLim > 256*1024 {
+					searchLim = 256 * 1024
+				}
+				headCloseIdx = indexFoldASCIIExtract(tagProbeHTML[:searchLim], "</head")
+			}
+			if headCloseIdx > 0 {
+				scanHTMLTagsFilteredSkippingRawTextFullDocGo(tagProbeHTML[:headCloseIdx], &headMask, probeCallback, maxHTMLScanCharsFullDocGo, false)
+				if firstDatetimeAttr == "" || logo == "" {
+					scanHTMLTagsFilteredSkippingRawTextFullDocGo(tagProbeHTML[headCloseIdx:], &bodyProbeMask, func(tag scannedTagFullDocGo) bool {
+						if !probeCallback(tag) {
+							return false
+						}
+						return firstDatetimeAttr == "" || logo == ""
+					}, maxHTMLScanCharsFullDocGo, false)
+				}
+			} else {
+				scanHTMLTagsFilteredSkippingRawTextFullDocGo(tagProbeHTML, &headMask, probeCallback, maxHTMLScanCharsFullDocGo, false)
+			}
 		}
 
 		if author == "" && len(citationAuthors) > 0 {
@@ -4356,10 +6530,10 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			}
 		}
 
-		colors, fonts = extractStyleSignals(boundedRawHTML)
+		colors, fonts = extractStyleSignals(metaHTML)
 
-		if markdownAlternateURL == "" && strings.Contains(boundedRawHTML, "available as Markdown at") {
-			if m := reCommentCompanionFullDocGo.FindStringSubmatch(boundedRawHTML); len(m) >= 2 {
+		if markdownAlternateURL == "" && strings.Contains(metaHTML, "available as Markdown at") {
+			if m := reCommentCompanionFullDocGo.FindStringSubmatch(metaHTML); len(m) >= 2 {
 				markdownAlternateURL = resolveHTTPSHrefFullDocGo(m[1], baseURL, false)
 			}
 		}
@@ -4370,7 +6544,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	var substackPreload *substackPreloadFullDocGo
 	var hnExtracted *hnExtractedResultFullDocGo
 
-	if hasDefaultHTMLScoping && hasClosedTag {
+	if hasDefaultHTMLScoping && hasClosedTag && !preOnlyFast {
 		ytMeta = ExtractYouTubeWatchMetadataFromHTML(boundedRawHTML, baseURL)
 		substackPreload = extractSubstackPreloadDataFullDocGo(boundedRawHTML)
 		if substackPreload != nil {
@@ -4403,1015 +6577,997 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 
 	var noscriptChunks []string
 	var withoutCommentsAndScripts string
-	if !hasClosedTag {
-		withoutCommentsAndScripts = stripHTMLCommentsLinearFullDocGo(boundedRawHTML, maxHTMLScanCharsFullDocGo)
-	} else {
-		// Promote `<noscript><img ...></noscript>` and capture `<noscript>` SSR prose fallbacks (>=35 words).
-		withPromotedNoscript := replaceHTMLTagBlocksLinearFullDocGo(boundedRawHTML, "noscript", func(_, _, inner string) string {
-			trimmedInner := strings.TrimSpace(inner)
-			singleImg := false
-			scanHTMLTagsLinearFullDocGo(trimmedInner, func(tag scannedTagFullDocGo) bool {
-				if tag.index == 0 && tag.end == len(trimmedInner) && !tag.isClosing && tag.tagNameLower == "img" {
-					singleImg = true
-				}
-				return false
-			}, 4096, false)
-			if singleImg {
-				return trimmedInner
-			}
-			if countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(trimmedInner, " ", maxHTMLScanCharsFullDocGo)) >= 35 {
-				noscriptChunks = append(noscriptChunks, trimmedInner)
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo)
-
-		// Convert YouTube & X/Twitter `<iframe>` embeds into clean Markdown links before stripping `<iframe>`.
-		withEmbedLinks := replaceHTMLTagBlocksLinearFullDocGo(withPromotedNoscript, "iframe", func(_, attrStr, _ string) string {
-			attrs := parseTagAttrsFullDocGo(attrStr)
-			src := attrs["src"]
-			if src == "" {
-				src = attrs["data-src"]
-			}
-			if src == "" {
-				return ""
-			}
-			if yt := reYouTubeEmbedFullDocGo.FindStringSubmatch(src); len(yt) >= 2 {
-				return "\n\n[Embedded YouTube Video](https://www.youtube.com/watch?v=" + yt[1] + ")\n\n"
-			}
-			if xd := reTwitterDirectFullDocGo.FindStringSubmatch(src); len(xd) >= 3 {
-				return "\n\n[Embedded Post](https://x.com/" + xd[1] + "/status/" + xd[2] + ")\n\n"
-			}
-			if xe := reTwitterWidgetFullDocGo.FindStringSubmatch(src); len(xe) >= 2 {
-				return "\n\n[Embedded Post](https://x.com/i/status/" + xe[1] + ")\n\n"
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo)
-
-		// Preserve MathJax `<script type="math/tex">` equations before stripping `<script>` tags.
-		withMathScripts := withEmbedLinks
-		if indexFoldASCIIExtract(withEmbedLinks, "math/tex") >= 0 {
-			withMathScripts = replaceHTMLTagBlocksLinearFullDocGo(withEmbedLinks, "script", func(_, attrStr, inner string) string {
-				lowAttr := asciiLowerExtractString(attrStr)
-				if !strings.Contains(lowAttr, "math/tex") {
-					return ""
-				}
-				tex := normalizeLatexSourceFullDocGo(inner)
-				if tex == "" {
-					return ""
-				}
-				if strings.Contains(lowAttr, "mode=display") || strings.Contains(lowAttr, "mode = display") {
-					return "\n\n$$\n" + tex + "\n$$\n\n"
-				}
-				return "$" + strings.Join(strings.Fields(tex), " ") + "$"
-			}, maxHTMLScanCharsFullDocGo)
-		}
-
-		withoutComments := stripHTMLCommentsLinearFullDocGo(withMathScripts, maxHTMLScanCharsFullDocGo)
-		if strings.Contains(withoutComments, "<?") {
-			withoutComments = reBogusCommentFullDocGo.ReplaceAllString(withoutComments, "")
-		}
-		withoutSvg := stripHTMLTagsLinearFullDocGo(withoutComments, []string{"svg"}, " ", maxHTMLScanCharsFullDocGo)
-		withoutCommentsAndScripts = stripHTMLTagsLinearFullDocGo(withoutSvg, []string{
-			"head", "noscript", "template", "canvas", "iframe",
-			"include-fragment", "details-dialog", "details-menu", "tool-tip", "clipboard-copy",
-			"script", "style",
-		}, "", maxHTMLScanCharsFullDocGo)
-	}
-	work := withoutCommentsAndScripts
-
-	primaryH1Text := ""
-	if onlyMainContent && len(includeTags) == 0 && indexFoldASCIIExtract(work, "<h1") >= 0 {
-		h1ScanSrc := stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
-		replacePairedHTMLElementsLinearFullDocGo(h1ScanSrc, []string{"h1"}, func(_, _, _, hInner string) string {
-			if primaryH1Text == "" {
-				strippedChrome := replacePairedHTMLElementsLinearFullDocGo(hInner, []string{"span", "a"}, func(sf, st, sa, si string) string {
-					if st == "span" && (hasClassTokenFullDocGo(sa, "mw-editsection") || hasClassTokenFullDocGo(sa, "mw-editsection-bracket") || hasClassTokenFullDocGo(sa, "mw-editsection-divider")) {
-						return ""
-					}
-					if st == "a" {
-						lowA := asciiLowerExtractString(sa)
-						if strings.Contains(lowA, "action=edit") || hasClassTokenFullDocGo(sa, "pilcrow") || hasClassTokenFullDocGo(sa, "headerlink") || hasClassTokenFullDocGo(sa, "doc-anchor") {
-							return ""
-						}
-						lbl := cleanInlineHTMLFullDocGo(si)
-						if lbl == "¶" || lbl == "§" || lbl == "#" {
-							return ""
-						}
-					}
-					return sf
-				}, 2048, 2048)
-				if cleaned := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(strippedChrome)); cleaned != "" {
-					primaryH1Text = cleaned
-				}
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo, 2048)
-	}
-
-	extractedMarkdownBodyOnly := false
-	workHasClosedTag := strings.IndexByte(work, '<') >= 0 && strings.IndexByte(work, '>') >= 0
-	if !workHasClosedTag {
-		// Fast path for plain text or unclosed-tag fragments (`work` contains zero closed HTML tags).
-	} else if len(includeTags) > 0 {
-		work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, includeTags, excludeTags)
-	} else if onlyMainContent {
-		work = stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
-		substackMarkup := ""
-		if strings.Contains(work, "markup") {
-			substackMarkup = applyIncludeAndExcludeTagSelectorsFullDocGo(work, []string{".markup"}, nil)
-		}
-		var mdBodyParts []string
-		var articleParts []string
-		replacePairedHTMLElementsLinearFullDocGo(work, []string{"article"}, func(_, _, aAttrs, aInner string) string {
-			articleParts = append(articleParts, aInner)
-			if hasClassTokenFullDocGo(aAttrs, "markdown-body") {
-				mdBodyParts = append(mdBodyParts, aInner)
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
-		joinedMdBody := strings.Join(mdBodyParts, "\n\n<hr/>\n\n")
-
-		firstMainEnd := -1
-		lastMainCloseIdx := -1
-		if indexFoldASCIIExtract(work, "<main") >= 0 {
-			scanHTMLTagsLinearFullDocGo(work, func(tag scannedTagFullDocGo) bool {
-				if tag.tagNameLower != "main" {
-					return true
-				}
-				if !tag.isClosing && !tag.isSelfClosing && firstMainEnd < 0 {
-					firstMainEnd = tag.end
-				} else if tag.isClosing && firstMainEnd >= 0 {
-					lastMainCloseIdx = tag.index
-				}
-				return true
-			}, maxHTMLScanCharsFullDocGo, false)
-		}
-		mainInner := ""
-		if firstMainEnd >= 0 && lastMainCloseIdx > firstMainEnd {
-			mainInner = work[firstMainEnd:lastMainCloseIdx]
-		}
-
-		isGitHubIssueOrPR := baseURL != "" && reGitHubIssueURLFullDocGo.MatchString(baseURL)
-		hasSubstackBodyMarkup := indexFoldASCIIExtract(work, "body markup") >= 0 || indexFoldASCIIExtract(work, "markup body") >= 0
-		if !isGitHubIssueOrPR && len(strings.TrimSpace(joinedMdBody)) >= 32 {
-			work = joinedMdBody
-			extractedMarkdownBodyOnly = true
-		} else if hasSubstackBodyMarkup && len(strings.TrimSpace(substackMarkup)) >= 64 {
-			work = substackMarkup
-			extractedMarkdownBodyOnly = true
-		} else if substackPreload != nil && substackPreload.bodyHTML != "" && (mainInner == "" || countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(mainInner, " ", maxHTMLScanCharsFullDocGo)) < 40) {
-			work = substackPreload.bodyHTML
-			extractedMarkdownBodyOnly = true
-		} else if len(strings.TrimSpace(mainInner)) >= 32 {
-			work = mainInner
-		} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 {
-			work = joinedArticles
-		} else if roleMain, rmOk := extractBalancedRoleMainHTMLFullDocGo(work); rmOk && len(strings.TrimSpace(roleMain)) >= 32 {
-			work = roleMain
-		} else {
-			work = stripHTMLTagsLinearFullDocGo(work, []string{"header"}, "", maxHTMLScanCharsFullDocGo)
-		}
-
-		if len(excludeTags) > 0 {
-			work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, nil, excludeTags)
-		}
-
-		work = stripHTMLTagsLinearFullDocGo(stripHiddenAndChromeSubtreesFullDocGo(work), []string{"nav", "footer", "aside"}, "", maxHTMLScanCharsFullDocGo)
-		work = replacePairedHTMLElementsLinearFullDocGo(work, []string{"span", "a", "label", "ul", "form", "button", "details"}, func(full, tag, attrStr, inner string) string {
-			switch tag {
-			case "span":
-				if hasClassTokenFullDocGo(attrStr, "mw-editsection") || hasClassTokenFullDocGo(attrStr, "mw-editsection-bracket") || hasClassTokenFullDocGo(attrStr, "mw-editsection-divider") {
-					return ""
-				}
-			case "a":
-				anchorLabel := cleanInlineHTMLFullDocGo(inner)
-				lowA := asciiLowerExtractString(attrStr)
-				if strings.Contains(lowA, "action=edit") ||
-					hasClassTokenFullDocGo(attrStr, "pilcrow") ||
-					hasClassTokenFullDocGo(attrStr, "headerlink") ||
-					hasClassTokenFullDocGo(attrStr, "doc-anchor") ||
-					anchorLabel == "¶" ||
-					anchorLabel == "[¶]" ||
-					strings.Contains(lowA, "https://www.wikidata.org/wiki/special:entitypage/") {
-					return ""
-				}
-			case "label":
-				if hasClassTokenFullDocGo(attrStr, "p-lang-btn-label") {
-					return ""
-				}
-			case "ul":
-				if strings.Count(asciiLowerExtractString(inner), "interlanguage-link") >= 3 {
-					return ""
-				}
-			case "form":
-				if reFeedbackFormFullDocGo.MatchString(inner) {
-					return ""
-				}
-			case "button":
-				btnTxt := cleanInlineHTMLFullDocGo(inner)
-				if reChromeButtonFullDocGo.MatchString(btnTxt) {
-					return ""
-				}
-			case "details":
-				linkCount := strings.Count(asciiLowerExtractString(inner), "<a")
-				if linkCount >= 4 {
-					proseNoLinks := cleanInlineHTMLFullDocGo(replacePairedHTMLElementsLinearFullDocGo(inner, []string{"a"}, func(_, _, _, _ string) string {
-						return " "
-					}, 16384, 4096))
-					if len(proseNoLinks) < 120 {
-						return ""
-					}
-				}
-			}
-			return full
-		}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
-		work = pruneHighLinkDensityBlocksFullDocGo(work)
-	} else if len(excludeTags) > 0 {
-		work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, nil, excludeTags)
-	}
-
-	if !onlyMainContent || len(includeTags) > 0 {
-		if opts.IsFragment || opts.StripHiddenSubtrees {
-			work = stripHiddenAndChromeSubtreesFullDocGo(work)
-		}
-		work = replacePairedHTMLElementsLinearFullDocGo(work, []string{"span", "a", "button"}, func(full, tag, attrStr, inner string) string {
-			if tag == "span" && (hasClassTokenFullDocGo(attrStr, "mw-editsection") || hasClassTokenFullDocGo(attrStr, "mw-editsection-bracket") || hasClassTokenFullDocGo(attrStr, "mw-editsection-divider")) {
-				return ""
-			}
-			if tag == "a" {
-				lbl := cleanInlineHTMLFullDocGo(inner)
-				lowA := asciiLowerExtractString(attrStr)
-				if strings.Contains(lowA, "action=edit") || hasClassTokenFullDocGo(attrStr, "pilcrow") ||
-					hasClassTokenFullDocGo(attrStr, "headerlink") || hasClassTokenFullDocGo(attrStr, "doc-anchor") ||
-					lbl == "¶" || lbl == "[¶]" {
-					return ""
-				}
-			}
-			if tag == "button" && opts.IsFragment && reChromeButtonFullDocGo.MatchString(cleanInlineHTMLFullDocGo(inner)) {
-				return ""
-			}
-			return full
-		}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
-	}
-
-	var codeStash []string
+	var work string
+	var primaryH1Text string
 	var links []string
 	images := make([]ImageInfo, 0)
 	var md string
+	buildGenericRan := false
 
-	if !workHasClosedTag {
-		md = work
-	} else {
-		stashCode := func(renderedCodeMD string) string {
-			idx := len(codeStash)
-			codeStash = append(codeStash, renderedCodeMD)
-			return "@@EFCODE_" + strconv.Itoa(idx) + "@@"
+	buildGenericBody := func() {
+		if buildGenericRan {
+			return
 		}
-		stashFence := func(fenceMD string) string {
-			idx := len(codeStash)
-			codeStash = append(codeStash, strings.TrimSpace(fenceMD))
-			return "\n\n@@EFFENCE_" + strconv.Itoa(idx) + "@@\n\n"
-		}
-		stashInline := func(spanMD string) string {
-			if spanMD == "" {
-				return ""
+		buildGenericRan = true
+		if !hasClosedTag {
+			withoutCommentsAndScripts = stripHTMLCommentsLinearFullDocGo(boundedRawHTML, maxHTMLScanCharsFullDocGo)
+		} else {
+			withoutComments := stripHTMLCommentsLinearFullDocGo(boundedRawHTML, maxHTMLScanCharsFullDocGo)
+			if strings.Contains(withoutComments, "<?") {
+				withoutComments = reBogusCommentFullDocGo.ReplaceAllString(withoutComments, "")
 			}
-			idx := len(codeStash)
-			codeStash = append(codeStash, spanMD)
-			return "`@@EFINLINE_" + strconv.Itoa(idx) + "@@`"
-		}
-
-		work = standardizeElementsInHTMLFullDocGo(work, stashCode, stashInline)
-
-		collectAnchorLinks := func(htmlSource string) []string {
-			outLinks := make([]string, 0)
-			seen := make(map[string]bool)
-			replacePairedHTMLElementsLinearFullDocGo(htmlSource, []string{"a"}, func(_, _, attrStr, _ string) string {
-				if len(outLinks) >= 250 {
-					return ""
-				}
-				attrs := parseTagAttrsFullDocGo(attrStr)
-				if resolved := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, false); resolved != "" && !seen[resolved] {
-					seen[resolved] = true
-					outLinks = append(outLinks, resolved)
-				}
-				return ""
-			}, maxHTMLScanCharsFullDocGo, 16384)
-			return outLinks
-		}
-
-		links = collectAnchorLinks(work)
-		if (len(links) == 0 || extractedMarkdownBodyOnly) && onlyMainContent {
-			seenLinkSet := make(map[string]bool, len(links))
-			for _, l := range links {
-				seenLinkSet[l] = true
-			}
-			for _, l := range collectAnchorLinks(withoutCommentsAndScripts) {
-				if !seenLinkSet[l] {
-					seenLinkSet[l] = true
-					links = append(links, l)
-					if len(links) >= 250 {
-						break
+			// Preserve MathJax `<script type="math/tex">` equations before stripping `<script>` tags.
+			withMathScripts := withoutComments
+			if indexFoldASCIIExtract(withoutComments, "math/tex") >= 0 {
+				withMathScripts = replaceHTMLTagBlocksLinearFullDocGo(withoutComments, "script", func(_, attrStr, inner string) string {
+					lowAttr := asciiLowerExtractString(attrStr)
+					if !strings.Contains(lowAttr, "math/tex") {
+						return ""
 					}
-				}
-			}
-		}
-
-		seenImages := make(map[string]bool)
-		if includeImages && indexFoldASCIIExtract(work, "<img") >= 0 {
-			scanHTMLTagsLinearFullDocGo(work, func(tag scannedTagFullDocGo) bool {
-				if tag.isClosing || tag.tagNameLower != "img" {
-					return true
-				}
-				attrs := parseTagAttrsFullDocGo(tag.attrs)
-				primarySrc := ""
-				if attrs["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(attrs["src"]) {
-					primarySrc = attrs["src"]
-				}
-				bestCand := primarySrc
-				for _, fallback := range []string{
-					attrs["data-src"],
-					attrs["data-lazy-src"],
-					attrs["data-original"],
-					ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"], attrs["data-lazy-srcset"])),
-					attrs["src"],
-				} {
-					if bestCand != "" {
-						break
+					tex := normalizeLatexSourceFullDocGo(inner)
+					if tex == "" {
+						return ""
 					}
-					bestCand = fallback
-				}
-				src := resolveHTTPSHrefFullDocGo(bestCand, baseURL, false)
-				if src != "" && !seenImages[src] && !isDecorativeOrTinyImageFullDocGo(attrs, src) {
-					seenImages[src] = true
-					images = append(images, ImageInfo{URL: src, Alt: strings.TrimSpace(attrs["alt"])})
-					if len(images) >= 60 {
+					if strings.Contains(lowAttr, "mode=display") || strings.Contains(lowAttr, "mode = display") {
+						return "\n\n$$\n" + tex + "\n$$\n\n"
+					}
+					return "$" + strings.Join(strings.Fields(tex), " ") + "$"
+				}, maxHTMLScanCharsFullDocGo)
+			}
+			// Strip large heavy raw-text / head / SVG blocks FIRST so `<noscript>` & `<iframe>` do not scan megabytes of `<script>`.
+			withoutHeavy := stripHTMLTagsLinearFullDocGo(withMathScripts, []string{
+				"head", "svg", "template", "canvas",
+				"include-fragment", "details-dialog", "details-menu", "tool-tip", "clipboard-copy",
+				"script", "style",
+			}, "", maxHTMLScanCharsFullDocGo)
+			// Promote `<noscript><img ...></noscript>` and capture `<noscript>` SSR prose fallbacks (>=35 words).
+			withPromotedNoscript := withoutHeavy
+			if indexFoldASCIIExtract(withoutHeavy, "<noscript") >= 0 {
+				withPromotedNoscript = replaceHTMLTagBlocksLinearFullDocGo(withoutHeavy, "noscript", func(_, _, inner string) string {
+					trimmedInner := strings.TrimSpace(inner)
+					singleImg := false
+					scanHTMLTagsLinearFullDocGo(trimmedInner, func(tag scannedTagFullDocGo) bool {
+						if tag.index == 0 && tag.end == len(trimmedInner) && !tag.isClosing && tag.tagNameLower == "img" {
+							singleImg = true
+						}
 						return false
+					}, 4096, false)
+					if singleImg {
+						return trimmedInner
 					}
-				}
-				return true
-			}, maxHTMLScanCharsFullDocGo, false)
-		}
-
-		formatTableCellMarkdown := func(cellHTML string) string {
-			withInline := reAdjacentAnchorsFullDocGo.ReplaceAllString(cellHTML, "$1 $2")
-			withInline = replaceHTMLOpenTagsLinearFullDocGo(withInline, []string{"br"}, func(scannedTagFullDocGo) string {
-				return " / "
-			}, 16384)
-			withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"code"}, func(_, _, _, c string) string {
-				return stashInline(formatInlineCodeSpanGo(cleanInlineHTMLFullDocGo(c)))
-			}, 16384, 8192)
-			withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"a"}, func(_, _, attrStr, inner string) string {
-				attrs := parseTagAttrsFullDocGo(attrStr)
-				href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
-				res := formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
-				if res == "" {
-					return " "
-				}
-				return res
-			}, 16384, 8192)
-			withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"strong", "b"}, func(_, _, _, inner string) string {
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return " "
-				}
-				return "**" + txt + "**"
-			}, 16384, 8192)
-			withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"em", "i"}, func(_, _, _, inner string) string {
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return " "
-				}
-				return "*" + txt + "*"
-			}, 16384, 8192)
-			return strings.ReplaceAll(cleanInlineHTMLMarkdownProseFullDocGo(withInline), "|", `\|`)
-		}
-
-		md = replaceHTMLOpenTagsLinearFullDocGo(work, []string{"wbr"}, func(scannedTagFullDocGo) string { return "" }, maxHTMLScanCharsFullDocGo)
-		var cachedLowMd string
-		var cachedLowMdFor string
-		hasCachedLowMd := false
-		getLowMd := func() string {
-			if !hasCachedLowMd || cachedLowMdFor != md {
-				cachedLowMd = asciiLowerExtractString(md)
-				cachedLowMdFor = md
-				hasCachedLowMd = true
+					if countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(trimmedInner, " ", maxHTMLScanCharsFullDocGo)) >= 35 {
+						noscriptChunks = append(noscriptChunks, trimmedInner)
+					}
+					return ""
+				}, maxHTMLScanCharsFullDocGo)
 			}
-			return cachedLowMd
-		}
-		if lm := getLowMd(); strings.Contains(lm, "<a") {
-			if strings.Contains(lm, "</a><a") {
-				md = reAdjacentAnchorsFullDocGo.ReplaceAllString(md, "$1 $2")
+			// Convert YouTube & X/Twitter `<iframe>` embeds into clean Markdown links before stripping `<iframe>`.
+			withoutCommentsAndScripts = withPromotedNoscript
+			if indexFoldASCIIExtract(withPromotedNoscript, "<iframe") >= 0 {
+				withoutCommentsAndScripts = replaceHTMLTagBlocksLinearFullDocGo(withPromotedNoscript, "iframe", func(_, attrStr, _ string) string {
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					src := attrs["src"]
+					if src == "" {
+						src = attrs["data-src"]
+					}
+					if src == "" {
+						return ""
+					}
+					if yt := reYouTubeEmbedFullDocGo.FindStringSubmatch(src); len(yt) >= 2 {
+						return "\n\n[Embedded YouTube Video](https://www.youtube.com/watch?v=" + yt[1] + ")\n\n"
+					}
+					if xd := reTwitterDirectFullDocGo.FindStringSubmatch(src); len(xd) >= 3 {
+						return "\n\n[Embedded Post](https://x.com/" + xd[1] + "/status/" + xd[2] + ")\n\n"
+					}
+					if xe := reTwitterWidgetFullDocGo.FindStringSubmatch(src); len(xe) >= 2 {
+						return "\n\n[Embedded Post](https://x.com/i/status/" + xe[1] + ")\n\n"
+					}
+					return ""
+				}, maxHTMLScanCharsFullDocGo)
 			}
-			md = reAlnumBeforeAnchorFullDocGo.ReplaceAllString(md, "$1 $2")
 		}
-		if strings.Contains(getLowMd(), "</code><code") {
-			md = reAdjacentCodeFullDocGo.ReplaceAllString(md, "$1 $2")
-		}
+		work = withoutCommentsAndScripts
 
-		// Strip Expressive Code empty header figcaptions.
-		if strings.Contains(getLowMd(), "<figcaption") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"figcaption"}, func(full, _, attrStr, inner string) string {
-				if !hasClassTokenFullDocGo(attrStr, "header") || len(inner) > 600 {
-					return full
-				}
-				lowIn := asciiLowerExtractString(inner)
-				if strings.Contains(lowIn, "title") && strings.Contains(lowIn, "sr-only") {
-					withoutSr := replacePairedHTMLElementsLinearFullDocGo(inner, []string{"span"}, func(sf, _, sAttr, _ string) string {
-						if hasClassTokenFullDocGo(sAttr, "sr-only") {
+		if onlyMainContent && len(includeTags) == 0 && indexFoldASCIIExtract(work, "<h1") >= 0 {
+			h1ScanSrc := stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
+			replacePairedHTMLElementsLinearFullDocGo(h1ScanSrc, []string{"h1"}, func(_, _, _, hInner string) string {
+				if primaryH1Text == "" {
+					strippedChrome := replacePairedHTMLElementsLinearFullDocGo(hInner, []string{"span", "a"}, func(sf, st, sa, si string) string {
+						if st == "span" && (hasClassTokenFullDocGo(sa, "mw-editsection") || hasClassTokenFullDocGo(sa, "mw-editsection-bracket") || hasClassTokenFullDocGo(sa, "mw-editsection-divider")) {
 							return ""
 						}
+						if st == "a" {
+							lowA := asciiLowerExtractString(sa)
+							if strings.Contains(lowA, "action=edit") || hasClassTokenFullDocGo(sa, "pilcrow") || hasClassTokenFullDocGo(sa, "headerlink") || hasClassTokenFullDocGo(sa, "doc-anchor") {
+								return ""
+							}
+							lbl := cleanInlineHTMLFullDocGo(si)
+							if lbl == "¶" || lbl == "§" || lbl == "#" {
+								return ""
+							}
+						}
 						return sf
-					}, 600, 600)
-					if cleanInlineHTMLFullDocGo(withoutSr) == "" {
+					}, 2048, 2048)
+					if cleaned := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(strippedChrome)); cleaned != "" {
+						primaryH1Text = cleaned
+					}
+				}
+				return ""
+			}, maxHTMLScanCharsFullDocGo, 2048)
+		}
+
+		extractedMarkdownBodyOnly := false
+		workHasClosedTag := strings.IndexByte(work, '<') >= 0 && strings.IndexByte(work, '>') >= 0
+		if !workHasClosedTag {
+			// Fast path for plain text or unclosed-tag fragments (`work` contains zero closed HTML tags).
+		} else if len(includeTags) > 0 {
+			work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, includeTags, excludeTags)
+		} else if onlyMainContent {
+			if indexFoldASCIIExtract(work, "<nav") >= 0 || indexFoldASCIIExtract(work, "<footer") >= 0 ||
+				indexFoldASCIIExtract(work, "<aside") >= 0 || indexFoldASCIIExtract(work, "<dialog") >= 0 ||
+				indexFoldASCIIExtract(work, "<menu") >= 0 {
+				work = stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
+			}
+			substackMarkup := ""
+			if strings.Contains(work, "markup") {
+				substackMarkup = applyIncludeAndExcludeTagSelectorsFullDocGo(work, []string{".markup"}, nil)
+			}
+			var mdBodyParts []string
+			var articleParts []string
+			if indexFoldASCIIExtract(work, "<article") >= 0 {
+				replacePairedHTMLElementsLinearFullDocGo(work, []string{"article"}, func(_, _, aAttrs, aInner string) string {
+					articleParts = append(articleParts, aInner)
+					if hasClassTokenFullDocGo(aAttrs, "markdown-body") {
+						mdBodyParts = append(mdBodyParts, aInner)
+					}
+					return ""
+				}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+			}
+			joinedMdBody := strings.Join(mdBodyParts, "\n\n<hr/>\n\n")
+
+			firstMainEnd := -1
+			lastMainCloseIdx := -1
+			if indexFoldASCIIExtract(work, "<main") >= 0 {
+				scanHTMLTagsLinearFullDocGo(work, func(tag scannedTagFullDocGo) bool {
+					if tag.tagNameLower != "main" {
+						return true
+					}
+					if !tag.isClosing && !tag.isSelfClosing && firstMainEnd < 0 {
+						firstMainEnd = tag.end
+					} else if tag.isClosing && firstMainEnd >= 0 {
+						lastMainCloseIdx = tag.index
+					}
+					return true
+				}, maxHTMLScanCharsFullDocGo, false)
+			}
+			mainInner := ""
+			if firstMainEnd >= 0 && lastMainCloseIdx > firstMainEnd {
+				mainInner = work[firstMainEnd:lastMainCloseIdx]
+			}
+
+			isGitHubIssueOrPR := baseURL != "" && reGitHubIssueURLFullDocGo.MatchString(baseURL)
+			hasSubstackBodyMarkup := indexFoldASCIIExtract(work, "body markup") >= 0 || indexFoldASCIIExtract(work, "markup body") >= 0
+			if !isGitHubIssueOrPR && len(strings.TrimSpace(joinedMdBody)) >= 32 {
+				work = joinedMdBody
+				extractedMarkdownBodyOnly = true
+			} else if hasSubstackBodyMarkup && len(strings.TrimSpace(substackMarkup)) >= 64 {
+				work = substackMarkup
+				extractedMarkdownBodyOnly = true
+			} else if substackPreload != nil && substackPreload.bodyHTML != "" && (mainInner == "" || countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(mainInner, " ", maxHTMLScanCharsFullDocGo)) < 40) {
+				work = substackPreload.bodyHTML
+				extractedMarkdownBodyOnly = true
+			} else if len(strings.TrimSpace(mainInner)) >= 32 {
+				work = mainInner
+			} else if joinedArticles := strings.Join(articleParts, "\n\n"); len(strings.TrimSpace(joinedArticles)) >= 32 {
+				work = joinedArticles
+			} else if indexFoldASCIIExtract(work, "role") >= 0 {
+				if roleMain, rmOk := extractBalancedRoleMainHTMLFullDocGo(work); rmOk && len(strings.TrimSpace(roleMain)) >= 32 {
+					work = roleMain
+				} else if indexFoldASCIIExtract(work, "<header") >= 0 {
+					work = stripHTMLTagsLinearFullDocGo(work, []string{"header"}, "", maxHTMLScanCharsFullDocGo)
+				}
+			} else if indexFoldASCIIExtract(work, "<header") >= 0 {
+				work = stripHTMLTagsLinearFullDocGo(work, []string{"header"}, "", maxHTMLScanCharsFullDocGo)
+			}
+
+			if len(excludeTags) > 0 {
+				work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, nil, excludeTags)
+			}
+
+			work = stripHiddenAndChromeSubtreesFullDocGo(work)
+			if indexFoldASCIIExtract(work, "<nav") >= 0 || indexFoldASCIIExtract(work, "<footer") >= 0 || indexFoldASCIIExtract(work, "<aside") >= 0 {
+				work = stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside"}, "", maxHTMLScanCharsFullDocGo)
+			}
+			work = replacePairedHTMLElementsLinearFullDocGo(work, []string{"span", "a", "label", "ul", "form", "button", "details"}, func(full, tag, attrStr, inner string) string {
+				switch tag {
+				case "span":
+					if hasClassTokenFullDocGo(attrStr, "mw-editsection") || hasClassTokenFullDocGo(attrStr, "mw-editsection-bracket") || hasClassTokenFullDocGo(attrStr, "mw-editsection-divider") {
 						return ""
+					}
+				case "a":
+					anchorLabel := cleanInlineHTMLFullDocGo(inner)
+					lowA := asciiLowerExtractString(attrStr)
+					if strings.Contains(lowA, "action=edit") ||
+						hasClassTokenFullDocGo(attrStr, "pilcrow") ||
+						hasClassTokenFullDocGo(attrStr, "headerlink") ||
+						hasClassTokenFullDocGo(attrStr, "doc-anchor") ||
+						anchorLabel == "¶" ||
+						anchorLabel == "[¶]" ||
+						strings.Contains(lowA, "https://www.wikidata.org/wiki/special:entitypage/") {
+						return ""
+					}
+				case "label":
+					if hasClassTokenFullDocGo(attrStr, "p-lang-btn-label") {
+						return ""
+					}
+				case "ul":
+					if strings.Count(asciiLowerExtractString(inner), "interlanguage-link") >= 3 {
+						return ""
+					}
+				case "form":
+					if reFeedbackFormFullDocGo.MatchString(inner) {
+						return ""
+					}
+				case "button":
+					btnTxt := cleanInlineHTMLFullDocGo(inner)
+					if reChromeButtonFullDocGo.MatchString(btnTxt) {
+						return ""
+					}
+				case "details":
+					linkCount := strings.Count(asciiLowerExtractString(inner), "<a")
+					if linkCount >= 4 {
+						proseNoLinks := cleanInlineHTMLFullDocGo(replacePairedHTMLElementsLinearFullDocGo(inner, []string{"a"}, func(_, _, _, _ string) string {
+							return " "
+						}, 16384, 4096))
+						if len(proseNoLinks) < 120 {
+							return ""
+						}
 					}
 				}
 				return full
-			}, maxHTMLScanCharsFullDocGo, 600)
+			}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+			work = pruneHighLinkDensityBlocksFullDocGo(work)
+		} else if len(excludeTags) > 0 {
+			work = applyIncludeAndExcludeTagSelectorsFullDocGo(work, nil, excludeTags)
 		}
 
-		// `<pre>` blocks (optionally wrapping `<code ...>...</code>`)
-		if strings.Contains(getLowMd(), "<pre") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"pre"}, func(_, _, preAttrs, preInner string) string {
-				if strings.Contains(asciiLowerExtractString(preInner), "<button") {
-					preInner = stripHTMLTagsLinearFullDocGo(preInner, []string{"button"}, "", maxHTMLScanCharsFullDocGo)
+		if !onlyMainContent || len(includeTags) > 0 {
+			if opts.IsFragment || opts.StripHiddenSubtrees {
+				work = stripHiddenAndChromeSubtreesFullDocGo(work)
+			}
+			work = replacePairedHTMLElementsLinearFullDocGo(work, []string{"span", "a", "button"}, func(full, tag, attrStr, inner string) string {
+				if tag == "span" && (hasClassTokenFullDocGo(attrStr, "mw-editsection") || hasClassTokenFullDocGo(attrStr, "mw-editsection-bracket") || hasClassTokenFullDocGo(attrStr, "mw-editsection-divider")) {
+					return ""
 				}
-				codeAttrs := ""
-				rawCodeHTML := preInner
-				trimmedPre := strings.TrimSpace(preInner)
-				lowTrimmed := asciiLowerExtractString(trimmedPre)
-				if strings.HasPrefix(lowTrimmed, "<code") && strings.HasSuffix(lowTrimmed, "</code>") {
-					matchedFirstCode := false
-					replacePairedHTMLElementsLinearFullDocGo(trimmedPre, []string{"code"}, func(cFull, _, cAttrs, cInner string) string {
-						if !matchedFirstCode {
-							matchedFirstCode = true
-							codeAttrs = cAttrs
-							if len(cFull) == len(trimmedPre) {
-								rawCodeHTML = cInner
-							}
-						}
+				if tag == "a" {
+					lbl := cleanInlineHTMLFullDocGo(inner)
+					lowA := asciiLowerExtractString(attrStr)
+					if strings.Contains(lowA, "action=edit") || hasClassTokenFullDocGo(attrStr, "pilcrow") ||
+						hasClassTokenFullDocGo(attrStr, "headerlink") || hasClassTokenFullDocGo(attrStr, "doc-anchor") ||
+						lbl == "¶" || lbl == "[¶]" {
 						return ""
-					}, len(trimmedPre), len(trimmedPre))
+					}
 				}
-				lang := inferCodeFenceLangFullDocGo(preAttrs, codeAttrs)
-				withEcLines := rawCodeHTML
-				if strings.Contains(rawCodeHTML, "ec-line") {
-					noNL := strings.NewReplacer("\r\n", "", "\n", "").Replace(rawCodeHTML)
-					withEcLines = replaceHTMLOpenTagsLinearFullDocGo(noNL, []string{"div"}, func(t scannedTagFullDocGo) string {
-						if hasClassTokenFullDocGo(t.attrs, "ec-line") {
-							return "\n"
-						}
-						return t.rawTag
-					}, maxHTMLScanCharsFullDocGo)
+				if tag == "button" && opts.IsFragment && reChromeButtonFullDocGo.MatchString(cleanInlineHTMLFullDocGo(inner)) {
+					return ""
 				}
-				decodedCode := strings.TrimSpace(DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(withEcLines, "", maxHTMLScanCharsFullDocGo)))
-				return stashFence(MakeSafeCodeFence(decodedCode, lang, false))
+				return full
 			}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
 		}
 
-		// `<figure>` with `<img>` and optional `<figcaption>`
-		if strings.Contains(getLowMd(), "<figure") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"figure"}, func(full, _, _, figInner string) string {
-				if strings.Contains(asciiLowerExtractString(figInner), "<figure") {
-					return full
-				}
-				withoutCap := stripHTMLTagsLinearFullDocGo(figInner, []string{"figcaption"}, "", 8000)
-				lowNoCap := asciiLowerExtractString(withoutCap)
-				if strings.Contains(lowNoCap, "<pre") || strings.Contains(lowNoCap, "<table") || strings.Contains(lowNoCap, "<p") {
-					return full
-				}
-				var ia map[string]string
-				scanHTMLTagsLinearFullDocGo(figInner, func(t scannedTagFullDocGo) bool {
-					if !t.isClosing && t.tagNameLower == "img" {
-						ia = parseTagAttrsFullDocGo(t.attrs)
-						return false
-					}
-					return true
-				}, 8000, false)
-				if ia == nil {
-					return full
-				}
-				primary := ""
-				if ia["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(ia["src"]) {
-					primary = ia["src"]
-				}
-				bestSrc := firstNonEmptyFullDocGo(
-					primary,
-					ia["data-src"],
-					ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(ia["srcset"], ia["data-srcset"])),
-					ia["src"],
-				)
-				resolvedSrc := resolveHTTPSHrefFullDocGo(bestSrc, baseURL, false)
-				if resolvedSrc == "" || isDecorativeOrTinyImageFullDocGo(ia, resolvedSrc) {
-					return full
-				}
-				alt := sanitizeMarkdownImageAltGo(cleanInlineHTMLFullDocGo(ia["alt"]))
-				capText := ""
-				replacePairedHTMLElementsLinearFullDocGo(figInner, []string{"figcaption"}, func(_, _, _, cInner string) string {
-					if capText == "" {
-						capText = cleanInlineHTMLMarkdownProseFullDocGo(cInner)
-					}
-					return ""
-				}, 8000, 1200)
-				if !includeImages {
-					if capText != "" {
-						return "\n\n*" + capText + "*\n\n"
-					}
+		var codeStash []string
+		if !workHasClosedTag {
+			md = work
+		} else {
+			stashCode := func(renderedCodeMD string) string {
+				idx := len(codeStash)
+				codeStash = append(codeStash, renderedCodeMD)
+				return "@@EFCODE_" + strconv.Itoa(idx) + "@@"
+			}
+			stashFence := func(fenceMD string) string {
+				idx := len(codeStash)
+				codeStash = append(codeStash, strings.TrimSpace(fenceMD))
+				return "\n\n@@EFFENCE_" + strconv.Itoa(idx) + "@@\n\n"
+			}
+			stashInline := func(spanMD string) string {
+				if spanMD == "" {
 					return ""
 				}
-				if capText != "" && capText != alt {
-					return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n*" + capText + "*\n\n"
-				}
-				return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n"
-			}, maxHTMLScanCharsFullDocGo, 8000)
-		}
+				idx := len(codeStash)
+				codeStash = append(codeStash, spanMD)
+				return "`@@EFINLINE_" + strconv.Itoa(idx) + "@@`"
+			}
 
-		// GFM `<table>` conversion
-		if strings.Contains(getLowMd(), "<table") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"table"}, func(full, _, _, tbl string) string {
-				if strings.Contains(asciiLowerExtractString(tbl), "<table") {
-					return full
-				}
-				var rows [][]string
-				replacePairedHTMLElementsLinearFullDocGo(tbl, []string{"tr"}, func(_, _, _, rInner string) string {
-					var cells []string
-					replacePairedHTMLElementsLinearFullDocGo(rInner, []string{"th", "td"}, func(_, _, _, cInner string) string {
-						cells = append(cells, formatTableCellMarkdown(cInner))
+			work = standardizeElementsInHTMLFullDocGo(work, stashCode, stashInline)
+
+			collectAnchorLinks := func(htmlSource string) []string {
+				outLinks := make([]string, 0)
+				seen := make(map[string]bool)
+				replacePairedHTMLElementsLinearFullDocGo(htmlSource, []string{"a"}, func(_, _, attrStr, _ string) string {
+					if len(outLinks) >= 250 {
 						return ""
-					}, 65536, 16384)
-					hasNonEmpty := false
-					for _, c := range cells {
-						if c != "" {
-							hasNonEmpty = true
+					}
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					if resolved := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, false); resolved != "" && !seen[resolved] {
+						seen[resolved] = true
+						outLinks = append(outLinks, resolved)
+					}
+					return ""
+				}, maxHTMLScanCharsFullDocGo, 16384)
+				return outLinks
+			}
+
+			links = collectAnchorLinks(work)
+			if (len(links) == 0 || extractedMarkdownBodyOnly) && onlyMainContent {
+				seenLinkSet := make(map[string]bool, len(links))
+				for _, l := range links {
+					seenLinkSet[l] = true
+				}
+				for _, l := range collectAnchorLinks(withoutCommentsAndScripts) {
+					if !seenLinkSet[l] {
+						seenLinkSet[l] = true
+						links = append(links, l)
+						if len(links) >= 250 {
 							break
 						}
 					}
-					if hasNonEmpty {
-						rows = append(rows, cells)
-					}
-					return ""
-				}, maxHTMLScanCharsFullDocGo, 65536)
-				if len(rows) == 0 {
-					return ""
 				}
-				cols := 0
-				for _, r := range rows {
-					if len(r) > cols {
-						cols = len(r)
-					}
-				}
-				if cols == 0 {
-					return ""
-				}
-				padRow := func(r []string) string {
-					padded := make([]string, cols)
-					copy(padded, r)
-					return "| " + strings.Join(padded, " | ") + " |"
-				}
-				sepCells := make([]string, cols)
-				for i := range sepCells {
-					sepCells[i] = "---"
-				}
-				outLines := make([]string, 0, len(rows)+1)
-				outLines = append(outLines, padRow(rows[0]))
-				outLines = append(outLines, "| "+strings.Join(sepCells, " | ")+" |")
-				for _, r := range rows[1:] {
-					outLines = append(outLines, padRow(r))
-				}
-				return "\n\n" + strings.Join(outLines, "\n") + "\n\n"
-			}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
-		}
-
-		// Inline `<code>` and `<kbd>`
-		if lowMd := getLowMd(); strings.Contains(lowMd, "<code") || strings.Contains(lowMd, "<kbd") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"code", "kbd"}, func(_, _, _, c string) string {
-				return stashInline(formatInlineCodeSpanGo(cleanInlineHTMLFullDocGo(c)))
-			}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
-		}
-
-		// Links wrapping headings (`<a href="..."><h2>Title</h2></a>`)
-		if lowMd := getLowMd(); strings.Contains(lowMd, "<a") && strings.Contains(lowMd, "<h") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(full, _, attrStr, inner string) string {
-				trimmed := strings.TrimSpace(inner)
-				if len(trimmed) < 7 || trimmed[0] != '<' || (trimmed[1] != 'h' && trimmed[1] != 'H') || trimmed[2] < '1' || trimmed[2] > '6' {
-					return full
-				}
-				lvl := 0
-				hInnerMatched := ""
-				replacePairedHTMLElementsLinearFullDocGo(trimmed, []string{"h1", "h2", "h3", "h4", "h5", "h6"}, func(hf, ht, _, hInner string) string {
-					if lvl == 0 && len(hf) == len(trimmed) {
-						lvl = int(ht[1] - '0')
-						hInnerMatched = hInner
-					}
-					return ""
-				}, len(trimmed), len(trimmed))
-				if lvl == 0 {
-					return full
-				}
-				attrs := parseTagAttrsFullDocGo(attrStr)
-				href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
-				var txt string
-				if href != "" {
-					txt = cleanHeadingPermalinksFullDocGo(cleanInlineHTMLFullDocGo(hInnerMatched))
-				} else {
-					txt = cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(hInnerMatched))
-				}
-				if txt == "" {
-					return ""
-				}
-				hashes := strings.Repeat("#", lvl)
-				if href != "" {
-					return "\n\n" + hashes + " [" + escapeMarkdownLinkLabelGo(txt) + "](" + href + ")\n\n"
-				}
-				return "\n\n" + hashes + " " + txt + "\n\n"
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		// Headings `<h1>`..`<h6>`
-		if strings.Contains(getLowMd(), "<h") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"h1", "h2", "h3", "h4", "h5", "h6"}, func(_, tag, _, inner string) string {
-				txt := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(inner))
-				if txt == "" {
-					return ""
-				}
-				lvl := int(tag[1] - '0')
-				return "\n\n" + strings.Repeat("#", lvl) + " " + txt + "\n\n"
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		// `<summary>`
-		if strings.Contains(getLowMd(), "<summary") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"summary"}, func(_, _, _, inner string) string {
-				cleaned := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(inner), "")
-				txt := cleanHeadingPermalinksFullDocGo(cleaned)
-				if txt == "" {
-					return ""
-				}
-				if strings.HasPrefix(txt, "#") {
-					return "\n\n" + txt + "\n\n"
-				}
-				return "\n\n**" + txt + "**\n\n"
-			}, maxHTMLScanCharsFullDocGo, 4096)
-		}
-
-		// Inline links, strikethrough, mark, bold, italic, `<dt>`, `<blockquote>`
-		if strings.Contains(getLowMd(), "<a") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(full, _, attrStr, inner string) string {
-				if reBlockInsideInlineFullDocGo.MatchString(inner) {
-					return full
-				}
-				attrs := parseTagAttrsFullDocGo(attrStr)
-				href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
-				res := formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
-				if res == "" {
-					return " "
-				}
-				return res
-			}, maxHTMLScanCharsFullDocGo, 16384)
-		}
-
-		if lm := getLowMd(); strings.Contains(lm, "<del") || strings.Contains(lm, "<s") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"del", "s", "strike"}, func(full, _, _, inner string) string {
-				if reBlockInsideInlineFullDocGo.MatchString(inner) {
-					return full
-				}
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return ""
-				}
-				return "~~" + txt + "~~"
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		if strings.Contains(getLowMd(), "<mark") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"mark"}, func(full, _, _, inner string) string {
-				if reBlockInsideInlineFullDocGo.MatchString(inner) {
-					return full
-				}
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return ""
-				}
-				return "==" + txt + "=="
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		if lm := getLowMd(); strings.Contains(lm, "<strong") || strings.Contains(lm, "<b") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"strong", "b"}, func(full, _, _, inner string) string {
-				if reBlockInsideInlineFullDocGo.MatchString(inner) {
-					return full
-				}
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return " "
-				}
-				return "**" + txt + "**"
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		if lm := getLowMd(); strings.Contains(lm, "<em") || strings.Contains(lm, "<i") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"em", "i"}, func(full, _, _, inner string) string {
-				if reBlockInsideInlineFullDocGo.MatchString(inner) {
-					return full
-				}
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return " "
-				}
-				return "*" + txt + "*"
-			}, maxHTMLScanCharsFullDocGo, 8192)
-		}
-
-		if strings.Contains(getLowMd(), "<dt") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"dt"}, func(_, _, _, inner string) string {
-				compactSpans := replaceHTMLTagsQuoteAwareLinearFullDocGo(inner, func(t scannedTagFullDocGo) string {
-					if t.tagNameLower == "span" {
-						return ""
-					}
-					return t.rawTag
-				}, 2000, false)
-				compactSpans = reDtStarSpaceFullDocGo.ReplaceAllString(compactSpans, "$1 $2")
-				compactSpans = reDtStarPlainFullDocGo.ReplaceAllString(compactSpans, "$1")
-				term := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(compactSpans))
-				if term == "" {
-					return ""
-				}
-				term = strings.TrimPrefix(strings.TrimSuffix(term, "**"), "**")
-				return "\n\n**" + term + "**\n\n"
-			}, maxHTMLScanCharsFullDocGo, 1800)
-		}
-
-		if strings.Contains(getLowMd(), "<blockquote") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"blockquote"}, func(_, _, _, inner string) string {
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
-				if txt == "" {
-					return ""
-				}
-				return "\n\n> " + txt + "\n\n"
-			}, maxHTMLScanCharsFullDocGo, 16384)
-		}
-
-		// Standalone `<img>` tags when `IncludeImages` is enabled
-		if includeImages && strings.Contains(getLowMd(), "<img") {
-			md = replaceHTMLOpenTagsLinearFullDocGo(md, []string{"img"}, func(tag scannedTagFullDocGo) string {
-				if hasInlineEventHandlerAttrGo(tag.attrs) {
-					return ""
-				}
-				attrs := parseTagAttrsFullDocGo(tag.attrs)
-				primary := ""
-				if attrs["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(attrs["src"]) {
-					primary = attrs["src"]
-				}
-				bestSrc := firstNonEmptyFullDocGo(
-					primary,
-					attrs["data-src"],
-					ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"])),
-					attrs["src"],
-				)
-				resolvedSrc := resolveHTTPSHrefFullDocGo(bestSrc, baseURL, false)
-				if resolvedSrc == "" || isDecorativeOrTinyImageFullDocGo(attrs, resolvedSrc) {
-					return ""
-				}
-				alt := sanitizeMarkdownImageAltGo(cleanInlineHTMLFullDocGo(attrs["alt"]))
-				return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n"
-			}, maxHTMLScanCharsFullDocGo)
-		}
-
-		// `<ul>`/`<ol>`/`<li>` single O(N) stack pass
-		if strings.Contains(getLowMd(), "<li") {
-			listSrc := md
-			var listOut []string
-			listDepth := 0
-			type liFrame struct {
-				depth   int
-				emitted bool
 			}
-			var liStack []liFrame
-			lastListIdx := 0
 
-			flushListSeg := func(seg string) {
-				if seg == "" {
-					return
-				}
-				if len(liStack) == 0 {
-					listOut = append(listOut, seg)
-					return
-				}
-				active := &liStack[len(liStack)-1]
-				indentLvl := active.depth - 1
-				if indentLvl < 0 {
-					indentLvl = 0
-				} else if indentLvl > 3 {
-					indentLvl = 3
-				}
-				indent := strings.Repeat("  ", indentLvl)
-				if reListBlockContentFullDocGo.MatchString(seg) {
-					parts := SplitMarkdownByCodeFences(seg)
-					for idx := range parts {
-						if idx%2 == 0 {
-							parts[idx] = stripHTMLTagsQuoteAwareLinearFullDocGo(parts[idx], " ", maxHTMLScanCharsFullDocGo)
+			seenImages := make(map[string]bool)
+			if includeImages && indexFoldASCIIExtract(work, "<img") >= 0 {
+				scanHTMLTagsLinearFullDocGo(work, func(tag scannedTagFullDocGo) bool {
+					if tag.isClosing || tag.tagNameLower != "img" {
+						return true
+					}
+					attrs := parseTagAttrsFullDocGo(tag.attrs)
+					primarySrc := ""
+					if attrs["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(attrs["src"]) {
+						primarySrc = attrs["src"]
+					}
+					bestCand := primarySrc
+					for _, fallback := range []string{
+						attrs["data-src"],
+						attrs["data-lazy-src"],
+						attrs["data-original"],
+						ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"], attrs["data-lazy-srcset"])),
+						attrs["src"],
+					} {
+						if bestCand != "" {
+							break
+						}
+						bestCand = fallback
+					}
+					src := resolveHTTPSHrefFullDocGo(bestCand, baseURL, false)
+					if src != "" && !seenImages[src] && !isDecorativeOrTinyImageFullDocGo(attrs, src) {
+						seenImages[src] = true
+						images = append(images, ImageInfo{URL: src, Alt: strings.TrimSpace(attrs["alt"])})
+						if len(images) >= 60 {
+							return false
 						}
 					}
-					cleanedBlock := strings.TrimSpace(strings.Join(parts, ""))
-					if cleanedBlock == "" {
+					return true
+				}, maxHTMLScanCharsFullDocGo, false)
+			}
+
+			formatTableCellMarkdown := func(cellHTML string) string {
+				withInline := insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(cellHTML, "</a>", "<a")
+				withInline = replaceHTMLOpenTagsLinearFullDocGo(withInline, []string{"br"}, func(scannedTagFullDocGo) string {
+					return " / "
+				}, 16384)
+				withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"code"}, func(_, _, _, c string) string {
+					return stashInline(formatInlineCodeSpanGo(cleanInlineHTMLFullDocGo(c)))
+				}, 16384, 8192)
+				withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"a"}, func(_, _, attrStr, inner string) string {
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
+					res := formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
+					if res == "" {
+						return " "
+					}
+					return res
+				}, 16384, 8192)
+				withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"strong", "b"}, func(_, _, _, inner string) string {
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return " "
+					}
+					return "**" + txt + "**"
+				}, 16384, 8192)
+				withInline = replacePairedHTMLElementsLinearFullDocGo(withInline, []string{"em", "i"}, func(_, _, _, inner string) string {
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return " "
+					}
+					return "*" + txt + "*"
+				}, 16384, 8192)
+				return strings.ReplaceAll(cleanInlineHTMLMarkdownProseFullDocGo(withInline), "|", `\|`)
+			}
+
+			md = replaceHTMLOpenTagsLinearFullDocGo(work, []string{"wbr"}, func(scannedTagFullDocGo) string { return "" }, maxHTMLScanCharsFullDocGo)
+			if indexFoldASCIIExtract(md, "<a") >= 0 {
+				if indexFoldASCIIExtract(md, "</a><a") >= 0 {
+					md = insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(md, "</a>", "<a")
+				}
+				md = insertSpaceBeforeAnchorLinearFullDocGo(md)
+			}
+			if indexFoldASCIIExtract(md, "</code><code") >= 0 {
+				md = insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(md, "</code>", "<code")
+			}
+
+			// Strip Expressive Code empty header figcaptions.
+			if indexFoldASCIIExtract(md, "<figcaption") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"figcaption"}, func(full, _, attrStr, inner string) string {
+					if !hasClassTokenFullDocGo(attrStr, "header") || len(inner) > 600 {
+						return full
+					}
+					lowIn := asciiLowerExtractString(inner)
+					if strings.Contains(lowIn, "title") && strings.Contains(lowIn, "sr-only") {
+						withoutSr := replacePairedHTMLElementsLinearFullDocGo(inner, []string{"span"}, func(sf, _, sAttr, _ string) string {
+							if hasClassTokenFullDocGo(sAttr, "sr-only") {
+								return ""
+							}
+							return sf
+						}, 600, 600)
+						if cleanInlineHTMLFullDocGo(withoutSr) == "" {
+							return ""
+						}
+					}
+					return full
+				}, maxHTMLScanCharsFullDocGo, 600)
+			}
+
+			// `<pre>` blocks (optionally wrapping `<code ...>...</code>`)
+			if indexFoldASCIIExtract(md, "<pre") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"pre"}, func(_, _, preAttrs, preInner string) string {
+					if indexFoldASCIIExtract(preInner, "<button") >= 0 {
+						preInner = stripHTMLTagsLinearFullDocGo(preInner, []string{"button"}, "", maxHTMLScanCharsFullDocGo)
+					}
+					codeAttrs := ""
+					rawCodeHTML := preInner
+					trimmedPre := strings.TrimSpace(preInner)
+					if hasPrefixFoldASCIIFullDoc(trimmedPre, "<code") && hasSuffixFoldASCIIFullDoc(trimmedPre, "</code>") {
+						matchedFirstCode := false
+						replacePairedHTMLElementsLinearFullDocGo(trimmedPre, []string{"code"}, func(cFull, _, cAttrs, cInner string) string {
+							if !matchedFirstCode {
+								matchedFirstCode = true
+								codeAttrs = cAttrs
+								if len(cFull) == len(trimmedPre) {
+									rawCodeHTML = cInner
+								}
+							}
+							return ""
+						}, len(trimmedPre), len(trimmedPre))
+					}
+					lang := inferCodeFenceLangFullDocGo(preAttrs, codeAttrs)
+					withEcLines := rawCodeHTML
+					if strings.Contains(rawCodeHTML, "ec-line") {
+						noNL := strings.NewReplacer("\r\n", "", "\n", "").Replace(rawCodeHTML)
+						withEcLines = replaceHTMLOpenTagsLinearFullDocGo(noNL, []string{"div"}, func(t scannedTagFullDocGo) string {
+							if hasClassTokenFullDocGo(t.attrs, "ec-line") {
+								return "\n"
+							}
+							return t.rawTag
+						}, maxHTMLScanCharsFullDocGo)
+					}
+					decodedCode := strings.TrimSpace(DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(withEcLines, "", maxHTMLScanCharsFullDocGo)))
+					return stashFence(MakeSafeCodeFence(decodedCode, lang, false))
+				}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+			}
+
+			// `<figure>` with `<img>` and optional `<figcaption>`
+			if indexFoldASCIIExtract(md, "<figure") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"figure"}, func(full, _, _, figInner string) string {
+					if strings.Contains(asciiLowerExtractString(figInner), "<figure") {
+						return full
+					}
+					withoutCap := stripHTMLTagsLinearFullDocGo(figInner, []string{"figcaption"}, "", 8000)
+					lowNoCap := asciiLowerExtractString(withoutCap)
+					if strings.Contains(lowNoCap, "<pre") || strings.Contains(lowNoCap, "<table") || strings.Contains(lowNoCap, "<p") {
+						return full
+					}
+					var ia map[string]string
+					scanHTMLTagsLinearFullDocGo(figInner, func(t scannedTagFullDocGo) bool {
+						if !t.isClosing && t.tagNameLower == "img" {
+							ia = parseTagAttrsFullDocGo(t.attrs)
+							return false
+						}
+						return true
+					}, 8000, false)
+					if ia == nil {
+						return full
+					}
+					primary := ""
+					if ia["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(ia["src"]) {
+						primary = ia["src"]
+					}
+					bestSrc := firstNonEmptyFullDocGo(
+						primary,
+						ia["data-src"],
+						ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(ia["srcset"], ia["data-srcset"])),
+						ia["src"],
+					)
+					resolvedSrc := resolveHTTPSHrefFullDocGo(bestSrc, baseURL, false)
+					if resolvedSrc == "" || isDecorativeOrTinyImageFullDocGo(ia, resolvedSrc) {
+						return full
+					}
+					alt := sanitizeMarkdownImageAltGo(cleanInlineHTMLFullDocGo(ia["alt"]))
+					capText := ""
+					replacePairedHTMLElementsLinearFullDocGo(figInner, []string{"figcaption"}, func(_, _, _, cInner string) string {
+						if capText == "" {
+							capText = cleanInlineHTMLMarkdownProseFullDocGo(cInner)
+						}
+						return ""
+					}, 8000, 1200)
+					if !includeImages {
+						if capText != "" {
+							return "\n\n*" + capText + "*\n\n"
+						}
+						return ""
+					}
+					if capText != "" && capText != alt {
+						return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n*" + capText + "*\n\n"
+					}
+					return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n"
+				}, maxHTMLScanCharsFullDocGo, 8000)
+			}
+
+			// GFM `<table>` conversion
+			if indexFoldASCIIExtract(md, "<table") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"table"}, func(full, _, _, tbl string) string {
+					if strings.Contains(asciiLowerExtractString(tbl), "<table") {
+						return full
+					}
+					var rows [][]string
+					replacePairedHTMLElementsLinearFullDocGo(tbl, []string{"tr"}, func(_, _, _, rInner string) string {
+						var cells []string
+						replacePairedHTMLElementsLinearFullDocGo(rInner, []string{"th", "td"}, func(_, _, _, cInner string) string {
+							cells = append(cells, formatTableCellMarkdown(cInner))
+							return ""
+						}, 65536, 16384)
+						hasNonEmpty := false
+						for _, c := range cells {
+							if c != "" {
+								hasNonEmpty = true
+								break
+							}
+						}
+						if hasNonEmpty {
+							rows = append(rows, cells)
+						}
+						return ""
+					}, maxHTMLScanCharsFullDocGo, 65536)
+					if len(rows) == 0 {
+						return ""
+					}
+					cols := 0
+					for _, r := range rows {
+						if len(r) > cols {
+							cols = len(r)
+						}
+					}
+					if cols == 0 {
+						return ""
+					}
+					padRow := func(r []string) string {
+						padded := make([]string, cols)
+						copy(padded, r)
+						return "| " + strings.Join(padded, " | ") + " |"
+					}
+					sepCells := make([]string, cols)
+					for i := range sepCells {
+						sepCells[i] = "---"
+					}
+					outLines := make([]string, 0, len(rows)+1)
+					outLines = append(outLines, padRow(rows[0]))
+					outLines = append(outLines, "| "+strings.Join(sepCells, " | ")+" |")
+					for _, r := range rows[1:] {
+						outLines = append(outLines, padRow(r))
+					}
+					return "\n\n" + strings.Join(outLines, "\n") + "\n\n"
+				}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+			}
+
+			// Inline `<code>` and `<kbd>`
+			if indexFoldASCIIExtract(md, "<code") >= 0 || indexFoldASCIIExtract(md, "<kbd") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"code", "kbd"}, func(_, _, _, c string) string {
+					return stashInline(formatInlineCodeSpanGo(cleanInlineHTMLFullDocGo(c)))
+				}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+			}
+
+			// Links wrapping headings (`<a href="..."><h2>Title</h2></a>`)
+			if indexFoldASCIIExtract(md, "<a") >= 0 && indexFoldASCIIExtract(md, "<h") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(full, _, attrStr, inner string) string {
+					trimmed := strings.TrimSpace(inner)
+					if len(trimmed) < 7 || trimmed[0] != '<' || (trimmed[1] != 'h' && trimmed[1] != 'H') || trimmed[2] < '1' || trimmed[2] > '6' {
+						return full
+					}
+					lvl := 0
+					hInnerMatched := ""
+					replacePairedHTMLElementsLinearFullDocGo(trimmed, []string{"h1", "h2", "h3", "h4", "h5", "h6"}, func(hf, ht, _, hInner string) string {
+						if lvl == 0 && len(hf) == len(trimmed) {
+							lvl = int(ht[1] - '0')
+							hInnerMatched = hInner
+						}
+						return ""
+					}, len(trimmed), len(trimmed))
+					if lvl == 0 {
+						return full
+					}
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
+					var txt string
+					if href != "" {
+						txt = cleanHeadingPermalinksFullDocGo(cleanInlineHTMLFullDocGo(hInnerMatched))
+					} else {
+						txt = cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(hInnerMatched))
+					}
+					if txt == "" {
+						return ""
+					}
+					hashes := strings.Repeat("#", lvl)
+					if href != "" {
+						return "\n\n" + hashes + " [" + escapeMarkdownLinkLabelGo(txt) + "](" + href + ")\n\n"
+					}
+					return "\n\n" + hashes + " " + txt + "\n\n"
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			// Headings `<h1>`..`<h6>`
+			if indexFoldASCIIExtract(md, "<h") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"h1", "h2", "h3", "h4", "h5", "h6"}, func(_, tag, _, inner string) string {
+					txt := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(inner))
+					if txt == "" {
+						return ""
+					}
+					lvl := int(tag[1] - '0')
+					return "\n\n" + strings.Repeat("#", lvl) + " " + txt + "\n\n"
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			// `<summary>`
+			if indexFoldASCIIExtract(md, "<summary") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"summary"}, func(_, _, _, inner string) string {
+					cleaned := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(inner), "")
+					txt := cleanHeadingPermalinksFullDocGo(cleaned)
+					if txt == "" {
+						return ""
+					}
+					if strings.HasPrefix(txt, "#") {
+						return "\n\n" + txt + "\n\n"
+					}
+					return "\n\n**" + txt + "**\n\n"
+				}, maxHTMLScanCharsFullDocGo, 4096)
+			}
+
+			// Inline links, strikethrough, mark, bold, italic, `<dt>`, `<blockquote>`
+			if indexFoldASCIIExtract(md, "<a") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(full, _, attrStr, inner string) string {
+					if reBlockInsideInlineFullDocGo.MatchString(inner) {
+						return full
+					}
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
+					res := formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
+					if res == "" {
+						return " "
+					}
+					return res
+				}, maxHTMLScanCharsFullDocGo, 16384)
+			}
+
+			if indexFoldASCIIExtract(md, "<del") >= 0 || indexFoldASCIIExtract(md, "<s") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"del", "s", "strike"}, func(full, _, _, inner string) string {
+					if reBlockInsideInlineFullDocGo.MatchString(inner) {
+						return full
+					}
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return ""
+					}
+					return "~~" + txt + "~~"
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			if indexFoldASCIIExtract(md, "<mark") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"mark"}, func(full, _, _, inner string) string {
+					if reBlockInsideInlineFullDocGo.MatchString(inner) {
+						return full
+					}
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return ""
+					}
+					return "==" + txt + "=="
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			if indexFoldASCIIExtract(md, "<strong") >= 0 || indexFoldASCIIExtract(md, "<b") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"strong", "b"}, func(full, _, _, inner string) string {
+					if reBlockInsideInlineFullDocGo.MatchString(inner) {
+						return full
+					}
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return " "
+					}
+					return "**" + txt + "**"
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			if indexFoldASCIIExtract(md, "<em") >= 0 || indexFoldASCIIExtract(md, "<i") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"em", "i"}, func(full, _, _, inner string) string {
+					if reBlockInsideInlineFullDocGo.MatchString(inner) {
+						return full
+					}
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return " "
+					}
+					return "*" + txt + "*"
+				}, maxHTMLScanCharsFullDocGo, 8192)
+			}
+
+			if indexFoldASCIIExtract(md, "<dt") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"dt"}, func(_, _, _, inner string) string {
+					compactSpans := replaceHTMLTagsQuoteAwareLinearFullDocGo(inner, func(t scannedTagFullDocGo) string {
+						if t.tagNameLower == "span" {
+							return ""
+						}
+						return t.rawTag
+					}, 2000, false)
+					compactSpans = reDtStarSpaceFullDocGo.ReplaceAllString(compactSpans, "$1 $2")
+					compactSpans = reDtStarPlainFullDocGo.ReplaceAllString(compactSpans, "$1")
+					term := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(compactSpans))
+					if term == "" {
+						return ""
+					}
+					term = strings.TrimPrefix(strings.TrimSuffix(term, "**"), "**")
+					return "\n\n**" + term + "**\n\n"
+				}, maxHTMLScanCharsFullDocGo, 1800)
+			}
+
+			if indexFoldASCIIExtract(md, "<blockquote") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"blockquote"}, func(_, _, _, inner string) string {
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+					if txt == "" {
+						return ""
+					}
+					return "\n\n> " + txt + "\n\n"
+				}, maxHTMLScanCharsFullDocGo, 16384)
+			}
+
+			// Standalone `<img>` tags when `IncludeImages` is enabled
+			if includeImages && indexFoldASCIIExtract(md, "<img") >= 0 {
+				md = replaceHTMLOpenTagsLinearFullDocGo(md, []string{"img"}, func(tag scannedTagFullDocGo) string {
+					if hasInlineEventHandlerAttrGo(tag.attrs) {
+						return ""
+					}
+					attrs := parseTagAttrsFullDocGo(tag.attrs)
+					primary := ""
+					if attrs["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(attrs["src"]) {
+						primary = attrs["src"]
+					}
+					bestSrc := firstNonEmptyFullDocGo(
+						primary,
+						attrs["data-src"],
+						ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"])),
+						attrs["src"],
+					)
+					resolvedSrc := resolveHTTPSHrefFullDocGo(bestSrc, baseURL, false)
+					if resolvedSrc == "" || isDecorativeOrTinyImageFullDocGo(attrs, resolvedSrc) {
+						return ""
+					}
+					alt := sanitizeMarkdownImageAltGo(cleanInlineHTMLFullDocGo(attrs["alt"]))
+					return "\n\n![" + alt + "](" + resolvedSrc + ")\n\n"
+				}, maxHTMLScanCharsFullDocGo)
+			}
+
+			// `<ul>`/`<ol>`/`<li>` single O(N) stack pass
+			if indexFoldASCIIExtract(md, "<li") >= 0 {
+				listSrc := md
+				var listOut []string
+				listDepth := 0
+				type liFrame struct {
+					depth   int
+					emitted bool
+				}
+				var liStack []liFrame
+				lastListIdx := 0
+
+				flushListSeg := func(seg string) {
+					if seg == "" {
+						return
+					}
+					if len(liStack) == 0 {
+						listOut = append(listOut, seg)
+						return
+					}
+					active := &liStack[len(liStack)-1]
+					indentLvl := active.depth - 1
+					if indentLvl < 0 {
+						indentLvl = 0
+					} else if indentLvl > 3 {
+						indentLvl = 3
+					}
+					indent := strings.Repeat("  ", indentLvl)
+					if hasListBlockMarkerQuickFullDocGo(seg) {
+						parts := SplitMarkdownByCodeFences(seg)
+						for idx := range parts {
+							if idx%2 == 0 {
+								parts[idx] = stripHTMLTagsQuoteAwareLinearFullDocGo(parts[idx], " ", maxHTMLScanCharsFullDocGo)
+							}
+						}
+						cleanedBlock := strings.TrimSpace(strings.Join(parts, ""))
+						if cleanedBlock == "" {
+							return
+						}
+						if !active.emitted {
+							listOut = append(listOut, "\n"+indent+"- "+cleanedBlock)
+							active.emitted = true
+						} else {
+							listOut = append(listOut, "\n\n"+cleanedBlock)
+						}
+						return
+					}
+					txt := cleanInlineHTMLMarkdownProseFullDocGo(seg)
+					if txt == "" {
 						return
 					}
 					if !active.emitted {
-						listOut = append(listOut, "\n"+indent+"- "+cleanedBlock)
+						listOut = append(listOut, "\n"+indent+"- "+txt)
 						active.emitted = true
 					} else {
-						listOut = append(listOut, "\n\n"+cleanedBlock)
+						listOut = append(listOut, " "+txt)
 					}
-					return
 				}
-				txt := cleanInlineHTMLMarkdownProseFullDocGo(seg)
-				if txt == "" {
-					return
-				}
-				if !active.emitted {
-					listOut = append(listOut, "\n"+indent+"- "+txt)
-					active.emitted = true
-				} else {
-					listOut = append(listOut, " "+txt)
-				}
-			}
 
-			scanHTMLTagsLinearFullDocGo(listSrc, func(tag scannedTagFullDocGo) bool {
-				t := tag.tagNameLower
-				if t != "ul" && t != "ol" && t != "li" {
+				scanHTMLTagsLinearFullDocGo(listSrc, func(tag scannedTagFullDocGo) bool {
+					t := tag.tagNameLower
+					if t != "ul" && t != "ol" && t != "li" {
+						return true
+					}
+					flushListSeg(listSrc[lastListIdx:tag.index])
+					lastListIdx = tag.end
+					if !tag.isClosing && (t == "ul" || t == "ol") {
+						listDepth++
+					} else if tag.isClosing && (t == "ul" || t == "ol") {
+						for len(liStack) > 0 && liStack[len(liStack)-1].depth >= listDepth {
+							liStack = liStack[:len(liStack)-1]
+						}
+						if listDepth > 0 {
+							listDepth--
+						}
+						if listDepth == 0 {
+							listOut = append(listOut, "\n\n")
+						}
+					} else if !tag.isClosing && t == "li" {
+						targetDepth := listDepth
+						if targetDepth < 1 {
+							targetDepth = 1
+						}
+						for len(liStack) > 0 && liStack[len(liStack)-1].depth >= targetDepth {
+							liStack = liStack[:len(liStack)-1]
+						}
+						liStack = append(liStack, liFrame{depth: targetDepth, emitted: false})
+					} else if tag.isClosing && t == "li" {
+						if len(liStack) > 0 {
+							liStack = liStack[:len(liStack)-1]
+						}
+					}
 					return true
+				}, maxHTMLScanCharsFullDocGo, false)
+				flushListSeg(listSrc[lastListIdx:])
+				md = strings.Join(listOut, "")
+			}
+
+			if indexFoldASCIIExtract(md, "<a") >= 0 {
+				md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(_, _, attrStr, inner string) string {
+					attrs := parseTagAttrsFullDocGo(attrStr)
+					href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
+					return formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
+				}, maxHTMLScanCharsFullDocGo, 16384)
+			}
+
+			md = replaceHTMLTagsQuoteAwareLinearFullDocGo(md, func(tag scannedTagFullDocGo) string {
+				if !tag.isClosing && tag.tagNameLower == "hr" {
+					return "\n\n---\n\n"
 				}
-				flushListSeg(listSrc[lastListIdx:tag.index])
-				lastListIdx = tag.end
-				if !tag.isClosing && (t == "ul" || t == "ol") {
-					listDepth++
-				} else if tag.isClosing && (t == "ul" || t == "ol") {
-					for len(liStack) > 0 && liStack[len(liStack)-1].depth >= listDepth {
-						liStack = liStack[:len(liStack)-1]
-					}
-					if listDepth > 0 {
-						listDepth--
-					}
-					if listDepth == 0 {
-						listOut = append(listOut, "\n\n")
-					}
-				} else if !tag.isClosing && t == "li" {
-					targetDepth := listDepth
-					if targetDepth < 1 {
-						targetDepth = 1
-					}
-					for len(liStack) > 0 && liStack[len(liStack)-1].depth >= targetDepth {
-						liStack = liStack[:len(liStack)-1]
-					}
-					liStack = append(liStack, liFrame{depth: targetDepth, emitted: false})
-				} else if tag.isClosing && t == "li" {
-					if len(liStack) > 0 {
-						liStack = liStack[:len(liStack)-1]
-					}
+				if !tag.isClosing && tag.tagNameLower == "br" {
+					return "\n"
 				}
-				return true
-			}, maxHTMLScanCharsFullDocGo, false)
-			flushListSeg(listSrc[lastListIdx:])
-			md = strings.Join(listOut, "")
+				if tag.isClosing && blockCloseTagsFullDocGo[tag.tagNameLower] {
+					return "\n\n"
+				}
+				if tag.isClosing && spaceCloseTagsFullDocGo[tag.tagNameLower] {
+					return " "
+				}
+				return ""
+			}, maxHTMLScanCharsFullDocGo, true)
+		} // end if workHasClosedTag
+
+		if strings.Contains(md, "@@EFTASK") {
+			md = strings.ReplaceAll(md, "@@EFTASKX@@", "[x]")
+			md = strings.ReplaceAll(md, "@@EFTASKO@@", "[ ]")
+		}
+		if len(codeStash) > 0 {
+			md = replaceSentinelPrefixFullDocGo(md, "@@EFFENCE_", "@@", codeStash)
+			md = replaceSentinelPrefixFullDocGo(md, "@@EFCODE_", "@@", codeStash)
 		}
 
-		if strings.Contains(getLowMd(), "<a") {
-			md = replacePairedHTMLElementsLinearFullDocGo(md, []string{"a"}, func(_, _, attrStr, inner string) string {
-				attrs := parseTagAttrsFullDocGo(attrStr)
-				href := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, true)
-				return formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, baseURL, href, includeImages)
-			}, maxHTMLScanCharsFullDocGo, 16384)
-		}
-
-		md = replaceHTMLTagsQuoteAwareLinearFullDocGo(md, func(tag scannedTagFullDocGo) string {
-			if !tag.isClosing && tag.tagNameLower == "hr" {
-				return "\n\n---\n\n"
-			}
-			if !tag.isClosing && tag.tagNameLower == "br" {
-				return "\n"
-			}
-			if tag.isClosing && blockCloseTagsFullDocGo[tag.tagNameLower] {
-				return "\n\n"
-			}
-			if tag.isClosing && spaceCloseTagsFullDocGo[tag.tagNameLower] {
-				return " "
-			}
-			return ""
-		}, maxHTMLScanCharsFullDocGo, true)
-	} // end if workHasClosedTag
-
-	if strings.Contains(md, "@@EFTASK") {
-		md = strings.ReplaceAll(md, "@@EFTASKX@@", "[x]")
-		md = strings.ReplaceAll(md, "@@EFTASKO@@", "[ ]")
-	}
-	if len(codeStash) > 0 {
-		md = reSentinelEffenceFullDocGo.ReplaceAllStringFunc(md, func(m string) string {
-			sub := reSentinelEffenceFullDocGo.FindStringSubmatch(m)
-			if len(sub) >= 2 {
-				if idx, err := strconv.Atoi(sub[1]); err == nil && idx >= 0 && idx < len(codeStash) {
-					return codeStash[idx]
-				}
-			}
-			return ""
-		})
-		md = reSentinelEfcodeFullDocGo.ReplaceAllStringFunc(md, func(m string) string {
-			sub := reSentinelEfcodeFullDocGo.FindStringSubmatch(m)
-			if len(sub) >= 2 {
-				if idx, err := strconv.Atoi(sub[1]); err == nil && idx >= 0 && idx < len(codeStash) {
-					return codeStash[idx]
-				}
-			}
-			return ""
-		})
-	}
-
-	mdParts := SplitMarkdownByCodeFences(md)
-	for idx, part := range mdParts {
-		if idx%2 == 1 {
-			continue
-		}
-		decodedPart := decodeMarkdownProseEntitiesPreservingLinksAndLtGo(part)
-		withCleanLinks := sanitizeAndResolveMarkdownProseLinksLinearGo(decodedPart, baseURL)
-		if !includeImages {
-			withCleanLinks = stripMarkdownImagesLinearFullDocGo(withCleanLinks)
-		}
-		var keptLines []string
-		for _, line := range strings.Split(withCleanLinks, "\n") {
-			normTask := line
-			if len(line) >= 5 {
-				tl := strings.TrimLeft(line, " \t")
-				if strings.HasPrefix(tl, "-") && strings.IndexByte(tl, '[') >= 0 {
-					normTask = reTaskLineNormFullDocGo.ReplaceAllString(line, "$1[x]")
-				}
-			}
-			var cleanedLine string
-			if len(normTask) >= 4 && normTask[0] == ' ' && normTask[1] == ' ' {
-				if li := reListIndentLineFullDocGo.FindStringSubmatch(normTask); len(li) >= 3 {
-					cleanedLine = li[1] + collapseTagBoundaryPunctuationFullDocGo(collapseHorizontalSpaceRunFullDocGo(strings.TrimSpace(li[2])))
-				}
-			}
-			if cleanedLine == "" {
-				cleanedLine = collapseTagBoundaryPunctuationFullDocGo(collapseHorizontalSpaceRunFullDocGo(strings.TrimSpace(normTask)))
-				if strings.Contains(cleanedLine, "¶") {
-					cleanedLine = reTrailPilcrowLinkFullDocGo.ReplaceAllString(cleanedLine, "")
-					cleanedLine = reTrailPilcrowRawFullDocGo.ReplaceAllString(cleanedLine, "")
-				}
-			}
-			if len(cleanedLine) <= 220 && cleanedLine != "" && reBoilerplateLineFullDocGo.MatchString(cleanedLine) {
+		mdParts := SplitMarkdownByCodeFences(md)
+		for idx, part := range mdParts {
+			if idx%2 == 1 {
 				continue
 			}
-			keptLines = append(keptLines, cleanedLine)
-		}
-		mdParts[idx] = collapseExcessBlankLinesGo(strings.Join(keptLines, "\n"))
-	}
-	md = strings.Join(mdParts, "")
-	if len(codeStash) > 0 {
-		md = reSentinelEfinlineFullDocGo.ReplaceAllStringFunc(md, func(m string) string {
-			sub := reSentinelEfinlineFullDocGo.FindStringSubmatch(m)
-			if len(sub) >= 2 {
-				if idx, err := strconv.Atoi(sub[1]); err == nil && idx >= 0 && idx < len(codeStash) {
-					return codeStash[idx]
+			decodedPart := decodeMarkdownProseEntitiesPreservingLinksAndLtGo(part)
+			withCleanLinks := sanitizeAndResolveMarkdownProseLinksLinearGo(decodedPart, baseURL)
+			if !includeImages {
+				withCleanLinks = stripMarkdownImagesLinearFullDocGo(withCleanLinks)
+			}
+			var keptLines []string
+			for _, line := range strings.Split(withCleanLinks, "\n") {
+				normTask := line
+				if len(line) >= 5 {
+					tl := strings.TrimLeft(line, " \t")
+					if strings.HasPrefix(tl, "-") && strings.IndexByte(tl, '[') >= 0 {
+						normTask = reTaskLineNormFullDocGo.ReplaceAllString(line, "$1[x]")
+					}
 				}
+				var cleanedLine string
+				if len(normTask) >= 4 && normTask[0] == ' ' && normTask[1] == ' ' {
+					if li := reListIndentLineFullDocGo.FindStringSubmatch(normTask); len(li) >= 3 {
+						cleanedLine = li[1] + collapseTagBoundaryPunctuationFullDocGo(collapseHorizontalSpaceRunFullDocGo(strings.TrimSpace(li[2])))
+					}
+				}
+				if cleanedLine == "" {
+					cleanedLine = collapseTagBoundaryPunctuationFullDocGo(collapseHorizontalSpaceRunFullDocGo(strings.TrimSpace(normTask)))
+					if strings.Contains(cleanedLine, "¶") {
+						cleanedLine = reTrailPilcrowLinkFullDocGo.ReplaceAllString(cleanedLine, "")
+						cleanedLine = reTrailPilcrowRawFullDocGo.ReplaceAllString(cleanedLine, "")
+					}
+				}
+				if len(cleanedLine) <= 220 && cleanedLine != "" && reBoilerplateLineFullDocGo.MatchString(cleanedLine) {
+					continue
+				}
+				keptLines = append(keptLines, cleanedLine)
 			}
-			return ""
-		})
-	}
-	if strings.Contains(md, "```") {
-		md = reMdnLangHeaderFullDocGo.ReplaceAllStringFunc(md, func(m string) string {
-			sub := reMdnLangHeaderFullDocGo.FindStringSubmatch(m)
-			if len(sub) < 4 {
-				return m
-			}
-			lang := strings.TrimSpace(sub[3])
-			if lang == "" {
-				lang = normalizeFenceLangFullDocGo(sub[2])
-			}
-			return sub[1] + "```" + lang + "\n"
-		})
-	}
-	tailStart := len(md) - 800
-	if tailStart < 0 {
-		tailStart = 0
-	}
-	if strings.Contains(asciiLowerExtractString(md[tailStart:]), "help improve mdn") {
-		md = reHelpImproveMdnFullDocGo.ReplaceAllString(md, "")
-	}
-	md = strings.TrimSpace(collapseExcessBlankLinesGo(md))
+			mdParts[idx] = collapseExcessBlankLinesGo(strings.Join(keptLines, "\n"))
+		}
+		md = strings.Join(mdParts, "")
+		if len(codeStash) > 0 {
+			md = replaceSentinelPrefixFullDocGo(md, "`@@EFINLINE_", "@@`", codeStash)
+		}
+		if strings.Contains(md, "```") {
+			md = replaceMdnLangHeadersLinearFullDocGo(md)
+		}
+		tailStart := len(md) - 800
+		if tailStart < 0 {
+			tailStart = 0
+		}
+		if strings.Contains(asciiLowerExtractString(md[tailStart:]), "help improve mdn") {
+			md = reHelpImproveMdnFullDocGo.ReplaceAllString(md, "")
+		}
+		md = strings.TrimSpace(collapseExcessBlankLinesGo(md))
 
-	if primaryH1Text != "" && onlyMainContent && len(includeTags) == 0 && ytMeta == nil && hnExtracted == nil && md != "" && !reAnyH1LineFullDocGo.MatchString(md) {
-		md = "# " + primaryH1Text + "\n\n" + md
+		if primaryH1Text != "" && onlyMainContent && len(includeTags) == 0 && ytMeta == nil && hnExtracted == nil && md != "" && !reAnyH1LineFullDocGo.MatchString(md) {
+			md = "# " + primaryH1Text + "\n\n" + md
+		}
 	}
 
 	extractorID := ""
 	inertiaHydrated := false
 	siteReplacedLinks := false
+	siteMatched := false
 	var siteRecords []map[string]any
 	var siteTotal *int
 	var siteReturned *int
 	var siteTruncated *bool
 	var siteNextCursor string
-	if ytMeta != nil {
+	if preOnlyFast {
+		md = preOnlyMD
+	} else if ytMeta != nil {
+		buildGenericBody()
 		if ytMeta.Title != "" {
 			title = ytMeta.Title
 		}
@@ -5420,6 +7576,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 		}
 		md = ytMeta.Markdown
 	} else if hnExtracted != nil {
+		buildGenericBody()
 		md = hnExtracted.markdown
 		if len(hnExtracted.links) > 0 {
 			seen := make(map[string]bool, len(hnExtracted.links))
@@ -5458,127 +7615,229 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			}
 		}
 		if baseURL != "" && reGitHubIssueURLFullDocGo.MatchString(baseURL) {
+			buildGenericBody()
 			md = cleanGitHubIssueOrPRMarkdownFullDocGo(md)
-		} else if siteRes, siteOk := ApplyDeclarativeHTMLExtractor(declRawHTML, baseURL, md, func(frag, fragBase string) (string, []string) {
-			sub := ExtractHTMLDocumentFull(frag, FullExtractOptions{
-				BaseURL:         fragBase,
-				OnlyMainContent: false,
-				IncludeImages:   includeImages,
-				IsFragment:      true,
-			})
-			return sub.Markdown, sub.Links
-		}); siteOk && siteRes != nil {
-			extractorID = siteRes.ExtractorID
-			md = siteRes.Markdown
-			if siteRes.Title != "" {
-				title = siteRes.Title
+		} else {
+			var siteRes *DeclarativePostFetchResult
+			var siteOk bool
+			if !opts.SkipUniversalExtractors {
+				siteRes, siteOk = applyDeclarativeHTMLExtractorLazy(declRawHTML, baseURL, "", func() string {
+					buildGenericBody()
+					return md
+				}, true, func(frag, fragBase string) (string, []string) {
+					sub := ExtractHTMLDocumentFull(frag, FullExtractOptions{
+						BaseURL:         fragBase,
+						OnlyMainContent: false,
+						IncludeImages:   includeImages,
+						IsFragment:      true,
+					})
+					return sub.Markdown, sub.Links
+				})
 			}
-			if siteRes.Description != "" && description == "" {
-				description = siteRes.Description
-			}
-			if siteRes.Author != "" && author == "" {
-				author = siteRes.Author
-			}
-			if siteRes.PublishedTime != "" && publishedTime == "" {
-				publishedTime = siteRes.PublishedTime
-			}
-			if siteRes.ReplaceLinks {
-				siteReplacedLinks = true
-				if len(siteRes.Links) > 250 {
-					links = append([]string(nil), siteRes.Links[:250]...)
-				} else {
-					links = append([]string(nil), siteRes.Links...)
+			if siteOk && siteRes != nil {
+				siteMatched = true
+				extractorID = siteRes.ExtractorID
+				md = siteRes.Markdown
+				if siteRes.Title != "" {
+					title = siteRes.Title
 				}
-			} else if len(siteRes.Links) > 0 {
-				merged := make([]string, 0, len(siteRes.Links)+len(links))
-				seen := make(map[string]bool, len(siteRes.Links))
-				for _, l := range siteRes.Links {
-					if !seen[l] && len(merged) < 250 {
-						seen[l] = true
-						merged = append(merged, l)
+				if siteRes.Description != "" && description == "" {
+					description = siteRes.Description
+				}
+				if siteRes.Author != "" && author == "" {
+					author = siteRes.Author
+				}
+				if siteRes.PublishedTime != "" && publishedTime == "" {
+					publishedTime = siteRes.PublishedTime
+				}
+				if !buildGenericRan && (!siteRes.ReplaceLinks || includeImages) {
+					wantLinks := !siteRes.ReplaceLinks
+					wantImages := includeImages
+					seenL := make(map[string]bool)
+					seenI := make(map[string]bool)
+					skipTag := ""
+					skipDepth := 0
+					siteLinkImgMask := buildTagFirstByteMaskFullDocGo("aints")
+					scanHTMLTagsFilteredSkippingRawTextFullDocGo(boundedRawHTML, &siteLinkImgMask, func(tag scannedTagFullDocGo) bool {
+						tName := tag.tagNameLower
+						if skipDepth > 0 {
+							if tName == skipTag {
+								if tag.isClosing {
+									skipDepth--
+								} else if !tag.isSelfClosing && !voidHTMLTagsFullDocGo[tName] {
+									skipDepth++
+								}
+							}
+							return true
+						}
+						if !tag.isClosing && !tag.isSelfClosing && !voidHTMLTagsFullDocGo[tName] &&
+							(tName == "script" || tName == "style" || tName == "noscript" || tName == "template" || tName == "svg") {
+							skipTag = tName
+							skipDepth = 1
+							return true
+						}
+						if tag.isClosing {
+							return true
+						}
+						if wantLinks && tName == "a" && len(links) < 250 {
+							attrs := parseTagAttrsFullDocGo(tag.attrs)
+							if resolved := resolveHTTPSHrefFullDocGo(attrs["href"], baseURL, false); resolved != "" && !seenL[resolved] {
+								seenL[resolved] = true
+								links = append(links, resolved)
+							}
+						} else if wantImages && tName == "img" && len(images) < 60 {
+							attrs := parseTagAttrsFullDocGo(tag.attrs)
+							primarySrc := ""
+							if attrs["src"] != "" && !isLazyPlaceholderImageURLFullDocGo(attrs["src"]) {
+								primarySrc = attrs["src"]
+							}
+							bestCand := primarySrc
+							for _, fallback := range []string{
+								attrs["data-src"],
+								attrs["data-lazy-src"],
+								attrs["data-original"],
+								ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"], attrs["data-lazy-srcset"])),
+								attrs["src"],
+							} {
+								if bestCand != "" {
+									break
+								}
+								bestCand = fallback
+							}
+							src := resolveHTTPSHrefFullDocGo(bestCand, baseURL, false)
+							if src != "" && !seenI[src] && !isDecorativeOrTinyImageFullDocGo(attrs, src) {
+								seenI[src] = true
+								images = append(images, ImageInfo{URL: src, Alt: strings.TrimSpace(attrs["alt"])})
+							}
+						}
+						return (wantLinks && len(links) < 250) || (wantImages && len(images) < 60)
+					}, maxHTMLScanCharsFullDocGo, false)
+				}
+				if siteRes.ReplaceLinks {
+					siteReplacedLinks = true
+					if len(siteRes.Links) > 250 {
+						links = append([]string(nil), siteRes.Links[:250]...)
+					} else {
+						links = append([]string(nil), siteRes.Links...)
+					}
+				} else if len(siteRes.Links) > 0 {
+					merged := make([]string, 0, len(siteRes.Links)+len(links))
+					seen := make(map[string]bool, len(siteRes.Links))
+					for _, l := range siteRes.Links {
+						if !seen[l] && len(merged) < 250 {
+							seen[l] = true
+							merged = append(merged, l)
+						}
+					}
+					for _, l := range links {
+						if !seen[l] && len(merged) < 250 {
+							seen[l] = true
+							merged = append(merged, l)
+						}
+					}
+					links = merged
+				}
+				siteRecords = siteRes.Records
+				siteTotal = siteRes.Total
+				siteReturned = siteRes.Returned
+				siteTruncated = siteRes.Truncated
+				siteNextCursor = siteRes.NextCursor
+			} else {
+				isIETFRfcHost := hostLower == "rfc-editor.org" || hostLower == "www.rfc-editor.org" || hostLower == "datatracker.ietf.org" ||
+					(strings.Contains(boundedRawHTML, `class="newpage"`) && strings.Contains(boundedRawHTML, "[Page "))
+				if isIETFRfcHost {
+					if rfcTitle, rfcMD, rfcLinks, rfcOk := extractIETFRfcFastFullDocGo(boundedRawHTML, title, baseURL); rfcOk {
+						if rfcTitle != "" && title == "" {
+							title = rfcTitle
+						}
+						md = rfcMD
+						extractorID = "ietf-rfc"
+						if len(rfcLinks) > 0 {
+							links = rfcLinks
+						}
 					}
 				}
-				for _, l := range links {
-					if !seen[l] && len(merged) < 250 {
-						seen[l] = true
-						merged = append(merged, l)
+				if extractorID == "" {
+					if preMD, preOk := extractPreOnlyDocumentFastFullDocGo(boundedRawHTML); preOk {
+						md = preMD
+					} else {
+						buildGenericBody()
+					}
+					if (reStackExHostFullDocGo.MatchString(hostLower) || (strings.Contains(boundedRawHTML, `id="question"`) && strings.Contains(boundedRawHTML, `id="question-header"`))) &&
+						(parsedBase == nil || strings.HasPrefix(parsedBase.Path, "/questions/") || strings.HasPrefix(parsedBase.Path, "/q/")) {
+						if seTitle, seMD, seOk := extractStackExchangeHTMLFullDocGo(boundedRawHTML, baseURL, includeImages); seOk {
+							title = seTitle
+							md = seMD
+							extractorID = "stackexchange-qa"
+						}
+					} else if isIETFRfcHost {
+						if rfcMD, rfcOk := extractIETFRfcFullDocGo(boundedRawHTML, md, title); rfcOk {
+							md = rfcMD
+							extractorID = "ietf-rfc"
+						}
+					} else if strings.HasSuffix(hostLower, ".wikipedia.org") || hostLower == "wiki.archlinux.org" ||
+						strings.Contains(asciiLowerExtractString(boundedRawHTML[:minInt(len(boundedRawHTML), 4000)]), `content="mediawiki`) ||
+						strings.Contains(asciiLowerExtractString(boundedRawHTML[:minInt(len(boundedRawHTML), 4000)]), `content='mediawiki`) {
+						if wikiMD := cleanMediaWikiMarkdownFullDocGo(md); wikiMD != "" {
+							md = wikiMD
+							extractorID = "mediawiki"
+						}
+					} else if baseURL != "" && reArxivAbsURLFullDocGo.MatchString(baseURL) {
+						md = cleanArxivAbstractMarkdownFullDocGo(md)
 					}
 				}
-				links = merged
 			}
-			siteRecords = siteRes.Records
-			siteTotal = siteRes.Total
-			siteReturned = siteRes.Returned
-			siteTruncated = siteRes.Truncated
-			siteNextCursor = siteRes.NextCursor
-		} else if (reStackExHostFullDocGo.MatchString(hostLower) || (strings.Contains(boundedRawHTML, `id="question"`) && strings.Contains(boundedRawHTML, `id="question-header"`))) &&
-			(parsedBase == nil || strings.HasPrefix(parsedBase.Path, "/questions/") || strings.HasPrefix(parsedBase.Path, "/q/")) {
-			if seTitle, seMD, seOk := extractStackExchangeHTMLFullDocGo(boundedRawHTML, baseURL, includeImages); seOk {
-				title = seTitle
-				md = seMD
-				extractorID = "stackexchange-qa"
-			}
-		} else if hostLower == "rfc-editor.org" || hostLower == "www.rfc-editor.org" || hostLower == "datatracker.ietf.org" ||
-			(strings.Contains(boundedRawHTML, `class="newpage"`) && strings.Contains(boundedRawHTML, "[Page ")) {
-			if rfcMD, rfcOk := extractIETFRfcFullDocGo(boundedRawHTML, md, title); rfcOk {
-				md = rfcMD
-				extractorID = "ietf-rfc"
-			}
-		} else if strings.HasSuffix(hostLower, ".wikipedia.org") || hostLower == "wiki.archlinux.org" ||
-			strings.Contains(asciiLowerExtractString(boundedRawHTML[:minInt(len(boundedRawHTML), 4000)]), `content="mediawiki`) ||
-			strings.Contains(asciiLowerExtractString(boundedRawHTML[:minInt(len(boundedRawHTML), 4000)]), `content='mediawiki`) {
-			if wikiMD := cleanMediaWikiMarkdownFullDocGo(md); wikiMD != "" {
-				md = wikiMD
-				extractorID = "mediawiki"
-			}
-		} else if baseURL != "" && reArxivAbsURLFullDocGo.MatchString(baseURL) {
-			md = cleanArxivAbstractMarkdownFullDocGo(md)
 		}
 
 		// Schema.org `articleBody` & `<noscript>` SSR rescue when DOM yielded <30 words
-		mdWords := countTextWordsFullDocGo(md)
-		if mdWords < 30 && schemaMeta.articleBody != "" {
-			schemaWords := countTextWordsFullDocGo(schemaMeta.articleBody)
-			minReq := mdWords * 2
-			if minReq < 40 {
-				minReq = 40
-			}
-			if schemaWords > minReq {
-				var cleanSchemaMD string
-				if strings.IndexByte(schemaMeta.articleBody, '<') >= 0 {
-					cleanSchemaMD = cleanInlineHTMLMarkdownProseFullDocGo(schemaMeta.articleBody)
-				} else {
-					cleanSchemaMD = strings.TrimSpace(decodeMarkdownProseEntitiesPreservingLinksAndLtGo(schemaMeta.articleBody))
+		if schemaMeta.articleBody != "" {
+			mdWords := countTextWordsUpToFullDocGo(md, 30)
+			if mdWords < 30 {
+				schemaWords := countTextWordsFullDocGo(schemaMeta.articleBody)
+				minReq := mdWords * 2
+				if minReq < 40 {
+					minReq = 40
 				}
-				if cleanSchemaMD != "" {
-					if title != "" && !strings.HasPrefix(cleanSchemaMD, "# ") {
-						md = "# " + title + "\n\n" + cleanSchemaMD
+				if schemaWords > minReq {
+					var cleanSchemaMD string
+					if strings.IndexByte(schemaMeta.articleBody, '<') >= 0 {
+						cleanSchemaMD = cleanInlineHTMLMarkdownProseFullDocGo(schemaMeta.articleBody)
 					} else {
-						md = cleanSchemaMD
+						cleanSchemaMD = strings.TrimSpace(decodeMarkdownProseEntitiesPreservingLinksAndLtGo(schemaMeta.articleBody))
+					}
+					if cleanSchemaMD != "" {
+						if title != "" && !strings.HasPrefix(cleanSchemaMD, "# ") {
+							md = "# " + title + "\n\n" + cleanSchemaMD
+						} else {
+							md = cleanSchemaMD
+						}
 					}
 				}
 			}
-		} else if mdWords < 25 && len(noscriptChunks) > 0 {
-			rescued := ExtractHTMLDocumentFull(strings.Join(noscriptChunks, "\n\n"), FullExtractOptions{
-				BaseURL:         baseURL,
-				OnlyMainContent: false,
-				IncludeImages:   includeImages,
-			})
-			minReq := mdWords * 2
-			if minReq < 35 {
-				minReq = 35
-			}
-			if countTextWordsFullDocGo(rescued.Markdown) > minReq {
-				md = rescued.Markdown
-				if len(links) == 0 && len(rescued.Links) > 0 && !siteReplacedLinks {
-					links = rescued.Links
+		} else if len(noscriptChunks) > 0 {
+			mdWords := countTextWordsUpToFullDocGo(md, 25)
+			if mdWords < 25 {
+				rescued := ExtractHTMLDocumentFull(strings.Join(noscriptChunks, "\n\n"), FullExtractOptions{
+					BaseURL:         baseURL,
+					OnlyMainContent: false,
+					IncludeImages:   includeImages,
+				})
+				minReq := mdWords * 2
+				if minReq < 35 {
+					minReq = 35
+				}
+				if countTextWordsFullDocGo(rescued.Markdown) > minReq {
+					md = rescued.Markdown
+					if len(links) == 0 && len(rescued.Links) > 0 && !siteReplacedLinks {
+						links = rescued.Links
+					}
 				}
 			}
 		}
 
 		// Inertia.js SSR `data-page` hydration unlock when prose <50 words
-		if countTextWordsFullDocGo(md) < 50 &&
-			(strings.Contains(boundedRawHTML, `data-page="{&quot;component&quot;`) || strings.Contains(boundedRawHTML, `data-page='{"component"`)) {
+		if !preOnlyFast && (strings.Contains(boundedRawHTML, `data-page="{&quot;component&quot;`) || strings.Contains(boundedRawHTML, `data-page='{"component"`)) &&
+			countTextWordsUpToFullDocGo(md, 50) < 50 {
 			if inertiaBytes, inOk := extractInertiaDataPageBytesGo(boundedRawHTML); inOk {
 				var inertiaProps map[string]any
 				if err := json.Unmarshal(inertiaBytes, &inertiaProps); err == nil {
@@ -5595,16 +7854,18 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 				}
 			}
 		}
+	} else {
+		buildGenericBody()
 	}
 
 	var plainText string
-	if !opts.IsFragment {
+	if !opts.IsFragment && !opts.SkipPlainText {
 		switch {
 		case ytMeta != nil:
 			plainText = ytMeta.Markdown
 		case hnExtracted != nil:
 			plainText = hnExtracted.markdown
-		case inertiaHydrated:
+		case inertiaHydrated || !buildGenericRan || siteMatched:
 			plainText = md
 		default:
 			plainText = cleanPlainHTMLTextFullDocGo(work)
@@ -5613,12 +7874,14 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 
 	if redactPII {
 		md = redactPIIMarkdownSafeFullDocGo(md)
-		plainText = redactPIIMarkdownSafeFullDocGo(plainText)
+		if !opts.SkipPlainText {
+			plainText = redactPIIMarkdownSafeFullDocGo(plainText)
+		}
 	}
 
 	rawSanitizedMD := SanitizeMarkdownWithOptions(md, baseURL, opts.AllowPdfPageMarkers)
-	if !opts.IsFragment && plainText != "" {
-		if ytMeta != nil {
+	if !opts.IsFragment && !opts.SkipPlainText && plainText != "" {
+		if ytMeta != nil || inertiaHydrated || !buildGenericRan || siteMatched {
 			plainText = rawSanitizedMD
 		} else {
 			plainText = stripInvisibleSmugglingCharsGo(plainText)
@@ -5708,6 +7971,46 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 		Truncated:            truncated,
 		NextOffset:           nextOffset,
 	}
+}
+
+func replaceSentinelPrefixFullDocGo(s, prefix, suffix string, stash []string) string {
+	if !strings.Contains(s, prefix) {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	pos := 0
+	n := len(s)
+	pLen := len(prefix)
+	sLen := len(suffix)
+	for pos < n {
+		rel := strings.Index(s[pos:], prefix)
+		if rel < 0 {
+			break
+		}
+		hit := pos + rel
+		numStart := hit + pLen
+		p := numStart
+		for p < n && s[p] >= '0' && s[p] <= '9' {
+			p++
+		}
+		if p > numStart && p+sLen <= n && s[p:p+sLen] == suffix {
+			idx, err := strconv.Atoi(s[numStart:p])
+			sb.WriteString(s[pos:hit])
+			if err == nil && idx >= 0 && idx < len(stash) {
+				sb.WriteString(stash[idx])
+			}
+			pos = p + sLen
+			continue
+		}
+		sb.WriteString(s[pos:numStart])
+		pos = numStart
+	}
+	if pos == 0 {
+		return s
+	}
+	sb.WriteString(s[pos:])
+	return sb.String()
 }
 
 func firstNonEmptyFullDocGo(vals ...string) string {

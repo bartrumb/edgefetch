@@ -165,3 +165,34 @@ func TestWave2bCommerceHTMLAndGuards(t *testing.T) {
 		t.Fatalf("wix-stores >165KB style or discountedPrice=0 regression failed: ok=%v res=%+v", okWixLarge, wixLargeRes)
 	}
 }
+
+func TestWave2bPrestaShopPrefilterAndLateHeadlessMarkers(t *testing.T) {
+	// 1. PrestaShop ASCII-fold prefilter: non-PrestaShop returns nil; case-insensitive DATA-PRODUCT + id_product matches.
+	nonPS := `<!doctype html><html><head><title>Generic Store</title></head><body><div data-custom="id_product">Widget</div></body></html>`
+	if got := ExtractWave2bCommerceHTML("https://shop.example.com/item", nonPS, "", "prestashop"); got != nil {
+		t.Fatalf("expected non-PrestaShop HTML without data-product to return nil, got %+v", got)
+	}
+	upperPS := `<!doctype html><html><head><title>Grill</title></head><body><div id="product-details" DATA-PRODUCT='{"id_product":42,"name":"Weber Master-Touch","reference":"W5770","price_amount":299.9,"currency":{"iso_code":"EUR"}}'></div></body></html>`
+	psRes := ExtractWave2bCommerceHTML("https://shop.example.com/barbecues/42-weber.html", upperPS, "", "prestashop")
+	if psRes == nil || psRes.ExtractorID != "prestashop" || !strings.Contains(psRes.Title, "Weber Master-Touch") {
+		t.Fatalf("expected uppercase DATA-PRODUCT PrestaShop HTML to extract, got %+v", psRes)
+	}
+
+	// 2. Headless commerce late marker (>150KB, <512KB) + negative cases
+	pad := "<style>" + strings.Repeat(".cls{margin:0}", 14_000) + "</style>" // ~210KB
+	lateHC := `<!doctype html><html><head><title>Beoplay H100</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Beoplay H100","sku":"H100-BLK","offers":{"@type":"Offer","price":"1549.00","priceCurrency":"USD"}}</script>` + pad + `</head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>Beoplay H100</h1></body></html>`
+	hcRes := ExtractWave2bCommerceHTML("https://www.bang-olufsen.com/en/us/headphones/beoplay-h100", lateHC, "", "headless-commerce")
+	if hcRes == nil || hcRes.ExtractorID != "headless-commerce" || !strings.Contains(hcRes.Markdown, "1549.00") {
+		t.Fatalf("expected headless-commerce >150KB marker to extract, got %+v", hcRes)
+	}
+	for _, neg := range []struct{ url, html string }{
+		{"https://www.bang-olufsen.com/en/us/headphones/missing", `<html><head><title>404 Not Found</title></head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>404 Not Found</h1></body></html>`},
+		{"https://www.bang-olufsen.com/error", `<html><head><title>Error</title></head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>Error</h1></body></html>`},
+		{"https://www.bang-olufsen.com/maintenance", `<html><head><title>Scheduled Maintenance</title></head><body><script>window.__STATE__="productDetailPageSaga";</script><h1>We will be back shortly</h1></body></html>`},
+		{"https://www.bang-olufsen.com/en/us/headphones/empty", `<!doctype html><html><head><title>Loading</title></head><body><div id="__next"></div><script>window.__STATE__="productDetailPageSaga";</script></body></html>`},
+	} {
+		if got := ExtractWave2bCommerceHTML(neg.url, neg.html, "", "headless-commerce"); got != nil {
+			t.Fatalf("expected negative shell %s to return nil, got %+v", neg.url, got)
+		}
+	}
+}

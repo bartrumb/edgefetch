@@ -393,3 +393,57 @@ func TestWave2dDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("civitai_html must reject login/NSFW gate shell")
 	}
 }
+
+func TestWave2dDevModelHubSemverAndSnapcraftTurnstile(t *testing.T) {
+	// 1. Rule 4: Replicate SHA-256 latest_version.id goes to versionId only, NEVER rec["version"]
+	shaHash := "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
+	repHashHTML := `<!doctype html><html><head><title>Flux</title><script type="application/json">{"model":{"owner":"black-forest-labs","name":"flux-schnell","description":"Fast image model.","latest_version":{"id":"` + shaHash + `"}}}</script></head><body><h1>Flux</h1></body></html>`
+	resRepHash := Wave2dDevRunHTML("replicate_html", repHashHTML, "https://replicate.com/black-forest-labs/flux-schnell", "model-hub-pack")
+	if resRepHash == nil || len(resRepHash.Records) == 0 {
+		t.Fatalf("expected replicate_html result for SHA-256 version")
+	}
+	if gotID := resRepHash.Records[0]["versionId"]; gotID != shaHash {
+		t.Fatalf("expected versionId=%q, got %v", shaHash, gotID)
+	}
+	if v, hasVer := resRepHash.Records[0]["version"]; hasVer && v != "" {
+		t.Fatalf("Rule 4 violated: SHA-256 hash must NOT populate version, got %v", v)
+	}
+
+	// Replicate with genuine semver populates both versionId and version
+	repSemverHTML := `<!doctype html><html><head><title>Model</title><script type="application/json">{"model":{"owner":"acme","name":"demo","description":"Demo model.","latest_version":{"id":"v1.2.3"}}}</script></head><body><h1>Model</h1></body></html>`
+	resRepSemver := Wave2dDevRunHTML("replicate_html", repSemverHTML, "https://replicate.com/acme/demo", "model-hub-pack")
+	if resRepSemver == nil || len(resRepSemver.Records) == 0 || resRepSemver.Records[0]["version"] != "v1.2.3" {
+		t.Fatalf("expected valid semver version=\"v1.2.3\", got %+v", resRepSemver)
+	}
+
+	// 2. Rule 4: Civitai omits non-semver version ("V6.0 B1") from rec["version"] and keeps it in versionName, while valid semver populates version
+	civNonSemver := `<!doctype html><html><head><title>Realistic Vision</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Realistic Vision V6.0","type":"Checkpoint","creator":{"username":"SG_161222"},"modelVersions":[{"name":"V6.0 B1","baseModel":"SD 1.5","status":"Published","publishedAt":"2025-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Realistic Vision</h1></body></html>`
+	resCivNS := Wave2dDevRunHTML("civitai_html", civNonSemver, "https://civitai.com/models/4201", "model-hub-pack")
+	if resCivNS == nil || len(resCivNS.Records) == 0 {
+		t.Fatalf("expected civitai_html result")
+	}
+	if _, hasVer := resCivNS.Records[0]["version"]; hasVer {
+		t.Fatalf("expected non-semver V6.0 B1 not to populate version, got %v", resCivNS.Records[0]["version"])
+	}
+	if resCivNS.Records[0]["versionName"] != "V6.0 B1" {
+		t.Fatalf("expected versionName=\"V6.0 B1\", got %v", resCivNS.Records[0]["versionName"])
+	}
+
+	civSemver := `<!doctype html><html><head><title>Demo</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"trpcState":{"model":{"name":"Demo Model","type":"Checkpoint","creator":{"username":"alice"},"modelVersions":[{"name":"2.1.0","baseModel":"SDXL","status":"Published","publishedAt":"2026-01-01T00:00:00Z"}]}}}}}</script></head><body><h1>Demo</h1></body></html>`
+	resCivSem := Wave2dDevRunHTML("civitai_html", civSemver, "https://civitai.com/models/999", "model-hub-pack")
+	if resCivSem == nil || len(resCivSem.Records) == 0 || resCivSem.Records[0]["version"] != "2.1.0" {
+		t.Fatalf("expected valid semver version=\"2.1.0\", got %+v", resCivSem)
+	}
+
+	// 3. Snapcraft >32KB page with footer/report cf-turnstile widget extracts while small Turnstile challenge shell rejects
+	snapBodyPad := strings.Repeat("<p>Firefox snap package details and confinement info.</p>", 800)
+	snapFullHTML := `<!doctype html><html><head><title>Install Firefox on Linux | Snap Store</title><script type="application/ld+json">{"@type":"SoftwareApplication","name":"firefox","softwareVersion":"146.0","description":"Mozilla Firefox web browser."}</script></head><body><main><h1>firefox</h1>` + snapBodyPad + `<div class="cf-turnstile" data-sitekey="abc"></div></main></body></html>`
+	resSnap := Wave2dDevRunHTML("snapcraft_html", snapFullHTML, "https://snapcraft.io/firefox", "os-package-pack")
+	if resSnap == nil || !strings.Contains(resSnap.Title, "firefox") {
+		t.Fatalf("expected full >32KB Snapcraft page with modal cf-turnstile to extract, got %+v", resSnap)
+	}
+	snapChallenge := `<!doctype html><html><head><title>Verify you are human</title></head><body><div class="cf-turnstile" data-sitekey="abc"></div><p>Checking browser</p></body></html>`
+	if resChal := Wave2dDevRunHTML("snapcraft_html", snapChallenge, "https://snapcraft.io/firefox", "os-package-pack"); resChal != nil {
+		t.Fatalf("expected small Turnstile challenge shell to be rejected, got %+v", resChal)
+	}
+}

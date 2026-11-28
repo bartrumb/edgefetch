@@ -9,9 +9,9 @@ domains:
   - api.sam.gov
 auth_mode: key
 exampleUrls:
-  - "https://sam.gov/opp/sam-opp-75001/view"
-  - "https://api.sam.gov/opportunities/v2/search?limit=1"
   - "https://sam.gov/contracting"
+  - "https://sam.gov/help"
+  - "https://api.sam.gov/opportunities/v2/search?limit=1"
 
 routes:
   - match:

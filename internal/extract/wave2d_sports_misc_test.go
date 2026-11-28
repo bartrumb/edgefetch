@@ -522,3 +522,31 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicShareLinksGvizCSVAndMainExtraction(t *testing.T) {
+	manifestRaw, err := os.ReadFile(filepath.Join("manifests", "public-share-links.yaml"))
+	if err != nil {
+		t.Fatalf("reading public-share-links.yaml: %v", err)
+	}
+	manifest, err := ParseDeclarativeYAMLManifest(manifestRaw)
+	if err != nil {
+		t.Fatalf("parsing public-share-links.yaml: %v", err)
+	}
+	gvizURL := "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv"
+	m, ok := wave2dSportsTestResolveManifest(t, manifest, gvizURL)
+	if !ok || m == nil || m.FetchURL != gvizURL {
+		t.Fatalf("expected gviz/tq?tqx=out:csv to resolve public-share-links twin, got ok=%v m=%+v", ok, m)
+	}
+	// Ensure disallow value for tqx does not match
+	if mBad, okBad := wave2dSportsTestResolveManifest(t, manifest, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:json"); okBad || mBad != nil {
+		t.Fatalf("expected tqx=out:json not to match CSV route, got %+v", mBad)
+	}
+
+	// News/Sports main-scoped extraction preserves main prose while ignoring nav bloat
+	nav := "<nav>" + strings.Repeat(`<a href="/x">Menu Item</a>`, 50) + "</nav>"
+	mlbHTML := `<!doctype html><html><head><title>Los Angeles Dodgers</title></head><body>` + nav + `<main><h1>Los Angeles Dodgers</h1><p>Official Dodgers club news, roster moves, and game recaps for the current season.</p></main></body></html>`
+	outRaw, okHTML := RunWave2dSportsMiscHTMLMode("mlb_statsapi_html", mlbHTML, "https://www.mlb.com/dodgers")
+	if !okHTML || !strings.Contains(outRaw, "Official Dodgers club news") {
+		t.Fatalf("mlb_html main extraction failed: ok=%v out=%s", okHTML, outRaw)
+	}
+}

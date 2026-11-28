@@ -1618,7 +1618,15 @@ func runEbikeStateLawsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	}
 
 	var sections []string
-	for _, p := range doc.Select("main p, article p, p", 30) {
+	var lawPNodes []*HTMLNode
+	if mainEl := doc.First("main"); mainEl != nil {
+		lawPNodes = mainEl.Select("p", 30)
+	} else if artEl := doc.First("article"); artEl != nil {
+		lawPNodes = artEl.Select("p", 30)
+	} else {
+		lawPNodes = doc.Select("p", 30)
+	}
+	for _, p := range lawPNodes {
 		txt := SanitizeSchemaPlainField(p.Text(), 1000)
 		if len(txt) >= 24 {
 			sections = append(sections, txt)
@@ -1708,7 +1716,15 @@ func runCpscEbikeBatteryHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 
 	var paragraphs []string
 	seenP := make(map[string]bool)
-	for _, p := range doc.Select("main p, article p, p", 40) {
+	var cpscPNodes []*HTMLNode
+	if mainEl := doc.First("main"); mainEl != nil {
+		cpscPNodes = mainEl.Select("p", 40)
+	} else if artEl := doc.First("article"); artEl != nil {
+		cpscPNodes = artEl.Select("p", 40)
+	} else {
+		cpscPNodes = doc.Select("p", 40)
+	}
+	for _, p := range cpscPNodes {
 		txt := SanitizeSchemaPlainField(p.Text(), 1000)
 		if len(txt) < 24 || seenP[txt] {
 			continue

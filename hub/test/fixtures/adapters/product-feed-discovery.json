@@ -3,7 +3,7 @@
   "mode": "twin",
   "inputUrl": "https://www.gymshark.com/sitemap_products_1.xml",
   "expectedFetchUrl": "https://www.gymshark.com/sitemap_products_1.xml",
-  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\"><url><loc>https://www.gymshark.com/products/gymshark-crest-hoodie-black</loc><lastmod>2026-11-27T12:00:00Z</lastmod><image:image><image:loc>https://cdn.example.com/crest-hoodie.jpg</image:loc><image:title>Gymshark Crest Hoodie - Black</image:title></image:image></url></urlset>",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\"><url><loc>https://www.gymshark.com/products/gymshark-crest-hoodie-black</loc><lastmod>2026-11-27T12:00:00Z</lastmod><image:image><image:loc>https://cdn.shopify.com/s/files/1/0156/6146/files/crest-hoodie.jpg</image:loc><image:title>Gymshark Crest Hoodie - Black</image:title></image:image></url></urlset>",
   "expectTitleIncludes": "gymshark.com Product Sitemap",
   "expectMarkdownIncludes": [
     "Gymshark Crest Hoodie - Black",

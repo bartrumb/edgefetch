@@ -1,0 +1,36 @@
+{
+  "adapterId": "icims",
+  "mode": "twin",
+  "inputUrl": "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+  "mockPayload": "<!doctype html><html lang=\"en-US\"><head><title>Senior Cloud Architect | ComPsych Corporation</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Senior Cloud Architect\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"ComPsych Corporation\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Chicago\",\"addressRegion\":\"IL\",\"addressCountry\":\"US\"}},\"datePosted\":\"2026-11-20\",\"description\":\"<p>Design multi-region cloud infrastructure and security controls.</p>\"}</script></head><body><h1>Senior Cloud Architect</h1></body></html>",
+  "expectTitleIncludes": "Senior Cloud Architect @ ComPsych Corporation",
+  "expectMarkdownIncludes": [
+    "Senior Cloud Architect",
+    "ComPsych Corporation",
+    "Chicago, IL, US",
+    "Design multi-region cloud infrastructure"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://careers-compsych.icims.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "generic-job-details-only",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Job Details</title></head><body><h1>Job Details</h1></body></html>"
+    },
+    {
+      "name": "empty-icims-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

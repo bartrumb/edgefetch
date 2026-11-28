@@ -1,7 +1,7 @@
 {
   "adapterId": "deps-dev",
   "mode": "twin",
-  "inputUrl": "https://deps.dev/npm/express",
+  "inputUrl": "https://api.deps.dev/v3/systems/npm/packages/express",
   "expectedFetchUrl": "https://api.deps.dev/v3/systems/npm/packages/express",
   "mockPayload": "{\"packageKey\":{\"system\":\"NPM\",\"name\":\"express\"},\"versions\":[{\"versionKey\":{\"system\":\"NPM\",\"name\":\"express\",\"version\":\"0.14.0\"},\"publishedAt\":\"2012-01-01T00:00:00Z\",\"isDefault\":false,\"isDeprecated\":false},{\"versionKey\":{\"system\":\"NPM\",\"name\":\"express\",\"version\":\"5.3.0\"},\"publishedAt\":\"2026-10-15T12:00:00Z\",\"isDefault\":true,\"isDeprecated\":false},{\"versionKey\":{\"system\":\"NPM\",\"name\":\"express\",\"version\":\"5.4.0-alpha.1\"},\"publishedAt\":\"2026-11-01T12:00:00Z\",\"isDefault\":false,\"isDeprecated\":false}]}",
   "expectTitleIncludes": "express 5.3.0",

@@ -116,6 +116,7 @@ import {
 } from './jobs';
 import { computeMarkdownChanges } from './map-crawl';
 import {
+  decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   isSsrfBlockedError,
@@ -4469,22 +4470,86 @@ export async function executeScrapeCall(params: {
         true,
         collectionId,
       );
-      const atsVia = atsRes.via;
+      let atsVia = atsRes.via;
       if (atsRes.status === 200) {
         let atsParsed: { results?: Array<Record<string, unknown>> } | null = JSON.parse(atsRes.bodyText) as {
           results?: Array<Record<string, unknown>>;
         };
         // Drop the multi-MiB raw hub JSON envelope immediately so V8 can reclaim it before WASM formatting.
         (atsRes as { bodyText: string }).bodyText = '';
-        const atsItem = atsParsed.results?.[0];
+        let atsItem = atsParsed.results?.[0];
         atsParsed = null;
         let atsBody = typeof atsItem?.body === 'string' && atsItem.bodyEncoding !== 'base64' ? atsItem.body : '';
         if (atsItem && 'body' in atsItem) {
           delete atsItem.body;
         }
+        let activeAtsFetchUrl = atsSpec.fetchUrl;
+        if (
+          (atsSpec.id === 'greenhouse-board' || atsSpec.id === 'greenhouse-eu-board') &&
+          payload.atsLiteBoard !== true &&
+          atsItem?.outcome !== 'challenge' &&
+          atsItem?.outcome !== 'robots_disallowed' &&
+          atsItem?.outcome !== 'content_signal_disallowed' &&
+          !atsItem?.waf &&
+          !(typeof atsItem?.status === 'number' && atsItem.status >= 400 && atsItem.status < 500) &&
+          (atsItem?.truncated === true || (atsItem?.outcome === 'error' && !atsBody.trim()))
+        ) {
+          const liteSpec = resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: true });
+          if (liteSpec && liteSpec.fetchUrl !== atsSpec.fetchUrl) {
+            const liteRes = await executeHubFetch(
+              target,
+              JSON.stringify({
+                maxSeconds: 45,
+                options: {
+                  includeBody: true,
+                  respectRobots: true,
+                  maxBytes: MAX_WASM_INPUT_BYTES,
+                  maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+                },
+                requests: [
+                  {
+                    id: `ats-${liteSpec.id}-lite`,
+                    url: liteSpec.fetchUrl,
+                    method: liteSpec.method,
+                    kind: liteSpec.kind,
+                    accept: liteSpec.accept,
+                  },
+                ],
+              }),
+              site,
+              `${source}:ats:${liteSpec.id}:lite`,
+              retentionMode,
+              true,
+              collectionId,
+            );
+            atsVia = liteRes.via;
+            if (liteRes.status === 200) {
+              let liteParsed: { results?: Array<Record<string, unknown>> } | null = JSON.parse(liteRes.bodyText) as {
+                results?: Array<Record<string, unknown>>;
+              };
+              (liteRes as { bodyText: string }).bodyText = '';
+              const liteItem = liteParsed.results?.[0];
+              liteParsed = null;
+              const liteBody = typeof liteItem?.body === 'string' && liteItem.bodyEncoding !== 'base64' ? liteItem.body : '';
+              if (liteItem && 'body' in liteItem) {
+                delete liteItem.body;
+              }
+              if (
+                liteItem &&
+                isTrustedTwinRedirectUrl(liteSpec.id, liteSpec.fetchUrl, liteItem, selfHost) &&
+                (liteItem.outcome === 'ok' || (liteItem.truncated === true && liteItem.status === 200)) &&
+                liteBody.trim().length > 0
+              ) {
+                atsItem = liteItem;
+                atsBody = liteBody;
+                activeAtsFetchUrl = liteSpec.fetchUrl;
+              }
+            }
+          }
+        }
         if (
           atsItem &&
-          isTrustedTwinRedirectUrl(atsSpec.id, atsSpec.fetchUrl, atsItem, selfHost) &&
+          isTrustedTwinRedirectUrl(atsSpec.id, activeAtsFetchUrl, atsItem, selfHost) &&
           (atsItem.outcome === 'ok' || (atsItem.truncated === true && atsItem.status === 200)) &&
           atsBody.trim().length > 0
         ) {
@@ -6417,7 +6482,17 @@ export async function executeScrapeCall(params: {
     };
   }
 
-  let rawBodyStr = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
+  const decodedBase64Text =
+    !isPdfResponse && !rawBase64Explicit && item.bodyEncoding === 'base64'
+      ? decodeBase64TextWireBody(item.body, item.contentType)
+      : null;
+  let rawBodyStr =
+    decodedBase64Text !== null
+      ? decodedBase64Text
+      : typeof item.body === 'string' && item.bodyEncoding !== 'base64'
+        ? item.body
+        : '';
+  const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : item.bodyEncoding;
   let finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
 
   const buildOverBudgetEdgeResponse = async (
@@ -7170,7 +7245,7 @@ export async function executeScrapeCall(params: {
         rawBody: rawBodyStr,
         contentType: item.contentType,
         url: finalUrl,
-        bodyEncoding: item.bodyEncoding,
+        bodyEncoding: effectiveBodyEncoding,
         isPdf: isPdfResponse,
       });
   if (binaryScrapeProblem) {
@@ -7207,8 +7282,8 @@ export async function executeScrapeCall(params: {
         onlyMainContent,
         redactPii,
         includeImages,
-        ...(includeTags.length > 0 ? { includeTags } : {}),
-        ...(excludeTags.length > 0 ? { excludeTags } : {}),
+        ...(includeTags && includeTags.length > 0 ? { includeTags } : {}),
+        ...(excludeTags && excludeTags.length > 0 ? { excludeTags } : {}),
       })
     : item.extractedOnNode === true
       ? {

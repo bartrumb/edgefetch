@@ -12,9 +12,9 @@ domains:
   - pbs.org
 auth_mode: html
 exampleUrls:
-  - "https://text.npr.org/nx-s1-6037854"
   - "https://feeds.npr.org/1001/rss.xml"
   - "https://www.pbs.org/newshour/feeds/rss/headlines"
+  - "https://www.pbs.org/newshour/nation"
 
 routes:
   - match:

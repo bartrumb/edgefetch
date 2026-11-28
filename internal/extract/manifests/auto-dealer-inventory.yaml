@@ -9,7 +9,7 @@ universalEngine: true
 auth_mode: html
 exampleUrls:
   - "https://www.johneaglehonda.com/used-inventory/index.htm"
-  - "https://www.johneaglehonda.com/used/Honda/2025-Honda-CR-V-Hybrid--for-sale-houston-texas-8e0c5706ac1813b262e6ac10394f14b7.htm"
+  - "https://www.johneaglehonda.com/used/Honda/2021-Honda-Accord--for-sale-houston-texas-f65329b9ac180db0f233180fce0b2e1d.htm"
 
 htmlRoutes:
   - id: auto-dealer-inventory

@@ -14,8 +14,8 @@ auth_mode: html
 strict_robots: true
 exampleUrls:
   - "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4"
-  - "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid"
-  - "https://property.muni.org/search/commonsearch.aspx?mode=realprop"
+  - "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=10"
+  - "https://gis.vgsi.com/newhavenct/Parcel.aspx?pid=1"
 
 htmlRoutes:
   - id: county-assessor

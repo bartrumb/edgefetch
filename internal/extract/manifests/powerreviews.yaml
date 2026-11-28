@@ -10,7 +10,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://www.skechers.com/skechers-slip-ins-arch-fit-arcade---see-ya-there/177197_BLK.html"
+  - "https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews?apikey=412df53d-8be4-4d9e-8657-e8c846f08b1d"
 
 routes:
   - match:

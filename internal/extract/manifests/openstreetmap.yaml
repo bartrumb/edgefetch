@@ -13,9 +13,8 @@ user_agent_profile: openstreetmap
 min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
-  - "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2"
-  - "https://nominatim.openstreetmap.org/reverse?lat=37.7456&lon=-119.5936&format=jsonv2"
-  - "https://overpass-api.de/api/interpreter?data=[out:json];node(358777768);out;"
+  - "https://www.openstreetmap.org/about"
+  - "https://www.openstreetmap.org/copyright"
 
 routes:
   - match:

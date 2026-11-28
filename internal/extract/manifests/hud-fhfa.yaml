@@ -11,7 +11,6 @@ domains:
 auth_mode: pub
 exampleUrls:
   - "https://www.huduser.gov/hudapi/public/fmr/listStates"
-  - "https://www.fhfa.gov/hpi/download/monthly/hpi_master.json"
   - "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"
   - "https://www.fhfa.gov/data/hpi"
 

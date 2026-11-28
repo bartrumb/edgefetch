@@ -320,6 +320,19 @@ func TestWave2cScienceManifestsParseAndRoutingGuards(t *testing.T) {
 			if !okRDB || mRDB.Accept != "text/plain" || !okJSON || mJSON.Accept != "application/json" {
 				t.Fatalf("usgs-water route mismatch: rdb=%+v json=%+v", mRDB, mJSON)
 			}
+			for _, ex := range m.ExampleURLs {
+				if strings.Contains(ex, "/items") {
+					t.Fatalf("usgs-water exampleUrls must NOT contain robots-disallowed /items: %s", ex)
+				}
+			}
+			colJSON := `{"id":"monitoring-locations","title":"Monitoring locations","description":"Location metadata for USGS monitoring stations.","itemType":"feature","keywords":["stream","groundwater"],"links":[{"rel":"self","title":"This document as JSON","href":"https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json"}]}`
+			if colRaw, colOK := FormatWave2cScienceJSONMode("usgs_water_json", []byte(colJSON), nil, "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json"); !colOK || !strings.Contains(colRaw, "Monitoring locations") || !strings.Contains(colRaw, "monitoring-locations") {
+				t.Fatalf("usgs_water_json OGC single collection failed: ok=%v raw=%s", colOK, colRaw)
+			}
+			colsJSON := `{"collections":[{"id":"monitoring-locations","title":"Monitoring locations","description":"USGS monitoring locations","itemType":"feature","links":[{"href":"https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json"}]}]}`
+			if colsRaw, colsOK := FormatWave2cScienceJSONMode("usgs_water_json", []byte(colsJSON), nil, "https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json"); !colsOK || !strings.Contains(colsRaw, "USGS Water OGC API Collections") {
+				t.Fatalf("usgs_water_json OGC collections list failed: ok=%v raw=%s", colsOK, colsRaw)
+			}
 		case "nps":
 			mPark, okPark := wave2cScienceTestResolveManifest(t, m, "https://www.nps.gov/yell/index.htm")
 			if !okPark || mPark.FetchURL != "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=5" {

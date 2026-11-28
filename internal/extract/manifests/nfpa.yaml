@@ -7,7 +7,7 @@ domains:
   - www.nfpa.org
 exampleUrls:
   - "https://www.nfpa.org/codes-and-standards/nfpa-70-standard-development/70"
-  - "https://www.nfpa.org/education-and-research/electrical/nfpa-70"
+  - "https://www.nfpa.org/for-professionals/codes-and-standards/list-of-codes-and-standards/free-access"
 
 htmlRoutes:
   - id: nfpa

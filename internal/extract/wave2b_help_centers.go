@@ -716,17 +716,9 @@ func normalizeHelpCenterKeywords(v any) []string {
 
 // #43 freshdesk-portal
 func runFreshdeskPortalHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > 180_000 {
 		slice = slice[:180_000]
-	}
-	lowerSlice := ctx.getLowerProbe180K()
-	if strings.Contains(lowerSlice, "the page you were looking for doesn") ||
-		strings.Contains(lowerSlice, "doesn't exist (404)") {
-		return nil
 	}
 	lowerPath := strings.ToLower(ctx.path)
 	hostHit := strings.HasSuffix(ctx.host, ".freshdesk.com") &&
@@ -752,8 +744,17 @@ func runFreshdeskPortalHTML(ctx *htmlExtractContextDeclHTML, extractorID string)
 	if !hostHit && !domMarkerHit && !scriptMarkerHit {
 		return nil
 	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe180K()
+	if strings.Contains(lowerSlice, "the page you were looking for doesn") ||
+		strings.Contains(lowerSlice, "doesn't exist (404)") {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bHelpCenterMaxHTMLBytes)
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bHelpCenterMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -1040,16 +1041,9 @@ func renderIntercomBlocksMD(blocks []any, baseURL string, htmlToMD func(frag, ba
 }
 
 func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
-	}
-	lowerSlice := ctx.getLowerProbe512K()
-	if strings.Contains(lowerSlice, "that page doesn") && strings.Contains(lowerSlice, "uh oh") {
-		return nil
 	}
 	hasNextData := strings.Contains(slice, "__NEXT_DATA__")
 	hostHit := strings.HasSuffix(ctx.host, ".intercom.help")
@@ -1060,25 +1054,45 @@ func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 	if !hostHit && !rawDomCandidate && !nextDataMarker {
 		return nil
 	}
+	var stripped string
+	getStripped := func() string {
+		if stripped == "" {
+			stripped = stripScriptsStylesNoscriptDeclHTML(slice)
+		}
+		return stripped
+	}
 	domMarkerHit := false
 	if rawDomCandidate && !hostHit {
-		stripped := stripScriptsStylesNoscriptDeclHTML(slice)
-		domMarkerHit = strings.Contains(stripped, "DocsArticle_") ||
-			strings.Contains(stripped, "DocsCollection_") ||
-			strings.Contains(stripped, `id="docs-main"`)
+		s := getStripped()
+		domMarkerHit = strings.Contains(s, "DocsArticle_") ||
+			strings.Contains(s, "DocsCollection_") ||
+			strings.Contains(s, `id="docs-main"`)
 	}
 	if !hostHit && !domMarkerHit && !nextDataMarker {
 		return nil
 	}
-
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bHelpCenterMaxHTMLBytes)
-	if hasHelpCenterErrorHeadingInDoc(doc) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
-	hasExplicitIntercomDOM := doc.First(`[class*="DocsArticle_"], [class*="DocsCollection_"], #docs-main`) != nil
-	ogTitle := SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:title"]`, "content"), 280)
-	ogSite := SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:site_name"]`, "content"), 160)
-	pageTitle := extractHelpCenterDocTitle(doc)
+	// Check visible stripped HTML (not __NEXT_DATA__ intl dictionary) for Intercom 404 copy.
+	lowerVisible := asciiLowerExtractString(getStripped())
+	if strings.Contains(lowerVisible, "that page doesn") && strings.Contains(lowerVisible, "uh oh") {
+		return nil
+	}
+
+	var doc *HTMLDoc
+	getDoc := func() *HTMLDoc {
+		if doc == nil {
+			doc = ParseHTMLDoc(getStripped(), wave2bHelpCenterMaxHTMLBytes)
+		}
+		return doc
+	}
+	ogTitle := ""
+	ogSite := ""
+	pageTitle := extractTitleLinearQuick(slice)
+	if isHelpCenterNegativeTitleDeclHTML(pageTitle) || isHelpCenterExactErrorHeading(pageTitle) {
+		return nil
+	}
 
 	// Primary: __NEXT_DATA__ hydration
 	if nextJSON := extractNextDataJSONDeclHTML(ctx.rawHTML); nextJSON != "" {
@@ -1228,19 +1242,23 @@ func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 							return res
 						}
 					}
-					// If __NEXT_DATA__.props.pageProps is present without articleContent or collection, require explicit Intercom article DOM or TechArticle JSON-LD before continuing.
-					if !hostHit && !hasExplicitIntercomDOM && len(extractHelpCenterJSONLDArticles(ctx.rawHTML, "TechArticle")) == 0 {
-						return nil
-					}
-					if doc.First("article") == nil && !hasExplicitIntercomDOM && len(extractHelpCenterJSONLDArticles(ctx.rawHTML, "Article", "TechArticle")) == 0 {
-						return nil
-					}
 				}
 			}
 		}
 	}
 
+	doc = getDoc()
+	if hasHelpCenterErrorHeadingInDoc(doc) {
+		return nil
+	}
+	hasExplicitIntercomDOM := doc.First(`[class*="DocsArticle_"], [class*="DocsCollection_"], #docs-main`) != nil
+	ogTitle = SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:title"]`, "content"), 280)
+	ogSite = SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:site_name"]`, "content"), 160)
+	pageTitle = extractHelpCenterDocTitle(doc)
 	if !hostHit && !hasExplicitIntercomDOM && len(extractHelpCenterJSONLDArticles(ctx.rawHTML, "TechArticle")) == 0 {
+		return nil
+	}
+	if hasNextData && doc.First("article") == nil && !hasExplicitIntercomDOM && len(extractHelpCenterJSONLDArticles(ctx.rawHTML, "Article", "TechArticle")) == 0 {
 		return nil
 	}
 
@@ -1309,19 +1327,9 @@ func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 
 // #45 helpscout-docs
 func runHelpScoutDocsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > 180_000 {
 		slice = slice[:180_000]
-	}
-	lowerSlice := ctx.getLowerProbe180K()
-	if strings.Contains(lowerSlice, `id="errorcontainer"`) ||
-		strings.Contains(lowerSlice, "<h1>page not found</h1>") ||
-		strings.Contains(lowerSlice, "<h1>not found</h1>") ||
-		strings.Contains(lowerSlice, "- not found</title>") {
-		return nil
 	}
 	hostHit := strings.HasSuffix(ctx.host, ".helpscoutdocs.com")
 	rawDomCandidate := strings.Contains(slice, `id="fullArticle"`) ||
@@ -1341,6 +1349,16 @@ func runHelpScoutDocsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 			(strings.Contains(stripped, "articleList") && (strings.Contains(stripped, `id="main-content"`) || strings.Contains(stripped, "helpscout")))
 	}
 	if !hostHit && !domMarkerHit && !beaconHit {
+		return nil
+	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe180K()
+	if strings.Contains(lowerSlice, `id="errorcontainer"`) ||
+		strings.Contains(lowerSlice, "<h1>page not found</h1>") ||
+		strings.Contains(lowerSlice, "<h1>not found</h1>") ||
+		strings.Contains(lowerSlice, "- not found</title>") {
 		return nil
 	}
 
@@ -1475,25 +1493,9 @@ func runHelpScoutDocsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 
 // #46 kb-platform-pack (Document360, Helpjuice, KnowledgeOwl)
 func runKBPlatformPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > 200_000 {
 		slice = slice[:200_000]
-	}
-	lowerSlice := ctx.getLowerProbe200K()
-
-	// Platform-specific 404 & login-wall guards (Rule 3)
-	if strings.Contains(lowerSlice, "oops! page not found") ||
-		strings.Contains(lowerSlice, "<title>helpjuice login</title>") ||
-		strings.Contains(lowerSlice, "helpjuice – 404") ||
-		strings.Contains(lowerSlice, "helpjuice - 404") ||
-		strings.Contains(lowerSlice, "4o’4!") ||
-		strings.Contains(lowerSlice, "4o'4!") ||
-		strings.Contains(lowerSlice, "article not found | knowledgeowl") ||
-		(strings.Contains(lowerSlice, "welcome back!") && strings.Contains(lowerSlice, "helpjuice")) {
-		return nil
 	}
 
 	rawD360 := strings.Contains(slice, "data-d360-site-theme") ||
@@ -1528,8 +1530,25 @@ func runKBPlatformPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	if !isD360 && !isHelpjuice && !isKnowledgeOwl {
 		return nil
 	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe200K()
 
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bHelpCenterMaxHTMLBytes)
+	// Platform-specific 404 & login-wall guards (Rule 3)
+	if strings.Contains(lowerSlice, "oops! page not found") ||
+		strings.Contains(lowerSlice, "<title>helpjuice login</title>") ||
+		strings.Contains(lowerSlice, "helpjuice – 404") ||
+		strings.Contains(lowerSlice, "helpjuice - 404") ||
+		strings.Contains(lowerSlice, "4o’4!") ||
+		strings.Contains(lowerSlice, "4o'4!") ||
+		strings.Contains(lowerSlice, "article not found | knowledgeowl") ||
+		(strings.Contains(lowerSlice, "welcome back!") && strings.Contains(lowerSlice, "helpjuice")) {
+		return nil
+	}
+
+	cleaned := stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
+	doc := ParseHTMLDoc(cleaned, wave2bHelpCenterMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -1773,22 +1792,12 @@ func runKBPlatformPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 
 // #47 servicenow-kb
 func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := ctx.getLowerProbe512K()
 	lowerBase := strings.ToLower(ctx.baseURL)
 	lowerPath := strings.ToLower(ctx.path)
-	if strings.Contains(lowerSlice, "the article you are looking for") ||
-		strings.Contains(lowerSlice, "article not found") ||
-		strings.Contains(lowerSlice, "record not found") ||
-		strings.Contains(lowerSlice, "external_logout_complete") {
-		return nil
-	}
 	isSNHost := strings.HasSuffix(ctx.host, ".service-now.com")
 	isSupportSNKB := ctx.host == "support.servicenow.com" &&
 		(strings.HasPrefix(lowerPath, "/kb") || strings.Contains(lowerBase, "kb_view.do") || strings.Contains(lowerBase, "sysparm_article="))
@@ -1819,6 +1828,16 @@ func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 	}
 	markerHit := urlHit || domMarkerHit || techArticleOnSNHost
 	if !markerHit {
+		return nil
+	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe512K()
+	if strings.Contains(lowerSlice, "the article you are looking for") ||
+		strings.Contains(lowerSlice, "article not found") ||
+		strings.Contains(lowerSlice, "record not found") ||
+		strings.Contains(lowerSlice, "external_logout_complete") {
 		return nil
 	}
 
@@ -1933,25 +1952,9 @@ func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 
 // #48 salesforce-knowledge
 func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > 200_000 {
 		slice = slice[:200_000]
-	}
-	lowerSlice := ctx.getLowerProbe200K()
-
-	// Reject JS/meta /s/login redirects and unhydrated Aura error shells; allow hydrated KB pages with a header /s/login nav link
-	hasLoginRef := strings.Contains(lowerSlice, "/s/login") || strings.Contains(lowerSlice, "ec=302")
-	hasRedirectShell := strings.Contains(lowerSlice, "window.location") ||
-		strings.Contains(lowerSlice, "location.replace") ||
-		strings.Contains(lowerSlice, "location.href") ||
-		strings.Contains(lowerSlice, `http-equiv="refresh"`) ||
-		strings.Contains(lowerSlice, `http-equiv='refresh'`)
-	if (hasLoginRef && hasRedirectShell) ||
-		(strings.Contains(lowerSlice, "sorry to interrupt") && strings.Contains(lowerSlice, "css error")) {
-		return nil
 	}
 
 	hostHit := strings.HasSuffix(ctx.host, ".force.com") ||
@@ -1975,6 +1978,22 @@ func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 			strings.Contains(stripped, "selfServiceArticleLayout")
 	}
 	if !hostHit && !domMarkerHit && !siteforceTech {
+		return nil
+	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe200K()
+
+	// Reject JS/meta /s/login redirects and unhydrated Aura error shells; allow hydrated KB pages with a header /s/login nav link
+	hasLoginRef := strings.Contains(lowerSlice, "/s/login") || strings.Contains(lowerSlice, "ec=302")
+	hasRedirectShell := strings.Contains(lowerSlice, "window.location") ||
+		strings.Contains(lowerSlice, "location.replace") ||
+		strings.Contains(lowerSlice, "location.href") ||
+		strings.Contains(lowerSlice, `http-equiv="refresh"`) ||
+		strings.Contains(lowerSlice, `http-equiv='refresh'`)
+	if (hasLoginRef && hasRedirectShell) ||
+		(strings.Contains(lowerSlice, "sorry to interrupt") && strings.Contains(lowerSlice, "css error")) {
 		return nil
 	}
 
@@ -2221,17 +2240,9 @@ func formatConfluencePublicJSON(parsed any, origURL string) (*DeclarativeFormatt
 }
 
 func runConfluencePublicHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
-	}
-	lowerSlice := ctx.getLowerProbe512K()
-	if strings.Contains(lowerSlice, `id="login-form"`) ||
-		strings.Contains(lowerSlice, "log in to atlassian") {
-		return nil
 	}
 	lowerPath := strings.ToLower(ctx.path)
 	hostHit := strings.HasSuffix(ctx.host, ".atlassian.net") && strings.Contains(lowerPath, "/wiki/")
@@ -2246,7 +2257,8 @@ func runConfluencePublicHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 	var stripped string
 	getStripped := func() string {
 		if stripped == "" {
-			stripped = stripScriptsStylesNoscriptDeclHTML(slice)
+			// Strip large inline <style>/<script>/<noscript> so 2MB Atlassian SSR pages keep their article body.
+			stripped = stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML)
 		}
 		return stripped
 	}
@@ -2262,8 +2274,16 @@ func runConfluencePublicHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 	if !hostHit && !domMarkerHit {
 		return nil
 	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe512K()
+	if strings.Contains(lowerSlice, `id="login-form"`) ||
+		strings.Contains(lowerSlice, "log in to atlassian") {
+		return nil
+	}
 
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2bHelpCenterMaxHTMLBytes)
+	doc := ParseHTMLDoc(getStripped(), wave2bHelpCenterMaxHTMLBytes)
 	if hasHelpCenterErrorHeadingInDoc(doc) {
 		return nil
 	}
@@ -2693,14 +2713,10 @@ func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL st
 }
 
 func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx.getHelpCenterNeg() {
-		return nil
-	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := ctx.getLowerProbe512K()
 	// Require .notion.site / notion.so host OR Notion-specific SSR classes; never match bare data-block-id + <main>/<article> on unrelated hosts.
 	hostHit := strings.HasSuffix(ctx.host, ".notion.site") || ctx.host == "notion.so" || strings.HasSuffix(ctx.host, ".notion.so")
 	rawNotionClass := strings.Contains(slice, "notion-page-content") ||
@@ -2717,6 +2733,10 @@ func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 	if !notionClassHit && !(hostHit && strings.Contains(stripped, "data-block-id")) {
 		return nil
 	}
+	if ctx.getHelpCenterNeg() {
+		return nil
+	}
+	lowerSlice := ctx.getLowerProbe512K()
 	if strings.Contains(lowerSlice, "<title>notion</title>") && !strings.Contains(stripped, "notion-page-content") && !strings.Contains(stripped, "notion-frame") {
 		return nil
 	}

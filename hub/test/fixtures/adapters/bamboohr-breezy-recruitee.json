@@ -1,0 +1,36 @@
+{
+  "adapterId": "bamboohr-board",
+  "mode": "twin",
+  "inputUrl": "https://posthog.bamboohr.com/careers",
+  "expectedFetchUrl": "https://posthog.bamboohr.com/careers/list",
+  "mockPayload": "{\"meta\":{\"totalCount\":1},\"result\":[{\"id\":\"23\",\"jobOpeningName\":\"Product Engineer\",\"departmentLabel\":\"Engineering\",\"employmentStatusLabel\":\"Full-Time\",\"location\":{\"city\":\"San Francisco\",\"state\":\"California\"}}]}",
+  "expectTitleIncludes": "posthog — BambooHR Careers (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Product Engineer",
+    "Engineering",
+    "San Francisco, California"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://posthog.bamboohr.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-object-json",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    }
+  ]
+}

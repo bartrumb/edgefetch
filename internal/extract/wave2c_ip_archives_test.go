@@ -350,6 +350,7 @@ func TestWave2cIpArchivesAdversarialXSSAndLatency(t *testing.T) {
 
 	unclosed50k := `<p>ok</p>` + strings.Repeat("<x", 50_000)
 	unclosedComments30k := strings.Repeat("<!--", 30_000)
+	spa12k := `<!doctype html><html><head><meta charset="utf-8"></head><body><app-root></app-root><script>` + strings.Repeat("/*chunk*/", 1400) + `</script></body></html>`
 	for _, mode := range []string{
 		"uspto_patentsview_html",
 		"uspto_tsdr_html",
@@ -366,6 +367,9 @@ func TestWave2cIpArchivesAdversarialXSSAndLatency(t *testing.T) {
 		}
 		if _, ok2 := RunWave2cIpArchivesHTMLMode(mode, unclosedComments30k, "https://example.gov/page"); ok2 {
 			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", mode)
+		}
+		if _, ok3 := RunWave2cIpArchivesHTMLMode(mode, spa12k, "https://data.uspto.gov/support/transition-guide/patentsview"); ok3 {
+			t.Fatalf("%s unexpectedly extracted 12KB <app-root> SPA shell", mode)
 		}
 	}
 }

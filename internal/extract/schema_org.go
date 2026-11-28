@@ -2600,11 +2600,10 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 	if strings.IndexByte(src, 0) >= 0 {
 		src = strings.ReplaceAll(src, "\x00", "")
 	}
-	lower := asciiLowerExtractString(src)
 	const openNeedle = "<script"
 	const closeNeedle = "</script"
 
-	firstHit := strings.Index(lower, openNeedle)
+	firstHit := indexFoldASCIIExtract(src, openNeedle)
 	if firstHit < 0 {
 		return
 	}
@@ -2614,7 +2613,7 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 	for firstHit >= 0 && firstHit < len(src) {
 		afterNameIdx := firstHit + len(openNeedle)
 		if afterNameIdx >= len(src) || !isHTMLTagBoundaryByteSchemaGo(src[afterNameIdx]) {
-			rel := strings.Index(lower[afterNameIdx:], openNeedle)
+			rel := indexFoldASCIIExtract(src[afterNameIdx:], openNeedle)
 			if rel < 0 {
 				break
 			}
@@ -2631,7 +2630,7 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 				return
 			}
 			cursor := openEnd + 1
-			rel := strings.Index(lower[cursor:], openNeedle)
+			rel := indexFoldASCIIExtract(src[cursor:], openNeedle)
 			if rel < 0 {
 				break
 			}
@@ -2639,7 +2638,7 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 			continue
 		}
 		if cachedClosePos != -1 && cachedClosePos < openEnd+1 {
-			cachedClosePos = findNextValidCloseTagSchemaGo(lower, src, closeNeedle, openEnd+1)
+			cachedClosePos = findNextValidCloseTagFoldGo(src, closeNeedle, openEnd+1)
 		}
 		if cachedClosePos < 0 {
 			break
@@ -2654,10 +2653,10 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 			return
 		}
 		cursor := closeEnd + 1
-		if cursor >= len(lower) {
+		if cursor >= len(src) {
 			break
 		}
-		rel := strings.Index(lower[cursor:], openNeedle)
+		rel := indexFoldASCIIExtract(src[cursor:], openNeedle)
 		if rel < 0 {
 			break
 		}

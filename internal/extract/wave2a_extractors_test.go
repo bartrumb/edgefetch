@@ -219,6 +219,19 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	if sapNeg.Matched {
 		t.Fatalf("expected spartacus prose not to trigger sap-commerce-occ twin, got %+v", sapNeg)
 	}
+	// Cross-host occ-backend-base-url must not emit a bogus same-host /occ/v2/... probe, while same-host should match.
+	sapCrossHost := DiscoverPlatformCompanionTwin(`<head><meta name="occ-backend-base-url" content="https://ecomapi.jewels.com"></head><body><cx-storefront></cx-storefront></body>`, PlatformTwinDiscoveryInput{
+		PageURL: "https://www.kay.com/kay-bracelet/p/V-238867701",
+	})
+	if sapCrossHost.Matched {
+		t.Fatalf("expected cross-host occ-backend-base-url not to emit same-host /occ/v2 probe, got %+v", sapCrossHost)
+	}
+	sapSameHost := DiscoverPlatformCompanionTwin(`<cx-storefront data-occ-backend-base-url="https://sap-occ.example.com"></cx-storefront>`, PlatformTwinDiscoveryInput{
+		PageURL: "https://sap-occ.example.com/us/en/p/SAP-2002",
+	})
+	if !sapSameHost.Matched || sapSameHost.AdapterID != "sap-commerce-occ" || !strings.Contains(sapSameHost.FetchURL, "https://sap-occ.example.com/occ/v2/") {
+		t.Fatalf("expected same-host occ-backend-base-url to match sap-commerce-occ, got %+v", sapSameHost)
+	}
 
 	// 4. Single-quoted id='page-key-config' (same-origin allowed; cross-origin storefront blocked under Rule 7)
 	singleQuoteHTML := `<!doctype html><html><head><script id='page-key-config' type='application/json'>{"provider":"algolia","appId":"ALGDEMO16","apiKey":"sq_key_123456","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script></head></html>`

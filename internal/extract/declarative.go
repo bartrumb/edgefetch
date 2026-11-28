@@ -2492,25 +2492,227 @@ func asciiLowerExtractString(s string) string {
 }
 
 func indexFoldASCIIExtract(s, lowerNeedle string) int {
-	if lowerNeedle == "" {
+	nLen := len(lowerNeedle)
+	if nLen == 0 {
 		return 0
 	}
-	if len(s) < len(lowerNeedle) {
+	if len(s) < nLen {
 		return -1
 	}
-	for i := 0; i+len(lowerNeedle) <= len(s); i++ {
+	anchorIdx := -1
+	bestAnchorRank := 999
+	for j := 0; j < nLen; j++ {
+		c := lowerNeedle[j]
+		if c < 'a' || c > 'z' {
+			rank := 10
+			switch c {
+			case '_', '=', '?', '&', ';', '[', '{', '#':
+				rank = 1
+			case '<', '>', '/', ':':
+				rank = 2
+			case '-':
+				rank = 5
+			case '.':
+				rank = 6
+			case ' ':
+				rank = 8
+			}
+			if rank < bestAnchorRank {
+				bestAnchorRank = rank
+				anchorIdx = j
+				if rank == 1 {
+					break
+				}
+			}
+		}
+	}
+	if anchorIdx >= 0 {
+		if nLen >= 2 && lowerNeedle[0] == '<' && lowerNeedle[1] == '/' {
+			limit := len(s) - nLen
+			pos := 0
+			for pos <= limit {
+				rel := strings.Index(s[pos:], "</")
+				if rel < 0 {
+					return -1
+				}
+				cand := pos + rel
+				if cand > limit {
+					return -1
+				}
+				match := true
+				for j := 2; j < nLen; j++ {
+					if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+						match = false
+						break
+					}
+				}
+				if match {
+					return cand
+				}
+				pos = cand + 2
+			}
+			return -1
+		}
+		anchorByte := lowerNeedle[anchorIdx]
+		limit := len(s) - nLen
+		pos := 0
+		for pos <= limit {
+			rel := strings.IndexByte(s[pos+anchorIdx:limit+anchorIdx+1], anchorByte)
+			if rel < 0 {
+				return -1
+			}
+			cand := pos + rel
+			match := true
+			for j := 0; j < nLen; j++ {
+				if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return cand
+			}
+			pos = cand + 1
+		}
+		return -1
+	}
+	bestIdx := 0
+	bestRank := 999
+	for j := 0; j < nLen; j++ {
+		r := 20
+		switch lowerNeedle[j] {
+		case 'q', 'z', 'x', 'j':
+			r = 1
+		case 'k', 'v', 'w', 'y':
+			r = 3
+		case 'b', 'g', 'p', 'f', 'm':
+			r = 6
+		case 'h', 'u', 'c', 'd':
+			r = 10
+		}
+		if r < bestRank {
+			bestRank = r
+			bestIdx = j
+		}
+	}
+	cBest := lowerNeedle[bestIdx]
+	CBest := cBest - ('a' - 'A')
+	limit := len(s) - nLen
+	i := bestIdx
+	end := limit + bestIdx
+	for ; i+3 <= end; i += 4 {
+		b0, b1, b2, b3 := s[i], s[i+1], s[i+2], s[i+3]
+		if b0 != cBest && b0 != CBest &&
+			b1 != cBest && b1 != CBest &&
+			b2 != cBest && b2 != CBest &&
+			b3 != cBest && b3 != CBest {
+			continue
+		}
+		for k := 0; k < 4; k++ {
+			b := s[i+k]
+			if b != cBest && b != CBest {
+				continue
+			}
+			cand := i + k - bestIdx
+			match := true
+			for j := 0; j < nLen; j++ {
+				if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return cand
+			}
+		}
+	}
+	for ; i <= end; i++ {
+		b := s[i]
+		if b != cBest && b != CBest {
+			continue
+		}
+		cand := i - bestIdx
 		match := true
-		for j := 0; j < len(lowerNeedle); j++ {
-			if asciiLowerExtractByte(s[i+j]) != lowerNeedle[j] {
+		for j := 0; j < nLen; j++ {
+			if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
 				match = false
 				break
 			}
 		}
 		if match {
-			return i
+			return cand
 		}
 	}
 	return -1
+}
+
+// containsAnyFoldASCIIExtract checks whether s contains any of the given
+// already-lowercased ASCII needles in a single scan for all-letter needles.
+func containsAnyFoldASCIIExtract(s string, needles ...string) bool {
+	if len(needles) == 0 || s == "" {
+		return false
+	}
+	var letterNeedles []string
+	for _, needle := range needles {
+		if needle == "" {
+			return true
+		}
+		hasAnchor := false
+		for i := 0; i < len(needle); i++ {
+			c := needle[i]
+			if c < 'a' || c > 'z' {
+				hasAnchor = true
+				break
+			}
+		}
+		if hasAnchor {
+			if indexFoldASCIIExtract(s, needle) >= 0 {
+				return true
+			}
+		} else {
+			letterNeedles = append(letterNeedles, needle)
+		}
+	}
+	if len(letterNeedles) == 0 {
+		return false
+	}
+	if len(letterNeedles) == 1 {
+		return indexFoldASCIIExtract(s, letterNeedles[0]) >= 0
+	}
+	var startMask [256]bool
+	minLen := len(letterNeedles[0])
+	for _, n := range letterNeedles {
+		c := n[0]
+		startMask[c] = true
+		if c >= 'a' && c <= 'z' {
+			startMask[c-('a'-'A')] = true
+		}
+		if len(n) < minLen {
+			minLen = len(n)
+		}
+	}
+	limit := len(s) - minLen
+	for i := 0; i <= limit; i++ {
+		if !startMask[s[i]] {
+			continue
+		}
+		for _, n := range letterNeedles {
+			if i+len(n) > len(s) {
+				continue
+			}
+			match := true
+			for j := 0; j < len(n); j++ {
+				if asciiLowerExtractByte(s[i+j]) != n[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isArcgisRestLayerPathGo(p string) bool {
@@ -3675,7 +3877,10 @@ func escapeDeclMarkdownBrackets(val string) string {
 }
 
 func escapeUnescapedMarkdownBracketsGo(val string) string {
-	clean := neutralizeAllUnsafeMarkdownLinksLinearGo(val)
+	clean := val
+	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
+		clean = neutralizeAllUnsafeMarkdownLinksLinearGo(clean)
+	}
 	if !strings.ContainsAny(clean, "\r\n[]") {
 		return clean
 	}
@@ -4222,8 +4427,8 @@ func formatXMLTwinGo(rawXML string, xmlSpec *DeclarativeXMLSpec, params map[stri
 	}
 	if len(xmlSpec.RequireAnyTags) > 0 {
 		head := clean
-		if len(head) > 24000 {
-			head = head[:24000]
+		if len(head) > 65536 {
+			head = head[:65536]
 		}
 		headLow := strings.ToLower(head)
 		anyHit := false
@@ -4513,15 +4718,16 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	}
 	if ext.TextMode == "html_document" {
 		fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
-		cleanRaw := stripInvisibleAndNUL(rawBody)
-		trimmed := strings.TrimLeft(cleanRaw, " \t\r\n")
+		trimmed := strings.TrimLeft(rawBody, " \t\r\n")
 		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
 			return nil, false
 		}
-		extDoc := ExtractHTMLDocumentFull(cleanRaw, FullExtractOptions{
-			BaseURL:         m.origURL,
-			OnlyMainContent: true,
-			IncludeImages:   true,
+		extDoc := ExtractHTMLDocumentFull(rawBody, FullExtractOptions{
+			BaseURL:                 m.origURL,
+			OnlyMainContent:         true,
+			IncludeImages:           true,
+			SkipUniversalExtractors: true,
+			SkipPlainText:           true,
 		})
 		if strings.TrimSpace(extDoc.Markdown) == "" {
 			return nil, false
@@ -5241,8 +5447,8 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if ext.JSONMode == "paylocity_feed" {
 		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
 	}
-	if doc, handled := formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL); handled || (ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode)) {
-		return doc, handled
+	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
+		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	if IsWave2cLawJSONMode(ext.JSONMode) {
 		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
@@ -5295,36 +5501,46 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
 		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	parsed, ok := decodeJSONWithNumbers(rawBytes)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	rootVal := parsed
+	var rootObj map[string]any
+	var selectiveCache *selectiveJSONCache
 	unwrappedArray := false
-	if ext.WrapRootArrayAs != "" {
-		if arr, isArr := rootVal.([]any); isArr {
-			rootVal = map[string]any{ext.WrapRootArrayAs: arr}
-		}
-	}
-	if ext.UnwrapFirstArrayElement {
-		if arr, isArr := rootVal.([]any); isArr {
-			if len(arr) == 0 {
-				return nil, false
-			}
-			rootVal = arr[0]
-			unwrappedArray = true
-		}
-	}
-	rootObj, isObj := rootVal.(map[string]any)
-	if !isObj {
-		return nil, false
-	}
-	if ext.RootPath != "" {
-		sub, subOK := getByDotPath(rootObj, ext.RootPath).(map[string]any)
-		if !subOK || sub == nil {
+	usedFindInArray := false
+
+	if selRoot, selCache, selOK := decodeJSONSelectiveForSpec(rawBytes, ext); selOK {
+		rootObj = selRoot
+		selectiveCache = selCache
+	} else {
+		parsed, ok := decodeJSONWithNumbers(rawBytes)
+		if !ok || parsed == nil {
 			return nil, false
 		}
-		rootObj = sub
+		rootVal := parsed
+		if ext.WrapRootArrayAs != "" {
+			if arr, isArr := rootVal.([]any); isArr {
+				rootVal = map[string]any{ext.WrapRootArrayAs: arr}
+			}
+		}
+		if ext.UnwrapFirstArrayElement {
+			if arr, isArr := rootVal.([]any); isArr {
+				if len(arr) == 0 {
+					return nil, false
+				}
+				rootVal = arr[0]
+				unwrappedArray = true
+			}
+		}
+		var isObj bool
+		rootObj, isObj = rootVal.(map[string]any)
+		if !isObj {
+			return nil, false
+		}
+		if ext.RootPath != "" {
+			sub, subOK := getByDotPath(rootObj, ext.RootPath).(map[string]any)
+			if !subOK || sub == nil {
+				return nil, false
+			}
+			rootObj = sub
+		}
 	}
 	if ext.RejectIfFieldTruthy != "" && isJSONTruthy(getByDotPath(rootObj, ext.RejectIfFieldTruthy)) {
 		return nil, false
@@ -5347,7 +5563,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		}
 	}
 
-	usedFindInArray := false
 	if ext.FindInArray != nil {
 		fia := ext.FindInArray
 		arr, isArr := getByDotPath(rootObj, fia.ArrayPath).([]any)
@@ -5443,7 +5658,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	var lookup func(string) string
 	var isTopComposed func(string) bool
 	var isTopPlainText func(string) bool
-	var evalVar func(DeclarativeVarSpec, map[string]any, func(string) string, func(string) bool, func(string) bool) (string, bool, bool)
+	var evalVar func(DeclarativeVarSpec, map[string]any, bool, func(string) string, func(string) bool, func(string) bool) (string, bool, bool)
 
 	isTopComposed = func(name string) bool {
 		return resolvedComposed[name]
@@ -5462,7 +5677,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 				return ""
 			}
 			visiting[name] = true
-			v, comp, isPlain := evalVar(spec, rootObj, lookup, isTopComposed, isTopPlainText)
+			v, comp, isPlain := evalVar(spec, rootObj, true, lookup, isTopComposed, isTopPlainText)
 			delete(visiting, name)
 			resolved[name] = v
 			if comp {
@@ -5477,6 +5692,11 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 
 	orderedKeysFor := func(relPath string) []string {
+		if selectiveCache != nil {
+			if cached, hasCached := selectiveCache.orderedKeys[relPath]; hasCached {
+				return cached
+			}
+		}
 		if !usedFindInArray && ext.WrapRootArrayAs == "" {
 			var fullSegs []string
 			if unwrappedArray {
@@ -5504,7 +5724,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return keys
 	}
 
-	evalVar = func(spec DeclarativeVarSpec, activeObj map[string]any, varLookup func(string) string, isComposedParent func(string) bool, isPlainTextParent func(string) bool) (string, bool, bool) {
+	evalVar = func(spec DeclarativeVarSpec, activeObj map[string]any, isRootObj bool, varLookup func(string) string, isComposedParent func(string) bool, isPlainTextParent func(string) bool) (string, bool, bool) {
 		var val string
 		composed := false
 		plainText := spec.Format == "plain_text"
@@ -5640,9 +5860,21 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		} else if spec.DynamicKeyPath != nil {
 			keyVal := varLookup(spec.DynamicKeyPath.KeyVar)
 			if keyVal != "" {
-				baseObj, okBase := getByDotPath(activeObj, spec.DynamicKeyPath.Base).(map[string]any)
-				if okBase {
-					entry := baseObj[keyVal]
+				var entry any
+				handledDyn := false
+				if selectiveCache != nil && isRootObj {
+					if ent, okDyn := selectiveCache.lookupDynEntry(spec.DynamicKeyPath.Base, keyVal); okDyn {
+						entry = ent
+						handledDyn = true
+					}
+				}
+				if !handledDyn {
+					if baseObj, okBase := getByDotPath(activeObj, spec.DynamicKeyPath.Base).(map[string]any); okBase {
+						entry = baseObj[keyVal]
+						handledDyn = true
+					}
+				}
+				if handledDyn && entry != nil {
 					if spec.DynamicKeyPath.SubPath != "" {
 						if entryObj, okEntry := entry.(map[string]any); okEntry {
 							entry = getByDotPath(entryObj, spec.DynamicKeyPath.SubPath)
@@ -6282,7 +6514,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 						return ""
 					}
 					rowVisiting[k] = true
-					v, comp, _ := evalVar(ivSpec, itemObj, rowLookup, isRowComposed, nil)
+					v, comp, _ := evalVar(ivSpec, itemObj, false, rowLookup, isRowComposed, nil)
 					delete(rowVisiting, k)
 					itemMap[k] = v
 					if comp {

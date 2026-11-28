@@ -399,6 +399,13 @@ func TestWave2dLocalHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	if _, ok := RunWave2dLocalHTMLMode("county_assessor_html", fairfaxVisibleMaint, "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx"); ok {
 		t.Fatalf("county_assessor_html must reject visible divSMaint maintenance banner")
 	}
+	fairfaxSearchForm := `<!doctype html><html><head><title>Fairfax County - Map Number Search</title><meta name="Description" content="iasWorld"></head><body><div id='divSMaint' style='display:none;'>The System is currently unavailable due to maintenance.</div><form id="frmSearch"><input name="parid" /></form></body></html>`
+	if _, ok := RunWave2dLocalHTMLMode("county_assessor_html", fairfaxSearchForm, "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid"); ok {
+		t.Fatalf("county_assessor_html must reject iasWorld commonsearch.aspx search form without parcel data")
+	}
+	if _, ok := RunWave2dLocalHTMLMode("county_assessor_html", `<!doctype html><html><head><title>Ordinary Blog</title></head><body><h1>Hello</h1><p>Not a property portal.</p></body></html>`, "https://example.com/blog/post"); ok {
+		t.Fatalf("county_assessor_html must reject non-assessor HTML via fast prefilter")
+	}
 
 	for _, neg := range []struct {
 		mode string

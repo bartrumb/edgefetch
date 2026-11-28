@@ -9,5 +9,29 @@
     "24123",
     "Impact injury hazard",
     "Bike Helmet"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-recall-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.cpsc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>CPSC</title></head><body><div id=\"root\"></div></body></html>"
+    }
   ]
 }

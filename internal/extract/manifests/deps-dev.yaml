@@ -9,7 +9,6 @@ domains:
 auth_mode: pub
 exampleUrls:
   - "https://api.deps.dev/v3/systems/npm/packages/express"
-  - "https://deps.dev/npm/express"
 
 routes:
   - match:

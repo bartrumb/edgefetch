@@ -2741,10 +2741,17 @@ func wave2cMoneyRunStateSOSHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 		}
 	}
 	var paras []string
-	for _, p := range doc.Select("main p, form p, p", 12) {
-		txt := SanitizeSchemaPlainField(p.Text(), 500)
-		if len(txt) >= 24 {
-			paras = append(paras, txt)
+	seenP := make(map[string]bool)
+	for _, sel := range []string{"main p, #main-content p, article p, form p", "p"} {
+		for _, p := range doc.Select(sel, 12) {
+			txt := SanitizeSchemaPlainField(p.Text(), 500)
+			if len(txt) >= 24 && !seenP[txt] {
+				seenP[txt] = true
+				paras = append(paras, txt)
+			}
+		}
+		if len(paras) > 0 {
+			break
 		}
 	}
 	if len(bullets) == 0 && len(paras) == 0 {

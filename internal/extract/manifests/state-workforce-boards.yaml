@@ -13,7 +13,6 @@ strict_robots: true
 exampleUrls:
   - "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
   - "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697"
-  - "https://calcareers.ca.gov/CalHrPublic/Search/JobSearchResults.aspx"
 
 htmlRoutes:
   - id: state-workforce-boards

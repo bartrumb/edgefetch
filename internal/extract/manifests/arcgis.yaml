@@ -8,7 +8,7 @@ domains:
   - "*.arcgis.com"
 universalEngine: true
 exampleUrls:
-  - https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_States_Generalized/FeatureServer/0
+  - https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/2020_Census_State_Apportionment/FeatureServer/0
 
 # Match any .../rest/services/.../(FeatureServer|MapServer)[/<layerId>] path
 match:

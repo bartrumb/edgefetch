@@ -10,7 +10,6 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://docs.document360.com/docs/formatting"
   - "https://help.helpjuice.com/getting-started/what-is-a-knowledge-base"
   - "https://support.knowledgeowl.com/help/enable-single-sign-on-sso"
 

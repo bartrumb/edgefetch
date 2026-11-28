@@ -1,0 +1,36 @@
+{
+  "adapterId": "clinicaltrials",
+  "mode": "html",
+  "inputUrl": "https://clinicaltrials.gov/study/NCT04280705",
+  "mockPayload": "<!doctype html><html><head><title>Adaptive COVID-19 Treatment Trial - ClinicalTrials.gov</title><script id=\"study-state\" type=\"application/json\">{\"protocolSection\":{\"identificationModule\":{\"nctId\":\"NCT04280705\",\"briefTitle\":\"Adaptive COVID-19 Treatment Trial\"},\"statusModule\":{\"overallStatus\":\"COMPLETED\"},\"designModule\":{\"phases\":[\"PHASE3\"]},\"sponsorCollaboratorsModule\":{\"leadSponsor\":{\"name\":\"National Institute of Allergy and Infectious Diseases (NIAID)\"}},\"conditionsModule\":{\"conditions\":[\"COVID-19\"]},\"descriptionModule\":{\"briefSummary\":\"Multicenter randomized trial evaluating therapeutics for hospitalized COVID-19 patients.\"}}}</script></head><body><main><h1>Adaptive COVID-19 Treatment Trial</h1><p>Study NCT04280705 status COMPLETED.</p></main></body></html>",
+  "expectTitleIncludes": "NCT04280705",
+  "expectMarkdownIncludes": [
+    "COMPLETED",
+    "PHASE3",
+    "National Institute of Allergy and Infectious Diseases (NIAID)"
+  ],
+  "negativeCases": [
+    {
+      "name": "unrendered-angular-app-root",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ClinicalTrials.gov</title></head><body><app-root></app-root><script src=\"main.js\"></script></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Study Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://clinicaltrials.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    }
+  ]
+}

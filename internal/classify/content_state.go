@@ -73,7 +73,6 @@ var (
 	reVisibleDropBlocksCSGo         = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style|script)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style|script)>`)
 	reScrubDomBlocksCSGo            = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style)>`)
 	reProseLeakBlocksCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>`)
-	reVisibleHTMLDropCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template|svg)\b[^>]*>.*?</(?:script|style|noscript|template|svg)>`)
 	reHeadBlockCSGo                 = newLazyRegexp(`(?is)<head\b[^>]*>.*?</head>`)
 	reH1BlockCSGo                   = newLazyRegexp(`(?is)<h1\b[^>]*>(.*?)</h1>`)
 	reMarkdownH1CSGo                = newLazyRegexp(`^(?:\s*\r?\n)*[ \t]{0,3}#{1,2}[ \t]+([^\r\n]{1,200})`)
@@ -103,7 +102,7 @@ var (
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
-	reMaintenanceStatusCSGo     = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal)\s+(?:is|are)|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
+	reMaintenanceStatusCSGo     = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal)(?:\s+(?:is|are))?|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
 	reMaintenance503MarkersCSGo = newLazyRegexp(`(?i)\b(?:scheduled\s+maintenance|down\s+for\s+maintenance|under\s+maintenance|undergoing\s+(?:scheduled\s+|planned\s+)?maintenance|service\s+unavailable|temporarily\s+unavailable)\b`)
 	reAccessRestricted402CSGo   = newLazyRegexp(`(?i)\b(?:access\s+restricted|unable\s+to\s+allow\s+access|payment\s+required)\b`)
 	reMaintenanceRetryCSGo      = newLazyRegexp(`(?i)\b(?:check\s+back|try\s+again|back\s+(?:soon|shortly|online)|return\s+shortly)\b`)
@@ -216,7 +215,7 @@ func isWordTokenRuneCSGo(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r)
 }
 
-func countWordTokensLinearCSGo(s string) int {
+func countWordTokensUpToLinearCSGo(s string, limit int) int {
 	count := 0
 	inWord := false
 	for i := 0; i < len(s); {
@@ -226,6 +225,9 @@ func countWordTokensLinearCSGo(s string) int {
 			if isW {
 				if !inWord {
 					count++
+					if limit > 0 && count >= limit {
+						return count
+					}
 					inWord = true
 				}
 			} else {
@@ -238,6 +240,9 @@ func countWordTokensLinearCSGo(s string) int {
 		if isWordTokenRuneCSGo(r) {
 			if !inWord {
 				count++
+				if limit > 0 && count >= limit {
+					return count
+				}
 				inWord = true
 			}
 		} else {
@@ -246,6 +251,18 @@ func countWordTokensLinearCSGo(s string) int {
 		i += sz
 	}
 	return count
+}
+
+func countWordTokensLinearCSGo(s string) int {
+	return countWordTokensUpToLinearCSGo(s, 0)
+}
+
+func countWordsUpToFromTextCSGo(text string, limit int) int {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return 0
+	}
+	return countWordTokensUpToLinearCSGo(trimmed, limit)
 }
 
 func countWordsFromHTMLCSGo(htmlFragment string) int {
@@ -267,21 +284,257 @@ func countWordsFromTextCSGo(text string) int {
 	return countWordTokensLinearCSGo(trimmed)
 }
 
+func indexFoldASCIICSGo(haystack, needleLower string) int {
+	nLen := len(needleLower)
+	if nLen == 0 {
+		return 0
+	}
+	hLen := len(haystack)
+	if nLen > hLen {
+		return -1
+	}
+	// If needle contains a non-letter byte, jump straight to occurrences via strings.IndexByte.
+	anchorIdx := -1
+	for k := 0; k < nLen; k++ {
+		b := needleLower[k]
+		if b < 'a' || b > 'z' {
+			anchorIdx = k
+			break
+		}
+	}
+	limit := hLen - nLen
+	if anchorIdx >= 0 {
+		anchorByte := needleLower[anchorIdx]
+		pos := anchorIdx
+		searchEnd := limit + anchorIdx + 1
+		for pos < searchEnd {
+			rel := strings.IndexByte(haystack[pos:searchEnd], anchorByte)
+			if rel < 0 {
+				return -1
+			}
+			hit := pos + rel - anchorIdx
+			matched := true
+			for j := 0; j < nLen; j++ {
+				if j == anchorIdx {
+					continue
+				}
+				hc := haystack[hit+j]
+				nc := needleLower[j]
+				if hc != nc {
+					if nc >= 'a' && nc <= 'z' && (hc|0x20) == nc {
+						continue
+					}
+					matched = false
+					break
+				}
+			}
+			if matched {
+				return hit
+			}
+			pos = hit + anchorIdx + 1
+		}
+		return -1
+	}
+	first := needleLower[0]
+	for i := 0; i <= limit; i++ {
+		if (haystack[i] | 0x20) != first {
+			continue
+		}
+		matched := true
+		for j := 1; j < nLen; j++ {
+			if (haystack[i+j] | 0x20) != needleLower[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
+}
+
+func indexFoldASCIICSGoFrom(haystack, needleLower string, start int) int {
+	if start <= 0 {
+		return indexFoldASCIICSGo(haystack, needleLower)
+	}
+	if start >= len(haystack) {
+		return -1
+	}
+	rel := indexFoldASCIICSGo(haystack[start:], needleLower)
+	if rel < 0 {
+		return -1
+	}
+	return start + rel
+}
+
+func stripVisibleHTMLDropBlocksLinearCSGo(rawHTML string) string {
+	n := len(rawHTML)
+	if n == 0 {
+		return rawHTML
+	}
+	if indexFoldASCIICSGo(rawHTML, "</script") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</style") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</noscript") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</template") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</svg") < 0 {
+		return rawHTML
+	}
+	var sb strings.Builder
+	lastCopy := 0
+	pos := 0
+	for pos < n {
+		rel := strings.IndexByte(rawHTML[pos:], '<')
+		if rel < 0 {
+			break
+		}
+		lt := pos + rel
+		if lt+4 >= n {
+			break
+		}
+		if rawHTML[lt+1] == '!' && lt+3 < n && rawHTML[lt+2] == '-' && rawHTML[lt+3] == '-' {
+			if endRel := strings.Index(rawHTML[lt+4:], "-->"); endRel >= 0 {
+				pos = lt + 4 + endRel + 3
+				continue
+			}
+			break
+		}
+		var tagLower, closeTagLower string
+		switch c1 := rawHTML[lt+1] | 0x20; c1 {
+		case 's':
+			if lt+7 < n && (rawHTML[lt+2]|0x20) == 'c' && (rawHTML[lt+3]|0x20) == 'r' && (rawHTML[lt+4]|0x20) == 'i' && (rawHTML[lt+5]|0x20) == 'p' && (rawHTML[lt+6]|0x20) == 't' {
+				tagLower = "script"
+				closeTagLower = "</script"
+			} else if lt+6 < n && (rawHTML[lt+2]|0x20) == 't' && (rawHTML[lt+3]|0x20) == 'y' && (rawHTML[lt+4]|0x20) == 'l' && (rawHTML[lt+5]|0x20) == 'e' {
+				tagLower = "style"
+				closeTagLower = "</style"
+			} else if lt+4 < n && (rawHTML[lt+2]|0x20) == 'v' && (rawHTML[lt+3]|0x20) == 'g' {
+				tagLower = "svg"
+				closeTagLower = "</svg"
+			}
+		case 'n':
+			if lt+9 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+9], "noscript") == 0 {
+				tagLower = "noscript"
+				closeTagLower = "</noscript"
+			}
+		case 't':
+			if lt+9 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+9], "template") == 0 {
+				tagLower = "template"
+				closeTagLower = "</template"
+			}
+		}
+		if tagLower == "" {
+			pos = lt + 1
+			continue
+		}
+		afterIdx := lt + 1 + len(tagLower)
+		if afterIdx >= n {
+			break
+		}
+		after := rawHTML[afterIdx]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 1
+			continue
+		}
+		// Find end of opening tag (quote-aware)
+		cur := afterIdx
+		var quote byte
+		openEnd := -1
+		for cur < n {
+			ch := rawHTML[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				openEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if openEnd < 0 {
+			break
+		}
+		closeIdx := indexFoldASCIICSGoFrom(rawHTML, closeTagLower, openEnd)
+		if closeIdx < 0 {
+			pos = openEnd
+			continue
+		}
+		closeEndRel := strings.IndexByte(rawHTML[closeIdx+len(closeTagLower):], '>')
+		if closeEndRel < 0 {
+			pos = openEnd
+			continue
+		}
+		blockEnd := closeIdx + len(closeTagLower) + closeEndRel + 1
+		if lastCopy == 0 {
+			sb.Grow(n / 2)
+		}
+		sb.WriteString(rawHTML[lastCopy:lt])
+		sb.WriteByte(' ')
+		lastCopy = blockEnd
+		pos = blockEnd
+	}
+	if lastCopy == 0 {
+		return rawHTML
+	}
+	sb.WriteString(rawHTML[lastCopy:])
+	return sb.String()
+}
+
 func hasRichSchemaJSONLDCSGo(sample string) bool {
-	lowSample := strings.ToLower(sample)
-	if !strings.Contains(lowSample, "ld+json") &&
-		!strings.Contains(lowSample, "ld&#x2b;json") &&
-		!strings.Contains(lowSample, "ld&#43;json") {
+	if indexFoldASCIICSGo(sample, "ld+json") < 0 &&
+		indexFoldASCIICSGo(sample, "ld&#x2b;json") < 0 &&
+		indexFoldASCIICSGo(sample, "ld&#43;json") < 0 {
 		return false
 	}
-	matches := reScriptBlocksCSGo.FindAllStringSubmatch(sample, 16)
-	for _, m := range matches {
-		if len(m) == 3 && reJSONLDAttrCSGo.MatchString(m[1]) {
-			inner := capStringBytesUTF8CSGo(m[2], 24_000)
+	n := len(sample)
+	pos := 0
+	seen := 0
+	for pos < n && seen < 32 {
+		lt := indexFoldASCIICSGoFrom(sample, "<script", pos)
+		if lt < 0 || lt+8 >= n {
+			break
+		}
+		after := sample[lt+7]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 7
+			continue
+		}
+		cur := lt + 7
+		var quote byte
+		openEnd := -1
+		for cur < n {
+			ch := sample[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				openEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if openEnd < 0 {
+			break
+		}
+		closeIdx := indexFoldASCIICSGoFrom(sample, "</script", openEnd)
+		if closeIdx < 0 {
+			break
+		}
+		attrs := sample[lt+7 : openEnd-1]
+		if reJSONLDAttrCSGo.MatchString(attrs) {
+			seen++
+			inner := capStringBytesUTF8CSGo(sample[openEnd:closeIdx], 24_000)
 			if reRichSchemaInnerCSGo.MatchString(inner) {
 				return true
 			}
 		}
+		pos = closeIdx + 8
 	}
 	return false
 }
@@ -643,7 +896,7 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 	}
 
-	// 7. Fastly WAF 403
+	// 7. Fastly WAF 403 & HTTP 200 Client-Side JS Challenge
 	if status == 403 &&
 		(strings.Contains(serverHdr, "fastly") || readHeaderCaseInsensitiveCSGo(in.Headers, "x-served-by") != "") &&
 		!strings.Contains(scrubbedLower, "fastly error: unknown domain") &&
@@ -655,6 +908,17 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 			Confidence: 0.88,
 			Signals:    []string{"dom:fastly-403-block"},
 			Summary:    "Fastly WAF 403 block page",
+		}
+	}
+	if visibleWords < 80 &&
+		strings.EqualFold(strings.TrimSpace(effectiveTitle), "client challenge") &&
+		(strings.Contains(scrubbedLower, "/_fs-ch-") || strings.Contains(setCookie, "_fs_ch_st_")) {
+		return &WAFMatch{
+			Vendor:     "fastly",
+			Category:   "challenge",
+			Confidence: 0.95,
+			Signals:    []string{"dom:fastly-client-challenge"},
+			Summary:    "Fastly client-side JS challenge page",
 		}
 	}
 
@@ -931,7 +1195,7 @@ func HasExternalOrWidgetIframe(rawHTML, pageURL string) IframeScanResult {
 var (
 	reGHJobPathCSGo       = newLazyRegexp(`(?i)/jobs/(\d+)`)
 	reBoardJobUUIDCSGo    = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
-	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found)(?:/.*|\.html?)?/?$`)
+	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found)(?:/.*|\.(?:html?|aspx?|php|jsp))?/?$`)
 )
 
 // ClassifyContentStateFull evaluates ContentStateInput with full ATS silent-redirect, validThrough expiry, and rendered-iframe awareness.
@@ -1077,7 +1341,7 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 }
 
 func hasPasswordInputLinearCSGo(cleanVisibleHTML string) bool {
-	if cleanVisibleHTML == "" || (!strings.Contains(cleanVisibleHTML, "password") && !strings.Contains(cleanVisibleHTML, "PASSWORD") && !strings.Contains(strings.ToLower(cleanVisibleHTML), "password")) {
+	if cleanVisibleHTML == "" || indexFoldASCIICSGo(cleanVisibleHTML, "password") < 0 {
 		return false
 	}
 	found := false
@@ -1543,14 +1807,29 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.95,
 				}
 			}
-			if strings.Contains(strings.ToLower(finU.Path), "/datalet.aspx") &&
-				strings.EqualFold(finU.Query().Get("UseSearch"), "no") &&
-				!strings.Contains(strings.ToLower(rawHTML), "dataletdata") &&
-				countWordsFromTextCSGo(markdown) < 50 {
-				return ContentStateResult{
-					State:      "empty_shell",
-					Reason:     "Tyler iasWorld Datalet.aspx?UseSearch=no shell without parcel rows.",
-					Confidence: 0.90,
+			lowPath := strings.ToLower(finU.Path)
+			if strings.Contains(lowPath, "/datalet.aspx") || strings.Contains(lowPath, "/commonsearch.aspx") {
+				lowRawShell := strings.ToLower(rawHTML)
+				if strings.Contains(lowPath, "/datalet.aspx") &&
+					strings.EqualFold(finU.Query().Get("UseSearch"), "no") &&
+					!strings.Contains(lowRawShell, "dataletdata") &&
+					countWordsFromTextCSGo(markdown) < 50 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Tyler iasWorld Datalet.aspx?UseSearch=no shell without parcel rows.",
+						Confidence: 0.90,
+					}
+				}
+				if strings.Contains(lowPath, "/commonsearch.aspx") &&
+					(strings.Contains(lowRawShell, "iasworld") || strings.Contains(lowRawShell, "frmsearch")) &&
+					!strings.Contains(lowRawShell, "dataletdata") &&
+					countWordsFromTextCSGo(markdown) < 50 &&
+					countWordsFromHTMLCSGo(rawHTML) < 40 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Tyler iasWorld commonsearch.aspx search form shell without parcel rows.",
+						Confidence: 0.90,
+					}
 				}
 			}
 		}
@@ -1562,25 +1841,18 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		withoutFences = reProseLeakBlocksCSGo.ReplaceAllString(withoutFences, " ")
 	}
 	proseOnly := strings.TrimSpace(withoutFences)
-	words := countWordsFromTextCSGo(proseOnly)
+	words := countWordsUpToFromTextCSGo(proseOnly, 350)
 
 	cleanVisibleHTML := ""
-	needVisibleHTML := rawHTML != "" && (strings.TrimSpace(title) == "" || words < 110)
+	needVisibleHTML := rawHTML != "" && words < 110
 	if needVisibleHTML {
 		boundedRaw := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
-		lowRaw := strings.ToLower(boundedRaw)
-		if strings.Contains(lowRaw, "</script") ||
-			strings.Contains(lowRaw, "</style") ||
-			strings.Contains(lowRaw, "</noscript") ||
-			strings.Contains(lowRaw, "</template") ||
-			strings.Contains(lowRaw, "</svg") {
-			cleanVisibleHTML = reVisibleHTMLDropCSGo.ReplaceAllString(boundedRaw, " ")
-		} else {
-			cleanVisibleHTML = boundedRaw
+		cleanVisibleHTML = stripVisibleHTMLDropBlocksLinearCSGo(boundedRaw)
+		if strings.TrimSpace(title) == "" && cleanVisibleHTML != "" {
+			title = extractRawTitle(cleanVisibleHTML)
 		}
-	}
-	if strings.TrimSpace(title) == "" && cleanVisibleHTML != "" {
-		title = extractRawTitle(cleanVisibleHTML)
+	} else if rawHTML != "" && strings.TrimSpace(title) == "" {
+		title = extractRawTitle(capStringBytesUTF8CSGo(rawHTML, 32_768))
 	}
 
 	topProse := capStringBytesUTF8CSGo(proseOnly, 900)
@@ -1637,7 +1909,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		headingText := strings.TrimSpace(title + " " + h1Text)
 		isNotFoundHeading := headingText != "" && (reNotFoundHeadingCSGo.MatchString(headingText) || ((status == 404 || status == 410) && reNotFound404StatusHeadingCSGo.MatchString(headingText)))
 		isNotFoundBody := proseOnly != "" && (reNotFoundBodyCSGo.MatchString(proseOnly) || reForumStatusSoft404CSGo.MatchString(proseOnly) || isStatusIOErrorJSONBody(proseOnly))
-		if !isNotFoundBody && words == 0 && cleanVisibleHTML != "" &&
+		if !isNotFoundBody && words < 40 && cleanVisibleHTML != "" &&
 			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 			visibleWindow := capStringBytesUTF8CSGo(stripVisibleSoft404NoiseCSGo(cleanVisibleHTML), 98_304)
 			visibleBody := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(visibleWindow, 98_304)))
@@ -1666,8 +1938,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	// phrase, and no Article/Product/JobPosting-class JSON-LD).
 	if status >= 200 && status < 300 && words < 250 {
 		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
-		if words == 0 && cleanVisibleHTML != "" {
-			scan += "\n" + stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000)
+		if words < 40 && cleanVisibleHTML != "" {
+			visibleText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000))
+			if countWordsFromTextCSGo(visibleText) < 250 {
+				scan += "\n" + visibleText
+			}
 		}
 		if reMaintenanceStatusCSGo.MatchString(scan) && reMaintenanceRetryCSGo.MatchString(scan) &&
 			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
@@ -1681,8 +1956,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	if (status == 503 || status == 402 || status == 403) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
-		if words == 0 && cleanVisibleHTML != "" {
-			scan += "\n" + stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000)
+		if words < 40 && cleanVisibleHTML != "" {
+			visibleText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000))
+			if countWordsFromTextCSGo(visibleText) < 120 {
+				scan += "\n" + visibleText
+			}
 		}
 		if status == 503 && (reMaintenanceStatusCSGo.MatchString(scan) || reMaintenance503MarkersCSGo.MatchString(scan)) {
 			return ContentStateResult{
@@ -1771,8 +2049,29 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Confidence: 0.88,
 			}
 		}
+		if words < 40 && (indexFoldASCIICSGo(rawHTML, "aura") >= 0 || indexFoldASCIICSGo(rawHTML, "siteforce:communityapp") >= 0) {
+			lowRawSF := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			lowCleanVisibleSF := strings.ToLower(cleanVisibleHTML)
+			isAuraErrorOrLoad := (strings.Contains(lowCleanVisibleSF, "sorry to interrupt") && strings.Contains(lowCleanVisibleSF, "css error")) ||
+				(strings.Contains(lowRawSF, "auraloadingbox") && strings.Contains(lowRawSF, "auraerrormask"))
+			isAuraPlatform := strings.Contains(lowRawSF, "siteforce:communityapp") ||
+				strings.Contains(lowRawSF, "aura_prod.js") ||
+				strings.Contains(lowRawSF, "auraerrormask") ||
+				strings.Contains(lowRawSF, "auraloadingbox")
+			hasHydratedSF := strings.Contains(lowRawSF, "forcecommunityrichtext") ||
+				strings.Contains(lowRawSF, "lightning-formatted-rich-text") ||
+				strings.Contains(lowRawSF, `"techarticle"`) ||
+				hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			if isAuraErrorOrLoad && isAuraPlatform && !hasHydratedSF && countWordsFromHTMLCSGo(cleanVisibleHTML) < 40 {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unhydrated Salesforce Aura CSR loading/error shell without article content.",
+					Confidence: 0.90,
+				}
+			}
+		}
 		if words < 20 {
-			lowRaw := strings.ToLower(rawHTML)
+			lowRaw := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
 			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") && strings.Contains(lowRaw, "incapsula incident id") {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
@@ -1820,6 +2119,17 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 						Reason:     "Unrendered SPA HTML shell with < 15 visible words.",
 						Confidence: 0.88,
 					}
+				}
+			}
+			lowTitleShell := strings.ToLower(strings.TrimSpace(title))
+			if (lowTitleShell == "job details" || lowTitleShell == "careers" || lowTitleShell == "job posting" || lowTitleShell == "loading" || lowTitleShell == "loading...") &&
+				words < 5 &&
+				countWordsFromHTMLCSGo(cleanVisibleHTML) <= 6 &&
+				!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Generic unrendered ATS/portal shell heading with <= 6 visible words and no structured data.",
+					Confidence: 0.88,
 				}
 			}
 		}

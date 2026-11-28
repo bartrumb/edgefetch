@@ -11,11 +11,12 @@ domains:
   - bloomberg.avature.net
   - www.avature.net
   - www.csod.com
+  - cornerstone.csod.com
 universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://nvidia.eightfold.ai/careers/job/893391708161"
-  - "https://careers.phenom.com/us/en/job/P-104745"
+  - "https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone"
   - "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
 
 routes:

@@ -9,8 +9,8 @@ domains:
   - api.kroger.com
 auth_mode: key
 exampleUrls:
-  - "https://www.kroger.com/p/organic-rolled-oats/0001111085135"
   - "https://api.kroger.com/v1/products/0001111085135"
+  - "https://api.kroger.com/v1/products?filter.term=oats"
 
 routes:
   - match:

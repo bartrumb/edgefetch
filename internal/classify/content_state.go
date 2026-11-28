@@ -1,11 +1,13 @@
 package classify
 
 import (
+	"encoding/json"
 	"html"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -63,16 +65,15 @@ type BlockedRefinement struct {
 }
 
 var (
-	reWordTokensCSGo                = newLazyRegexp(`[\p{L}\p{N}_'-]+`)
 	reNamedEntitiesCSGo             = newLazyRegexp(`(?i)&[a-z0-9#]+;`)
 	reRichSchemaInnerCSGo           = newLazyRegexp(`(?is)"@type"\s*:\s*(?:\[[^\]]{0,400})?["'](?:Article|TechArticle|NewsArticle|BlogPosting|ScholarlyArticle|JobPosting|Product|SoftwareSourceCode|FAQPage|APIReference)["']`)
-	reJSONLDAttrCSGo                = newLazyRegexp(`(?i)\btype\s*=\s*["']application/ld\+json["']`)
-	reDataScriptAttrCSGo            = newLazyRegexp(`(?i)\b(?:type\s*=\s*["']application/(?:ld\+)?json["']|id\s*=\s*["']__(?:NEXT|NUXT)_DATA__["'])`)
+	reJSONLDAttrCSGo                = newLazyRegexp(`(?i)\btype\s*=\s*["']application/ld(?:\+|&#x2b;|&#43;)json["']`)
+	reDataScriptAttrCSGo            = newLazyRegexp(`(?i)\b(?:type\s*=\s*["']application/(?:ld(?:\+|&#x2b;|&#43;))?json["']|id\s*=\s*["']__(?:NEXT|NUXT)_DATA__["'])`)
 	reScriptBlocksCSGo              = newLazyRegexp(`(?is)<script\b([^>]*)>(.*?)</script>`)
 	reVisibleDropBlocksCSGo         = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style|script)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style|script)>`)
 	reScrubDomBlocksCSGo            = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style)>`)
 	reProseLeakBlocksCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>`)
-	reVisibleHTMLDropCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template|svg)\b[^>]*>.*?</(?:script|style|noscript|template|svg)>`)
+	reHeadBlockCSGo                 = newLazyRegexp(`(?is)<head\b[^>]*>.*?</head>`)
 	reH1BlockCSGo                   = newLazyRegexp(`(?is)<h1\b[^>]*>(.*?)</h1>`)
 	reMarkdownH1CSGo                = newLazyRegexp(`^(?:\s*\r?\n)*[ \t]{0,3}#{1,2}[ \t]+([^\r\n]{1,200})`)
 	reCloudflareTitleFullCSGo       = newLazyRegexp(`(?i)^(?:just a moment\.{0,3}|attention required!\s*\|\s*cloudflare|ddos-guard|checking your browser)$`)
@@ -87,17 +88,25 @@ var (
 	reSimpleTagAttrCSGo        = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
 	reWidgetSameHostHintCSGo   = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
 
-	reClosedPostingCSGo    = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
-	reSoft404H1CSGo        = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo  = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
-	reNotFoundBodyCSGo     = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
-	reLoginGateHeadingCSGo = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
+	reClosedPostingCSGo            = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
+	reSoft404H1CSGo                = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
+	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
+	reNotFound404StatusHeadingCSGo = newLazyRegexp(`(?i)\bnot\s+found\b`)
+	reUnambiguousErrorTitleCSGo    = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
+	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
+	reForumStatusSoft404CSGo       = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
+	reStatusPageNotFoundJSONCSGo   = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
+	reMetaErrorPageDescCSGo        = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
+	reGenericErrorHeadingCSGo      = newLazyRegexp(`(?i)\b(?:an\s+error\s+(?:has\s+)?occurred|error\s+page)\b`)
+	reLoginGateHeadingCSGo         = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+(?:your\s+)?\S+(?:\s+\S+){0,4}|\s*[-|–]\s*.*)?$`)
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
-	reMaintenanceStatusCSGo = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal)\s+(?:is|are)|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
-	reMaintenanceRetryCSGo  = newLazyRegexp(`(?i)\b(?:check\s+back|try\s+again|back\s+(?:soon|shortly|online)|return\s+shortly)\b`)
-	reLoginGateCopyCSGo     = newLazyRegexp(`(?i)\b(?:sign\s+in\s+to\s+(?:view|read|continue|access)|log\s+in\s+to\s+(?:view|read|continue|access)|please\s+(?:sign|log)\s+in\s+to\s+continue|create\s+a\s+free\s+account\s+to\s+continue\s+reading)\b`)
+	reMaintenanceStatusCSGo     = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal)(?:\s+(?:is|are))?|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
+	reMaintenance503MarkersCSGo = newLazyRegexp(`(?i)\b(?:scheduled\s+maintenance|down\s+for\s+maintenance|under\s+maintenance|undergoing\s+(?:scheduled\s+|planned\s+)?maintenance|service\s+unavailable|temporarily\s+unavailable)\b`)
+	reAccessRestricted402CSGo   = newLazyRegexp(`(?i)\b(?:access\s+restricted|unable\s+to\s+allow\s+access|payment\s+required)\b`)
+	reMaintenanceRetryCSGo      = newLazyRegexp(`(?i)\b(?:check\s+back|try\s+again|back\s+(?:soon|shortly|online)|return\s+shortly)\b`)
+	reLoginGateCopyCSGo         = newLazyRegexp(`(?i)\b(?:sign\s+in\s+to\s+(?:view|read|continue|access)|log\s+in\s+to\s+(?:view|read|continue|access)|please\s+(?:sign|log)\s+in\s+to\s+continue|create\s+a\s+free\s+account\s+to\s+continue\s+reading)\b`)
 
 	reDNSNotFoundCSGo            = newLazyRegexp(`(?i)\b(?:enotfound|nxdomain|dns_not_found|eai_noname)\b|no such host|name or service not known|nodename nor servname provided|domain does not exist`)
 	reSchemeDowngradeCSGo        = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
@@ -199,6 +208,63 @@ func stripTagsQuoteAwareCSGo(s string, maxBytes int) string {
 	return out.String()
 }
 
+func isWordTokenRuneCSGo(r rune) bool {
+	if r < 0x80 {
+		return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '\'' || r == '-'
+	}
+	return unicode.IsLetter(r) || unicode.IsNumber(r)
+}
+
+func countWordTokensUpToLinearCSGo(s string, limit int) int {
+	count := 0
+	inWord := false
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			isW := (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '\'' || b == '-'
+			if isW {
+				if !inWord {
+					count++
+					if limit > 0 && count >= limit {
+						return count
+					}
+					inWord = true
+				}
+			} else {
+				inWord = false
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if isWordTokenRuneCSGo(r) {
+			if !inWord {
+				count++
+				if limit > 0 && count >= limit {
+					return count
+				}
+				inWord = true
+			}
+		} else {
+			inWord = false
+		}
+		i += sz
+	}
+	return count
+}
+
+func countWordTokensLinearCSGo(s string) int {
+	return countWordTokensUpToLinearCSGo(s, 0)
+}
+
+func countWordsUpToFromTextCSGo(text string, limit int) int {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return 0
+	}
+	return countWordTokensUpToLinearCSGo(trimmed, limit)
+}
+
 func countWordsFromHTMLCSGo(htmlFragment string) int {
 	plain := stripTagsQuoteAwareCSGo(htmlFragment, 98_304)
 	plain = html.UnescapeString(plain)
@@ -207,7 +273,7 @@ func countWordsFromHTMLCSGo(htmlFragment string) int {
 	if plain == "" {
 		return 0
 	}
-	return len(reWordTokensCSGo.FindAllStringIndex(plain, -1))
+	return countWordTokensLinearCSGo(plain)
 }
 
 func countWordsFromTextCSGo(text string) int {
@@ -215,21 +281,260 @@ func countWordsFromTextCSGo(text string) int {
 	if trimmed == "" {
 		return 0
 	}
-	return len(reWordTokensCSGo.FindAllStringIndex(trimmed, -1))
+	return countWordTokensLinearCSGo(trimmed)
+}
+
+func indexFoldASCIICSGo(haystack, needleLower string) int {
+	nLen := len(needleLower)
+	if nLen == 0 {
+		return 0
+	}
+	hLen := len(haystack)
+	if nLen > hLen {
+		return -1
+	}
+	// If needle contains a non-letter byte, jump straight to occurrences via strings.IndexByte.
+	anchorIdx := -1
+	for k := 0; k < nLen; k++ {
+		b := needleLower[k]
+		if b < 'a' || b > 'z' {
+			anchorIdx = k
+			break
+		}
+	}
+	limit := hLen - nLen
+	if anchorIdx >= 0 {
+		anchorByte := needleLower[anchorIdx]
+		pos := anchorIdx
+		searchEnd := limit + anchorIdx + 1
+		for pos < searchEnd {
+			rel := strings.IndexByte(haystack[pos:searchEnd], anchorByte)
+			if rel < 0 {
+				return -1
+			}
+			hit := pos + rel - anchorIdx
+			matched := true
+			for j := 0; j < nLen; j++ {
+				if j == anchorIdx {
+					continue
+				}
+				hc := haystack[hit+j]
+				nc := needleLower[j]
+				if hc != nc {
+					if nc >= 'a' && nc <= 'z' && (hc|0x20) == nc {
+						continue
+					}
+					matched = false
+					break
+				}
+			}
+			if matched {
+				return hit
+			}
+			pos = hit + anchorIdx + 1
+		}
+		return -1
+	}
+	first := needleLower[0]
+	for i := 0; i <= limit; i++ {
+		if (haystack[i] | 0x20) != first {
+			continue
+		}
+		matched := true
+		for j := 1; j < nLen; j++ {
+			if (haystack[i+j] | 0x20) != needleLower[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
+}
+
+func indexFoldASCIICSGoFrom(haystack, needleLower string, start int) int {
+	if start <= 0 {
+		return indexFoldASCIICSGo(haystack, needleLower)
+	}
+	if start >= len(haystack) {
+		return -1
+	}
+	rel := indexFoldASCIICSGo(haystack[start:], needleLower)
+	if rel < 0 {
+		return -1
+	}
+	return start + rel
+}
+
+func stripVisibleHTMLDropBlocksLinearCSGo(rawHTML string) string {
+	n := len(rawHTML)
+	if n == 0 {
+		return rawHTML
+	}
+	if indexFoldASCIICSGo(rawHTML, "</script") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</style") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</noscript") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</template") < 0 &&
+		indexFoldASCIICSGo(rawHTML, "</svg") < 0 {
+		return rawHTML
+	}
+	var sb strings.Builder
+	lastCopy := 0
+	pos := 0
+	for pos < n {
+		rel := strings.IndexByte(rawHTML[pos:], '<')
+		if rel < 0 {
+			break
+		}
+		lt := pos + rel
+		if lt+4 >= n {
+			break
+		}
+		if rawHTML[lt+1] == '!' && lt+3 < n && rawHTML[lt+2] == '-' && rawHTML[lt+3] == '-' {
+			if endRel := strings.Index(rawHTML[lt+4:], "-->"); endRel >= 0 {
+				pos = lt + 4 + endRel + 3
+				continue
+			}
+			break
+		}
+		var tagLower, closeTagLower string
+		switch c1 := rawHTML[lt+1] | 0x20; c1 {
+		case 's':
+			if lt+7 < n && (rawHTML[lt+2]|0x20) == 'c' && (rawHTML[lt+3]|0x20) == 'r' && (rawHTML[lt+4]|0x20) == 'i' && (rawHTML[lt+5]|0x20) == 'p' && (rawHTML[lt+6]|0x20) == 't' {
+				tagLower = "script"
+				closeTagLower = "</script"
+			} else if lt+6 < n && (rawHTML[lt+2]|0x20) == 't' && (rawHTML[lt+3]|0x20) == 'y' && (rawHTML[lt+4]|0x20) == 'l' && (rawHTML[lt+5]|0x20) == 'e' {
+				tagLower = "style"
+				closeTagLower = "</style"
+			} else if lt+4 < n && (rawHTML[lt+2]|0x20) == 'v' && (rawHTML[lt+3]|0x20) == 'g' {
+				tagLower = "svg"
+				closeTagLower = "</svg"
+			}
+		case 'n':
+			if lt+9 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+9], "noscript") == 0 {
+				tagLower = "noscript"
+				closeTagLower = "</noscript"
+			}
+		case 't':
+			if lt+9 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+9], "template") == 0 {
+				tagLower = "template"
+				closeTagLower = "</template"
+			}
+		}
+		if tagLower == "" {
+			pos = lt + 1
+			continue
+		}
+		afterIdx := lt + 1 + len(tagLower)
+		if afterIdx >= n {
+			break
+		}
+		after := rawHTML[afterIdx]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 1
+			continue
+		}
+		// Find end of opening tag (quote-aware)
+		cur := afterIdx
+		var quote byte
+		openEnd := -1
+		for cur < n {
+			ch := rawHTML[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				openEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if openEnd < 0 {
+			break
+		}
+		closeIdx := indexFoldASCIICSGoFrom(rawHTML, closeTagLower, openEnd)
+		if closeIdx < 0 {
+			pos = openEnd
+			continue
+		}
+		closeEndRel := strings.IndexByte(rawHTML[closeIdx+len(closeTagLower):], '>')
+		if closeEndRel < 0 {
+			pos = openEnd
+			continue
+		}
+		blockEnd := closeIdx + len(closeTagLower) + closeEndRel + 1
+		if lastCopy == 0 {
+			sb.Grow(n / 2)
+		}
+		sb.WriteString(rawHTML[lastCopy:lt])
+		sb.WriteByte(' ')
+		lastCopy = blockEnd
+		pos = blockEnd
+	}
+	if lastCopy == 0 {
+		return rawHTML
+	}
+	sb.WriteString(rawHTML[lastCopy:])
+	return sb.String()
 }
 
 func hasRichSchemaJSONLDCSGo(sample string) bool {
-	if !strings.Contains(sample, "ld+json") && !strings.Contains(sample, "LD+JSON") {
+	if indexFoldASCIICSGo(sample, "ld+json") < 0 &&
+		indexFoldASCIICSGo(sample, "ld&#x2b;json") < 0 &&
+		indexFoldASCIICSGo(sample, "ld&#43;json") < 0 {
 		return false
 	}
-	matches := reScriptBlocksCSGo.FindAllStringSubmatch(sample, 16)
-	for _, m := range matches {
-		if len(m) == 3 && reJSONLDAttrCSGo.MatchString(m[1]) {
-			inner := capStringBytesUTF8CSGo(m[2], 24_000)
+	n := len(sample)
+	pos := 0
+	seen := 0
+	for pos < n && seen < 32 {
+		lt := indexFoldASCIICSGoFrom(sample, "<script", pos)
+		if lt < 0 || lt+8 >= n {
+			break
+		}
+		after := sample[lt+7]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 7
+			continue
+		}
+		cur := lt + 7
+		var quote byte
+		openEnd := -1
+		for cur < n {
+			ch := sample[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				openEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if openEnd < 0 {
+			break
+		}
+		closeIdx := indexFoldASCIICSGoFrom(sample, "</script", openEnd)
+		if closeIdx < 0 {
+			break
+		}
+		attrs := sample[lt+7 : openEnd-1]
+		if reJSONLDAttrCSGo.MatchString(attrs) {
+			seen++
+			inner := capStringBytesUTF8CSGo(sample[openEnd:closeIdx], 24_000)
 			if reRichSchemaInnerCSGo.MatchString(inner) {
 				return true
 			}
 		}
+		pos = closeIdx + 8
 	}
 	return false
 }
@@ -591,7 +896,7 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 	}
 
-	// 7. Fastly WAF 403
+	// 7. Fastly WAF 403 & HTTP 200 Client-Side JS Challenge
 	if status == 403 &&
 		(strings.Contains(serverHdr, "fastly") || readHeaderCaseInsensitiveCSGo(in.Headers, "x-served-by") != "") &&
 		!strings.Contains(scrubbedLower, "fastly error: unknown domain") &&
@@ -603,6 +908,17 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 			Confidence: 0.88,
 			Signals:    []string{"dom:fastly-403-block"},
 			Summary:    "Fastly WAF 403 block page",
+		}
+	}
+	if visibleWords < 80 &&
+		strings.EqualFold(strings.TrimSpace(effectiveTitle), "client challenge") &&
+		(strings.Contains(scrubbedLower, "/_fs-ch-") || strings.Contains(setCookie, "_fs_ch_st_")) {
+		return &WAFMatch{
+			Vendor:     "fastly",
+			Category:   "challenge",
+			Confidence: 0.95,
+			Signals:    []string{"dom:fastly-client-challenge"},
+			Summary:    "Fastly client-side JS challenge page",
 		}
 	}
 
@@ -877,8 +1193,9 @@ func HasExternalOrWidgetIframe(rawHTML, pageURL string) IframeScanResult {
 }
 
 var (
-	reGHJobPathCSGo    = newLazyRegexp(`(?i)/jobs/(\d+)`)
-	reBoardJobUUIDCSGo = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
+	reGHJobPathCSGo       = newLazyRegexp(`(?i)/jobs/(\d+)`)
+	reBoardJobUUIDCSGo    = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
+	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found)(?:/.*|\.(?:html?|aspx?|php|jsp))?/?$`)
 )
 
 // ClassifyContentStateFull evaluates ContentStateInput with full ATS silent-redirect, validThrough expiry, and rendered-iframe awareness.
@@ -909,6 +1226,58 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 			isGhOrig := origHost == "boards.greenhouse.io" || origHost == "job-boards.greenhouse.io" || origHost == "eu-boards.greenhouse.io" || origHost == "job-boards.eu.greenhouse.io"
 			if (isGhFin || isGhOrig) && finU.Query().Get("error") == "true" {
 				return ContentStateResult{State: "closed_posting", Reason: "Greenhouse redirected closed posting to ?error=true.", Confidence: 0.98}
+			}
+			if strings.HasSuffix(strings.ToLower(finU.Path), "/notset.php") && finU.Query().Get("disabled") == "1" {
+				return ContentStateResult{State: "closed_posting", Reason: "ApplicantPro job board is disabled (notset.php?disabled=1).", Confidence: 0.96}
+			}
+			if in.FinalURL != "" && in.FinalURL != in.URL {
+				finPath := strings.TrimSpace(finU.Path)
+				origPath := strings.TrimSpace(origU.Path)
+				if reRedirectErrorPathCS.MatchString(finPath) && !reRedirectErrorPathCS.MatchString(origPath) {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Response redirected to an error/not-found path (" + finPath + ").",
+						Confidence: 0.95,
+					}
+				}
+				isTranstatsHost := finHost == "transtats.bts.gov" || finHost == "www.transtats.bts.gov" ||
+					origHost == "transtats.bts.gov" || origHost == "www.transtats.bts.gov"
+				if isTranstatsHost &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/homepage.asp") &&
+					!strings.EqualFold(strings.TrimRight(origPath, "/"), "/homepage.asp") {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "TranStats sub-route redirected to /Homepage.asp (" + finPath + ").",
+						Confidence: 0.95,
+					}
+				}
+				if (finHost == "strava.com" || finHost == "www.strava.com") &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/register/free") &&
+					!strings.EqualFold(strings.TrimRight(origPath, "/"), "/register/free") {
+					return ContentStateResult{
+						State:      "login_wall",
+						Reason:     "Strava redirected missing or gated route to /register/free.",
+						Confidence: 0.95,
+					}
+				}
+				if (finHost == "typeform.com" || finHost == "www.typeform.com") &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/explore") &&
+					strings.Contains(strings.ToLower(finU.RawQuery), "typeform-incorrecturl") {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Typeform redirected missing form to /explore with typeform-incorrectURL.",
+						Confidence: 0.95,
+					}
+				}
+				finErr := strings.ToLower(strings.TrimSpace(finU.Query().Get("error")))
+				origErr := strings.ToLower(strings.TrimSpace(origU.Query().Get("error")))
+				if !isGhFin && !isGhOrig && (finErr == "true" || finErr == "1") && origErr != "true" && origErr != "1" {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Response redirected to an ?error=" + finErr + " error page.",
+						Confidence: 0.92,
+					}
+				}
 			}
 			origToken := ""
 			if isGhOrig {
@@ -972,7 +1341,7 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 }
 
 func hasPasswordInputLinearCSGo(cleanVisibleHTML string) bool {
-	if cleanVisibleHTML == "" || (!strings.Contains(cleanVisibleHTML, "password") && !strings.Contains(cleanVisibleHTML, "PASSWORD") && !strings.Contains(strings.ToLower(cleanVisibleHTML), "password")) {
+	if cleanVisibleHTML == "" || indexFoldASCIICSGo(cleanVisibleHTML, "password") < 0 {
 		return false
 	}
 	found := false
@@ -984,6 +1353,411 @@ func hasPasswordInputLinearCSGo(cleanVisibleHTML string) bool {
 		return true
 	})
 	return found
+}
+
+func isStatusIOErrorJSONBody(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "{") {
+		return false
+	}
+	low := strings.ToLower(capStringBytesUTF8CSGo(trimmed, 8_192))
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	return reStatusPageNotFoundJSONCSGo.MatchString(low)
+}
+
+func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
+	stripped := cleanVisibleHTML
+	if strings.Contains(stripped, "<!--") {
+		stripped = reWafHTMLComments.ReplaceAllString(stripped, " ")
+	}
+	low := strings.ToLower(stripped)
+	if strings.Contains(low, "</head") {
+		stripped = reHeadBlockCSGo.ReplaceAllString(stripped, " ")
+	}
+	if strings.Contains(low, "</pre") ||
+		strings.Contains(low, "</code") ||
+		strings.Contains(low, "</blockquote") ||
+		strings.Contains(low, "</textarea") {
+		stripped = reScrubDomBlocksCSGo.ReplaceAllString(stripped, " ")
+	}
+	return stripped
+}
+
+func isNonEmptyJSONErrorValCSGo(v any) bool {
+	switch tv := v.(type) {
+	case string:
+		return strings.TrimSpace(tv) != ""
+	case map[string]any:
+		return len(tv) > 0
+	case []any:
+		return len(tv) > 0
+	case bool:
+		return tv
+	default:
+		return false
+	}
+}
+
+func isAPIErrorJSONNestedResultCSGo(m map[string]any, depth int) (hasErr bool, hasData bool) {
+	if len(m) == 0 || depth > 3 {
+		return false, false
+	}
+	for k, v := range m {
+		lk := strings.ToLower(k)
+		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" {
+			if isNonEmptyJSONErrorValCSGo(v) {
+				hasErr = true
+			}
+			continue
+		}
+		if lk == "message" || lk == "status" || lk == "queryrows" || lk == "count" || lk == "code" {
+			continue
+		}
+		if lk == "results" || lk == "result" || lk == "response" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false, true
+			}
+			if sub, ok := v.(map[string]any); ok && len(sub) > 0 {
+				subErr, subData := isAPIErrorJSONNestedResultCSGo(sub, depth+1)
+				if subData {
+					return false, true
+				}
+				if subErr {
+					hasErr = true
+				} else {
+					return false, true
+				}
+			}
+			continue
+		}
+		if arr, ok := v.([]any); ok {
+			if len(arr) > 0 {
+				return false, true
+			}
+			continue
+		}
+		if sub, ok := v.(map[string]any); ok {
+			if len(sub) > 0 {
+				return false, true
+			}
+			continue
+		}
+		return false, true
+	}
+	return hasErr, hasData
+}
+
+func stripXSSIJSONPrefixCSGo(s string) string {
+	trimmed := strings.TrimSpace(s)
+	if strings.HasPrefix(trimmed, "])}while(1);</x>") {
+		return strings.TrimSpace(trimmed[len("])}while(1);</x>"):])
+	}
+	if strings.HasPrefix(trimmed, "])}while(1);") {
+		return strings.TrimSpace(trimmed[len("])}while(1);"):])
+	}
+	return trimmed
+}
+
+func isAPIErrorJSONArrayItemCSGo(m map[string]any) bool {
+	if len(m) == 0 {
+		return false
+	}
+	hasErr := false
+	hasStatus := false
+	hasMsg := false
+	for k, v := range m {
+		lk := strings.ToLower(k)
+		switch lk {
+		case "title", "name", "products", "items", "results", "records", "data", "headline", "url":
+			return false
+		case "error_code", "errorcode", "error", "errors", "err", "errormessage", "fault":
+			if isNonEmptyJSONErrorValCSGo(v) {
+				hasErr = true
+			}
+		case "status":
+			if num, ok := v.(float64); ok && num >= 400 && num <= 599 {
+				hasStatus = true
+			}
+		case "message", "detail":
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				hasMsg = true
+			}
+		}
+	}
+	return hasErr || (hasStatus && hasMsg)
+}
+
+func isAPIErrorJSONShellCSGo(raw string) bool {
+	trimmed := stripXSSIJSONPrefixCSGo(raw)
+	if len(trimmed) < 2 || len(trimmed) > 8192 || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	if trimmed[0] == '[' {
+		var arr []any
+		if err := json.Unmarshal([]byte(trimmed), &arr); err != nil || len(arr) == 0 || len(arr) > 10 {
+			return false
+		}
+		for _, el := range arr {
+			m, ok := el.(map[string]any)
+			if !ok || !isAPIErrorJSONArrayItemCSGo(m) {
+				return false
+			}
+		}
+		return true
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &obj); err != nil || len(obj) == 0 {
+		return false
+	}
+	hasErr := false
+	hasNonErrorComplex := false
+	hasProblemStatus := false
+	hasProblemIdentity := false
+	hasNotFoundMessage := false
+	hasCodeStr := false
+	hasNumericProblemCode := false
+	hasDataProblemStatus := false
+	for k, v := range obj {
+		lk := strings.ToLower(k)
+		if lk == "error" || lk == "errors" || lk == "error-list" || lk == "error_list" || lk == "err" || lk == "webserviceerror" ||
+			lk == "errorcode" || lk == "errormessage" || lk == "fault" || lk == "unavailability_reason" {
+			if isNonEmptyJSONErrorValCSGo(v) {
+				hasErr = true
+			}
+		} else if lk == "content" {
+			switch tv := v.(type) {
+			case string:
+				s := strings.ToLower(strings.TrimSpace(tv))
+				if strings.Contains(s, "webkey") &&
+					(strings.Contains(s, "must provide") || strings.Contains(s, "not found") || strings.Contains(s, "invalid") || strings.Contains(s, "required")) {
+					hasErr = true
+				} else if s != "" {
+					return false
+				}
+			case []any:
+				if len(tv) > 0 {
+					return false
+				}
+			case map[string]any:
+				if len(tv) > 0 {
+					return false
+				}
+			}
+		} else if lk == "results" || lk == "result" || lk == "response" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false
+			}
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				subErr, subData := isAPIErrorJSONNestedResultCSGo(m, 1)
+				if subData || !subErr {
+					return false
+				}
+				hasErr = true
+			}
+		} else if lk == "data" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false
+			}
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				// WordPress REST errors use {"code":"rest_*","message":"...","data":{"status":404}}
+				if stNum, okSt := m["status"].(float64); okSt && stNum >= 400 && stNum <= 599 && len(m) <= 3 {
+					nestedComplex := false
+					for _, dv := range m {
+						if _, isArr := dv.([]any); isArr {
+							nestedComplex = true
+						} else if _, isMap := dv.(map[string]any); isMap {
+							nestedComplex = true
+						}
+					}
+					if !nestedComplex {
+						hasDataProblemStatus = true
+						continue
+					}
+				}
+				return false
+			}
+		} else if lk == "rows" || lk == "records" ||
+			lk == "items" || lk == "features" || lk == "docs" || lk == "feeds" || lk == "recdata" ||
+			lk == "facilities" || lk == "carriers" || lk == "properties" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false
+			}
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				return false
+			}
+		} else {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				hasNonErrorComplex = true
+			} else if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				hasNonErrorComplex = true
+			}
+		}
+		if lk == "code" || lk == "messagenumber" {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				hasCodeStr = true
+			} else if num, ok := v.(float64); ok && num > 0 {
+				hasNumericProblemCode = true
+			}
+		}
+		if lk == "status" {
+			if num, ok := v.(float64); ok && num >= 400 && num <= 599 {
+				hasProblemStatus = true
+			}
+		}
+		if lk == "type" || lk == "title" || lk == "message" || lk == "detail" || lk == "description" {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				hasProblemIdentity = true
+				ls := strings.ToLower(s)
+				if reNotFoundBodyCSGo.MatchString(s) ||
+					strings.Contains(ls, "not found") ||
+					strings.Contains(ls, "does not exist") ||
+					strings.Contains(ls, "unavailable") {
+					hasNotFoundMessage = true
+				}
+			}
+		}
+	}
+	if hasErr {
+		return true
+	}
+	return (hasProblemStatus ||
+		(hasCodeStr && (hasDataProblemStatus || (hasNotFoundMessage && len(obj) <= 6))) ||
+		(hasNumericProblemCode && hasNotFoundMessage && len(obj) <= 6) ||
+		(hasNotFoundMessage && len(obj) <= 2)) && hasProblemIdentity && !hasNonErrorComplex
+}
+
+func isXMLShortErrorShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) == 0 || len(trimmed) > 2048 || trimmed[0] != '<' {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	return strings.Contains(low, "<error") && strings.Contains(low, "</error>")
+}
+
+func isEmptyJSONResponseShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) < 2 || len(trimmed) > 8192 || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return false
+	}
+	var parsed any
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+		return false
+	}
+	hasEmptyContainer := false
+	hasContent := false
+	var inspect func(v any, inMeta bool, allowPosNum bool)
+	inspect = func(v any, inMeta bool, allowPosNum bool) {
+		if hasContent {
+			return
+		}
+		switch tv := v.(type) {
+		case []any:
+			if len(tv) == 0 {
+				hasEmptyContainer = true
+			} else {
+				hasContent = true
+			}
+		case map[string]any:
+			if len(tv) == 0 {
+				hasEmptyContainer = true
+				return
+			}
+			for k, val := range tv {
+				lk := strings.ToLower(k)
+				isPaginationIndex := lk == "page" || lk == "pages" || lk == "per_page" ||
+					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top"
+				isMetaKey := inMeta || isPaginationIndex || lk == "meta" || lk == "metadata" || lk == "pagination" ||
+					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
+					lk == "total_count" || lk == "totalpages" || lk == "recordcount" || lk == "hit_count" ||
+					lk == "num_results" || lk == "resultcount" || lk == "section" ||
+					lk == "searchresultcount" || lk == "searchresultcountall" || lk == "totalcount" ||
+					lk == "totalitems" || lk == "total_items" || lk == "totalgames" || lk == "total_games" ||
+					lk == "totalelements" || lk == "total_elements" ||
+					lk == "count" || lk == "value" || lk == "api_version" || lk == "version" || lk == "status"
+				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
+					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata" ||
+					lk == "recdata" || lk == "idgroup" || lk == "features" || lk == "docs" ||
+					lk == "entries" || lk == "feeds" || lk == "products" || lk == "itemsummaries" ||
+					lk == "playlist" || lk == "media" || lk == "searchresult" || lk == "searchresultitems" ||
+					lk == "_embedded"
+				_, isEmptySlice := val.([]any)
+				isEmptyArrVal := isEmptySlice && len(val.([]any)) == 0
+				if isContainerKey || isMetaKey || isEmptyArrVal {
+					inspect(val, isMetaKey, allowPosNum || isPaginationIndex)
+				} else {
+					hasContent = true
+					return
+				}
+			}
+		case float64:
+			if (!inMeta || tv != 0) && !(allowPosNum && tv >= 0) {
+				hasContent = true
+			}
+		case string:
+			if !inMeta && strings.TrimSpace(tv) != "" {
+				hasContent = true
+			}
+		case bool:
+			if !inMeta || tv {
+				hasContent = true
+			}
+		case nil:
+			// nil inside meta/container is empty
+		default:
+			hasContent = true
+		}
+	}
+	inspect(parsed, false, false)
+	return hasEmptyContainer && !hasContent
+}
+
+func isEmptyXMLFeedShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) == 0 || len(trimmed) > 8192 || trimmed[0] != '<' {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	if strings.Contains(low, "<nlmsearchresult") {
+		return !strings.Contains(low, "<document")
+	}
+	if strings.Contains(low, "<urlset") {
+		return !strings.Contains(low, "<url>") && !strings.Contains(low, "<url ")
+	}
+	if !strings.Contains(low, "<feed") && !strings.Contains(low, "<rss") {
+		return false
+	}
+	return !strings.Contains(low, "<entry") && !strings.Contains(low, "<item")
+}
+
+func isProtectedWPJSONShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) < 2 || len(trimmed) > 8192 || trimmed[0] != '{' {
+		return false
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil || parsed == nil {
+		return false
+	}
+	contentObj, ok := parsed["content"].(map[string]any)
+	if !ok {
+		return false
+	}
+	prot, _ := contentObj["protected"].(bool)
+	rendered, _ := contentObj["rendered"].(string)
+	return prot && strings.TrimSpace(rendered) == ""
 }
 
 // ClassifyContentState classifies a response into `"active"`, `"closed_posting"`, `"soft_404"`, `"temporarily_unavailable"`,
@@ -1009,6 +1783,55 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.98,
 				}
 			}
+			if strings.HasSuffix(strings.ToLower(finU.Path), "/notset.php") && finU.Query().Get("disabled") == "1" {
+				return ContentStateResult{
+					State:      "closed_posting",
+					Reason:     "ApplicantPro job board is disabled (notset.php?disabled=1).",
+					Confidence: 0.96,
+				}
+			}
+			if (finHost == "strava.com" || finHost == "www.strava.com") &&
+				strings.EqualFold(strings.TrimRight(finU.Path, "/"), "/register/free") {
+				return ContentStateResult{
+					State:      "login_wall",
+					Reason:     "Strava /register/free is an authentication/registration redirect shell.",
+					Confidence: 0.95,
+				}
+			}
+			if (finHost == "typeform.com" || finHost == "www.typeform.com") &&
+				strings.EqualFold(strings.TrimRight(finU.Path, "/"), "/explore") &&
+				strings.Contains(strings.ToLower(finU.RawQuery), "typeform-incorrecturl") {
+				return ContentStateResult{
+					State:      "soft_404",
+					Reason:     "Typeform /explore?typeform-incorrectURL is a soft-404 redirect shell.",
+					Confidence: 0.95,
+				}
+			}
+			lowPath := strings.ToLower(finU.Path)
+			if strings.Contains(lowPath, "/datalet.aspx") || strings.Contains(lowPath, "/commonsearch.aspx") {
+				lowRawShell := strings.ToLower(rawHTML)
+				if strings.Contains(lowPath, "/datalet.aspx") &&
+					strings.EqualFold(finU.Query().Get("UseSearch"), "no") &&
+					!strings.Contains(lowRawShell, "dataletdata") &&
+					countWordsFromTextCSGo(markdown) < 50 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Tyler iasWorld Datalet.aspx?UseSearch=no shell without parcel rows.",
+						Confidence: 0.90,
+					}
+				}
+				if strings.Contains(lowPath, "/commonsearch.aspx") &&
+					(strings.Contains(lowRawShell, "iasworld") || strings.Contains(lowRawShell, "frmsearch")) &&
+					!strings.Contains(lowRawShell, "dataletdata") &&
+					countWordsFromTextCSGo(markdown) < 50 &&
+					countWordsFromHTMLCSGo(rawHTML) < 40 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Tyler iasWorld commonsearch.aspx search form shell without parcel rows.",
+						Confidence: 0.90,
+					}
+				}
+			}
 		}
 	}
 
@@ -1018,25 +1841,18 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		withoutFences = reProseLeakBlocksCSGo.ReplaceAllString(withoutFences, " ")
 	}
 	proseOnly := strings.TrimSpace(withoutFences)
-	words := countWordsFromTextCSGo(proseOnly)
+	words := countWordsUpToFromTextCSGo(proseOnly, 350)
 
 	cleanVisibleHTML := ""
-	needVisibleHTML := rawHTML != "" && (strings.TrimSpace(title) == "" || words < 110)
+	needVisibleHTML := rawHTML != "" && words < 110
 	if needVisibleHTML {
 		boundedRaw := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
-		lowRaw := strings.ToLower(boundedRaw)
-		if strings.Contains(lowRaw, "</script") ||
-			strings.Contains(lowRaw, "</style") ||
-			strings.Contains(lowRaw, "</noscript") ||
-			strings.Contains(lowRaw, "</template") ||
-			strings.Contains(lowRaw, "</svg") {
-			cleanVisibleHTML = reVisibleHTMLDropCSGo.ReplaceAllString(boundedRaw, " ")
-		} else {
-			cleanVisibleHTML = boundedRaw
+		cleanVisibleHTML = stripVisibleHTMLDropBlocksLinearCSGo(boundedRaw)
+		if strings.TrimSpace(title) == "" && cleanVisibleHTML != "" {
+			title = extractRawTitle(cleanVisibleHTML)
 		}
-	}
-	if strings.TrimSpace(title) == "" && cleanVisibleHTML != "" {
-		title = extractRawTitle(cleanVisibleHTML)
+	} else if rawHTML != "" && strings.TrimSpace(title) == "" {
+		title = extractRawTitle(capStringBytesUTF8CSGo(rawHTML, 32_768))
 	}
 
 	topProse := capStringBytesUTF8CSGo(proseOnly, 900)
@@ -1050,16 +1866,65 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			Confidence: 0.92,
 		}
 	}
+	if words == 0 && cleanVisibleHTML != "" && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		visibleClosed := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 32_768), 32_768)))
+		if countWordsFromTextCSGo(visibleClosed) < 120 && reClosedPostingCSGo.MatchString(title+"\n"+visibleClosed) {
+			return ContentStateResult{
+				State:      "closed_posting",
+				Reason:     "Page indicates the job posting or job board is closed or disabled.",
+				Confidence: 0.92,
+			}
+		}
+	}
 
-	// 2. Soft-404 check (HTTP 2xx with compact < 120-word body & 404/not-found title/H1 or < 60-word not-found body)
-	if status >= 200 && status < 300 && words < 120 {
+	// 2. Soft-404 check (unambiguous 404/not-found <title> even with >= 120 words of nav chrome, OR HTTP 2xx/404/410 with compact < 120-word body & 404/not-found title/H1 or < 60-word not-found body)
+	if (status >= 200 && status < 300) || status == 404 || status == 410 {
+		trimmedTitle := strings.TrimSpace(title)
+		if trimmedTitle != "" && reUnambiguousErrorTitleCSGo.MatchString(trimmedTitle) {
+			return ContentStateResult{
+				State:      "soft_404",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response has an unambiguous 404/Not Found <title>.",
+				Confidence: 0.91,
+			}
+		}
+	}
+	if ((status >= 200 && status < 300) || status == 401 || status == 404 || status == 410 || (status >= 500 && status <= 599)) && words < 120 {
+		if rawHTML != "" && (isAPIErrorJSONShellCSGo(rawHTML) || isXMLShortErrorShellCSGo(rawHTML) || isStatusIOErrorJSONBody(rawHTML)) {
+			errState := "soft_404"
+			if status >= 500 {
+				errState = "temporarily_unavailable"
+			}
+			return ContentStateResult{
+				State:      errState,
+				Reason:     "HTTP " + strconv.Itoa(status) + " API response contains an error envelope without data.",
+				Confidence: 0.90,
+			}
+		}
+	}
+	if ((status >= 200 && status < 300) || status == 404 || status == 410) && words < 120 {
 		h1Text := ""
 		if m := reSoft404H1CSGo.FindStringSubmatch(proseOnly); len(m) == 2 {
 			h1Text = m[1]
 		}
 		headingText := strings.TrimSpace(title + " " + h1Text)
-		isNotFoundHeading := headingText != "" && reNotFoundHeadingCSGo.MatchString(headingText)
-		isNotFoundBody := proseOnly != "" && reNotFoundBodyCSGo.MatchString(proseOnly)
+		isNotFoundHeading := headingText != "" && (reNotFoundHeadingCSGo.MatchString(headingText) || ((status == 404 || status == 410) && reNotFound404StatusHeadingCSGo.MatchString(headingText)))
+		isNotFoundBody := proseOnly != "" && (reNotFoundBodyCSGo.MatchString(proseOnly) || reForumStatusSoft404CSGo.MatchString(proseOnly) || isStatusIOErrorJSONBody(proseOnly))
+		if !isNotFoundBody && words < 40 && cleanVisibleHTML != "" &&
+			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+			visibleWindow := capStringBytesUTF8CSGo(stripVisibleSoft404NoiseCSGo(cleanVisibleHTML), 98_304)
+			visibleBody := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(visibleWindow, 98_304)))
+			if countWordsFromTextCSGo(visibleBody) < 60 &&
+				(reNotFoundBodyCSGo.MatchString(visibleBody) ||
+					reForumStatusSoft404CSGo.MatchString(visibleBody) ||
+					isStatusIOErrorJSONBody(cleanVisibleHTML) ||
+					isAPIErrorJSONShellCSGo(rawHTML) ||
+					isXMLShortErrorShellCSGo(rawHTML) ||
+					(countWordsFromTextCSGo(visibleBody) < 20 &&
+						reMetaErrorPageDescCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 16_384)) &&
+						reGenericErrorHeadingCSGo.MatchString(visibleBody))) {
+				isNotFoundBody = true
+			}
+		}
 		if isNotFoundHeading || (words < 60 && isNotFoundBody) {
 			return ContentStateResult{
 				State:      "soft_404",
@@ -1073,8 +1938,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	// phrase, and no Article/Product/JobPosting-class JSON-LD).
 	if status >= 200 && status < 300 && words < 250 {
 		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
-		if words == 0 && cleanVisibleHTML != "" {
-			scan += "\n" + stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000)
+		if words < 40 && cleanVisibleHTML != "" {
+			visibleText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000))
+			if countWordsFromTextCSGo(visibleText) < 250 {
+				scan += "\n" + visibleText
+			}
 		}
 		if reMaintenanceStatusCSGo.MatchString(scan) && reMaintenanceRetryCSGo.MatchString(scan) &&
 			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
@@ -1085,14 +1953,57 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
+	if (status == 503 || status == 402 || status == 403) && rawHTML != "" && words < 120 &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
+		if words < 40 && cleanVisibleHTML != "" {
+			visibleText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000))
+			if countWordsFromTextCSGo(visibleText) < 120 {
+				scan += "\n" + visibleText
+			}
+		}
+		if status == 503 && (reMaintenanceStatusCSGo.MatchString(scan) || reMaintenance503MarkersCSGo.MatchString(scan)) {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP 503 response is a maintenance / service-unavailable notice.",
+				Confidence: 0.90,
+			}
+		}
+		if status == 402 && reAccessRestricted402CSGo.MatchString(scan) {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP 402 response is an access-restricted / payment-required notice.",
+				Confidence: 0.90,
+			}
+		}
+		if status == 403 {
+			lowScan := strings.ToLower(scan)
+			if strings.Contains(lowScan, "403") || strings.Contains(lowScan, "forbidden") ||
+				strings.Contains(lowScan, "access denied") || strings.Contains(lowScan, "access restricted") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP 403 response is a forbidden / access-denied block page.",
+					Confidence: 0.90,
+				}
+			}
+		}
+	}
 
 	// 3. Login-wall check (thin body < 110 words gated by sign-in prompt or password input outside scripts/templates)
 	if words < 110 {
+		if rawHTML != "" && isProtectedWPJSONShellCSGo(rawHTML) {
+			return ContentStateResult{
+				State:      "login_wall",
+				Reason:     "WordPress REST post is password-protected with empty rendered content.",
+				Confidence: 0.90,
+			}
+		}
 		hasPasswordInput := hasPasswordInputLinearCSGo(cleanVisibleHTML)
 		trimmedTitle := strings.TrimSpace(title)
 		hasLoginGateHeading := trimmedTitle != "" && reLoginGateHeadingCSGo.MatchString(trimmedTitle)
 		hasLoginGateCopy := reLoginGateCopyCSGo.MatchString(topSlice)
-		if hasLoginGateCopy || (hasPasswordInput && (hasLoginGateHeading || words < 65)) {
+		if hasLoginGateCopy || (hasPasswordInput && (hasLoginGateHeading || words < 65)) ||
+			(hasLoginGateHeading && words < 20 && (cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 25) && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))) {
 			return ContentStateResult{
 				State:      "login_wall",
 				Reason:     "Content is gated behind an authentication / sign-in wall.",
@@ -1101,7 +2012,30 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
-	// 4. Unrendered thin `<iframe>` shell check (< 50 extracted words on HTTP 2xx)
+	// 4. Unrendered thin `<iframe>` or SPA/empty-feed shell check
+	if status >= 300 && status < 400 && status != 304 {
+		return ContentStateResult{
+			State:      "empty_shell",
+			Reason:     "HTTP " + strconv.Itoa(status) + " unresolved redirect response.",
+			Confidence: 0.90,
+		}
+	}
+	if status >= 200 && status < 300 && status != 204 && words == 0 && strings.TrimSpace(rawHTML) == "" && strings.TrimSpace(title) == "" {
+		return ContentStateResult{
+			State:      "empty_shell",
+			Reason:     "HTTP 2xx response has an empty body.",
+			Confidence: 0.90,
+		}
+	}
+	if ((status >= 200 && status < 300) || status == 404 || status == 410) && words < 120 && rawHTML != "" {
+		if isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML) {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "HTTP 2xx feed/JSON response has an empty result set / empty object shell.",
+				Confidence: 0.90,
+			}
+		}
+	}
 	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
 		iframeShell, isIcims := scanIframesInternalCSGo(rawHTML, finalURL, true)
 		if iframeShell.HasExternalIframe {
@@ -1113,6 +2047,90 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				State:      "empty_shell",
 				Reason:     reason,
 				Confidence: 0.88,
+			}
+		}
+		if words < 40 && (indexFoldASCIICSGo(rawHTML, "aura") >= 0 || indexFoldASCIICSGo(rawHTML, "siteforce:communityapp") >= 0) {
+			lowRawSF := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			lowCleanVisibleSF := strings.ToLower(cleanVisibleHTML)
+			isAuraErrorOrLoad := (strings.Contains(lowCleanVisibleSF, "sorry to interrupt") && strings.Contains(lowCleanVisibleSF, "css error")) ||
+				(strings.Contains(lowRawSF, "auraloadingbox") && strings.Contains(lowRawSF, "auraerrormask"))
+			isAuraPlatform := strings.Contains(lowRawSF, "siteforce:communityapp") ||
+				strings.Contains(lowRawSF, "aura_prod.js") ||
+				strings.Contains(lowRawSF, "auraerrormask") ||
+				strings.Contains(lowRawSF, "auraloadingbox")
+			hasHydratedSF := strings.Contains(lowRawSF, "forcecommunityrichtext") ||
+				strings.Contains(lowRawSF, "lightning-formatted-rich-text") ||
+				strings.Contains(lowRawSF, `"techarticle"`) ||
+				hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			if isAuraErrorOrLoad && isAuraPlatform && !hasHydratedSF && countWordsFromHTMLCSGo(cleanVisibleHTML) < 40 {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unhydrated Salesforce Aura CSR loading/error shell without article content.",
+					Confidence: 0.90,
+				}
+			}
+		}
+		if words < 20 {
+			lowRaw := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") && strings.Contains(lowRaw, "incapsula incident id") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "Imperva/Incapsula challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
+			if words == 0 && (strings.Contains(lowRaw, "challenges.cloudflare.com/turnstile") || (strings.Contains(lowRaw, "cf-turnstile") && strings.Contains(strings.ToLower(title), "just a moment"))) {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "Cloudflare Turnstile challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
+			if countWordsFromHTMLCSGo(cleanVisibleHTML) <= 5 && strings.Contains(lowRaw, "x-amzn-waf-action") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "AWS WAF challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
+			hasSpaMarker := strings.Contains(lowRaw, `id="root"`) ||
+				strings.Contains(lowRaw, `id='root'`) ||
+				strings.Contains(lowRaw, `id="app"`) ||
+				strings.Contains(lowRaw, `id='app'`) ||
+				strings.Contains(lowRaw, `id="site-container"`) ||
+				strings.Contains(lowRaw, `id='site-container'`) ||
+				strings.Contains(lowRaw, `id="recapp"`) ||
+				strings.Contains(lowRaw, `id='recapp'`) ||
+				strings.Contains(lowRaw, `id="portal-sprawl-loader"`) ||
+				strings.Contains(lowRaw, `id='portal-sprawl-loader'`) ||
+				strings.Contains(lowRaw, `id="__next"`) ||
+				strings.Contains(lowRaw, `id='__next'`) ||
+				strings.Contains(lowRaw, `id="__nuxt"`) ||
+				strings.Contains(lowRaw, `id='__nuxt'`) ||
+				strings.Contains(lowRaw, `<app-root`) ||
+				strings.Contains(lowRaw, `<div class="layout"></div>`) ||
+				strings.Contains(lowRaw, `<div class='layout'></div>`) ||
+				((strings.Contains(lowRaw, `class="layout"`) || strings.Contains(lowRaw, `class='layout'`)) && strings.Contains(lowRaw, `<script`)) ||
+				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`))
+			if hasSpaMarker {
+				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Unrendered SPA HTML shell with < 15 visible words.",
+						Confidence: 0.88,
+					}
+				}
+			}
+			lowTitleShell := strings.ToLower(strings.TrimSpace(title))
+			if (lowTitleShell == "job details" || lowTitleShell == "careers" || lowTitleShell == "job posting" || lowTitleShell == "loading" || lowTitleShell == "loading...") &&
+				words < 5 &&
+				countWordsFromHTMLCSGo(cleanVisibleHTML) <= 6 &&
+				!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Generic unrendered ATS/portal shell heading with <= 6 visible words and no structured data.",
+					Confidence: 0.88,
+				}
 			}
 		}
 	}

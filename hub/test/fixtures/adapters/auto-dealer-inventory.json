@@ -1,0 +1,36 @@
+{
+  "adapterId": "auto-dealer-inventory",
+  "mode": "html",
+  "inputUrl": "https://www.johneaglehonda.com/used-inventory/index.htm",
+  "mockPayload": "<!doctype html><html><head><title>Used Vehicles | John Eagle Honda of Houston</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"CollectionPage\",\"about\":{\"@type\":\"AutoDealer\",\"name\":\"John Eagle Honda of Houston\",\"offers\":{\"itemOffered\":[{\"@type\":[\"Product\",\"Car\"],\"name\":\"2025 Honda CR-V Hybrid Sport-L\",\"url\":\"https://www.johneaglehonda.com/used/Honda/2025-Honda-CR-V-Hybrid--for-sale-houston-texas-8e0c5706ac1813b262e6ac10394f14b7.htm\",\"vehicleIdentificationNumber\":\"7FARS6H85SE012345\",\"sku\":\"SE012345\",\"vehicleModelDate\":\"2025\",\"brand\":{\"name\":\"Honda\"},\"model\":\"CR-V Hybrid\",\"color\":\"Platinum White Pearl\",\"offers\":{\"price\":36980,\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}]}}}</script></head><body><h1>Used Inventory</h1></body></html>",
+  "expectTitleIncludes": "Used Vehicles",
+  "expectMarkdownIncludes": [
+    "2025 Honda CR-V Hybrid",
+    "7FARS6H85SE012345",
+    "$36980",
+    "John Eagle Honda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.johneaglehonda.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Inventory</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

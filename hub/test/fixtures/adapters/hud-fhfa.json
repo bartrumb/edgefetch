@@ -1,0 +1,37 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv",
+  "expectedFetchUrl": "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv",
+  "mockPayload": "AK,1975,1,69.39\nAK,1975,2,69.41\nCA,2026,1,412.85\nTX,2026,1,338.12\n",
+  "expectTitleIncludes": "FHFA House Price Index CSV",
+  "expectMarkdownIncludes": [
+    "AK",
+    "69.39",
+    "CA",
+    "412.85"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.fhfa.gov/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "aws-waf-challenge",
+      "status": 202,
+      "payload": "<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>"
+    },
+    {
+      "name": "empty-csv",
+      "status": 200,
+      "payload": ""
+    }
+  ]
+}

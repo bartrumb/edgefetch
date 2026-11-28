@@ -1,0 +1,43 @@
+{
+  "adapterId": "fmcsa-safer",
+  "mode": "twin",
+  "inputUrl": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110",
+  "expectedFetchUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+  "mockPayload": "{\"content\":{\"carrier\":{\"dotNumber\":44110,\"legalName\":\"GREYHOUND LINES INC\",\"dbaName\":\"GREYHOUND\",\"allowedToOperate\":\"Y\",\"statusCode\":\"A\",\"phyStreet\":\"350 N ST PAUL ST\",\"phyCity\":\"DALLAS\",\"phyState\":\"TX\",\"phyZipcode\":\"75201\",\"totalPowerUnits\":1400,\"totalDrivers\":2100,\"safetyRating\":\"Satisfactory\"}}}",
+  "expectTitleIncludes": "GREYHOUND LINES INC",
+  "expectMarkdownIncludes": [
+    "44110",
+    "GREYHOUND",
+    "DALLAS, TX",
+    "1400"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-must-provide-webkey",
+      "status": 404,
+      "payload": "{\"content\":\"Must provide Webkey\"}"
+    },
+    {
+      "name": "http-404-webkey-not-found",
+      "status": 404,
+      "payload": "{\"content\":\"Webkey not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://safer.fmcsa.dot.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SAFER</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

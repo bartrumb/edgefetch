@@ -1,0 +1,43 @@
+{
+  "adapterId": "classic-forum-pack",
+  "mode": "html",
+  "inputUrl": "https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/",
+  "mockPayload": "<!doctype html><html><head><title>Event Weekly Update - GTAForums</title></head><body><main><h1 class=\"ipsType_pageTitle\"><span class=\"ipsBadge\">Pinned</span> Event Weekly Update</h1><article id=\"elComment_1072441\" class=\"cPost ipsComment\"><div class=\"cAuthorPane_author\"><a href=\"/profile/1-admin/\">AlexR</a></div><time datetime=\"2026-11-11T21:10:35Z\">November 11, 2026</time><div data-role=\"commentContent\" class=\"ipsType_richText\"><blockquote class=\"ipsQuote\" data-ipsquote-username=\"ChrisM\"><div class=\"ipsQuote_citation\">ChrisM said:</div><div class=\"ipsQuote_contents\"><p>Are contact missions included?</p></div></blockquote><p>Yes, all contact missions and free mode challenges receive double rewards this week.</p></div></article></main></body></html>",
+  "expectTitleIncludes": "Event Weekly Update",
+  "expectMarkdownIncludes": [
+    "Event Weekly Update",
+    "AlexR",
+    "2026-11-11T21:10:35Z",
+    "> **ChrisM** wrote:",
+    "double rewards this week"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Sorry, we could not find that!</title></head><body><h1>Sorry, we could not find that!</h1><p>Error code: 2F173/O</p></body></html>"
+    },
+    {
+      "name": "http-200-vbulletin-soft-404",
+      "status": 200,
+      "finalUrl": "https://forum.doom9.org/showthread.php?t=999999999",
+      "payload": "<!doctype html><html><head><title>Doom9's Forum</title></head><body><table class=\"tborder\"><tr><td class=\"tcat\">vBulletin Message</td></tr><tr><td class=\"panelsurround\">No Thread specified. If you followed a valid link, please notify the administrator.</td></tr></table></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://gtaforums.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Unable to load topic.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Forum database upgrade in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/forum.js\"></script></body></html>"
+    }
+  ]
+}

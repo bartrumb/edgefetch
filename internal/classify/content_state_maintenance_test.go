@@ -134,4 +134,12 @@ func TestContentStateTemporarilyUnavailable(t *testing.T) {
 	if got := ClassifyContentState(200, "", long, url, "Store"); got.State != "active" {
 		t.Fatalf("long page: state = %q, want active", got.State)
 	}
+
+	// Low-word DOM extraction (e.g. mode:dom keeps 6 words while cleanVisibleHTML holds the retry text)
+	// and verbless "Site Under Maintenance" headings must still classify as temporarily_unavailable.
+	offRaw := `<!doctype html><html><head><title>Open Food Facts</title></head><body><h1>Site Under Maintenance</h1><p>We are temporarily unavailable. Please try again later.</p></body></html>`
+	offMD := "# Open Food Facts\n\nSite Under Maintenance"
+	if got := ClassifyContentState(200, offRaw, offMD, "https://world.openfoodfacts.org/product/3017620422003", "Open Food Facts"); got.State != "temporarily_unavailable" {
+		t.Fatalf("low-word Site Under Maintenance: state = %q (%s), want temporarily_unavailable", got.State, got.Reason)
+	}
 }

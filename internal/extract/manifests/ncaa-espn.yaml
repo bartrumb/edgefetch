@@ -1,0 +1,25 @@
+# Shared Go + TypeScript Declarative Site Adapter: NCAA & ESPN (Detect-Only + JSON-LD Fallback) (#195)
+id: ncaa-espn
+name: "NCAA & ESPN (Detect-Only + JSON-LD Fallback)"
+category: commerce-social
+description: "Detect-only guardrail for ESPN and NCAA: strictly bans unofficial JSON endpoints while allowing clean schema.org JSON-LD fallback on public article pages."
+domains:
+  - ncaa.com
+  - www.ncaa.com
+  - espn.com
+  - www.espn.com
+  - site.api.espn.com
+  - sports.core.api.espn.com
+  - site.web.api.espn.com
+  - data.ncaa.com
+  - sdataprod.ncaa.com
+auth_mode: detect-only
+exampleUrls:
+  - "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
+  - "https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket"
+detect_only:
+  official_api: "ESPN / NCAA Official Licensed Sports Data API"
+  recommended_mcp: "sports-official"
+  allow_json_ld_fallback: true
+  reason: "ESPN and NCAA disallow unofficial JSON scraping; only bounded static JSON-LD fallback on public pages or official API/MCP access is permitted."
+  guidance: "Use the official API or user-authorized MCP; unofficial ESPN/NCAA JSON endpoints are prohibited (public JSON-LD fallback only when present)."

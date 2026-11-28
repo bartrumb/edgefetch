@@ -1,0 +1,38 @@
+{
+  "adapterId": "trailforks-mtb-project",
+  "mode": "twin",
+  "inputUrl": "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/",
+  "expectedFetchUrl": "https://www.trailforks.com/api/1/trail?id=betasso-preserve-canyon-loop",
+  "mockPayload": "{\"status\":1,\"data\":{\"trailid\":\"40401\",\"title\":\"Betasso Preserve Canyon Loop\",\"difficulty\":\"Blue Square\",\"distance_km\":5.15,\"elevation_gain\":185,\"status\":\"Open / Dry\",\"rating\":4.6,\"region\":\"Boulder, CO\",\"latitude\":40.0156,\"longitude\":-105.3352,\"description\":\"Directional intermediate singletrack west of Boulder.\"}}",
+  "expectTitleIncludes": "Betasso Preserve Canyon Loop",
+  "expectMarkdownIncludes": [
+    "40401",
+    "Blue Square",
+    "5.15",
+    "Open / Dry"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":1,\"message\":\"Trail not found\",\"data\":null}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.trailforks.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Trailforks Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1><p>API offline.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"app\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

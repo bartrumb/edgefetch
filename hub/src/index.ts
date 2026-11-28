@@ -25,6 +25,15 @@ import {
   type McpTurnRecordInput,
 } from './activity-log';
 import { handleAdminRoute } from './admin';
+import {
+  API_KEYS_VAULT_SQLITE_SCHEMA,
+  createApiKeyVaultStore,
+  createSqliteApiKeyVaultStore,
+  type ApiKeyVaultStore,
+  type PublicUserApiKeySummary,
+  type StoredUserApiKeyRow,
+} from './api-keys';
+import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import { queryHostGapRadar } from './gap-radar';
 import {
   createSqliteHubSettingsStore,
@@ -111,6 +120,7 @@ import {
   type MapRequestPayload,
 } from './map-crawl';
 import { handleMcpRequest, isMcpRootRequest } from './mcp';
+import { OFFICIAL_VENDOR_REMOTE_MCPS, toOfficialVendorCatalogDiscoveryEntry } from './mcp-catalog';
 import {
   createSqliteHubSecretsStore,
   applyHubSecretOverlayFromBinding,
@@ -210,8 +220,11 @@ import { listRegisteredAdapters } from './extractors/registry';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
 import {
   buildCapabilities,
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   handleAgentArtifactUpload,
   handleArtifactGetRequest,
+  hasInboundHttpCookieHeader,
   hydrateReplyBodiesFromR2,
   isPrivateRequestPayload,
   MAX_ARTIFACT_CONTENT_BYTES,
@@ -311,6 +324,7 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly engine: AgentHubEngine;
   private readonly oauth: OAuthStore;
   private readonly mcpVault: McpVaultStore;
+  private readonly apiKeyVault: ApiKeyVaultStore;
   private readonly activity: ActivityStore;
   private readonly settings: HubSettingsStore;
   private readonly hubSecrets: HubSecretsStore;
@@ -354,6 +368,7 @@ export class AgentHubDO extends DurableObject<Env> {
         );
         ${OAUTH_SQLITE_SCHEMA}
         ${MCP_VAULT_SQLITE_SCHEMA}
+        ${API_KEYS_VAULT_SQLITE_SCHEMA}
         ${ACTIVITY_SQLITE_SCHEMA}
         ${HUB_SETTINGS_SQLITE_SCHEMA}
         ${HUB_SECRETS_SQLITE_SCHEMA}
@@ -598,6 +613,7 @@ export class AgentHubDO extends DurableObject<Env> {
     });
     this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.mcpVault = createSqliteMcpVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.apiKeyVault = createSqliteApiKeyVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.settings = createSqliteHubSettingsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.hubSecrets = createSqliteHubSecretsStore(this.ctx.storage.sql as unknown as SqlStorageLike);
@@ -999,6 +1015,19 @@ export class AgentHubDO extends DurableObject<Env> {
     return await this.mcpVault.consumeOAuthState(stateHash, userId, now);
   }
 
+  // Per-user AES-256-GCM Official API Key Vault SQLite RPC methods
+  async apiKeyGetEncryptedRow(userId: string, provider: string): Promise<StoredUserApiKeyRow | null> {
+    return await this.apiKeyVault.getEncryptedRow(userId, provider);
+  }
+  async apiKeyPutEncryptedRow(row: StoredUserApiKeyRow): Promise<void> {
+    await this.apiKeyVault.putEncryptedRow(row);
+  }
+  async apiKeyListUserKeys(userId: string): Promise<PublicUserApiKeySummary[]> {
+    return await this.apiKeyVault.listUserKeys(userId);
+  }
+  async apiKeyDeleteUserKey(userId: string, provider: string): Promise<boolean> {
+    return await this.apiKeyVault.deleteUserKey(userId, provider);
+  }
   // `hub_secrets` + `access_policies`/`mcp_server_shares` RPCs. Names match HubSecretsStore / AccessPolicyStore so the
   // stub itself satisfies those ports (hub/src/hub-secrets.ts, hub/src/access-policy.ts).
   async listHubSecretRows(): Promise<HubSecretRow[]> {
@@ -1171,8 +1200,9 @@ function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthStore {
   };
 }
 
-function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>): McpVaultStore {
+function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>, cacheScope?: object): McpVaultStore {
   return {
+    ...(cacheScope ? { cacheScope } : {}),
     listServers: async (userId) => {
       const stub = hub() as unknown as Partial<AgentHubDO>;
       return typeof stub.vaultListServers === 'function' ? await stub.vaultListServers(userId) : [];
@@ -1206,6 +1236,29 @@ function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>): McpVaultSto
         : null;
     },
   };
+}
+
+function hubApiKeyVaultStore(hub: () => DurableObjectStub<AgentHubDO>): ApiKeyVaultStore {
+  return createApiKeyVaultStore({
+    getEncryptedRow: async (userId, provider) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyGetEncryptedRow === 'function'
+        ? await stub.apiKeyGetEncryptedRow(userId, provider)
+        : null;
+    },
+    putEncryptedRow: async (row) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      if (typeof stub.apiKeyPutEncryptedRow === 'function') await stub.apiKeyPutEncryptedRow(row);
+    },
+    listUserKeys: async (userId) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyListUserKeys === 'function' ? await stub.apiKeyListUserKeys(userId) : [];
+    },
+    deleteUserKey: async (userId, provider) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.apiKeyDeleteUserKey === 'function' ? await stub.apiKeyDeleteUserKey(userId, provider) : false;
+    },
+  });
 }
 
 function hubActivityProxy(hub: () => DurableObjectStub<AgentHubDO>): ActivityStore {
@@ -1938,9 +1991,14 @@ export default {
       }
 
       const oauthStore = hubOAuthStore(hub);
+      const vaultCacheScope =
+        (env.AGENT_HUB as unknown as object | undefined) ??
+        (env.META as unknown as object | undefined) ??
+        (env as unknown as object);
       const vaultStore: McpVaultStore = env.AGENT_HUB
-        ? hubMcpVaultStore(hub)
+        ? hubMcpVaultStore(hub, vaultCacheScope)
         : {
+            cacheScope: vaultCacheScope,
             listServers: () => [],
             getServer: () => null,
             upsertServer: () => undefined,
@@ -1948,6 +2006,7 @@ export default {
             putOAuthState: () => undefined,
             consumeOAuthState: () => null,
           };
+      const apiKeyVaultStore: ApiKeyVaultStore | undefined = env.AGENT_HUB ? hubApiKeyVaultStore(hub) : undefined;
       const activity = hubActivityProxy(hub);
       const safePublicFetch = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch;
 
@@ -2274,11 +2333,14 @@ export default {
               };
             }
             try {
-              const hasCallerCookies =
-                (typeof cleanArgs.cookies === 'string' && cleanArgs.cookies.trim().length > 0) ||
-                (Array.isArray(cleanArgs.cookies) && cleanArgs.cookies.length > 0) ||
-                (cleanArgs.cookies !== null && typeof cleanArgs.cookies === 'object' && Object.keys(cleanArgs.cookies as object).length > 0);
-              if (hasCallerCookies || cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
+              const cookieRejection = findCallerCookieRejection(cleanArgs);
+              if (cookieRejection.rejected) {
+                return {
+                  status: 400,
+                  body: buildSessionCookieRejectedBody(isPrivateRequestPayload(cleanArgs, effectiveUserId)),
+                };
+              }
+              if (cleanArgs.auth || cleanArgs.preferMcp === true || effectiveUserId !== 'owner') {
                 cleanArgs.visibility = 'private';
               }
               if (
@@ -2311,6 +2373,8 @@ export default {
                 selfHost: url.hostname,
                 source: `mcp-scrape:${principal ?? 'client'}`,
                 userId: effectiveUserId,
+                ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                mcpVaultStore: vaultStore,
               });
               return { status: out.status, body: { via: out.via, ...out.body } };
             } finally {
@@ -2343,6 +2407,8 @@ export default {
                 selfHost: url.hostname,
                 source: `mcp-extract:${principal ?? 'client'}`,
                 userId: effectiveUserId,
+                ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                mcpVaultStore: vaultStore,
               });
               return { status: out.status, body: { via: out.via, ...out.body } };
             } finally {
@@ -2568,6 +2634,8 @@ export default {
                     selfHost: url.hostname,
                     source: `mcp-jobs-scrape:${principal ?? 'client'}`,
                     userId: effectiveUserId,
+                    ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                    mcpVaultStore: vaultStore,
                   });
                   return { status: scOut.status, body: scOut.body };
                 },
@@ -2669,6 +2737,7 @@ export default {
               userId: effectiveUserId,
               sessionSigningSecret: sessionSecret,
               vaultStore,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
               ...federationPolicyOpts(),
               waitUntil: mcpAgentWaitUntil,
             });
@@ -2703,6 +2772,7 @@ export default {
                 status: 403,
                 body: {
                   ok: false,
+                  visibility: 'private',
                   error: 'insufficient_scope',
                   message: `OAuth scope mcp:call is required for action="${action}"`,
                 },
@@ -2715,6 +2785,7 @@ export default {
               vaultStore,
               ...federationPolicyOpts(),
               vaultMasterKey: env.VAULT_MASTER_KEY,
+              apiKeyVaultStore,
               fetchFn: safePublicFetch,
               selfHost: url.hostname,
             });
@@ -2782,6 +2853,7 @@ export default {
         metaDb: env.META,
         vaultMasterKey: env.VAULT_MASTER_KEY,
         vaultStore,
+        apiKeyVaultStore,
         safePublicFetch,
         ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
         selfHost: url.hostname,
@@ -3187,6 +3259,7 @@ export default {
               env,
               oauthStore,
               vaultStore,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
               executeHubFetch,
               waitUntil: compatWaitUntil,
               tracer: getActiveRequestTracer() ?? rootTracer,
@@ -3245,6 +3318,40 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && url.pathname === '/v1/mcp/catalog') {
+        return withRouteSpan('edgefetch.mcp_catalog', {}, async () => {
+          const auth = await authorizeMcpRequest({
+            request,
+            origin: url.origin,
+            ownerSecret: env.CALLER_TOKEN,
+            mcpToken: env.MCP_TOKEN,
+            store: oauthStore,
+          });
+          if (!auth.ok) {
+            return Response.json(
+              { error: 'unauthorized' },
+              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
+            );
+          }
+          const isPriv = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
+          if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
+            return Response.json(
+              { error: 'insufficient_scope', ...(isPriv ? { visibility: 'private' as const } : {}) },
+              { status: 403, headers: { 'cache-control': isPriv ? 'private, no-store' : 'no-store' } },
+            );
+          }
+          const catalog = OFFICIAL_VENDOR_REMOTE_MCPS.map(toOfficialVendorCatalogDiscoveryEntry);
+          return Response.json(
+            {
+              ok: true,
+              count: catalog.length,
+              catalog,
+            },
+            { status: 200, headers: { 'cache-control': isPriv ? 'private, no-store' : 'no-store' } },
+          );
+        });
+      }
+
       if (request.method === 'GET' && url.pathname === '/v1/mcp/registry') {
         return withRouteSpan('edgefetch.mcp_registry', {}, async () => {
           const auth = await authorizeMcpRequest({
@@ -3260,11 +3367,11 @@ export default {
               { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
             );
           }
+          const isPrivReg = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-            const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
-              { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-              { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
+              { error: 'insufficient_scope', ...(isPrivReg ? { visibility: 'private' as const } : {}) },
+              { status: 403, headers: { 'cache-control': isPrivReg ? 'private, no-store' : 'no-store' } },
             );
           }
           const q = url.searchParams.get('q') ?? url.searchParams.get('query') ?? '';
@@ -3278,7 +3385,7 @@ export default {
             selfHost: url.hostname,
             ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
           });
-          return Response.json(out, { status: out.status, headers: { 'cache-control': 'no-store' } });
+          return Response.json(out, { status: out.status, headers: { 'cache-control': isPrivReg ? 'private, no-store' : 'no-store' } });
         });
       }
 
@@ -3382,11 +3489,12 @@ export default {
             vaultStore,
             ...federationPolicyOpts(),
             vaultMasterKey: env.VAULT_MASTER_KEY,
+            apiKeyVaultStore,
             fetchFn: safePublicFetch,
             selfHost: url.hostname,
           });
           return Response.json(
-            { ...out.body, ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
+            { ...out.body, visibility: 'private' as const },
             {
               status: out.status,
               headers: { 'cache-control': 'private, no-store' },
@@ -3419,6 +3527,12 @@ export default {
               },
               { status: 403, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
             );
+          }
+          if (hasInboundHttpCookieHeader(request)) {
+            return Response.json(buildSessionCookieRejectedBody(isCallerPrivate), {
+              status: 400,
+              headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' },
+            });
           }
           const cappedScrape = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
           if (!cappedScrape.ok) {
@@ -3494,13 +3608,14 @@ export default {
             );
           }
           try {
-            const hasCallerCookies =
-              (typeof cleanScrapeObj.cookies === 'string' && cleanScrapeObj.cookies.trim().length > 0) ||
-              (Array.isArray(cleanScrapeObj.cookies) && cleanScrapeObj.cookies.length > 0) ||
-              (cleanScrapeObj.cookies !== null &&
-                typeof cleanScrapeObj.cookies === 'object' &&
-                Object.keys(cleanScrapeObj.cookies as object).length > 0);
-            if (hasCallerCookies || cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
+            const cookieRejection = findCallerCookieRejection(cleanScrapeObj);
+            if (cookieRejection.rejected) {
+              return Response.json(buildSessionCookieRejectedBody(isPrivateScrapeReq), {
+                status: 400,
+                headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' },
+              });
+            }
+            if (cleanScrapeObj.auth || cleanScrapeObj.preferMcp === true || callerUserId !== 'owner') {
               cleanScrapeObj.visibility = 'private';
             }
             const cleanPayload = cleanScrapeObj as ScrapeRequestPayload;
@@ -3542,6 +3657,8 @@ export default {
               selfHost: url.hostname,
               source: `scrape:${auth.principal}`,
               userId: auth.userId,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+              mcpVaultStore: vaultStore,
             });
             const isPrivateScrape =
               (out.body as { visibility?: string }).visibility === 'private' ||
@@ -3782,6 +3899,12 @@ export default {
               { status: 403, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
             );
           }
+          if (hasInboundHttpCookieHeader(request)) {
+            return Response.json(buildSessionCookieRejectedBody(isCallerPrivate), {
+              status: 400,
+              headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' },
+            });
+          }
           const cappedExtract = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
           if (!cappedExtract.ok) {
             return Response.json(
@@ -3832,6 +3955,8 @@ export default {
               selfHost: url.hostname,
               source: `extract:${auth.principal}`,
               userId: callerUserId,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+              mcpVaultStore: vaultStore,
             });
             const isPrivateExtract =
               (out.body as { visibility?: string }).visibility === 'private' || isPrivateExtractReq;
@@ -3899,6 +4024,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const releaseInteractSlot = tryAcquireUserConcurrencySlot(
             inFlightInteractsByUser,
             callerUserId,
@@ -3985,6 +4116,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
           if (!releaseMapSlot) {
             return userQuotaExceededResponse(
@@ -4064,6 +4201,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const out = await executeSearchCall({
             payload,
             env,
@@ -4195,6 +4338,12 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const batchHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: batchHdrs,
+            });
+          }
           if ((inFlightScrapesByUser.get(callerUserId) ?? 0) >= MAX_CONCURRENT_SCRAPES_PER_USER) {
             return userQuotaExceededResponse(
               `Per-user concurrent scrape limit (${MAX_CONCURRENT_SCRAPES_PER_USER}) exceeded.`,
@@ -4230,6 +4379,8 @@ export default {
                   selfHost: url.hostname,
                   source: `batch-scrape:${auth.principal}`,
                   userId: auth.userId,
+                  ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  mcpVaultStore: vaultStore,
                 });
                 return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
               } finally {
@@ -4394,6 +4545,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
           const agentWaitUntil = trackedCtx?.waitUntil
             ? (p: Promise<unknown>) => trackedCtx.waitUntil(p)
@@ -4411,6 +4568,7 @@ export default {
             userId: callerUserId,
             sessionSigningSecret: sessionSecret,
             vaultStore,
+            ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
             ...federationPolicyOpts(),
             wantSseStream: wantSse,
             waitUntil: agentWaitUntil,
@@ -4623,6 +4781,12 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const crawlHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: crawlHdrs,
+            });
+          }
           let displayCollectionId: string | undefined;
           if (typeof payload.collectionId === 'string' && payload.collectionId.trim()) {
             const resolvedColl = resolveUserCollectionId(payload.collectionId, auth.userId, isPrivateReq ? 'private' : 'public');
@@ -4952,6 +5116,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const callerAuthTier = auth.role ?? (callerUserId === 'owner' ? 'owner' : 'member');
           const releaseScrapeSlot = tryAcquireUserConcurrencySlot(
             inFlightScrapesByUser,
@@ -4988,6 +5158,8 @@ export default {
                   selfHost: url.hostname,
                   source: `jobs-scrape:${auth.principal}`,
                   userId: callerUserId,
+                  ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  mcpVaultStore: vaultStore,
                 });
                 return { status: scOut.status, body: scOut.body };
               },
@@ -5159,6 +5331,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const out = await executeCatalogCall({
             payload,
             env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
@@ -5332,8 +5510,25 @@ export default {
               return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
             }
             const parsedReq = parsedRaw as Record<string, unknown>;
+            if (
+              hasInboundHttpCookieHeader(request) ||
+              findCallerCookieRejection(parsedReq).rejected ||
+              findCallerCookieRejection(parsedReq.options).rejected
+            ) {
+              return Response.json(buildSessionCookieRejectedBody(false), {
+                status: 400,
+                headers: { 'cache-control': 'no-store' },
+              });
+            }
             if (url.pathname === '/fetch') {
               if (typeof parsedReq.url === 'string') {
+                const detectOnlyHit = classifyDetectOnly(parsedReq.url);
+                if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+                  return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
+                    status: 422,
+                    headers: { 'cache-control': 'no-store' },
+                  });
+                }
                 const wikiArt = parseWikipediaArticleUrl(parsedReq.url);
                 if (wikiArt) {
                   const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });
@@ -5352,11 +5547,30 @@ export default {
                   ? (parsedReq.urls as unknown[])
                   : [];
               for (const item of rawItems) {
+                if (
+                  item &&
+                  typeof item === 'object' &&
+                  !Array.isArray(item) &&
+                  (findCallerCookieRejection(item).rejected ||
+                    findCallerCookieRejection((item as Record<string, unknown>).options).rejected)
+                ) {
+                  return Response.json(buildSessionCookieRejectedBody(false), {
+                    status: 400,
+                    headers: { 'cache-control': 'no-store' },
+                  });
+                }
                 const rawItemUrl =
                   item && typeof item === 'object' && !Array.isArray(item)
                     ? (item as Record<string, unknown>).url
                     : item;
                 if (typeof rawItemUrl === 'string') {
+                  const detectOnlyHit = classifyDetectOnly(rawItemUrl);
+                  if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+                    return Response.json(buildDetectOnlyResponseBody(detectOnlyHit), {
+                      status: 422,
+                      headers: { 'cache-control': 'no-store' },
+                    });
+                  }
                   const wikiArt = parseWikipediaArticleUrl(rawItemUrl);
                   if (wikiArt) {
                     const q = checkAndRecordWikipediaArticleQuota({ callerKey: 'owner', host: wikiArt.host });

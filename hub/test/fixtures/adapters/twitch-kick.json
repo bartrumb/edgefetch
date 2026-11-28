@@ -1,0 +1,35 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://kick.com/api/v2/channels/kick",
+  "expectedFetchUrl": "https://kick.com/api/v2/channels/kick",
+  "mockPayload": "{\"id\":1001,\"slug\":\"kick\",\"followers_count\":512340,\"user\":{\"username\":\"Kick\",\"bio\":\"Official Kick channel.\"},\"livestream\":{\"session_title\":\"Weekend Esports Broadcast\",\"viewer_count\":4200}}",
+  "expectTitleIncludes": "Kick",
+  "expectMarkdownIncludes": [
+    "Weekend Esports Broadcast",
+    "https://kick.com/kick"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-twitch-unauthorized",
+      "status": 401,
+      "payload": "{\"error\":\"Unauthorized\",\"status\":401,\"message\":\"Invalid OAuth token\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://kick.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "waf-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><p>Checking your browser...</p></body></html>"
+    },
+    {
+      "name": "empty-data-array",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ]
+}

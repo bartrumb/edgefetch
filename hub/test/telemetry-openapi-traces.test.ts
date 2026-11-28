@@ -11,7 +11,7 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import compiledBundleJson from '../../internal/extract/manifests/compiled.json';
@@ -444,14 +444,21 @@ test('R7-Collector: Two-tier IPv6 /64+/48 rate limit, anti-LRU-thrash, strict en
     assert.equal(shopifyRow.mode, 'hub', 'Existing row mode must not be overwritten');
 
     // 2. Two-tier IPv6 `/64` (30/min) AND `/48` (60/min) rate limit across 5,000 rotating `/64` subnets!
-    resetCollectorRateLimiters();
+    // The buckets refill continuously (60/min = 1 token per second), so the 5,000-request burst runs on a frozen
+    // clock: otherwise a loop that takes over a second on a slow runner legitimately earns a 61st token.
+    mock.timers.enable({ apis: ['Date'], now: Date.now() });
     let acceptedInSlash48 = 0;
     let limitedInSlash48 = 0;
-    for (let i = 0; i < 5_000; i++) {
-      const rotatingIp = `2001:db8:7:${i.toString(16)}::1`;
-      const st = (await postCollector(makeValidEvent({ adapterId: 'shopify' }), rotatingIp)).status;
-      if (st === 202) acceptedInSlash48++;
-      else if (st === 429) limitedInSlash48++;
+    try {
+      resetCollectorRateLimiters();
+      for (let i = 0; i < 5_000; i++) {
+        const rotatingIp = `2001:db8:7:${i.toString(16)}::1`;
+        const st = (await postCollector(makeValidEvent({ adapterId: 'shopify' }), rotatingIp)).status;
+        if (st === 202) acceptedInSlash48++;
+        else if (st === 429) limitedInSlash48++;
+      }
+    } finally {
+      mock.timers.reset();
     }
     assert.equal(acceptedInSlash48, IPV6_PREFIX48_RATE_LIMIT_CAPACITY, 'Entire IPv6 /48 must be capped at 60 req/min');
     assert.equal(limitedInSlash48, 5_000 - IPV6_PREFIX48_RATE_LIMIT_CAPACITY);

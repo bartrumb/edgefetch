@@ -1,0 +1,35 @@
+{
+  "adapterId": "oracle-hcm-board",
+  "mode": "twin",
+  "inputUrl": "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/requisitions",
+  "mockPayload": "{\"items\":[{\"TotalJobsCount\":2894,\"requisitionList\":[{\"Id\":\"348884\",\"Title\":\"Senior Core Infrastructure Engineer\",\"PostedDate\":\"2026-11-25\",\"PrimaryLocation\":\"United States\",\"WorkLocation\":[{\"LocationName\":\"Austin, TX, United States\"}],\"JobFamily\":\"Engineering\"}]}]}",
+  "expectTitleIncludes": "Oracle HCM (CX_1001) — Open Requisitions (2894)",
+  "expectMarkdownIncludes": [
+    "Senior Core Infrastructure Engineer",
+    "348884",
+    "2026-11-25"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error",
+      "status": 404,
+      "payload": "{\"status\":404,\"title\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://eeho.fa.us2.oraclecloud.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-object-json",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1></body></html>"
+    }
+  ]
+}

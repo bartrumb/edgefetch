@@ -1,0 +1,43 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://deno.instatus.com/v2/components.json",
+  "expectedFetchUrl": "https://deno.instatus.com/v2/components.json",
+  "mockPayload": "{\"components\":[{\"id\":\"ckd4i21c60vfa07980fvl8zo7\",\"name\":\"App\",\"description\":\"\",\"status\":\"OPERATIONAL\",\"group\":null},{\"id\":\"ckd4i21c60vfb07981abc1234\",\"name\":\"Deno Deploy Edge\",\"description\":\"Global isolates\",\"status\":\"OPERATIONAL\",\"group\":null}]}",
+  "expectTitleIncludes": "components",
+  "expectMarkdownIncludes": [
+    "App",
+    "OPERATIONAL",
+    "Deno Deploy Edge"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-200-statusio-not-found",
+      "status": 200,
+      "inputUrl": "https://status.gitlab.com/1.0/status/000000000000000000000000",
+      "payload": "{\"error\":\"status page not found\"}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "inputUrl": "https://demo.cachethq.io/api/v1/components/999999",
+      "payload": "{\"errors\":[{\"status\":404,\"title\":\"Not Found\",\"detail\":\"Resource not found\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://deno.instatus.com/error",
+      "payload": "<!doctype html><html id=\"__next_error__\"><body>Application error: a client-side exception</body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Status service maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/status.js\"></script></body></html>"
+    }
+  ]
+}

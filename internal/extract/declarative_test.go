@@ -55,6 +55,31 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		t.Fatalf("expected at least 56 .yaml files in manifests/, got %d", yamlCount)
 	}
 
+	htmlExampleOnlyWithTwinRoutes := map[string]bool{
+		// Intentionally HTML-only exampleUrls (page-key twin endpoints require merchant keys or robots.txt forbids /api/).
+		"arc-xp":                   true,
+		"atlassian-statuspage":     true,
+		"bazaarvoice":              true,
+		"bls":                      true,
+		"changelog-roadmap-pack":   true,
+		"dealer-locator-pack":      true,
+		"ecwid":                    true,
+		"hcl-websphere-commerce":   true,
+		"hubspot-cms":              true,
+		"klevu":                    true,
+		"medusa":                   true,
+		"midmarket-career-portals": true,
+		"nces-ipeds":               true,
+		"openstreetmap":            true,
+		"powerreviews":             true,
+		"prestashop":               true,
+		"saleor":                   true,
+		"sap-commerce-occ":         true,
+		"spree-solidus":            true,
+		"state-sos-business":       true,
+		"weather-gov":              true,
+		"yext-locator":             true,
+	}
 	validCats := map[string]bool{
 		"developer": true, "genai": true, "jobs": true, "finance": true,
 		"public-records": true, "research-health": true, "commerce-social": true,
@@ -78,8 +103,13 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 			}
 		}
 		resolvedCount := 0
+		isPageKeyAdapter := entry.RequiresPageKeyOptIn || entry.AuthMode == "page-key"
 		for _, ex := range entry.ExampleURLs {
-			m, ok := ResolveDeclarativeTwin(ex)
+			mDefault, okDefault := ResolveDeclarativeTwin(ex)
+			if isPageKeyAdapter && okDefault && mDefault != nil && mDefault.RequiresPageKeyOptIn {
+				t.Fatalf("page-key adapter %q unexpectedly resolved with default AllowPageKeyTwins=false on %q", entry.ID, ex)
+			}
+			m, ok := ResolveDeclarativeTwinWithOptions(ex, DeclarativeResolveOptions{AllowPageKeyTwins: isPageKeyAdapter})
 			if !ok || m == nil {
 				continue
 			}
@@ -91,11 +121,90 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 				t.Fatalf("adapter %q unexpected kind %q", entry.ID, m.Kind)
 			}
 		}
-		if hasTwinMode && resolvedCount == 0 {
+		if hasTwinMode && resolvedCount == 0 && !htmlExampleOnlyWithTwinRoutes[entry.ID] {
 			t.Fatalf("twin-capable adapter %q failed to resolve any of its exampleUrls: %v", entry.ID, entry.ExampleURLs)
 		}
 		if !hasTwinMode && resolvedCount > 0 {
 			t.Fatalf("non-twin adapter %q unexpectedly resolved twin on exampleUrls", entry.ID)
+		}
+	}
+	// Verify twin routes for every page-key and HTML-example hybrid adapter explicitly.
+	for _, tc := range []struct {
+		id      string
+		url     string
+		pageKey bool
+	}{
+		{"algolia", "https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple", true},
+		{"bazaarvoice", "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4", true},
+		{"bloomreach-discovery", "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url", true},
+		{"constructor-io", "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10", true},
+		{"coveo", "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo", true},
+		{"dealer-locator-pack", "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=00000000-0000-0000-0000-000000000001", true},
+		{"ecwid", "https://app.ecwid.com/api/v3/1003/products?token=public_sample", true},
+		{"klevu", "https://eucs15v2.ksearchnet.com/cs/v2/search", true},
+		{"medusa", "https://next.medusajs.com/dk/store/products", true},
+		{"midmarket-career-portals", "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=00000000-0000-0000-0000-000000000001", false},
+		{"powerreviews", "https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews", true},
+		{"small-search", "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10", true},
+		{"yext-locator", "https://liveapi.yext.com/v2/accounts/me/entities", true},
+		{"atlassian-statuspage", "https://status.example.com/api/v2/summary.json", false},
+		{"arc-xp", "https://news.example.com/pf/api/v3/content/fetch/story", false},
+		{"google-my-maps-kml", "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E", false},
+		{"google-my-maps-kml", "https://www.google.com/maps/d/u/0/edit?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E", false},
+		{"judge-me", "https://api.judge.me/reviews/reviews_for_widget?shop_domain=thebraindriver.myshopify.com&platform=shopify&product_id=3946432580", false},
+		{"okendo", "https://api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-6861943013449/reviews?limit=10", false},
+		{"prestashop", "https://www.esprit-barbecue.fr/barbecues/3364-master-touch.html?action=quickview", false},
+		{"saleor", "https://storefront1.saleor.cloud/graphql/", false},
+		{"sap-commerce-occ", "https://store.example.com/occ/v2/electronics/products/300938", false},
+		{"spree-solidus", "https://store.example.com/api/v2/storefront/products?include=variants", false},
+		{"stamped-loox-junip", "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957", false},
+		{"stamped-loox-junip", "https://api.juniphq.com/v1/display_settings?include=store", false},
+		{"hcl-websphere-commerce", "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/ABC100", false},
+		{"changelog-roadmap-pack", "https://updates.example.com/changelog.json", false},
+		{"hubspot-cms", "https://www.hubspot.com/_hcms/api/hubdb/v3/tables/12345/rows", false},
+		{"headless-cms-delivery", "https://cdn.contentful.com/spaces/s1/environments/master/entries/e1", true},
+		{"status-page-pack", "https://deno.instatus.com/summary.json", false},
+		{"vanilla-forums", "https://forum.onshape.com/discussion/32195/new-feature-codes", false},
+		{"nces-ipeds", "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027", false},
+		{"bls", "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0", false},
+		{"openstreetmap", "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2", false},
+		{"state-sos-business", "https://bizfileonline.sos.ca.gov/search/business/8600001", false},
+		{"weather-gov", "https://api.weather.gov/points/39.7456,-97.0892", false},
+	} {
+		if tc.pageKey {
+			if mOff, okOff := ResolveDeclarativeTwin(tc.url); okOff || mOff != nil {
+				t.Fatalf("expected page-key twin %q to stay disabled by default, got %+v", tc.id, mOff)
+			}
+		}
+		mOn, okOn := ResolveDeclarativeTwinWithOptions(tc.url, DeclarativeResolveOptions{AllowPageKeyTwins: tc.pageKey})
+		if !okOn || mOn == nil || mOn.AdapterID != tc.id {
+			t.Fatalf("expected %q twin route %q to resolve, got ok=%v m=%+v", tc.id, tc.url, okOn, mOn)
+		}
+	}
+	if defaultReg != nil {
+		checkBullets := func(adapterID, scope string, specs []DeclarativeBulletSpec) {
+			for _, b := range specs {
+				if strings.ContainsAny(b.Label, "{}") {
+					t.Fatalf("adapter %q %s label %q contains template braces", adapterID, scope, b.Label)
+				}
+			}
+		}
+		for _, man := range defaultReg.manifests {
+			if man.Extract != nil {
+				checkBullets(man.ID, "extract.metaLine", man.Extract.MetaLine)
+				checkBullets(man.ID, "extract.bullets", man.Extract.Bullets)
+			}
+			for _, r := range man.Routes {
+				checkBullets(man.ID, "route.metaLine", r.Extract.MetaLine)
+				checkBullets(man.ID, "route.bullets", r.Extract.Bullets)
+			}
+			for _, hr := range man.HTMLRoutes {
+				checkBullets(man.ID, "htmlRoute.bullets", hr.Bullets)
+				if hr.Extract != nil {
+					checkBullets(man.ID, "htmlRoute.extract.metaLine", hr.Extract.MetaLine)
+					checkBullets(man.ID, "htmlRoute.extract.bullets", hr.Extract.Bullets)
+				}
+			}
 		}
 	}
 
@@ -107,10 +216,37 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"https://huggingface.co/models",
 		"https://huggingface.co/Qwen/Qwen2.5-Coder/blob/main/../../etc/passwd",
 		"https://openrouter.ai/docs/quickstart",
+		"https://assets.bigcartel.com/product/pricing.js",
+		"https://help.bigcartel.com/product/pricing.js",
+		"https://bigcartel.com/product/pricing.js",
+		"https://www.bigcartel.com/products.json",
+		"https://my.bigcartel.com/products.json",
+		"https://api.bigcartel.com/products.json",
+		"https://assets.bigcartel.com/products.json",
+		"https://help.bigcartel.com/products.json",
+		"https://developers.bigcartel.com/products.json",
+		"https://blog.bigcartel.com/products.json",
+		"https://bigcartel.com/products.json",
+		"https://www.google.com/search?q=edgefetch",
+		"https://www.google.com/maps/place/Boulder,+CO",
+		"https://www.google.com/maps/d/viewer?mid=short",
+		"https://shop.example.com/api/2024-01/graphql.json",
+		"https://api.example.com/api/v5/users",
 	}
 	for _, bad := range rejectURLs {
 		if m, ok := ResolveDeclarativeTwin(bad); ok {
 			t.Fatalf("expected %q to be rejected, got %+v", bad, m)
+		}
+	}
+	// Non-CMS /api/* paths must also stay rejected even with AllowPageKeyTwins=true
+	for _, badCMS := range []string{
+		"https://shop.example.com/api/2024-01/graphql.json",
+		"https://api.example.com/api/v5/users",
+		"https://api.example.com/api/articles/search",
+		"https://api.example.com/api/articles/42.json",
+	} {
+		if m, ok := ResolveDeclarativeTwinWithOptions(badCMS, DeclarativeResolveOptions{AllowPageKeyTwins: true}); ok {
+			t.Fatalf("expected %q to be rejected under AllowPageKeyTwins=true, got %+v", badCMS, m)
 		}
 	}
 }
@@ -482,15 +618,15 @@ func TestDeclarativeRegistryFSAndWildcardMatching(t *testing.T) {
 	}
 
 	// Wildcard suffix (*.wild.example.com) and prefix (prefix.*) resolution + {host} expansion
-	mSuf, ok := resolveDeclarativeTwinWithRegistry(reg, "https://sub.wild.example.com/a")
+	mSuf, ok := resolveDeclarativeTwinWithRegistry(reg, "https://sub.wild.example.com/a", DeclarativeResolveOptions{})
 	if !ok || mSuf.FetchURL != "https://sub.wild.example.com/api" || mSuf.Accept != "application/json" {
 		t.Fatalf("wildcard suffix twin failed: ok=%v m=%+v", ok, mSuf)
 	}
-	mPre, ok := resolveDeclarativeTwinWithRegistry(reg, "https://prefix.org/a")
+	mPre, ok := resolveDeclarativeTwinWithRegistry(reg, "https://prefix.org/a", DeclarativeResolveOptions{})
 	if !ok || mPre.FetchURL != "https://prefix.org/api" {
 		t.Fatalf("wildcard prefix twin failed: ok=%v m=%+v", ok, mPre)
 	}
-	if _, ok := resolveDeclarativeTwinWithRegistry(reg, "https:///a"); ok {
+	if _, ok := resolveDeclarativeTwinWithRegistry(reg, "https:///a", DeclarativeResolveOptions{}); ok {
 		t.Fatal("empty host URL must return false")
 	}
 }
@@ -731,7 +867,7 @@ func TestDeclarativeHelpersAndSyntheticTwinCoverage(t *testing.T) {
 		}},
 	}
 	uA, _ := url.Parse("https://ex.com/a")
-	if _, ok := resolveManifestTwinOnParsedURL(unsafeAdapter, uA, "ex.com", []string{"a"}); ok {
+	if _, ok := resolveManifestTwinOnParsedURL(unsafeAdapter, uA, "ex.com", []string{"a"}, DeclarativeResolveOptions{}); ok {
 		t.Fatal("unsafe twin fetchUrl must be rejected")
 	}
 
@@ -1699,5 +1835,141 @@ func TestTier5R4GO1AndR4GO3_DeclarativeSSRFAndEscaping(t *testing.T) {
 	}
 	if hasUnescapedClickableEvilLinkR10(jvDoc.Markdown) || !strings.Contains(jvDoc.Markdown, `\*bad\*\*`) {
 		t.Fatalf("R4-GO-3c: jobvite MetaItalicTemplate leaked link or asterisk breakout:\n%s", jvDoc.Markdown)
+	}
+}
+
+func TestDeclarativePageKeyOptInAndWave2SchemaFields(t *testing.T) {
+	yamlManifest := `
+id: sample-pagekey
+name: Sample PageKey Adapter
+category: commerce-social
+description: Sample page-key adapter manifest for Wave 2A schema and opt-in gate tests.
+domains:
+  - shop.example.com
+exampleUrls:
+  - https://shop.example.com/search?q=gravel
+auth_mode: page-key
+requires_page_key_opt_in: true
+user_agent_profile: openstreetmap
+min_interval_ms: 1000
+max_cache_ttl_ms: 86400000
+match:
+  pathPrefix: /search
+twin:
+  fetchUrl: https://shop.example.com/api/search?q=gravel
+  kind: json
+  accept: application/json
+  requires_page_key_opt_in: true
+  auth_mode: page-key
+extract:
+  titleTemplate: "Search Results"
+  vars:
+    body:
+      paths: ["summary"]
+  bodyVar: body
+`
+	m, err := ParseDeclarativeYAMLManifest([]byte(yamlManifest))
+	if err != nil {
+		t.Fatalf("ParseDeclarativeYAMLManifest(sample-pagekey) failed: %v", err)
+	}
+	if m.AuthMode != "page-key" || !m.RequiresPageKeyOptIn || m.UserAgentProfile != "openstreetmap" || m.MinIntervalMs != 1000 || m.MaxCacheTtlMs != 86400000 {
+		t.Fatalf("unexpected parsed Wave 2A schema fields: %+v", m)
+	}
+	// Default OFF: page-key twin MUST NOT resolve when AllowPageKeyTwins is false/omitted!
+	if tmOff, okOff := ResolveTwinOnManifest(m, "https://shop.example.com/search?q=gravel"); okOff || tmOff != nil {
+		t.Fatalf("expected page-key twin to remain OFF by default, got %+v", tmOff)
+	}
+	// Opt-in ON: page-key twin resolves with propagated policy metadata!
+	tmOn, okOn := ResolveTwinOnManifestWithOptions(m, "https://shop.example.com/search?q=gravel", DeclarativeResolveOptions{AllowPageKeyTwins: true})
+	if !okOn || tmOn == nil {
+		t.Fatal("expected page-key twin to resolve when AllowPageKeyTwins=true")
+	}
+	if !tmOn.RequiresPageKeyOptIn || tmOn.AuthMode != "page-key" || tmOn.UserAgentProfile != "openstreetmap" || tmOn.MinIntervalMs != 1000 || tmOn.MaxCacheTtlMs != 86400000 {
+		t.Fatalf("unexpected resolved twin policy metadata: %+v", tmOn)
+	}
+
+	// detect_only manifest without routes/htmlRoutes/catalog must also validate cleanly
+	detectOnlyYAML := `
+id: sample-detect-only
+name: Sample Detect Only
+category: public-records
+description: Detect-only manifest verifying schema parity without twin or htmlRoutes.
+domains:
+  - portal.example.gov
+exampleUrls:
+  - https://portal.example.gov/records
+auth_mode: detect-only
+detect_only:
+  official_api: Official Portal API
+  recommended_mcp: portal-mcp
+  handoff_adapter: courtlistener
+  allow_json_ld_fallback: false
+  reason: Disallows automated scraping.
+  guidance: Use the official API or user-authorized MCP.
+`
+	dm, dErr := ParseDeclarativeYAMLManifest([]byte(detectOnlyYAML))
+	if dErr != nil {
+		t.Fatalf("ParseDeclarativeYAMLManifest(sample-detect-only) failed: %v", dErr)
+	}
+	if dm.DetectOnly == nil || dm.DetectOnly.HandoffAdapter != "courtlistener" || dm.AuthMode != "detect-only" {
+		t.Fatalf("unexpected detect_only manifest parse: %+v", dm)
+	}
+}
+
+func TestWave2dPolicyDefaultsAurAndYelp(t *testing.T) {
+	aur := ResolveHostPolicyDefaults("aur.archlinux.org")
+	if aur.AdapterID != "os-package-pack" || aur.MinIntervalMs < 2000 || !aur.StrictRobots {
+		t.Fatalf("expected aur.archlinux.org policy os-package-pack >=2000ms strictRobots, got %+v", aur)
+	}
+	osPack := ResolveAdapterPolicyByID("os-package-pack")
+	if osPack.MinIntervalMs < 2000 || !osPack.StrictRobots {
+		t.Fatalf("expected ResolveAdapterPolicyByID(os-package-pack) >=2000ms strictRobots, got %+v", osPack)
+	}
+	yelpHost := ResolveHostPolicyDefaults("api.yelp.com")
+	yelpID := ResolveAdapterPolicyByID("yelp-fusion")
+	if yelpHost.MaxCacheTtlMs != 86_400_000 || yelpID.MaxCacheTtlMs != 86_400_000 {
+		t.Fatalf("expected yelp 24h TTL cap, got host=%+v id=%+v", yelpHost, yelpID)
+	}
+}
+
+func TestSetQueryParamsPreservesOrderWhenMatching(t *testing.T) {
+	// Bug A2: already-matching SetQueryParams (e.g. format=jsonv2 on Nominatim) MUST preserve original query ordering.
+	orig := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=jsonv2&limit=1"
+	m, ok := ResolveDeclarativeTwin(orig)
+	if !ok || m == nil {
+		t.Fatalf("expected declarative twin for %s", orig)
+	}
+	if m.FetchURL != orig {
+		t.Fatalf("expected original query order preserved (%q), got %q", orig, m.FetchURL)
+	}
+
+	// Missing SetQueryParams param MUST still mutate and append/set it.
+	missing := "https://nominatim.openstreetmap.org/search?q=Denver+CO&limit=1"
+	mMissing, okMissing := ResolveDeclarativeTwin(missing)
+	if !okMissing || mMissing == nil {
+		t.Fatalf("expected declarative twin for %s", missing)
+	}
+	if mMissing.FetchURL == missing || !strings.Contains(mMissing.FetchURL, "format=jsonv2") {
+		t.Fatalf("expected missing format=jsonv2 to be added, got %q", mMissing.FetchURL)
+	}
+
+	// Mismatched SetQueryParams param MUST mutate to the forced value.
+	mismatch := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=xml&limit=1"
+	mMismatch, okMismatch := ResolveDeclarativeTwin(mismatch)
+	if !okMismatch || mMismatch == nil {
+		t.Fatalf("expected declarative twin for %s", mismatch)
+	}
+	if !strings.Contains(mMismatch.FetchURL, "format=jsonv2") || strings.Contains(mMismatch.FetchURL, "format=xml") {
+		t.Fatalf("expected mismatched format=xml to be replaced with format=jsonv2, got %q", mMismatch.FetchURL)
+	}
+
+	// Duplicate SetQueryParams key (len(q[k]) != 1) MUST normalize to single value.
+	dup := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=xml&format=jsonv2&limit=1"
+	mDup, okDup := ResolveDeclarativeTwin(dup)
+	if !okDup || mDup == nil {
+		t.Fatalf("expected declarative twin for %s", dup)
+	}
+	if strings.Count(mDup.FetchURL, "format=") != 1 || !strings.Contains(mDup.FetchURL, "format=jsonv2") {
+		t.Fatalf("expected duplicate format param normalized to single format=jsonv2, got %q", mDup.FetchURL)
 	}
 }

@@ -1,0 +1,95 @@
+# Shared Go + TypeScript Declarative Site Adapter: FPDS & SAM.gov Contract Awards (#77)
+id: fpds-sam-contract-awards
+name: FPDS & SAM.gov Contract Awards
+category: public-records
+description: Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-authenticated api.sam.gov/contract-awards JSON without colliding with sam-gov.
+domains:
+  - fpds.gov
+  - www.fpds.gov
+universalEngine: true
+auth_mode: key
+exampleUrls:
+  - "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=LAST_MOD_DATE:[2026/06/25,2026/06/26]"
+  - "https://api.sam.gov/contract-awards/v1/search?limit=1"
+
+routes:
+  - match:
+      hosts:
+        - fpds.gov
+        - www.fpds.gov
+      pathEquals:
+        - /ezsearch/FEEDS/ATOM
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        FEEDNAME: PUBLIC
+      kind: text
+      accept: application/atom+xml
+      auth_mode: pub
+      maxBytes: 4194304
+    extract:
+      textMode: fpds_atom_xml
+
+  - match:
+      hosts:
+        - fpds.gov
+        - www.fpds.gov
+      pathEquals:
+        - /ezsearch/search.do
+      queryParams:
+        - name: q
+          param: q
+          charset: safe_subpath
+          minLen: 1
+          maxLen: 240
+    twin:
+      fetchUrl: "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q={q}"
+      kind: text
+      accept: application/atom+xml
+      auth_mode: pub
+      maxBytes: 4194304
+    extract:
+      textMode: fpds_atom_xml
+
+  - match:
+      hosts:
+        - fpds.gov
+        - www.fpds.gov
+      pathEquals:
+        - /ezsearch/search.do
+      queryParams:
+        - name: s
+          param: s
+          charset: url_seg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&s={s}"
+      kind: text
+      accept: application/atom+xml
+      auth_mode: pub
+      maxBytes: 4194304
+    extract:
+      textMode: fpds_atom_xml
+
+  - match:
+      hosts:
+        - api.sam.gov
+      pathPrefix: /contract-awards
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: fpds_sam_awards_json
+
+htmlRoutes:
+  - id: fpds-sam-contract-awards
+    match:
+      hosts:
+        - fpds.gov
+        - www.fpds.gov
+      exactSegments: false
+    mode: fpds_sam_awards_html

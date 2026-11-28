@@ -10,6 +10,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -62,8 +63,8 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": objProp(nil, map[string]any{"query": sType, "category": sType, "limit": iType})},
 		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": sType, "fields": sType, "maxPages": iType})},
 		{"name": "agent", "description": "Run a bounded research/extraction agent loop over web & site tools.", "inputSchema": objProp(nil, map[string]any{"prompt": sType, "agentId": sType, "urls": map[string]any{"type": "array", "items": sType}, "effort": sType})},
-		{"name": "discover_mcp_servers", "description": "Search Official MCP Registry and Glama MCP Directory.", "inputSchema": objProp(nil, map[string]any{"query": sType, "remoteOnly": bType, "limit": iType})},
-		{"name": "call_connected_mcp", "description": "List or invoke tools on a user-connected federated MCP server.", "inputSchema": objProp(nil, map[string]any{"action": sType, "server": sType, "tool": sType, "arguments": map[string]any{"type": "object"}})},
+		{"name": "discover_mcp_servers", "description": "Search Official MCP Registry, 26 Official Vendor Remote MCPs, and community directories (Smithery, Glama, PulseMCP).", "inputSchema": objProp(nil, map[string]any{"query": sType, "remoteOnly": bType, "limit": iType})},
+		{"name": "call_connected_mcp", "description": "List or invoke tools on a user-connected federated MCP server.", "inputSchema": objProp(nil, map[string]any{"action": sType, "server": sType, "tool": sType, "arguments": map[string]any{"type": "object"}, "allowedMcpTools": map[string]any{"type": "array", "items": sType}, "writeConsent": bType, "refresh": bType})},
 	}
 }
 
@@ -362,9 +363,15 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPToolPayload(out, isErr)
 
 	case "discover_mcp_servers", "discover_mcps":
-		out, st := h.ExecuteDiscoverMcpRegistry(ctx, strField(args["query"]), boolField(args["remoteOnly"]), intField(args["limit"], 20, 1, 50))
+		out, st := h.ExecuteDiscoverMcpRegistry(ctx, strField(args["query"]), boolField(args["remoteOnly"]), intField(args["limit"], 20, 1, 100))
 		isErr = st >= 400
-		return formatMCPToolPayload(out, isErr)
+		jb, _ := json.MarshalIndent(out, "", "  ")
+		wrapped := mcpfed.FormatFenceSafeUntrustedMCPEnvelope("untrusted_mcp_output", mcpfed.OrderedObject{{Key: "tool", Value: name}}, string(jb), 0)
+		return map[string]any{
+			"isError":           isErr,
+			"content":           []map[string]any{{"type": "text", "text": wrapped}},
+			"structuredContent": out,
+		}
 
 	case "call_connected_mcp", "query_mcp":
 		callArgs := cloneMap(args)
@@ -377,7 +384,17 @@ func (h *RouteHandler) executeMCPToolCall(
 		}
 		out, st := h.ExecuteFederatedMcpQuery(ctx, callArgs, p)
 		isErr = st >= 400 || out["isError"] == true || out["ok"] == false
-		return formatMCPToolPayload(out, isErr)
+		jb, _ := json.MarshalIndent(out, "", "  ")
+		attrs := mcpfed.OrderedObject{{Key: "tool", Value: name}}
+		if srv := strField(out["server"]); srv != "" && mcpfed.IsValidMCPConnectorSlug(srv) {
+			attrs = append(attrs, mcpfed.OrderedEntry{Key: "server", Value: srv})
+		}
+		wrapped := mcpfed.FormatFenceSafeUntrustedMCPEnvelope("untrusted_mcp_output", attrs, string(jb), 0)
+		return map[string]any{
+			"isError":           isErr,
+			"content":           []map[string]any{{"type": "text", "text": wrapped}},
+			"structuredContent": out,
+		}
 
 	default:
 		isErr = true

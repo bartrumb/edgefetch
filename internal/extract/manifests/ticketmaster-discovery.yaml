@@ -1,0 +1,55 @@
+# Shared Go + TypeScript Declarative Site Adapter: Ticketmaster Discovery API v2 (#187)
+id: ticketmaster-discovery
+name: Ticketmaster Discovery API
+category: commerce-social
+description: "Extracts Ticketmaster events, venues, and attractions via the official Ticketmaster Discovery API v2 with Schema.org Event JSON-LD HTML fallback."
+domains:
+  - ticketmaster.com
+  - www.ticketmaster.com
+  - app.ticketmaster.com
+auth_mode: key
+exampleUrls:
+  - "https://app.ticketmaster.com/discovery/v2/events.json?keyword=concert&countryCode=US"
+  - "https://www.ticketmaster.com/demo-tour-los-angeles-california-12-01-2026/event/3C006457CF441F75"
+
+routes:
+  - match:
+      hosts:
+        - app.ticketmaster.com
+      pathPrefix: /discovery/v2/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: ticketmaster_json
+
+  - match:
+      hosts:
+        - ticketmaster.com
+        - www.ticketmaster.com
+      scanSegment:
+        afterLiteral: event
+        param: eventId
+        charset: alnum
+        minLen: 6
+        maxLen: 32
+    twin:
+      fetchUrl: "https://app.ticketmaster.com/discovery/v2/events/{eventId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: ticketmaster_json
+
+htmlRoutes:
+  - id: ticketmaster-discovery
+    match:
+      hosts:
+        - ticketmaster.com
+        - www.ticketmaster.com
+      exactSegments: false
+    mode: ticketmaster_html

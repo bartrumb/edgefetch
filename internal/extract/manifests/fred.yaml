@@ -1,0 +1,64 @@
+# Shared Go + TypeScript Declarative Site Adapter: FRED Economic Data (#87)
+id: fred
+name: FRED Economic Data
+category: finance
+description: "Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter with stlouisfed.org HTML series fallback."
+domains:
+  - fred.stlouisfed.org
+  - api.stlouisfed.org
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://fred.stlouisfed.org/series/GDP"
+  - "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json"
+  - "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"
+
+routes:
+  - match:
+      hosts:
+        - api.stlouisfed.org
+      exactSegments: false
+      pathPrefix: /fred/
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        file_type: json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: fred_json
+
+  - match:
+      hosts:
+        - fred.stlouisfed.org
+      exactSegments: false
+      pathSegments:
+        - series
+        - param: seriesId
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "https://api.stlouisfed.org/fred/series/observations?series_id={seriesId}&file_type=json&limit=25&sort_order=desc"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: fred_json
+
+htmlRoutes:
+  - id: fred
+    match:
+      hosts:
+        - fred.stlouisfed.org
+      exactSegments: false
+      pathSegments:
+        - series
+        - param: seriesId
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+    mode: fred_html

@@ -1,0 +1,36 @@
+{
+  "adapterId": "khoros-lithium",
+  "mode": "twin",
+  "inputUrl": "https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737",
+  "expectedFetchUrl": "https://community.qlik.com/api/2.0/messages/2560737",
+  "mockPayload": "{\"status\":\"success\",\"data\":{\"id\":\"2560737\",\"subject\":\"AI Without Context Is Guessing With Confidence. Our October Qlik Product Recap Closes the Gap.\",\"author\":{\"login\":\"QlikProductUpdates\"},\"post_time\":\"2026-10-28T05:04:38.979-07:00\",\"body\":\"<p>One definition of your business, built into your data products.</p>\"}}",
+  "expectTitleIncludes": "AI Without Context Is Guessing With Confidence",
+  "expectMarkdownIncludes": [
+    "QlikProductUpdates",
+    "One definition of your business"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Topic not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://community.qlik.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Unable to load message.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Community forum undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/lia.js\"></script></body></html>"
+    }
+  ]
+}

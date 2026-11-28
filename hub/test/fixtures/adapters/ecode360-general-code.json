@@ -1,0 +1,35 @@
+{
+  "adapterId": "ecode360-general-code",
+  "mode": "html",
+  "inputUrl": "https://ecode360.com/NY0101",
+  "mockPayload": "<!doctype html><html><head><title>Code of the Village of Example | eCode360</title></head><body><main><h1 class=\"chapterTitle\">Chapter 120: Bicycles and Micromobility</h1><div class=\"section\"><span class=\"sectionNum\">§ 120-1</span> <span class=\"sectionTitle\">Helmets Required</span><div class=\"sectionBody\">All operators under 14 years of age must wear an approved helmet.</div></div></main></body></html>",
+  "expectTitleIncludes": "Chapter 120",
+  "expectMarkdownIncludes": [
+    "Bicycles and Micromobility",
+    "§ 120-1",
+    "approved helmet"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ecode360.com/error",
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\"></div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>eCode360</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

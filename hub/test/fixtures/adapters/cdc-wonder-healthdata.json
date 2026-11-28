@@ -1,0 +1,37 @@
+{
+  "adapterId": "cdc-wonder-healthdata",
+  "mode": "twin",
+  "inputUrl": "https://data.cdc.gov/api/views/9bhg-hcku.json",
+  "expectedFetchUrl": "https://data.cdc.gov/api/views/9bhg-hcku.json",
+  "mockPayload": "{\"id\":\"9bhg-hcku\",\"name\":\"Provisional COVID-19 Deaths by Sex and Age\",\"attribution\":\"National Center for Health Statistics\",\"category\":\"NCHS\",\"description\":\"Deaths involving coronavirus disease 2019 (COVID-19) reported to NCHS by sex and age group.\",\"rowsUpdatedAt\":1700000000,\"columns\":[{\"fieldName\":\"state\",\"name\":\"State\",\"dataTypeName\":\"text\"},{\"fieldName\":\"age_group\",\"name\":\"Age Group\",\"dataTypeName\":\"text\"},{\"fieldName\":\"covid_19_deaths\",\"name\":\"COVID-19 Deaths\",\"dataTypeName\":\"number\"}]}",
+  "expectTitleIncludes": "Provisional COVID-19 Deaths",
+  "expectMarkdownIncludes": [
+    "9bhg-hcku",
+    "National Center for Health Statistics",
+    "age_group"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-socrata-not-found",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wonder.cdc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>HealthData</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

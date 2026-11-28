@@ -1,0 +1,36 @@
+{
+  "adapterId": "sap-rmk-jibe",
+  "mode": "twin",
+  "inputUrl": "https://jobs.eastman.com/sitemap.xml",
+  "expectedFetchUrl": "https://jobs.eastman.com/sitemap.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Eastman</title><item><title>Cybersecurity Analyst</title><link>https://jobs.eastman.com/job/Hyderabad-Cybersecurity-Analyst/1344792600/</link><g:id>1344792600</g:id><g:employer>Eastman Chemical</g:employer><g:location>Hyderabad, IN</g:location></item></channel></rss>",
+  "expectTitleIncludes": "Eastman Chemical — SAP RMK Job Feed (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Cybersecurity Analyst",
+    "Hyderabad, IN",
+    "1344792600"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jobs.eastman.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-rmk-rss",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Empty</title></channel></rss>"
+    }
+  ]
+}

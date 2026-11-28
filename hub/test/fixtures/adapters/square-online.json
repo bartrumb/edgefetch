@@ -1,0 +1,35 @@
+{
+  "adapterId": "square-online",
+  "mode": "html",
+  "inputUrl": "https://www.pessosices.com/product/ice-cream-gelato/92",
+  "mockPayload": "<!doctype html><html><head><title>Ice Cream &amp; Gelato | Pesso's Ices</title><meta property=\"og:title\" content=\"Ice Cream &amp; Gelato\"><meta property=\"og:site_name\" content=\"Pesso's Ices\"><meta property=\"og:description\" content=\"Fresh handmade Italian ices and gelato.\"></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.APP_ORIGIN = 'https://square.online'; window.__BOOTSTRAP_STATE__ = {\"storeInfo\":{\"merchant_id\":\"ML123456\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Gelato\",\"site_link\":\"https://www.pessosices.com/shop/gelato/2\"}}}};</script></body></html>",
+  "expectTitleIncludes": "Ice Cream",
+  "expectMarkdownIncludes": [
+    "Pesso's Ices",
+    "USD",
+    "Gelato"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.pessosices.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Storefront error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Our store is currently undergoing scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

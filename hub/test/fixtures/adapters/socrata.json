@@ -9,5 +9,29 @@
     "https://data.cityofnewyork.us/resource/ic3t-wcy2.json?$limit=50",
     "Department of Buildings (DOB)",
     "`job__`"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-view-not-found",
+      "status": 404,
+      "payload": "{\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "http-403-waf",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>403 Forbidden</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.sf.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
   ]
 }

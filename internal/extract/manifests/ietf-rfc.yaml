@@ -12,6 +12,29 @@ exampleUrls:
   - "https://www.rfc-editor.org/rfc/rfc9110"
 
 # Post-fetch RFC page-break header/footer stripping and heading promotion
+routes:
+  - match:
+      hosts:
+        - rfc-editor.org
+        - www.rfc-editor.org
+      pathPrefix: /rfc/rfc
+      exactSegments: true
+      pathSegments:
+        - rfc
+        - param: rfcId
+          stripPrefix: rfc
+          charset: digits
+          minLen: 1
+          maxLen: 6
+    twin:
+      fetchUrl: "https://www.rfc-editor.org/rfc/rfc{rfcId}.html"
+      kind: text
+      accept: text/html
+      maxBytes: 4194304
+    extract:
+      textMode: html_document
+      titleTemplate: "RFC {rfcId}"
+
 htmlRoutes:
   - match:
       anyOf:

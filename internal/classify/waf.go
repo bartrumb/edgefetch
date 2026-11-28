@@ -264,7 +264,7 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 	}
 
-	// 7. Fastly WAF 403 block page
+	// 7. Fastly WAF 403 block page & HTTP 200 Client-Side JS Challenge
 	if status == 403 && (strings.Contains(serverHdr, "fastly") || (header != nil && headerGet(header, "x-served-by") != "")) &&
 		!strings.Contains(scrubbedLower, "fastly error: unknown domain") &&
 		strings.Contains(scrubbedLower, "request blocked") && visibleWords < 80 {
@@ -274,6 +274,17 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 			Confidence: 0.88,
 			Signals:    []string{"dom:fastly-403-block"},
 			Summary:    "Fastly WAF 403 block page",
+		}
+	}
+	if visibleWords < 80 &&
+		strings.EqualFold(strings.TrimSpace(title), "client challenge") &&
+		(strings.Contains(scrubbedLower, "/_fs-ch-") || strings.Contains(setCookie, "_fs_ch_st_")) {
+		return &WAFMatch{
+			Vendor:     "fastly",
+			Category:   "challenge",
+			Confidence: 0.95,
+			Signals:    []string{"dom:fastly-client-challenge"},
+			Summary:    "Fastly client-side JS challenge page",
 		}
 	}
 

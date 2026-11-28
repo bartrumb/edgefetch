@@ -1,0 +1,38 @@
+{
+  "adapterId": "cfpb-complaints",
+  "mode": "twin",
+  "inputUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968",
+  "expectedFetchUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968",
+  "mockPayload": "{\"hits\":{\"total\":{\"value\":1},\"hits\":[{\"_id\":\"3204968\",\"_source\":{\"complaint_id\":\"3204968\",\"product\":\"Credit reporting, credit repair services, or other personal consumer reports\",\"sub_product\":\"Credit reporting\",\"issue\":\"Incorrect information on your report\",\"sub_issue\":\"Information belongs to someone else\",\"company\":\"EQUIFAX, INC.\",\"state\":\"TX\",\"date_received\":\"2019-04-08\",\"company_response\":\"Closed with explanation\",\"timely\":\"Yes\"}}]}}",
+  "expectTitleIncludes": "3204968",
+  "expectMarkdownIncludes": [
+    "EQUIFAX, INC.",
+    "Credit reporting",
+    "Incorrect information on your report",
+    "2019-04-08"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Complaint not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.consumerfinance.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>CFPB API maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-hits-array",
+      "status": 200,
+      "payload": "{\"hits\":{\"total\":{\"value\":0},\"hits\":[]}}"
+    }
+  ]
+}

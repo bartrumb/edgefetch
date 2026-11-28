@@ -7,7 +7,7 @@ domains:
   - npmjs.com
   - www.npmjs.com
 exampleUrls:
-  - "https://www.npmjs.com/package/@cloudflare/workers-types"
+  - "https://www.npmjs.com/package/@cfworker/json-schema"
 
 routes:
   # Route 1: Scoped npm package /package/@<scopeNoAt>/<pkg>[/v/<requestedVer>]

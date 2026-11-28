@@ -1,0 +1,44 @@
+# Shared Go + TypeScript Declarative Site Adapter: National Weather Service (#102)
+id: weather-gov
+name: National Weather Service (weather.gov)
+category: research-health
+description: "NOAA National Weather Service GeoJSON API (points, gridpoint forecasts, active alerts, observations) and forecast.weather.gov HTML extractor with identifying User-Agent."
+domains:
+  - weather.gov
+  - www.weather.gov
+  - api.weather.gov
+  - forecast.weather.gov
+auth_mode: pub
+user_agent_profile: weather-gov
+strict_robots: true
+exampleUrls:
+  - "https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892"
+  - "https://forecast.weather.gov/MapClick.php?lat=40.7128&lon=-74.0060"
+
+routes:
+  - match:
+      hosts:
+        - api.weather.gov
+      anyOf:
+        - pathPrefix: /points/
+        - pathPrefix: /gridpoints/
+        - pathPrefix: /alerts
+        - pathPrefix: /stations/
+        - pathPrefix: /zones/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/geo+json
+      maxBytes: 2097152
+    extract:
+      jsonMode: weather_gov_json
+
+htmlRoutes:
+  - id: weather-gov
+    match:
+      hosts:
+        - weather.gov
+        - www.weather.gov
+        - forecast.weather.gov
+      exactSegments: false
+    mode: weather_gov_html

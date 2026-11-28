@@ -3398,6 +3398,12 @@ func isValidYouTubeVideoIDFmtGo(id string) bool {
 // ExtractYouTubeWatchMetadataFromHTML extracts `ytInitialPlayerResponse.videoDetails` metadata and clean Markdown
 // from a YouTube watch page HTML document without launching a browser.
 func ExtractYouTubeWatchMetadataFromHTML(rawHTML, urlStr string) *YouTubeWatchMeta {
+	if trimmedU := strings.TrimSpace(urlStr); trimmedU != "" {
+		lowU := strings.ToLower(trimmedU)
+		if !strings.Contains(lowU, "youtube.com") && !strings.Contains(lowU, "youtu.be") {
+			return nil
+		}
+	}
 	vdObjStart := -1
 	searchFrom := 0
 	for searchFrom < len(rawHTML) {

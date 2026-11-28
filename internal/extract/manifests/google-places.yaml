@@ -1,0 +1,56 @@
+# Shared Go + TypeScript Declarative Site Adapter: Google Places API (New) (#184)
+id: google-places
+name: Google Places API (New)
+category: commerce-social
+description: "Extracts place details and text/nearby search results from the official Google Places API (New) with required X-Goog-Api-Key and X-Goog-FieldMask headers."
+domains:
+  - developers.google.com
+universalEngine: true
+auth_mode: key
+exampleUrls:
+  - "https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw"
+  - "https://places.googleapis.com/v1/places:searchText?textQuery=coffee"
+
+routes:
+  - match:
+      hosts:
+        - places.googleapis.com
+      anyOf:
+        - pathEquals:
+            - /v1/places:searchText
+            - /v1/places:searchNearby
+      queryParams:
+        - name: textQuery
+          param: textQuery
+          charset: url_seg
+          maxLen: 120
+          optional: true
+          default: coffee
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: "{\"textQuery\":\"{textQuery}\"}"
+      headers:
+        X-Goog-FieldMask: "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.nationalPhoneNumber,places.googleMapsUri,places.primaryType,places.businessStatus,places.priceLevel"
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: google_places_json
+
+  - match:
+      hosts:
+        - places.googleapis.com
+      pathPrefix: /v1/places/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      headers:
+        X-Goog-FieldMask: "id,displayName,formattedAddress,rating,userRatingCount,websiteUri,nationalPhoneNumber,googleMapsUri,primaryType,businessStatus,priceLevel,regularOpeningHours"
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: google_places_json

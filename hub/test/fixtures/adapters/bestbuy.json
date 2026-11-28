@@ -1,0 +1,43 @@
+{
+  "adapterId": "bestbuy",
+  "mode": "twin",
+  "inputUrl": "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p",
+  "expectedFetchUrl": "https://api.bestbuy.com/v1/products/6500131.json",
+  "mockPayload": "{\"sku\":6500131,\"name\":\"ProView 32in 4K OLED Studio Monitor\",\"salePrice\":899.99,\"regularPrice\":999.99,\"upc\":\"012345678905\",\"modelNumber\":\"PV32OLED\",\"manufacturer\":\"ProView\",\"url\":\"https://www.bestbuy.com/site/demo-oled-monitor/6500131.p\",\"onlineAvailability\":true,\"shortDescription\":\"32-inch 4K UHD OLED reference monitor with USB-C power delivery.\"}",
+  "expectTitleIncludes": "ProView 32in 4K OLED Studio Monitor",
+  "expectMarkdownIncludes": [
+    "6500131",
+    "ProView",
+    "012345678905",
+    "899.99 USD",
+    "InStock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorCode\":\"404\",\"errorMessage\":\"The requested SKU was not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.bestbuy.com/error",
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-products-array",
+      "status": 200,
+      "payload": "{\"total\":0,\"products\":[]}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Best Buy</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -7,8 +7,8 @@ domains:
   - bumm.de
   - www.bumm.de
 exampleUrls:
-  - "https://bumm.de/en/product-detail/iq-x.html"
-  - "https://bumm.de/de/product-detail/iq-x.html"
+  - "https://bumm.de/en/product-detail/iq-xl-highbeam/"
+  - "https://bumm.de/de/produktdetail/briq-s/"
 
 htmlRoutes:
   - id: bumm-de
@@ -21,6 +21,12 @@ htmlRoutes:
       anyOf:
         - pathSegments:
             - product-detail
+            - param: slug
+              charset: url_seg
+              minLen: 1
+              maxLen: 160
+        - pathSegments:
+            - produktdetail
             - param: slug
               charset: url_seg
               minLen: 1

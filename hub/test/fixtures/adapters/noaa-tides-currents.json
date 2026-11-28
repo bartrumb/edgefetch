@@ -1,0 +1,37 @@
+{
+  "adapterId": "noaa-tides-currents",
+  "mode": "twin",
+  "inputUrl": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&datum=MLLW&format=json&product=water_level&station=8518750&time_zone=gmt&units=english",
+  "expectedFetchUrl": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&datum=MLLW&format=json&product=water_level&station=8518750&time_zone=gmt&units=english",
+  "mockPayload": "{\"metadata\":{\"id\":\"8518750\",\"name\":\"The Battery\",\"lat\":\"40.7006\",\"lon\":\"-74.0142\"},\"data\":[{\"t\":\"2026-11-28 05:42\",\"v\":\"3.465\",\"s\":\"0.075\",\"f\":\"1,0,0,0\",\"q\":\"p\"}]}",
+  "expectTitleIncludes": "The Battery",
+  "expectMarkdownIncludes": [
+    "8518750",
+    "3.465",
+    "2026-11-28 05:42"
+  ],
+  "negativeCases": [
+    {
+      "name": "coops-error-json",
+      "status": 200,
+      "payload": "{\"error\":{\"message\":\"No data was found. This product may not be offered at this station at the requested time.\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.tidesandcurrents.noaa.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>CO-OPS API unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>CO-OPS</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

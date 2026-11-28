@@ -1,0 +1,36 @@
+{
+  "adapterId": "hardware-farm-specs",
+  "mode": "html",
+  "inputUrl": "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-kit-with-20-ah-battery-and-charger-59420.html",
+  "mockPayload": "<!doctype html><html><head><title>BAUER 20V Brushless Cordless 1/2 in. Drill/Driver Kit</title></head><body><main><h1>20V Brushless Cordless 1/2 in. Drill/Driver Kit</h1><table class=\"tech-specs\"><tr><th>Chuck Size</th><td>1/2 in.</td></tr><tr><th>Voltage</th><td>20V</td></tr></table></main><script>window.__APOLLO_STATE__ = {\"SimpleProduct:24532\":{\"__typename\":\"SimpleProduct\",\"sku\":\"59420\",\"upc\":\"193175468475\",\"name\":\"20V Brushless Cordless 1/2 in. Drill/Driver Kit\",\"short_description\":\"High-torque brushless 20V drill/driver kit with 2.0 Ah battery and charger.\",\"price_range\":{\"minimum_price\":{\"final_price\":{\"value\":79.99,\"currency\":\"USD\"}}}}};</script></body></html>",
+  "expectTitleIncludes": "20V Brushless Cordless 1/2 in. Drill/Driver Kit",
+  "expectMarkdownIncludes": [
+    "59420",
+    "193175468475",
+    "79.99 USD",
+    "Chuck Size"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.harborfreight.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Harbor Freight</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

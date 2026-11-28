@@ -1,0 +1,35 @@
+{
+  "adapterId": "kb-platform-pack",
+  "mode": "html",
+  "inputUrl": "https://docs.document360.com/docs/formatting",
+  "mockPayload": "<!doctype html><html lang=\"en\" data-d360-site-theme=\"light\"><head><title>Markdown formatting guide | Document360</title><meta property=\"og:site_name\" content=\"Document360\"></head><body><div role=\"navigation\" aria-label=\"Breadcrumb\" class=\"breadcrumb-nav\"><a href=\"/docs\">Docs</a><a href=\"/docs/editor\">Editor</a></div><h1 class=\"article-title\">Markdown formatting guide</h1><div class=\"article-info-top\">Updated on Nov 27, 2026</div><d360-article id=\"articleContent\" class=\"editor360-published-content md-article\"><article class=\"editor360-preview-content\"><p>Use standard Markdown syntax for headings, fenced code blocks, and callout blocks in Document360 articles.</p><h2>Code Blocks</h2><p>Wrap code samples in triple backticks with an optional language identifier.</p></article><div class=\"non-visibility-content\"><a href=\"/docs/next\">Next article</a></div><d360-feedback-question>Was this helpful?</d360-feedback-question></d360-article></body></html>",
+  "expectTitleIncludes": "Markdown formatting guide",
+  "expectMarkdownIncludes": [
+    "Docs > Editor",
+    "2026-11-27",
+    "standard Markdown syntax for headings"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html data-d360-site-theme=\"light\"><head><title>Oops! Page not found</title></head><body><h1></h1></body></html>"
+    },
+    {
+      "name": "redirect-to-login",
+      "status": 200,
+      "finalUrl": "https://helpjuice.com/users/sign_in",
+      "payload": "<!doctype html><html><head><title>Helpjuice Login</title><meta name=\"robots\" content=\"noindex\"></head><body><h1>Welcome Back!</h1><form action=\"/users/sign_in\"><input type=\"email\" name=\"user[email]\"><input type=\"password\" name=\"user[password]\"></form></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Knowledge base temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

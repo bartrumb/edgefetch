@@ -1985,3 +1985,61 @@ func TestV271NXDOMAINNotFound404AndSSRFBlockedMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestCrawlerUserAgentProfileAndMinIntervalPacing(t *testing.T) {
+	var seenUAs []string
+	var sleepLog []time.Duration
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenUAs = append(seenUAs, r.URL.Host+"|"+r.URL.Path+"|"+r.Header.Get("User-Agent"))
+		if r.URL.Path == "/robots.txt" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	c.allow = func(*url.URL) error { return nil }
+	c.Jitter = func(time.Duration) time.Duration { return 0 }
+	c.Sleep = func(_ context.Context, d time.Duration) error {
+		sleepLog = append(sleepLog, d)
+		return nil
+	}
+
+	// 1. Weather.gov host default + explicit UserAgentProfile override (robots.txt and page request both receive it)
+	res := c.Run(context.Background(), []Request{
+		{ID: "wx", URL: "http://api.weather.gov/points/39.7456,-97.0892", Kind: classify.KindJSON},
+		{ID: "osm1", URL: "http://nominatim.openstreetmap.org/search?q=boulder", Kind: classify.KindJSON},
+		{ID: "osm2", URL: "http://nominatim.openstreetmap.org/reverse?lat=40&lon=-105", Kind: classify.KindJSON},
+	}, Options{PauseMs: 50, Concurrency: 1})
+	for i, r := range res {
+		if r.Outcome != classify.OutcomeOK {
+			t.Fatalf("req %d expected OutcomeOK, got %+v", i, r)
+		}
+	}
+	wantWxUA := allowlistedUserAgentProfiles["weather-gov"]
+	wantOsmUA := allowlistedUserAgentProfiles["openstreetmap"]
+	if len(seenUAs) < 4 {
+		t.Fatalf("expected robots+page UAs recorded, got %v", seenUAs)
+	}
+	if !strings.Contains(seenUAs[0], wantWxUA) || !strings.Contains(seenUAs[1], wantWxUA) {
+		t.Fatalf("expected weather.gov robots & page fetch to send %q, got %v", wantWxUA, seenUAs[:2])
+	}
+	if !strings.Contains(seenUAs[2], wantOsmUA) || !strings.Contains(seenUAs[3], wantOsmUA) {
+		t.Fatalf("expected openstreetmap robots & page fetch to send %q, got %v", wantOsmUA, seenUAs[2:4])
+	}
+	hasOneSecFloor := false
+	for _, d := range sleepLog {
+		if d >= 1000*time.Millisecond {
+			hasOneSecFloor = true
+			break
+		}
+	}
+	if !hasOneSecFloor {
+		t.Fatalf("expected openstreetmap 1000ms minIntervalMs floor enforced even with PauseMs=50; sleepLog=%v", sleepLog)
+	}
+	// Arbitrary unallowlisted profile falls back cleanly to DefaultUserAgent
+	if got := ResolveEffectiveUserAgent("EvilBot/9.0\r\nX-Injected: 1", "example.com", DefaultUserAgent); got != DefaultUserAgent {
+		t.Fatalf("expected unallowlisted profile fallback to DefaultUserAgent, got %q", got)
+	}
+}

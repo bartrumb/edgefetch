@@ -1,0 +1,43 @@
+{
+  "adapterId": "confluence-public",
+  "mode": "twin",
+  "inputUrl": "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module",
+  "expectedFetchUrl": "https://openmrs.atlassian.net/wiki/rest/api/content/25462110?expand=body.view,space,version,ancestors",
+  "mockPayload": "{\"id\":\"25462110\",\"type\":\"page\",\"status\":\"current\",\"title\":\"Reporting Module\",\"space\":{\"key\":\"docs\",\"name\":\"Documentation\",\"type\":\"global\"},\"version\":{\"number\":14,\"when\":\"2017-12-17T01:19:15.000Z\",\"by\":{\"publicName\":\"Documentation Contributor\"}},\"ancestors\":[{\"title\":\"OpenMRS Documentation\"},{\"title\":\"Reporting\"}],\"body\":{\"view\":{\"value\":\"<div class=\\\"contentLayout2\\\"><p>The Reporting Module lets administrators build cohort queries and scheduled patient reports.</p></div>\"}}}",
+  "expectTitleIncludes": "Reporting Module",
+  "expectMarkdownIncludes": [
+    "Documentation (docs)",
+    "OpenMRS Documentation > Reporting",
+    "2017-12-17T01:19:15.000Z",
+    "cohort queries"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"statusCode\":404,\"message\":\"com.atlassian.confluence.api.service.exceptions.NotFoundException: No content found with id: 999999999999\"}"
+    },
+    {
+      "name": "http-403-private-space",
+      "status": 403,
+      "payload": "{\"statusCode\":403,\"message\":\"403 FORBIDDEN \\\"Request rejected because caller cannot access Confluence\\\"\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://openmrs.atlassian.net/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Unable to load Confluence page.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Atlassian Cloud maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/wiki.js\"></script></body></html>"
+    }
+  ]
+}

@@ -77,7 +77,6 @@ var (
 	reTitleTag     = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
 	reMetaTag      = newLazyRegexp(`(?is)<meta\b[^>]*>`)
 	reLinkTag      = newLazyRegexp(`(?is)<link\b[^>]*>`)
-	reStyleContent = newLazyRegexp(`(?is)<style\b[^>]*>(.*?)</style>`)
 	reAttrPair     = newLazyRegexp(`(?is)([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+))`)
 
 	reAnchor    = newLazyRegexp(`(?is)<a\b([^>]*)>(.*?)</a>`)
@@ -101,10 +100,6 @@ var (
 	reSpaceRun  = newLazyRegexp(`[ \t]{2,}`)
 	reDupLink   = newLazyRegexp(`(\[[^\]]+\]\((https?://[^)\s]+)\))[ \t]*\((https?://[^)\s]+)\)`)
 	reDupInLink = newLazyRegexp(`\[([^\[\]\n]+?)[ \t]*\((https?://[^)\s]+)\)\]\((https?://[^)\s]+)\)`)
-
-	reHexColor   = newLazyRegexp(`#[0-9a-fA-F]{6}\b`)
-	reFontFamily = newLazyRegexp(`(?i)font-family\s*:\s*([^;}{]+)`)
-	reGoogleFont = newLazyRegexp(`(?i)fonts\.googleapis\.com/css2?\?family=([^&"'\s>]+)`)
 
 	reEmail = newLazyRegexp(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`)
 	reSSN   = newLazyRegexp(`\b\d{3}-\d{2}-\d{4}\b`)
@@ -791,35 +786,114 @@ func scanHeadMetadata(rawHTML string, base *url.URL) BrandingProfile {
 	return p
 }
 
+func isASCIIHexByteExtract(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
+}
+
+func isASCIIWordByteExtract(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '_'
+}
+
 func extractStyleSignals(rawHTML string) (colors, fonts []string) {
-	lowHTML := asciiLowerExtractString(rawHTML)
-	hasStyle := strings.Contains(lowHTML, "</style")
-	hasGoogleFont := strings.Contains(lowHTML, "fonts.googleapis.com")
-	if !hasStyle && !hasGoogleFont {
+	if rawHTML == "" {
 		return nil, nil
 	}
 	seenColor := make(map[string]bool)
 	var styleBuf strings.Builder
-	if hasStyle {
-		for _, m := range reStyleContent.FindAllStringSubmatch(rawHTML, 25) {
-			if len(m) >= 2 {
-				styleBuf.WriteString(m[1])
-				styleBuf.WriteByte('\n')
+	{
+		pos := 0
+		blocks := 0
+		n := len(rawHTML)
+		for pos < n && blocks < 25 {
+			ltRel := strings.IndexByte(rawHTML[pos:], '<')
+			if ltRel < 0 {
+				break
 			}
+			tagStart := pos + ltRel
+			if tagStart+7 < n && (rawHTML[tagStart+1] == 's' || rawHTML[tagStart+1] == 'S') {
+				if hasASCIIPrefixFoldExtractGo(rawHTML[tagStart+1:], "script") {
+					nb := rawHTML[tagStart+7]
+					if nb == '>' || nb == ' ' || nb == '\t' || nb == '\n' || nb == '\r' || nb == '/' {
+						gtRel := strings.IndexByte(rawHTML[tagStart+7:], '>')
+						if gtRel < 0 {
+							break
+						}
+						bodyStart := tagStart + 7 + gtRel + 1
+						closeRel := indexFoldASCIIExtract(rawHTML[bodyStart:], "</script")
+						if closeRel < 0 {
+							break
+						}
+						closeEndRel := strings.IndexByte(rawHTML[bodyStart+closeRel+8:], '>')
+						if closeEndRel < 0 {
+							pos = bodyStart + closeRel + 8
+						} else {
+							pos = bodyStart + closeRel + 8 + closeEndRel + 1
+						}
+						continue
+					}
+				}
+				if hasASCIIPrefixFoldExtractGo(rawHTML[tagStart+1:], "style") {
+					afterName := tagStart + 6
+					nb := rawHTML[afterName]
+					if nb == '>' || nb == ' ' || nb == '\t' || nb == '\n' || nb == '\r' || nb == '/' || nb == '\v' || nb == '\f' {
+						gtRel := strings.IndexByte(rawHTML[afterName:], '>')
+						if gtRel < 0 {
+							break
+						}
+						innerStart := afterName + gtRel + 1
+						closeRel := indexFoldASCIIExtract(rawHTML[innerStart:], "</style")
+						if closeRel < 0 {
+							break
+						}
+						innerEnd := innerStart + closeRel
+						styleBuf.WriteString(rawHTML[innerStart:innerEnd])
+						styleBuf.WriteByte('\n')
+						blocks++
+						closeEndRel := strings.IndexByte(rawHTML[innerEnd+7:], '>')
+						if closeEndRel < 0 {
+							pos = innerEnd + 7
+						} else {
+							pos = innerEnd + 7 + closeEndRel + 1
+						}
+						continue
+					}
+				}
+			}
+			pos = tagStart + 1
 		}
 	}
 	styleText := styleBuf.String()
-	for _, c := range reHexColor.FindAllString(styleText, 60) {
-		lc := strings.ToLower(c)
-		if lc == "#ffffff" || lc == "#000000" {
-			continue
-		}
-		if !seenColor[lc] {
-			seenColor[lc] = true
-			colors = append(colors, lc)
-			if len(colors) >= 8 {
+	if styleText != "" {
+		hexMatches := 0
+		sPos := 0
+		sn := len(styleText)
+		for sPos < sn && hexMatches < 60 {
+			rel := strings.IndexByte(styleText[sPos:], '#')
+			if rel < 0 {
 				break
 			}
+			hIdx := sPos + rel
+			if hIdx+7 <= sn &&
+				isASCIIHexByteExtract(styleText[hIdx+1]) &&
+				isASCIIHexByteExtract(styleText[hIdx+2]) &&
+				isASCIIHexByteExtract(styleText[hIdx+3]) &&
+				isASCIIHexByteExtract(styleText[hIdx+4]) &&
+				isASCIIHexByteExtract(styleText[hIdx+5]) &&
+				isASCIIHexByteExtract(styleText[hIdx+6]) &&
+				(hIdx+7 == sn || !isASCIIWordByteExtract(styleText[hIdx+7])) {
+				hexMatches++
+				lc := asciiLowerExtractString(styleText[hIdx : hIdx+7])
+				if lc != "#ffffff" && lc != "#000000" && !seenColor[lc] {
+					seenColor[lc] = true
+					colors = append(colors, lc)
+					if len(colors) >= 8 {
+						break
+					}
+				}
+				sPos = hIdx + 7
+				continue
+			}
+			sPos = hIdx + 1
 		}
 	}
 
@@ -839,19 +913,93 @@ func extractStyleSignals(rawHTML string) (colors, fonts []string) {
 			fonts = append(fonts, f)
 		}
 	}
-	if hasGoogleFont {
-		for _, gm := range reGoogleFont.FindAllStringSubmatch(rawHTML, 10) {
-			if len(gm) >= 2 {
-				name := strings.Split(gm[1], ":")[0]
-				addFont(strings.ReplaceAll(name, "+", " "))
-			}
+	gfSearchHTML := rawHTML
+	if len(gfSearchHTML) > 128*1024 {
+		headLim := len(gfSearchHTML)
+		if headLim > 256*1024 {
+			headLim = 256 * 1024
+		}
+		headEnd := indexFoldASCIIExtract(gfSearchHTML[:headLim], "</head")
+		if headEnd > 0 {
+			gfSearchHTML = gfSearchHTML[:headEnd]
+		} else {
+			gfSearchHTML = gfSearchHTML[:128*1024]
 		}
 	}
-	for _, fm := range reFontFamily.FindAllStringSubmatch(styleText, 25) {
-		if len(fm) >= 2 {
-			for _, part := range strings.Split(fm[1], ",") {
-				addFont(part)
+	if indexFoldASCIIExtract(gfSearchHTML, "fonts.googleapis.com") >= 0 {
+		gPos := 0
+		gHits := 0
+		gn := len(gfSearchHTML)
+		const gfPrefix = "fonts.googleapis.com/css"
+		for gPos < gn && gHits < 10 {
+			rel := indexFoldASCIIExtract(gfSearchHTML[gPos:], gfPrefix)
+			if rel < 0 {
+				break
 			}
+			qIdx := gPos + rel + len(gfPrefix)
+			if qIdx < gn && gfSearchHTML[qIdx] == '2' {
+				qIdx++
+			}
+			if qIdx+8 <= gn && hasASCIIPrefixFoldExtractGo(gfSearchHTML[qIdx:], "?family=") {
+				valStart := qIdx + 8
+				valEnd := valStart
+				for valEnd < gn {
+					b := gfSearchHTML[valEnd]
+					if b == '&' || b == '"' || b == '\'' || b == '>' || b == ' ' || b == '\t' || b == '\n' || b == '\r' {
+						break
+					}
+					valEnd++
+				}
+				if valEnd > valStart {
+					gHits++
+					fam := gfSearchHTML[valStart:valEnd]
+					if colonIdx := strings.IndexByte(fam, ':'); colonIdx >= 0 {
+						fam = fam[:colonIdx]
+					}
+					addFont(strings.ReplaceAll(fam, "+", " "))
+				}
+				gPos = valEnd
+				continue
+			}
+			gPos = qIdx
+		}
+	}
+	if styleText != "" && len(fonts) < 6 {
+		fPos := 0
+		fHits := 0
+		sn := len(styleText)
+		for fPos < sn && fHits < 25 {
+			rel := indexFoldASCIIExtract(styleText[fPos:], "font-family")
+			if rel < 0 {
+				break
+			}
+			p := fPos + rel + len("font-family")
+			for p < sn && (styleText[p] == ' ' || styleText[p] == '\t' || styleText[p] == '\n' || styleText[p] == '\r') {
+				p++
+			}
+			if p >= sn || styleText[p] != ':' {
+				fPos = p
+				continue
+			}
+			p++
+			for p < sn && (styleText[p] == ' ' || styleText[p] == '\t' || styleText[p] == '\n' || styleText[p] == '\r') {
+				p++
+			}
+			valEnd := p
+			for valEnd < sn {
+				b := styleText[valEnd]
+				if b == ';' || b == '}' || b == '{' {
+					break
+				}
+				valEnd++
+			}
+			if valEnd > p {
+				fHits++
+				for _, part := range strings.Split(styleText[p:valEnd], ",") {
+					addFont(part)
+				}
+			}
+			fPos = valEnd
 		}
 	}
 	return colors, fonts

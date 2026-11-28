@@ -10,7 +10,13 @@
  */
 
 import type { AdapterCategory } from './extractors/types';
+import type { ApiKeyVaultStore } from './api-keys';
 import { executeJobsCall, type JobsToolPayload } from './jobs';
+import {
+  classifyClosedApiMcpTarget,
+  filterVendorListedTools,
+  isInternalOnlyDealerPortalTarget,
+} from './mcp-catalog';
 import {
   executeFederatedMcpQuery,
   extractMarkdownFromQueryMcpBody,
@@ -21,6 +27,7 @@ import {
   tryScrapeViaConnectedMcp,
   type QueryMcpCallInput,
 } from './mcp-federation';
+import { isCommunityMcpBlocked } from './mcp-registry';
 import {
   filterSafeCachedMcpTools,
   isCachedMcpToolPermitted,
@@ -65,7 +72,12 @@ import {
   rankChunksInMemory,
   resolveUserCollectionId,
 } from './search-index';
-import { isPrivateRequestPayload, type OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+} from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
 
@@ -466,6 +478,7 @@ export async function startOrExecuteAgentCall(params: {
   userId?: string;
   sessionSigningSecret?: string;
   vaultStore?: McpVaultStore;
+  apiKeyVaultStore?: ApiKeyVaultStore;
   /** Hub access policy: lets the run use MCP servers other users shared with the caller (owner keeps credentials). */
   accessPolicy?: AccessPolicyStore;
   accessPolicyCacheKey?: string | object;
@@ -485,6 +498,7 @@ export async function startOrExecuteAgentCall(params: {
     principal = 'api',
     sessionSigningSecret,
     vaultStore,
+    apiKeyVaultStore,
     waitUntil,
     wantSseStream = false,
     llmFetchFn,
@@ -510,6 +524,13 @@ export async function startOrExecuteAgentCall(params: {
   const federatedServerRef = (row: { userId: string; slug: string }): string =>
     row.userId === effectiveUserId ? row.slug : `${row.userId}/${row.slug}`;
   const agentTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    return {
+      kind: 'json',
+      status: 400,
+      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, userId)),
+    };
+  }
 
   const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim() : '';
   if (!prompt) {
@@ -687,22 +708,48 @@ export async function startOrExecuteAgentCall(params: {
 
   try {
     const allowedMcpToolSet = parsedAllowedMcpTools.allowed;
-    const isCachedToolPermittedForAgentRun = (srvSlug: string, tool: CachedMcpToolSchema): boolean =>
-      canInvokeFederatedMcp && isCachedMcpToolPermitted(srvSlug, tool, allowedMcpToolSet);
+    const isCachedToolPermittedForAgentRun = (srv: StoredMcpServerRow, tool: CachedMcpToolSchema): boolean =>
+      canInvokeFederatedMcp &&
+      isCachedMcpToolPermitted(srv.slug, tool, allowedMcpToolSet, srv.remoteOrigin, allowedMcpToolSet.size > 0);
 
     const routerStart = Date.now();
     const userConnectedMcps =
       vaultStore && wantsConnectedMcps && canInvokeFederatedMcp
         ? (await listRunnableMcpServers(vaultStore))
             .filter(
-              (s) =>
-                s.enabled &&
-                isValidMcpConnectorSlug(s.slug) &&
-                requestedMcpServerSelectors.some((sel) => doesMcpServerSelectorMatchRow(sel, s)),
+              (s) => {
+                const sMeta = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
+                return (
+                  s.enabled &&
+                  isValidMcpConnectorSlug(s.slug) &&
+                  !isCommunityMcpBlocked({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                    trustTier: sMeta.trustTier,
+                    untrusted: sMeta.untrusted,
+                    source: sMeta.source,
+                  }) &&
+                  !classifyClosedApiMcpTarget({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                  }).refused &&
+                  !isInternalOnlyDealerPortalTarget({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                  }) &&
+                  requestedMcpServerSelectors.some((sel) => doesMcpServerSelectorMatchRow(sel, s))
+                );
+              },
             )
             .map((s) => {
-              const safeTools = filterSafeCachedMcpTools(s.cachedTools).filter((t) =>
-                isCachedToolPermittedForAgentRun(s.slug, t),
+              const safeTools = filterVendorListedTools(s, filterSafeCachedMcpTools(s.cachedTools)).filter((t) =>
+                isCachedToolPermittedForAgentRun(s, t),
               );
               return { ...s, cachedTools: safeTools, toolCount: safeTools.length };
             })
@@ -1001,6 +1048,8 @@ export async function startOrExecuteAgentCall(params: {
                   selfHost,
                   userId,
                   source: `agent:${principal}:jobs-scrape`,
+                  ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
                   ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
                 });
                 return { status: scRes.status, body: scRes.body };
@@ -1286,6 +1335,7 @@ export async function startOrExecuteAgentCall(params: {
               vaultMasterKey: env.VAULT_MASTER_KEY,
               fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch,
               selfHost,
+              ...(agentTracer ? { tracer: agentTracer } : {}),
             });
             touchedConnectedMcp = true;
             record.visibility = 'private';
@@ -1424,6 +1474,8 @@ export async function startOrExecuteAgentCall(params: {
             selfHost,
             userId,
             source: `agent:${principal}:scrape`,
+            ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+            ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
             ...(scTracer ? { tracer: scTracer } : {}),
           });
           const fullMd = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';

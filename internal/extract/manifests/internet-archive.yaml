@@ -7,7 +7,7 @@ domains:
   - archive.org
   - www.archive.org
 exampleUrls:
-  - https://archive.org/details/apollo11-audio
+  - https://archive.org/details/07-28-16_Space-to-Grounds.zip
 
 # Match /details/<identifier> (2..120 safe pkg chars; rejects leading '@')
 match:

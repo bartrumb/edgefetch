@@ -1,0 +1,24 @@
+# Shared Go + TypeScript Declarative Site Adapter: Supreme Court of the United States (#65)
+id: supremecourt-gov
+name: U.S. Supreme Court Opinions, Dockets & Orders
+category: public-records
+description: "Robots-enforced HTML adapter for Supreme Court slip opinions, public docket files, and orders of the Court."
+domains:
+  - supremecourt.gov
+  - www.supremecourt.gov
+auth_mode: html
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://www.supremecourt.gov/opinions/slipopinion/24"
+  - "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html"
+  - "https://www.supremecourt.gov/orders/ordersofthecourt/24"
+
+htmlRoutes:
+  - id: supremecourt-gov
+    match:
+      anyOf:
+        - pathPrefix: /opinions/
+        - pathPrefix: /docket/
+        - pathPrefix: /orders/
+    mode: supremecourt_html

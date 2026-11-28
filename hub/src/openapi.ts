@@ -1214,13 +1214,30 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
         },
       },
+      '/v1/mcp/catalog': {
+        get: {
+          tags: ['Coordinator & MCP'],
+          operationId: 'listOfficialVendorMcpCatalog',
+          summary: 'List curated Official Vendor Remote MCP Catalog (26 vendors)',
+          description:
+            'Returns the curated 26 Official Vendor Remote MCP catalog entries with readOnlyOnly lock flags, endpoints, transports, and supported domains.',
+          security: authReadSecurity(),
+          responses: {
+            '200': {
+              description: 'Curated Official Vendor Remote MCP catalog list.',
+              content: jsonContent(schemaRef('GenericOkResponse')),
+            },
+            ...standardAuthErrorResponses(),
+          },
+        },
+      },
       '/v1/mcp/registry': {
         get: {
           tags: ['Coordinator & MCP'],
           operationId: 'discoverMcpRegistry',
-          summary: 'Search Official MCP Registry and Glama MCP Directory',
+          summary: 'Search Official Vendor Catalog, Official MCP Registry, and Community Directories',
           description:
-            'Queries both `registry.modelcontextprotocol.io` and `glama.ai` via `SAFE_PUBLIC_FETCH`, fusing server manifests, remote Streamable HTTP/SSE endpoints, required auth headers, and associated web domains.',
+            'Queries the curated 26-vendor Official Remote MCP catalog alongside `registry.modelcontextprotocol.io`, `glama.ai`, and PulseMCP via `SAFE_PUBLIC_FETCH`, fusing server manifests, remote Streamable HTTP/SSE endpoints, trustTier/untrusted flags, and associated web domains.',
           security: authReadSecurity(),
           parameters: [
             {
@@ -1248,13 +1265,13 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               name: 'limit',
               in: 'query',
               required: false,
-              description: 'Maximum registry entries to return (`1..50`, default `20`).',
-              schema: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+              description: 'Maximum registry entries to return (`1..100`, default `20`).',
+              schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
             },
           ],
           responses: {
             '200': {
-              description: 'Normalized dual-source MCP registry search results.',
+              description: 'Normalized multi-source MCP catalog and registry search results.',
               content: jsonContent(schemaRef('GenericOkResponse')),
             },
             ...standardAuthErrorResponses(),
@@ -1284,7 +1301,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'queryConnectedMcp',
           summary: 'List or invoke tools on a user-connected federated MCP server',
           description:
-            'Executes `list_connected`, `list_tools`, or `call_tool` over Streamable HTTP / SSE against a user-isolated `AES-256-GCM` vault connector, auto-refreshing OAuth 2.1 tokens and scrubbing indirect prompt injections (`visibility: "private"`). Requires OAuth scope `mcp:call` (or `CALLER_TOKEN` / `MCP_TOKEN`) when `action` is `"call_tool"`.',
+            'Executes `list_connected`, `list_tools`, or `call_tool` over Streamable HTTP / legacy HTTP+SSE / virtual OAuth REST against a user-isolated `AES-256-GCM` vault connector, auto-refreshing OAuth 2.1 tokens, enforcing vendor readOnlyOnly locks and writeConsent, and scrubbing indirect prompt injections (`visibility: "private"`). Requires OAuth scope `mcp:call` (or `CALLER_TOKEN` / `MCP_TOKEN`) when `action` is `"list_tools"` or `"call_tool"`.',
           security: authMcpQuerySecurity(),
           requestBody: {
             required: true,

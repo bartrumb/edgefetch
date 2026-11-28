@@ -1,12 +1,35 @@
 {
   "adapterId": "sram-docs",
   "mode": "html",
-  "inputUrl": "https://docs.sram.com/en-US/publications/7E6x3h233022a92169062b0b32331510?models=fc-red-d1",
+  "inputUrl": "https://docs.sram.com/en-US/publications/2eIzVnWuTRM7vhoKQjadQr?models=fc-red-d1",
   "mockPayload": "<!doctype html><html><body><nav aria-label=\"breadcrumb\"><a href=\"/en-US\">SRAM</a></nav><main><h1 class=\"ft-topic-title\">RED AXS Crankset</h1><div class=\"ft-topic-content\"><p>Torque to 54 Nm.</p><a href=\"/manuals/red-axs.pdf\">Manual PDF</a></div></main></body></html>",
   "expectMarkdownIncludes": [
     "RED AXS Crankset",
     "54 Nm",
     "fc-red-d1",
     "https://docs.sram.com/manuals/red-axs.pdf"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Document Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://docs.sram.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SRAM Docs</title></head><body><div id=\"app\"></div><script src=\"/assets/app.js\"></script></body></html>"
+    }
   ]
 }

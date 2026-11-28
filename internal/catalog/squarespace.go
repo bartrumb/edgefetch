@@ -527,7 +527,6 @@ func ExtractSquarespaceCommerceHTML(rawURL, rawHTML, _ string, extractorID strin
 		return nil
 	}
 	origin := strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
-	doc := extract.ParseHTMLDoc(rawHTML, 2*1024*1024)
 
 	if prodLD := firstJSONLDProductCommerce(rawHTML); prodLD != nil {
 		title := SanitizeCommerceField(prodLD["name"], 400)
@@ -584,6 +583,7 @@ func ExtractSquarespaceCommerceHTML(rawURL, rawHTML, _ string, extractorID strin
 		}
 	}
 
+	doc := extract.ParseHTMLDoc(rawHTML, 2*1024*1024)
 	cards := doc.Select(".ProductList-item, .product-item, .grid-item", 60)
 	if len(cards) == 0 {
 		return nil

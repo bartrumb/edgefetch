@@ -987,7 +987,11 @@ func extractSpecTableProductSliceGo(rawBody, finalURL, fallbackTitle, fallbackDe
 			if camel := toCamelSpecKeySliceGo(baseKey); camel != "" {
 				specs[camel] = val
 			}
-		case "upc", "ean", "ean-13", "ean13", "gtin", "gtin-13", "gtin-12", "gtin-8", "gtin-14", "barcode", "isbn", "isbn-10", "isbn-13":
+		case "isbn-10":
+			if camel := toCamelSpecKeySliceGo(baseKey); camel != "" {
+				specs[camel] = val
+			}
+		case "upc", "ean", "ean-13", "ean13", "gtin", "gtin-13", "gtin-12", "gtin-8", "gtin-14", "barcode", "isbn", "isbn-13":
 			if gtin == "" {
 				if g := plausibleGTINGo(val); g != "" {
 					gtin = g

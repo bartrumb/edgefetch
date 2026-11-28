@@ -723,6 +723,8 @@ func HasExecutableScriptTag(rawHTML string) bool {
 			tVal = strings.ToLower(strings.TrimSpace(firstNonEmpty(tm[1], tm[2], tm[3])))
 		}
 		if tVal == "application/ld+json" ||
+			tVal == "application/ld&#x2b;json" ||
+			tVal == "application/ld&#43;json" ||
 			tVal == "application/json" ||
 			tVal == "text/plain" ||
 			tVal == "text/template" ||

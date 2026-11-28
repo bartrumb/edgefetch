@@ -302,6 +302,16 @@ func handlePhase2CatalogRawRPC(op string, meta json.RawMessage, rawStr string) (
 		}
 		return map[string]any{"doc": catalog.FormatMagento2RenderInfoJSON(rawStr, m.OrigURL, m.FallbackHTML)}, true, nil
 
+	case "commerce_format_wave2a_mode":
+		var m struct {
+			Mode    string `json:"mode"`
+			OrigURL string `json:"origUrl"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		return map[string]any{"doc": catalog.FormatWave2aCommerceMode(m.Mode, rawStr, m.OrigURL)}, true, nil
+
 	case "commerce_extract_magento2_html":
 		var m struct {
 			URL             string `json:"url"`

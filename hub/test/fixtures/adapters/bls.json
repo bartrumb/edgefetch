@@ -1,0 +1,43 @@
+{
+  "adapterId": "bls",
+  "mode": "twin",
+  "inputUrl": "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0",
+  "expectedFetchUrl": "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0",
+  "mockPayload": "{\"status\":\"REQUEST_SUCCEEDED\",\"responseTime\":142,\"message\":[],\"Results\":{\"series\":[{\"seriesID\":\"CUUR0000SA0\",\"data\":[{\"year\":\"2026\",\"period\":\"M10\",\"periodName\":\"October\",\"latest\":\"true\",\"value\":\"337.511\",\"footnotes\":[{}]},{\"year\":\"2026\",\"period\":\"M09\",\"periodName\":\"September\",\"value\":\"336.912\",\"footnotes\":[{}]}]}]}}",
+  "expectTitleIncludes": "CUUR0000SA0",
+  "expectMarkdownIncludes": [
+    "REQUEST_SUCCEEDED",
+    "CUUR0000SA0",
+    "337.511",
+    "October"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"REQUEST_NOT_SUCCEEDED\",\"message\":[\"Series not found\"]}"
+    },
+    {
+      "name": "http-403-waf",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.bls.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>BLS API error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1><p>BLS public API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

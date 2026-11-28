@@ -231,11 +231,11 @@ function isNonSuppressibleAuditRequest(request: Request): boolean {
   return false;
 }
 
-function isNonSuppressibleAuditSpanName(name: string): boolean {
+export function isNonSuppressibleAuditSpanName(name: string): boolean {
   return (
     name.startsWith('edgefetch.admin.') ||
     name.startsWith('edgefetch.oauth.') ||
-    name === 'edgefetch.mcp.tool' ||
+    name.startsWith('edgefetch.mcp.') ||
     name === 'edgefetch.mcp_query' ||
     name === 'edgefetch.mcp_registry' ||
     name.startsWith('edgefetch.agent.')
@@ -384,7 +384,8 @@ export function buildOtlpTracePayload(params: {
 }
 
 const SENSITIVE_ATTR_KEY_RE =
-  /(?:token|secret|password|authorization|cookie|api[_.-]?key|credential|private[_.-]?key|bearer|csrf|sealed|verifier|session[_.-]?id)/i;
+  /(?:token|secret|password|authorization|cookie|api[_.-]?key|web[_.-]?key|registration[_.-]?key|passkey|auth[_.-]?key|credential|private[_.-]?key|bearer|csrf|sealed|verifier|session[_.-]?id)/i;
+const SENSITIVE_CASE_SENSITIVE_ATTR_KEY_RE = /(?:^|[._-])UserID$/;
 const URL_ATTR_KEY_RE = /^(?:url\.full|http\.url|url|target\.url|origin\.url)$/i;
 
 function scrubFreeTextUrlsAndSecrets(raw: string): string {
@@ -407,9 +408,10 @@ function scrubFreeTextUrlsAndSecrets(raw: string): string {
     .replace(/\bBasic(?:[ \t]+|[ \t]*:[ \t]*)\S+/gi, 'Basic [redacted]')
     .replace(/\b(?:efc|efa|efr)_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
     .replace(
-      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)[ \t]*[:=][ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
+      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorization[_.-]?key|passkey|auth[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
       '$1[redacted]',
-    );
+    )
+    .replace(/(\bUserID["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/g, '$1[redacted]');
 }
 
 function redactInlineSecrets(raw: string): string {
@@ -454,9 +456,10 @@ export function sanitizeUrlForSpan(rawUrl: string): string {
     .replace(/:\/\/[^/?#\s]+@/g, '://')
     .replace(/[?#].*$/, '')
     .replace(
-      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)[ \t]*[:=][ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
+      /(\b[a-z0-9_.-]{0,32}(?:api[_.-]?key|web[_.-]?key|registration[_.-]?key|authorization[_.-]?key|passkey|auth[_.-]?key|access[_.-]?token|refresh[_.-]?token|client[_.-]?secret|token|secret|password|passwd|pwd|signature|sig|code)["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/gi,
       '$1[redacted]',
     )
+    .replace(/(\bUserID["']?[ \t]*(?:[:=]|%3[Dd])[ \t]*["']?)([^\s&"'`,;)\]}]+)/g, '$1[redacted]')
     .slice(0, 512);
 }
 
@@ -467,7 +470,7 @@ export function sanitizeSpanAttributes(attrs?: SpanAttributes): Record<string, s
   for (const [key, value] of Object.entries(attrs)) {
     if (value === undefined) continue;
     if (typeof value === 'string') {
-      if (SENSITIVE_ATTR_KEY_RE.test(key)) {
+      if (SENSITIVE_ATTR_KEY_RE.test(key) || SENSITIVE_CASE_SENSITIVE_ATTR_KEY_RE.test(key)) {
         out[key] = '[redacted]';
       } else if (URL_ATTR_KEY_RE.test(key)) {
         out[key] = sanitizeUrlForSpan(value).slice(0, 512);
@@ -667,7 +670,7 @@ function classifyBatchAuthStatus(
       s.kind === 3 ||
       s.name === 'edgefetch.dispatch' ||
       s.name.startsWith('edgefetch.fetch.') ||
-      s.name === 'edgefetch.mcp.tool' ||
+      s.name.startsWith('edgefetch.mcp.') ||
       s.name.startsWith('edgefetch.agent.') ||
       s.attributes?.['admin.outcome'] === 'authenticated' ||
       s.attributes?.['admin.outcome'] === 'logged_out' ||

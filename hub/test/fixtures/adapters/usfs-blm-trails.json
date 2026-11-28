@@ -1,0 +1,37 @@
+{
+  "adapterId": "usfs-blm-trails",
+  "mode": "twin",
+  "inputUrl": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?f=json&outFields=trail_name%2Ctrail_no%2Ctrail_type%2Ctrail_class%2Ctrail_surface%2Csegment_length%2Cadmin_org&resultRecordCount=2&returnGeometry=false&where=1%3D1",
+  "expectedFetchUrl": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?f=json&outFields=trail_name%2Ctrail_no%2Ctrail_type%2Ctrail_class%2Ctrail_surface%2Csegment_length%2Cadmin_org&resultRecordCount=2&returnGeometry=false&where=1%3D1",
+  "mockPayload": "{\"displayFieldName\":\"TRAIL_NAME\",\"features\":[{\"attributes\":{\"trail_name\":\"PACIFIC CREST NATIONAL SCENIC TRAIL\",\"trail_no\":\"2000\",\"trail_type\":\"TERRA\",\"trail_class\":\"TC3\",\"trail_surface\":\"NATIVE\",\"segment_length\":2.45,\"admin_org\":\"0516\"}}]}",
+  "expectTitleIncludes": "PACIFIC CREST",
+  "expectMarkdownIncludes": [
+    "2000",
+    "TERRA",
+    "0516"
+  ],
+  "negativeCases": [
+    {
+      "name": "arcgis-service-not-found-404",
+      "status": 200,
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Service EDW/EDW_TrailNFS_01/MapServer not found\",\"details\":[]}}"
+    },
+    {
+      "name": "empty-features",
+      "status": 200,
+      "payload": "{\"features\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apps.fs.usda.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ArcGIS</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

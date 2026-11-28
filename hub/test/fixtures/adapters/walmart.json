@@ -1,0 +1,43 @@
+{
+  "adapterId": "walmart",
+  "mode": "twin",
+  "inputUrl": "https://www.walmart.com/ip/132000132",
+  "expectedFetchUrl": "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132",
+  "mockPayload": "{\"itemId\":132000132,\"name\":\"Stainless Steel Thermal French Press 34oz\",\"salePrice\":29.50,\"msrp\":39.99,\"upc\":\"084116100132\",\"brandName\":\"KitchenPro\",\"stock\":\"Available\",\"productUrl\":\"https://www.walmart.com/ip/132000132\",\"shortDescription\":\"Double-wall insulated stainless steel French press coffee maker.\"}",
+  "expectTitleIncludes": "Stainless Steel Thermal French Press",
+  "expectMarkdownIncludes": [
+    "132000132",
+    "KitchenPro",
+    "084116100132",
+    "29.50 USD",
+    "Available"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[{\"code\":404,\"message\":\"Item not found\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://developer.api.walmart.com/not-found",
+      "payload": "<html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-items-array",
+      "status": 200,
+      "payload": "{\"items\":[]}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Walmart</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

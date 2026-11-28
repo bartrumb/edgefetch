@@ -3642,7 +3642,7 @@ test('R8-MCP: mcp:call scrape scope enforcement, /v1/agent vault opt-in, v2.7.0 
     encryptedCredentials: legacyCiphertext,
     authSummary: { authMode: 'bearer', headerNames: ['Authorization'], maskedBadge: 'Bearer' },
     domains: ['linear.app'],
-    cachedTools: [{ name: 'ping', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
+    cachedTools: [{ name: 'get_issue', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
     toolCount: 1,
     enabled: true,
     lastVerifiedAt: 1,
@@ -3652,7 +3652,7 @@ test('R8-MCP: mcp:call scrape scope enforcement, /v1/agent vault opt-in, v2.7.0 
   });
   const legacyCallOut = await executeFederatedMcpQuery({
     userId: 'gh_1001',
-    input: { action: 'call_tool', server: 'legacy-linear', tool: 'ping', arguments: {} },
+    input: { action: 'call_tool', server: 'legacy-linear', tool: 'get_issue', arguments: {} },
     vaultStore: autoResealStore,
     vaultMasterKey: TEST_VAULT_KEY,
     selfHost: 'hub.example.com',
@@ -7578,7 +7578,7 @@ test('R10-P6: Vault v2 binds id+slug+authType+userId in AAD, stores external sec
       encryptedCredentials: sealedV2.ciphertext,
       authSummary: { authMode: 'bearer', headerNames: ['authorization'], maskedBadge: 'Bearer' },
       domains: ['linear.app'],
-      cachedTools: [{ name: 'ping', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
+      cachedTools: [{ name: 'get_issue', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
       toolCount: 1,
       enabled: true,
       lastVerifiedAt: 1,
@@ -7627,7 +7627,7 @@ test('R10-P6: Vault v2 binds id+slug+authType+userId in AAD, stores external sec
 
     const downgradeAttempt = await executeFederatedMcpQuery({
       userId: 'gh_1001',
-      input: { action: 'call_tool', server: 'linear-prod', tool: 'ping', arguments: {} },
+      input: { action: 'call_tool', server: 'linear-prod', tool: 'get_issue', arguments: {} },
       vaultStore,
       vaultMasterKey: TEST_VAULT_KEY,
       selfHost: 'hub.example.com',
@@ -7659,7 +7659,7 @@ test('R10-P6: Vault v2 binds id+slug+authType+userId in AAD, stores external sec
       }),
       authSummary: { authMode: 'bearer', headerNames: ['authorization'], maskedBadge: 'Bearer' },
       domains: ['notion.com'],
-      cachedTools: [{ name: 'ping', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
+      cachedTools: [{ name: 'get_page', readOnlyHint: true, inputSchema: { type: 'object', properties: {} } }],
       toolCount: 1,
       enabled: true,
       lastVerifiedAt: 1,
@@ -7675,7 +7675,7 @@ test('R10-P6: Vault v2 binds id+slug+authType+userId in AAD, stores external sec
 
     const legacyRead = await executeFederatedMcpQuery({
       userId: 'gh_1001',
-      input: { action: 'call_tool', server: 'legacy-notion', tool: 'ping', arguments: {} },
+      input: { action: 'call_tool', server: 'legacy-notion', tool: 'get_page', arguments: {} },
       vaultStore,
       vaultMasterKey: TEST_VAULT_KEY,
       selfHost: 'hub.example.com',
@@ -7696,7 +7696,7 @@ test('R10-P6: Vault v2 binds id+slug+authType+userId in AAD, stores external sec
     db.prepare("UPDATE user_mcp_servers SET slug = 'tampered-notion' WHERE id = 'mcp_legacy_v1'").run();
     const afterTamper = await executeFederatedMcpQuery({
       userId: 'gh_1001',
-      input: { action: 'call_tool', server: 'tampered-notion', tool: 'ping', arguments: {} },
+      input: { action: 'call_tool', server: 'tampered-notion', tool: 'get_page', arguments: {} },
       vaultStore,
       vaultMasterKey: TEST_VAULT_KEY,
       selfHost: 'hub.example.com',

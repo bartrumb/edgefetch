@@ -10,7 +10,7 @@ domains:
   - discuss.python.org
 universalEngine: true
 exampleUrls:
-  - https://community.home-assistant.io/t/websocket-reconnect-backoff/712345
+  - https://community.home-assistant.io/t/how-to-help-us-help-you-or-how-to-ask-a-good-question/114371
 
 # Matches /t/<slug>/<topicId> (requiring numeric topicId at segment 2)
 match:

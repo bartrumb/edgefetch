@@ -34,6 +34,12 @@ import {
   type HubSettingsStore,
 } from '../../src/dev-telemetry';
 import {
+  API_KEYS_VAULT_SQLITE_SCHEMA,
+  createSqliteApiKeyVaultStore,
+  type ApiKeyVaultStore,
+  type StoredUserApiKeyRow,
+} from '../../src/api-keys';
+import {
   ACCESS_POLICY_SQLITE_SCHEMA,
   createSqliteAccessPolicyStore,
   type AccessPolicyRuleRow,
@@ -370,6 +376,7 @@ export class LocalAgentHubCoordinator {
   public readonly engine: AgentHubEngine;
   public readonly oauth: OAuthStore;
   public readonly mcpVault: McpVaultStore;
+  public readonly apiKeyVault: ApiKeyVaultStore;
   public readonly activity: ActivityStore;
   public readonly settings: HubSettingsStore;
   public readonly hubSecrets: HubSecretsStore;
@@ -390,6 +397,7 @@ export class LocalAgentHubCoordinator {
       );
       ${OAUTH_SQLITE_SCHEMA}
       ${MCP_VAULT_SQLITE_SCHEMA}
+      ${API_KEYS_VAULT_SQLITE_SCHEMA}
       ${ACTIVITY_SQLITE_SCHEMA}
       ${HUB_SETTINGS_SQLITE_SCHEMA}
       ${HUB_SECRETS_SQLITE_SCHEMA}
@@ -473,6 +481,7 @@ export class LocalAgentHubCoordinator {
     });
     this.oauth = createSqliteOAuthStore(sqlLike);
     this.mcpVault = createSqliteMcpVaultStore(sqlLike);
+    this.apiKeyVault = createSqliteApiKeyVaultStore(sqlLike);
     this.activity = createSqliteActivityStore(sqlLike);
     this.settings = createSqliteHubSettingsStore(sqlLike);
     this.hubSecrets = createSqliteHubSecretsStore(sqlLike);
@@ -627,6 +636,10 @@ export class LocalAgentHubCoordinator {
       vaultDeleteServer: (userId: string, slug: string) => this.mcpVault.deleteServer(userId, slug),
       vaultPutOAuthState: (row: PendingMcpOAuthStateRow) => this.mcpVault.putOAuthState(row),
       vaultConsumeOAuthState: (stateHash: string, userId: string, now: number) => this.mcpVault.consumeOAuthState(stateHash, userId, now),
+      apiKeyGetEncryptedRow: (userId: string, provider: string) => this.apiKeyVault.getEncryptedRow(userId, provider),
+      apiKeyPutEncryptedRow: (row: StoredUserApiKeyRow) => this.apiKeyVault.putEncryptedRow(row),
+      apiKeyListUserKeys: (userId: string) => this.apiKeyVault.listUserKeys(userId),
+      apiKeyDeleteUserKey: (userId: string, provider: string) => this.apiKeyVault.deleteUserKey(userId, provider),
       getHubSetting: (k: string) => this.settings.getSetting(k),
       // AgentHubDO parity: hub_secrets + access policy RPCs (same names as the HubSecretsStore/AccessPolicyStore ports).
       listHubSecretRows: async () => this.hubSecrets.listHubSecretRows(),

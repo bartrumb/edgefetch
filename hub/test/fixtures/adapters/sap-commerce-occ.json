@@ -1,0 +1,35 @@
+{
+  "adapterId": "sap-commerce-occ",
+  "mode": "html",
+  "inputUrl": "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>KAY Lab-Grown Diamonds Large &amp; Small Link Bracelet 1/4 ct tw Sterling Silver 8\"</title><meta name=\"occ-backend-base-url\" content=\"https://ecomapi.jewels.com\"><script type=\"application/ld+json\" id=\"rental-seo-json-ld\">[{\"@context\":\"https://schema.org/\",\"@type\":\"Product\",\"@id\":\"https://jsorigin.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701\",\"name\":\"KAY Lab-Grown Diamonds Large & Small Link Bracelet 1/4 ct tw Sterling Silver 8&quot;\",\"description\":\"Larger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection\",\"image\":[\"/productimages/processed/V-238867701_0_800.jpg?pristine=true\",\"/productimages/processed/V-238867701_1_800.jpg?pristine=true\",\"/productimages/processed/V-238867701_2_800.jpg?pristine=true\"],\"offers\":{\"@type\":\"Offer\",\"availability\":\"https://schema.org/InStock\",\"url\":\"/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701\",\"price\":\"149.99\",\"priceCurrency\":\"USD\",\"priceValidUntil\":\"2026-11-29\",\"shippingDetails\":{\"@type\":\"OfferShippingDetails\",\"shippingRate\":{\"@type\":\"MonetaryAmount\",\"value\":\"9.95\",\"currency\":\"USD\"},\"shippingDestination\":{\"@type\":\"DefinedRegion\",\"addressCountry\":\"US\"},\"deliveryTime\":{\"@type\":\"ShippingDeliveryTime\",\"handlingTime\":{\"@type\":\"QuantitativeValue\",\"minValue\":2,\"maxValue\":3,\"unitCode\":\"DAY\"},\"transitTime\":{\"@type\":\"QuantitativeValue\",\"minValue\":2,\"maxValue\":5,\"unitCode\":\"DAY\"}}}},\"productID\":\"V-238867701\",\"sku\":\"238867701\",\"mpn\":\"238867701\",\"itemCondition\":\"https://schema.org/NewCondition\",\"brand\":{\"@type\":\"Brand\",\"name\":\"kay\"},\"color\":\"White\",\"size\":\"7 in\",\"pattern\":\"Cable\",\"hasMerchantReturnPolicy\":{\"@type\":\"MerchantReturnPolicy\",\"applicableCountry\":\"US\",\"returnPolicyCategory\":\"https://schema.org/MerchantReturnFiniteReturnWindow\",\"merchantReturnDays\":\"30\",\"returnMethod\":\"https://schema.org/ReturnByMail\",\"returnFees\":\"https://schema.org/FreeReturn\"},\"audience\":{\"@type\":\"PeopleAudience\",\"suggestedGender\":\"FEMALE\"},\"material\":\"Sterling Silver\",\"additionalProperty\":[{\"@type\":\"PropertyValue\",\"name\":\"Style\",\"value\":\"Fashion\"},{\"@type\":\"PropertyValue\",\"name\":\"Length\",\"value\":\"7 in\"}]}]</script></head><body><cx-storefront class=\"cx-page-layout\"></cx-storefront></body></html>",
+  "expectTitleIncludes": "KAY Lab-Grown Diamonds Large & Small Link Bracelet",
+  "expectMarkdownIncludes": [
+    "kay",
+    "149.99",
+    "238867701"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.kay.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Unable to load product.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Store</title></head><body><cx-storefront></cx-storefront><noscript>Enable JavaScript to browse the catalog.</noscript><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

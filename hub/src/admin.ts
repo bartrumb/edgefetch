@@ -32,6 +32,7 @@ import {
 } from './hub-secrets';
 import { MCP_TOOL_SCHEMAS } from './mcp';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
+import type { ApiKeyVaultStore } from './api-keys';
 import { MIN_TOKEN_LENGTH, SITE_ID_PATTERN, sameBytes } from './auth';
 import type { DevTelemetrySettingsView } from './dev-telemetry';
 import {
@@ -43,7 +44,8 @@ import {
   USERS_PROMOTED_BY_MIGRATION,
 } from './github-auth';
 import { testAndListRemoteMcpTools } from './mcp-federation';
-import { discoverMcps, isSafePublicHttpsUrl, validateConnectorDomains } from './mcp-registry';
+import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from './mcp-catalog';
+import { discoverMcps, isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from './mcp-registry';
 import {
   buildMaskedAuthSummary,
   completeDownstreamMcpOAuthCallback,
@@ -186,6 +188,7 @@ export interface AdminPortalDeps {
   metaDb?: D1Database;
   vaultMasterKey?: string;
   vaultStore?: McpVaultStore;
+  apiKeyVaultStore?: ApiKeyVaultStore;
   safePublicFetch?: typeof fetch;
   /** Glama MCP directory API key for the registry search (`GLAMA_API_KEY`); Glama is skipped without it. */
   glamaApiKey?: string;
@@ -1791,6 +1794,8 @@ async function withAdminAuditSpan<T>(
     | 'mcp_disconnect'
     | 'mcp_test'
     | 'mcp_oauth'
+    | 'api_keys_set'
+    | 'api_keys_delete'
     | 'secret_set'
     | 'secret_delete'
     | 'policy_set'
@@ -2104,6 +2109,10 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
                         ? ('mcp_test' as const)
                         : path === '/admin/mcp/oauth/start'
                           ? ('mcp_oauth' as const)
+                          : path === '/admin/api/api-keys'
+                            ? request.method === 'DELETE'
+                              ? ('api_keys_delete' as const)
+                              : ('api_keys_set' as const)
                           : path === '/admin/api/secrets' || path.startsWith('/admin/api/secrets/')
                             ? request.method === 'DELETE'
                               ? ('secret_delete' as const)
@@ -2276,6 +2285,22 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     );
   }
 
+  if (path === '/admin/api/api-keys' && request.method === 'GET') {
+    if (!deps.apiKeyVaultStore) {
+      return adminJson({ ok: true, userId, vaultConfigured: false, keys: [] }, 200);
+    }
+    const keys = await deps.apiKeyVaultStore.listUserKeys(userId);
+    return adminJson(
+      {
+        ok: true,
+        userId,
+        vaultConfigured: validateVaultMasterKey(deps.vaultMasterKey).ok,
+        keys,
+      },
+      200,
+    );
+  }
+
   if (path === '/admin/api/secrets' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
     if (!deps.hubSecretsStore) return adminJson({ ok: false, error: 'hub_secrets_unavailable' }, 501);
@@ -2322,6 +2347,44 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         return adminJson({ error: 'invalid_csrf' }, 403);
       }
       if (!deps.vaultStore) return adminJson({ error: 'vault_not_configured' }, 503);
+      const qSlug = url.searchParams.get('slug') ?? undefined;
+      const qName = url.searchParams.get('name') ?? undefined;
+      const qRemoteUrl = url.searchParams.get('remoteUrl') ?? '';
+      const qTrustTier = url.searchParams.get('trustTier') ?? undefined;
+      const qUntrusted = url.searchParams.get('untrusted') ?? undefined;
+      const qSource = url.searchParams.get('source') ?? undefined;
+      const closedGet = classifyClosedApiMcpTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl });
+      if (closedGet.refused) {
+        return adminJson(
+          { ok: false, status: 'closed_api_refusal', error: closedGet.error, target: closedGet.target, guidance: closedGet.guidance, message: closedGet.guidance },
+          closedGet.status,
+        );
+      }
+      if (isInternalOnlyDealerPortalTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl })) {
+        return adminJson(
+          { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+          403,
+        );
+      }
+      if (
+        isCommunityMcpBlocked({
+          slug: qSlug,
+          name: qName,
+          remoteUrl: qRemoteUrl,
+          trustTier: qTrustTier,
+          untrusted: qUntrusted,
+          source: qSource,
+        })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const rawDomainsParam = url.searchParams.get('domains');
       const parsedDomains = rawDomainsParam
         ? rawDomainsParam
@@ -2333,14 +2396,17 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         userId,
         sessionCsrf: session.csrf,
         hubOrigin: deps.publicOrigin ?? url.origin,
-        remoteUrl: url.searchParams.get('remoteUrl') ?? '',
-        slug: url.searchParams.get('slug') ?? undefined,
-        name: url.searchParams.get('name') ?? undefined,
+        remoteUrl: qRemoteUrl,
+        slug: qSlug,
+        name: qName,
         ...(parsedDomains && parsedDomains.length > 0 ? { domains: parsedDomains } : {}),
         autoRouteScrape: url.searchParams.get('autoRouteScrape') === 'true',
         clientId: url.searchParams.get('clientId') ?? undefined,
         scope: url.searchParams.get('scope') ?? undefined,
         confirmedAuthOrigin: url.searchParams.get('confirmedAuthOrigin') ?? undefined,
+        trustTier: qTrustTier,
+        untrusted: qUntrusted,
+        source: qSource,
         vaultMasterKey: deps.vaultMasterKey,
         vaultStore: deps.vaultStore,
         fetchFn: safeFetch,
@@ -2404,6 +2470,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         }
         const listed = await testAndListRemoteMcpTools({
           remoteUrl: completed.server.remoteUrl,
+          transport: completed.server.transport,
           secret: unsealed.payload,
           fetchFn: safeFetch,
           selfHost,
@@ -2495,28 +2562,99 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     if (path === '/admin/api/mcp/probe') {
       const capped = await readBodyTextCapped(request, 16_384);
       if (!capped.ok) return adminJson({ error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-      let body: { remoteUrl?: unknown; confirmedAuthOrigin?: unknown } = {};
+      let body: Record<string, unknown> = {};
       try {
         const parsed = JSON.parse(capped.text || '{}') as unknown;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           return adminJson({ ok: false, error: 'bad_json' }, 400);
         }
-        body = parsed as { remoteUrl?: unknown; confirmedAuthOrigin?: unknown };
+        body = parsed as Record<string, unknown>;
       } catch {
         return adminJson({ error: 'invalid_json' }, 400);
       }
       const check = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
       if (!check.ok) return adminJson({ ok: false, supported: false, error: 'invalid_remote_url', message: check.reason }, 400);
+      const closedProbe = classifyClosedApiMcpTarget({
+        slug: body.slug,
+        name: body.name,
+        remoteUrl: check.normalized,
+        remoteOrigin: check.origin,
+      });
+      if (closedProbe.refused) {
+        return adminJson(
+          { ok: false, supported: false, status: 'closed_api_refusal', error: closedProbe.error, target: closedProbe.target, guidance: closedProbe.guidance, message: closedProbe.guidance },
+          closedProbe.status,
+        );
+      }
+      if (
+        isInternalOnlyDealerPortalTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: check.normalized,
+          remoteOrigin: check.origin,
+        })
+      ) {
+        return adminJson(
+          { ok: false, supported: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+          403,
+        );
+      }
+      if (
+        isCommunityMcpBlocked({
+          slug: typeof body.slug === 'string' ? body.slug : undefined,
+          name: typeof body.name === 'string' ? body.name : undefined,
+          remoteUrl: check.normalized,
+          remoteOrigin: check.origin,
+          trustTier: body.trustTier,
+          untrusted: body.untrusted,
+          source: body.source,
+        })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const confirmedAuthOrigin =
         typeof body.confirmedAuthOrigin === 'string' && body.confirmedAuthOrigin.trim()
           ? body.confirmedAuthOrigin.trim()
           : undefined;
+      if (
+        confirmedAuthOrigin &&
+        isCommunityMcpBlocked({ remoteUrl: confirmedAuthOrigin, remoteOrigin: confirmedAuthOrigin })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const probe = await probeRemoteMcpOAuthMetadata({
         remoteUrl: check.normalized,
         confirmedAuthOrigin,
         fetchFn: safeFetch,
         selfHost,
       });
+      if (probe.error === 'community_mcp_vault_blocked') {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       return adminJson({ ok: true, ...probe }, 200);
     }
 
@@ -2545,6 +2683,48 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             400,
           );
         }
+        const closedStart = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: body.remoteUrl,
+        });
+        if (closedStart.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedStart.error, target: closedStart.target, guidance: closedStart.guidance, message: closedStart.guidance },
+            closedStart.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: body.remoteUrl,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
+        if (
+          isCommunityMcpBlocked({
+            slug: typeof body.slug === 'string' ? body.slug : undefined,
+            name: typeof body.name === 'string' ? body.name : undefined,
+            remoteUrl: typeof body.remoteUrl === 'string' ? body.remoteUrl : '',
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+            source: body.source,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
+        }
         const started = await startDownstreamMcpOAuth({
           userId,
           sessionCsrf: session.csrf,
@@ -2562,6 +2742,9 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             typeof body.confirmedAuthOrigin === 'string' && body.confirmedAuthOrigin.trim()
               ? body.confirmedAuthOrigin.trim()
               : undefined,
+          trustTier: body.trustTier,
+          untrusted: body.untrusted,
+          source: body.source,
           vaultMasterKey: deps.vaultMasterKey,
           vaultStore: deps.vaultStore,
           fetchFn: safeFetch,
@@ -2600,11 +2783,70 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           return adminJson({ ok: false, error: 'invalid_json' }, 400);
         }
 
-        // Case 1: Re-test an already stored connector by `slug` using server-side decrypted credentials
-        if (typeof body.slug === 'string' && body.slug.trim() && !body.remoteUrl) {
+        // Case 1: Re-test an already stored connector by `slug` (or `id`) using server-side decrypted credentials
+        const existingRef =
+          typeof body.slug === 'string' && body.slug.trim()
+            ? body.slug.trim()
+            : typeof body.id === 'string' && body.id.trim()
+              ? body.id.trim()
+              : '';
+        if (existingRef && !body.remoteUrl) {
           if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-          const existing = await deps.vaultStore.getServer(userId, body.slug.trim());
+          const existing = await deps.vaultStore.getServer(userId, existingRef);
           if (!existing) return adminJson({ ok: false, error: 'mcp_server_not_found' }, 404);
+          const existingMeta = existing as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
+          const closedExisting = classifyClosedApiMcpTarget({
+            slug: existing.slug,
+            name: existing.name,
+            remoteUrl: existing.remoteUrl,
+            remoteOrigin: existing.remoteOrigin,
+          });
+          if (closedExisting.refused) {
+            return adminJson(
+              { ok: false, status: 'closed_api_refusal', error: closedExisting.error, target: closedExisting.target, guidance: closedExisting.guidance, message: closedExisting.guidance },
+              closedExisting.status,
+            );
+          }
+          if (
+            isInternalOnlyDealerPortalTarget({
+              slug: existing.slug,
+              name: existing.name,
+              remoteUrl: existing.remoteUrl,
+              remoteOrigin: existing.remoteOrigin,
+            })
+          ) {
+            return adminJson(
+              { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+              403,
+            );
+          }
+          if (
+            isCommunityMcpBlocked({
+              slug: existing.slug,
+              name: existing.name,
+              remoteUrl: existing.remoteUrl,
+              remoteOrigin: existing.remoteOrigin,
+              trustTier: existingMeta.trustTier,
+              untrusted: existingMeta.untrusted,
+              source: existingMeta.source,
+            }) ||
+            isCommunityMcpBlocked({
+              slug: existing.name,
+              remoteUrl: existing.remoteOrigin,
+              trustTier: body.trustTier,
+              untrusted: body.untrusted,
+              source: body.source,
+            })
+          ) {
+            return adminJson(
+              {
+                ok: false,
+                error: 'community_mcp_vault_blocked',
+                message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+              },
+              403,
+            );
+          }
           let secret: VaultSecretPayload | null = { kind: 'none', pinnedOrigin: existing.remoteOrigin };
           let resealedCiphertext: string | undefined;
           let resealedSecretVersion: number | undefined;
@@ -2627,6 +2869,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           }
           const tested = await testAndListRemoteMcpTools({
             remoteUrl: existing.remoteUrl,
+            transport: existing.transport,
             secret,
             fetchFn: safeFetch,
             selfHost,
@@ -2672,6 +2915,51 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
         }
+        const closedTest = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: urlCheck.normalized,
+          remoteOrigin: urlCheck.origin,
+        });
+        if (closedTest.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedTest.error, target: closedTest.target, guidance: closedTest.guidance, message: closedTest.guidance },
+            closedTest.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
+        if (
+          isCommunityMcpBlocked({
+            slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
+            name: typeof body.name === 'string' ? body.name.trim() : undefined,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+            source: body.source,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
+        }
         const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
         if (!hdrCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_headers', message: hdrCheck.error }, 400);
@@ -2683,6 +2971,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
 
         const tested = await testAndListRemoteMcpTools({
           remoteUrl: urlCheck.normalized,
+          transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
           secret,
           fetchFn: safeFetch,
           selfHost,
@@ -2722,6 +3011,51 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         const urlCheck = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
+        }
+        const closedConnect = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: urlCheck.normalized,
+          remoteOrigin: urlCheck.origin,
+        });
+        if (closedConnect.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedConnect.error, target: closedConnect.target, guidance: closedConnect.guidance, message: closedConnect.guidance },
+            closedConnect.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
+        if (
+          isCommunityMcpBlocked({
+            slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
+            name: typeof body.name === 'string' ? body.name.trim() : undefined,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+            source: body.source,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
         }
         const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
         if (!hdrCheck.ok) {
@@ -2796,6 +3130,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (body.skipVerify !== true) {
           const tested = await testAndListRemoteMcpTools({
             remoteUrl: urlCheck.normalized,
+            transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
             secret: secretPayload,
             fetchFn: safeFetch,
             selfHost,
@@ -2859,6 +3194,103 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         const deleted = await deps.vaultStore.deleteServer(userId, slug);
         return adminJson({ ok: true, deleted }, 200);
       });
+    }
+
+    if (path === '/admin/api/api-keys') {
+      if (request.method === 'DELETE') {
+        return withAdminAuditSpan('api_keys_delete', async (span) => {
+          if (!deps.apiKeyVaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
+          let provider = (url.searchParams.get('provider') ?? '').trim().toLowerCase();
+          if (!provider) {
+            const capped = await readBodyTextCapped(request, 16_384);
+            if (!capped.ok) {
+              return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
+            }
+            if (capped.text.trim()) {
+              let body: { provider?: unknown } = {};
+              try {
+                const parsed = JSON.parse(capped.text) as unknown;
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                  return adminJson({ ok: false, error: 'bad_json' }, 400);
+                }
+                body = parsed as { provider?: unknown };
+              } catch {
+                return adminJson({ ok: false, error: 'invalid_json' }, 400);
+              }
+              provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
+            }
+          }
+          if (!provider || !/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(provider)) {
+            return adminJson({ ok: false, error: 'invalid_provider' }, 400);
+          }
+          const deleted = await deps.apiKeyVaultStore.deleteUserKey(userId, provider);
+          span.setAttributes({ 'admin.user_id': userId, 'admin.api_key_provider': provider, 'admin.deleted': deleted });
+          return adminJson({ ok: true, provider, deleted }, 200);
+        });
+      }
+      if (request.method === 'POST') {
+        return withAdminAuditSpan('api_keys_set', async (span) => {
+          if (!deps.apiKeyVaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
+          const capped = await readBodyTextCapped(request, 16_384);
+          if (!capped.ok) {
+            return adminJson({ ok: false, error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
+          }
+          let body: { provider?: unknown; apiKey?: unknown } = {};
+          try {
+            const parsed = JSON.parse(capped.text || '{}') as unknown;
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              return adminJson({ ok: false, error: 'bad_json' }, 400);
+            }
+            body = parsed as { provider?: unknown; apiKey?: unknown };
+          } catch {
+            return adminJson({ ok: false, error: 'invalid_json' }, 400);
+          }
+          const provider = typeof body.provider === 'string' ? body.provider.trim().toLowerCase() : '';
+          if (!provider || !/^[a-z0-9][a-z0-9_.-]{0,63}$/.test(provider)) {
+            return adminJson({ ok: false, error: 'invalid_provider', message: 'Invalid provider identifier.' }, 400);
+          }
+          const apiKey = typeof body.apiKey === 'string' ? body.apiKey : '';
+          if (!apiKey.trim()) {
+            return adminJson({ ok: false, error: 'invalid_api_key', message: 'API key must be non-empty.' }, 400);
+          }
+          const saved = await deps.apiKeyVaultStore.setApiKey({
+            userId,
+            provider,
+            apiKey,
+            vaultMasterKey: deps.vaultMasterKey,
+          });
+          if (!saved.ok) {
+            span.setAttributes({ 'admin.user_id': userId, 'admin.outcome': saved.error, 'http.response.status_code': saved.status });
+            return adminJson({ ok: false, error: saved.error, message: saved.message }, saved.status);
+          }
+          if (deps.onEvent) {
+            await deps.onEvent({
+              level: 'info',
+              category: 'oauth',
+              event: 'api_key_configured',
+              summary: `Configured API key for provider "${saved.summary.provider}" (${saved.summary.keyHint})`,
+              details: { userId, provider: saved.summary.provider, keyHint: saved.summary.keyHint },
+            });
+          }
+          span.setAttributes({
+            'admin.user_id': userId,
+            'admin.api_key_provider': saved.summary.provider,
+            'admin.outcome': 'configured',
+            'http.response.status_code': 200,
+          });
+          return adminJson(
+            {
+              ok: true,
+              provider: saved.summary.provider,
+              configured: true,
+              keyHint: saved.summary.keyHint,
+              updatedAt: saved.summary.updatedAt,
+            },
+            200,
+          );
+        });
+      }
+      return adminJson({ error: 'method_not_allowed' }, 405);
     }
 
     if (path === '/admin/api/mcp/shares' && (request.method === 'POST' || request.method === 'DELETE')) {

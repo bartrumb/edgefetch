@@ -1,0 +1,34 @@
+{
+  "adapterId": "gannett-usatoday-network",
+  "mode": "html",
+  "inputUrl": "https://www.usatoday.com/",
+  "mockPayload": "<!doctype html><html><head><title>USA TODAY National News</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"National Infrastructure Report\",\"author\":{\"name\":\"USA TODAY Staff\"},\"datePublished\":\"2026-11-27T15:00:00Z\",\"articleBody\":\"Federal transit agencies released updated winter readiness plans on Thursday.\"}</script></head><body><h1 class=\"gnt_ar_hl\">National Infrastructure Report</h1><div class=\"gnt_ar_b\"><p>Federal transit agencies released updated winter readiness plans on Thursday.</p></div></body></html>",
+  "expectTitleIncludes": "National Infrastructure Report",
+  "expectMarkdownIncludes": [
+    "USA TODAY Staff",
+    "Federal transit agencies released updated winter readiness plans"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.usatoday.com/not-found",
+      "payload": "<html><head><title>Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "access-restricted-402",
+      "status": 402,
+      "payload": "<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access from this network.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

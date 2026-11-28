@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Target (Detect-Only + JSON-LD Fallback) (#136)
+id: target
+name: Target (Detect-Only + JSON-LD Fallback)
+category: commerce-social
+description: "Detect-only guardrail for Target: strictly blocks unofficial redsky JSON endpoints while allowing clean schema.org Product JSON-LD fallback on public product pages."
+domains:
+  - target.com
+  - www.target.com
+  - redsky.target.com
+auth_mode: detect-only
+exampleUrls:
+  - "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
+detect_only:
+  official_api: "Target Partner / Affiliate Product API"
+  recommended_mcp: "target-official-mcp"
+  allow_json_ld_fallback: true
+  reason: "Target unofficial redsky JSON endpoints are banned; only public JSON-LD Product schema fallback or official API/MCP access is permitted."
+  guidance: "Use the official API or user-authorized MCP; unofficial Target redsky endpoints are prohibited (public JSON-LD fallback only when present)."

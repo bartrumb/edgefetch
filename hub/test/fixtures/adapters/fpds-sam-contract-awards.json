@@ -1,0 +1,38 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "twin",
+  "inputUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=LAST_MOD_DATE:[2026/06/25,2026/06/26]",
+  "expectedFetchUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=LAST_MOD_DATE:[2026/06/25,2026/06/26]",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>FPDS-NG Contract Award Feed</title><entry><title>MODIFICATION 0 TO CONTRACT 140D0426F7701</title><link rel=\"alternate\" href=\"https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC\"/><modified>2026-06-25T12:00:00Z</modified><content type=\"application/xml\" xmlns:ns1=\"https://www.fpds.gov/FPDS\"><ns1:award><ns1:awardID><ns1:awardContractID><ns1:agencyID name=\"DEPT OF INTERIOR\">140D</ns1:agencyID><ns1:PIID>140D0426F7701</ns1:PIID></ns1:awardContractID></ns1:awardID><ns1:relevantContractDates><ns1:signedDate>2026-06-25</ns1:signedDate></ns1:relevantContractDates><ns1:dollarValues><ns1:obligatedAmount>425000.00</ns1:obligatedAmount></ns1:dollarValues></ns1:award></content></entry></feed>",
+  "expectTitleIncludes": "FPDS-NG Contract Award Feed",
+  "expectMarkdownIncludes": [
+    "140D0426F7701",
+    "DEPT OF INTERIOR",
+    "$425,000.00",
+    "2026-06-25"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-400-ezsearch-not-found",
+      "status": 400,
+      "payload": "<html><head><title>ezSearch - Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.fpds.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>FPDS maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-atom-feed",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><title>Empty</title></feed>"
+    }
+  ]
+}

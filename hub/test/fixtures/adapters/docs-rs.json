@@ -1,0 +1,35 @@
+{
+  "adapterId": "docs-rs",
+  "mode": "html",
+  "inputUrl": "https://docs.rs/crate/serde/latest",
+  "mockPayload": "<!doctype html><html><head><title>serde 1.0.229 - Docs.rs</title><meta name=\"description\" content=\"A generic serialization/deserialization framework\"></head><body><main><div class=\"crate-details\"><h1>serde 1.0.229</h1><p class=\"crate-description\">A generic serialization/deserialization framework</p><p>Documentation coverage: 98.4%. Feature flags: derive, std, alloc.</p></div></main></body></html>",
+  "expectTitleIncludes": "serde 1.0.229",
+  "expectMarkdownIncludes": [
+    "docs.rs crate overview",
+    "A generic serialization/deserialization framework",
+    "derive, std, alloc"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>The requested crate does not exist - Docs.rs</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://docs.rs/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>docs.rs</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -489,15 +489,28 @@ test('A.3: scrape cache key includes output-affecting options and preserves cons
   assert.equal(fetchCalls, 3);
   assert.equal(String(includeTagScrape.body.markdown).trim(), 'Extra box details.');
 
-  // 5) H4 + OptionsScrapeCache tenant & credential isolation:
-  //    - Custom cookies/headers or non-owner userId MUST force visibility: 'private'
-  //    - MUST NOT read the public OptionsScrapeCache populated above
-  //    - MUST NOT poison public OptionsScrapeCache, and truncated cached markdownArtifactId stays tenant-scoped!
-  const privCookieScrape = await executeScrapeCall({
+  // 5) H4 + OptionsScrapeCache tenant & credential isolation + strict session cookie rejection:
+  //    - Caller cookies MUST be rejected with HTTP 400 `session_cookies_not_supported`
+  //    - Private visibility / non-owner userId MUST force visibility: 'private', never read public cache, and keep truncated artifacts tenant-scoped!
+  const rejectedCookieScrape = await executeScrapeCall({
+    payload: {
+      url: 'https://cache-test.example.com/doc',
+      cookies: [{ name: 'session', value: 'secret-cookie' }],
+    } as Record<string, unknown>,
+    env: { ARTIFACTS: bucket, META: metaDb },
+    executeHubFetch: async () => {
+      throw new Error('Caller cookies must be rejected before fetching');
+    },
+    userId: 'gh_42',
+  });
+  assert.equal(rejectedCookieScrape.status, 400);
+  assert.equal(rejectedCookieScrape.body.error, 'session_cookies_not_supported');
+
+  const privTenantScrape = await executeScrapeCall({
     payload: {
       url: 'https://cache-test.example.com/doc',
       onlyMainContent: false,
-      cookies: [{ name: 'session', value: 'secret-cookie' }],
+      visibility: 'private',
       maxAgeMs: 60_000,
     },
     env: { ARTIFACTS: bucket, META: metaDb },
@@ -523,8 +536,8 @@ test('A.3: scrape cache key includes output-affecting options and preserves cons
     },
     userId: 'gh_42',
   });
-  assert.equal(privCookieScrape.body.cached, false);
-  assert.equal(privCookieScrape.body.visibility, 'private');
+  assert.equal(privTenantScrape.body.cached, false);
+  assert.equal(privTenantScrape.body.visibility, 'private');
   assert.equal(fetchCalls, 4, 'Authenticated/tenant scrape must never read public OptionsScrapeCache');
 
   // Truncated private cache hit for gh_42 resolves readArtifactPage for gh_42 ONLY (404 for gh_99 and owner public):
@@ -532,7 +545,7 @@ test('A.3: scrape cache key includes output-affecting options and preserves cons
     payload: {
       url: 'https://cache-test.example.com/doc',
       onlyMainContent: false,
-      cookies: [{ name: 'session', value: 'secret-cookie' }],
+      visibility: 'private',
       maxChars: 120,
       maxAgeMs: 60_000,
     },

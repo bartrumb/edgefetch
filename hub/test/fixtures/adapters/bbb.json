@@ -1,0 +1,36 @@
+{
+  "adapterId": "bbb",
+  "mode": "html",
+  "inputUrl": "https://www.bbb.org/us/md/linthicum-heights/profile/property-management/american-community-management-inc-0011-10073",
+  "mockPayload": "<!doctype html><html><head><title>American Community Management Inc | BBB Business Profile</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"LocalBusiness\",\"name\":\"American Community Management Inc\",\"telephone\":\"(410) 555-0189\",\"url\":\"https://www.bbb.org/us/md/linthicum-heights/profile/property-management/american-community-management-inc-0011-10073\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"810 Landmark Dr\",\"addressLocality\":\"Glen Burnie\",\"addressRegion\":\"MD\",\"postalCode\":\"21061\"}}</script></head><body><main><h1>American Community Management Inc</h1><div>BBB Rating: A+</div><div>BBB Accredited Business</div><div>Years in Business: 24</div><div>Business Started: 03/15/2002</div></main></body></html>",
+  "expectTitleIncludes": "American Community Management Inc",
+  "expectMarkdownIncludes": [
+    "BBB Rating",
+    "A+",
+    "BBB Accredited",
+    "2002-03-15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.bbb.org/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\"></div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>BBB</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

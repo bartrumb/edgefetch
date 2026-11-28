@@ -1,0 +1,42 @@
+{
+  "adapterId": "google-places",
+  "mode": "twin",
+  "inputUrl": "https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw",
+  "expectedFetchUrl": "https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw",
+  "mockPayload": "{\"id\":\"ChIJj61dQgK6j4AR4GeTYWZsKWw\",\"displayName\":{\"text\":\"Googleplex\",\"languageCode\":\"en\"},\"formattedAddress\":\"1600 Amphitheatre Pkwy, Mountain View, CA 94043, USA\",\"rating\":4.6,\"userRatingCount\":4218,\"primaryType\":\"corporate_office\",\"businessStatus\":\"OPERATIONAL\",\"nationalPhoneNumber\":\"(650) 253-0000\",\"websiteUri\":\"https://about.google/\",\"googleMapsUri\":\"https://maps.google.com/?cid=12405609515654408160\",\"regularOpeningHours\":{\"weekdayDescriptions\":[\"Monday: Open 24 hours\",\"Tuesday: Open 24 hours\"]}}",
+  "expectTitleIncludes": "Googleplex",
+  "expectMarkdownIncludes": [
+    "ChIJj61dQgK6j4AR4GeTYWZsKWw",
+    "1600 Amphitheatre Pkwy",
+    "OPERATIONAL",
+    "4.6"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-403-permission-denied",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":403,\"message\":\"The caller does not have permission\",\"status\":\"PERMISSION_DENIED\"}}"
+    },
+    {
+      "name": "http-400-missing-fieldmask",
+      "status": 400,
+      "payload": "{\"error\":{\"code\":400,\"message\":\"FieldMask is required\",\"status\":\"INVALID_ARGUMENT\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://places.googleapis.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-places-array",
+      "status": 200,
+      "payload": "{\"places\":[]}"
+    }
+  ]
+}

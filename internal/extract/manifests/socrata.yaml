@@ -20,7 +20,7 @@ domains:
 universalEngine: true
 exampleUrls:
   - https://data.cityofnewyork.us/Housing-Development/DOB-Job-Application-Filings/ic3t-wcy2
-  - https://data.sfgov.org/d/i98e-djp9
+  - https://data.sf.gov/d/i98e-djp9
 
 # Match Socrata 4x4 view IDs under /d/<viewId> or trailing /<viewId>[/about_data]
 match:

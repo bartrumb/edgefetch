@@ -1,0 +1,58 @@
+# Shared Go + TypeScript Declarative Site Adapter: FMCSA SAFER & QCMobile (#115)
+id: fmcsa-safer
+name: FMCSA SAFER Carrier Registry
+category: public-records
+description: "FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer.fmcsa.dot.gov Company Snapshot HTML fallback."
+domains:
+  - safer.fmcsa.dot.gov
+  - mobile.fmcsa.dot.gov
+auth_mode: key
+exampleUrls:
+  - "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110"
+  - "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110"
+
+routes:
+  - match:
+      hosts:
+        - mobile.fmcsa.dot.gov
+      pathPrefix: /qc/services/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: fmcsa_safer_json
+
+  - match:
+      hosts:
+        - safer.fmcsa.dot.gov
+      pathEquals:
+        - /query.asp
+      queryParams:
+        - name: query_param
+          param: queryParam
+          allowValues:
+            - USDOT
+        - name: query_string
+          param: dotNumber
+          charset: digits
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://mobile.fmcsa.dot.gov/qc/services/carriers/{dotNumber}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: fmcsa_safer_json
+
+htmlRoutes:
+  - id: fmcsa-safer
+    match:
+      hosts:
+        - safer.fmcsa.dot.gov
+      exactSegments: false
+    mode: fmcsa_safer_html

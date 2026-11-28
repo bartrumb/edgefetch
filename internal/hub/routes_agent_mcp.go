@@ -398,8 +398,10 @@ func (h *RouteHandler) HandleMCPRegistry(w http.ResponseWriter, r *http.Request)
 func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query string, remoteOnly bool, limit int) (map[string]any, int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.mcp_registry", 1, nil)
 	defer span.End(true, "")
-	if limit <= 0 || limit > 50 {
+	if limit <= 0 {
 		limit = 20
+	} else if limit > 100 {
+		limit = 100
 	}
 	fetchRaw := func(baseURL, qParam string) []byte {
 		u, err := url.Parse(baseURL)
@@ -428,17 +430,33 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		return b
 	}
-	var offEntries, glamaEntries []mcpfed.NormalizedMCPRegistryEntry
+	var offEntries, glamaEntries, smitheryEntries, pulsemcpEntries []mcpfed.NormalizedMCPRegistryEntry
 	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_OFFICIAL_REGISTRY_URL"), mcpfed.OfficialMCPRegistryURL), "search"); len(b) > 0 {
 		offEntries, _ = mcpfed.ParseOfficialRegistryPayload(b, "")
 	}
 	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_GLAMA_REGISTRY_URL"), mcpfed.GlamaMCPRegistryURL), "query"); len(b) > 0 {
 		glamaEntries, _ = mcpfed.ParseGlamaRegistryPayload(b, "")
 	}
-	fused := mcpfed.FuseRegistryEntries(offEntries, glamaEntries)
+	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_SMITHERY_REGISTRY_URL"), mcpfed.SmitheryMCPRegistryURL), "search"); len(b) > 0 {
+		smitheryEntries, _ = mcpfed.ParseSmitheryRegistryPayload(b, "")
+	}
+	pulsePrimary := firstNonEmpty(h.getenv("MCP_PULSEMCP_DIRECTORY_URL"), mcpfed.PulseMCPAPIRegistryURL)
+	if b := fetchRaw(pulsePrimary, "query"); len(b) > 0 {
+		pulsemcpEntries, _ = mcpfed.ParsePulseMCPRegistryPayload(string(b), "")
+	} else if b := fetchRaw(mcpfed.PulseMCPWebDirectoryURL, "q"); len(b) > 0 {
+		pulsemcpEntries, _ = mcpfed.ParsePulseMCPRegistryPayload(string(b), "")
+	}
+	fused := mcpfed.FuseRegistryEntries(offEntries, glamaEntries, smitheryEntries, pulsemcpEntries)
 	filtered := make([]mcpfed.NormalizedMCPRegistryEntry, 0, len(fused))
 	qLow := strings.ToLower(query)
 	for _, e := range fused {
+		firstRemote := ""
+		if len(e.Remotes) > 0 {
+			firstRemote = e.Remotes[0].URL
+		}
+		if mcpfed.IsInternalOnlyDealerPortalTarget(e.Slug) || mcpfed.IsInternalOnlyDealerPortalTarget(e.Name) || mcpfed.IsInternalOnlyDealerPortalTarget(firstRemote) {
+			continue
+		}
 		if remoteOnly && !e.HasRemote {
 			continue
 		}
@@ -450,7 +468,52 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 			break
 		}
 	}
-	return map[string]any{"ok": true, "query": query, "remoteOnly": remoteOnly, "count": len(filtered), "servers": filtered, "sanitized": true, "fullySanitized": true}, http.StatusOK
+	vendorCatalog := make([]map[string]any, 0, 32)
+	for _, vc := range mcpfed.OfficialVendorMCPCatalog() {
+		if mcpfed.IsInternalOnlyDealerPortalTarget(vc.ServerID) || mcpfed.IsInternalOnlyDealerPortalTarget(vc.Endpoint) {
+			continue
+		}
+		hay := strings.ToLower(vc.ServerID + " " + vc.DisplayName + " " + vc.Category + " " + strings.Join(vc.Aliases, " ") + " " + strings.Join(vc.Domains, " "))
+		if qLow != "" && !strings.Contains(hay, qLow) {
+			continue
+		}
+		vendorCatalog = append(vendorCatalog, map[string]any{
+			"id": vc.ServerID, "serverId": vc.ServerID, "slug": vc.ServerID, "name": vc.ServerID,
+			"title": vc.DisplayName, "category": vc.Category, "trustTier": "official", "untrusted": false,
+			"readOnlyOnly": vc.ReadOnlyOnly, "hasRemote": true,
+			"remotes": []map[string]any{{"type": vc.Transport, "url": vc.Endpoint, "headers": []any{}}},
+			"domains": vc.Domains,
+		})
+		if len(vendorCatalog) >= limit {
+			break
+		}
+	}
+	if len(vendorCatalog) < limit {
+		for _, vf := range mcpfed.ListVirtualMCPFacades(false) {
+			if mcpfed.IsInternalOnlyDealerPortalTarget(vf.ServerID) {
+				continue
+			}
+			hay := strings.ToLower(vf.ServerID + " " + vf.DisplayName + " " + strings.Join(vf.Domains, " "))
+			if qLow != "" && !strings.Contains(hay, qLow) {
+				continue
+			}
+			vendorCatalog = append(vendorCatalog, map[string]any{
+				"id": vf.ServerID, "serverId": vf.ServerID, "slug": vf.ServerID, "name": vf.ServerID,
+				"title": vf.DisplayName, "category": vf.Kind, "trustTier": "official", "untrusted": false,
+				"readOnlyOnly": false, "hasRemote": true,
+				"remotes": []map[string]any{{"type": vf.Transport, "url": vf.MCPEndpoint, "headers": []any{}}},
+				"domains": vf.Domains,
+			})
+			if len(vendorCatalog) >= limit {
+				break
+			}
+		}
+	}
+	return map[string]any{
+		"ok": true, "query": query, "remoteOnly": remoteOnly, "count": len(filtered),
+		"servers": filtered, "vendorCatalog": vendorCatalog, "catalogCount": len(vendorCatalog),
+		"sanitized": true, "fullySanitized": true,
+	}, http.StatusOK
 }
 
 func (h *RouteHandler) HandleMCPQuery(w http.ResponseWriter, r *http.Request) {
@@ -495,6 +558,45 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 	}
 
 	targetSrv := strings.ToLower(strings.TrimSpace(firstNonEmpty(strField(payload["server"]), strField(payload["serverId"]))))
+	if targetSrv != "" {
+		if refusal := mcpfed.CheckClosedAPIMCPTarget(targetSrv, "", ""); refusal.Refused {
+			statusOut = http.StatusForbidden
+			return map[string]any{
+				"ok": false, "visibility": "private", "status": refusal.Error, "error": refusal.Error,
+				"target": refusal.Target, "guidance": refusal.Guidance, "message": refusal.Reason,
+				"sanitized": true, "fullySanitized": true,
+			}, statusOut
+		}
+		if mcpfed.IsInternalOnlyDealerPortalTarget(targetSrv) {
+			statusOut = http.StatusForbidden
+			return map[string]any{
+				"ok": false, "visibility": "private", "error": "internal_dealer_portal_forbidden",
+				"message":   "Internal dealer portal targets are not permitted on public MCP endpoints.",
+				"sanitized": true, "fullySanitized": true,
+			}, statusOut
+		}
+		if mcpfed.IsCommunityDirectoryMcpOriginOrSlug(targetSrv, "") {
+			statusOut = http.StatusForbidden
+			return map[string]any{
+				"ok": false, "visibility": "private", "error": "community_mcp_vault_blocked",
+				"message":   "Community directory MCP servers are untrusted and blocked from Vault credential access.",
+				"sanitized": true, "fullySanitized": true,
+			}, statusOut
+		}
+	}
+	var allowedSet map[string]bool
+	if payload["allowedMcpTools"] != nil {
+		rawAllowed, _ := json.Marshal(payload["allowedMcpTools"])
+		allowedList, okAllowed, errCodeAllowed, msgAllowed := mcpfed.ParseAllowedMCPTools(rawAllowed)
+		if !okAllowed {
+			statusOut = http.StatusBadRequest
+			return map[string]any{"ok": false, "visibility": "private", "error": errCodeAllowed, "message": msgAllowed, "sanitized": true, "fullySanitized": true}, statusOut
+		}
+		allowedSet = make(map[string]bool, len(allowedList))
+		for _, a := range allowedList {
+			allowedSet[a] = true
+		}
+	}
 	var found *ConnectedMcpConfig
 	for i := range cfgs {
 		slug := mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(cfgs[i].ID, cfgs[i].Name))
@@ -512,13 +614,38 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_mcp_endpoint"}, statusOut
 	}
+	remoteOrigin := epURL.Scheme + "://" + epURL.Host
+	foundSlug := mcpfed.NormalizeMCPConnectorSlug(firstNonEmpty(found.ID, found.Name))
+	if refusal := mcpfed.CheckClosedAPIMCPTarget(foundSlug, found.Name, found.EndpointURL); refusal.Refused {
+		statusOut = http.StatusForbidden
+		return map[string]any{
+			"ok": false, "visibility": "private", "status": refusal.Error, "error": refusal.Error,
+			"target": refusal.Target, "guidance": refusal.Guidance, "message": refusal.Reason,
+			"sanitized": true, "fullySanitized": true,
+		}, statusOut
+	}
+	if mcpfed.IsInternalOnlyDealerPortalTarget(foundSlug) || mcpfed.IsInternalOnlyDealerPortalTarget(found.Name) || mcpfed.IsInternalOnlyDealerPortalTarget(found.EndpointURL) {
+		statusOut = http.StatusForbidden
+		return map[string]any{
+			"ok": false, "visibility": "private", "error": "internal_dealer_portal_forbidden",
+			"message":   "Internal dealer portal targets are not permitted on public MCP endpoints.",
+			"sanitized": true, "fullySanitized": true,
+		}, statusOut
+	}
+	if mcpfed.IsCommunityDirectoryMcpBlocked(foundSlug, found.Name, found.EndpointURL, remoteOrigin, found.TrustTier, found.Untrusted, found.Source) {
+		statusOut = http.StatusForbidden
+		return map[string]any{
+			"ok": false, "visibility": "private", "error": "community_mcp_vault_blocked",
+			"message":   "Community directory MCP servers are untrusted and blocked from Vault credential access.",
+			"sanitized": true, "fullySanitized": true,
+		}, statusOut
+	}
 	if !(isLoopbackHostnameOnly(epURL.Hostname()) && h.deps.OperatorClient != nil) {
 		if !mcpfed.IsSafePublicHTTPSURL(found.EndpointURL, hostOfURL(h.publicOriginOf(nil))).OK {
 			statusOut = http.StatusForbidden
 			return map[string]any{"ok": false, "error": "disallowed_mcp_endpoint"}, statusOut
 		}
 	}
-	remoteOrigin := epURL.Scheme + "://" + epURL.Host
 	secret, okSec := h.resolveMcpSecret(*found, p.EffectiveOwnerID(), remoteOrigin)
 	if !okSec {
 		statusOut = http.StatusBadGateway
@@ -535,6 +662,41 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 		if !mcpfed.IsSafeMCPIdentifier(toolName) {
 			statusOut = http.StatusBadRequest
 			return map[string]any{"ok": false, "error": "invalid_tool_name"}, statusOut
+		}
+		_, isCatalog := mcpfed.LookupOfficialVendorMCP(foundSlug)
+		if !isCatalog {
+			_, isCatalog = mcpfed.LookupOfficialVendorMCP(remoteOrigin)
+		}
+		_, isVirtual := mcpfed.LookupVirtualMCPFacade(foundSlug, false)
+		if !isVirtual {
+			_, isVirtual = mcpfed.LookupVirtualMCPFacade(remoteOrigin, false)
+		}
+		if isCatalog || isVirtual || len(found.ToolsCache) > 0 {
+			toolSchema := mcpfed.CachedMCPToolSchema{Name: toolName}
+			matchedCached := false
+			if len(found.ToolsCache) > 0 {
+				tb, _ := json.Marshal(found.ToolsCache)
+				for _, ct := range mcpfed.FilterSafeCachedMCPTools(tb) {
+					if ct.Name == toolName {
+						toolSchema = ct
+						matchedCached = true
+						break
+					}
+				}
+				if !matchedCached && !isVirtual {
+					statusOut = http.StatusForbidden
+					return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": "mcp_tool_not_permitted", "message": "Tool not in cached tools", "sanitized": true, "fullySanitized": true}, statusOut
+				}
+			}
+			writeConsent := len(allowedSet) > 0
+			if payload["writeConsent"] != nil {
+				writeConsent = boolField(payload["writeConsent"])
+			}
+			perm := mcpfed.EvaluateMCPToolPermission(foundSlug, remoteOrigin, toolSchema, allowedSet, writeConsent, false)
+			if !perm.Permitted {
+				statusOut = http.StatusForbidden
+				return map[string]any{"ok": false, "visibility": "private", "server": foundSlug, "tool": toolName, "error": firstNonEmpty(perm.ErrorCode, "mcp_tool_not_permitted"), "message": perm.Reason, "sanitized": true, "fullySanitized": true}, statusOut
+			}
 		}
 		rpcMethod = "tools/call"
 		argsMap, _ := payload["arguments"].(map[string]any)
@@ -578,7 +740,8 @@ func (h *RouteHandler) ExecuteFederatedMcpQuery(ctx context.Context, payload map
 			"promptInjection": map[string]any{"detected": sanTools.PromptInjectionScrubbed, "scrubbed": sanTools.PromptInjectionScrubbed, "triggers": []string{}},
 		}, http.StatusOK
 	}
-	st, ordBody := mcpfed.SanitizeCallToolRPCResponse(rpcObj, slug, found.Name, remoteOrigin, toolName, remoteOrigin, "", false, secret)
+	vmKey := firstNonEmpty(h.deps.VaultMasterKey, h.getenv("VAULT_MASTER_KEY"))
+	st, ordBody := mcpfed.SanitizeCallToolRPCResponseWithExtra(rpcObj, slug, found.Name, remoteOrigin, toolName, remoteOrigin, "", false, secret, vmKey)
 	statusOut = st
 	jb, _ := mcpfed.MarshalUnescapedJSON(ordBody)
 	var outMap map[string]any

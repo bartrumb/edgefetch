@@ -1,0 +1,35 @@
+{
+  "adapterId": "aem",
+  "mode": "twin",
+  "inputUrl": "https://wknd.site/content/wknd/us/en.html",
+  "expectedFetchUrl": "https://wknd.site/content/wknd/us/en.model.json",
+  "mockPayload": "{\"id\":\"page-2eee4f8914\",\"title\":\"WKND Adventures and Travel\",\"description\":\"WKND is a collective of outdoors, music, crafts, adventure sports, and travel enthusiasts.\",\":type\":\"wknd/components/page\",\":items\":{\"root\":{\":items\":{\"container\":{\":type\":\"wknd/components/container\",\":items\":{\"title\":{\":type\":\"wknd/components/title\",\"text\":\"WKND Adventures and Travel\"}}}}}}}",
+  "expectTitleIncludes": "WKND Adventures and Travel",
+  "expectMarkdownIncludes": [
+    "WKND is a collective of outdoors"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>AEM node not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wknd.site/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Content error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Site undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/clientlib.js\"></script></body></html>"
+    }
+  ]
+}

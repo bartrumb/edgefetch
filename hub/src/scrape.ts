@@ -9,6 +9,27 @@
  */
 
 import {
+  clampMaxAgeMsByPolicy,
+  isValidUserAgentHeaderValue,
+  resolveAdapterPolicyById,
+  resolveAdapterPolicyForUrl,
+} from './adapter-policy';
+import {
+  buildKeyRequiredResponse,
+  computeCallerApiKeysScopeHash,
+  fetchWithOfficialApiKey,
+  hasExplicitCallerApiKeys,
+  isSameApiEndpointOriginAndPath,
+  resolveOfficialApiExtraHeaders,
+  resolveOfficialApiKey,
+  resolveOfficialApiProviderSpecForUrl,
+  scrubSecretFromText,
+  type ApiKeyVaultStore,
+  type ResolveOfficialApiKeyResult,
+} from './api-keys';
+import type { McpVaultStore } from './mcp-vault';
+import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
+import {
   applyPostFetchSiteExtractor,
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
@@ -45,6 +66,8 @@ import {
   enrichDockerHubTags,
   enrichZendeskArticleAttachments,
   fetchGovInfoSummaryFallback,
+  resolveAndFetchPlatformCompanionTwin,
+  scrubTwinUrlSecrets,
   type FetchBoundedTwinFn,
 } from './extractors/twin-companions';
 import {
@@ -93,6 +116,7 @@ import {
 } from './jobs';
 import { computeMarkdownChanges } from './map-crawl';
 import {
+  decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   isSsrfBlockedError,
@@ -112,6 +136,8 @@ import {
   sanitizeExtractedTitle,
 } from './search-index';
 import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   hasAnyCallerCookies,
   hasAnyCallerHeader,
   INLINE_HYDRATION_BUDGET_BYTES,
@@ -126,6 +152,7 @@ import {
   r2PrivateDerivedKey,
   r2PrivateScrapeCacheKey,
   readVerifiedArtifactFromR2,
+  resolveAllowPageKeyTwins,
   sanitizeStorageUserId,
   SCRAPE_PIPELINE_VERSION,
   writeArtifactToR2,
@@ -206,6 +233,7 @@ function exactUtf8ByteLen(s: string): number {
 }
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
+export { isSameApiEndpointOriginAndPath } from './api-keys';
 export { SCRAPE_PIPELINE_VERSION } from './storage';
 
 export interface ScrapedImage {
@@ -1609,6 +1637,8 @@ export interface ScrapeRequestPayload {
   noCache?: unknown;
   ephemeral?: unknown;
   atsLiteBoard?: unknown;
+  allowPageKeyTwins?: unknown;
+  apiKeys?: unknown;
   visibility?: unknown;
   collectionId?: unknown;
   target?: unknown;
@@ -2951,6 +2981,92 @@ const NON_DECLARATIVE_ATS_TRUSTED_HOSTS: Record<string, readonly string[]> = {
 };
 
 const WORKDAY_HOST_TENANT_RE = /^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$/;
+const TWIN_REDIRECT_ERROR_PATH_RE =
+  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:error|errors|404(?:-page)?|not-found|sorrypages?)(?:\/.*|\.html?)?\/?$/i;
+
+function computeMarkdownBudgetWithRecords<T>(
+  maxChars: number | undefined,
+  formats: Set<string>,
+  fullMarkdownLen: number,
+  records: T[] | undefined,
+): number | undefined {
+  if (maxChars === undefined) return undefined;
+  if (!formats.has('markdown') || !formats.has('records') || !records || records.length === 0) {
+    return maxChars;
+  }
+  const recordsJsonLen = JSON.stringify(records).length;
+  if (fullMarkdownLen + recordsJsonLen <= maxChars) {
+    return maxChars;
+  }
+  const reserveForRecords = Math.min(recordsJsonLen, Math.floor(maxChars * 0.5));
+  return Math.max(1, maxChars - reserveForRecords);
+}
+
+function applyRecordsMaxCharsBudget<T>(
+  records: T[] | undefined,
+  maxChars: number | undefined,
+  markdownLen: number,
+  existingTotal?: number,
+  existingReturned?: number,
+  existingTruncated?: boolean,
+  recordsRequested = true,
+): {
+  records: T[] | undefined;
+  total?: number;
+  returned?: number;
+  truncated?: boolean;
+} {
+  if (records === undefined) {
+    return {
+      records: undefined,
+      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
+      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
+      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
+    };
+  }
+  if (maxChars === undefined) {
+    return {
+      records,
+      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
+      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
+      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
+    };
+  }
+  const budget = Math.max(0, maxChars - markdownLen);
+  const fullJsonLen = JSON.stringify(records).length;
+  if (fullJsonLen <= budget) {
+    return {
+      records,
+      ...(existingTotal !== undefined ? { total: existingTotal } : {}),
+      ...(existingReturned !== undefined ? { returned: existingReturned } : {}),
+      ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
+    };
+  }
+  const kept: T[] = [];
+  let used = 2; // "[]"
+  for (let i = 0; i < records.length; i++) {
+    const itemJson = JSON.stringify(records[i]);
+    const extra = itemJson.length + (kept.length > 0 ? 1 : 0);
+    if (used + extra > budget) break;
+    kept.push(records[i]!);
+    used += extra;
+  }
+  const total = existingTotal ?? records.length;
+  if (kept.length === 0 && budget < 2) {
+    return {
+      records: undefined,
+      total,
+      returned: 0,
+      truncated: true,
+    };
+  }
+  return {
+    records: kept,
+    total,
+    returned: kept.length,
+    truncated: true,
+  };
+}
 
 export function isTrustedTwinRedirectUrl(
   twinId: string | undefined,
@@ -2967,13 +3083,54 @@ export function isTrustedTwinRedirectUrl(
   if (!rawFinal) return true;
   const checked = validatePublicHttpsTargetUrl(rawFinal, selfHost);
   if (!checked.ok) return false;
-  const finalHost = checked.url.hostname.toLowerCase().replace(/\.$/, '');
-  let initHost = '';
+  let initParsed: URL;
   try {
-    initHost = new URL(initialFetchUrl).hostname.toLowerCase().replace(/\.$/, '');
+    initParsed = new URL(initialFetchUrl);
   } catch {
     return false;
   }
+  if (rawFinal !== initialFetchUrl) {
+    if (
+      TWIN_REDIRECT_ERROR_PATH_RE.test(checked.url.pathname) &&
+      !TWIN_REDIRECT_ERROR_PATH_RE.test(initParsed.pathname)
+    ) {
+      return false;
+    }
+    const finalHostCheck = checked.url.hostname.toLowerCase().replace(/\.$/, '');
+    const initHostCheck = initParsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (
+      (finalHostCheck === 'transtats.bts.gov' ||
+        finalHostCheck === 'www.transtats.bts.gov' ||
+        initHostCheck === 'transtats.bts.gov' ||
+        initHostCheck === 'www.transtats.bts.gov') &&
+      /^\/homepage\.asp\/?$/i.test(checked.url.pathname) &&
+      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
+    ) {
+      return false;
+    }
+    if (
+      (finalHostCheck === 'strava.com' || finalHostCheck === 'www.strava.com') &&
+      /^\/register\/free\/?$/i.test(checked.url.pathname) &&
+      !/^\/register\/free\/?$/i.test(initParsed.pathname)
+    ) {
+      return false;
+    }
+    if (
+      (finalHostCheck === 'typeform.com' || finalHostCheck === 'www.typeform.com') &&
+      /^\/explore\/?$/i.test(checked.url.pathname) &&
+      /typeform-incorrecturl/i.test(checked.url.search) &&
+      !/typeform-incorrecturl/i.test(initParsed.search)
+    ) {
+      return false;
+    }
+    const finErr = checked.url.searchParams.get('error')?.toLowerCase();
+    const initErr = initParsed.searchParams.get('error')?.toLowerCase();
+    if ((finErr === 'true' || finErr === '1') && initErr !== 'true' && initErr !== '1') {
+      return false;
+    }
+  }
+  const finalHost = checked.url.hostname.toLowerCase().replace(/\.$/, '');
+  const initHost = initParsed.hostname.toLowerCase().replace(/\.$/, '');
   if (finalHost === initHost) return true;
   if (!twinId) return false;
   if (twinId === 'workday-job' || twinId === 'workday-board') {
@@ -3261,6 +3418,8 @@ export async function executeScrapeCall(params: {
   now?: number;
   sleepFn?: (ms: number) => Promise<void>;
   tracer?: RequestTracer | TraceContext;
+  apiKeyVaultStore?: ApiKeyVaultStore;
+  mcpVaultStore?: McpVaultStore;
 }): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
@@ -3273,16 +3432,24 @@ export async function executeScrapeCall(params: {
     userId = 'owner',
     now = Date.now(),
     sleepFn = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+    apiKeyVaultStore,
+    mcpVaultStore,
   } = params;
-  const visibility = normalizeVisibility(payload.visibility, payload.headers, {
+  const hasCallerApiKeys = hasExplicitCallerApiKeys(payload, payload.headers);
+  let visibility = normalizeVisibility(payload.visibility, payload.headers, {
     cookies: (payload as { cookies?: unknown }).cookies,
     preferMcp:
       (payload as { useConnectedMcp?: unknown }).useConnectedMcp === true ||
       (payload as { preferMcp?: unknown }).preferMcp === true,
     hasAuthContext: Boolean((payload as { auth?: unknown }).auth),
+    hasApiKeys: hasCallerApiKeys,
     userId,
   });
-  const isPrivateScrape = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  let isPrivateScrape = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  const cookieRejection = findCallerCookieRejection(payload);
+  if (cookieRejection.rejected) {
+    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateScrape) };
+  }
   const urlCheck = validatePublicHttpsTargetUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_url', message: urlCheck.message } };
@@ -3299,6 +3466,14 @@ export async function executeScrapeCall(params: {
   if (unboundedBlocked) {
     return unboundedBlocked;
   }
+  const detectOnlyHit = classifyDetectOnly(normalizedUrl);
+  if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
+    return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
+  }
+  const detectOnlyJsonLdOnly = Boolean(detectOnlyHit && detectOnlyHit.allowJsonLdFallback);
+  const allowPageKeyTwins = resolveAllowPageKeyTwins(payload, env);
+  const hostAdapterPolicy = resolveAdapterPolicyForUrl(normalizedUrl);
 
   const rawFormats = Array.isArray(payload.formats) && payload.formats.length > 0 ? payload.formats : ['markdown'];
   const stringFormats = new Set<string>();
@@ -3403,7 +3578,12 @@ export async function executeScrapeCall(params: {
   const excludeTags = Array.isArray(payload.excludeTags)
     ? payload.excludeTags.filter((s): s is string => typeof s === 'string' && s.trim().length > 0).slice(0, 25)
     : [];
-  const maxChars = resolveScrapeMaxChars(payload);
+  const maxChars =
+    typeof payload.maxChars === 'number' && Number.isFinite(payload.maxChars)
+      ? Math.min(500_000, Math.max(1, Math.floor(payload.maxChars)))
+      : typeof payload.defaultMaxChars === 'number' && Number.isFinite(payload.defaultMaxChars)
+        ? Math.min(500_000, Math.max(1, Math.floor(payload.defaultMaxChars)))
+        : undefined;
   const explicitDiscoverLlms = typeof payload.discoverLlmsTxt === 'boolean' ? payload.discoverLlmsTxt : undefined;
   const discoverLlmsTxt = explicitDiscoverLlms ?? true;
   const goDiscoverLlms =
@@ -3430,7 +3610,34 @@ export async function executeScrapeCall(params: {
         : parsedWikiArticle
           ? DEFAULT_WIKIPEDIA_MAX_AGE_MS
           : 0;
-  const maxAgeMs = payload.noCache === true ? 0 : Math.max(0, Math.floor(rawMaxAge));
+  const rawMaxAgeMs = payload.noCache === true ? 0 : Math.max(0, Math.floor(rawMaxAge));
+  const rawRenderModeStrEarly = detectOnlyJsonLdOnly
+    ? 'off'
+    : typeof payload.renderMode === 'string'
+      ? payload.renderMode.trim().toLowerCase()
+      : '';
+  const requestedRenderModeEarly: 'always' | 'auto' | 'off' = detectOnlyJsonLdOnly
+    ? 'off'
+    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec) || stringFormats.has('screenshot')
+      ? 'always'
+      : rawRenderModeStrEarly === 'always' || rawRenderModeStrEarly === 'browser'
+        ? 'always'
+        : rawRenderModeStrEarly === 'off'
+          ? 'off'
+          : 'auto';
+  const earlyTwinCandidate = !detectOnlyJsonLdOnly
+    ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+    : null;
+  const earlyRegistryTwin =
+    earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
+      ? earlyTwinCandidate
+      : null;
+  const maxAgeMs = clampMaxAgeMsByPolicy(rawMaxAgeMs, normalizedUrl, earlyRegistryTwin?.id);
+  const earlyTwinPolicy = earlyRegistryTwin?.id ? resolveAdapterPolicyById(earlyRegistryTwin.id) : undefined;
+  const effectiveMaxCacheTtlMs =
+    hostAdapterPolicy.maxCacheTtlMs && earlyTwinPolicy?.maxCacheTtlMs
+      ? Math.min(hostAdapterPolicy.maxCacheTtlMs, earlyTwinPolicy.maxCacheTtlMs)
+      : (hostAdapterPolicy.maxCacheTtlMs ?? earlyTwinPolicy?.maxCacheTtlMs);
   const timeoutMsOpt =
     typeof payload.timeout === 'number' && Number.isFinite(payload.timeout)
       ? Math.min(120_000, Math.max(1_000, Math.floor(payload.timeout)))
@@ -3477,15 +3684,61 @@ export async function executeScrapeCall(params: {
 
   const preferOriginMarkdown = payload.preferOriginMarkdown !== false;
   const blockTrackersOpt = typeof payload.blockTrackers === 'boolean' ? payload.blockTrackers : undefined;
-  const rawRenderModeStrEarly = typeof payload.renderMode === 'string' ? payload.renderMode.trim().toLowerCase() : '';
-  const requestedRenderModeEarly: 'always' | 'auto' | 'off' =
-    inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec) || stringFormats.has('screenshot')
-      ? 'always'
-      : rawRenderModeStrEarly === 'always' || rawRenderModeStrEarly === 'browser'
-        ? 'always'
-        : rawRenderModeStrEarly === 'off'
-          ? 'off'
-          : 'auto';
+  let officialApiKeyResult: ResolveOfficialApiKeyResult | undefined;
+  if (earlyRegistryTwin?.authMode === 'key') {
+    const envRecord = env as unknown as Record<string, unknown>;
+    const vaultMasterKey =
+      typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+        ? envRecord.API_KEY_VAULT_MASTER_KEY
+        : typeof envRecord.VAULT_MASTER_KEY === 'string'
+          ? envRecord.VAULT_MASTER_KEY
+          : undefined;
+    officialApiKeyResult = await resolveOfficialApiKey({
+      provider: earlyRegistryTwin.id,
+      adapterId: earlyRegistryTwin.id,
+      targetUrl: earlyRegistryTwin.fetchUrl,
+      userId,
+      vaultStore: apiKeyVaultStore,
+      mcpVaultStore,
+      vaultMasterKey,
+      callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+      callerHeaders: payload.headers,
+      env: envRecord,
+    });
+    if (officialApiKeyResult.ok && officialApiKeyResult.requiresPrivateVisibility) {
+      visibility = 'private';
+      isPrivateScrape = true;
+    } else if (!officialApiKeyResult.ok && officialApiKeyResult.outcome === 'vault_error') {
+      return {
+        status: officialApiKeyResult.status,
+        via: 'hub',
+        body: {
+          ok: false,
+          success: false,
+          outcome: officialApiKeyResult.outcome,
+          error: officialApiKeyResult.error,
+          adapter: officialApiKeyResult.adapter,
+          provider: officialApiKeyResult.provider,
+          message: officialApiKeyResult.message,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        },
+      };
+    } else if (
+      !officialApiKeyResult.ok &&
+      (isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl) || earlyRegistryTwin.id === 'walmart')
+    ) {
+      setActiveSpanAttribute('edgefetch.adapter_id', earlyRegistryTwin.id, activeTracer ?? undefined);
+      return buildKeyRequiredResponse({
+        adapter: earlyRegistryTwin.id,
+        provider: officialApiKeyResult.provider,
+        envKeyName: officialApiKeyResult.envKeyName,
+        vaultProvider: officialApiKeyResult.vaultProvider,
+        message: officialApiKeyResult.message,
+        isPrivate: isPrivateScrape,
+      });
+    }
+  }
+  const hasOfficialApiKeyScope = Boolean(officialApiKeyResult?.ok);
   const sortedFormatsForCache = [...stringFormats].sort();
   // `jsonFilter` changes the returned Markdown, so it is part of the cache identity (L-01). Trimmed like
   // `jsonFilterStr` below; a blank filter is no filter.
@@ -3501,6 +3754,9 @@ export async function executeScrapeCall(params: {
     Boolean(mobileEmulation) ||
     Boolean(locationCacheKey) ||
     hasCallerHeadersOrCookies ||
+    hasCallerApiKeys ||
+    hasOfficialApiKeyScope ||
+    allowPageKeyTwins ||
     includeTags.length > 0 ||
     excludeTags.length > 0 ||
     waitForMsOpt !== undefined ||
@@ -3516,6 +3772,12 @@ export async function executeScrapeCall(params: {
     maxPagesCap !== 60;
   const hasNonDefaultCacheOptions = hasNonDefaultCacheOptionsWithoutRedact || Boolean(redactPii);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
+  const apiKeysScopeHash =
+    officialApiKeyResult?.ok
+      ? officialApiKeyResult.keyScope
+      : hasCallerApiKeys
+        ? await computeCallerApiKeysScopeHash(payload, payload.headers)
+        : undefined;
   const scrapeOptionsHash = await sha256HexString(
     JSON.stringify({
       v: SCRAPE_PIPELINE_VERSION,
@@ -3533,9 +3795,11 @@ export async function executeScrapeCall(params: {
       preferOriginMarkdown,
       redactPii: Boolean(payload.redactPii),
       ...(parsedWikiArticle ? { mwClean: 2 } : {}),
-      // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / PDF/OCR options is unchanged.
+      // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / Wave 2 options is unchanged.
       ...(jsonFilterForCache ? { jsonFilter: jsonFilterForCache } : {}),
       ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
+      ...(allowPageKeyTwins ? { allowPageKeyTwins: true } : {}),
+      ...(apiKeysScopeHash ? { keyScope: apiKeysScopeHash } : {}),
       ...(ocrMode !== 'auto' ? { ocrMode } : {}),
       ...(pdfParserOpts.includePagesArray ? { pdfPages: true } : {}),
       ...(pdfParserOpts.includePageMarkers ? { pdfPageMarkers: true } : {}),
@@ -3580,6 +3844,8 @@ export async function executeScrapeCall(params: {
     !stringFormats.has('llmsTxt') &&
     !stringFormats.has('changes') &&
     !stringFormats.has('summary') &&
+    !stringFormats.has('records') &&
+    !stringFormats.has('json') &&
     inlineActions.length === 0;
 
   const canUseOptionsR2Cache =
@@ -3934,9 +4200,14 @@ export async function executeScrapeCall(params: {
   }
   if (agentFormats.length === 0) agentFormats.push('markdown');
 
-  const rawRenderModeStr = typeof payload.renderMode === 'string' ? payload.renderMode.trim().toLowerCase() : '';
-  const renderMode: 'always' | 'auto' | 'off' | undefined =
-    inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec)
+  const rawRenderModeStr = detectOnlyJsonLdOnly
+    ? 'off'
+    : typeof payload.renderMode === 'string'
+      ? payload.renderMode.trim().toLowerCase()
+      : '';
+  const renderMode: 'always' | 'auto' | 'off' | undefined = detectOnlyJsonLdOnly
+    ? 'off'
+    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec)
       ? 'always'
       : rawRenderModeStr === 'always' || rawRenderModeStr === 'browser'
         ? 'always'
@@ -3961,10 +4232,11 @@ export async function executeScrapeCall(params: {
     scopedUserCollectionId = resolvedColl.scopedId;
   }
   const collectionId = isPrivateScrape ? undefined : scopedUserCollectionId;
+  const hasShortCacheTtlCap = Boolean(effectiveMaxCacheTtlMs && effectiveMaxCacheTtlMs <= 86_400_000);
   const retentionMode: ArtifactRetention | 'off' | undefined =
     payload.ephemeral === true || isPrivateScrape
       ? 'off'
-      : env.ARTIFACTS && env.META && blockTrackersOpt !== false
+      : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
         ? 'stored'
         : env.ARTIFACTS
           ? 'transient'
@@ -3988,6 +4260,7 @@ export async function executeScrapeCall(params: {
   // R5: Look up stored ETag / Last-Modified validators in META D1 (or options-scoped R2 cache on Wikipedia refresh) when a verified derived document already exists.
   const d1RevalCandidate =
     !isPrivateScrape &&
+    !hasShortCacheTtlCap &&
     !hasCallerHeaders &&
     !hasCallerCookies &&
     !needsLiveHtml &&
@@ -4080,6 +4353,8 @@ export async function executeScrapeCall(params: {
         ...(waitForMsOpt !== undefined ? { waitForMs: waitForMsOpt } : {}),
         ...(waitSelectorOpt ? { waitSelector: waitSelectorOpt } : {}),
         ...(maxPagesCap ? { maxPages: maxPagesCap } : {}),
+        ...(hostAdapterPolicy.userAgentProfile ? { userAgentProfile: hostAdapterPolicy.userAgentProfile } : {}),
+        ...(hostAdapterPolicy.minIntervalMs ? { minIntervalMs: hostAdapterPolicy.minIntervalMs } : {}),
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
       },
@@ -4095,7 +4370,17 @@ export async function executeScrapeCall(params: {
     return { markdown: sub.markdown, links: sub.links };
   };
 
-  const fetchBoundedTwin: FetchBoundedTwinFn = async ({ url: epUrl, tag, kind, accept, trustAdapterId }) => {
+  const fetchBoundedTwin: FetchBoundedTwinFn = async ({
+    url: epUrl,
+    tag,
+    kind,
+    accept,
+    trustAdapterId,
+    method,
+    requestBody,
+    contentType,
+    headers,
+  }) => {
     const epRes = await executeHubFetch(
       target,
       JSON.stringify({
@@ -4106,7 +4391,21 @@ export async function executeScrapeCall(params: {
           maxBytes: MAX_WASM_INPUT_BYTES,
           maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
         },
-        requests: [{ id: tag, url: epUrl, kind, accept }],
+        requests: [
+          {
+            id: tag,
+            url: epUrl,
+            kind,
+            accept,
+            ...(trustAdapterId !== 'workday-job' && trustAdapterId !== 'workday-board'
+              ? { blockCrossOriginRedirects: true }
+              : {}),
+            ...(method ? { method } : {}),
+            ...(requestBody ? { requestBody } : {}),
+            ...(contentType ? { contentType } : {}),
+            ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
+          },
+        ],
       }),
       site,
       `${source}:${tag}`,
@@ -4128,6 +4427,7 @@ export async function executeScrapeCall(params: {
   // Pre-fetch ATS API adapters (`P1` Ashby, `P2` Workday CXS `GET`/`POST`, Greenhouse, Lever) — runs even when
   // `renderMode: "browser"` / `"always"` is passed so client-hydrated ATS boards always resolve cleanly via their official APIs.
   const canUseAtsAdapter =
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     inlineActions.length === 0 &&
     !stringFormats.has('html') &&
@@ -4170,22 +4470,86 @@ export async function executeScrapeCall(params: {
         true,
         collectionId,
       );
-      const atsVia = atsRes.via;
+      let atsVia = atsRes.via;
       if (atsRes.status === 200) {
         let atsParsed: { results?: Array<Record<string, unknown>> } | null = JSON.parse(atsRes.bodyText) as {
           results?: Array<Record<string, unknown>>;
         };
         // Drop the multi-MiB raw hub JSON envelope immediately so V8 can reclaim it before WASM formatting.
         (atsRes as { bodyText: string }).bodyText = '';
-        const atsItem = atsParsed.results?.[0];
+        let atsItem = atsParsed.results?.[0];
         atsParsed = null;
         let atsBody = typeof atsItem?.body === 'string' && atsItem.bodyEncoding !== 'base64' ? atsItem.body : '';
         if (atsItem && 'body' in atsItem) {
           delete atsItem.body;
         }
+        let activeAtsFetchUrl = atsSpec.fetchUrl;
+        if (
+          (atsSpec.id === 'greenhouse-board' || atsSpec.id === 'greenhouse-eu-board') &&
+          payload.atsLiteBoard !== true &&
+          atsItem?.outcome !== 'challenge' &&
+          atsItem?.outcome !== 'robots_disallowed' &&
+          atsItem?.outcome !== 'content_signal_disallowed' &&
+          !atsItem?.waf &&
+          !(typeof atsItem?.status === 'number' && atsItem.status >= 400 && atsItem.status < 500) &&
+          (atsItem?.truncated === true || (atsItem?.outcome === 'error' && !atsBody.trim()))
+        ) {
+          const liteSpec = resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: true });
+          if (liteSpec && liteSpec.fetchUrl !== atsSpec.fetchUrl) {
+            const liteRes = await executeHubFetch(
+              target,
+              JSON.stringify({
+                maxSeconds: 45,
+                options: {
+                  includeBody: true,
+                  respectRobots: true,
+                  maxBytes: MAX_WASM_INPUT_BYTES,
+                  maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+                },
+                requests: [
+                  {
+                    id: `ats-${liteSpec.id}-lite`,
+                    url: liteSpec.fetchUrl,
+                    method: liteSpec.method,
+                    kind: liteSpec.kind,
+                    accept: liteSpec.accept,
+                  },
+                ],
+              }),
+              site,
+              `${source}:ats:${liteSpec.id}:lite`,
+              retentionMode,
+              true,
+              collectionId,
+            );
+            atsVia = liteRes.via;
+            if (liteRes.status === 200) {
+              let liteParsed: { results?: Array<Record<string, unknown>> } | null = JSON.parse(liteRes.bodyText) as {
+                results?: Array<Record<string, unknown>>;
+              };
+              (liteRes as { bodyText: string }).bodyText = '';
+              const liteItem = liteParsed.results?.[0];
+              liteParsed = null;
+              const liteBody = typeof liteItem?.body === 'string' && liteItem.bodyEncoding !== 'base64' ? liteItem.body : '';
+              if (liteItem && 'body' in liteItem) {
+                delete liteItem.body;
+              }
+              if (
+                liteItem &&
+                isTrustedTwinRedirectUrl(liteSpec.id, liteSpec.fetchUrl, liteItem, selfHost) &&
+                (liteItem.outcome === 'ok' || (liteItem.truncated === true && liteItem.status === 200)) &&
+                liteBody.trim().length > 0
+              ) {
+                atsItem = liteItem;
+                atsBody = liteBody;
+                activeAtsFetchUrl = liteSpec.fetchUrl;
+              }
+            }
+          }
+        }
         if (
           atsItem &&
-          isTrustedTwinRedirectUrl(atsSpec.id, atsSpec.fetchUrl, atsItem, selfHost) &&
+          isTrustedTwinRedirectUrl(atsSpec.id, activeAtsFetchUrl, atsItem, selfHost) &&
           (atsItem.outcome === 'ok' || (atsItem.truncated === true && atsItem.status === 200)) &&
           atsBody.trim().length > 0
         ) {
@@ -4274,6 +4638,23 @@ export async function executeScrapeCall(params: {
                 };
               }
             }
+            const atsJobsBudgeted =
+              !filteredBoard && atsJobsOut !== undefined && maxChars !== undefined
+                ? applyRecordsMaxCharsBudget(
+                    atsJobsOut,
+                    maxChars,
+                    stringFormats.has('markdown') ? atsShaped.markdown.length : 0,
+                    formatted?.total,
+                    formatted?.returned,
+                    formatted?.truncated,
+                    true,
+                  )
+                : {
+                    records: atsJobsOut,
+                    total: formatted?.total,
+                    returned: formatted?.returned,
+                    truncated: formatted?.truncated,
+                  };
             let atsMdArtifactId: string | undefined;
             if (atsShaped.truncated && env.ARTIFACTS && atsShapedFull.markdown && payload.ephemeral !== true) {
               const mdSha = await sha256HexString(atsShapedFull.markdown);
@@ -4302,9 +4683,9 @@ export async function executeScrapeCall(params: {
                 ...(atsArt?.blobSha256 ? { artifactId: atsArt.blobSha256 } : {}),
                 ...(atsMdArtifactId ? { markdownArtifactId: atsMdArtifactId } : {}),
                 ...(atsJobPostingOut ? { jobPosting: atsJobPostingOut } : {}),
-                ...(atsJobsOut ? { jobs: atsJobsOut } : {}),
-                ...(formatted?.total !== undefined && !filteredBoard ? { total: formatted.total } : {}),
-                ...(formatted?.returned !== undefined && !filteredBoard ? { returned: formatted.returned } : {}),
+                ...(atsJobsBudgeted.records ? { jobs: atsJobsBudgeted.records } : {}),
+                ...(atsJobsBudgeted.total !== undefined && !filteredBoard ? { total: atsJobsBudgeted.total } : {}),
+                ...(atsJobsBudgeted.returned !== undefined && !filteredBoard ? { returned: atsJobsBudgeted.returned } : {}),
                 ...(formatted?.nextCursor !== undefined && !filteredBoard ? { nextCursor: formatted.nextCursor } : {}),
                 ...(filteredBoard && atsFilteredChunksOut
                   ? {
@@ -4324,8 +4705,8 @@ export async function executeScrapeCall(params: {
                       nextOffset: atsShaped.nextOffset ?? atsShaped.markdown.length,
                       remainingChars: atsShaped.remainingChars ?? Math.max(0, (atsShaped.totalChars ?? 0) - (atsShaped.nextOffset ?? atsShaped.markdown.length)),
                     }
-                  : formatted?.truncated !== undefined && !filteredBoard
-                    ? { truncated: formatted.truncated }
+                  : atsJobsBudgeted.truncated !== undefined && !filteredBoard
+                    ? { truncated: atsJobsBudgeted.truncated }
                     : {}),
                 metadata: {
                   title: atsTitle,
@@ -4668,32 +5049,108 @@ export async function executeScrapeCall(params: {
   // Skip when `atsSpec` already queried the ATS API above (or on Greenhouse `?error=true` closed-job redirects)
   // so non-existent boards and closed redirects never double-fetch the JSON endpoint!
   const isGreenhouseErrorRedirect = /\.greenhouse\.io\//i.test(normalizedUrl) && /[?&]error=true(?:&|#|$)/i.test(normalizedUrl);
+  const registryTwinCandidate =
+    !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
+      ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+      : null;
   const registryTwin =
-    !atsSpec && !isGreenhouseErrorRedirect && !needsDomForTwin && renderMode !== 'always'
-      ? resolveSiteExtractorTwin(normalizedUrl)
+    registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
+      ? registryTwinCandidate
       : null;
   let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (registryTwin) {
-    try {
-      const twinRes = await executeHubFetch(
-        target,
-        JSON.stringify({
-          maxSeconds: 30,
-          options: {
-            includeBody: true,
-            respectRobots: true,
-            maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-            maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+    const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
+    const isKeyAuthTwin = registryTwin.authMode === 'key';
+    let skipPageKeyTwinToFallback = false;
+    let activeKeyRes: ResolveOfficialApiKeyResult | undefined =
+      isKeyAuthTwin ? officialApiKeyResult : undefined;
+    if (isKeyAuthTwin && !activeKeyRes) {
+      const envRecord = env as unknown as Record<string, unknown>;
+      const vaultMasterKey =
+        typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+          ? envRecord.API_KEY_VAULT_MASTER_KEY
+          : typeof envRecord.VAULT_MASTER_KEY === 'string'
+            ? envRecord.VAULT_MASTER_KEY
+            : undefined;
+      activeKeyRes = await resolveOfficialApiKey({
+        provider: registryTwin.id,
+        adapterId: registryTwin.id,
+        targetUrl: registryTwin.fetchUrl,
+        userId,
+        vaultStore: apiKeyVaultStore,
+        mcpVaultStore,
+        vaultMasterKey,
+        callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+        callerHeaders: payload.headers,
+        env: envRecord,
+      });
+    }
+    if (isKeyAuthTwin && activeKeyRes && !activeKeyRes.ok) {
+      if (activeKeyRes.outcome === 'vault_error') {
+        return {
+          status: activeKeyRes.status,
+          via: 'hub',
+          body: {
+            ok: false,
+            success: false,
+            outcome: activeKeyRes.outcome,
+            error: activeKeyRes.error,
+            adapter: activeKeyRes.adapter,
+            provider: activeKeyRes.provider,
+            message: activeKeyRes.message,
+            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
           },
-          requests: [{ id: `twin-${registryTwin.id}`, url: registryTwin.fetchUrl, kind: registryTwin.kind, accept: registryTwin.accept }],
-        }),
-        site,
-        `${source}:extractor:${registryTwin.id}`,
-        retentionMode,
-        true,
-        collectionId,
-      );
-      let twinVia = twinRes.via;
+        };
+      }
+      if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
+        setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+        return buildKeyRequiredResponse({
+          adapter: registryTwin.id,
+          provider: activeKeyRes.provider,
+          envKeyName: activeKeyRes.envKeyName,
+          vaultProvider: activeKeyRes.vaultProvider,
+          message: activeKeyRes.message,
+          isPrivate: isPrivateScrape,
+        });
+      }
+      // Unconfigured key on a public HTML page URL (e.g. trailforks.com/trails/...): fall through cleanly to HTML extractor.
+      skipPageKeyTwinToFallback = true;
+    }
+    if (isPageKeyTwin && registryTwin.fetchUrl !== normalizedUrl) {
+      try {
+        const pageRobotsCall = {
+          ...fetchCall,
+          requests: fetchCall.requests.map((r) => ({ ...r, kind: 'scrape', renderMode: 'off' })),
+        };
+        const pageRes = await executeHubFetch(
+          target,
+          JSON.stringify(pageRobotsCall),
+          site,
+          `${source}:page-key-robots`,
+          retentionMode,
+          true,
+          collectionId,
+        );
+        reusedTwinFetchRes = pageRes;
+        if (pageRes.status !== 200) {
+          skipPageKeyTwinToFallback = true;
+        } else {
+          const pageParsed = JSON.parse(pageRes.bodyText) as { results?: Array<Record<string, unknown>> };
+          const pageItem = pageParsed.results?.[0];
+          if (!pageItem || pageItem.outcome !== 'ok') {
+            skipPageKeyTwinToFallback = true;
+          }
+        }
+      } catch {
+        skipPageKeyTwinToFallback = true;
+      }
+    }
+    if (!skipPageKeyTwinToFallback) {
+    try {
+      const twinPolicy = resolveAdapterPolicyForUrl(registryTwin.fetchUrl);
+      const twinUaProfile = registryTwin.userAgentProfile ?? twinPolicy.userAgentProfile ?? hostAdapterPolicy.userAgentProfile;
+      const twinMinIntervalMs = Math.max(registryTwin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
+      let twinVia = 'hub:official-api';
       let twinItem: Record<string, unknown> | undefined;
       let twinBody = '';
       let activeFetchUrl = registryTwin.fetchUrl;
@@ -4701,20 +5158,145 @@ export async function executeScrapeCall(params: {
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
 
-      if (twinRes.status === 200) {
-        const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        twinItem = twinParsed.results?.[0];
-        twinBody = typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
-        if (
-          twinItem &&
-          twinItem.outcome === 'ok' &&
-          twinBody.trim().length > 0 &&
-          isTrustedTwinRedirectUrl(registryTwin.id, registryTwin.fetchUrl, twinItem, selfHost) &&
-          !isTwinRedirectedToErrorPage(registryTwin.fetchUrl, twinItem)
-        ) {
-          formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
-        } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
-          reusedTwinFetchRes = twinRes;
+      if (isKeyAuthTwin && activeKeyRes?.ok) {
+        const keySpec = resolveOfficialApiProviderSpecForUrl(registryTwin.id, registryTwin.fetchUrl);
+        const envRec = env as unknown as Record<string, unknown>;
+        const extraHeaders = resolveOfficialApiExtraHeaders({
+          provider: registryTwin.id,
+          targetUrl: registryTwin.fetchUrl,
+          callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+          callerHeaders: payload.headers,
+          env: envRec,
+          baseHeaders: registryTwin.headers,
+        });
+        const usajobsUaRaw = registryTwin.id === 'usajobs' ? envRec.USAJOBS_USER_AGENT : undefined;
+        const usajobsUa =
+          typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
+        const keyFetchRes = await fetchWithOfficialApiKey({
+          url: registryTwin.fetchUrl,
+          apiKey: activeKeyRes.apiKey,
+          injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
+          ...(registryTwin.method === 'GET' || registryTwin.method === 'POST' ? { method: registryTwin.method } : {}),
+          ...(registryTwin.requestBody ? { body: registryTwin.requestBody } : {}),
+          ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
+          accept: registryTwin.accept,
+          ...(extraHeaders ? { extraHeaders } : {}),
+          ...(usajobsUa ? { userAgent: usajobsUa } : {}),
+          fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
+          selfHost,
+          maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+          respectRobots: true,
+        });
+        if (!keyFetchRes.ok) {
+          const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
+          const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey, ...extraSecrets]);
+          if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
+            setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+            return {
+              status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
+              via: 'hub:official-api',
+              body: {
+                ok: false,
+                success: false,
+                error: keyFetchRes.error,
+                adapter: registryTwin.id,
+                message: scrubbedMsg,
+                ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+              },
+            };
+          }
+        } else {
+          twinBody = keyFetchRes.body;
+          twinItem = {
+            outcome: 'ok',
+            status: keyFetchRes.status,
+            contentType: keyFetchRes.contentType,
+            finalUrl: keyFetchRes.finalUrl,
+            body: keyFetchRes.body,
+            truncated: keyFetchRes.truncated,
+          };
+          if (twinBody.trim().length > 0) {
+            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          }
+        }
+      } else {
+        const twinRes = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: 30,
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+            },
+            requests: [
+              {
+                id: `twin-${registryTwin.id}`,
+                url: registryTwin.fetchUrl,
+                kind: registryTwin.kind,
+                accept: registryTwin.accept,
+                ...(registryTwin.id !== 'workday-job' && registryTwin.id !== 'workday-board'
+                  ? { blockCrossOriginRedirects: true }
+                  : {}),
+                ...(registryTwin.method ? { method: registryTwin.method } : {}),
+                ...(registryTwin.requestBody ? { requestBody: registryTwin.requestBody } : {}),
+                ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
+                ...(registryTwin.headers && Object.keys(registryTwin.headers).length > 0
+                  ? { headers: registryTwin.headers }
+                  : {}),
+                ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
+                ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
+              },
+            ],
+          }),
+          site,
+          `${source}:extractor:${registryTwin.id}`,
+          retentionMode,
+          true,
+          collectionId,
+        );
+        twinVia = twinRes.via;
+
+        if (twinRes.status === 200) {
+          const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
+          twinItem = twinParsed.results?.[0];
+          twinBody = typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
+          if (
+            twinItem &&
+            twinItem.outcome === 'ok' &&
+            twinBody.trim().length > 0 &&
+            isTrustedTwinRedirectUrl(registryTwin.id, registryTwin.fetchUrl, twinItem, selfHost) &&
+            !isTwinRedirectedToErrorPage(registryTwin.fetchUrl, twinItem)
+          ) {
+            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
+            reusedTwinFetchRes = twinRes;
+          }
+        }
+      }
+
+      if (
+        registryTwin.fallbackFetchUrl &&
+        (!formatted || formatted.markdown.trim().length === 0)
+      ) {
+        const fbUrl = registryTwin.fallbackFetchUrl;
+        const fbReply = await fetchBoundedTwin({
+          url: fbUrl,
+          tag: `${registryTwin.id}-fallback`,
+          kind: registryTwin.kind,
+          accept: registryTwin.accept,
+          trustAdapterId: registryTwin.id,
+        }).catch(() => null);
+        if (fbReply && fbReply.body.trim()) {
+          const fbFmt = registryTwin.formatTwin(fbReply.body, normalizedUrl, htmlFragToMd);
+          if (fbFmt && fbFmt.markdown.trim()) {
+            formatted = fbFmt;
+            twinItem = fbReply.item;
+            twinBody = fbReply.body;
+            activeFetchUrl = fbUrl;
+            twinVia = fbReply.via;
+          }
         }
       }
 
@@ -4745,6 +5327,22 @@ export async function executeScrapeCall(params: {
         }
       }
 
+      if (
+        !formatted &&
+        !reusedTwinFetchRes &&
+        isKeyAuthTwin &&
+        activeKeyRes?.ok &&
+        twinItem &&
+        twinItem.outcome === 'ok' &&
+        (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart')
+      ) {
+        reusedTwinFetchRes = {
+          status: 200,
+          via: twinVia,
+          bodyText: JSON.stringify({ results: [{ id: `twin-${registryTwin.id}`, ...twinItem }] }),
+        };
+      }
+
       if (formatted && twinItem && formatted.markdown.trim().length > 0) {
         if (registryTwin.id === 'zendesk-hc') {
           formatted = await enrichZendeskArticleAttachments({
@@ -4770,12 +5368,18 @@ export async function executeScrapeCall(params: {
           baseUrl: normalizedUrl,
         });
         const twinFocused = applyQueryFocus(twinShapedFull.markdown);
+        const twinMdMaxChars = computeMarkdownBudgetWithRecords(
+          maxChars,
+          stringFormats,
+          twinFocused.queryFiltered ? twinFocused.markdown.length : twinShapedFull.markdown.length,
+          formatted.records,
+        );
         const twinShaped =
-          twinFocused.queryFiltered || maxChars !== undefined
+          twinFocused.queryFiltered || twinMdMaxChars !== undefined
             ? finalizeScrapedMarkdown(twinFocused.markdown, {
                 isPdf: false,
                 includeImages,
-                maxChars,
+                maxChars: twinMdMaxChars,
                 baseUrl: normalizedUrl,
               })
             : twinShapedFull;
@@ -4901,12 +5505,21 @@ export async function executeScrapeCall(params: {
           ...twinDetected,
           adapter: registryTwin.id,
         };
-        const twinRecordsOut =
+        const rawTwinRecordsOut =
           formatted.records !== undefined
             ? redactPii
               ? redactPiiDeep(sanitizeRecordUrlsDeep(formatted.records))
               : sanitizeRecordUrlsDeep(formatted.records)
             : undefined;
+        const twinRecordsBudgeted = applyRecordsMaxCharsBudget(
+          rawTwinRecordsOut,
+          maxChars,
+          stringFormats.has('markdown') ? twinShaped.markdown.length : 0,
+          formatted.total,
+          formatted.returned,
+          formatted.truncated,
+          stringFormats.has('records'),
+        );
         const twinPaginationOut =
           formatted.pagination !== undefined
             ? redactPii
@@ -4933,24 +5546,113 @@ export async function executeScrapeCall(params: {
           formatted.author ? (redactPii ? redactPiiText(formatted.author) : formatted.author) : undefined,
           256,
         );
-        // Adapter output goes through the same Go content-state classifier as normal scrapes, so an adapter that
-        // formatted a soft-404 / login / closed-posting page is labelled accordingly instead of always `active`.
-        const twinContentState = classifyContentState({
-          status: typeof twinItem.status === 'number' ? twinItem.status : 200,
-          url: normalizedUrl,
-          finalUrl: typeof twinItem.finalUrl === 'string' && twinItem.finalUrl ? twinItem.finalUrl : normalizedUrl,
-          title: formatted.title ?? '',
-          markdown: twinShapedFull.markdown,
-          rendered: false,
-          ...(twinJobPosting?.validThrough ? { validThrough: twinJobPosting.validThrough } : {}),
-          nowMs: Date.now(),
-        });
         const twinSafeJobPosting = twinJobPosting
           ? redactPii
             ? redactPiiDeep(sanitizeRecordUrlsDeep(twinJobPosting))
             : sanitizeRecordUrlsDeep(twinJobPosting)
           : null;
+        const twinFinalUrl =
+          typeof twinItem.finalUrl === 'string' && twinItem.finalUrl.trim() ? twinItem.finalUrl.trim() : activeFetchUrl;
+        // Adapter output goes through the same Go content-state classifier as normal scrapes, so an adapter that
+        // formatted a soft-404 / login / closed-posting page is labelled accordingly instead of always `active`.
+        const twinContentState = classifyContentState({
+          status: typeof twinItem.status === 'number' ? twinItem.status : 200,
+          url: normalizedUrl,
+          finalUrl: twinFinalUrl,
+          title: twinTitleOut,
+          markdown: twinShapedFull.markdown,
+          rawHtml: twinBody,
+          rendered: false,
+          ...(twinJobPosting?.validThrough ? { validThrough: twinJobPosting.validThrough } : {}),
+          nowMs: now,
+        });
         await deleteOptionsScrapeCacheIfNoCache();
+        if (
+          canUseOptionsR2Cache &&
+          payload.ephemeral !== true &&
+          !Boolean(payload.noCache) &&
+          twinItem.truncated !== true &&
+          twinContentState.state !== 'temporarily_unavailable' &&
+          env.ARTIFACTS &&
+          twinShapedFull.markdown
+        ) {
+          const twinBodySha = await sha256HexString(twinBody || twinShapedFull.markdown);
+          const twinDocId = `doc_${(await sha256HexString(`${twinBodySha}:${SCRAPE_PIPELINE_VERSION}:${scrapeOptionsHash}`)).slice(0, 32)}`;
+          const twinResolvedCt =
+            typeof twinItem.contentType === 'string' && twinItem.contentType ? twinItem.contentType : activeAccept;
+          await writeOptionsScrapeCache({
+            bucket: env.ARTIFACTS,
+            isPrivate: isPrivateScrape,
+            userId,
+            optionsHash: scrapeOptionsHash,
+            ...(!isPrivateScrape && env.META ? { metaDb: env.META } : {}),
+            record: {
+              url: normalizedUrl,
+              finalUrl: normalizedUrl,
+              markdown: twinShapedFull.markdown,
+              contentSha256: twinBodySha,
+              rawContentSha256: twinBodySha,
+              ...(twinArt?.blobSha256 ? { blobSha256: twinArt.blobSha256 } : {}),
+              documentId: twinDocId,
+              pipelineVersion: SCRAPE_PIPELINE_VERSION,
+              ...(twinTitleOut ? { title: twinTitleOut } : {}),
+              ...(twinDescOut ? { description: twinDescOut } : {}),
+              canonicalUrl: normalizedUrl,
+              ...(twinResolvedCt ? { contentType: twinResolvedCt } : {}),
+              wordCount: countTextWords(twinShapedFull.markdown),
+              rendered: false,
+              contentState: twinContentState.state,
+              extractorId: registryTwin.id,
+              detected: twinDetectedWithAdapter,
+              status: typeof twinItem.status === 'number' ? twinItem.status : 200,
+              lastFetchedAt: now,
+            },
+          }).catch(() => undefined);
+        }
+        if (
+          payload.ephemeral !== true &&
+          env.SEARCH &&
+          twinShapedFull.markdown &&
+          twinContentState.state !== 'soft_404' &&
+          twinContentState.state !== 'login_wall' &&
+          twinContentState.state !== 'temporarily_unavailable'
+        ) {
+          if (isPrivateScrape && scopedUserCollectionId) {
+            try {
+              const idx = new D1FtsSearchIndex(env.SEARCH);
+              const privPageId = `pg_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${normalizedUrl}`)).slice(0, 32)}`;
+              const privDocId = `pdoc_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${twinShapedFull.markdown}`)).slice(0, 32)}`;
+              await idx.replacePageChunks({
+                collectionId: scopedUserCollectionId,
+                documentId: privDocId,
+                pageId: privPageId,
+                url: normalizedUrl,
+                title: twinTitleOut || normalizedUrl,
+                markdown: twinShapedFull.markdown,
+                fetchedAt: now,
+              });
+            } catch {
+              // Non-fatal if FTS5 indexing fails
+            }
+          } else if (!isPrivateScrape && collectionId) {
+            try {
+              const idx = new D1FtsSearchIndex(env.SEARCH);
+              const pubPageId = `pg_${(await sha256HexString(normalizedUrl)).slice(0, 32)}`;
+              const pubDocId = `doc_${(await sha256HexString(twinShapedFull.markdown)).slice(0, 32)}`;
+              await idx.replacePageChunks({
+                collectionId,
+                documentId: pubDocId,
+                pageId: pubPageId,
+                url: normalizedUrl,
+                title: twinTitleOut || normalizedUrl,
+                markdown: twinShapedFull.markdown,
+                fetchedAt: now,
+              });
+            } catch {
+              // Non-fatal if FTS5 indexing fails
+            }
+          }
+        }
         return {
           status: 200,
           via: twinVia,
@@ -4972,10 +5674,10 @@ export async function executeScrapeCall(params: {
             ...(twinArt?.blobSha256 ? { artifactId: twinArt.blobSha256 } : {}),
             ...(twinMdArtifactId ? { markdownArtifactId: twinMdArtifactId } : {}),
             ...(twinSafeJobPosting ? { jobPosting: twinSafeJobPosting } : {}),
-            ...(twinRecordsOut !== undefined ? { records: twinRecordsOut } : {}),
+            ...(twinRecordsBudgeted.records !== undefined ? { records: twinRecordsBudgeted.records } : {}),
             ...(twinPaginationOut !== undefined ? { pagination: twinPaginationOut } : {}),
-            ...(formatted.total !== undefined ? { total: formatted.total } : {}),
-            ...(formatted.returned !== undefined ? { returned: formatted.returned } : {}),
+            ...(twinRecordsBudgeted.total !== undefined ? { total: twinRecordsBudgeted.total } : {}),
+            ...(twinRecordsBudgeted.returned !== undefined ? { returned: twinRecordsBudgeted.returned } : {}),
             ...(formatted.nextCursor !== undefined ? { nextCursor: formatted.nextCursor } : {}),
             ...(stringFormats.has('markdown') ? { markdown: twinShaped.markdown } : {}),
             ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(twinShaped.markdown) } : {}),
@@ -4994,8 +5696,8 @@ export async function executeScrapeCall(params: {
                   nextOffset: twinShaped.nextOffset ?? twinShaped.markdown.length,
                   remainingChars: twinShaped.remainingChars ?? Math.max(0, (twinShaped.totalChars ?? 0) - (twinShaped.nextOffset ?? twinShaped.markdown.length)),
                 }
-              : formatted.truncated !== undefined
-                ? { truncated: formatted.truncated }
+              : twinRecordsBudgeted.truncated !== undefined
+                ? { truncated: twinRecordsBudgeted.truncated }
                 : {}),
             metadata: {
               title: twinTitleOut,
@@ -5004,7 +5706,7 @@ export async function executeScrapeCall(params: {
               ...(sanitizeScrapedTimestampField(formatted.publishedTime, 128)
                 ? { publishedTime: sanitizeScrapedTimestampField(formatted.publishedTime, 128) }
                 : {}),
-              alternateMarkdownUrl: activeFetchUrl,
+              alternateMarkdownUrl: scrubTwinUrlSecrets(activeFetchUrl),
               contentType: twinItem.contentType ?? activeAccept,
             },
           },
@@ -5013,11 +5715,14 @@ export async function executeScrapeCall(params: {
     } catch {
       // Fall through cleanly to standard HTML fetch when twin endpoint is absent or fails.
     }
+    }
   }
 
   // Single-hop companion `.md` fast-path when `/llms.txt` (from an earlier `map` or `scrape`) already proved a `.md` twin exists.
   const cachedCompanionUrl =
-    discoverLlmsTxt && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always' ? lookupCompanionMdUrl(normalizedUrl, now) : undefined;
+    !detectOnlyJsonLdOnly && discoverLlmsTxt && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always'
+      ? lookupCompanionMdUrl(normalizedUrl, now)
+      : undefined;
   if (cachedCompanionUrl) {
     try {
       const compRes = await executeHubFetch(
@@ -5217,7 +5922,11 @@ export async function executeScrapeCall(params: {
     } catch {
       // ignore
     }
+    const strictRobotsBlocksSpa1 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || fetchRes.status === 403 || Boolean(errJson.waf));
     if (
+      !strictRobotsBlocksSpa1 &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         status: fetchRes.status,
@@ -5394,7 +6103,12 @@ export async function executeScrapeCall(params: {
         classifyWafAndChallenge({ status: typeof item.status === 'number' ? item.status : 0, rawBody: rawErrBody }));
 
     // Ethical External Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) on local browser/transport failure (NEVER on robots.txt, 403, 429, or challenges!)
+    const strictRobotsBlocksSpa2 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || item.status === 403 || item.outcome === 'challenge' || Boolean(errWaf));
     if (
+      !strictRobotsBlocksSpa2 &&
+      !detectOnlyJsonLdOnly &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         outcome: item.outcome,
@@ -5768,7 +6482,17 @@ export async function executeScrapeCall(params: {
     };
   }
 
-  let rawBodyStr = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
+  const decodedBase64Text =
+    !isPdfResponse && !rawBase64Explicit && item.bodyEncoding === 'base64'
+      ? decodeBase64TextWireBody(item.body, item.contentType)
+      : null;
+  let rawBodyStr =
+    decodedBase64Text !== null
+      ? decodedBase64Text
+      : typeof item.body === 'string' && item.bodyEncoding !== 'base64'
+        ? item.body
+        : '';
+  const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : item.bodyEncoding;
   let finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
 
   const buildOverBudgetEdgeResponse = async (
@@ -6521,7 +7245,7 @@ export async function executeScrapeCall(params: {
         rawBody: rawBodyStr,
         contentType: item.contentType,
         url: finalUrl,
-        bodyEncoding: item.bodyEncoding,
+        bodyEncoding: effectiveBodyEncoding,
         isPdf: isPdfResponse,
       });
   if (binaryScrapeProblem) {
@@ -6558,8 +7282,8 @@ export async function executeScrapeCall(params: {
         onlyMainContent,
         redactPii,
         includeImages,
-        ...(includeTags.length > 0 ? { includeTags } : {}),
-        ...(excludeTags.length > 0 ? { excludeTags } : {}),
+        ...(includeTags && includeTags.length > 0 ? { includeTags } : {}),
+        ...(excludeTags && excludeTags.length > 0 ? { excludeTags } : {}),
       })
     : item.extractedOnNode === true
       ? {
@@ -6590,6 +7314,7 @@ export async function executeScrapeCall(params: {
   let customShopifyDoc: TwinFormattedDoc | null = null;
   let customCommerceLiveTwin = false;
   let customCommerceId: string | null = null;
+  let platformCompanionUrl: string | undefined;
   let prelimHostLower = '';
   let prelimUrlObj: URL | null = null;
   try {
@@ -6651,6 +7376,7 @@ export async function executeScrapeCall(params: {
   };
 
   if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6732,6 +7458,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6802,6 +7529,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6825,6 +7553,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6848,6 +7577,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6877,6 +7607,30 @@ export async function executeScrapeCall(params: {
         }
       }
     }
+  } else if (
+    !detectOnlyJsonLdOnly &&
+    !hasCustomContentScoping &&
+    isHtmlBody &&
+    !isPdfResponse &&
+    prelimHostLower &&
+    effectiveRenderMode !== 'always' &&
+    !needsDomForTwin
+  ) {
+    const platformComp = await resolveAndFetchPlatformCompanionTwin({
+      finalUrl,
+      rawHtml: rawBodyStr,
+      allowPageKeyTwins,
+      headers: readItemHeaders(),
+      selfHost,
+      existingExtractorId: extracted?.extractorId,
+      fetchBoundedTwin,
+    });
+    if (platformComp) {
+      customShopifyDoc = platformComp.doc;
+      customCommerceId = platformComp.extractorId;
+      customCommerceLiveTwin = true;
+      platformCompanionUrl = platformComp.twinUrl;
+    }
   }
 
   // Tier 1A: Universal Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
@@ -6884,26 +7638,36 @@ export async function executeScrapeCall(params: {
     !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
       ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
       : null;
+  if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && isHtmlBody && !isPdfResponse) {
+    universalSchemaDoc = extractDetectOnlyJsonLdDoc(rawBodyStr, finalUrl);
+  }
+  if (detectOnlyJsonLdOnly && detectOnlyHit && !universalSchemaDoc?.markdown) {
+    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
+    await deleteOptionsScrapeCacheIfNoCache();
+    return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
+  }
   let rawSchemaOrgPiStrings =
-    checkPromptInjection && isHtmlBody && /ld\+json/i.test(rawBodyStr)
+    checkPromptInjection && isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(rawBodyStr)
       ? inspectRawSchemaOrgJsonLdLinear(rawBodyStr)
       : '';
   const initialExtractedWords = countTextWords(extracted?.markdown ?? '');
   const hydratedFromUniversalSchema = Boolean(
     universalSchemaDoc?.markdown &&
-      !extracted?.extractorId &&
-      ((initialExtractedWords < 80 && countTextWords(universalSchemaDoc.markdown) >= Math.max(25, initialExtractedWords * 2)) ||
-        (initialExtractedWords < 120 &&
-          (universalSchemaDoc.schemaType === 'FAQPage' ||
-            universalSchemaDoc.schemaType === 'QAPage' ||
-            universalSchemaDoc.schemaType === 'DiscussionForumPosting' ||
-            (universalSchemaDoc.records && universalSchemaDoc.records.length >= 2)))),
+      (detectOnlyJsonLdOnly ||
+        (!extracted?.extractorId &&
+          ((initialExtractedWords < 80 && countTextWords(universalSchemaDoc.markdown) >= Math.max(25, initialExtractedWords * 2)) ||
+            (initialExtractedWords < 120 &&
+              (universalSchemaDoc.schemaType === 'FAQPage' ||
+                universalSchemaDoc.schemaType === 'QAPage' ||
+                universalSchemaDoc.schemaType === 'DiscussionForumPosting' ||
+                (universalSchemaDoc.records && universalSchemaDoc.records.length >= 2)))))),
   );
 
   // Tier 1B: CMS Auto-Twins (`wordpress-rest` `/wp-json/wp/v2/(posts|pages)/<id>` & `gatsby-page-data` `/page-data/.../page-data.json`)
   // Politely upgrades thin CMS/SSG pages on the exact same HTTPS origin respecting `robots.txt`.
   let cmsTwinDoc: CmsAutoTwinResult | null = null;
   if (
+    !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -6969,7 +7733,7 @@ export async function executeScrapeCall(params: {
   // Tier 2 (`R6` v2): SSR Hydration State Recovery (`__NEXT_DATA__`, linear RSC `__next_f.push`, Nuxt 3 `devalue`, Remix, Apollo, Angular `ng-state`, Wix, Squarespace, Substack, Inertia)
   // Extracts both rich prose AND homogeneous `records[]` BEFORE paying headless Chromium latency!
   let ssrHydrated: HydratedFrameworkStateResult | null = null;
-  if (!hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
+  if (!detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
     if (extracted?.inertiaHydrated && extracted.markdown.trim()) {
       ssrHydrated = {
         ...(extracted.title ? { title: extracted.title } : {}),
@@ -7089,6 +7853,8 @@ export async function executeScrapeCall(params: {
   const hasThinExternalIframe =
     isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    !detectOnlyJsonLdOnly &&
+    registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
@@ -7170,10 +7936,10 @@ export async function executeScrapeCall(params: {
             isHtmlBody = true;
             extracted = autoExtracted;
             renderedViaOut = 'browser-auto';
-            if (!hasCustomContentScoping && !universalSchemaDoc && /ld\+json/i.test(autoHtml)) {
+            if (!hasCustomContentScoping && !universalSchemaDoc && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
               universalSchemaDoc = extractUniversalSchemaOrg(autoHtml, autoFinalUrl, htmlFragToMd);
             }
-            if (checkPromptInjection && /ld\+json/i.test(autoHtml)) {
+            if (checkPromptInjection && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
               const autoSchemaPi = inspectRawSchemaOrgJsonLdLinear(autoHtml);
               if (autoSchemaPi) {
                 rawSchemaOrgPiStrings = [rawSchemaOrgPiStrings, autoSchemaPi].filter(Boolean).join('\n');
@@ -7397,7 +8163,9 @@ export async function executeScrapeCall(params: {
     patchFormatted ||
     sourceCodeFormatted;
 
-  if (cmsTwinDoc && !alternateMarkdownUrl) {
+  if (platformCompanionUrl && !alternateMarkdownUrl) {
+    alternateMarkdownUrl = platformCompanionUrl;
+  } else if (cmsTwinDoc && !alternateMarkdownUrl) {
     alternateMarkdownUrl = cmsTwinDoc.twinUrl;
   } else if (cpscRecallDoc && !alternateMarkdownUrl) {
     alternateMarkdownUrl = cpscRecallDoc.twinUrl;
@@ -7600,6 +8368,7 @@ export async function executeScrapeCall(params: {
   const isThinIframeShellAfterLocal =
     isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !isPdfResponse &&
     !customShopifyDoc &&
@@ -7618,7 +8387,11 @@ export async function executeScrapeCall(params: {
       rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
       nowMs: now,
     });
+    const strictRobotsBlocksSpa3 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || item.status === 403 || Boolean(okWafMatch));
     if (
+      !strictRobotsBlocksSpa3 &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         outcome: 'ok',
@@ -7675,8 +8448,21 @@ export async function executeScrapeCall(params: {
           };
         })()
       : applyQueryFocus(rawCleanMarkdown);
-  const effectiveOutMaxChars =
+  const earlyRecordsForBudget =
+    customShopifyDoc?.records ??
+    extracted?.records ??
+    (cmsTwinDoc?.records && cmsTwinDoc.records.length > 0 ? cmsTwinDoc.records : undefined) ??
+    (ssrHydrated?.records && ssrHydrated.records.length > 0 ? ssrHydrated.records : undefined) ??
+    (cdpJsonDistilled?.records && cdpJsonDistilled.records.length > 0 ? cdpJsonDistilled.records : undefined) ??
+    (universalSchemaDoc?.records && universalSchemaDoc.records.length > 0 ? universalSchemaDoc.records : undefined);
+  const effectiveOutMaxCharsRaw =
     maxChars ?? (originMdCapTruncated && rawCleanMarkdown.length > MAX_HTML_SCAN_CHARS ? MAX_HTML_SCAN_CHARS : undefined);
+  const effectiveOutMaxChars = computeMarkdownBudgetWithRecords(
+    effectiveOutMaxCharsRaw,
+    stringFormats,
+    focused.queryFiltered ? focused.markdown.length : rawCleanMarkdown.length,
+    earlyRecordsForBudget,
+  );
   const shaped: ReturnType<typeof finalizeScrapedMarkdown> = focused.queryFiltered
     ? finalizeScrapedMarkdown(focused.markdown, {
         isPdf: false,
@@ -7848,13 +8634,32 @@ export async function executeScrapeCall(params: {
   );
 
   // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
+  const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
+  const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
+  const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
+  const isJsonOrXmlForState =
+    !isHtmlBody &&
+    !isPdfResponse &&
+    !isOriginMarkdown &&
+    rawBodyStr.length > 0 &&
+    (rawCtLowerForState.includes('json') ||
+      rawCtLowerForState.includes('xml') ||
+      trimmedRawPrefixForState === '{' ||
+      trimmedRawPrefixForState === '[' ||
+      trimmedRawPrefixForState === '<' ||
+      trimmedRawForState.startsWith('])}while(1);'));
+  const rawBodyForContentState = isHtmlBody
+    ? rawBodyStr.replace(/^\ufeff+/, '')
+    : isJsonOrXmlForState
+      ? trimmedRawForState.slice(0, 65_536)
+      : undefined;
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: typeof item.status === 'number' ? item.status : 200,
     url: normalizedUrl,
     finalUrl,
     title: resolvedTitle,
     markdown: rawCleanMarkdown,
-    ...(isHtmlBody ? { rawHtml: rawBodyStr } : {}),
+    ...(rawBodyForContentState !== undefined ? { rawHtml: rawBodyForContentState } : {}),
     rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
     ...(htmlJobPosting?.validThrough ? { validThrough: htmlJobPosting.validThrough } : {}),
     nowMs: now,
@@ -8150,7 +8955,13 @@ export async function executeScrapeCall(params: {
         // Non-fatal if private derived R2 write fails
       }
     }
-    if (scopedUserCollectionId && env.SEARCH) {
+    if (
+      scopedUserCollectionId &&
+      env.SEARCH &&
+      contentStateCheck.state !== 'soft_404' &&
+      contentStateCheck.state !== 'login_wall' &&
+      contentStateCheck.state !== 'temporarily_unavailable'
+    ) {
       try {
         const idx = new D1FtsSearchIndex(env.SEARCH);
         const privPageId = `pg_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${normalizedUrl}`)).slice(0, 32)}`;
@@ -8253,6 +9064,7 @@ export async function executeScrapeCall(params: {
     cmsTwinDoc?.extractorId ??
     cpscRecallDoc?.extractorId ??
     extracted?.extractorId ??
+    (detectOnlyJsonLdOnly && detectOnlyHit ? detectOnlyHit.adapter : undefined) ??
     (parsedFinalWiki ? 'mediawiki' : undefined);
   const detectedWithAdapter: Record<string, unknown> | null = detectedStack
     ? {
@@ -8326,6 +9138,15 @@ export async function executeScrapeCall(params: {
     cmsTwinDoc?.nextCursor ??
     ssrHydrated?.nextCursor ??
     cdpJsonDistilled?.nextCursor;
+  const adapterRecordsBudgeted = applyRecordsMaxCharsBudget(
+    adapterRecordsOut,
+    maxChars,
+    stringFormats.has('markdown') ? markdown.length : 0,
+    adapterTotalOut,
+    adapterReturnedOut,
+    adapterTruncatedOut,
+    stringFormats.has('records'),
+  );
   const rawResolvedAuthor = customShopifyDoc?.author ?? extracted?.author ?? universalSchemaDoc?.author;
   const resolvedAuthor = sanitizeScrapedMetadataField(
     rawResolvedAuthor ? (redactPii ? redactPiiText(rawResolvedAuthor) : rawResolvedAuthor) : undefined,
@@ -8433,6 +9254,36 @@ export async function executeScrapeCall(params: {
     }).catch(() => undefined);
   }
 
+  if (
+    !isPrivateScrape &&
+    collectionId &&
+    env.SEARCH &&
+    payload.ephemeral !== true &&
+    rawCleanMarkdown &&
+    contentStateCheck.state !== 'soft_404' &&
+    contentStateCheck.state !== 'login_wall' &&
+    contentStateCheck.state !== 'temporarily_unavailable' &&
+    (!art?.blobSha256 ||
+      Boolean(customShopifyDoc || cmsTwinDoc || cpscRecallDoc || hydratedFromUniversalSchema || alternateMarkdownBody))
+  ) {
+    try {
+      const idx = new D1FtsSearchIndex(env.SEARCH);
+      const pubPageId = `pg_${(await sha256HexString(normalizedUrl)).slice(0, 32)}`;
+      const pubDocId = `doc_${(await sha256HexString(rawCleanMarkdown)).slice(0, 32)}`;
+      await idx.replacePageChunks({
+        collectionId,
+        documentId: pubDocId,
+        pageId: pubPageId,
+        url: normalizedUrl,
+        title: resolvedTitle || normalizedUrl,
+        markdown: rawCleanMarkdown,
+        fetchedAt: writeNow,
+      });
+    } catch {
+      // Non-fatal if FTS5 indexing fails
+    }
+  }
+
   const screenshotArtifactMeta =
     typeof item.screenshotBase64 === 'string' && item.screenshotBase64 && env.ARTIFACTS && payload.ephemeral !== true
       ? await storeScreenshotArtifactIfEnabled({
@@ -8470,11 +9321,11 @@ export async function executeScrapeCall(params: {
     ...(scrapeWarnings.length > 0 ? { warnings: scrapeWarnings } : {}),
     ...(safeHtmlJobPosting ? { jobPosting: safeHtmlJobPosting } : {}),
     ...(safeUniversalStructuredOut ? { structured: safeUniversalStructuredOut } : {}),
-    ...(adapterRecordsOut !== undefined ? { records: adapterRecordsOut } : {}),
+    ...(adapterRecordsBudgeted.records !== undefined ? { records: adapterRecordsBudgeted.records } : {}),
     ...(adapterPaginationOut !== undefined ? { pagination: adapterPaginationOut } : {}),
-    ...(adapterTotalOut !== undefined ? { total: adapterTotalOut } : {}),
-    ...(adapterReturnedOut !== undefined ? { returned: adapterReturnedOut } : {}),
-    ...(adapterTruncatedOut !== undefined ? { truncated: adapterTruncatedOut } : {}),
+    ...(adapterRecordsBudgeted.total !== undefined ? { total: adapterRecordsBudgeted.total } : {}),
+    ...(adapterRecordsBudgeted.returned !== undefined ? { returned: adapterRecordsBudgeted.returned } : {}),
+    ...(adapterRecordsBudgeted.truncated !== undefined ? { truncated: adapterRecordsBudgeted.truncated } : {}),
     ...(adapterNextCursorOut !== undefined ? { nextCursor: adapterNextCursorOut } : {}),
     ...(art?.contentSha256 ? { contentSha256: art.contentSha256 } : {}),
     ...(art?.blobSha256 ? { artifactId: art.blobSha256 } : {}),
@@ -8510,7 +9361,7 @@ export async function executeScrapeCall(params: {
             ...(shaped.sourceTruncated ? { sourceTruncated: true, sourceChars: shaped.sourceChars } : {}),
           };
         })()
-      : adapterTruncatedOut === true
+      : adapterRecordsBudgeted.truncated === true
         ? { truncated: true }
         : {}),
     ...(stringFormats.has('rawHtml') || stringFormats.has('html') ? { rawHtml: rawBodyStr, html: rawBodyStr } : {}),
@@ -8635,8 +9486,35 @@ export function isTwinRedirectedToErrorPage(fetchUrl: string, item: Record<strin
   const finalUrl = typeof item?.finalUrl === 'string' ? item.finalUrl : '';
   if (!finalUrl || finalUrl === fetchUrl) return false;
   try {
-    const finalPath = new URL(finalUrl).pathname;
-    if (finalPath === new URL(fetchUrl).pathname) return false;
+    const finParsed = new URL(finalUrl);
+    const initParsed = new URL(fetchUrl);
+    const finalPath = finParsed.pathname;
+    if (finalPath === initParsed.pathname) return false;
+    const finHost = finParsed.hostname.toLowerCase().replace(/\.$/, '');
+    const initHost = initParsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (
+      (finHost === 'transtats.bts.gov' ||
+        finHost === 'www.transtats.bts.gov' ||
+        initHost === 'transtats.bts.gov' ||
+        initHost === 'www.transtats.bts.gov') &&
+      /^\/homepage\.asp\/?$/i.test(finalPath) &&
+      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
+    ) {
+      return true;
+    }
+    if (
+      (finHost === 'strava.com' || finHost === 'www.strava.com') &&
+      /^\/register\/free\/?$/i.test(finalPath)
+    ) {
+      return true;
+    }
+    if (
+      (finHost === 'typeform.com' || finHost === 'www.typeform.com') &&
+      /^\/explore\/?$/i.test(finalPath) &&
+      /typeform-incorrecturl/i.test(finParsed.search)
+    ) {
+      return true;
+    }
     return /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/)?(?:errors?|40[34]|not-?found|page-?not-?found|notfound)(?:[/.]|$)/i.test(finalPath);
   } catch {
     return false;
@@ -8855,7 +9733,13 @@ export async function executeInteractCall(params: {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runInteract = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
   const { payload, env, executeHubFetch, source = 'interact', selfHost, principal, userId = 'owner', sessionSigningSecret } = params;
-  const isPrivateInteract = normalizeVisibility(payload.visibility) === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  const isPrivateInteract =
+    isPrivateRequestPayload(payload as Record<string, unknown>, userId) ||
+    normalizeVisibility(payload.visibility) === 'private' ||
+    sanitizeStorageUserId(userId) !== 'owner';
+  if (findCallerCookieRejection(payload).rejected) {
+    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateInteract) };
+  }
   const interactRetention: ArtifactRetention | 'off' | undefined = isPrivateInteract
     ? 'off'
     : env.ARTIFACTS

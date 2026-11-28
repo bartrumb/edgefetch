@@ -1,0 +1,36 @@
+{
+  "adapterId": "wix-stores",
+  "mode": "html",
+  "inputUrl": "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu",
+  "mockPayload": "<!doctype html><html><head><title>Bon Appetit Linen Napkin - Lin Bleu | Vivi et Margot</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Bon Appetit Linen Napkin - Lin Bleu\",\"sku\":\"VM-LN-01\",\"offers\":{\"@type\":\"Offer\",\"price\":\"12\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/OutOfStock\"}}</script><script id=\"wix-warmup-data\" type=\"application/json\">{\"appsWarmupData\":{\"1380b703-ce81-ff05-f115-39571d94dfcd\":{\"productPage_USD_bon-appetit-linen-napkin-lin-bleu\":{\"catalog\":{\"product\":{\"id\":\"w101\",\"name\":\"Bon Appetit Linen Napkin - Lin Bleu\",\"sku\":\"VM-LN-01\",\"price\":24,\"discountedPrice\":12,\"currency\":\"USD\",\"isInStock\":false,\"description\":\"<p>Stonewashed French linen napkin embroidered in Lin Bleu.</p>\",\"media\":[{\"fullUrl\":\"https://static.wixstatic.com/media/vm_napkin.jpg\"}]}}}}}}</script></head><body><div id=\"SITE_CONTAINER\"><h1>Bon Appetit Linen Napkin - Lin Bleu</h1></div></body></html>",
+  "expectTitleIncludes": "Bon Appetit Linen Napkin",
+  "expectMarkdownIncludes": [
+    "VM-LN-01",
+    "USD 12.00",
+    "USD 24.00",
+    "Out of Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.vivietmargot.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Page unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Our store is currently undergoing scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

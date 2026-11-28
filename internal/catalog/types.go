@@ -184,6 +184,10 @@ type TwinFormattedDoc struct {
 	Links         []string        `json:"links,omitempty"`
 	Records       []CatalogRecord `json:"records,omitempty"`
 	Pagination    *PaginationInfo `json:"pagination,omitempty"`
+	Total         *int            `json:"total,omitempty"`
+	Returned      *int            `json:"returned,omitempty"`
+	Truncated     *bool           `json:"truncated,omitempty"`
+	NextCursor    string          `json:"nextCursor,omitempty"`
 }
 
 // PostFetchSiteResult holds structured post-fetch HTML commerce extraction output.

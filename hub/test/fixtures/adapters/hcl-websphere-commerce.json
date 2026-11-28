@@ -1,0 +1,34 @@
+{
+  "adapterId": "hcl-websphere-commerce",
+  "mode": "html",
+  "inputUrl": "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Girls Super Skinny Jeans - Blue</title><link rel=\"preload\" as=\"image\" href=\"https://www.childrensplace.com/wcsstore/GlobalSAS/images/tcp/scan-it/2117301_scanit.gif\"><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org/\",\"@type\":\"Product\",\"name\":\"Girls Super Skinny Jeans - Blue\",\"brand\":\"The Children’s Place\",\"productId\":\"3044219_33C4\",\"description\":\"<li>FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported</li><li>FIT & DESIGN: Super slim fit, mid rise, super skinny leg</li><li>CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs</li><li>FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness & to reduce shrinkage</li>\",\"color\":\"Blue\",\"isFamilyFriendly\":true,\"image\":\"https://assets.theplace.com/image/upload/t_plp_img_m,f_auto,q_auto,dpr_1/v1/ecom/assets/products/tcp/3044219/3044219_33C4.png\",\"offers\":{\"@type\":\"Offer\",\"availability\":\"https://schema.org/InStock\",\"itemCondition\":\"https://schema.org/NewCondition\",\"priceCurrency\":\"USD\",\"price\":14.97,\"url\":\"http://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4?token=tcprwd\",\"priceValidUntil\":\"2026-12-31\",\"validFrom\":\"2026-01-01\",\"priceSpecification\":[{\"@type\":\"UnitPriceSpecification\",\"price\":24.95,\"priceCurrency\":\"USD\",\"priceType\":\"https://schema.org/StrikethroughPrice\"}],\"shippingDetails\":{\"@id\":\"#StandardShipping\"},\"hasMerchantReturnPolicy\":{\"@id\":\"#StandardReturnPolicy\"}},\"variesBy\":[\"https://schema.org/color\"],\"productGroupID\":\"3044219\",\"hasVariant\":[],\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":4.5,\"bestRating\":5,\"reviewCount\":15,\"worstRating\":1}},{\"@context\":\"https://schema.org\",\"@type\":\"OfferShippingDetails\",\"@id\":\"#StandardShipping\",\"shippingRate\":[{\"@type\":\"MonetaryAmount\",\"value\":6.99,\"currency\":\"USD\"}],\"shippingDestination\":{\"@type\":\"DefinedRegion\",\"addressCountry\":\"US\"},\"deliveryTime\":{\"@type\":\"ShippingDeliveryTime\",\"handlingTime\":{\"@type\":\"QuantitativeValue\",\"minValue\":1,\"maxValue\":2,\"unitCode\":\"DAY\"},\"transitTime\":{\"@type\":\"QuantitativeValue\",\"minValue\":3,\"maxValue\":6,\"unitCode\":\"DAY\"}}},{\"@context\":\"https://schema.org\",\"@type\":\"MerchantReturnPolicy\",\"@id\":\"#StandardReturnPolicy\",\"applicableCountry\":\"US\",\"returnPolicyCategory\":\"https://schema.org/MerchantReturnFiniteReturnWindow\",\"merchantReturnDays\":45,\"returnMethod\":[\"https://schema.org/ReturnByMail\",\"https://schema.org/ReturnInStore\"],\"returnFees\":\"https://schema.org/ReturnShippingFees\",\"returnShippingFeesAmount\":{\"@type\":\"MonetaryAmount\",\"value\":7,\"currency\":\"USD\"},\"itemCondition\":\"https://schema.org/NewCondition\",\"refundType\":\"https://schema.org/StoreCreditRefund\",\"returnLabelSource\":\"https://schema.org/ReturnLabelDownloadAndPrint\",\"url\":[\"https://returns.narvar.com/childrensplace/returns\",\"https://www.childrensplace.com/us/help-center/tracking-return/return-policy\"]},{\"@context\":\"https://schema.org\",\"@type\":\"MerchantReturnPolicy\",\"@id\":\"#ClearanceReturnPolicy\",\"applicableCountry\":\"US\",\"returnPolicyCategory\":\"https://schema.org/MerchantReturnNotPermitted\"}]</script></head><body><main><h1>Girls Super Skinny Jeans - Blue</h1></main></body></html>",
+  "expectTitleIncludes": "Girls Super Skinny Jeans - Blue",
+  "expectMarkdownIncludes": [
+    "The Children’s Place",
+    "14.97"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Catalog entry not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.childrensplace.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Catalog lookup failed.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Temporarily down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Enable JavaScript to view this store.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

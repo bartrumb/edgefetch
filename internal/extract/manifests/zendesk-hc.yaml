@@ -9,8 +9,8 @@ domains:
   - support.sram.com
 exampleUrls:
   - "https://support.zendesk.com/hc/en-us/articles/4408886858138-What-is-Zendesk"
-  - "https://support.zendesk.com/hc/en-us/sections/4408886858138"
-  - "https://support.zendesk.com/hc/en-us/categories/4408886858138"
+  - "https://support.zendesk.com/hc/en-us/sections/5634465167514-Business-rules"
+  - "https://support.zendesk.com/hc/en-us/categories/6191910393754-Product-guides"
 
 routes:
   # Route 1: Help Center article /hc/<locale>/articles/<id>[-<slug>]

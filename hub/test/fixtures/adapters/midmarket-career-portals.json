@@ -1,0 +1,36 @@
+{
+  "adapterId": "midmarket-career-portals",
+  "mode": "twin",
+  "inputUrl": "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5",
+  "expectedFetchUrl": "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5",
+  "mockPayload": "{\"jobRequisitions\":[{\"itemID\":\"9201090140011_4\",\"clientRequisitionID\":\"1143\",\"requisitionTitle\":\"Director of Individual Giving\",\"postDate\":\"2026-11-14T22:59:00\",\"requisitionLocations\":[{\"nameCode\":{\"shortName\":\"Highland Park, IL, US\"}}],\"workLevelCode\":{\"shortName\":\"Full-Time\"}}],\"meta\":{\"totalNumber\":1}}",
+  "expectTitleIncludes": "ADP Workforce Now Requisitions",
+  "expectMarkdownIncludes": [
+    "Director of Individual Giving",
+    "Highland Park, IL, US",
+    "Full-Time"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error-json",
+      "status": 404,
+      "payload": "{\"error\":\"Requisitions not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://workforcenow.adp.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-requisitions-json",
+      "status": 200,
+      "payload": "{\"jobRequisitions\":[],\"meta\":{\"totalNumber\":0}}"
+    },
+    {
+      "name": "maintenance-html-shell",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Under Maintenance</h1></body></html>"
+    }
+  ]
+}

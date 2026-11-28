@@ -1,0 +1,35 @@
+{
+  "adapterId": "newswire-pack",
+  "mode": "twin",
+  "inputUrl": "https://www.prnewswire.com/rss/news-releases-list.rss",
+  "expectedFetchUrl": "https://www.prnewswire.com/rss/news-releases-list.rss",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>PR Newswire: News Releases</title><link>https://www.prnewswire.com/news-releases/</link><item><title>Regional Clean Grid Alliance Announces Expansion</title><link>https://www.prnewswire.com/news-releases/regional-clean-grid-alliance-302951995.html</link><pubDate>Fri, 27 Nov 2026 13:00:00 +0000</pubDate><dc:contributor>Clean Grid Alliance</dc:contributor><description>New transmission capacity planned for 2027.</description></item></channel></rss>",
+  "expectTitleIncludes": "PR Newswire",
+  "expectMarkdownIncludes": [
+    "Regional Clean Grid Alliance Announces Expansion",
+    "Clean Grid Alliance"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.prnewswire.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "waf-403-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Attention Required! | Cloudflare</title></head><body><p>Cloudflare security check.</p></body></html>"
+    },
+    {
+      "name": "empty-rss-shell",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>PR Newswire</title></channel></rss>"
+    }
+  ]
+}

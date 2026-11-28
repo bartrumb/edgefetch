@@ -1,0 +1,37 @@
+{
+  "adapterId": "fema-openfema",
+  "mode": "twin",
+  "inputUrl": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2",
+  "expectedFetchUrl": "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2",
+  "mockPayload": "{\"metadata\":{\"skip\":0,\"top\":2,\"entityname\":\"DisasterDeclarationsSummaries\",\"version\":\"v2\",\"count\":1},\"DisasterDeclarationsSummaries\":[{\"femaDeclarationString\":\"FM-5679-CA\",\"disasterNumber\":5679,\"state\":\"CA\",\"declarationType\":\"FM\",\"declarationDate\":\"2026-10-16T00:00:00.000Z\",\"fyDeclared\":2027,\"incidentType\":\"Fire\",\"declarationTitle\":\"NORTE FIRE\",\"designatedArea\":\"Orange (County)\",\"region\":9,\"id\":\"d1\"}]}",
+  "expectTitleIncludes": "DisasterDeclarationsSummaries",
+  "expectMarkdownIncludes": [
+    "FM-5679-CA",
+    "NORTE FIRE",
+    "CA"
+  ],
+  "negativeCases": [
+    {
+      "name": "openfema-error-json",
+      "status": 400,
+      "payload": "{\"err\":\"Invalid filter syntax\",\"statusCode\":400}"
+    },
+    {
+      "name": "empty-entity-array",
+      "status": 200,
+      "payload": "{\"metadata\":{\"entityname\":\"DisasterDeclarationsSummaries\",\"count\":0},\"DisasterDeclarationsSummaries\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.fema.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FEMA</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

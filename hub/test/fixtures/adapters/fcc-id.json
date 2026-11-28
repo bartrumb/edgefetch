@@ -1,0 +1,35 @@
+{
+  "adapterId": "fcc-id",
+  "mode": "html",
+  "inputUrl": "https://fccid.io/BCG-E3542A",
+  "mockPayload": "<!doctype html><html><head><title>FCC ID BCG-E3542A</title><meta property=\"og:title\" content=\"FCC ID BCG-E3542A\"></head><body><main><h1>FCC ID BCG-E3542A Wireless Transceiver</h1><p>Equipment authorization grant issued for grantee BCG and product E3542A operating in 2402-2480 MHz.</p><a href=\"https://fccid.io/BCG-E3542A/Test-Report/Test-Report-5000001.pdf\">Test Report PDF</a></main></body></html>",
+  "expectTitleIncludes": "FCC ID BCG-E3542A",
+  "expectMarkdownIncludes": [
+    "`BCG-E3542A`",
+    "2402-2480 MHz"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript</div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://fccid.io/error",
+      "expectRedirectRejected": true,
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

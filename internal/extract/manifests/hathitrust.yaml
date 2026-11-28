@@ -1,0 +1,48 @@
+# Shared Go + TypeScript Declarative Site Adapter: HathiTrust Digital Library (#130)
+id: hathitrust
+name: HathiTrust Digital Library
+category: public-records
+description: "HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OCLC, ISBN, LCCN, ISSN, and Record IDs."
+domains:
+  - catalog.hathitrust.org
+  - babel.hathitrust.org
+auth_mode: pub
+min_interval_ms: 1000
+strict_robots: false
+exampleUrls:
+  - "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json"
+  - "https://catalog.hathitrust.org/api/volumes/brief/isbn/9780030110405.json"
+  - "https://catalog.hathitrust.org/Record/000578050"
+
+routes:
+  - match:
+      hosts:
+        - catalog.hathitrust.org
+      pathPrefix: /api/volumes/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    extract:
+      jsonMode: hathitrust_json
+
+  - match:
+      hosts:
+        - catalog.hathitrust.org
+      exactSegments: false
+      pathSegments:
+        - Record
+        - param: recordId
+          charset: digits
+          minLen: 5
+          maxLen: 20
+    twin:
+      fetchUrl: "https://catalog.hathitrust.org/api/volumes/brief/recordnumber/{recordId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    extract:
+      jsonMode: hathitrust_json

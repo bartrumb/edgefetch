@@ -1,0 +1,37 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "detect-only",
+  "inputUrl": "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027",
+  "bannedUrl": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard",
+  "expectDetectOnlyStatus": "detect_only",
+  "expectAllowJsonLdFallback": true,
+  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mockJsonLdHtml": "<!doctype html><html><head><title>Free agency tracker: 2026-27 offseason trades and moves - ESPN</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Free agency tracker: 2026-27 offseason trades and moves\",\"description\":\"Tracking every major MLB free-agent signing and offseason trade.\",\"datePublished\":\"2026-11-25T14:00:00Z\",\"mainEntityOfPage\":{\"@type\":\"WebPage\",\"@id\":\"https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027\"},\"publisher\":{\"@type\":\"Organization\",\"name\":\"ESPN\"}}</script></head><body><h1>Free agency tracker: 2026-27 offseason trades and moves</h1></body></html>",
+  "expectMarkdownIncludes": [
+    "Free agency tracker: 2026-27 offseason trades and moves",
+    "Tracking every major MLB free-agent signing"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.espn.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Page Unavailable</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell-no-jsonld",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>ESPN</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

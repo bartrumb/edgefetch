@@ -1,0 +1,43 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/CodesContent?nodeId=15302",
+  "expectedFetchUrl": "https://api.municode.com/CodesContent?nodeId=15302",
+  "mockPayload": "{\"NodeId\":\"15302\",\"Title\":\"Title 12 - Vehicles and Traffic\",\"OrdinanceNumber\":\"Ord. 2024-11\",\"Content\":\"<p>Bicycle lane parking restrictions and speed limits.</p>\",\"Docs\":[{\"NodeId\":\"15303\",\"Title\":\"Chapter 12-2 Bicycles\"}]}",
+  "expectTitleIncludes": "Vehicles and Traffic",
+  "expectMarkdownIncludes": [
+    "15302",
+    "Ord. 2024-11",
+    "Bicycle lane parking restrictions",
+    "Chapter 12-2 Bicycles"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.municode.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Just a moment...</div></body></html>"
+    },
+    {
+      "name": "empty-json-object",
+      "status": 404,
+      "payload": "{}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Municode</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

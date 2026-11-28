@@ -133,6 +133,38 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
+	_ = efInPtr(16384)
+	manifestJSON := `{"id":"test-pagekey-raw","name":"Test PageKey Raw","category":"commerce-social","description":"Test page-key raw RPC formatting.","domains":["shop-pagekey.example.com"],"exampleUrls":["https://shop-pagekey.example.com/item/42"],"auth_mode":"page-key","requires_page_key_opt_in":true,"match":{"pathPrefix":"/item/"},"twin":{"fetchUrl":"https://shop-pagekey.example.com/api/item.json","kind":"json","accept":"application/json","requires_page_key_opt_in":true,"auth_mode":"page-key"},"extract":{"titleTemplate":"{title}","vars":{"title":{"paths":["name"]},"summary":{"paths":["summary"]}},"bodyVar":"summary"}}`
+	rawBody := `{"name":"Gravel Pro","summary":"Carbon gravel frame."}`
+
+	callRaw := func(allowFlag string) string {
+		meta := `{"op":"manifest_format_twin","meta":{"manifest":` + manifestJSON + `,"url":"https://shop-pagekey.example.com/item/42","origUrl":"https://shop-pagekey.example.com/item/42"` + allowFlag + `}}`
+		_ = efInPtr(uint32(len(meta) + len(rawBody)))
+		copy(wasmInBuf, meta)
+		copy(wasmInBuf[len(meta):], rawBody)
+		outLen := efCallRaw(uint32(len(meta)), uint32(len(meta)+len(rawBody)))
+		if outLen == 0 {
+			t.Fatalf("expected non-empty efCallRaw output")
+		}
+		return string(wasmOutBuf[:outLen])
+	}
+
+	// Default omitted / false MUST reject page-key twin formatting
+	if outDefault := callRaw(""); !strings.Contains(outDefault, `"ok":false`) {
+		t.Fatalf("expected page-key manifest_format_twin with omitted allowPageKeyTwins to return ok:false, got %s", outDefault)
+	}
+	if outFalse := callRaw(`,"allowPageKeyTwins":false`); !strings.Contains(outFalse, `"ok":false`) {
+		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:false to return ok:false, got %s", outFalse)
+	}
+
+	// Explicit allowPageKeyTwins: true MUST format twin doc
+	outTrue := callRaw(`,"allowPageKeyTwins":true`)
+	if !strings.Contains(outTrue, `"ok":true`) || !strings.Contains(outTrue, "Gravel Pro") || !strings.Contains(outTrue, "Carbon gravel frame.") {
+		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:true to succeed, got %s", outTrue)
+	}
+}
+
 func TestWasip1DepsExcludeStdlibCrypto(t *testing.T) {
 	if runtime.GOOS == "wasip1" {
 		t.Skip("go toolchain subprocess not available inside wasip1")

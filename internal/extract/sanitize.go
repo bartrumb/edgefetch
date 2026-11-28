@@ -242,7 +242,6 @@ func SanitizeMarkdown(md, baseURL string) string {
 
 func canFastEscapeCodeSpanOnlyLtInProseGo(prose string) bool {
 	if strings.IndexByte(prose, '<') < 0 ||
-		strings.IndexByte(prose, '`') < 0 ||
 		strings.IndexByte(prose, '[') >= 0 ||
 		strings.IndexByte(prose, '&') >= 0 ||
 		strings.Contains(prose, ":::") ||
@@ -257,6 +256,9 @@ func canFastEscapeCodeSpanOnlyLtInProseGo(prose string) bool {
 		strings.Contains(prose, "```") ||
 		strings.Contains(prose, "\n\n\n") {
 		return false
+	}
+	if strings.IndexByte(prose, '`') < 0 {
+		return strings.IndexByte(prose, '>') < 0 && !strings.Contains(prose, "<!--")
 	}
 	n := len(prose)
 	var scannedByLen [32]int
@@ -451,16 +453,25 @@ func SanitizeMarkdownWithOptions(md, baseURL string, allowPdfPageMarkers bool) s
 	}
 
 	sanitizedParts := make([]string, len(parts))
+	proseModified := false
 	for idx, part := range parts {
 		if idx%2 == 1 {
 			sanitizedParts[idx] = cleanCodeFenceSegmentGo(part)
 			continue
 		}
-		sanitizedParts[idx] = sanitizeProseSegmentGo(part, baseURL, allowPdfPageMarkers, idx == len(parts)-1)
+		sp := sanitizeProseSegmentGo(part, baseURL, allowPdfPageMarkers, idx == len(parts)-1)
+		sanitizedParts[idx] = sp
+		if sp != part {
+			proseModified = true
+		}
 	}
 	for idx := range sanitizedParts {
 		if idx%2 == 0 {
-			sanitizedParts[idx] = dedupeConsecutiveStandaloneLinkParagraphsGo(sanitizedParts[idx])
+			deduped := dedupeConsecutiveStandaloneLinkParagraphsGo(sanitizedParts[idx])
+			if deduped != sanitizedParts[idx] {
+				sanitizedParts[idx] = deduped
+				proseModified = true
+			}
 		}
 	}
 
@@ -480,9 +491,9 @@ func SanitizeMarkdownWithOptions(md, baseURL string, allowPdfPageMarkers bool) s
 		assembled = sb.String()
 	}
 
-	// Re-harden, re-split, and re-escape whenever fenced code markers exist so any fence boundary shifted or exposed
-	// by prose HTML/comment/link stripping is guaranteed fail-closed across all Markdown renderers.
-	if strings.Contains(assembled, "```") || strings.Contains(assembled, "~~~") {
+	// Re-harden, re-split, and re-escape whenever fenced code markers exist and prose was modified so any fence
+	// boundary shifted or exposed by prose HTML/comment/link stripping is guaranteed fail-closed across all renderers.
+	if proseModified && (strings.Contains(assembled, "```") || strings.Contains(assembled, "~~~")) {
 		_, reParts := recognizeAndHardenMarkdownFencesGo(assembled, true)
 		var rsb strings.Builder
 		rtotal := 0
@@ -611,15 +622,27 @@ func stripInvisibleSmugglingCharsGo(s string) string {
 		return s
 	}
 
-	if !utf8.ValidString(s) {
-		s = strings.ToValidUTF8(s, "\uFFFD")
-		n = len(s)
-	}
-
 	var sb strings.Builder
-	sb.Grow(n)
-	i = 0
+	hasStripped := false
+	lastCopy := 0
 	for i < n {
+		for i+8 <= n {
+			b0, b1, b2, b3 := s[i], s[i+1], s[i+2], s[i+3]
+			b4, b5, b6, b7 := s[i+4], s[i+5], s[i+6], s[i+7]
+			m := (int(b0) - 0x20) | (int(b1) - 0x20) | (int(b2) - 0x20) | (int(b3) - 0x20) |
+				(int(b4) - 0x20) | (int(b5) - 0x20) | (int(b6) - 0x20) | (int(b7) - 0x20) |
+				(0x7E - int(b0)) | (0x7E - int(b1)) | (0x7E - int(b2)) | (0x7E - int(b3)) |
+				(0x7E - int(b4)) | (0x7E - int(b5)) | (0x7E - int(b6)) | (0x7E - int(b7))
+			if m < 0 &&
+				(!isSafePrintableASCIIByte(b0) || !isSafePrintableASCIIByte(b1) || !isSafePrintableASCIIByte(b2) || !isSafePrintableASCIIByte(b3) ||
+					!isSafePrintableASCIIByte(b4) || !isSafePrintableASCIIByte(b5) || !isSafePrintableASCIIByte(b6) || !isSafePrintableASCIIByte(b7)) {
+				break
+			}
+			i += 8
+		}
+		if i >= n {
+			break
+		}
 		// Strip ANSI CSI sequences: \x1b\[[0-9;?]*[ -/]*[@-~]
 		if s[i] == 0x1B && i+1 < n && s[i+1] == '[' {
 			p := i + 2
@@ -630,21 +653,45 @@ func stripInvisibleSmugglingCharsGo(s string) string {
 				p++
 			}
 			if p < n && s[p] >= '@' && s[p] <= '~' {
+				if !hasStripped {
+					sb.Grow(n)
+					hasStripped = true
+				}
+				sb.WriteString(s[lastCopy:i])
 				i = p + 1
+				lastCopy = i
 				continue
 			}
 		}
 		if s[i] < 0x80 {
 			b := s[i]
 			if b == 0x7F || (b < 0x20 && b != '\t' && b != '\n' && b != '\r') {
+				if !hasStripped {
+					sb.Grow(n)
+					hasStripped = true
+				}
+				sb.WriteString(s[lastCopy:i])
 				i++
+				lastCopy = i
 				continue
 			}
-			sb.WriteByte(b)
 			i++
 			continue
 		}
+		if s[i] == 0xC2 && i+1 < n && s[i+1] >= 0xA0 && s[i+1] <= 0xBF && s[i+1] != 0xAD {
+			i += 2
+			continue
+		}
 		r, w := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && w == 1 {
+			s = strings.ToValidUTF8(s, "\uFFFD")
+			n = len(s)
+			i = 0
+			lastCopy = 0
+			hasStripped = false
+			sb.Reset()
+			continue
+		}
 		if (r >= 0x0080 && r <= 0x009F && r != 0x0085) ||
 			r == 0x00AD || r == 0x061C || r == 0x180E ||
 			(r >= 0x200B && r <= 0x200F) ||
@@ -653,12 +700,21 @@ func stripInvisibleSmugglingCharsGo(s string) string {
 			r == 0xFEFF ||
 			(r >= 0xE0000 && r <= 0xE007F) ||
 			(r >= 0xE0100 && r <= 0xE01EF) {
+			if !hasStripped {
+				sb.Grow(n)
+				hasStripped = true
+			}
+			sb.WriteString(s[lastCopy:i])
 			i += w
+			lastCopy = i
 			continue
 		}
-		sb.WriteString(s[i : i+w])
 		i += w
 	}
+	if !hasStripped {
+		return s
+	}
+	sb.WriteString(s[lastCopy:])
 	return sb.String()
 }
 
@@ -1550,7 +1606,7 @@ func cleanCodeFenceSegmentGo(fenceBlock string) string {
 			innerCode = fenceBlock[nlIdx+1 : innerEnd]
 		}
 		infoHead := rawInfo[:minInt(len(rawInfo), 256)]
-		if reTwoslashWordSanGo.MatchString(infoHead) || reTwoslashCutMarkerSanGo.MatchString(innerCode) {
+		if reTwoslashWordSanGo.MatchString(infoHead) || (strings.Contains(innerCode, "---cut") && reTwoslashCutMarkerSanGo.MatchString(innerCode)) {
 			if loc := reTwoslashCutBeforeSanGo.FindStringIndex(innerCode); len(loc) == 2 {
 				innerCode = innerCode[loc[1]:]
 			}
@@ -1565,7 +1621,8 @@ func cleanCodeFenceSegmentGo(fenceBlock string) string {
 }
 
 func escapeGfmTaskListCheckboxesLinearGo(prose string) string {
-	if prose == "" || strings.IndexByte(prose, '[') < 0 {
+	if prose == "" || strings.IndexByte(prose, '[') < 0 ||
+		(!strings.Contains(prose, "[ ]") && !strings.Contains(prose, "[x]") && !strings.Contains(prose, "[X]")) {
 		return prose
 	}
 	lines := strings.Split(prose, "\n")
@@ -2172,8 +2229,67 @@ func detachBareUrlsFromCodeSpansLinearGo(prose string) string {
 		strings.IndexByte(prose, '@') < 0 && strings.IndexByte(prose, '~') < 0 {
 		return prose
 	}
-	lines := strings.Split(prose, "\n")
-	poisoned := computeTickPoisonedLinesGo(lines)
+	var outDoc strings.Builder
+	docChanged := false
+	lastDocCopy := 0
+	p := 0
+	nProse := len(prose)
+	for p < nProse {
+		tickRel := strings.IndexByte(prose[p:], '`')
+		if tickRel < 0 {
+			break
+		}
+		tickPos := p + tickRel
+		paraStart := p
+		if prevSep := strings.LastIndex(prose[p:tickPos], "\n\n"); prevSep >= 0 {
+			paraStart = p + prevSep + 2
+			for paraStart < tickPos && prose[paraStart] == '\n' {
+				paraStart++
+			}
+		}
+		paraEnd := nProse
+		if nextSep := strings.Index(prose[tickPos:], "\n\n"); nextSep >= 0 {
+			paraEnd = tickPos + nextSep
+		}
+		para := prose[paraStart:paraEnd]
+		if strings.Contains(para, "://") || strings.Contains(para, "www.") || strings.Contains(para, "WWW.") ||
+			strings.IndexByte(para, '@') >= 0 || strings.IndexByte(para, '~') >= 0 {
+			if modPara, paraChanged := detachBareUrlsFromCodeSpansParaGo(para); paraChanged {
+				if !docChanged {
+					outDoc.Grow(nProse + 16)
+					docChanged = true
+				}
+				outDoc.WriteString(prose[lastDocCopy:paraStart])
+				outDoc.WriteString(modPara)
+				lastDocCopy = paraEnd
+			}
+		}
+		if paraEnd >= nProse {
+			break
+		}
+		p = paraEnd + 2
+		for p < nProse && prose[p] == '\n' {
+			p++
+		}
+	}
+	if !docChanged {
+		return prose
+	}
+	outDoc.WriteString(prose[lastDocCopy:])
+	return outDoc.String()
+}
+
+func detachBareUrlsFromCodeSpansParaGo(prose string) (string, bool) {
+	var lines []string
+	var poisoned []bool
+	singleLine := strings.IndexByte(prose, '\n') < 0
+	if singleLine {
+		lines = []string{prose}
+		poisoned = []bool{false}
+	} else {
+		lines = strings.Split(prose, "\n")
+		poisoned = computeTickPoisonedLinesGo(lines)
+	}
 	changed := false
 
 	for li, line := range lines {
@@ -2286,9 +2402,9 @@ func detachBareUrlsFromCodeSpansLinearGo(prose string) string {
 		}
 	}
 	if !changed {
-		return prose
+		return prose, false
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), true
 }
 
 func isRiskyAdjacentCodeSpanAtGo(line string, start int, spanEnd int, sawBracketInPara bool) bool {
@@ -2309,8 +2425,65 @@ func stashMarkdownInlineCodeSpansLinearGo(prose string, stash *[]string) string 
 	if prose == "" || strings.IndexByte(prose, '`') < 0 {
 		return prose
 	}
-	lines := strings.Split(prose, "\n")
-	poisoned := computeTickPoisonedLinesGo(lines)
+	var outDoc strings.Builder
+	docChanged := false
+	lastDocCopy := 0
+	p := 0
+	nProse := len(prose)
+	for p < nProse {
+		tickRel := strings.IndexByte(prose[p:], '`')
+		if tickRel < 0 {
+			break
+		}
+		tickPos := p + tickRel
+		paraStart := p
+		if prevSep := strings.LastIndex(prose[p:tickPos], "\n\n"); prevSep >= 0 {
+			paraStart = p + prevSep + 2
+			for paraStart < tickPos && prose[paraStart] == '\n' {
+				paraStart++
+			}
+		}
+		paraEnd := nProse
+		if nextSep := strings.Index(prose[tickPos:], "\n\n"); nextSep >= 0 {
+			paraEnd = tickPos + nextSep
+		}
+		para := prose[paraStart:paraEnd]
+		if strings.IndexByte(para, '<') >= 0 || strings.IndexByte(para, '&') >= 0 || strings.Contains(para, ":::") {
+			if modPara, paraChanged := stashMarkdownInlineCodeSpansParaGo(para, stash); paraChanged {
+				if !docChanged {
+					outDoc.Grow(nProse + 32)
+					docChanged = true
+				}
+				outDoc.WriteString(prose[lastDocCopy:paraStart])
+				outDoc.WriteString(modPara)
+				lastDocCopy = paraEnd
+			}
+		}
+		if paraEnd >= nProse {
+			break
+		}
+		p = paraEnd + 2
+		for p < nProse && prose[p] == '\n' {
+			p++
+		}
+	}
+	if !docChanged {
+		return prose
+	}
+	outDoc.WriteString(prose[lastDocCopy:])
+	return outDoc.String()
+}
+
+func stashMarkdownInlineCodeSpansParaGo(prose string, stash *[]string) (string, bool) {
+	var lines []string
+	var poisoned []bool
+	if strings.IndexByte(prose, '\n') < 0 {
+		lines = []string{prose}
+		poisoned = []bool{false}
+	} else {
+		lines = strings.Split(prose, "\n")
+		poisoned = computeTickPoisonedLinesGo(lines)
+	}
 	sawBracketInPara := false
 	inBlockquote := false
 	inList := false
@@ -2388,9 +2561,9 @@ func stashMarkdownInlineCodeSpansLinearGo(prose string, stash *[]string) string 
 		}
 	}
 	if !changed {
-		return prose
+		return prose, false
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), true
 }
 
 func restoreMarkdownInlineCodeStashGo(s string, stash []string) string {
@@ -2451,16 +2624,17 @@ func collapseAmpEntityChainsGo(s string) string {
 		return s
 	}
 	var sb strings.Builder
-	sb.Grow(len(s))
+	hasChanges := false
+	lastCopy := 0
 	i := 0
 	n := len(s)
 	for i < n {
-		if s[i] != '&' {
-			sb.WriteByte(s[i])
-			i++
-			continue
+		rel := strings.IndexByte(s[i:], '&')
+		if rel < 0 {
+			break
 		}
-		p := i
+		ampIdx := i + rel
+		p := ampIdx
 		bestP := -1
 		if amt := matchAmpEntityPrefixLen(s[p:]); amt > 0 {
 			p += amt
@@ -2479,13 +2653,22 @@ func collapseAmpEntityChainsGo(s string) string {
 			}
 		}
 		if bestP > 0 {
+			if !hasChanges {
+				sb.Grow(n)
+				hasChanges = true
+			}
+			sb.WriteString(s[lastCopy:ampIdx])
 			sb.WriteByte('&')
+			lastCopy = bestP
 			i = bestP
 			continue
 		}
-		sb.WriteByte('&')
-		i++
+		i = ampIdx + 1
 	}
+	if !hasChanges {
+		return s
+	}
+	sb.WriteString(s[lastCopy:])
 	return sb.String()
 }
 
@@ -3378,25 +3561,42 @@ func decodeMarkdownEntitiesRawImplGo(input string, escapeDecodedBrackets bool) s
 		return input
 	}
 	var sb strings.Builder
-	sb.Grow(len(input))
+	hasChanges := false
+	lastCopy := 0
 	i := 0
 	n := len(input)
 	trailingBackslashes := 0
-	for i < n {
-		if input[i] != '&' || i+2 >= n {
-			sb.WriteByte(input[i])
-			if escapeDecodedBrackets {
-				if input[i] == '\\' {
-					trailingBackslashes++
-				} else {
-					trailingBackslashes = 0
-				}
-			}
-			i++
-			continue
+	updateTrailingBS := func(from, to int) {
+		if !escapeDecodedBrackets || to <= from {
+			return
 		}
-		if input[i+1] == '#' {
-			p := i + 2
+		if input[to-1] != '\\' {
+			trailingBackslashes = 0
+			return
+		}
+		cnt := 0
+		k := to - 1
+		for k >= from && input[k] == '\\' {
+			cnt++
+			k--
+		}
+		if k < from {
+			trailingBackslashes += cnt
+		} else {
+			trailingBackslashes = cnt
+		}
+	}
+	for i < n {
+		rel := strings.IndexByte(input[i:], '&')
+		if rel < 0 {
+			break
+		}
+		ampIdx := i + rel
+		if ampIdx+2 >= n {
+			break
+		}
+		if input[ampIdx+1] == '#' {
+			p := ampIdx + 2
 			isHex := false
 			if p < n && (input[p] == 'x' || input[p] == 'X') {
 				isHex = true
@@ -3420,6 +3620,12 @@ func decodeMarkdownEntitiesRawImplGo(input string, escapeDecodedBrackets bool) s
 					base = 16
 				}
 				if cp, err := strconv.ParseUint(input[dStart:p], base, 32); err == nil {
+					if !hasChanges {
+						sb.Grow(n)
+						hasChanges = true
+					}
+					sb.WriteString(input[lastCopy:ampIdx])
+					updateTrailingBS(lastCopy, ampIdx)
 					if cp > 0 && cp <= 0x10FFFF {
 						if escapeDecodedBrackets && (cp == '[' || cp == ']' || cp == '\\') {
 							if trailingBackslashes%2 == 1 {
@@ -3433,39 +3639,63 @@ func decodeMarkdownEntitiesRawImplGo(input string, escapeDecodedBrackets bool) s
 							trailingBackslashes = 0
 						}
 					}
+					lastCopy = p + 1
 					i = p + 1
 					continue
 				}
 			}
-		} else if (input[i+1] >= 'a' && input[i+1] <= 'z') || (input[i+1] >= 'A' && input[i+1] <= 'Z') {
-			p := i + 2
-			for p < n && p-(i+1) <= 16 && isASCIIAlnumExtract(input[p]) {
+		} else if (input[ampIdx+1] >= 'a' && input[ampIdx+1] <= 'z') || (input[ampIdx+1] >= 'A' && input[ampIdx+1] <= 'Z') {
+			p := ampIdx + 2
+			for p < n && p-(ampIdx+1) <= 16 && isASCIIAlnumExtract(input[p]) {
 				p++
 			}
 			if p < n && input[p] == ';' {
-				rawName := input[i+1 : p]
+				rawName := input[ampIdx+1 : p]
 				if mapped, ok := markdownNamedEntities[rawName]; ok {
+					if !hasChanges {
+						sb.Grow(n)
+						hasChanges = true
+					}
+					sb.WriteString(input[lastCopy:ampIdx])
+					updateTrailingBS(lastCopy, ampIdx)
 					writeDecodedEntityValueGo(&sb, mapped, escapeDecodedBrackets, &trailingBackslashes)
+					lastCopy = p + 1
 					i = p + 1
 					continue
 				}
 				if mapped, ok := markdownNamedEntities[asciiLowerExtractString(rawName)]; ok {
+					if !hasChanges {
+						sb.Grow(n)
+						hasChanges = true
+					}
+					sb.WriteString(input[lastCopy:ampIdx])
+					updateTrailingBS(lastCopy, ampIdx)
 					writeDecodedEntityValueGo(&sb, mapped, escapeDecodedBrackets, &trailingBackslashes)
+					lastCopy = p + 1
 					i = p + 1
 					continue
 				}
 				if mapped, ok := lookupHTML5NamedEntityNonASCIIGo(rawName); ok {
+					if !hasChanges {
+						sb.Grow(n)
+						hasChanges = true
+					}
+					sb.WriteString(input[lastCopy:ampIdx])
+					updateTrailingBS(lastCopy, ampIdx)
 					sb.WriteString(mapped)
 					trailingBackslashes = 0
+					lastCopy = p + 1
 					i = p + 1
 					continue
 				}
 			}
 		}
-		sb.WriteByte(input[i])
-		trailingBackslashes = 0
-		i++
+		i = ampIdx + 1
 	}
+	if !hasChanges {
+		return input
+	}
+	sb.WriteString(input[lastCopy:])
 	return sb.String()
 }
 
@@ -3481,72 +3711,114 @@ func decodeMarkdownEntitiesPreservingLtImplGo(prose string, escapeDecodedBracket
 	if prose == "" || strings.IndexByte(prose, '&') < 0 {
 		return prose
 	}
-	// Fast skip when every `&` is already `&lt;` or `&LT;`
-	hasOtherAmp := false
-	for i := 0; i < len(prose); i++ {
-		if prose[i] == '&' {
-			if i+4 <= len(prose) && (prose[i:i+4] == "&lt;" || prose[i:i+4] == "&LT;") {
-				i += 3
-				continue
-			}
-			hasOtherAmp = true
+	// Fast skip when every `&` is `&lt;`, `&LT;`, or not followed by a plausible entity starter (`#` or ASCII alpha).
+	hasCandidateAmp := false
+	for p := 0; p < len(prose); {
+		rel := strings.IndexByte(prose[p:], '&')
+		if rel < 0 {
 			break
 		}
+		ampIdx := p + rel
+		if ampIdx+1 >= len(prose) {
+			break
+		}
+		if ampIdx+4 <= len(prose) && (prose[ampIdx:ampIdx+4] == "&lt;" || prose[ampIdx:ampIdx+4] == "&LT;") {
+			p = ampIdx + 4
+			continue
+		}
+		nc := prose[ampIdx+1]
+		if nc == '#' || (nc >= 'a' && nc <= 'z') || (nc >= 'A' && nc <= 'Z') {
+			hasCandidateAmp = true
+			break
+		}
+		p = ampIdx + 1
 	}
-	if !hasOtherAmp {
+	if !hasCandidateAmp {
 		return prose
 	}
 	collapsed := collapseAmpEntityChainsGo(prose)
-	// Guard `&lt;`, `&LT;`, `&#60;`, `&#0*60`, `&#x3c;` before decoding
+	// Guard `&lt;`, `&LT;`, `&#60;`, `&#0*60`, `&#x3c;` before decoding, lazily allocating only when needed.
 	var guarded strings.Builder
-	guarded.Grow(len(collapsed))
+	hasGuarded := false
+	lastCopy := 0
 	i := 0
 	n := len(collapsed)
 	for i < n {
-		if collapsed[i] == '&' {
-			if i+4 <= n && (collapsed[i:i+4] == "&lt;" || collapsed[i:i+4] == "&LT;") {
-				guarded.WriteString("\x00EFLT\x00")
-				i += 4
-				continue
+		rel := strings.IndexByte(collapsed[i:], '&')
+		if rel < 0 {
+			break
+		}
+		ampIdx := i + rel
+		if ampIdx+4 <= n && (collapsed[ampIdx:ampIdx+4] == "&lt;" || collapsed[ampIdx:ampIdx+4] == "&LT;") {
+			if !hasGuarded {
+				guarded.Grow(n)
+				hasGuarded = true
 			}
-			if i+3 <= n && collapsed[i+1] == '#' {
-				p := i + 2
-				isHex := false
-				if p < n && (collapsed[p] == 'x' || collapsed[p] == 'X') {
-					isHex = true
-					p++
-				}
-				for p < n && collapsed[p] == '0' {
-					p++
-				}
-				if isHex {
-					if p+2 <= n && collapsed[p] == '3' && (collapsed[p+1] == 'c' || collapsed[p+1] == 'C') {
-						p += 2
-						if p < n && collapsed[p] == ';' {
-							p++
-						}
-						guarded.WriteString("\x00EFLT\x00")
-						i = p
-						continue
+			guarded.WriteString(collapsed[lastCopy:ampIdx])
+			guarded.WriteString("\x00EFLT\x00")
+			lastCopy = ampIdx + 4
+			i = lastCopy
+			continue
+		}
+		if ampIdx+3 <= n && collapsed[ampIdx+1] == '#' {
+			p := ampIdx + 2
+			isHex := false
+			if p < n && (collapsed[p] == 'x' || collapsed[p] == 'X') {
+				isHex = true
+				p++
+			}
+			for p < n && collapsed[p] == '0' {
+				p++
+			}
+			if isHex {
+				if p+2 <= n && collapsed[p] == '3' && (collapsed[p+1] == 'c' || collapsed[p+1] == 'C') {
+					p += 2
+					if p < n && collapsed[p] == ';' {
+						p++
 					}
-				} else {
-					if p+2 <= n && collapsed[p] == '6' && collapsed[p+1] == '0' {
-						p += 2
-						if p < n && collapsed[p] == ';' {
-							p++
-						}
-						guarded.WriteString("\x00EFLT\x00")
-						i = p
-						continue
+					if !hasGuarded {
+						guarded.Grow(n)
+						hasGuarded = true
 					}
+					guarded.WriteString(collapsed[lastCopy:ampIdx])
+					guarded.WriteString("\x00EFLT\x00")
+					lastCopy = p
+					i = p
+					continue
+				}
+			} else {
+				if p+2 <= n && collapsed[p] == '6' && collapsed[p+1] == '0' {
+					p += 2
+					if p < n && collapsed[p] == ';' {
+						p++
+					}
+					if !hasGuarded {
+						guarded.Grow(n)
+						hasGuarded = true
+					}
+					guarded.WriteString(collapsed[lastCopy:ampIdx])
+					guarded.WriteString("\x00EFLT\x00")
+					lastCopy = p
+					i = p
+					continue
 				}
 			}
 		}
-		guarded.WriteByte(collapsed[i])
-		i++
+		i = ampIdx + 1
 	}
-	rawOut := decodeMarkdownEntitiesRawImplGo(guarded.String(), escapeDecodedBrackets)
-	decoded := strings.ReplaceAll(rawOut, "\x00EFLT\x00", "&lt;")
+	rawInput := collapsed
+	if hasGuarded {
+		guarded.WriteString(collapsed[lastCopy:])
+		rawInput = guarded.String()
+	}
+	rawOut := decodeMarkdownEntitiesRawImplGo(rawInput, escapeDecodedBrackets)
+	decoded := rawOut
+	if hasGuarded {
+		decoded = strings.ReplaceAll(rawOut, "\x00EFLT\x00", "&lt;")
+	}
+	if decoded == prose {
+		return prose
+	}
 	if strings.Contains(decoded, "\x00EF") {
 		return decoded
 	}
@@ -4053,10 +4325,23 @@ func sanitizeAndResolveMarkdownProseLinksLinearGo(prose, baseURL string) string 
 		}
 		return prose
 	}
-	lines := strings.Split(prose, "\n")
+	var rebuilt strings.Builder
+	lastFlush := 0
 	changedLines := false
-	for li, line := range lines {
+	pos := 0
+	nProse := len(prose)
+	for pos <= nProse {
+		nlRel := strings.IndexByte(prose[pos:], '\n')
+		lineEnd := nProse
+		if nlRel >= 0 {
+			lineEnd = pos + nlRel
+		}
+		line := prose[pos:lineEnd]
 		if (strings.IndexByte(line, '[') < 0 || !strings.Contains(line, "](")) && strings.IndexByte(line, '<') < 0 {
+			if nlRel < 0 {
+				break
+			}
+			pos = lineEnd + 1
 			continue
 		}
 		cursors := newMdLineCursorsGo()
@@ -4240,13 +4525,23 @@ func sanitizeAndResolveMarkdownProseLinksLinearGo(prose, baseURL string) string 
 		}
 		if lastCopyIdx > 0 {
 			out.WriteString(line[lastCopyIdx:])
-			lines[li] = out.String()
-			changedLines = true
+			if !changedLines {
+				rebuilt.Grow(nProse + 64)
+				changedLines = true
+			}
+			rebuilt.WriteString(prose[lastFlush:pos])
+			rebuilt.WriteString(out.String())
+			lastFlush = lineEnd
 		}
+		if nlRel < 0 {
+			break
+		}
+		pos = lineEnd + 1
 	}
 	joined := prose
 	if changedLines {
-		joined = strings.Join(lines, "\n")
+		rebuilt.WriteString(prose[lastFlush:])
+		joined = rebuilt.String()
 	}
 	return neutralizeAllUnsafeMarkdownLinksLinearGo(joined)
 }
@@ -4705,9 +5000,7 @@ func shouldStripHiddenOrChromeOpenTagGo(tagLower, attrStr string) bool {
 }
 
 func stripHiddenAndChromeSubtreesGo(s string) string {
-	low := asciiLowerExtractString(s)
-	if !strings.Contains(low, "hidden") && !strings.Contains(low, "style") &&
-		!strings.Contains(low, "role") && !strings.Contains(low, "class") {
+	if !containsAnyFoldASCIIExtract(s, "hidden", "style", "role", "class") {
 		return s
 	}
 	var sb strings.Builder
@@ -5597,22 +5890,26 @@ func convertInlineHTMLInProseGo(s string, baseURL string, inlineCodeStash *[]str
 }
 
 func collapseExcessBlankLinesGo(s string) string {
-	if !strings.Contains(s, "\n\n\n") {
+	first := strings.Index(s, "\n\n\n")
+	if first < 0 {
 		return s
 	}
 	var sb strings.Builder
 	sb.Grow(len(s))
-	nlRun := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\n' {
-			nlRun++
-			if nlRun <= 2 {
-				sb.WriteByte('\n')
-			}
-		} else {
-			nlRun = 0
-			sb.WriteByte(s[i])
+	pos := 0
+	for {
+		rel := strings.Index(s[pos:], "\n\n\n")
+		if rel < 0 {
+			sb.WriteString(s[pos:])
+			break
 		}
+		hit := pos + rel
+		sb.WriteString(s[pos : hit+2])
+		p := hit + 3
+		for p < len(s) && s[p] == '\n' {
+			p++
+		}
+		pos = p
 	}
 	return sb.String()
 }
@@ -5642,7 +5939,7 @@ func isStandaloneHttpLinkParagraphGo(s string) bool {
 }
 
 func dedupeConsecutiveStandaloneLinkParagraphsGo(prose string) string {
-	if !strings.Contains(prose, "\n\n") {
+	if !strings.Contains(prose, "](") || !strings.Contains(prose, "\n\n") {
 		return prose
 	}
 	var blocks []string
@@ -5790,16 +6087,19 @@ func sanitizeProseSegmentGo(part, baseURL string, allowPdfPageMarkers bool, isLa
 		proseWork = convertInlineHTMLInProseGo(proseWork, baseURL, &inlineCodeStash)
 	}
 
+	alreadyResolvedLinks := false
 	if strings.IndexByte(proseWork, '&') >= 0 &&
 		(strings.Contains(proseWork, "](") || strings.IndexByte(proseWork, '<') >= 0 || strings.Contains(proseWork, "]:")) {
 		proseWork = sanitizeAndResolveMarkdownProseLinksLinearGo(proseWork, baseURL)
+		alreadyResolvedLinks = true
 	}
+	proseAfterLinks := proseWork
 	proseWork = decodeMarkdownProseEntitiesPreservingLinksAndLtGo(proseWork)
 	if len(inlineCodeStash) > 0 {
 		proseWork = restoreMarkdownInlineCodeStashGo(proseWork, inlineCodeStash)
+		alreadyResolvedLinks = false
 	}
-	proseWork = stripInvisibleSmugglingCharsGo(proseWork)
-	if strings.IndexByte(proseWork, '?') >= 0 && strings.Contains(asciiLowerExtractString(proseWork), "helpful?") {
+	if strings.IndexByte(proseWork, '?') >= 0 && indexFoldASCIIExtract(proseWork, "helpful?") >= 0 {
 		proseWork = reHelpfulPromptSanGo.ReplaceAllString(proseWork, "\n")
 	}
 	if isLastSegment {
@@ -5820,7 +6120,10 @@ func sanitizeProseSegmentGo(part, baseURL string, allowPdfPageMarkers bool, isLa
 	} else {
 		detached = escapeGfmTaskListCheckboxesLinearGo(detachBareUrlsFromCodeSpansLinearGo(proseWork))
 	}
-	resolved := sanitizeAndResolveMarkdownProseLinksLinearGo(detached, baseURL)
+	resolved := detached
+	if !alreadyResolvedLinks || detached != proseAfterLinks {
+		resolved = sanitizeAndResolveMarkdownProseLinksLinearGo(detached, baseURL)
+	}
 	escaped := escapeAllResidualLtInProseLinearGo(resolved, allowPdfPageMarkers)
 	fenceSafe := escapePostStripProseFencesGo(escaped)
 	collapsed := collapseExcessBlankLinesGo(fenceSafe)

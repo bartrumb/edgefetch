@@ -9,7 +9,7 @@ domains:
   - hachyderm.io
 universalEngine: true
 exampleUrls:
-  - "https://fosstodon.org/@user/113456789012345678"
+  - "https://fosstodon.org/@realpython/117694898741277050"
 
 # Matches /@<handle>/<15..24-digit statusId>, excluding non-Mastodon @handle platforms
 match:

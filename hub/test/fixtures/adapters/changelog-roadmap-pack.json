@@ -1,0 +1,43 @@
+{
+  "adapterId": "changelog-roadmap-pack",
+  "mode": "html",
+  "inputUrl": "https://feedback.canny.io/changelog",
+  "mockPayload": "<!doctype html><html><head><title>Canny Changelog</title><link rel=\"alternate\" type=\"application/rss+xml\" href=\"https://feedback.canny.io/api/changelog/feed.rss\"><script>window.__data = {\"subscriberCount\":undefined,\"changelog\":{\"hasRSSFeed\":true},\"changelogEntries\":{\"custom-statuses\":{\"_id\":\"65ab12cd34ef56\",\"title\":\"Custom Post Statuses\",\"details\":\"Configure per-board workflow statuses and automatic Slack notifications.\",\"created\":\"2026-11-14T16:30:00Z\"}}};</script></head><body><h1>Canny Changelog</h1></body></html>",
+  "expectTitleIncludes": "Canny Changelog",
+  "expectMarkdownIncludes": [
+    "Canny Changelog",
+    "Custom Post Statuses",
+    "2026-11-14T16:30:00Z",
+    "Configure per-board workflow statuses"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-200-beamer-empty-mockup-skeleton",
+      "status": 200,
+      "finalUrl": "https://app.getbeamer.com/beamer/changelog",
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body data-powered-by=\"Powered by Beamer - www.getbeamer.com\"><div id=\"root\"></div><div class=\"feature mockup\"><div class=\"featureDate\"><div class=\"category\"></div><span></span></div><h3 class=\"featureTitle\"><a class=\"redirected\"></a></h3><div class=\"featureContent\"></div></div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "finalUrl": "https://feedback.canny.io/changelog/nonexistent-slug-999999",
+      "payload": "<!doctype html><html><head><title>Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://feedback.canny.io/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Changelog unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Changelog service maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/changelog.js\"></script></body></html>"
+    }
+  ]
+}

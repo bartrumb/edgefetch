@@ -1,0 +1,41 @@
+# Shared Go + TypeScript Declarative Site Adapter: API Docs Portals (#179)
+id: api-docs-portals
+name: API Docs Portals (OpenAPI, Redocly, Postman, Stoplight)
+category: developer
+description: "Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Redocly/Postman/Stoplight API documentation portals."
+domains:
+  - petstore3.swagger.io
+  - redocly.com
+  - www.postman.com
+  - learn.openapis.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://petstore3.swagger.io/api/v3/openapi.json"
+  - "https://learn.openapis.org/"
+
+routes:
+  - match:
+      anyOf:
+        - pathEquals:
+            - /openapi.json
+            - /swagger.json
+            - /api-docs
+            - /v2/api-docs
+            - /v3/api-docs
+        - pathSuffix: /openapi.json
+        - pathSuffix: /swagger.json
+        - pathSuffix: /collection.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: openapi_postman_json
+
+htmlRoutes:
+  - id: api-docs-portals
+    match:
+      exactSegments: false
+    mode: api_docs_portal_html

@@ -1,0 +1,36 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/api/npm/express",
+  "expectedFetchUrl": "https://libraries.io/api/npm/express",
+  "mockPayload": "{\"name\":\"express\",\"platform\":\"NPM\",\"description\":\"Fast, unopinionated, minimalist web framework\",\"homepage\":\"https://expressjs.com/\",\"repository_url\":\"https://github.com/expressjs/express\",\"normalized_licenses\":[\"MIT\"],\"latest_stable_release_number\":\"5.1.0\",\"latest_stable_release_published_at\":\"2026-09-10T14:20:00Z\",\"latest_release_number\":\"5.2.0-beta.1\",\"stars\":66500,\"dependent_repos_count\":1250000,\"dependents_count\":89000}",
+  "expectTitleIncludes": "express 5.1.0",
+  "expectMarkdownIncludes": [
+    "5.1.0",
+    "MIT",
+    "https://expressjs.com/"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error",
+      "status": 404,
+      "payload": "{\"error\":\"Project not found\"}"
+    },
+    {
+      "name": "http-401-unauthorized",
+      "status": 401,
+      "payload": "{\"error\":\"Invalid API key\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://libraries.io/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "http-403-html-block",
+      "status": 403,
+      "payload": "<html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1></body></html>"
+    }
+  ]
+}

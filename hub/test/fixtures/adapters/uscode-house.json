@@ -1,0 +1,36 @@
+{
+  "adapterId": "uscode-house",
+  "mode": "html",
+  "inputUrl": "https://uscode.house.gov/us/usc/t17/s107/",
+  "mockPayload": "<!doctype html><html><head><title>17 U.S.C. 107 - Limitations on exclusive rights: Fair use</title></head><body><main><div class=\"contextHeadline\">17 U.S.C. 107 - Limitations on exclusive rights: Fair use</div><div class=\"lawsInEffect\">In effect as of 2025-01-01</div><div class=\"titleExpcite\">TITLE 17—COPYRIGHTS</div><div class=\"parent1ExpCite\">CHAPTER 1—SUBJECT MATTER AND SCOPE OF COPYRIGHT</div><div class=\"statutory-body-container\"><p class=\"statutory-body\">Notwithstanding the provisions of sections 106 and 106A, the fair use of a copyrighted work, including such use by reproduction in copies or phonorecords or by any other means specified by that section, for purposes such as criticism, comment, news reporting, teaching (including multiple copies for classroom use), scholarship, or research, is not an infringement of copyright.</p></div><p class=\"source-credit\">(Pub. L. 94-553, title I, § 101, Oct. 19, 1976, 90 Stat. 2546.)</p></main></body></html>",
+  "expectTitleIncludes": "17 U.S.C. 107",
+  "expectMarkdownIncludes": [
+    "Fair use",
+    "TITLE 17",
+    "infringement of copyright",
+    "Pub. L. 94-553"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-uscode",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found - US Code</title></head><body><div id=\"content\"><h1>Page Not Found</h1></div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://uscode.house.gov/error",
+      "payload": "<html><head><title>Page Not Found - US Code</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>OLRC maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-content-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>US Code</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

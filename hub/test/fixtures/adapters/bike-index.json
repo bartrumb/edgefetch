@@ -1,0 +1,38 @@
+{
+  "adapterId": "bike-index",
+  "mode": "twin",
+  "inputUrl": "https://bikeindex.org/bikes/3550041",
+  "expectedFetchUrl": "https://bikeindex.org/api/v3/bikes/3550041",
+  "mockPayload": "{\"bike\":{\"id\":3550041,\"title\":\"2023 Specialized Tarmac SL7\",\"serial\":\"WSBC604123456T\",\"manufacturer_name\":\"Specialized\",\"frame_model\":\"Tarmac SL7\",\"year\":2023,\"frame_size\":\"56cm\",\"frame_colors\":[\"Black\",\"White\"],\"stolen\":true,\"date_stolen\":1710460800,\"stolen_location\":\"Boulder, CO 80302\",\"status\":\"stolen\",\"url\":\"https://bikeindex.org/bikes/3550041\",\"stolen_record\":{\"latitude\":40.015,\"longitude\":-105.2705},\"description\":\"Stolen near downtown Boulder trailhead.\"}}",
+  "expectTitleIncludes": "Tarmac SL7",
+  "expectMarkdownIncludes": [
+    "3550041",
+    "WSBC604123456T",
+    "Specialized",
+    "Boulder, CO"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Bike not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bikeindex.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Registry lookup error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Bike Index API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

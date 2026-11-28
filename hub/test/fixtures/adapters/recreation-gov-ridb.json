@@ -1,0 +1,37 @@
+{
+  "adapterId": "recreation-gov-ridb",
+  "mode": "twin",
+  "inputUrl": "https://www.recreation.gov/camping/campgrounds/232447",
+  "expectedFetchUrl": "https://ridb.recreation.gov/api/v1/facilities/232447",
+  "mockPayload": "{\"FacilityID\":\"232447\",\"FacilityName\":\"Upper Pines Campground\",\"FacilityTypeDescription\":\"Campground\",\"FacilityDescription\":\"<p>Upper Pines Campground is located in Yosemite Valley.</p>\",\"FacilityLatitude\":37.737,\"FacilityLongitude\":-119.566,\"Reservable\":true}",
+  "expectTitleIncludes": "Upper Pines Campground",
+  "expectMarkdownIncludes": [
+    "232447",
+    "Campground",
+    "Yosemite Valley"
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"error\":\"Unauthorized Access\"}"
+    },
+    {
+      "name": "empty-recdata",
+      "status": 200,
+      "payload": "{\"RECDATA\":[],\"METADATA\":{\"RESULTS\":{\"TOTAL_COUNT\":0}}}"
+    },
+    {
+      "name": "redirect-to-404",
+      "status": 200,
+      "finalUrl": "https://ridb.recreation.gov/404",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-recapp-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Recreation.gov</title></head><body><div id=\"recApp\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

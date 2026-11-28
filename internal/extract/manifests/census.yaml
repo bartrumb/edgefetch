@@ -1,0 +1,73 @@
+# Shared Go + TypeScript Declarative Site Adapter: U.S. Census Bureau (#90)
+id: census
+name: U.S. Census Bureau Data API
+category: public-records
+description: "U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json DCAT catalog adapter with data.census.gov fallback."
+domains:
+  - data.census.gov
+  - api.census.gov
+  - census.gov
+  - www.census.gov
+auth_mode: key
+exampleUrls:
+  - "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:06"
+  - "https://api.census.gov/data/2023/acs/acs1.json"
+  - "https://www.census.gov/topics/population.html"
+
+routes:
+  - match:
+      hosts:
+        - api.census.gov
+      exactSegments: false
+      pathPrefix: /data/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    extract:
+      jsonMode: census_json
+
+  - match:
+      hosts:
+        - api.census.gov
+      exactSegments: false
+      pathPrefix: /data/
+      excludeSegmentSuffixes:
+        - .html
+        - .htm
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    extract:
+      jsonMode: census_json
+
+  - match:
+      hosts:
+        - api.census.gov
+      exactSegments: true
+      pathEquals:
+        - /data.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    extract:
+      jsonMode: census_json
+
+htmlRoutes:
+  - id: census
+    match:
+      hosts:
+        - data.census.gov
+        - census.gov
+        - www.census.gov
+      exactSegments: false
+    mode: census_html

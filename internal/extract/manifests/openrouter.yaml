@@ -6,8 +6,8 @@ description: Upgrades OpenRouter model pages to keyless /api/v1/models specs (co
 domains:
   - openrouter.ai
 exampleUrls:
-  - https://openrouter.ai/anthropic/claude-3.7-sonnet
-  - https://openrouter.ai/models/qwen/qwen-2.5-coder-32b-instruct
+  - https://openrouter.ai/anthropic/claude-sonnet-5.5
+  - https://openrouter.ai/models/qwen/qwen4-max
 
 match:
   anyOf:

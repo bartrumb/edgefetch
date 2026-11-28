@@ -1,0 +1,36 @@
+{
+  "adapterId": "stockist",
+  "mode": "twin",
+  "inputUrl": "https://stockist.co/api/v1/map_93wm75n3/locations/all",
+  "expectedFetchUrl": "https://stockist.co/api/v1/map_93wm75n3/locations/all",
+  "mockPayload": "[{\"id\":\"loc_rxy82n6q\",\"name\":\"Target\",\"address_line_1\":\"4616 Hwy 280 S,Birmingham,AL,35242\",\"country\":\"USA\"},{\"id\":\"loc_8gx2j996\",\"name\":\"Target\",\"address_line_1\":\"100 14th St,Jersey City,NJ,07310\",\"country\":\"USA\"}]",
+  "expectTitleIncludes": "Target",
+  "expectMarkdownIncludes": [
+    "4616 Hwy 280 S",
+    "100 14th St"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Map not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://stockist.co/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Locator error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Store locator maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/map.js\"></script></body></html>"
+    }
+  ]
+}

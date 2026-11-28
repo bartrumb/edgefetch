@@ -1,0 +1,35 @@
+# Shared Go + TypeScript Declarative Site Adapter: Searchspring
+id: searchspring
+name: Searchspring On-Site Search
+category: commerce-social
+description: "Extracts public Searchspring JSON search API payloads and discovers siteId markers from storefront HTML."
+domains:
+  - api.searchspring.net
+  - www.searchspring.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://api.searchspring.net/api/search/search.json?siteId=rn129l&q=router&resultsFormat=native"
+
+routes:
+  - match:
+      pathEquals:
+        - /api/search/search.json
+      queryParams:
+        - name: siteId
+          param: siteId
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 32
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: searchspring_search
+
+htmlRoutes:
+  - id: searchspring
+    match:
+      exactSegments: false
+    mode: searchspring_html

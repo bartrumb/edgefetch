@@ -1,0 +1,35 @@
+{
+  "adapterId": "intercom-help",
+  "mode": "html",
+  "inputUrl": "https://support.claude.com/en/articles/7996845-what-are-some-things-i-can-use-claude-for",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>What are some things I can use Claude for? | Claude Help Center</title><meta property=\"og:site_name\" content=\"Claude Help Center\"><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"breadcrumbs\":[{\"url\":\"/en/collections/4078531-claude\",\"name\":\"Claude\"}],\"articleContent\":{\"articleId\":\"7996845\",\"title\":\"What are some things I can use Claude for?\",\"description\":\"Explore everyday workflows and technical tasks with Claude.\",\"lastUpdatedDate\":\"2026-03-16T21:18:04Z\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"You can use Claude to:\"},{\"type\":\"unorderedNestedList\",\"items\":[{\"content\":[{\"type\":\"paragraph\",\"text\":\"<b>Write across different formats and styles.</b> Draft emails, memos, or technical documentation.\"}]},{\"content\":[{\"type\":\"paragraph\",\"text\":\"<b>Code.</b> Generate, debug, and review software across major programming languages.\"}]}]}]},\"helpCenterSite\":{\"customDomain\":\"support.claude.com\",\"defaultLocale\":\"en\"}}}}</script></head><body><main id=\"docs-main\"><h1>What are some things I can use Claude for?</h1><article><p>You can use Claude to write and code.</p></article></main></body></html>",
+  "expectTitleIncludes": "What are some things I can use Claude for?",
+  "expectMarkdownIncludes": [
+    "2026-03-16T21:18:04Z",
+    "Write across different formats and styles",
+    "Generate, debug, and review software"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"helpCenterSite\":{\"customDomain\":\"support.claude.com\"}}}}</script></head><body><h1>Uh oh. That page doesn’t exist.</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://support.claude.com/not-found",
+      "payload": "<!doctype html><html><head><title>Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>Help center undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"__next\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/_next/main.js\"></script></body></html>"
+    }
+  ]
+}

@@ -6,10 +6,11 @@ description: "Extracts BigCommerce Stencil BCData, JSON-LD, Microdata, cart-form
 domains:
   - "*.mybigcommerce.com"
   - www.bigcommerce.com
+  - ascolour.com
 universalEngine: true
 exampleUrls:
-  - https://demo.mybigcommerce.com/xmlsitemap.php
-  - https://demo.mybigcommerce.com/sample-product/
+  - https://ascolour.com/xmlsitemap.php
+  - https://ascolour.com/classic-organic-tee-5026g/
 
 routes:
   - match:

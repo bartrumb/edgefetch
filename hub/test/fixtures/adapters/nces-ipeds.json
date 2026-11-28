@@ -1,0 +1,39 @@
+{
+  "adapterId": "nces-ipeds",
+  "mode": "twin",
+  "inputUrl": "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027",
+  "expectedFetchUrl": "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027",
+  "mockPayload": "{\"count\":1,\"next\":null,\"previous\":null,\"results\":[{\"year\":2021,\"unitid\":166027,\"inst_name\":\"Harvard University\",\"address\":\"Massachusetts Hall\",\"city\":\"Cambridge\",\"state_abbr\":\"MA\",\"zip\":\"02138\",\"inst_control\":2,\"sector\":2,\"hbcu\":0,\"opeid\":\"00215500\",\"url_school\":\"www.harvard.edu/\"}]}",
+  "expectTitleIncludes": "Harvard University",
+  "expectMarkdownIncludes": [
+    "166027",
+    "Harvard University",
+    "Cambridge",
+    "MA",
+    "2021"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://educationdata.urban.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Education Data Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1><p>Portal temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

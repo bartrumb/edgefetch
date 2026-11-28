@@ -10,6 +10,7 @@
  *  - `respectRobots: false` is rejected unless every target host matches the owner's explicit `ROBOTS_BYPASS_HOSTS` allowlist
  *    (empty/off by default) and emits a security event when used.
  */
+import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
 import { parseExactRetryAfterMs, recomputeSummary, type CrawlResultItem } from './agent-hub';
 import { signOutboundBotHeaders } from './bot-auth';
 import { filterSafeResponseHeaders } from './framework-detect';
@@ -600,11 +601,14 @@ export function validateCallRobotsPolicy(
     } catch {
       continue;
     }
-    if (!isHostInAllowlist(host, bypassAllowlist)) {
+    const hostStrictRobots = host ? resolveAdapterPolicyForUrl(`https://${host}/`).strictRobots === true : false;
+    if (hostStrictRobots || !isHostInAllowlist(host, bypassAllowlist)) {
       return {
         ok: false,
         error: 'robots_required',
-        message: `request ${i}: disabling robots.txt is not permitted for host '${host}'`,
+        message: hostStrictRobots
+          ? `request ${i}: disabling robots.txt is not permitted for strict-robots host '${host}'`
+          : `request ${i}: disabling robots.txt is not permitted for host '${host}'`,
       };
     }
     bypassedHosts.add(host);
@@ -909,11 +913,111 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(parts.join(''));
 }
 
-export function encodeBodyForWire(bytes: Uint8Array): { body: string; bodyEncoding: 'utf-8' | 'base64' } {
+const TEXTUAL_WIRE_CONTENT_TYPE_RE =
+  /^(?:text\/|application\/(?:xhtml\+xml|xml|json|ld\+json|problem\+json|atom\+xml|rss\+xml)\b|[a-z0-9.+-]+\/[a-z0-9.+-]+\+(?:xml|json)\b)/i;
+const WIRE_CT_CHARSET_RE = /;\s*charset\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s;]+))/i;
+const HTML_META_CHARSET_RE = /<meta\b[^>]{0,240}\bcharset\s*=\s*(?:["']\s*)?([A-Za-z0-9._-]{2,40})/i;
+
+function isTextualWireContentType(contentType?: unknown): boolean {
+  if (typeof contentType !== 'string') return false;
+  const media = contentType.split(';')[0]!.trim().toLowerCase();
+  if (!media) return false;
+  return TEXTUAL_WIRE_CONTENT_TYPE_RE.test(media);
+}
+
+function hasBinaryControlBytes(bytes: Uint8Array): boolean {
+  const sampleLen = Math.min(bytes.byteLength, 4096);
+  if (sampleLen === 0) return false;
+  let ctrlCount = 0;
+  for (let i = 0; i < sampleLen; i++) {
+    const b = bytes[i]!;
+    if (b === 0) return true;
+    if ((b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d && b !== 0x0c) || b === 0x7f) {
+      ctrlCount++;
+    }
+  }
+  return ctrlCount / sampleLen > 0.02;
+}
+
+function normalizeTextDecoderLabel(rawLabel: string): string {
+  const lower = rawLabel.trim().toLowerCase();
+  if (!lower || lower === 'utf-8' || lower === 'utf8' || lower === 'iso-8859-1' || lower === 'iso_8859-1' || lower === 'latin1' || lower === 'latin-1' || lower === 'us-ascii' || lower === 'ascii') {
+    return 'windows-1252';
+  }
+  return lower;
+}
+
+export function decodeNonUtf8TextBytes(bytes: Uint8Array, contentType?: unknown): string | null {
+  if (!isTextualWireContentType(contentType) || hasBinaryControlBytes(bytes)) {
+    return null;
+  }
+  const ctStr = String(contentType);
+  let label = '';
+  const ctMatch = WIRE_CT_CHARSET_RE.exec(ctStr);
+  if (ctMatch) {
+    label = ctMatch[1] ?? ctMatch[2] ?? ctMatch[3] ?? '';
+  }
+  if (!label && (ctStr.toLowerCase().includes('html') || ctStr.toLowerCase().includes('xml'))) {
+    const headLen = Math.min(bytes.byteLength, 2048);
+    let asciiHead = '';
+    for (let i = 0; i < headLen; i++) {
+      const c = bytes[i]!;
+      asciiHead += c >= 0x20 && c < 0x7f ? String.fromCharCode(c) : ' ';
+    }
+    const metaMatch = HTML_META_CHARSET_RE.exec(asciiHead);
+    if (metaMatch?.[1]) {
+      label = metaMatch[1];
+    }
+  }
+  const normalized = normalizeTextDecoderLabel(label);
+  try {
+    return new TextDecoder(normalized, { fatal: false }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder('windows-1252', { fatal: false }).decode(bytes);
+    } catch {
+      return null;
+    }
+  }
+}
+
+export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unknown): string | null {
+  if (typeof base64Body !== 'string' || base64Body.length === 0 || !isTextualWireContentType(contentType)) {
+    return null;
+  }
+  try {
+    const binStr = atob(base64Body);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    try {
+      if (!hasBinaryControlBytes(bytes)) {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      }
+      return null;
+    } catch {
+      return decodeNonUtf8TextBytes(bytes, contentType);
+    }
+  } catch {
+    return null;
+  }
+}
+
+export function encodeBodyForWire(
+  bytes: Uint8Array,
+  contentType?: string,
+): { body: string; bodyEncoding: 'utf-8' | 'base64' } {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return { body: text, bodyEncoding: 'utf-8' };
   } catch {
+    if (contentType) {
+      const decoded = decodeNonUtf8TextBytes(bytes, contentType);
+      if (decoded !== null) {
+        return { body: decoded, bodyEncoding: 'utf-8' };
+      }
+    }
     return { body: bytesToBase64(bytes), bodyEncoding: 'base64' };
   }
 }
@@ -965,9 +1069,42 @@ async function readBoundedBytes(
 }
 
 const hubRobotsTtlCache = new Map<string, { entry: ParsedRobots; expiresAt: number }>();
+const processHostLastFetchAt = new Map<string, number>();
+const processHostLocks = new Map<string, Promise<void>>();
 
 export function resetOverflowRobotsCacheForTests(): void {
   hubRobotsTtlCache.clear();
+  processHostLastFetchAt.clear();
+  processHostLocks.clear();
+}
+
+export async function acquireOverflowHostLock(host: string): Promise<() => void> {
+  const prev = processHostLocks.get(host) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  processHostLocks.set(host, chained);
+  await prev;
+  return () => {
+    release();
+    if (processHostLocks.get(host) === chained) {
+      processHostLocks.delete(host);
+    }
+  };
+}
+
+export function getProcessHostLastFetchAt(host: string): number | undefined {
+  return processHostLastFetchAt.get(host);
+}
+
+export function recordProcessHostFetch(host: string, atMs: number): void {
+  if (processHostLastFetchAt.size >= MAX_ROBOTS_CACHE_ENTRIES && !processHostLastFetchAt.has(host)) {
+    const oldest = processHostLastFetchAt.keys().next().value;
+    if (oldest !== undefined) processHostLastFetchAt.delete(oldest);
+  }
+  processHostLastFetchAt.set(host, atMs);
 }
 
 function readCachedHubRobots(cacheKey: string, now: number): ParsedRobots | undefined {
@@ -998,13 +1135,59 @@ function storeCachedHubRobots(cacheKey: string, entry: ParsedRobots, now: number
 const AUTO_KIND_ACCEPTABLE_CT_RE =
   /^(?:text\/[a-z0-9.+-]+|application\/(?:[a-z0-9.+-]*\+)?(?:json|xml)|application\/(?:xhtml\+xml|rss\+xml|atom\+xml|x-ndjson|yaml|x-yaml|csv|javascript|ecmascript))(?:[;\s]|$)/i;
 
+const OVERFLOW_VALID_HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
+const OVERFLOW_FORBIDDEN_EXACT_HEADERS = new Set([
+  'host',
+  'user-agent',
+  'authorization',
+  'cookie',
+  'cookie2',
+  'set-cookie',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'via',
+  'forwarded',
+  'signature',
+  'signature-input',
+  'signature-agent',
+]);
+
+function isForbiddenOverflowCustomHeader(lower: string): boolean {
+  if (OVERFLOW_FORBIDDEN_EXACT_HEADERS.has(lower)) return true;
+  return (
+    lower.startsWith('proxy-') ||
+    lower.startsWith('sec-') ||
+    lower.startsWith('cf-') ||
+    lower.startsWith('x-forwarded-') ||
+    lower.startsWith('x-real-ip')
+  );
+}
+
+function isPrintableAsciiHeaderValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (!value.trim()) return false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code > 0x7e) return false;
+  }
+  return true;
+}
+
 function readCallerHeaderCaseInsensitive(
   hdrs: Record<string, unknown> | undefined,
   targetNameLower: string,
 ): string | undefined {
   if (!hdrs || typeof hdrs !== 'object' || Array.isArray(hdrs)) return undefined;
   for (const [k, v] of Object.entries(hdrs)) {
-    if (k.toLowerCase() === targetNameLower && typeof v === 'string' && v.trim() && !/[\r\n\0]/.test(v)) {
+    if (k.toLowerCase() === targetNameLower && isPrintableAsciiHeaderValue(v)) {
       return v.trim();
     }
   }
@@ -1263,6 +1446,9 @@ export async function cloudflareOverflowFetch(
       ifNoneMatch?: string;
       ifModifiedSince?: string;
       maxBytes?: number;
+      userAgentProfile?: string;
+      minIntervalMs?: number;
+      blockCrossOriginRedirects?: boolean;
     }>;
     options?: { includeBody?: boolean; maxBytes?: number; pauseMs?: number; timeoutMs?: number; respectRobots?: boolean; robots?: boolean };
   };
@@ -1356,20 +1542,40 @@ export async function cloudflareOverflowFetch(
       }
 
       const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
-      const enforceRobotsOnHop = callerWantsRobots || !isHostInAllowlist(host, bypassAllowlist);
+      const hostPolicy = resolveAdapterPolicyForUrl(parsedUrl.toString());
+      const effectiveUa = resolveUserAgentProfile(
+        (hop === 0 ? r.userAgentProfile : undefined) ?? hostPolicy.userAgentProfile,
+        userAgent,
+      );
+      const effectiveUaToken = canonicalProductToken(effectiveUa) || uaCacheToken;
+      const reqMinIntervalMs =
+        hop === 0 && typeof r.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs)
+          ? Math.max(0, Math.floor(r.minIntervalMs))
+          : 0;
+      const policyMinIntervalMs = Math.max(hostPolicy.minIntervalMs ?? 0, reqMinIntervalMs);
+      const enforceRobotsOnHop =
+        Boolean(hostPolicy.strictRobots) || callerWantsRobots || !isHostInAllowlist(host, bypassAllowlist);
+      const serializeHost = hostPolicy.maxConcurrent === 1 || policyMinIntervalMs > 0;
 
-      let robotsEntry: ParsedRobots | undefined;
+      let releaseHostLock: (() => void) | undefined;
+      try {
+        if (serializeHost) {
+          releaseHostLock = await acquireOverflowHostLock(host);
+        }
+
+        let robotsEntry: ParsedRobots | undefined;
       if (enforceRobotsOnHop) {
-        robotsEntry = robotsCache.get(host);
+        const batchRobotsKey = `${host}|${effectiveUaToken}`;
+        robotsEntry = robotsCache.get(batchRobotsKey);
         if (!robotsEntry && useSharedRobotsCache) {
-          robotsEntry = readCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${uaCacheToken}`, Date.now());
-          if (robotsEntry) robotsCache.set(host, robotsEntry);
+          robotsEntry = readCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${effectiveUaToken}`, Date.now());
+          if (robotsEntry) robotsCache.set(batchRobotsKey, robotsEntry);
         }
         if (!robotsEntry) {
-          robotsEntry = await fetchOverflowRobots(parsedUrl.origin, userAgent, fetchFn, budgetDeadlineAt, canonicalSelf);
-          robotsCache.set(host, robotsEntry);
+          robotsEntry = await fetchOverflowRobots(parsedUrl.origin, effectiveUa, fetchFn, budgetDeadlineAt, canonicalSelf);
+          robotsCache.set(batchRobotsKey, robotsEntry);
           if (useSharedRobotsCache) {
-            storeCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${uaCacheToken}`, robotsEntry, Date.now());
+            storeCachedHubRobots(`${parsedUrl.origin.toLowerCase()}|${effectiveUaToken}`, robotsEntry, Date.now());
           }
         }
         if (robotsEntry.dnsNotFound) {
@@ -1445,8 +1651,13 @@ export async function cloudflareOverflowFetch(
         break;
       }
 
-      const effectivePause = Math.max(pauseMs, robotsEntry?.crawlDelayMs ?? 0);
-      const prevDone = hostLastDone.get(host);
+      const effectivePause = Math.max(pauseMs, robotsEntry?.crawlDelayMs ?? 0, policyMinIntervalMs);
+      const batchPrevDone = hostLastDone.get(host);
+      const procPrevDone = policyMinIntervalMs > 0 ? processHostLastFetchAt.get(host) : undefined;
+      const prevDone =
+        batchPrevDone !== undefined && procPrevDone !== undefined
+          ? Math.max(batchPrevDone, procPrevDone)
+          : (batchPrevDone ?? procPrevDone);
       if (prevDone !== undefined && effectivePause > 0) {
         const wait = prevDone + effectivePause - Date.now();
         if (wait > 0) {
@@ -1468,7 +1679,7 @@ export async function cloudflareOverflowFetch(
 
       try {
         const callerExplicitAccept =
-          (typeof r.accept === 'string' && r.accept.trim() && !/[\r\n\0]/.test(r.accept) ? r.accept.trim() : undefined) ??
+          (isPrintableAsciiHeaderValue(r.accept) ? r.accept.trim() : undefined) ??
           readCallerHeaderCaseInsensitive(r.headers, 'accept');
         const acceptHeader = callerExplicitAccept
           ? callerExplicitAccept
@@ -1478,9 +1689,13 @@ export async function cloudflareOverflowFetch(
               ? 'application/json'
               : MARKDOWN_FOR_AGENTS_ACCEPT;
         const callerAcceptLang =
-          (typeof r.acceptLanguage === 'string' && r.acceptLanguage.trim() && !/[\r\n\0]/.test(r.acceptLanguage)
-            ? r.acceptLanguage.trim()
-            : undefined) ?? readCallerHeaderCaseInsensitive(r.headers, 'accept-language');
+          (isPrintableAsciiHeaderValue(r.acceptLanguage) ? r.acceptLanguage.trim() : undefined) ??
+          readCallerHeaderCaseInsensitive(r.headers, 'accept-language');
+        const callerIfNoneMatch = isPrintableAsciiHeaderValue(r.ifNoneMatch) ? r.ifNoneMatch.trim() : undefined;
+        const callerIfModifiedSince = isPrintableAsciiHeaderValue(r.ifModifiedSince)
+          ? r.ifModifiedSince.trim()
+          : undefined;
+        const callerContentType = isPrintableAsciiHeaderValue(r.contentType) ? r.contentType.trim() : undefined;
 
         let reqMethod = 'GET';
         let reqBody: string | undefined;
@@ -1501,17 +1716,53 @@ export async function cloudflareOverflowFetch(
           }
           activeSignal = AbortSignal.timeout(Math.min(perReqCapMs, strikeRemainingMs));
           const headers = new Headers({
-            'user-agent': userAgent,
+            'user-agent': effectiveUa,
             accept: acceptHeader,
           });
+          // Defense-in-depth: never accept or forward session cookies on outbound crawler requests.
+          headers.delete('cookie');
+          headers.delete('cookie2');
+          headers.delete('set-cookie');
           if (callerAcceptLang) {
             headers.set('accept-language', callerAcceptLang);
           }
           if (hop === 0) {
-            if (r.ifNoneMatch) headers.set('if-none-match', r.ifNoneMatch);
-            if (r.ifModifiedSince) headers.set('if-modified-since', r.ifModifiedSince);
+            if (callerIfNoneMatch) headers.set('if-none-match', callerIfNoneMatch);
+            if (callerIfModifiedSince) headers.set('if-modified-since', callerIfModifiedSince);
             if (reqMethod === 'POST') {
-              headers.set('content-type', r.contentType?.trim() || 'application/json');
+              headers.set('content-type', callerContentType || 'application/json');
+            }
+            if (r.headers && typeof r.headers === 'object' && !Array.isArray(r.headers)) {
+              let customCount = 0;
+              let customBytes = 0;
+              for (const [hk, hv] of Object.entries(r.headers)) {
+                if (customCount >= 16) break;
+                if (typeof hv !== 'string' || !OVERFLOW_VALID_HEADER_NAME_RE.test(hk)) continue;
+                const lk = hk.toLowerCase();
+                if (
+                  lk === 'accept' ||
+                  lk === 'accept-language' ||
+                  lk === 'if-none-match' ||
+                  lk === 'if-modified-since' ||
+                  (lk === 'content-type' && reqMethod === 'POST') ||
+                  isForbiddenOverflowCustomHeader(lk)
+                ) {
+                  continue;
+                }
+                let printable = true;
+                for (let ci = 0; ci < hv.length; ci++) {
+                  const code = hv.charCodeAt(ci);
+                  if (code < 0x20 || code > 0x7e) {
+                    printable = false;
+                    break;
+                  }
+                }
+                if (!printable) continue;
+                customBytes += hk.length + hv.length;
+                if (customBytes > 2048) break;
+                headers.set(hk, hv);
+                customCount++;
+              }
             }
           }
           if (deps.botAuth?.privateKey) {
@@ -1540,7 +1791,9 @@ export async function cloudflareOverflowFetch(
             redirect: 'manual',
             signal: activeSignal,
           });
-          hostLastDone.set(host, Date.now());
+          const doneAtMs = Date.now();
+          hostLastDone.set(host, doneAtMs);
+          if (policyMinIntervalMs > 0) recordProcessHostFetch(host, doneAtMs);
           cfMitigated = resp.headers.get('cf-mitigated') ?? undefined;
 
           if (resp.status === 429 && !cfMitigated && strike < 3) {
@@ -1558,7 +1811,9 @@ export async function cloudflareOverflowFetch(
               if (now429 + waitMs + 1_500 < budgetDeadlineAt) {
                 await resp.body?.cancel().catch(() => undefined);
                 await sleepFn(waitMs);
-                hostLastDone.set(host, Date.now());
+                const afterSleepMs = Date.now();
+                hostLastDone.set(host, afterSleepMs);
+                if (policyMinIntervalMs > 0) recordProcessHostFetch(host, afterSleepMs);
                 continue;
               }
             }
@@ -1573,6 +1828,28 @@ export async function cloudflareOverflowFetch(
           (resp.status === 301 || resp.status === 302 || resp.status === 303 || resp.status === 307 || resp.status === 308)
         ) {
           await resp.body?.cancel().catch(() => undefined);
+          let nextUrlObj: URL | null = null;
+          try {
+            nextUrlObj = new URL(loc, parsedUrl);
+          } catch {
+            nextUrlObj = null;
+          }
+          if (r.blockCrossOriginRedirects === true && nextUrlObj) {
+            const nextHost = nextUrlObj.hostname.toLowerCase().replace(/\.+$/, '');
+            if (nextHost !== host) {
+              results.push({
+                id: r.id,
+                url: r.url,
+                kind: r.kind,
+                status: resp.status,
+                outcome: 'error',
+                problem: 'cross_origin_redirect_blocked',
+                durationMs: Date.now() - reqStart,
+              });
+              finished = true;
+              break;
+            }
+          }
           if (hop === MAX_REDIRECT_HOPS) {
             results.push({
               id: r.id,
@@ -1617,6 +1894,7 @@ export async function cloudflareOverflowFetch(
           finished = true;
           break;
         }
+        const respCt = (resp.headers.get('content-type') ?? '').trim();
         const wafMatch =
           !truncated && !isPaymentRequired
             ? classifyWafAndChallenge({ status: resp.status, headers: resp.headers, rawBody: decodedPreview })
@@ -1624,13 +1902,12 @@ export async function cloudflareOverflowFetch(
         const encodedBody =
           isPaymentRequired
             ? !truncated && bytes.byteLength <= 65_536
-              ? encodeBodyForWire(bytes)
+              ? encodeBodyForWire(bytes, respCt)
               : undefined
             : includeBody && !truncated
-              ? encodeBodyForWire(bytes)
+              ? encodeBodyForWire(bytes, respCt)
               : undefined;
-        const isNotModified = resp.status === 304 && Boolean(r.ifNoneMatch || r.ifModifiedSince);
-        const respCt = (resp.headers.get('content-type') ?? '').trim();
+        const isNotModified = resp.status === 304 && Boolean(callerIfNoneMatch || callerIfModifiedSince);
         const isAutoKindSkip =
           r.kindAuto === true &&
           resp.status >= 200 &&
@@ -1698,7 +1975,9 @@ export async function cloudflareOverflowFetch(
         finished = true;
         break;
       } catch (e) {
-        hostLastDone.set(host, Date.now());
+        const errAtMs = Date.now();
+        hostLastDone.set(host, errAtMs);
+        if (policyMinIntervalMs > 0) recordProcessHostFetch(host, errAtMs);
         const rawErrMsg = scrubResolverIpFromError(e instanceof Error ? e.message : String(e));
         if (isDnsNotFoundError(undefined, rawErrMsg)) {
           results.push({
@@ -1737,6 +2016,9 @@ export async function cloudflareOverflowFetch(
         }
         finished = true;
         break;
+      }
+      } finally {
+        releaseHostLock?.();
       }
     }
 

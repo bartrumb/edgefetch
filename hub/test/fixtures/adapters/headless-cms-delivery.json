@@ -1,0 +1,47 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D",
+  "expectedFetchUrl": "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D",
+  "mockPayload": "{\"query\":\"*[slug.current == \\\"content-lake\\\"][0]{_id,_type,title,slug}\",\"result\":{\"_id\":\"60a6bcb5-9706-4cab-9153-57725e28f4d0\",\"_type\":\"docsNavSection\",\"slug\":{\"_type\":\"slug\",\"current\":\"content-lake\"},\"title\":\"Content Lake (Datastore)\"},\"syncTags\":[\"s1:R0ZT7w\"],\"ms\":3}",
+  "expectTitleIncludes": "Content Lake (Datastore)",
+  "expectMarkdownIncludes": [
+    "Content Lake (Datastore)",
+    "sanity",
+    "60a6bcb5-9706-4cab-9153-57725e28f4d0"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-400-bulk-collection-rejected",
+      "status": 400,
+      "payload": "{\"sys\":{\"type\":\"Array\"},\"total\":50,\"items\":[{\"sys\":{\"type\":\"Entry\",\"id\":\"e1\"},\"fields\":{\"title\":\"Item 1\"}},{\"sys\":{\"type\":\"Entry\",\"id\":\"e2\"},\"fields\":{\"title\":\"Item 2\"}}]}"
+    },
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"message\":\"An access token is required to access this resource.\",\"sys\":{\"type\":\"Error\",\"id\":\"AccessTokenInvalid\"}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"query\":\"...\",\"result\":null}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://3do82whm.apicdn.sanity.io/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>CMS CDN maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/cms.js\"></script></body></html>"
+    }
+  ]
+}

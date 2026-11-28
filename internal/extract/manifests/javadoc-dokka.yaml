@@ -1,0 +1,33 @@
+# Shared Go + TypeScript Declarative Site Adapter: Javadoc & Kotlin Dokka (#173)
+id: javadoc-dokka
+name: Javadoc & Kotlin Dokka API Docs
+category: developer
+description: "Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as element-list and package-list index manifests."
+domains:
+  - docs.oracle.com
+  - kotlinlang.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"
+  - "https://docs.oracle.com/en/java/javase/21/docs/api/element-list"
+  - "https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html"
+
+routes:
+  - match:
+      anyOf:
+        - pathSuffix: /element-list
+        - pathSuffix: /package-list
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 1048576
+    extract:
+      textMode: javadoc_element_list_text
+
+htmlRoutes:
+  - id: javadoc-dokka
+    match:
+      exactSegments: false
+    mode: javadoc_dokka_html

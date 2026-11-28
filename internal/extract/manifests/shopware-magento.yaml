@@ -8,7 +8,7 @@ domains:
   - business.adobe.com
 universalEngine: true
 exampleUrls:
-  - https://www.shopware.com/en/products/sample
+  - https://frontends-demo.vercel.app/Pepper-white-Muntok-pearl/SW10095
 
 htmlRoutes:
   - id: shopware-magento

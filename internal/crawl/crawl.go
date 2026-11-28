@@ -79,6 +79,8 @@ type Request struct {
 	MaxPages           int               `json:"maxPages,omitempty"`
 	MaxBytes           int               `json:"maxBytes,omitempty"`
 	BlockTrackers      *bool             `json:"blockTrackers,omitempty"`
+	UserAgentProfile   string            `json:"userAgentProfile,omitempty"`
+	MinIntervalMs      int               `json:"minIntervalMs,omitempty"`
 	Interact           *InteractSpec     `json:"interact,omitempty"`
 }
 
@@ -304,6 +306,18 @@ func ValidateUserAgent(ua string) error {
 		}
 	}
 	return nil
+}
+
+var allowlistedUserAgentProfiles = extract.AllowlistedUserAgentProfiles
+
+// ResolveEffectiveUserAgent resolves an allowlisted User-Agent profile override for a request/host,
+// never accepting arbitrary unvetted caller User-Agent strings.
+func ResolveEffectiveUserAgent(profile, host, fallback string) string {
+	return extract.ResolveEffectiveUserAgent(profile, host, fallback)
+}
+
+func resolveEffectiveMinIntervalMs(reqMinIntervalMs int, host string) int {
+	return extract.ResolveEffectiveMinIntervalMs(reqMinIntervalMs, host)
 }
 
 // Crawler executes polite, rate-limited HTTP GET batches.
@@ -807,8 +821,14 @@ func (c *Crawler) runRequestWithRedirects(
 			return Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: why}, false
 		}
 		var waitDur time.Duration
+		effMinPause := minPause
+		if minIntMs := resolveEffectiveMinIntervalMs(origReq.MinIntervalMs, curHost); minIntMs > 0 {
+			if d := time.Duration(minIntMs) * time.Millisecond; d > effMinPause {
+				effMinPause = d
+			}
+		}
 		if paceInitialHop {
-			waitDur = minPause
+			waitDur = effMinPause
 			if cd := hs.CrawlDelay(c.Now()); cd > waitDur {
 				waitDur = cd
 			}
@@ -820,6 +840,9 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 		} else {
 			waitDur = hs.WaitDelay(c.Now())
+			if effMinPause > minPause && effMinPause > waitDur {
+				waitDur = effMinPause
+			}
 		}
 		if waitDur > 0 {
 			if err := c.Sleep(ctx, waitDur); err != nil {
@@ -838,7 +861,8 @@ func (c *Crawler) runRequestWithRedirects(
 			return notTried(origReq, "crawl cancelled"), true
 		}
 		if c.shouldCheckRobots(curHost, opts) {
-			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL)
+			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
+			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
 			if !robRes.allowed {
 				hs.Release()
 				outcome := classify.OutcomeError
@@ -941,9 +965,16 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 		}
 
+		effMinPause := minPause
+		if minIntMs := resolveEffectiveMinIntervalMs(origReq.MinIntervalMs, curHost); minIntMs > 0 {
+			if d := time.Duration(minIntMs) * time.Millisecond; d > effMinPause {
+				effMinPause = d
+			}
+		}
+
 		var waitDur time.Duration
 		if (hop == 0 && paceInitialHop) || (hop > 0 && curHost == prevHost) {
-			waitDur = minPause
+			waitDur = effMinPause
 			if cd := hs.CrawlDelay(c.Now()); cd > waitDur {
 				waitDur = cd
 			}
@@ -978,7 +1009,8 @@ func (c *Crawler) runRequestWithRedirects(
 		var robotsElapsedMs int64
 		if c.shouldCheckRobots(curHost, opts) {
 			robStart := c.Now()
-			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr)
+			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
+			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr, effUA)
 			robotsElapsedMs = c.Now().Sub(robStart).Milliseconds()
 			if !robRes.allowed {
 				hs.Release()
@@ -1048,7 +1080,7 @@ func (c *Crawler) runRequestWithRedirects(
 		res.Attempts = totalAttempts
 
 		retryAfter := time.Duration(res.RetryAfterMs) * time.Millisecond
-		nextFloor := minPause
+		nextFloor := effMinPause
 		if maxJitter > 0 {
 			nextFloor += c.Jitter(maxJitter)
 		}
@@ -1614,7 +1646,8 @@ func (c *Crawler) onceWithPDFStream(ctx context.Context, r Request, accept strin
 	if err != nil {
 		return 0, nil, nil, false, opts.MaxBytes, nil, tm, false, err
 	}
-	req.Header.Set("User-Agent", c.userAgent)
+	effUA := ResolveEffectiveUserAgent(r.UserAgentProfile, hostOf(r.URL), c.userAgent)
+	req.Header.Set("User-Agent", effUA)
 	req.Header.Set("Accept", accept)
 	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	if method == http.MethodPost {
@@ -1785,11 +1818,11 @@ type robotsCheckResult struct {
 }
 
 func (c *Crawler) checkRobots(ctx context.Context, hs *politeness.HostState, rawURL string) (allowed, distressed, fetched bool, reason string) {
-	r := c.checkRobotsDetailed(ctx, hs, rawURL)
+	r := c.checkRobotsDetailed(ctx, hs, rawURL, c.userAgent)
 	return r.allowed, r.distressed, r.fetched, r.reason
 }
 
-func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostState, rawURL string) robotsCheckResult {
+func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostState, rawURL, userAgent string) robotsCheckResult {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return robotsCheckResult{reason: RedactEmbeddedURLs(err.Error())}
@@ -1805,7 +1838,7 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 			}
 		}
 		var pause time.Duration
-		entry, pause = c.fetchRobots(ctx, u)
+		entry, pause = c.fetchRobotsWithUA(ctx, u, userAgent)
 		hs.SetRobots(c.Now(), entry, pause)
 		fetched = true
 	}
@@ -1909,6 +1942,13 @@ func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts
 //   - NXDOMAIN (`IsNotFound` / `"no such host"` without timeout): `DNSNotFound: true` -> `"dns_not_found"` (never `robots_unreachable`).
 //   - Network/timeout error, SSRF redirect failure, body read error, 429, or 5xx: "unreachable" -> disallow all for RobotsDistressTTL (60s).
 func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness.RobotsEntry, time.Duration) {
+	return c.fetchRobotsWithUA(ctx, target, c.userAgent)
+}
+
+func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (*politeness.RobotsEntry, time.Duration) {
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = c.userAgent
+	}
 	if ctx.Err() != nil {
 		return &politeness.RobotsEntry{
 			Distressed: true,
@@ -1946,7 +1986,7 @@ func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness
 					ExpiresAt:  c.Now().Add(politeness.RobotsDistressTTL),
 				}, politeness.DefaultThrottlePause
 			}
-			req.Header.Set("User-Agent", c.userAgent)
+			req.Header.Set("User-Agent", userAgent)
 			req.Header.Set("Accept", "text/plain,*/*;q=0.8")
 			if c.botSigner != nil {
 				_ = c.botSigner.SignRequest(req, c.Now())
@@ -2076,7 +2116,7 @@ func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness
 		}
 
 		ttl := parseRobotsCacheTTL(resp.Header)
-		uaProduct := strings.ToLower(c.userAgent)
+		uaProduct := strings.ToLower(userAgent)
 		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
 			uaProduct = uaProduct[:slash]
 		}

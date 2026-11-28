@@ -1,0 +1,43 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/opinion/108713/marbury-v-madison/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/clusters/108713/",
+  "mockPayload": "{\"id\":108713,\"case_name\":\"Marbury v. Madison\",\"case_name_full\":\"William Marbury v. James Madison, Secretary of State of the United States\",\"date_filed\":\"1803-02-24\",\"docket\":\"https://www.courtlistener.com/api/rest/v4/dockets/108713/\",\"citations\":[{\"volume\":5,\"reporter\":\"U.S.\",\"page\":\"137\"}],\"citation_count\":4210,\"judges\":\"Marshall\",\"absolute_url\":\"/opinion/108713/marbury-v-madison/\"}",
+  "expectTitleIncludes": "Marbury v. Madison",
+  "expectMarkdownIncludes": [
+    "108713",
+    "5 U.S. 137",
+    "1803-02-24",
+    "Marshall"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.courtlistener.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "aws-waf-challenge",
+      "status": 405,
+      "payload": "<html><head><title>Human Verification</title></head><body><div id=\"aws-waf-captcha\"></div></body></html>"
+    },
+    {
+      "name": "api-auth-required",
+      "status": 401,
+      "payload": "{\"detail\":\"Authentication credentials were not provided.\"}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>CourtListener</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

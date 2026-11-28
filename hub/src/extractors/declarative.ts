@@ -17,13 +17,16 @@ import {
   formatSfccProductVariationJson,
   formatShopifyProductsFeedTwin,
   formatSquarespaceCommerceJson,
+  formatWave2aCommerceMode,
   formatWcStoreApiListTwin,
   formatWcStoreApiProductTwin,
   VALID_CATALOG_PLATFORMS,
   type DeclarativeCatalogConfig,
 } from './commerce-engine';
 import type {
+  AdapterAuthMode,
   AdapterCategory,
+  DeclarativeDetectOnlySpec,
   HtmlExtractContext,
   HtmlFragmentConverter,
   PostFetchSiteResult,
@@ -32,6 +35,8 @@ import type {
   TwinFormattedDoc,
   TwinMatchContext,
 } from './types';
+
+export type { DeclarativeDetectOnlySpec };
 
 export type DeclarativeCharset =
   | 'alnum'
@@ -85,6 +90,7 @@ export interface DeclarativeQueryParamSpec {
   names?: string[];
   param: string;
   charset?: DeclarativeCharset;
+  allowValues?: string[];
   minLen?: number;
   maxLen?: number;
   optional?: boolean;
@@ -109,6 +115,7 @@ export interface DeclarativeHostMapSpec {
 export interface DeclarativeScanSegmentSpec {
   afterLiteral?: string;
   lastOrBeforeLiteral?: string;
+  scanLast?: boolean;
   param: string;
   charset?: DeclarativeCharset;
   stripPrefix?: string;
@@ -173,7 +180,13 @@ export interface DeclarativeTwinSpec {
   defaultQueryParams?: Record<string, string>;
   kind: 'json' | 'text';
   accept: string;
+  method?: 'GET' | 'POST';
+  requestBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
   maxBytes?: number;
+  requires_page_key_opt_in?: boolean;
+  auth_mode?: AdapterAuthMode;
 }
 
 export interface DeclarativeDynamicKeyPath {
@@ -392,18 +405,197 @@ export type DeclarativeCommerceMode =
   | 'squarespace_json'
   | 'bigcommerce_sitemap'
   | 'sfcc_variation'
-  | 'magento2_render_info';
+  | 'magento2_render_info'
+  | 'vtex_product'
+  | 'sap_occ_product'
+  | 'oracle_commerce_product'
+  | 'hcl_wcs_product'
+  | 'lightspeed_ecom_json'
+  | 'ecwid_v3_json'
+  | 'big_cartel_json'
+  | 'spree_solidus_json'
+  | 'medusa_product'
+  | 'saleor_graphql'
+  | 'prestashop_quickview';
 
 export interface DeclarativeCodeByPathSpec {
   pathParam: string;
   rawIfMarkdown?: boolean;
 }
 
+export type DeclarativeJsonMode =
+  | 'nuget_registration'
+  | 'paylocity_feed'
+  | 'algolia_search'
+  | 'searchspring_search'
+  | 'bazaarvoice_reviews'
+  | 'powerreviews_reviews'
+  | 'yotpo_reviews'
+  | 'stockist_locations'
+  | 'storemapper_locations'
+  | 'storerocket_locations'
+  | 'yext_locator'
+  | 'khoros_message'
+  | 'statuspage_v2'
+  | 'aem_model'
+  | 'arc_xp_ans'
+  | 'townnews_blox_json'
+  | 'constructor_io'
+  | 'bloomreach_discovery'
+  | 'klevu'
+  | 'coveo'
+  | 'small_search'
+  | 'okendo_reviews'
+  | 'judgeme_reviews'
+  | 'stamped_loox_junip_reviews'
+  | 'dealer_locator_pack'
+  | 'bike_index_json'
+  | 'trailforks_api_json'
+  | 'confluence_public'
+  | 'notion_public_site'
+  | 'vanilla_forums'
+  | 'status_page_pack'
+  | 'changelog_roadmap_json'
+  | 'headless_cms_doc'
+  | 'hubspot_hubdb_json'
+  | 'congress_gov_json'
+  | 'regulations_gov_json'
+  | 'courtlistener_v4_json'
+  | 'ecfr_api_json'
+  | 'state_legislatures_json'
+  | 'municode_json'
+  | 'fec_json'
+  | 'senate_lda_json'
+  | 'sam_gov_json'
+  | 'grants_gov_json'
+  | 'fpds_sam_awards_json'
+  | 'treasury_fiscal_json'
+  | 'propublica_nonprofit_json'
+  | 'irs_teos_json'
+  | 'fdic_bankfind_json'
+  | 'ncua_json'
+  | 'cfpb_complaints_json'
+  | 'opencorporates_json'
+  | 'state_sos_json'
+  | 'fred_json'
+  | 'bls_json'
+  | 'bea_json'
+  | 'census_json'
+  | 'eia_json'
+  | 'usda_fdc_json'
+  | 'usda_nass_json'
+  | 'college_scorecard_json'
+  | 'nces_ipeds_json'
+  | 'nppes_npi_json'
+  | 'cms_data_json'
+  | 'dailymed_list_json'
+  | 'rxnorm_json'
+  | 'medlineplus_connect_json'
+  | 'cdc_healthdata_json'
+  | 'samhsa_locator_json'
+  | 'fmcsa_safer_json'
+  | 'bts_transtats_json'
+  | 'transitland_json'
+  | 'fueleconomy_json'
+  | 'weather_gov_json'
+  | 'noaa_ncei_cdo_json'
+  | 'noaa_tides_json'
+  | 'usgs_water_json'
+  | 'usgs_earthquakes_json'
+  | 'nasa_apis_json'
+  | 'epa_envirofacts_json'
+  | 'airnow_json'
+  | 'fema_openfema_json'
+  | 'nps_json'
+  | 'ridb_json'
+  | 'usfs_blm_trails_json'
+  | 'openstreetmap_json'
+  | 'uspto_patentsview_json'
+  | 'uspto_tsdr_json'
+  | 'copyright_office_json'
+  | 'loc_gov_json'
+  | 'chronicling_america_json'
+  | 'national_archives_json'
+  | 'dpla_json'
+  | 'smithsonian_open_access_json'
+  | 'hathitrust_json'
+  | 'bestbuy_json'
+  | 'walmart_json'
+  | 'ebay_json'
+  | 'etsy_json'
+  | 'kroger_json'
+  | 'wp_vip_posts_json'
+  | 'nyt_api_json'
+  | 'medium_json'
+  | 'newsletter_ghost_json'
+  | 'apple_podcast_lookup_json'
+  | 'vimeo_oembed_json'
+  | 'wistia_media_json'
+  | 'brightcove_playback_json'
+  | 'jwplayer_json'
+  | 'twitch_kick_json'
+  | 'rumble_odysee_json'
+  | 'usajobs_json'
+  | 'paycom_json'
+  | 'adp_wfn_json'
+  | 'eightfold_job_json'
+  | 'eightfold_board_json'
+  | 'deps_dev_json'
+  | 'libraries_io_json'
+  | 'pubdev_json'
+  | 'anaconda_json'
+  | 'flathub_json'
+  | 'snapcraft_json'
+  | 'aur_json'
+  | 'winget_json'
+  | 'repology_json'
+  | 'mcp_registry_json'
+  | 'smithery_registry_json'
+  | 'openapi_postman_json'
+  | 'kaggle_json'
+  | 'yelp_fusion_json'
+  | 'google_places_json'
+  | 'foursquare_places_json'
+  | 'eventbrite_json'
+  | 'ticketmaster_json'
+  | 'hud_user_json'
+  | 'fhfa_hpi_json'
+  | 'mlb_statsapi_json'
+  | 'nhl_api_json'
+  | 'strava_segments_json'
+  | 'speakerdeck_oembed_json'
+  | 'typeform_json'
+  | 'calendly_booking_json';
+
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
-  jsonMode?: 'nuget_registration' | 'paylocity_feed';
+  jsonMode?: DeclarativeJsonMode;
   icimsPortal?: boolean;
-  textMode?: 'yaml_frontmatter_card' | 'ietf_rfc' | 'code_by_path' | 'git_patch' | 'plain_markdown' | 'html_document';
+  textMode?:
+    | 'yaml_frontmatter_card'
+    | 'ietf_rfc'
+    | 'code_by_path'
+    | 'git_patch'
+    | 'plain_markdown'
+    | 'html_document'
+    | 'kml_placemarks'
+    | 'fpds_atom_xml'
+    | 'dailymed_spl_xml'
+    | 'medlineplus_xml'
+    | 'fueleconomy_xml'
+    | 'usgs_water_rdb'
+    | 'google_shopping_feed_xml'
+    | 'product_feed_discovery_xml'
+    | 'npr_pbs_rss_xml'
+    | 'medium_xssi_json'
+    | 'medium_rss_xml'
+    | 'newsletter_rss_xml'
+    | 'newswire_rss_xml'
+    | 'javadoc_element_list_text'
+    | 'chocolatey_xml'
+    | 'edge_cloud_changelog_xml'
+    | 'fhfa_hpi_csv'
+    | 'public_share_csv';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -483,7 +675,183 @@ export type DeclarativeHtmlMode =
   | 'paylocity_html'
   | 'dover_html'
   | 'sitecore_jss_html'
-  | 'giant_liv_html';
+  | 'giant_liv_html'
+  | 'vtex_html'
+  | 'sap_occ_html'
+  | 'oracle_commerce_html'
+  | 'hcl_wcs_html'
+  | 'lightspeed_ecom_html'
+  | 'algolia_html'
+  | 'searchspring_html'
+  | 'bazaarvoice_html'
+  | 'powerreviews_html'
+  | 'yotpo_html'
+  | 'stockist_html'
+  | 'storemapper_html'
+  | 'storerocket_html'
+  | 'yext_locator_html'
+  | 'smartetailing_html'
+  | 'khoros_html'
+  | 'statuspage_html'
+  | 'aem_html'
+  | 'arc_xp_html'
+  | 'townnews_blox_html'
+  | 'ecwid_html'
+  | 'big_cartel_html'
+  | 'wix_stores_html'
+  | 'square_online_html'
+  | 'spree_solidus_html'
+  | 'medusa_html'
+  | 'saleor_html'
+  | 'prestashop_html'
+  | 'legacy_cart_html'
+  | 'headless_commerce_html'
+  | 'constructor_io_html'
+  | 'bloomreach_discovery_html'
+  | 'klevu_html'
+  | 'coveo_html'
+  | 'small_search_html'
+  | 'okendo_html'
+  | 'judgeme_html'
+  | 'stamped_loox_junip_html'
+  | 'trustpilot_html'
+  | 'dealer_locator_pack_html'
+  | 'bike_index_html'
+  | 'specialized_html'
+  | 'outdoor_retail_specs_html'
+  | 'trailforks_mtb_html'
+  | 'ebike_state_laws_html'
+  | 'cpsc_ebike_battery_html'
+  | 'freshdesk_portal_html'
+  | 'intercom_help_html'
+  | 'helpscout_docs_html'
+  | 'kb_platform_pack_html'
+  | 'servicenow_kb_html'
+  | 'salesforce_knowledge_html'
+  | 'confluence_public_html'
+  | 'notion_public_site_html'
+  | 'vanilla_forums_html'
+  | 'classic_forum_pack_html'
+  | 'modern_community_pack_html'
+  | 'status_page_pack_html'
+  | 'changelog_roadmap_html'
+  | 'headless_cms_html'
+  | 'hubspot_cms_html'
+  | 'congress_gov_html'
+  | 'regulations_gov_html'
+  | 'courtlistener_html'
+  | 'supremecourt_html'
+  | 'uscode_house_html'
+  | 'state_legislatures_html'
+  | 'municode_html'
+  | 'ecode360_html'
+  | 'amlegal_html'
+  | 'fec_html'
+  | 'senate_lda_html'
+  | 'sam_gov_html'
+  | 'grants_gov_html'
+  | 'fpds_sam_awards_html'
+  | 'treasury_fiscal_html'
+  | 'propublica_nonprofit_html'
+  | 'irs_teos_html'
+  | 'fdic_bankfind_html'
+  | 'ncua_html'
+  | 'cfpb_complaints_html'
+  | 'opencorporates_html'
+  | 'state_sos_html'
+  | 'fred_html'
+  | 'bls_html'
+  | 'bea_html'
+  | 'census_html'
+  | 'eia_html'
+  | 'usda_fdc_html'
+  | 'college_scorecard_html'
+  | 'nces_ipeds_html'
+  | 'nppes_npi_html'
+  | 'cms_data_html'
+  | 'dailymed_html'
+  | 'medlineplus_html'
+  | 'cdc_wonder_html'
+  | 'hrsa_samhsa_html'
+  | 'fmcsa_safer_html'
+  | 'faa_registry_html'
+  | 'bts_transtats_html'
+  | 'transitland_html'
+  | 'auto_dealer_html'
+  | 'weather_gov_html'
+  | 'noaa_ncei_html'
+  | 'noaa_tides_html'
+  | 'epa_echo_html'
+  | 'airnow_html'
+  | 'nps_html'
+  | 'recreation_gov_html'
+  | 'openstreetmap_html'
+  | 'uspto_patentsview_html'
+  | 'uspto_tsdr_html'
+  | 'uspto_ppubs_html'
+  | 'copyright_office_html'
+  | 'loc_gov_html'
+  | 'chronicling_america_html'
+  | 'national_archives_html'
+  | 'dpla_html'
+  | 'smithsonian_open_access_html'
+  | 'home_depot_lowes_html'
+  | 'electronics_retail_specs_html'
+  | 'home_goods_jsonld_html'
+  | 'auto_parts_fitment_html'
+  | 'hardware_farm_specs_html'
+  | 'brightspot_html'
+  | 'gannett_usatoday_html'
+  | 'wp_vip_newspack_html'
+  | 'nyt_html'
+  | 'npr_pbs_html'
+  | 'ap_news_html'
+  | 'medium_html'
+  | 'newsletter_archives_html'
+  | 'newswire_html'
+  | 'podcasts_apple_html'
+  | 'vimeo_html'
+  | 'wistia_html'
+  | 'brightcove_html'
+  | 'jwplayer_html'
+  | 'twitch_kick_html'
+  | 'rumble_odysee_html'
+  | 'usajobs_html'
+  | 'midmarket_career_html'
+  | 'hourly_smb_ats_html'
+  | 'enterprise_ats_full_html'
+  | 'tech_job_boards_jsonld_html'
+  | 'state_workforce_boards_html'
+  | 'deps_dev_html'
+  | 'docs_rs_html'
+  | 'readthedocs_sphinx_html'
+  | 'javadoc_dokka_html'
+  | 'cran_html'
+  | 'cocoapods_html'
+  | 'chocolatey_html'
+  | 'snapcraft_html'
+  | 'repology_html'
+  | 'mcp_directory_html'
+  | 'api_docs_portal_html'
+  | 'kaggle_html'
+  | 'replicate_html'
+  | 'civitai_html'
+  | 'edge_cloud_changelog_html'
+  | 'eventbrite_html'
+  | 'ticketmaster_html'
+  | 'meetup_luma_html'
+  | 'bbb_html'
+  | 'county_assessor_html'
+  | 'hud_fhfa_html'
+  | 'mlb_statsapi_html'
+  | 'nhl_api_html'
+  | 'strava_segments_html'
+  | 'slideshare_html'
+  | 'speakerdeck_html'
+  | 'public_share_html'
+  | 'typeform_html'
+  | 'jotform_html'
+  | 'booking_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -521,6 +889,14 @@ export interface DeclarativeAdapterManifest {
   domains: string[];
   universalEngine?: boolean;
   exampleUrls: string[];
+  auth_mode?: AdapterAuthMode;
+  requires_page_key_opt_in?: boolean;
+  user_agent_profile?: string;
+  min_interval_ms?: number;
+  max_cache_ttl_ms?: number;
+  max_concurrent?: number;
+  strict_robots?: boolean;
+  detect_only?: DeclarativeDetectOnlySpec;
   match?: DeclarativeMatchSpec;
   twin?: DeclarativeTwinSpec;
   extract?: DeclarativeExtractSpec;
@@ -615,6 +991,19 @@ function formatCommerceTwinDoc(
     case 'magento2_render_info':
       commDoc = formatMagento2RenderInfoJson(rawBody, origUrl);
       break;
+    case 'vtex_product':
+    case 'sap_occ_product':
+    case 'oracle_commerce_product':
+    case 'hcl_wcs_product':
+    case 'lightspeed_ecom_json':
+    case 'ecwid_v3_json':
+    case 'big_cartel_json':
+    case 'spree_solidus_json':
+    case 'medusa_product':
+    case 'saleor_graphql':
+    case 'prestashop_quickview':
+      commDoc = formatWave2aCommerceMode(mode, rawBody, origUrl);
+      break;
   }
   if (!commDoc) return null;
   return {
@@ -687,6 +1076,105 @@ export function parseDeclarativeManifest(input: DeclarativeAdapterManifest | str
   return res.manifest;
 }
 
+interface ResolvedTwinWasmPayload {
+  matched: boolean;
+  id?: string;
+  adapterId?: string;
+  fetchUrl?: string;
+  fallbackFetchUrl?: string;
+  kind?: 'json' | 'text';
+  accept?: string;
+  rawAccept?: string;
+  method?: string;
+  requestBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
+  maxBytes?: number;
+  commerceMode?: DeclarativeCommerceMode;
+  requiresPageKeyOptIn?: boolean;
+  authMode?: AdapterAuthMode;
+  userAgentProfile?: string;
+  minIntervalMs?: number;
+  maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
+}
+
+function buildTwinFromResolvedWasm(
+  resolved: ResolvedTwinWasmPayload,
+  fallbackId: string,
+  selector: { adapterId: string } | { manifest: DeclarativeAdapterManifest },
+  reqUrl: string,
+  allowPageKeyTwins: boolean,
+): SiteExtractorTwin | null {
+  if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
+  return {
+    id: resolved.id || fallbackId,
+    fetchUrl: resolved.fetchUrl,
+    ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
+    kind: resolved.kind,
+    accept:
+      resolved.rawAccept ||
+      resolved.accept ||
+      (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
+    ...(resolved.method ? { method: resolved.method } : {}),
+    ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
+    ...(resolved.contentType ? { contentType: resolved.contentType } : {}),
+    ...(resolved.headers && Object.keys(resolved.headers).length > 0 ? { headers: resolved.headers } : {}),
+    maxBytes:
+      typeof resolved.maxBytes === 'number' && resolved.maxBytes > 0
+        ? resolved.maxBytes
+        : resolved.kind === 'json'
+          ? 2 * 1024 * 1024
+          : 4 * 1024 * 1024,
+    ...(resolved.requiresPageKeyOptIn ? { requiresPageKeyOptIn: true } : {}),
+    ...(resolved.authMode ? { authMode: resolved.authMode } : {}),
+    ...(resolved.userAgentProfile ? { userAgentProfile: resolved.userAgentProfile } : {}),
+    ...(typeof resolved.minIntervalMs === 'number' && resolved.minIntervalMs > 0
+      ? { minIntervalMs: resolved.minIntervalMs }
+      : {}),
+    ...(typeof resolved.maxCacheTtlMs === 'number' && resolved.maxCacheTtlMs > 0
+      ? { maxCacheTtlMs: resolved.maxCacheTtlMs }
+      : {}),
+    ...(typeof resolved.maxConcurrent === 'number' && resolved.maxConcurrent > 0
+      ? { maxConcurrent: resolved.maxConcurrent }
+      : {}),
+    ...(resolved.strictRobots ? { strictRobots: true } : {}),
+    formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
+      if (resolved.commerceMode) {
+        return formatCommerceTwinDoc(
+          resolved.commerceMode,
+          String(rawBody ?? ''),
+          String(originalUrl || reqUrl),
+          htmlToMd,
+          resolved.fetchUrl,
+        );
+      }
+      const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
+        'manifest_format_twin',
+        {
+          ...selector,
+          url: reqUrl,
+          origUrl: String(originalUrl || reqUrl),
+          allowPageKeyTwins,
+        },
+        String(rawBody ?? ''),
+      );
+      return fmt.ok && fmt.doc ? fmt.doc : null;
+    },
+  };
+}
+
+export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTwins: boolean): SiteExtractorTwin | null {
+  const resolved = callCoreWasm<ResolvedTwinWasmPayload>('resolve_twin', {
+    url: reqUrl,
+    allowPageKeyTwins,
+  });
+  const targetId = resolved.adapterId || resolved.id;
+  if (!resolved.matched || !targetId) return null;
+  return buildTwinFromResolvedWasm(resolved, targetId, { adapterId: targetId }, reqUrl, allowPageKeyTwins);
+}
+
 function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest, isBuiltIn: boolean): SiteAdapter {
   const hasRoutes = Boolean(
     (manifest.routes && manifest.routes.length > 0) || (manifest.match && manifest.twin && manifest.extract),
@@ -696,6 +1184,14 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
 
   const manifestSelector = isBuiltIn ? { adapterId: manifest.id } : { manifest };
 
+  const isPageKeyManifest = Boolean(
+    manifest.requires_page_key_opt_in ||
+      manifest.auth_mode === 'page-key' ||
+      manifest.twin?.requires_page_key_opt_in ||
+      manifest.twin?.auth_mode === 'page-key' ||
+      manifest.routes?.some((r) => Boolean(r.twin?.requires_page_key_opt_in || r.twin?.auth_mode === 'page-key')),
+  );
+
   return {
     id: manifest.id,
     name: manifest.name,
@@ -704,63 +1200,54 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
     domains: [...manifest.domains],
     ...(manifest.universalEngine ? { universalEngine: true } : {}),
     exampleUrls: [...manifest.exampleUrls],
+    ...(manifest.auth_mode ? { authMode: manifest.auth_mode } : {}),
+    ...(isPageKeyManifest ? { requiresPageKeyOptIn: true } : {}),
+    ...(manifest.user_agent_profile ? { userAgentProfile: manifest.user_agent_profile } : {}),
+    ...(typeof manifest.min_interval_ms === 'number' && manifest.min_interval_ms > 0
+      ? { minIntervalMs: manifest.min_interval_ms }
+      : {}),
+    ...(typeof manifest.max_cache_ttl_ms === 'number' && manifest.max_cache_ttl_ms > 0
+      ? { maxCacheTtlMs: manifest.max_cache_ttl_ms }
+      : {}),
+    ...(typeof manifest.max_concurrent === 'number' && manifest.max_concurrent > 0
+      ? { maxConcurrent: manifest.max_concurrent }
+      : {}),
+    ...(manifest.strict_robots ? { strictRobots: true } : {}),
+    ...(manifest.detect_only ? { detectOnly: manifest.detect_only } : {}),
     ...(hasRoutes
       ? {
           resolveTwin(ctx: TwinMatchContext): SiteExtractorTwin | null {
             const reqUrl = ctx.url.toString();
-            const resolved = callCoreWasm<{
-              matched: boolean;
-              id?: string;
-              adapterId?: string;
-              fetchUrl?: string;
-              kind?: 'json' | 'text';
-              accept?: string;
-              rawAccept?: string;
-              maxBytes?: number;
-              commerceMode?: DeclarativeCommerceMode;
-            }>('manifest_resolve_twin', { ...manifestSelector, url: reqUrl });
-            if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
-            return {
-              id: resolved.id || manifest.id,
-              fetchUrl: resolved.fetchUrl,
-              kind: resolved.kind,
-              accept:
-                resolved.rawAccept ||
-                resolved.accept ||
-                (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
-              maxBytes:
-                typeof resolved.maxBytes === 'number' && resolved.maxBytes > 0
-                  ? resolved.maxBytes
-                  : resolved.kind === 'json'
-                    ? 2 * 1024 * 1024
-                    : 4 * 1024 * 1024,
-              formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
-                if (resolved.commerceMode) {
-                  return formatCommerceTwinDoc(
-                    resolved.commerceMode,
-                    String(rawBody ?? ''),
-                    String(originalUrl || reqUrl),
-                    htmlToMd,
-                    resolved.fetchUrl,
-                  );
-                }
-                const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
-                  'manifest_format_twin',
-                  {
-                    ...manifestSelector,
-                    url: reqUrl,
-                    origUrl: String(originalUrl || reqUrl),
-                  },
-                  String(rawBody ?? ''),
-                );
-                return fmt.ok && fmt.doc ? fmt.doc : null;
-              },
-            };
+            const allowPageKeyTwins = Boolean(ctx.allowPageKeyTwins);
+            const resolved = callCoreWasm<ResolvedTwinWasmPayload>('manifest_resolve_twin', {
+              ...manifestSelector,
+              url: reqUrl,
+              allowPageKeyTwins,
+            });
+            return buildTwinFromResolvedWasm(resolved, manifest.id, manifestSelector, reqUrl, allowPageKeyTwins);
           },
         }
       : {}),
     ...(hasHtmlRoutes
       ? {
+          hasHtmlRouteForUrl(u: URL): boolean {
+            const host = u.hostname.toLowerCase();
+            const path = u.pathname;
+            return manifest.htmlRoutes!.some((hr) => {
+              const m = hr.match;
+              if (!m) return true;
+              if (m.hosts && m.hosts.length > 0 && !m.hosts.some((h) => h.toLowerCase() === host)) {
+                return false;
+              }
+              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.includes(path)) {
+                return false;
+              }
+              if (m.pathPrefix && !path.startsWith(m.pathPrefix)) {
+                return false;
+              }
+              return true;
+            });
+          },
           extractHtml(ctx: HtmlExtractContext): PostFetchSiteResult | null {
             const ext = callCoreWasmRawMetaPair<{ ok: boolean; result?: PostFetchSiteResult }>(
               'manifest_extract_html',

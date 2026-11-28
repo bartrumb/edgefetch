@@ -10,10 +10,10 @@ domains:
   - "*.jobs.personio.de"
   - "*.jobs.personio.com"
 exampleUrls:
-  - "https://acme.bamboohr.com/careers"
-  - "https://acme.breezy.hr/"
-  - "https://acme.recruitee.com/"
-  - "https://acme.jobs.personio.de/"
+  - "https://posthog.bamboohr.com/careers"
+  - "https://breezy.breezy.hr/"
+  - "https://bunq.recruitee.com/"
+  - "https://personio.jobs.personio.de/"
 
 routes:
   # 1. BambooHR whole-board listing (<org>.bamboohr.com/, /careers, /jobs -> /careers/list)

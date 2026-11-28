@@ -1,10 +1,33 @@
 {
   "adapterId": "xenforo-thread",
   "mode": "html",
-  "inputUrl": "https://forums.electricbikereview.com/threads/bosch-gen4-noise.9912/",
+  "inputUrl": "https://forums.electricbikereview.com/threads/where-we-are-in-2026.59397/",
   "mockPayload": "<!doctype html><html><body><h1 class=\"p-title-value\">Bosch Gen4 Noise Fix</h1><article class=\"message message--post\" data-author=\"Alice\"><time class=\"u-dt\" datetime=\"2026-03-10T14:22:00Z\">Mar 10, 2026</time><div class=\"bbWrapper\"><p>Check mounting bolts.</p></div><aside class=\"message-signature\">Sig noise</aside></article></body></html>",
   "expectMarkdownIncludes": [
     "Original Post — Alice",
     "Check mounting bolts."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Oops! We ran into some problems.</title></head><body><h1>Oops! We ran into some problems.</h1><p>The requested thread could not be found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://forums.electricbikereview.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Forum Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
   ]
 }

@@ -21,6 +21,7 @@
  *    pause when `Retry-After` is absent). If `Retry-After` exceeds the caller's remaining `maxSeconds` budget, the `429`
  *    is returned directly to the caller without failing over to another IP.
  */
+import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 
@@ -2022,7 +2023,11 @@ export async function routeFetchWithFailover(params: {
 }): Promise<Response> {
   const { target, site, body, trace, callContainer, callAgent, waitForHostWindow, now = Date.now, onFailover } = params;
 
-  let parsedMeta: { requests?: Array<{ url?: unknown }>; options?: { pauseMs?: number }; maxSeconds?: number } = {};
+  let parsedMeta: {
+    requests?: Array<{ url?: unknown; minIntervalMs?: unknown }>;
+    options?: { pauseMs?: number };
+    maxSeconds?: number;
+  } = {};
   try {
     parsedMeta = JSON.parse(body) as typeof parsedMeta;
   } catch {
@@ -2030,10 +2035,23 @@ export async function routeFetchWithFailover(params: {
   }
   const maxSeconds = parsedMeta.maxSeconds && parsedMeta.maxSeconds > 0 ? parsedMeta.maxSeconds : 60;
   const budgetDeadlineAt = now() + maxSeconds * 1_000;
-  const pauseMs =
+  let hostPauseFloor = 0;
+  for (const r of parsedMeta.requests ?? []) {
+    if (typeof r?.url === 'string') {
+      const pol = resolveAdapterPolicyForUrl(r.url);
+      if (pol.minIntervalMs && pol.minIntervalMs > hostPauseFloor) {
+        hostPauseFloor = pol.minIntervalMs;
+      }
+    }
+    if (typeof r?.minIntervalMs === 'number' && Number.isFinite(r.minIntervalMs) && r.minIntervalMs > hostPauseFloor) {
+      hostPauseFloor = Math.floor(r.minIntervalMs);
+    }
+  }
+  const rawPauseMs =
     typeof parsedMeta.options?.pauseMs === 'number' && parsedMeta.options.pauseMs > 0
       ? Math.min(30_000, Math.floor(parsedMeta.options.pauseMs))
       : DEFAULT_CROSS_NODE_PAUSE_MS;
+  const pauseMs = Math.max(rawPauseMs, hostPauseFloor);
 
   if (target === 'container') {
     if (waitForHostWindow) {

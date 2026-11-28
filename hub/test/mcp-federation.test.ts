@@ -141,6 +141,15 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
         ],
       });
     }
+    if (u.startsWith('https://registry.smithery.ai/servers')) {
+      return Response.json({ servers: [] });
+    }
+    if (u.startsWith('https://www.pulsemcp.com/servers')) {
+      return new Response('<!doctype html><html><body></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }
     return new Response('not found', { status: 404 });
   };
 
@@ -1781,7 +1790,9 @@ test('MCP-FED-GLAMA: Glama is skipped without GLAMA_API_KEY and a rejected key i
   assert.equal(noKey.partial, false);
   assert.equal(noKey.warnings, undefined);
   assert.equal(noKey.attribution, undefined);
-  assert.deepEqual(requested, ['registry.modelcontextprotocol.io']);
+  // Glama is never contacted without a key; the keyless registries (official, Smithery, PulseMCP) still are.
+  assert.equal(requested.includes('glama.ai'), false);
+  assert.ok(requested.includes('registry.modelcontextprotocol.io'));
   for (const blank of ['', '   ']) {
     const r = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true, glamaApiKey: blank });
     assert.equal(r.sourceStatus.glama, 'disabled', 'a blank key counts as no key');

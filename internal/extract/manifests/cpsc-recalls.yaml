@@ -10,7 +10,7 @@ domains:
   - cpsc.gov
 exampleUrls:
   - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallNumber=24123"
-  - "https://www.cpsc.gov/Recalls/2024/Example-Recall-Notice"
+  - "https://www.cpsc.gov/Recalls/2027/Cipton-Recalls-Bicycle-Helmets-Due-to-Risk-of-Serious-Injury-or-Death-from-Head-Injury-Violate-Mandatory-Standard-for-Bicycle-Helmets"
 
 routes:
   # Bounded SaferProducts REST lookup (requires RecallNumber query parameter)

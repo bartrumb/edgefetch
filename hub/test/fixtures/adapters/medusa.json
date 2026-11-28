@@ -1,0 +1,38 @@
+{
+  "adapterId": "medusa",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://next.medusajs.com/dk/store/products",
+  "expectedFetchUrl": "https://next.medusajs.com/dk/store/products",
+  "mockPayload": "{\"products\":[{\"id\":\"prod_01K4PSPTKASTQRKMFSNKBW990Z\",\"title\":\"Medusa Zip Hoodie\",\"handle\":\"hoodie\",\"description\":\"Heavyweight organic cotton zip hoodie.\",\"thumbnail\":\"https://medusa-public-images.s3.eu-west-1.amazonaws.com/hoodie.png\",\"variants\":[{\"id\":\"variant_01\",\"title\":\"Medium\",\"sku\":\"14002\",\"barcode\":\"7867694356973\",\"inventory_quantity\":921,\"prices\":[{\"currency_code\":\"eur\",\"amount\":6230}]}]}],\"count\":1,\"offset\":0,\"limit\":25}",
+  "expectTitleIncludes": "Medusa Storefront Catalog",
+  "expectMarkdownIncludes": [
+    "Medusa Zip Hoodie",
+    "14002",
+    "EUR 62.30"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://next.medusajs.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>An unexpected error occurred.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Storefront temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

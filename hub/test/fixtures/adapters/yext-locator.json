@@ -1,0 +1,37 @@
+{
+  "adapterId": "yext-locator",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://liveapi.yext.com/v2/accounts/me/entities",
+  "expectedFetchUrl": "https://liveapi.yext.com/v2/accounts/me/entities",
+  "mockPayload": "{\"meta\":{\"uuid\":\"01928374-abcd-4111-9222-abcdef123456\"},\"response\":{\"count\":1,\"entities\":[{\"meta\":{\"id\":\"loc-austin-01\"},\"name\":\"Downtown Flagship Clinic\",\"address\":{\"line1\":\"200 Congress Ave\",\"city\":\"Austin\",\"region\":\"TX\",\"postalCode\":\"78701\",\"countryCode\":\"US\"},\"mainPhone\":\"+15125550199\"}]}}",
+  "expectTitleIncludes": "Downtown Flagship Clinic",
+  "expectMarkdownIncludes": [
+    "200 Congress Ave",
+    "+15125550199"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Entity not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://liveapi.yext.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Locator error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Yext API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/locator.js\"></script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+# Shared Go + TypeScript Declarative Site Adapter: Yext Locator (page-key opt-in)
+id: yext-locator
+name: Yext Store & Dealer Locator
+category: commerce-social
+description: "Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+domains:
+  - liveapi.yext.com
+  - cdn.yextapis.com
+  - locations.chipotle.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=01db1d1e5ebbaa7ea2e6807ad2196ab3&v=20220511&experienceKey=yext-help-hitchhikers&input=locator"
+
+routes:
+  - match:
+      hosts:
+        - liveapi.yext.com
+        - cdn.yextapis.com
+      pathSegments:
+        - v2
+        - accounts
+        - param: accountId
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+        - entities
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: yext_locator
+
+  - match:
+      hosts:
+        - liveapi.yext.com
+        - cdn.yextapis.com
+      pathSegments:
+        - v2
+        - accounts
+        - param: accountId
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+        - answers
+        - query
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: yext_locator
+
+htmlRoutes:
+  - id: yext-locator
+    match:
+      exactSegments: false
+    mode: yext_locator_html

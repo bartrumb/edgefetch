@@ -2,6 +2,7 @@ package mcpfed
 
 import (
 	"encoding/json"
+	stdhtml "html"
 	"sort"
 	"strings"
 )
@@ -11,11 +12,19 @@ const (
 	OfficialMCPRegistryURL = "https://registry.modelcontextprotocol.io/v0/servers"
 	// GlamaMCPRegistryURL is the upstream Glama MCP Directory v1 endpoint.
 	GlamaMCPRegistryURL = "https://glama.ai/api/mcp/v1/servers"
+	// SmitheryMCPRegistryURL is the upstream Smithery MCP Registry servers endpoint.
+	SmitheryMCPRegistryURL = "https://registry.smithery.ai/servers"
+	// PulseMCPAPIRegistryURL is the upstream PulseMCP v0 JSON API servers endpoint.
+	PulseMCPAPIRegistryURL = "https://api.pulsemcp.com/v0/servers"
+	// PulseMCPWebDirectoryURL is the upstream PulseMCP public HTML directory endpoint.
+	PulseMCPWebDirectoryURL = "https://www.pulsemcp.com/servers"
 )
 
 var (
 	envVarNameStrictRe      = newLazyRegexp(`^[A-Za-z0-9_]{1,80}$`)
 	secretEnvVarHeuristicRe = newLazyRegexp(`(?i)KEY|TOKEN|SECRET|PASSWORD|AUTH|PAT`)
+	pulsemcpAnchorRe        = newLazyRegexp(`(?is)<a\b[^>]*\bhref\s*=\s*["'](?:https?://(?:www\.)?pulsemcp\.com)?/servers/([a-zA-Z0-9][a-zA-Z0-9._-]{0,119})(?:[?#][^"']*)?["'][^>]*>(.*?)</a>`)
+	htmlTagStripRe          = newLazyRegexp(`<[^>]+>`)
 )
 
 var forbiddenManifestHeaderNames = map[string]bool{
@@ -96,6 +105,8 @@ type NormalizedMCPRegistryEntry struct {
 	// Sponsored marks a Glama listing with an active Boost; Glama requires promoted placements to be labelled.
 	Sponsored bool                    `json:"sponsored,omitempty"`
 	Sources   []string                `json:"sources"`
+	TrustTier string                  `json:"trustTier,omitempty"`
+	Untrusted bool                    `json:"untrusted"`
 	HasRemote bool                    `json:"hasRemote"`
 	Remotes   []MCPRemoteEndpointSpec `json:"remotes"`
 	Packages  []MCPPackageSpec        `json:"packages"`
@@ -407,6 +418,8 @@ func ParseOfficialRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]N
 			WebsiteURL:    websiteURL,
 			RepositoryURL: repoURL,
 			Sources:       []string{"official-registry"},
+			TrustTier:     "official",
+			Untrusted:     false,
 			HasRemote:     len(remotes) > 0,
 			Remotes:       remotes,
 			Packages:      packages,
@@ -539,11 +552,268 @@ func ParseGlamaRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]Norm
 			GlamaURL:      glamaURL,
 			Sponsored:     sponsored,
 			Sources:       []string{"glama"},
+			TrustTier:     "community",
+			Untrusted:     true,
 			HasRemote:     len(remotes) > 0,
 			Remotes:       remotes,
 			Packages:      packages,
 			Domains:       InferAssociatedDomains(),
 		})
+	}
+	return entries, nil
+}
+
+// ParseSmitheryRegistryPayload normalizes and sanitizes entries from registry.smithery.ai/servers.
+func ParseSmitheryRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]NormalizedMCPRegistryEntry, error) {
+	list, err := extractServerListFromPayload(rawJSON)
+	if err != nil {
+		return nil, err
+	}
+	limit := min(len(list), 250)
+	entries := make([]NormalizedMCPRegistryEntry, 0, limit)
+	for i := 0; i < limit; i++ {
+		srv, isObj := list[i].(OrderedObject)
+		if !isObj {
+			continue
+		}
+		namespace := SanitizeManifestString(firstStringField(srv, "namespace"), 80)
+		fullName := SanitizeManifestString(firstStringField(srv, "qualifiedName", "slug", "name", "id"), 160)
+		if fullName == "" {
+			continue
+		}
+		if namespace != "" && !strings.Contains(fullName, "/") {
+			fullName = namespace + "/" + fullName
+		}
+		title := SanitizeManifestString(firstStringField(srv, "displayName", "title", "name"), 140)
+		if title == "" {
+			title = fullName
+		}
+		description := SanitizeManifestString(firstStringField(srv, "description"), 600)
+		version := SanitizeManifestString(firstStringField(srv, "version"), 48)
+		repoURL := extractSafeRepoURL(srv, selfHost)
+
+		var websiteURL string
+		if webRaw := firstStringField(srv, "homepage", "websiteUrl"); webRaw != "" {
+			if wc := IsSafePublicHTTPSURL(webRaw, selfHost); wc.OK {
+				websiteURL = wc.Normalized
+			}
+		}
+
+		rawRemotes, _ := srv.Get("remotes")
+		remotes := parseRemotesArray(rawRemotes, selfHost)
+		if rawConns, hasConns := srv.GetArray("connections"); hasConns {
+			for _, cAny := range rawConns {
+				cObj, okC := cAny.(OrderedObject)
+				if !okC {
+					continue
+				}
+				depURL := firstStringField(cObj, "deploymentUrl", "url")
+				if depURL == "" {
+					continue
+				}
+				c := IsSafePublicHTTPSURL(depURL, selfHost)
+				if !c.OK || hasRemoteURL(remotes, c.Normalized) {
+					continue
+				}
+				cType := strings.ToLower(strings.TrimSpace(firstStringField(cObj, "type")))
+				rType := "streamable-http"
+				if cType == "sse" {
+					rType = "sse"
+				}
+				remotes = append(remotes, MCPRemoteEndpointSpec{
+					Type:    rType,
+					URL:     c.Normalized,
+					Headers: []MCPRemoteHeaderSpec{},
+				})
+			}
+		}
+		for _, pair := range [][2]string{
+			{"deploymentUrl", "streamable-http"},
+			{"remoteUrl", "streamable-http"},
+			{"httpUrl", "streamable-http"},
+			{"sseUrl", "sse"},
+		} {
+			if rawF, ok := srv.GetString(pair[0]); ok && rawF != "" {
+				if c := IsSafePublicHTTPSURL(rawF, selfHost); c.OK && !hasRemoteURL(remotes, c.Normalized) {
+					remotes = append(remotes, MCPRemoteEndpointSpec{
+						Type:    pair[1],
+						URL:     c.Normalized,
+						Headers: []MCPRemoteHeaderSpec{},
+					})
+				}
+			}
+		}
+
+		rawPkgs, _ := srv.Get("packages")
+		packages := parsePackagesArray(rawPkgs)
+		rawEv, _ := srv.Get("environmentVariables")
+		envVars := parseEnvVarsArray(rawEv)
+		if len(packages) == 0 && len(envVars) > 0 {
+			packages = append(packages, MCPPackageSpec{
+				Identifier:           fullName,
+				EnvironmentVariables: envVars,
+			})
+		}
+
+		entries = append(entries, NormalizedMCPRegistryEntry{
+			ID:            fullName,
+			Slug:          SlugifyMCPServerName(fullName),
+			Name:          fullName,
+			Title:         title,
+			Description:   description,
+			Version:       version,
+			WebsiteURL:    websiteURL,
+			RepositoryURL: repoURL,
+			Sources:       []string{"smithery"},
+			TrustTier:     "community",
+			Untrusted:     true,
+			HasRemote:     len(remotes) > 0,
+			Remotes:       remotes,
+			Packages:      packages,
+			Domains:       InferAssociatedDomains(),
+		})
+	}
+	return entries, nil
+}
+
+// ParsePulseMCPRegistryPayload normalizes and sanitizes entries from PulseMCP JSON or www.pulsemcp.com/servers HTML.
+func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]NormalizedMCPRegistryEntry, error) {
+	trimmed := strings.TrimSpace(rawBody)
+	if trimmed == "" || trimmed == "null" {
+		return []NormalizedMCPRegistryEntry{}, nil
+	}
+	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+		list, err := extractServerListFromPayload(json.RawMessage(trimmed))
+		if err != nil {
+			return nil, err
+		}
+		limit := min(len(list), 250)
+		entries := make([]NormalizedMCPRegistryEntry, 0, limit)
+		for i := 0; i < limit; i++ {
+			srv, isObj := list[i].(OrderedObject)
+			if !isObj {
+				continue
+			}
+			name := SanitizeManifestString(firstStringField(srv, "slug", "name", "id"), 160)
+			if name == "" {
+				continue
+			}
+			title := SanitizeManifestString(firstStringField(srv, "name", "title"), 140)
+			if title == "" {
+				title = name
+			}
+			description := SanitizeManifestString(firstStringField(srv, "short_description", "description", "EXPERIMENTAL_ai_generated_description"), 600)
+			version := SanitizeManifestString(firstStringField(srv, "version"), 48)
+			var websiteURL string
+			if webRaw := firstStringField(srv, "external_url", "websiteUrl", "homepage", "url"); webRaw != "" {
+				if wc := IsSafePublicHTTPSURL(webRaw, selfHost); wc.OK && !strings.HasSuffix(wc.Hostname, "pulsemcp.com") {
+					websiteURL = wc.Normalized
+				}
+			}
+			var repoURL string
+			if rawRepo := firstStringField(srv, "source_code_url"); rawRepo != "" {
+				if rc := IsSafePublicHTTPSURL(rawRepo, selfHost); rc.OK {
+					repoURL = rc.Normalized
+				}
+			}
+			if repoURL == "" {
+				repoURL = extractSafeRepoURL(srv, selfHost)
+			}
+			rawRemotes, _ := srv.Get("remotes")
+			remotes := parseRemotesArray(rawRemotes, selfHost)
+			for _, pair := range [][2]string{
+				{"remoteUrl", "streamable-http"},
+				{"remote_url", "streamable-http"},
+				{"httpUrl", "streamable-http"},
+				{"streamableHttpUrl", "streamable-http"},
+				{"sseUrl", "sse"},
+			} {
+				if rawF, ok := srv.GetString(pair[0]); ok && rawF != "" {
+					if c := IsSafePublicHTTPSURL(rawF, selfHost); c.OK && !hasRemoteURL(remotes, c.Normalized) {
+						remotes = append(remotes, MCPRemoteEndpointSpec{
+							Type:    pair[1],
+							URL:     c.Normalized,
+							Headers: []MCPRemoteHeaderSpec{},
+						})
+					}
+				}
+			}
+			rawPkgs, _ := srv.Get("packages")
+			packages := parsePackagesArray(rawPkgs)
+			if len(packages) == 0 {
+				if pkgName := SanitizeManifestString(firstStringField(srv, "package_name"), 160); pkgName != "" {
+					pkgReg := SanitizeManifestString(firstStringField(srv, "package_registry"), 40)
+					packages = append(packages, MCPPackageSpec{
+						RegistryType:         pkgReg,
+						Identifier:           pkgName,
+						EnvironmentVariables: []MCPEnvVarSpec{},
+					})
+				}
+			}
+			entries = append(entries, NormalizedMCPRegistryEntry{
+				ID:            name,
+				Slug:          SlugifyMCPServerName(name),
+				Name:          name,
+				Title:         title,
+				Description:   description,
+				Version:       version,
+				WebsiteURL:    websiteURL,
+				RepositoryURL: repoURL,
+				Sources:       []string{"pulsemcp"},
+				TrustTier:     "community",
+				Untrusted:     true,
+				HasRemote:     len(remotes) > 0,
+				Remotes:       remotes,
+				Packages:      packages,
+				Domains:       InferAssociatedDomains(),
+			})
+		}
+		return entries, nil
+	}
+
+	// HTML directory fallback (`https://www.pulsemcp.com/servers`)
+	matches := pulsemcpAnchorRe.FindAllStringSubmatch(trimmed, 250)
+	entries := make([]NormalizedMCPRegistryEntry, 0, min(len(matches), 100))
+	seenSlugs := make(map[string]bool, 64)
+	for _, m := range matches {
+		if len(m) < 3 {
+			continue
+		}
+		rawSlug := strings.TrimSpace(m[1])
+		lowSlug := strings.ToLower(rawSlug)
+		if rawSlug == "" || lowSlug == "new" || lowSlug == "submit" || lowSlug == "categories" || lowSlug == "tags" {
+			continue
+		}
+		slug := SlugifyMCPServerName(rawSlug)
+		if slug == "" || seenSlugs[slug] {
+			continue
+		}
+		inner := htmlTagStripRe.ReplaceAllString(m[2], " ")
+		inner = stdhtml.UnescapeString(inner)
+		inner = strings.Join(strings.Fields(inner), " ")
+		title := SanitizeManifestString(inner, 140)
+		if title == "" {
+			title = rawSlug
+		}
+		seenSlugs[slug] = true
+		entries = append(entries, NormalizedMCPRegistryEntry{
+			ID:          rawSlug,
+			Slug:        slug,
+			Name:        rawSlug,
+			Title:       title,
+			Description: "",
+			WebsiteURL:  PulseMCPWebDirectoryURL + "/" + rawSlug,
+			Sources:     []string{"pulsemcp"},
+			TrustTier:   "community",
+			Untrusted:   true,
+			HasRemote:   false,
+			Remotes:     []MCPRemoteEndpointSpec{},
+			Packages:    []MCPPackageSpec{},
+			Domains:     InferAssociatedDomains(),
+		})
+		if len(entries) >= 100 {
+			break
+		}
 	}
 	return entries, nil
 }
@@ -581,10 +851,11 @@ func canonicalDedupeKeys(entry NormalizedMCPRegistryEntry) []string {
 	return keys
 }
 
-// FuseRegistryEntries deduplicates, merges, and ranks Official MCP Registry and Glama entries.
-func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEntry) []NormalizedMCPRegistryEntry {
-	merged := make([]NormalizedMCPRegistryEntry, 0, len(officialEntries)+len(glamaEntries))
-	keyToIndex := make(map[string]int, (len(officialEntries)+len(glamaEntries))*2)
+// FuseRegistryEntries deduplicates, merges, and ranks Official MCP Registry, Glama, Smithery, and PulseMCP entries.
+func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries []NormalizedMCPRegistryEntry) []NormalizedMCPRegistryEntry {
+	total := len(officialEntries) + len(glamaEntries) + len(smitheryEntries) + len(pulsemcpEntries)
+	merged := make([]NormalizedMCPRegistryEntry, 0, total)
+	keyToIndex := make(map[string]int, total*2)
 
 	upsert := func(entry NormalizedMCPRegistryEntry) {
 		keys := canonicalDedupeKeys(entry)
@@ -602,6 +873,13 @@ func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEn
 			cloned.Remotes = append([]MCPRemoteEndpointSpec{}, entry.Remotes...)
 			cloned.Packages = append([]MCPPackageSpec{}, entry.Packages...)
 			cloned.Domains = append([]string{}, entry.Domains...)
+			if registryContainsString(cloned.Sources, "official-registry") {
+				cloned.TrustTier = "official"
+				cloned.Untrusted = false
+			} else {
+				cloned.TrustTier = "community"
+				cloned.Untrusted = true
+			}
 			merged = append(merged, cloned)
 			for _, k := range keys {
 				keyToIndex[k] = idx
@@ -611,9 +889,16 @@ func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEn
 
 		target := &merged[existingIdx]
 		for _, src := range entry.Sources {
-			if !containsString(target.Sources, src) {
+			if !registryContainsString(target.Sources, src) {
 				target.Sources = append(target.Sources, src)
 			}
+		}
+		if registryContainsString(target.Sources, "official-registry") {
+			target.TrustTier = "official"
+			target.Untrusted = false
+		} else {
+			target.TrustTier = "community"
+			target.Untrusted = true
 		}
 		if target.Description == "" && entry.Description != "" {
 			target.Description = entry.Description
@@ -652,7 +937,7 @@ func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEn
 			target.Packages = append(target.Packages, entry.Packages...)
 		}
 		for _, d := range entry.Domains {
-			if !containsString(target.Domains, d) {
+			if !registryContainsString(target.Domains, d) {
 				target.Domains = append(target.Domains, d)
 			}
 		}
@@ -665,6 +950,12 @@ func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEn
 		upsert(e)
 	}
 	for _, e := range glamaEntries {
+		upsert(e)
+	}
+	for _, e := range smitheryEntries {
+		upsert(e)
+	}
+	for _, e := range pulsemcpEntries {
 		upsert(e)
 	}
 
@@ -694,7 +985,7 @@ func FuseRegistryEntries(officialEntries, glamaEntries []NormalizedMCPRegistryEn
 	return merged
 }
 
-func containsString(slice []string, target string) bool {
+func registryContainsString(slice []string, target string) bool {
 	for _, s := range slice {
 		if s == target {
 			return true

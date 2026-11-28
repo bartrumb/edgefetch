@@ -1,0 +1,106 @@
+# Shared Go + TypeScript Declarative Site Adapter: Mid-Market Career Portals (#164)
+id: midmarket-career-portals
+name: "Mid-Market Career Portals (Paycom, Paycor, ADP)"
+category: jobs
+description: "Extracts structured open roles from Paycom (/v4/ats/web.php/portal/ & /api/ats/job-postings/), ADP Workforce Now (/mascsr/default/careercenter/), and public Paycor career pages."
+domains:
+  - pc00.paycomonline.com
+  - www.paycomonline.net
+  - workforcenow.adp.com
+  - recruiting.adp.com
+  - www.paycor.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .paycomonline.net
+        param: tenant
+        reserved:
+          - login
+          - auth
+          - static
+          - assets
+      pathPrefix: /api/ats/job-postings/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: paycom_json
+
+  - match:
+      hostSubdomain:
+        suffix: .paycomonline.com
+        param: tenant
+        reserved:
+          - login
+          - auth
+          - static
+          - assets
+      pathPrefix: /api/ats/job-postings/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: paycom_json
+
+  - match:
+      hosts:
+        - workforcenow.adp.com
+        - recruiting.adp.com
+      pathPrefix: /mascsr/default/careercenter/public/events/staffing/v1/job-requisitions
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: adp_wfn_json
+
+htmlRoutes:
+  - id: midmarket-career-portals
+    mode: midmarket_career_html
+    match:
+      excludeHosts:
+        - recruiting.ultipro.com
+        - recruiting.paylocity.com
+        - app.dover.com
+        - jobs.dover.com
+        - jobs.smartrecruiters.com
+        - "*.oraclecloud.com"
+        - jobs.jobvite.com
+        - recruitingbypaycor.com
+      anyOf:
+        - hostSubdomain:
+            suffix: .paycomonline.net
+            param: tenant
+            reserved:
+              - login
+              - auth
+              - static
+              - assets
+          pathPrefix: /v4/ats/web.php/portal/
+        - hostSubdomain:
+            suffix: .paycomonline.com
+            param: tenant
+            reserved:
+              - login
+              - auth
+              - static
+              - assets
+          pathPrefix: /v4/ats/web.php/portal/
+        - hosts:
+            - workforcenow.adp.com
+            - recruiting.adp.com
+          exactSegments: false
+        - hosts:
+            - www.paycor.com
+          pathPrefix: /company/careers
+          exactSegments: false

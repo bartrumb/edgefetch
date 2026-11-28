@@ -1,0 +1,36 @@
+{
+  "adapterId": "prestashop",
+  "mode": "html",
+  "inputUrl": "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html",
+  "mockPayload": "<!doctype html><html><head><title>Master-Touch GBS Premium E-5770 Weber</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Master-Touch GBS Premium E-5770 Noir Weber\",\"sku\":\"WEB-01059\",\"gtin13\":\"0077924129551\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Weber\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"339.15\",\"priceCurrency\":\"EUR\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><script>var prestashop = {\"urls\":{\"base_url\":\"https://www.esprit-barbecue.fr/\"}};</script><div id=\"product-details\" data-product=\"{&quot;id_product&quot;:3364,&quot;reference&quot;:&quot;WEB-01059&quot;,&quot;price_amount&quot;:339.15,&quot;regular_price_amount&quot;:399,&quot;features&quot;:[{&quot;name&quot;:&quot;Surface de cuisson&quot;,&quot;value&quot;:&quot;57 cm&quot;}]}\"><h1>Master-Touch GBS Premium E-5770 Noir Weber</h1></div></body></html>",
+  "expectTitleIncludes": "Master-Touch GBS Premium",
+  "expectMarkdownIncludes": [
+    "WEB-01059",
+    "0077924129551",
+    "EUR 339.15",
+    "57 cm"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.esprit-barbecue.fr/error",
+      "payload": "<html><body><h1>Error</h1><p>Product unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Our store is currently undergoing scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

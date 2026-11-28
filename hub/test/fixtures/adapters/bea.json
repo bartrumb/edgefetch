@@ -1,0 +1,42 @@
+{
+  "adapterId": "bea",
+  "mode": "twin",
+  "inputUrl": "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON",
+  "expectedFetchUrl": "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON",
+  "mockPayload": "{\"BEAAPI\":{\"Request\":{\"RequestParam\":[{\"ParameterName\":\"METHOD\",\"ParameterValue\":\"GETDATASETLIST\"},{\"ParameterName\":\"RESULTFORMAT\",\"ParameterValue\":\"JSON\"}]},\"Results\":{\"Dataset\":[{\"DatasetName\":\"NIPA\",\"DatasetDescription\":\"Standard NIPA tables\"},{\"DatasetName\":\"Regional\",\"DatasetDescription\":\"Regional data sets\"}]}}}",
+  "expectTitleIncludes": "BEA Datasets",
+  "expectMarkdownIncludes": [
+    "NIPA",
+    "Standard NIPA tables",
+    "Regional"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"BEAAPI\":{\"Error\":{\"APIErrorCode\":\"404\",\"APIErrorDescription\":\"Resource not found\"}}}"
+    },
+    {
+      "name": "empty-body-missing-userid",
+      "status": 401,
+      "payload": ""
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apps.bea.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>BEA API Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1><p>BEA API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"app\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

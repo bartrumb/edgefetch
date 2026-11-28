@@ -1,0 +1,35 @@
+{
+  "adapterId": "cpsc-ebike-battery",
+  "mode": "html",
+  "inputUrl": "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849",
+  "mockPayload": "<!doctype html><html><head><title>E-Bikes Certification: Evaluating and Testing to UL 2849 | UL Solutions</title><meta property=\"article:modified_time\" content=\"2025-11-12T10:00:00Z\"><meta name=\"description\" content=\"Industry leaders developed UL 2849 to provide fire safety certification considering e-bikes' electrical drive train, battery, and charger system combinations.\"></head><body><main><article><h1>E-Bikes Certification: Evaluating and Testing to UL 2849</h1><p>This Standard offers electrical and fire safety certification by examining e-bikes' electrical drive train system, battery system and charger system combinations under ANSI/CAN/UL 2849.</p><p>UL 2271 covers lithium-ion battery packs used in light electric vehicles and micromobility devices to mitigate thermal runaway and overcharge hazards.</p></article></main></body></html>",
+  "expectTitleIncludes": "UL 2849",
+  "expectMarkdownIncludes": [
+    "UL 2849",
+    "UL 2271",
+    "battery"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ul.com/error",
+      "payload": "<html><head><title>Error</title><meta name=\"description\" content=\"Server error\"></head><body><h1>Server Error</h1><p>Sorry, an unexpected server error occurred while processing your request.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

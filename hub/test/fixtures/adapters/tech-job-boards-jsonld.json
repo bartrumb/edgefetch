@@ -1,0 +1,36 @@
+{
+  "adapterId": "tech-job-boards-jsonld",
+  "mode": "html",
+  "inputUrl": "https://builtin.com/job/executive-employee-social-media-vice-president/12592638",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Executive Employee Social Media Vice President - Built In</title><script type=\"application/ld&#x2B;json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"JobPosting\",\"title\":\"Executive Employee Social Media Vice President\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Example Fintech Group\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"New York\",\"addressRegion\":\"NY\",\"addressCountry\":\"US\"}},\"baseSalary\":{\"@type\":\"MonetaryAmount\",\"currency\":\"USD\",\"value\":{\"@type\":\"QuantitativeValue\",\"minValue\":210000,\"maxValue\":260000,\"unitText\":\"YEAR\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-14\",\"url\":\"https://builtin.com/job/executive-employee-social-media-vice-president/12592638\",\"description\":\"<p>Lead global executive communications and social media strategy.</p>\"}]}</script></head><body><main><h1>Executive Employee Social Media Vice President</h1></main></body></html>",
+  "expectTitleIncludes": "Executive Employee Social Media Vice President — Example Fintech Group",
+  "expectMarkdownIncludes": [
+    "Example Fintech Group",
+    "New York, NY, US",
+    "USD 210000 - 260000 / year",
+    "global executive communications"
+  ],
+  "negativeCases": [
+    {
+      "name": "cloudflare-turnstile-challenge",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-turnstile\"></div><script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js?onload=turnstileLoad\"></script></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | Built In</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://builtin.com/not-found",
+      "payload": "<html><head><title>Not Found</title></head><body><h1>Job listing expired</h1></body></html>"
+    },
+    {
+      "name": "empty-next-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Built In</title></head><body><div id=\"__next\"></div><script src=\"/_next/static/app.js\"></script></body></html>"
+    }
+  ]
+}

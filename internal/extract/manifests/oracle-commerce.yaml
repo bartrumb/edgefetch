@@ -1,0 +1,61 @@
+# Shared Go + TypeScript Declarative Site Adapter: Oracle Commerce Cloud
+id: oracle-commerce
+name: Oracle Commerce Cloud (ccstore)
+category: commerce-social
+description: "Extracts Oracle Commerce Cloud /ccstore/v1 and /ccstoreui/v1 product and search JSON endpoints plus storefront HTML/companion twins."
+domains:
+  - www.dollartree.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://www.dollartree.com/ccstore/v1/products/805937"
+  - "https://www.dollartree.com/ccstore/v1/search?Ntt=bag"
+
+routes:
+  - match:
+      pathSegments:
+        - ccstore
+        - v1
+        - products
+        - param: productId
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: oracle_commerce_product
+
+  - match:
+      pathSegments:
+        - ccstoreui
+        - v1
+        - products
+        - param: productId
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: oracle_commerce_product
+
+  - match:
+      pathEquals:
+        - /ccstore/v1/search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: oracle_commerce_product
+
+htmlRoutes:
+  - id: oracle-commerce
+    match:
+      exactSegments: false
+    mode: oracle_commerce_html

@@ -1062,3 +1062,33 @@ func TestM3Iteration10BoschScriptSkipAndFallbackInnerEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestM3XenForoVerticalScopeAndSramManualData(t *testing.T) {
+	// 1. VerticalScope XenForo 2 thread (MessageCard.js-post) extracts author + post and rejects soft-404
+	vsHTML := `<!doctype html><html><head><title>Kids MTB Fork</title></head><body><h1 class="MessageCard__thread-title">Kids MTB Fork</h1><div class="MessageCard js-post" id="post-111" data-author="TrailDad"><time class="u-dt" datetime="2026-04-02T10:15:00Z">Apr 2, 2026</time><div class="bbWrapper"><p>Check air pressure for lightweight riders.</p></div></div></body></html>`
+	docVS := ExtractHTMLDocumentFull(vsHTML, FullExtractOptions{
+		BaseURL:         "https://www.mtbr.com/threads/kids-mtb-fork.1249288/",
+		OnlyMainContent: true,
+	})
+	if docVS.ExtractorID != "xenforo-thread" || !strings.Contains(docVS.Markdown, "Original Post — TrailDad") || !strings.Contains(docVS.Markdown, "lightweight riders") {
+		t.Fatalf("expected xenforo-thread VerticalScope extraction, got id=%q title=%q md=%s", docVS.ExtractorID, docVS.Title, docVS.Markdown)
+	}
+	vs404 := `<!doctype html><html><head><title>Oops! We ran into some problems.</title></head><body><h1>Oops! We ran into some problems.</h1><p>The requested thread could not be found.</p></body></html>`
+	if res404, ok404 := ApplyDeclarativeHTMLExtractor(vs404, "https://www.mtbr.com/threads/missing.9999999/", "", nil); ok404 || res404 != nil {
+		t.Fatalf("expected XenForo soft-404 to be rejected, got %+v", res404)
+	}
+
+	// 2. SRAM Docs Vue SPA shell with <script id="manual-data" type="application/json"> extracts manual JSON and rejects empty shell
+	sramManualHTML := `<!doctype html><html><head><title>SRAM Tech Docs</title></head><body><div id="app"></div><script id="manual-data" type="application/json">{"title":"Eagle Transmission Service Manual","type":"Service Manual","metaDescription":"Torque and adjustment steps.","filters":[{"key":"models","options":[{"text":"RD-XX-SLE-B1","value":"rd-xx-sle-b1"}]}],"modules":[{"title":"Derailleur Setup","children":[{"title":"B-Tension","content":[{"content":"<p>Torque mounting bolt to 12 Nm.</p>"}]}]}]}</script></body></html>`
+	docSRAM := ExtractHTMLDocumentFull(sramManualHTML, FullExtractOptions{
+		BaseURL:         "https://docs.sram.com/en-US/publications/2eIzVnWuTRM7vhoKQjadQr",
+		OnlyMainContent: true,
+	})
+	if docSRAM.ExtractorID != "sram-docs" || docSRAM.Title != "Eagle Transmission Service Manual" || !strings.Contains(docSRAM.Markdown, "Torque mounting bolt to 12 Nm.") {
+		t.Fatalf("expected sram-docs manual-data extraction, got id=%q title=%q md=%s", docSRAM.ExtractorID, docSRAM.Title, docSRAM.Markdown)
+	}
+	sramEmptyShell := `<!doctype html><html><head><title>SRAM</title></head><body><div id="app"></div><script id="manual-data" type="application/json">{}</script></body></html>`
+	if resEmpty, okEmpty := ApplyDeclarativeHTMLExtractor(sramEmptyShell, "https://docs.sram.com/en-US/publications/missing", "", nil); okEmpty || resEmpty != nil {
+		t.Fatalf("expected empty sram-docs manual-data shell to be rejected, got %+v", resEmpty)
+	}
+}

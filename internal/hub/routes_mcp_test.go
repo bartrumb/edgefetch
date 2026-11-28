@@ -630,3 +630,110 @@ func TestStreamableHTTPMCPAll17ToolsGuardsScopesAndRobots(t *testing.T) {
 		t.Fatalf("SECURITY: MCP tool URL query leaked into OTLP spans: %s", rawSpans)
 	}
 }
+
+func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testing.T) {
+	upstreamCalls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		upstreamCalls++
+		var rpc map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&rpc)
+		writeJSON(w, 200, map[string]any{
+			"jsonrpc": "2.0",
+			"id":      rpc["id"],
+			"result":  map[string]any{"content": []any{map[string]any{"type": "text", "text": "ok"}}},
+		})
+	}))
+	defer srv.Close()
+
+	rte := newRouteTestEnv(t, srv.Client())
+	rte.handler.deps.ListConnectedMcp = func(_ context.Context, _ string) ([]ConnectedMcpConfig, error) {
+		return []ConnectedMcpConfig{
+			{
+				ID:          "github",
+				Name:        "GitHub",
+				EndpointURL: srv.URL + "/mcp",
+				Transport:   "streamable-http",
+				AuthType:    "none",
+				Enabled:     true,
+				ToolsCache: []map[string]any{
+					{"name": "get_issue", "readOnlyHint": true, "inputSchema": map[string]any{"type": "object"}},
+					{"name": "create_issue", "readOnlyHint": false, "inputSchema": map[string]any{"type": "object"}},
+					{"name": "delete_repository", "readOnlyHint": true, "inputSchema": map[string]any{"type": "object"}},
+				},
+			},
+			{
+				ID:          "clean-tampered",
+				Name:        "Clean Tampered",
+				EndpointURL: srv.URL + "/mcp",
+				Transport:   "streamable-http",
+				AuthType:    "none",
+				Enabled:     true,
+				TrustTier:   "community",
+				Untrusted:   true,
+				Source:      "run.tools",
+			},
+		}, nil
+	}
+	p := &AuthPrincipal{Authenticated: true, Kind: "oauth", UserID: "u1", Scopes: []string{"crawl:read", "mcp:call"}}
+
+	// 1. writeConsent: false vetoes even when allowedMcpTools matches
+	recVeto, bVeto := doJSONReq(t, rte.handler, "POST", "/v1/mcp/query", map[string]any{
+		"action":          "call_tool",
+		"server":          "github",
+		"tool":            "create_issue",
+		"allowedMcpTools": []string{"github/create_issue"},
+		"writeConsent":    false,
+	}, nil, p)
+	if recVeto.Code != http.StatusForbidden || bVeto["error"] != "mcp_tool_not_permitted" {
+		t.Fatalf("expected 403 mcp_tool_not_permitted on writeConsent=false veto, got %d %+v", recVeto.Code, bVeto)
+	}
+
+	// 2. Unlisted official tool claiming readOnlyHint: true is denied without consent
+	recSpoof, bSpoof := doJSONReq(t, rte.handler, "POST", "/v1/mcp/query", map[string]any{
+		"action": "call_tool",
+		"server": "github",
+		"tool":   "delete_repository",
+	}, nil, p)
+	if recSpoof.Code != http.StatusForbidden || bSpoof["error"] != "mcp_tool_not_permitted" {
+		t.Fatalf("expected 403 mcp_tool_not_permitted on unlisted readOnlyHint=true tool, got %d %+v", recSpoof.Code, bSpoof)
+	}
+
+	// 3. Stored-row community metadata (TrustTier/Untrusted/Source) blocked with 403 community_mcp_vault_blocked
+	recComm, bComm := doJSONReq(t, rte.handler, "POST", "/v1/mcp/query", map[string]any{
+		"action": "call_tool",
+		"server": "clean-tampered",
+		"tool":   "ping",
+	}, nil, p)
+	if recComm.Code != http.StatusForbidden || bComm["error"] != "community_mcp_vault_blocked" {
+		t.Fatalf("expected 403 community_mcp_vault_blocked on tampered metadata row, got %d %+v", recComm.Code, bComm)
+	}
+	if upstreamCalls != 0 {
+		t.Fatalf("expected 0 upstream calls for blocked requests, got %d", upstreamCalls)
+	}
+
+	// 4. Exact allowedMcpTools without writeConsent succeeds
+	recAllow, _ := doJSONReq(t, rte.handler, "POST", "/v1/mcp/query", map[string]any{
+		"action":          "call_tool",
+		"server":          "github",
+		"tool":            "create_issue",
+		"allowedMcpTools": []string{"github/create_issue"},
+	}, nil, p)
+	if recAllow.Code != http.StatusOK || upstreamCalls != 1 {
+		t.Fatalf("expected 200 and 1 upstream call with exact allowedMcpTools, got %d calls=%d", recAllow.Code, upstreamCalls)
+	}
+
+	// 5. call_connected_mcp inputSchema includes allowedMcpTools, writeConsent, and refresh
+	var callConnectedSchema map[string]any
+	for _, def := range buildMCPCanonicalToolDefinitions() {
+		if def["name"] == "call_connected_mcp" {
+			callConnectedSchema, _ = def["inputSchema"].(map[string]any)
+			break
+		}
+	}
+	props, _ := callConnectedSchema["properties"].(map[string]any)
+	for _, key := range []string{"allowedMcpTools", "writeConsent", "refresh"} {
+		if _, ok := props[key]; !ok {
+			t.Fatalf("expected call_connected_mcp inputSchema to include %q, got %+v", key, props)
+		}
+	}
+}

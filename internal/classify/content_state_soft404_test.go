@@ -1,0 +1,662 @@
+package classify
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestClassifyContentStateVisibleHTMLSoft404Guardrails(t *testing.T) {
+	// Reviewer Probe 1: >16 KB <head> + 500-word body mentioning soft-404 phrases with Markdown: "" MUST stay "active".
+	var headMeta strings.Builder
+	for i := 0; i < 250; i++ {
+		headMeta.WriteString(`<meta name="extra-tag" content="0123456789abcdef0123456789abcdef0123456789abcdef">`)
+	}
+	var bodyWords strings.Builder
+	for i := 0; i < 50; i++ {
+		bodyWords.WriteString("This troubleshooting guide explains how community threads and forum archives work in production systems. ")
+	}
+	probe1HTML := `<!doctype html><html><head><title>Forum Troubleshooting Guide</title>` +
+		headMeta.String() +
+		`</head><body><main><h1>Forum Troubleshooting Guide</h1><p>` +
+		bodyWords.String() +
+		`</p><p>If you ever see "the discussion you requested could not be found" or "vBulletin Message: No thread specified", check thread permissions.</p></main></body></html>`
+
+	res1 := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example.com/forum-troubleshooting",
+		Title:    "Forum Troubleshooting Guide",
+		RawHTML:  probe1HTML,
+		Markdown: "",
+	})
+	if res1.State != "active" {
+		t.Fatalf("Reviewer Probe 1: got state=%q (%s), want active", res1.State, res1.Reason)
+	}
+
+	// Reviewer Probe 2: <pre><code>{"error":"status page not found"}</code></pre> with Markdown: "" MUST stay "active".
+	probe2HTML := `<!doctype html><html><head><title>Status API Docs</title></head><body><h1>Handling Errors</h1><p>Example error response:</p><pre><code>{"error":"status page not found"}</code></pre></body></html>`
+	res2 := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example.com/status-api",
+		Title:    "Status API Docs",
+		RawHTML:  probe2HTML,
+		Markdown: "",
+	})
+	if res2.State != "active" {
+		t.Fatalf("Reviewer Probe 2: got state=%q (%s), want active", res2.State, res2.Reason)
+	}
+
+	// JSON-LD rich schema vetoes words==0 visible-HTML fallback soft-404.
+	richSchemaHTML := `<!doctype html><html><head><title>API Reference</title><script type="application/ld+json">{"@type":"TechArticle","headline":"API Reference"}</script></head><body><p>The discussion you requested could not be found in v1.</p></body></html>`
+	resRich := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example.com/api-ref",
+		Title:    "API Reference",
+		RawHTML:  richSchemaHTML,
+		Markdown: "",
+	})
+	if resRich.State != "active" {
+		t.Fatalf("rich JSON-LD veto: got state=%q (%s), want active", resRich.State, resRich.Reason)
+	}
+
+	// Actual soft-404s MUST still return "soft_404".
+	soft404Cases := []struct {
+		name string
+		raw  string
+		md   string
+	}{
+		{
+			name: "vBulletin soft-404 HTML",
+			raw:  `<!doctype html><html><head><title>Forum</title></head><body><table><tr><td>vBulletin Message</td></tr><tr><td>Invalid Thread specified.</td></tr></table></body></html>`,
+		},
+		{
+			name: "Higher Logic soft-404 HTML",
+			raw:  `<!doctype html><html><head><title>Community</title></head><body><div>The discussion you requested could not be found. Error Code: 1234-abcd</div></body></html>`,
+		},
+		{
+			name: "Status.io JSON soft-404 raw",
+			raw:  `{"error":"status page not found"}`,
+		},
+		{
+			name: "Status.io JSON soft-404 markdown",
+			md:   `{"error":"status page not found"}`,
+		},
+	}
+	for _, tc := range soft404Cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   200,
+				URL:      "https://example.com/missing",
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "soft_404" {
+				t.Fatalf("%s: got state=%q (%s), want soft_404", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+}
+
+func TestClassifyContentStateWave2CM3BRemediations(t *testing.T) {
+	// 1. Empty JSON & XML shells MUST classify as empty_shell even when generic formatter produces words > 0 Markdown.
+	emptyShellCases := []struct {
+		name string
+		url  string
+		raw  string
+		md   string
+	}{
+		{
+			name: "HathiTrust empty JSON with words>0 markdown",
+			url:  "https://catalog.hathitrust.org/api/volumes/brief/oclc/999999999.json",
+			raw:  `{"records":{},"items":[]}`,
+			md:   "```json\n{\n  \"items\": [],\n  \"records\": {}\n}\n```",
+		},
+		{
+			name: "MedlinePlus empty XML with words>0 markdown",
+			url:  "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=zzzznotfound999&retmax=2",
+			raw:  `<nlmSearchResult><term>zzzznotfound999</term><count>0</count><list num="0" start="0"/></nlmSearchResult>`,
+			md:   `<nlmSearchResult><term>zzzznotfound999</term><count>0</count><list num="0" start="0"/></nlmSearchResult>`,
+		},
+		{
+			name: "USPTO PPUBS empty div.layout SPA shell",
+			url:  "https://ppubs.uspto.gov/basic/",
+			raw:  `<!doctype html><html><head><title>Patent Public Search</title></head><body><div class="layout"></div><script src="main.js"></script></body></html>`,
+			md:   "",
+		},
+	}
+	for _, tc := range emptyShellCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   200,
+				URL:      tc.url,
+				FinalURL: tc.url,
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "empty_shell" {
+				t.Fatalf("%s: got state=%q (%s), want empty_shell", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 2. API error envelopes & TranStats /Homepage.asp redirect MUST classify as soft_404 even when words > 0.
+	soft404Cases := []struct {
+		name     string
+		url      string
+		finalURL string
+		raw      string
+		md       string
+	}{
+		{
+			name:     "FMCSA Must provide Webkey",
+			url:      "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			finalURL: "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			raw:      `{"content":"Must provide Webkey"}`,
+			md:       "```json\n{\n  \"content\": \"Must provide Webkey\"\n}\n```",
+		},
+		{
+			name:     "FMCSA Webkey not found",
+			url:      "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			finalURL: "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			raw:      `{"content":"Webkey not found"}`,
+			md:       "```json\n{\n  \"content\": \"Webkey not found\"\n}\n```",
+		},
+		{
+			name:     "AirNow WebServiceError",
+			url:      "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002",
+			finalURL: "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002",
+			raw:      `{"WebServiceError":[{"Message":"Request not authenticated."}]}`,
+			md:       "```json\n{\n  \"WebServiceError\": [{\"Message\": \"Request not authenticated.\"}]\n}\n```",
+		},
+		{
+			name:     "EPA ECHO Results.Error",
+			url:      "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+			finalURL: "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+			raw:      `{"Results":{"Error":{"ErrorMessage":"Invalid p_id"}}}`,
+			md:       "```json\n{\n  \"Results\": {\"Error\": {\"ErrorMessage\": \"Invalid p_id\"}}\n}\n```",
+		},
+		{
+			name:     "Weather.gov RFC 7807 ProblemDetail",
+			url:      "https://api.weather.gov/points/0,0",
+			finalURL: "https://api.weather.gov/points/0,0",
+			raw:      `{"type":"https://api.weather.gov/problems/InvalidParameter","title":"Invalid Parameter","status":400,"detail":"Unable to provide data for requested point"}`,
+			md:       "```json\n{\n  \"type\": \"https://api.weather.gov/problems/InvalidParameter\",\n  \"title\": \"Invalid Parameter\",\n  \"status\": 400,\n  \"detail\": \"Unable to provide data for requested point\"\n}\n```",
+		},
+		{
+			name:     "BTS TranStats redirect to /Homepage.asp",
+			url:      "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD&QO_anzr=Nv4",
+			finalURL: "https://www.transtats.bts.gov/Homepage.asp",
+			raw:      `<html><head><title>TranStats</title></head><body><h1>Bureau of Transportation Statistics</h1><p>Welcome to TranStats.</p></body></html>`,
+			md:       "# Bureau of Transportation Statistics\n\nWelcome to TranStats.",
+		},
+	}
+	for _, tc := range soft404Cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   200,
+				URL:      tc.url,
+				FinalURL: tc.finalURL,
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "soft_404" {
+				t.Fatalf("%s: got state=%q (%s), want soft_404", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 3. Anti-false-positive guardrails: populated APIs, non-empty div.layout, and direct /Homepage.asp MUST stay active.
+	activeCases := []struct {
+		name     string
+		url      string
+		finalURL string
+		raw      string
+		md       string
+	}{
+		{
+			name:     "FMCSA populated carrier content",
+			url:      "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			finalURL: "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+			raw:      `{"content":{"carrier":{"dotNumber":44110,"legalName":"GREYHOUND LINES INC"}}}`,
+			md:       "# GREYHOUND LINES INC\n\nUSDOT: 44110",
+		},
+		{
+			name:     "EPA ECHO populated Facilities with empty Error",
+			url:      "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+			finalURL: "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+			raw:      `{"Results":{"Message":"Success","Facilities":[{"FacName":"Acme Facility"}]}}`,
+			md:       "Acme Facility",
+		},
+		{
+			name:     "JSON with status 400 and populated data array stays active",
+			url:      "https://api.example.com/report",
+			finalURL: "https://api.example.com/report",
+			raw:      `{"title":"HTTP Status Summary","status":400,"items":[{"id":"1"}]}`,
+			md:       "HTTP Status Summary",
+		},
+		{
+			name:     "Real HTML page with div.layout and real content stays active",
+			url:      "https://ppubs.uspto.gov/basic/patent",
+			finalURL: "https://ppubs.uspto.gov/basic/patent",
+			raw:      `<!doctype html><html><head><title>Patent US1234567</title></head><body><div class="layout"><h1>Patent US1234567</h1><p>Methods and apparatus for efficient data processing across distributed computing clusters with verified fault tolerance.</p></div><script src="main.js"></script></body></html>`,
+			md:       "# Patent US1234567\n\nMethods and apparatus for efficient data processing across distributed computing clusters with verified fault tolerance.",
+		},
+		{
+			name:     "Direct request to TranStats Homepage.asp stays active",
+			url:      "https://www.transtats.bts.gov/Homepage.asp",
+			finalURL: "https://www.transtats.bts.gov/Homepage.asp",
+			raw:      `<html><head><title>TranStats</title></head><body><h1>TranStats Aviation &amp; Surface Data</h1><p>Browse transportation databases.</p></body></html>`,
+			md:       "# TranStats Aviation & Surface Data\n\nBrowse transportation databases.",
+		},
+	}
+	for _, tc := range activeCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   200,
+				URL:      tc.url,
+				FinalURL: tc.finalURL,
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "active" {
+				t.Fatalf("%s: got state=%q (%s), want active", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+}
+
+func TestClassifyContentStateWave2DM4ARemediations(t *testing.T) {
+	// 1. HTTP 503 maintenance & 402 Access Restricted HTML pages must classify as temporarily_unavailable.
+	unavailCases := []struct {
+		name   string
+		status int
+		raw    string
+		md     string
+		title  string
+	}{
+		{
+			name:   "503 scheduled maintenance",
+			status: 503,
+			raw:    `<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>`,
+			md:     "# Down for Maintenance",
+			title:  "Scheduled Maintenance",
+		},
+		{
+			name:   "503 service unavailable",
+			status: 503,
+			raw:    `<html><head><title>Service Unavailable</title></head><body><h1>503 Service Unavailable</h1></body></html>`,
+			md:     "# 503 Service Unavailable",
+			title:  "Service Unavailable",
+		},
+		{
+			name:   "402 access restricted",
+			status: 402,
+			raw:    `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access from this network.</p></body></html>`,
+			md:     "# Access Restricted\n\nWe're unable to allow access from this network.",
+			title:  "Access Restricted",
+		},
+	}
+	for _, tc := range unavailCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   tc.status,
+				URL:      "https://example.com/item",
+				FinalURL: "https://example.com/item",
+				Title:    tc.title,
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "temporarily_unavailable" {
+				t.Fatalf("%s: got state=%q (%s), want temporarily_unavailable", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 2. HTTP 404 / 401 JSON error envelopes (objects, WP REST, arrays, XSSI-prefixed) must classify as soft_404.
+	apiErrCases := []struct {
+		name   string
+		status int
+		raw    string
+		md     string
+	}{
+		{
+			name:   "BestBuy errorCode/errorMessage 404",
+			status: 404,
+			raw:    `{"errorCode":"404","errorMessage":"The requested SKU was not found."}`,
+			md:     "```json\n{\"errorCode\":\"404\",\"errorMessage\":\"The requested SKU was not found.\"}\n```",
+		},
+		{
+			name:   "WP REST 404 code + data.status",
+			status: 404,
+			raw:    `{"code":"rest_post_invalid_id","message":"Invalid post ID.","data":{"status":404}}`,
+			md:     "```json\n{\"code\":\"rest_post_invalid_id\",\"message\":\"Invalid post ID.\",\"data\":{\"status\":404}}\n```",
+		},
+		{
+			name:   "Apple lookup errorMessage 404",
+			status: 404,
+			raw:    `{"errorMessage":"Invalid value(s) for key(s): [id]","queryParameters":{"id":"0"}}`,
+			md:     "```json\n{\"errorMessage\":\"Invalid value(s) for key(s): [id]\"}\n```",
+		},
+		{
+			name:   "JWPlayer status 404 + message",
+			status: 404,
+			raw:    `{"message":"Cannot get media 8L4mSJXS: not found","status":404}`,
+			md:     "```json\n{\"message\":\"Cannot get media 8L4mSJXS: not found\",\"status\":404}\n```",
+		},
+		{
+			name:   "Twitch 401 unauthorized JSON",
+			status: 401,
+			raw:    `{"error":"Unauthorized","status":401,"message":"Invalid OAuth token"}`,
+			md:     "```json\n{\"error\":\"Unauthorized\",\"status\":401,\"message\":\"Invalid OAuth token\"}\n```",
+		},
+		{
+			name:   "NYT 401 Apigee fault JSON",
+			status: 401,
+			raw:    `{"fault":{"faultstring":"Failed to resolve API Key variable request.queryparam.api-key","detail":{"errorcode":"steps.oauth.v2.FailedToResolveAPIKey"}}}`,
+			md:     "```json\n{\"fault\":{\"faultstring\":\"Failed\"}}\n```",
+		},
+		{
+			name:   "Brightcove 404 JSON error array",
+			status: 404,
+			raw:    `[{"error_code":"VIDEO_NOT_FOUND","message":"The video was not found."}]`,
+			md:     "VIDEO_NOT_FOUND: The video was not found.",
+		},
+		{
+			name:   "Brightcove 401 JSON error array",
+			status: 401,
+			raw:    `[{"error_code":"INVALID_POLICY_KEY","message":"Policy key invalid."}]`,
+			md:     "INVALID_POLICY_KEY: Policy key invalid.",
+		},
+		{
+			name:   "Medium XSSI-prefixed 404 JSON error",
+			status: 404,
+			raw:    `])}while(1);</x>{"success":false,"error":"Post not found"}`,
+			md:     `])}while(1);</x>{"success":false,"error":"Post not found"}`,
+		},
+	}
+	for _, tc := range apiErrCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   tc.status,
+				URL:      "https://api.example.com/item",
+				FinalURL: "https://api.example.com/item",
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "soft_404" {
+				t.Fatalf("%s: got state=%q (%s), want soft_404", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 3. Login heading without <input type="password"> (e.g., Wistia login wall) must classify as login_wall.
+	wistiaLogin := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://fast.wistia.com/embed/medias/123",
+		FinalURL: "https://fast.wistia.com/embed/medias/123",
+		Title:    "Sign in to your Wistia account",
+		RawHTML:  `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`,
+		Markdown: "# Sign in to your Wistia account",
+	})
+	if wistiaLogin.State != "login_wall" {
+		t.Fatalf("wistia login wall: got state=%q (%s), want login_wall", wistiaLogin.State, wistiaLogin.Reason)
+	}
+
+	// 4. Entity-encoded ld&#x2B;json rich schema must still veto maintenance/soft-404 false positives.
+	ldEntityRich := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://builtin.com/job/staff-backend-engineer/1",
+		FinalURL: "https://builtin.com/job/staff-backend-engineer/1",
+		Title:    "Staff Backend Engineer",
+		RawHTML:  `<html><head><title>Staff Backend Engineer</title><script type="application/ld&#x2B;json">{"@type":"JobPosting","title":"Staff Backend Engineer"}</script></head><body><p>Our service is temporarily unavailable for walk-ins, apply online. Check back soon.</p></body></html>`,
+		Markdown: "Our service is temporarily unavailable for walk-ins, apply online. Check back soon.",
+	})
+	if ldEntityRich.State != "active" {
+		t.Fatalf("ld&#x2B;json rich schema veto: got state=%q (%s), want active", ldEntityRich.State, ldEntityRich.Reason)
+	}
+
+	// 5. SEC-R3-B8 plain-text 404 without rawHTML/soft-404 cues must remain active.
+	secR3B8 := ClassifyContentStateFull(ContentStateInput{
+		Status:   404,
+		Markdown: "plain active text",
+		Rendered: true,
+	})
+	if secR3B8.State != "active" {
+		t.Fatalf("SEC-R3-B8 plain-text 404: got state=%q (%s), want active", secR3B8.State, secR3B8.Reason)
+	}
+}
+
+func TestWave2dRedirectShellsWithLongBody(t *testing.T) {
+	longBody := strings.Repeat("Explore community segments routes clubs challenges and sign up free today. ", 25)
+	stravaRes := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.strava.com/segments/99999999999999",
+		FinalURL: "https://www.strava.com/register/free",
+		Title:    "Sign Up | Strava",
+		Markdown: longBody,
+	})
+	if stravaRes.State == "active" {
+		t.Fatalf("expected strava /register/free redirect to be non-active even with >=120 words, got %+v", stravaRes)
+	}
+
+	typeformRes := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://form.typeform.com/to/NONEXISTENT999",
+		FinalURL: "https://www.typeform.com/explore?utm_source=typeform.com&utm_medium=typeform&content=typeform-incorrectURL",
+		Title:    "Explore Typeform",
+		Markdown: longBody,
+	})
+	if typeformRes.State == "active" {
+		t.Fatalf("expected typeform /explore?typeform-incorrectURL redirect to be non-active even with >=120 words, got %+v", typeformRes)
+	}
+
+	for _, tc := range []struct {
+		name string
+		in   ContentStateInput
+	}{
+		{
+			name: "fairfax-usesearch-no",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=&UseSearch=no",
+				FinalURL: "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=&UseSearch=no",
+				RawHTML:  `<html><head><title>Fairfax County</title></head><body><div class="DataletHeader">Select a parcel</div></body></html>`,
+			},
+		},
+		{
+			name: "ticketmaster-empty-embedded",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"_embedded":{"events":[]},"page":{"totalElements":0}}`,
+			},
+		},
+		{
+			name: "calendly-unavailability-reason",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"name":"Acme Sales","unavailability_reason":{"code":"profile_no_active"}}`,
+			},
+		},
+		{
+			name: "kaggle-site-container-spa",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `<!doctype html><html><head><title>Kaggle</title></head><body><div id="site-container"></div></body></html>`,
+			},
+		},
+		{
+			name: "empty-200-body",
+			in: ContentStateInput{
+				Status: 200,
+			},
+		},
+		{
+			name: "mlb-empty-dates",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"totalItems":0,"totalGames":0,"dates":[]}`,
+			},
+		},
+		{
+			name: "deps-dev-grpc-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"code":5,"message":"package not found"}`,
+			},
+		},
+		{
+			name: "mlb-messagenumber-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"messageNumber":10,"message":"Object not found"}`,
+			},
+		},
+		{
+			name: "hud-fhfa-aws-waf-challenge-with-title",
+			in: ContentStateInput{
+				Status:   202,
+				Title:    "Challenge",
+				Markdown: "<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>",
+				RawHTML:  "<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>",
+			},
+		},
+		{
+			name: "os-package-snap-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"error-list":[{"code":"resource-not-found","message":"Snap not found"}]}`,
+			},
+		},
+		{
+			name: "slide-decks-404",
+			in: ContentStateInput{
+				Status:   404,
+				Title:    "Deck Not Found - Speaker Deck",
+				Markdown: "# Deck Not Found",
+				RawHTML:  `<!doctype html><html><head><title>Deck Not Found - Speaker Deck</title></head><body><h1>Deck Not Found</h1></body></html>`,
+			},
+		},
+		{
+			name: "repology-empty-array-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `[]`,
+			},
+		},
+		{
+			name: "public-share-links-307-redirect",
+			in: ContentStateInput{
+				Status:   307,
+				URL:      "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv",
+				FinalURL: "https://doc-08-4o-sheets.googleusercontent.com/export/l5e123/sheet.csv",
+				RawHTML:  "Student Name,Gender\nAlexandra,Female",
+			},
+		},
+		{
+			name: "repology-403-html-block",
+			in: ContentStateInput{
+				Status:   403,
+				Title:    "403 Forbidden",
+				Markdown: "# Access Denied",
+				RawHTML:  `<html><head><title>403 Forbidden</title></head><body><h1>Access Denied</h1></body></html>`,
+			},
+		},
+		{
+			name: "mcp-500-smithery-error",
+			in: ContentStateInput{
+				Status:  500,
+				RawHTML: `{"error":"Internal server error"}`,
+			},
+		},
+		{
+			name: "typeform-404-json",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"code":"FORM_NOT_FOUND","description":"Form PxcVKQGb not found"}`,
+			},
+		},
+		{
+			name: "calendly-404-message-json",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"message":"not found"}`,
+			},
+		},
+		{
+			name: "transtats-error-page-meta-with-heading",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://www.transtats.bts.gov/error",
+				Title:    "BTS",
+				RawHTML:  `<html><head><title>BTS</title><meta name="description" content="TranStats error page"></head><body><h1>An error has occurred</h1></body></html>`,
+				Markdown: "# An error has occurred",
+			},
+		},
+		{
+			name: "iasworld-commonsearch-form-shell",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid",
+				FinalURL: "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid",
+				RawHTML:  `<!doctype html><html><head><title>Fairfax County - Map Number Search</title><meta name="Description" content="iasWorld"></head><body><div id='divSMaint' style='display:none;'>The System is currently unavailable due to maintenance.</div><form id="frmSearch"><input name="parid" /></form></body></html>`,
+				Markdown: "",
+			},
+		},
+		{
+			name: "icims-generic-job-details-shell",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+				FinalURL: "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job",
+				RawHTML:  `<!doctype html><html><head><title>Job Details</title></head><body><h1>Job Details</h1></body></html>`,
+				Markdown: "",
+			},
+		},
+	} {
+		got := ClassifyContentStateFull(tc.in)
+		if got.State == "active" {
+			t.Fatalf("%s: expected non-active state, got %+v", tc.name, got)
+		}
+	}
+}
+
+func TestClassifyContentStateSalesforceAuraCSRShell(t *testing.T) {
+	// 1. Live Salesforce Experience Cloud unhydrated Aura CSR shell (<40 words, no TechArticle/forceCommunityRichText) -> empty_shell
+	auraShellHTML := `<!doctype html><html><head><title>Salesforce Help</title></head><body class="null loading"><div class="auraMsgBox auraLoadingBox" id="auraLoadingBox"><span>Loading</span></div><div id="auraErrorMask"><div class="auraErrorBox" id="auraError"><span id="auraErrorTitle">Sorry to interrupt</span><div id="auraErrorMessage">CSS Error</div><a id="auraErrorReload" href="?">Refresh</a></div></div><script src="/s/sfsites/auraFW/javascript/abc/aura_prod.js"></script></body></html>`
+	gotLive := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		FinalURL: "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		Title:    "Salesforce Help",
+		RawHTML:  auraShellHTML,
+		Markdown: "# Salesforce Help\n\nLoading × Sorry to interrupt CSS Error Refresh",
+	})
+	if gotLive.State != "empty_shell" {
+		t.Fatalf("expected Salesforce Aura CSR shell to classify empty_shell, got %+v", gotLive)
+	}
+
+	// 2. Fixture-style siteforce:communityApp unhydrated Aura shell -> empty_shell
+	gotSiteforce := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.mulesoft.com/s/article/example",
+		FinalURL: "https://help.mulesoft.com/s/article/example",
+		Title:    "Salesforce Help",
+		RawHTML:  `<!doctype html><html><head><title>Salesforce Help</title><script type="application/ld+json">{"@type":"WebSite","name":"Salesforce Help"}</script></head><body><div id="root"></div><noscript>Please enable JavaScript to continue.</noscript><script>/* markup://siteforce:communityApp */</script><div>Loading × Sorry to interrupt CSS Error Refresh</div></body></html>`,
+		Markdown: "Loading × Sorry to interrupt CSS Error Refresh",
+	})
+	if gotSiteforce.State != "empty_shell" {
+		t.Fatalf("expected siteforce Aura shell to classify empty_shell, got %+v", gotSiteforce)
+	}
+
+	// 3. Hydrated Salesforce Knowledge page with TechArticle or .forceCommunityRichText MUST stay active
+	gotHydrated := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		FinalURL: "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1",
+		Title:    "Configure SAML Single Sign-On | Salesforce Help",
+		RawHTML:  `<!doctype html><html><head><title>Configure SAML</title><script type="application/ld+json">{"@type":"TechArticle","headline":"Configure SAML"}</script></head><body><div id="auraErrorMask">Sorry to interrupt CSS Error</div><div class="forceCommunityRichText"><p>Enable SAML 2.0 SSO.</p></div></body></html>`,
+		Markdown: "# Configure SAML\n\nEnable SAML 2.0 SSO.",
+	})
+	if gotHydrated.State != "active" {
+		t.Fatalf("expected hydrated Salesforce TechArticle/.forceCommunityRichText page to stay active, got %+v", gotHydrated)
+	}
+}

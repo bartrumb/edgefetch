@@ -17,6 +17,16 @@ func stripDropTagsLinearDeclHTML(rawHTML string, dropTags map[string]bool, maxCh
 		maxChars = HardMaxHTMLDocChars
 	}
 	src := truncateUTF8SafeFullDocGo(rawHTML, maxChars)
+	anyTagPresent := false
+	for t := range dropTags {
+		if t != "" && indexFoldASCIIExtract(src, "<"+t) >= 0 {
+			anyTagPresent = true
+			break
+		}
+	}
+	if !anyTagPresent {
+		return src
+	}
 	var chunks []string
 	lastKeep := 0
 	skipTag := ""
@@ -72,6 +82,19 @@ func stripTagsByClassLinearDeclHTML(rawHTML string, dropClasses map[string]bool,
 		maxChars = HardMaxHTMLDocChars
 	}
 	src := truncateUTF8SafeFullDocGo(rawHTML, maxChars)
+	if indexFoldASCIIExtract(src, "class") < 0 {
+		return src
+	}
+	anyClassPresent := false
+	for c := range dropClasses {
+		if c != "" && indexFoldASCIIExtract(src, c) >= 0 {
+			anyClassPresent = true
+			break
+		}
+	}
+	if !anyClassPresent {
+		return src
+	}
 	var chunks []string
 	lastKeep := 0
 	skipTag := ""
@@ -765,11 +788,33 @@ func extractFirstRawElementSpanOrBoundedDeclHTML(rawHTML string, selectors ...Ra
 	return extractFirstRawElementHTMLInternal(rawHTML, true, selectors...)
 }
 
+func canAnyRawElemSelectorMatchDeclHTML(src string, selectors ...RawElementSelector) bool {
+	for _, sel := range selectors {
+		if sel.Tag != "" && indexFoldASCIIExtract(src, "<"+sel.Tag) < 0 {
+			continue
+		}
+		if sel.Class != "" && (indexFoldASCIIExtract(src, "class") < 0 || indexFoldASCIIExtract(src, sel.Class) < 0) {
+			continue
+		}
+		if sel.ID != "" && (indexFoldASCIIExtract(src, "id") < 0 || !strings.Contains(src, sel.ID)) {
+			continue
+		}
+		if sel.Attr != "" && indexFoldASCIIExtract(src, sel.Attr) < 0 {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
 func extractFirstRawElementHTMLInternal(rawHTML string, allowBoundedFallback bool, selectors ...RawElementSelector) (rawElementSpanDeclHTML, bool) {
 	if rawHTML == "" || len(selectors) == 0 {
 		return rawElementSpanDeclHTML{}, false
 	}
 	src := truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
+	if !canAnyRawElemSelectorMatchDeclHTML(src, selectors...) {
+		return rawElementSpanDeclHTML{}, false
+	}
 	matchTag := ""
 	depth := 0
 	startIdx := -1
@@ -926,6 +971,9 @@ func extractAllTopLevelRawElementSlicesDeclHTML(src, tagFilter, classFilterLower
 	if src == "" || limit <= 0 {
 		return nil
 	}
+	if !canAnyRawElemSelectorMatchDeclHTML(src, RawElementSelector{Tag: tagFilter, Class: classFilterLower, Attr: attrKey, Val: attrVal}) {
+		return nil
+	}
 	var out []rawElementSpanDeclHTML
 	matchTag := ""
 	depth := 0
@@ -966,6 +1014,10 @@ func extractAllTopLevelRawElementSlicesOrBoundedDeclHTML(src, tagFilter, classFi
 	if src == "" || limit <= 0 {
 		return nil
 	}
+	sel := RawElementSelector{Tag: tagFilter, Class: classFilterLower, Attr: attrKey, Val: attrVal}
+	if !canAnyRawElemSelectorMatchDeclHTML(src, sel) {
+		return nil
+	}
 	var out []rawElementSpanDeclHTML
 	matchTag := ""
 	depth := 0
@@ -974,7 +1026,6 @@ func extractAllTopLevelRawElementSlicesOrBoundedDeclHTML(src, tagFilter, classFi
 	skipTag := ""
 	skipDepth := 0
 	innerContainerDepth := make(map[string]int, 8)
-	sel := RawElementSelector{Tag: tagFilter, Class: classFilterLower, Attr: attrKey, Val: attrVal}
 
 	flushBounded := func(limitIdx int) {
 		if startIdx < 0 {
@@ -1282,7 +1333,7 @@ func runXenForoExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID st
 		strings.Contains(lowPath, "/search/") {
 		return nil
 	}
-	if !strings.Contains(ctx.rawHTML, "message--post") || !strings.Contains(ctx.rawHTML, "bbWrapper") {
+	if (!strings.Contains(ctx.rawHTML, "message--post") && !strings.Contains(ctx.rawHTML, "MessageCard")) || !strings.Contains(ctx.rawHTML, "bbWrapper") {
 		return nil
 	}
 
@@ -1302,7 +1353,12 @@ func runXenForoExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID st
 	}, HardMaxHTMLDocChars)
 
 	doc := ParseHTMLDoc(cleaned, HardMaxHTMLDocChars)
-	posts := doc.Select("article.message--post", 40)
+	isMessageCard := false
+	posts := doc.Select("article.message--post", 25)
+	if len(posts) == 0 {
+		posts = doc.Select("div.MessageCard.js-post", 25)
+		isMessageCard = len(posts) > 0
+	}
 	if len(posts) == 0 {
 		return nil
 	}
@@ -1312,9 +1368,10 @@ func runXenForoExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID st
 		doc,
 		[]RawElementSelector{
 			{Tag: "h1", Class: "p-title-value"},
+			{Tag: "h1", Class: "messagecard__thread-title"},
 			{Tag: "h1"},
 		},
-		[]string{"h1.p-title-value", "h1"},
+		[]string{"h1.p-title-value", "h1.MessageCard__thread-title", "h1"},
 	)
 	if threadTitle == "" {
 		threadTitle = extractRawMetaTitleEscapingBracketsDeclHTML(ctx.rawHTML, "og:title")
@@ -1351,19 +1408,31 @@ func runXenForoExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID st
 	topPublished := ""
 	replyNum := 0
 
-	rawPosts := extractAllTopLevelRawElementSlicesOrBoundedDeclHTML(cleaned, "article", "message--post", "", "", 40, true)
+	var rawPosts []rawElementSpanDeclHTML
+	if isMessageCard {
+		rawPosts = extractAllTopLevelRawElementSlicesOrBoundedDeclHTML(cleaned, "div", "js-post", "", "", 25, true)
+	} else {
+		rawPosts = extractAllTopLevelRawElementSlicesOrBoundedDeclHTML(cleaned, "article", "message--post", "", "", 25, true)
+	}
 	if len(rawPosts) == 0 {
 		return nil
 	}
 	useAlignedPosts := len(rawPosts) == len(posts)
 
 	for idx, rawPost := range rawPosts {
+		if len(records) >= 25 {
+			break
+		}
 		var post *HTMLNode
 		if useAlignedPosts {
 			post = posts[idx]
 		} else {
 			pDoc := ParseHTMLDoc(rawPost.html, 256*1024)
-			post = pDoc.First("article.message--post")
+			if isMessageCard {
+				post = pDoc.First("div.MessageCard.js-post")
+			} else {
+				post = pDoc.First("article.message--post")
+			}
 		}
 		bbHTML, okBB := ExtractFirstRawElementOrBoundedHTML(rawPost.html,
 			RawElementSelector{Tag: "div", Class: "bbwrapper"},
@@ -1393,7 +1462,7 @@ func runXenForoExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID st
 				author = SanitizeScrapedMeta(stripTagsInlineEscapingBracketEntitiesGo(sp.html))
 			}
 			if author == "" && post != nil {
-				author = SanitizeScrapedMeta(escapeMarkdownLinkLabelGo(post.Text(".message-name")))
+				author = SanitizeScrapedMeta(escapeMarkdownLinkLabelGo(firstNonEmptyWave2a(post.Text(".message-name"), post.Text(".username"))))
 			}
 		}
 		if author == "" {
@@ -1800,6 +1869,9 @@ func runSramDocsExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID s
 		bodyLinks = ls
 	}
 	if bodyMD == "" && len(pdfLinks) == 0 {
+		if manualRes := extractSramManualDataDeclHTML(bounded, ctx, extractorID, models); manualRes != nil {
+			return manualRes
+		}
 		return nil
 	}
 
@@ -1837,6 +1909,162 @@ func runSramDocsExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID s
 		Title:       title,
 		Markdown:    outMD,
 		Links:       allLinks,
+	}
+}
+
+func extractSramManualDataDeclHTML(bounded string, ctx *htmlExtractContextDeclHTML, extractorID string, queryModels []string) *DeclarativePostFetchResult {
+	if !strings.Contains(bounded, `id="manual-data"`) && !strings.Contains(bounded, `id='manual-data'`) {
+		return nil
+	}
+	var manualJSON string
+	scanScriptBlocksLinearSchemaGo(bounded, HardMaxHTMLDocChars, func(attrStr, inner string) bool {
+		idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id")
+		if hasID && strings.TrimSpace(idVal) == "manual-data" {
+			manualJSON = strings.TrimSpace(inner)
+			return false
+		}
+		return true
+	})
+	if manualJSON == "" {
+		return nil
+	}
+	parsed, ok := decodeJSONWithNumbers([]byte(manualJSON))
+	if !ok {
+		return nil
+	}
+	obj, okObj := parsed.(map[string]any)
+	if !okObj || obj == nil {
+		return nil
+	}
+	title := SanitizeSchemaPlainField(jsonScalarToString(obj["title"]), 240)
+	if title == "" {
+		title = SanitizeSchemaPlainField(jsonScalarToString(obj["publicationName"]), 240)
+	}
+	if title == "" {
+		return nil
+	}
+	manualType := SanitizeSchemaPlainField(jsonScalarToString(obj["type"]), 80)
+	desc := SanitizeSchemaPlainField(jsonScalarToString(obj["metaDescription"]), 400)
+
+	var models []string
+	seenModels := make(map[string]bool)
+	for _, m := range queryModels {
+		if m != "" && !seenModels[m] {
+			seenModels[m] = true
+			models = append(models, m)
+		}
+	}
+	if filters, okF := obj["filters"].([]any); okF {
+		for _, rf := range filters {
+			fm, okFM := rf.(map[string]any)
+			if !okFM || strings.ToLower(jsonScalarToString(fm["key"])) != "models" {
+				continue
+			}
+			if opts, okO := fm["options"].([]any); okO {
+				for _, ro := range opts {
+					om, okOM := ro.(map[string]any)
+					if !okOM {
+						continue
+					}
+					val := SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(om["text"]), jsonScalarToString(om["value"])), 64)
+					if val != "" && !seenModels[val] && len(models) < 16 {
+						seenModels[val] = true
+						models = append(models, val)
+					}
+				}
+			}
+		}
+	}
+
+	var htmlParts []string
+	totalHTML := 0
+	const maxManualHTML = 28 * 1024
+	if mods, okM := obj["modules"].([]any); okM {
+		for _, rm := range mods {
+			if totalHTML >= maxManualHTML {
+				break
+			}
+			mm, okMM := rm.(map[string]any)
+			if !okMM {
+				continue
+			}
+			modTitle := SanitizeSchemaPlainField(jsonScalarToString(mm["title"]), 160)
+			var modChunks []string
+			if children, okC := mm["children"].([]any); okC {
+				for _, rc := range children {
+					if totalHTML >= maxManualHTML {
+						break
+					}
+					cm, okCM := rc.(map[string]any)
+					if !okCM {
+						continue
+					}
+					childTitle := SanitizeSchemaPlainField(jsonScalarToString(cm["title"]), 160)
+					if childTitle != "" && childTitle != modTitle {
+						modChunks = append(modChunks, "<h3>"+escapeMarkdownBracketsOnlyGo(childTitle)+"</h3>")
+					}
+					if contents, okCt := cm["content"].([]any); okCt {
+						for _, rct := range contents {
+							ctm, okCTM := rct.(map[string]any)
+							if !okCTM {
+								continue
+							}
+							frag := strings.TrimSpace(jsonScalarToString(ctm["content"]))
+							if frag == "" {
+								continue
+							}
+							modChunks = append(modChunks, frag)
+							totalHTML += len(frag)
+							if totalHTML >= maxManualHTML {
+								break
+							}
+						}
+					}
+				}
+			}
+			if len(modChunks) > 0 {
+				if modTitle != "" {
+					htmlParts = append(htmlParts, "<h2>"+escapeMarkdownBracketsOnlyGo(modTitle)+"</h2>")
+				}
+				htmlParts = append(htmlParts, modChunks...)
+			}
+		}
+	}
+
+	bodyMD := ""
+	var bodyLinks []string
+	if len(htmlParts) > 0 {
+		bodyMD, bodyLinks = ctx.htmlToMD(strings.Join(htmlParts, "\n"), ctx.baseURL)
+		bodyMD = strings.TrimSpace(bodyMD)
+	}
+	if bodyMD == "" && desc == "" {
+		return nil
+	}
+
+	var bullets []string
+	if manualType != "" {
+		bullets = append(bullets, "- **Manual Type**: "+escapeMarkdownBracketsOnlyGo(manualType))
+	}
+	if len(models) > 0 {
+		bullets = append(bullets, "- **Models**: "+escapeMarkdownBracketsOnlyGo(strings.Join(models, ", ")))
+	}
+	sections := []string{"# " + escapeMarkdownBracketsOnlyGo(title)}
+	if len(bullets) > 0 {
+		sections = append(sections, strings.Join(bullets, "\n"))
+	}
+	if desc != "" && !strings.Contains(bodyMD, desc) {
+		sections = append(sections, desc)
+	}
+	if bodyMD != "" {
+		sections = append(sections, bodyMD)
+	}
+
+	return &DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       title,
+		Description: desc,
+		Markdown:    stripDataImageURIsDeclHTML(strings.Join(sections, "\n\n")),
+		Links:       bodyLinks,
 	}
 }
 

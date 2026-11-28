@@ -32,6 +32,7 @@ const VALID_CATEGORIES = new Set([
   'research-health',
   'commerce-social',
 ]);
+export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html', 'detect-only']);
 export const VALID_CATALOG_PLATFORMS = new Set(['shopify', 'woocommerce']);
 export const VALID_HTML_MODES = new Set([
   'dom',
@@ -56,6 +57,182 @@ export const VALID_HTML_MODES = new Set([
   'dover_html',
   'sitecore_jss_html',
   'giant_liv_html',
+  'vtex_html',
+  'sap_occ_html',
+  'oracle_commerce_html',
+  'hcl_wcs_html',
+  'lightspeed_ecom_html',
+  'algolia_html',
+  'searchspring_html',
+  'bazaarvoice_html',
+  'powerreviews_html',
+  'yotpo_html',
+  'stockist_html',
+  'storemapper_html',
+  'storerocket_html',
+  'yext_locator_html',
+  'smartetailing_html',
+  'khoros_html',
+  'statuspage_html',
+  'aem_html',
+  'arc_xp_html',
+  'townnews_blox_html',
+  'ecwid_html',
+  'big_cartel_html',
+  'wix_stores_html',
+  'square_online_html',
+  'spree_solidus_html',
+  'medusa_html',
+  'saleor_html',
+  'prestashop_html',
+  'legacy_cart_html',
+  'headless_commerce_html',
+  'constructor_io_html',
+  'bloomreach_discovery_html',
+  'klevu_html',
+  'coveo_html',
+  'small_search_html',
+  'okendo_html',
+  'judgeme_html',
+  'stamped_loox_junip_html',
+  'trustpilot_html',
+  'dealer_locator_pack_html',
+  'bike_index_html',
+  'specialized_html',
+  'outdoor_retail_specs_html',
+  'trailforks_mtb_html',
+  'ebike_state_laws_html',
+  'cpsc_ebike_battery_html',
+  'freshdesk_portal_html',
+  'intercom_help_html',
+  'helpscout_docs_html',
+  'kb_platform_pack_html',
+  'servicenow_kb_html',
+  'salesforce_knowledge_html',
+  'confluence_public_html',
+  'notion_public_site_html',
+  'vanilla_forums_html',
+  'classic_forum_pack_html',
+  'modern_community_pack_html',
+  'status_page_pack_html',
+  'changelog_roadmap_html',
+  'headless_cms_html',
+  'hubspot_cms_html',
+  'congress_gov_html',
+  'regulations_gov_html',
+  'courtlistener_html',
+  'supremecourt_html',
+  'uscode_house_html',
+  'state_legislatures_html',
+  'municode_html',
+  'ecode360_html',
+  'amlegal_html',
+  'fec_html',
+  'senate_lda_html',
+  'sam_gov_html',
+  'grants_gov_html',
+  'fpds_sam_awards_html',
+  'treasury_fiscal_html',
+  'propublica_nonprofit_html',
+  'irs_teos_html',
+  'fdic_bankfind_html',
+  'ncua_html',
+  'cfpb_complaints_html',
+  'opencorporates_html',
+  'state_sos_html',
+  'fred_html',
+  'bls_html',
+  'bea_html',
+  'census_html',
+  'eia_html',
+  'usda_fdc_html',
+  'college_scorecard_html',
+  'nces_ipeds_html',
+  'nppes_npi_html',
+  'cms_data_html',
+  'dailymed_html',
+  'medlineplus_html',
+  'cdc_wonder_html',
+  'hrsa_samhsa_html',
+  'fmcsa_safer_html',
+  'faa_registry_html',
+  'bts_transtats_html',
+  'transitland_html',
+  'auto_dealer_html',
+  'weather_gov_html',
+  'noaa_ncei_html',
+  'noaa_tides_html',
+  'epa_echo_html',
+  'airnow_html',
+  'nps_html',
+  'recreation_gov_html',
+  'openstreetmap_html',
+  'uspto_patentsview_html',
+  'uspto_tsdr_html',
+  'uspto_ppubs_html',
+  'copyright_office_html',
+  'loc_gov_html',
+  'chronicling_america_html',
+  'national_archives_html',
+  'dpla_html',
+  'smithsonian_open_access_html',
+  'home_depot_lowes_html',
+  'electronics_retail_specs_html',
+  'home_goods_jsonld_html',
+  'auto_parts_fitment_html',
+  'hardware_farm_specs_html',
+  'brightspot_html',
+  'gannett_usatoday_html',
+  'wp_vip_newspack_html',
+  'nyt_html',
+  'npr_pbs_html',
+  'ap_news_html',
+  'medium_html',
+  'newsletter_archives_html',
+  'newswire_html',
+  'podcasts_apple_html',
+  'vimeo_html',
+  'wistia_html',
+  'brightcove_html',
+  'jwplayer_html',
+  'twitch_kick_html',
+  'rumble_odysee_html',
+  'usajobs_html',
+  'midmarket_career_html',
+  'hourly_smb_ats_html',
+  'enterprise_ats_full_html',
+  'tech_job_boards_jsonld_html',
+  'state_workforce_boards_html',
+  'deps_dev_html',
+  'docs_rs_html',
+  'readthedocs_sphinx_html',
+  'javadoc_dokka_html',
+  'cran_html',
+  'cocoapods_html',
+  'chocolatey_html',
+  'snapcraft_html',
+  'repology_html',
+  'mcp_directory_html',
+  'api_docs_portal_html',
+  'kaggle_html',
+  'replicate_html',
+  'civitai_html',
+  'edge_cloud_changelog_html',
+  'eventbrite_html',
+  'ticketmaster_html',
+  'meetup_luma_html',
+  'bbb_html',
+  'county_assessor_html',
+  'hud_fhfa_html',
+  'mlb_statsapi_html',
+  'nhl_api_html',
+  'strava_segments_html',
+  'slideshare_html',
+  'speakerdeck_html',
+  'public_share_html',
+  'typeform_html',
+  'jotform_html',
+  'booking_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -252,6 +429,7 @@ function isExemptSapAtsExactClaim(wildOwnerId, wildPat, exactOwnerId, exactDom) 
 const SCHEMA_KEYS = {
   manifest: new Set([
     'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'exampleUrls',
+    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
   route: new Set(['match', 'twin', 'extract']),
@@ -268,18 +446,23 @@ const SCHEMA_KEYS = {
     'minLen', 'maxLen', 'greedy', 'optional', 'transform',
   ]),
   queryParam: new Set([
-    'name', 'names', 'param', 'charset', 'minLen', 'maxLen', 'optional', 'default', 'transform',
+    'name', 'names', 'param', 'charset', 'allowValues', 'minLen', 'maxLen', 'optional', 'default', 'transform',
   ]),
   hostSubdomain: new Set(['suffix', 'param', 'reserved', 'stripOptional2LetterRegion']),
   hostMap: new Set(['param', 'exact', 'stripWww', 'suffixSubdomain']),
   scanSegment: new Set([
-    'afterLiteral', 'lastOrBeforeLiteral', 'param', 'charset',
+    'afterLiteral', 'lastOrBeforeLiteral', 'scanLast', 'param', 'charset',
     'stripPrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
   ]),
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
-    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept', 'maxBytes',
+    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes',
+    'requires_page_key_opt_in', 'auth_mode',
+  ]),
+  detectOnly: new Set([
+    'official_api', 'recommended_mcp', 'handoff_adapter', 'allow_json_ld_fallback', 'reason', 'guidance',
   ]),
   overridePathIf: new Set(['matchPaths', 'newPath']),
   extract: new Set([
@@ -405,6 +588,9 @@ function validateMatch(match, ctxPath) {
   }
   if (match.scanSegment) {
     assertAllowedKeys(match.scanSegment, SCHEMA_KEYS.scanSegment, `${ctxPath}.scanSegment`);
+    if (match.scanSegment.scanLast !== undefined && typeof match.scanSegment.scanLast !== 'boolean') {
+      throw new Error(`${ctxPath}.scanSegment.scanLast: must be boolean`);
+    }
   }
   if (match.splitOnSegment) {
     assertAllowedKeys(match.splitOnSegment, SCHEMA_KEYS.splitOnSegment, `${ctxPath}.splitOnSegment`);
@@ -445,9 +631,15 @@ function validateExtract(ext, ctxPath) {
   }
   for (const [i, ml] of (ext.metaLine ?? []).entries()) {
     assertAllowedKeys(ml, SCHEMA_KEYS.bullet, `${ctxPath}.metaLine[${i}]`);
+    if (typeof ml.label === 'string' && /[{}]/.test(ml.label)) {
+      throw new Error(`${ctxPath}.metaLine[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
   }
   for (const [i, b] of (ext.bullets ?? []).entries()) {
     assertAllowedKeys(b, SCHEMA_KEYS.bullet, `${ctxPath}.bullets[${i}]`);
+    if (typeof b.label === 'string' && /[{}]/.test(b.label)) {
+      throw new Error(`${ctxPath}.bullets[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
   }
   for (const [i, sec] of (ext.sections ?? []).entries()) {
     assertAllowedKeys(sec, SCHEMA_KEYS.section, `${ctxPath}.sections[${i}]`);
@@ -521,6 +713,48 @@ function validateTwin(manifest, twin, ctxPath) {
   }
   if (twin.id !== undefined && !VALID_ID_RE.test(twin.id)) {
     throw new Error(`${ctxPath}.id: invalid twin id "${twin.id}"`);
+  }
+  if (twin.requires_page_key_opt_in !== undefined && typeof twin.requires_page_key_opt_in !== 'boolean') {
+    throw new Error(`${ctxPath}.requires_page_key_opt_in: must be boolean`);
+  }
+  if (twin.auth_mode !== undefined && (typeof twin.auth_mode !== 'string' || !VALID_AUTH_MODES.has(twin.auth_mode))) {
+    throw new Error(`${ctxPath}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
+  }
+  if (twin.method !== undefined && twin.method !== 'GET' && twin.method !== 'POST') {
+    throw new Error(`${ctxPath}.method: must be "GET" or "POST"`);
+  }
+  if (twin.requestBody !== undefined && (typeof twin.requestBody !== 'string' || twin.requestBody.length > 16_384)) {
+    throw new Error(`${ctxPath}.requestBody: must be a string <= 16384 chars`);
+  }
+  if (twin.contentType !== undefined && (!isAsciiPrintable(twin.contentType) || twin.contentType.length > 128)) {
+    throw new Error(`${ctxPath}.contentType: must be printable ASCII <= 128 chars`);
+  }
+  if (twin.headers !== undefined) {
+    if (!twin.headers || typeof twin.headers !== 'object' || Array.isArray(twin.headers)) {
+      throw new Error(`${ctxPath}.headers: must be string map`);
+    }
+    const entries = Object.entries(twin.headers);
+    if (entries.length > 8) throw new Error(`${ctxPath}.headers: exceeds 8 entries`);
+    let totalBytes = 0;
+    for (const [hk, hv] of entries) {
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(hk)) {
+        throw new Error(`${ctxPath}.headers: invalid header name "${hk}"`);
+      }
+      const lk = hk.toLowerCase();
+      if (
+        ['host', 'user-agent', 'authorization', 'cookie', 'cookie2', 'set-cookie', 'connection', 'keep-alive',
+          'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding',
+          'upgrade', 'content-length', 'via', 'forwarded', 'signature', 'signature-input', 'signature-agent'].includes(lk) ||
+        lk.startsWith('proxy-') || lk.startsWith('sec-') || lk.startsWith('cf-') || lk.startsWith('x-forwarded-') || lk.startsWith('x-real-ip')
+      ) {
+        throw new Error(`${ctxPath}.headers: forbidden header "${hk}"`);
+      }
+      if (typeof hv !== 'string' || !isAsciiPrintable(hv)) {
+        throw new Error(`${ctxPath}.headers["${hk}"]: must be printable ASCII string`);
+      }
+      totalBytes += hk.length + hv.length;
+      if (totalBytes > 2048) throw new Error(`${ctxPath}.headers: exceeds 2048 bytes`);
+    }
   }
   if (
     twin.maxBytes !== undefined &&
@@ -638,6 +872,57 @@ export function validateManifest(m, fileLabel) {
   if (!Array.isArray(m.exampleUrls) || m.exampleUrls.length === 0 || !m.exampleUrls.every((u) => typeof u === 'string' && u.startsWith('https://'))) {
     throw new Error(`${fileLabel}: exampleUrls must be non-empty https:// string[]`);
   }
+  if (m.auth_mode !== undefined && (typeof m.auth_mode !== 'string' || !VALID_AUTH_MODES.has(m.auth_mode))) {
+    throw new Error(`${fileLabel}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
+  }
+  if (m.requires_page_key_opt_in !== undefined && typeof m.requires_page_key_opt_in !== 'boolean') {
+    throw new Error(`${fileLabel}.requires_page_key_opt_in: must be boolean`);
+  }
+  if (
+    m.user_agent_profile !== undefined &&
+    (!isAsciiPrintable(m.user_agent_profile) || m.user_agent_profile.length > 128)
+  ) {
+    throw new Error(`${fileLabel}.user_agent_profile: must be a printable ASCII string (<= 128 chars)`);
+  }
+  if (
+    m.min_interval_ms !== undefined &&
+    (!Number.isInteger(m.min_interval_ms) || m.min_interval_ms < 0 || m.min_interval_ms > 604_800_000)
+  ) {
+    throw new Error(`${fileLabel}.min_interval_ms: must be an integer between 0 and 604800000`);
+  }
+  if (
+    m.max_cache_ttl_ms !== undefined &&
+    (!Number.isInteger(m.max_cache_ttl_ms) || m.max_cache_ttl_ms < 0 || m.max_cache_ttl_ms > 604_800_000)
+  ) {
+    throw new Error(`${fileLabel}.max_cache_ttl_ms: must be an integer between 0 and 604800000`);
+  }
+  if (
+    m.max_concurrent !== undefined &&
+    (!Number.isInteger(m.max_concurrent) || m.max_concurrent < 0 || m.max_concurrent > 100)
+  ) {
+    throw new Error(`${fileLabel}.max_concurrent: must be an integer between 0 and 100`);
+  }
+  if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
+    throw new Error(`${fileLabel}.strict_robots: must be boolean`);
+  }
+  if (m.detect_only !== undefined) {
+    assertAllowedKeys(m.detect_only, SCHEMA_KEYS.detectOnly, `${fileLabel}.detect_only`);
+    for (const sField of ['official_api', 'recommended_mcp', 'handoff_adapter', 'reason', 'guidance']) {
+      if (m.detect_only[sField] !== undefined && typeof m.detect_only[sField] !== 'string') {
+        throw new Error(`${fileLabel}.detect_only.${sField}: must be string`);
+      }
+    }
+    if (
+      m.detect_only.handoff_adapter !== undefined &&
+      m.detect_only.handoff_adapter !== '' &&
+      !VALID_ID_RE.test(m.detect_only.handoff_adapter)
+    ) {
+      throw new Error(`${fileLabel}.detect_only.handoff_adapter: invalid adapter id "${m.detect_only.handoff_adapter}"`);
+    }
+    if (m.detect_only.allow_json_ld_fallback !== undefined && typeof m.detect_only.allow_json_ld_fallback !== 'boolean') {
+      throw new Error(`${fileLabel}.detect_only.allow_json_ld_fallback: must be boolean`);
+    }
+  }
 
   const hasSingle = Boolean(m.match || m.twin || m.extract);
   if (hasSingle && (!m.match || !m.twin || !m.extract)) {
@@ -711,6 +996,9 @@ export function validateManifest(m, fileLabel) {
     }
     for (const [bi, b] of (hr.bullets ?? []).entries()) {
       assertAllowedKeys(b, SCHEMA_KEYS.bullet, `${fileLabel}.htmlRoutes[${i}].bullets[${bi}]`);
+      if (typeof b.label === 'string' && /[{}]/.test(b.label)) {
+        throw new Error(`${fileLabel}.htmlRoutes[${i}].bullets[${bi}].label: template variables ({...}) are forbidden in labels`);
+      }
     }
     if (hr.extract) {
       validateExtract(hr.extract, `${fileLabel}.htmlRoutes[${i}].extract`);
@@ -728,9 +1016,14 @@ export function validateManifest(m, fileLabel) {
     }
   }
 
-  const totalRoutes = (hasSingle ? 1 : 0) + (m.routes?.length ?? 0) + (m.htmlRoutes?.length ?? 0) + (m.catalog ? 1 : 0);
+  const totalRoutes =
+    (hasSingle ? 1 : 0) +
+    (m.routes?.length ?? 0) +
+    (m.htmlRoutes?.length ?? 0) +
+    (m.catalog ? 1 : 0) +
+    (m.detect_only ? 1 : 0);
   if (totalRoutes === 0) {
-    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, or catalog`);
+    throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, catalog, or detect_only`);
   }
 }
 
@@ -855,7 +1148,7 @@ if (isMainModule) {
 
   validateManifestSet(parsedEntries);
   const manifests = parsedEntries.map((e) => e.obj);
-  const canonicalJson = `${JSON.stringify({ version: 2, manifests }, null, 2)}\n`;
+  const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
 
   if (checkOnly) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';

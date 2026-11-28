@@ -97,7 +97,8 @@ export {
   resolveSiteExtractorTwin,
 } from ${JSON.stringify(join(hubRoot, 'src', 'extractors', 'registry.ts'))};
 export { runAdapterSyncInBulkhead } from ${JSON.stringify(join(hubRoot, 'src', 'adapter-sandbox.ts'))};
-export { extractHtmlDocument } from ${JSON.stringify(join(hubRoot, 'src', 'scrape.ts'))};
+export { extractHtmlDocument, isTrustedTwinRedirectUrl } from ${JSON.stringify(join(hubRoot, 'src', 'scrape.ts'))};
+export { classifyContentState } from ${JSON.stringify(join(hubRoot, 'src', 'waf.ts'))};
 export { fetchOverflowRobots, isRobotsAllowed } from ${JSON.stringify(join(hubRoot, 'src', 'overflow.ts'))};
 `,
   'utf8',
@@ -128,6 +129,8 @@ try {
     resolveSiteExtractorTwin,
     runAdapterSyncInBulkhead,
     extractHtmlDocument,
+    isTrustedTwinRedirectUrl,
+    classifyContentState,
     fetchOverflowRobots,
     isRobotsAllowed,
   } = mod;
@@ -306,7 +309,9 @@ try {
               ? `From 0123456789abcdef Mon Sep 17 00:00:00 2001\nSubject: [PATCH] ${sd.str.slice(0, 120)}\n---\n a.txt | 1 +\n---\ndiff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n+${sd.str.slice(0, 200)}\n`
               : ext.textMode === 'html_document'
                 ? `<!doctype html><html><head><title>Twin Doc ${sd.str.slice(0, 60)}</title></head><body><main><h1>Document Heading</h1><p>${sd.str}</p><a href="${sd.url}">Reference</a><a href="${sd.badUrl}">Bad</a></main></body></html>`
-                : `# Markdown Twin\n\n${sd.str}\n`,
+                : ext.textMode === 'kml_placemarks'
+                  ? `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Map ${sd.str.slice(0, 60)}</name><Folder><name>Layer 1</name><Placemark><name>Spot ${sd.str.slice(0, 60)}</name><description><![CDATA[<p>${sd.str}</p>]]></description><ExtendedData><Data name="gx_media_links"><value>${sd.url} ${sd.badUrl}</value></Data></ExtendedData><Point><coordinates>-105.2705,40.015,0</coordinates></Point></Placemark></Folder></Document></kml>`
+                  : `# Markdown Twin\n\n${sd.str}\n`,
       }));
     }
 
@@ -656,16 +661,53 @@ try {
           ? [{ match: rawManifest.match, twin: rawManifest.twin, extract: rawManifest.extract }]
           : [];
 
+    const isPageKeyManifest = Boolean(
+      rawManifest?.auth_mode === 'page-key' ||
+        rawManifest?.requires_page_key_opt_in ||
+        rawManifest?.twin?.requires_page_key_opt_in ||
+        rawManifest?.twin?.auth_mode === 'page-key' ||
+        manifestRoutes.some((r) => Boolean(r.twin?.requires_page_key_opt_in || r.twin?.auth_mode === 'page-key')),
+    );
+
     if (typeof adapter.resolveTwin === 'function') {
       let testedTwins = 0;
       const seenTwinIds = new Set();
       for (const sampleUrl of adapter.exampleUrls) {
         const parsedUrl = new URL(sampleUrl);
         const parts = parsedUrl.pathname.split('/').filter(Boolean);
+        if (isPageKeyManifest) {
+          const offBox = runAdapterSyncInBulkhead(
+            adapter.id,
+            (ctx) => adapter.resolveTwin(ctx),
+            {
+              url: parsedUrl,
+              urlStr: sampleUrl,
+              host: parsedUrl.hostname.toLowerCase(),
+              path: parsedUrl.pathname,
+              parts,
+              allowPageKeyTwins: false,
+            },
+          );
+          if (!offBox.ok) {
+            throw new Error(`[${adapter.id}] resolveTwin(allowPageKeyTwins=false) threw in bulkhead: ${offBox.error}`);
+          }
+          if (offBox.value && (offBox.value.requiresPageKeyOptIn || offBox.value.authMode === 'page-key')) {
+            throw new Error(
+              `[${adapter.id}] page-key twin unexpectedly resolved with allowPageKeyTwins=false on ${sampleUrl}`,
+            );
+          }
+        }
         const twinBox = runAdapterSyncInBulkhead(
           adapter.id,
           (ctx) => adapter.resolveTwin(ctx),
-          { url: parsedUrl, urlStr: sampleUrl, host: parsedUrl.hostname.toLowerCase(), path: parsedUrl.pathname, parts },
+          {
+            url: parsedUrl,
+            urlStr: sampleUrl,
+            host: parsedUrl.hostname.toLowerCase(),
+            path: parsedUrl.pathname,
+            parts,
+            allowPageKeyTwins: isPageKeyManifest,
+          },
         );
         if (!twinBox.ok) {
           throw new Error(`[${adapter.id}] resolveTwin threw in bulkhead: ${twinBox.error}`);
@@ -796,7 +838,13 @@ try {
       if (targetSlug && fx.adapterId !== targetSlug) continue;
       fixturesChecked++;
       if (fx.mode === 'twin') {
-        const twin = resolveSiteExtractorTwin(fx.inputUrl);
+        if (fx.allowPageKeyTwins === true) {
+          const twinOff = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false });
+          if (twinOff) {
+            throw new Error(`[fixture ${file}] Expected page-key twin "${fx.adapterId}" to return null when allowPageKeyTwins=false`);
+          }
+        }
+        const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
         if (!twin || (twin.id !== fx.adapterId && !twin.id.startsWith(`${fx.adapterId}-`))) {
           throw new Error(`[fixture ${file}] Expected twin "${fx.adapterId}" for ${fx.inputUrl} (got ${twin?.id ?? 'null'})`);
         }
@@ -813,6 +861,42 @@ try {
         for (const needle of fx.expectMarkdownIncludes ?? []) {
           if (!out.markdown.includes(needle)) {
             throw new Error(`[fixture ${file}] HTML Markdown missing expected "${needle}"`);
+          }
+        }
+      }
+      for (const nc of fx.negativeCases ?? []) {
+        const ncUrl = nc.inputUrl || fx.inputUrl;
+        const ncFinal = nc.finalUrl || ncUrl;
+        const ncStatus = typeof nc.status === 'number' ? nc.status : 200;
+        if (fx.mode === 'twin') {
+          if (nc.finalUrl && nc.finalUrl !== ncUrl) {
+            const trusted = isTrustedTwinRedirectUrl(fx.adapterId, fx.expectedFetchUrl || ncUrl, { finalUrl: ncFinal });
+            if (trusted) {
+              throw new Error(`[fixture ${file}] negativeCase "${nc.name}" expected redirect ${ncFinal} to be rejected`);
+            }
+          } else {
+            const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+            const negOut = twin ? twin.formatTwin(nc.payload, ncUrl, simpleHtmlToMd) : null;
+            if (negOut && negOut.markdown?.trim()) {
+              throw new Error(`[fixture ${file}] negativeCase "${nc.name}" unexpectedly produced twin output`);
+            }
+          }
+        } else if (fx.mode === 'html') {
+          const negHtml = applyPostFetchSiteExtractor(nc.payload, ncFinal, '', simpleHtmlToMd);
+          if (negHtml && negHtml.extractorId === fx.adapterId) {
+            throw new Error(`[fixture ${file}] negativeCase "${nc.name}" unexpectedly matched HTML extractor "${fx.adapterId}"`);
+          }
+        }
+        if (ncStatus >= 200 && ncStatus < 300) {
+          const cs = classifyContentState({
+            status: ncStatus,
+            url: ncUrl,
+            finalUrl: ncFinal,
+            rawHtml: nc.payload,
+            markdown: '',
+          });
+          if (cs.state === 'active') {
+            throw new Error(`[fixture ${file}] negativeCase "${nc.name}" unexpectedly classified as active`);
           }
         }
       }

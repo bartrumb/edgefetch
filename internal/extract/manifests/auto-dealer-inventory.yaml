@@ -1,0 +1,33 @@
+# Shared Go + TypeScript Declarative Site Adapter: Auto Dealer Inventory (#120)
+id: auto-dealer-inventory
+name: Auto Dealer Inventory (Universal)
+category: commerce-social
+description: "Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extractor for Dealer.com, Dealer Inspire, and DealerOn storefronts."
+domains:
+  - www.johneaglehonda.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.johneaglehonda.com/used-inventory/index.htm"
+  - "https://www.johneaglehonda.com/used/Honda/2021-Honda-Accord--for-sale-houston-texas-f65329b9ac180db0f233180fce0b2e1d.htm"
+
+htmlRoutes:
+  - id: auto-dealer-inventory
+    match:
+      anyOf:
+        - pathPrefix: /used-inventory/
+        - pathPrefix: /new-inventory/
+        - pathPrefix: /all-inventory/
+        - pathPrefix: /certified-inventory/
+        - pathPrefix: /inventory/
+        - pathPrefix: /used/
+        - pathPrefix: /new/
+        - pathPrefix: /vehicles/
+        - pathPrefix: /vehicle/
+        - pathPrefix: /vdp/
+        - pathPrefix: /srp/
+        - pathEquals:
+            - /searchused.aspx
+            - /searchnew.aspx
+            - /searchall.aspx
+    mode: auto_dealer_html

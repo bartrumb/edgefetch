@@ -1,0 +1,38 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://nvidia.eightfold.ai/careers/job/893391708161",
+  "expectedFetchUrl": "https://nvidia.eightfold.ai/api/pcsx/position_details?position_id=893391708161",
+  "mockPayload": "{\"status\":200,\"data\":{\"id\":893391708161,\"name\":\"Senior Systems Software Engineer\",\"department\":\"Architecture & Systems\",\"locations\":[\"Santa Clara, CA, United States\"],\"workLocationOption\":\"onsite\",\"postedTs\":1731628800,\"canonicalPositionUrl\":\"https://nvidia.eightfold.ai/careers/job/893391708161\",\"jobDescription\":\"<p>Design and optimize low-latency GPU runtime kernels and compiler toolchains.</p>\"}}",
+  "expectTitleIncludes": "Senior Systems Software Engineer",
+  "expectMarkdownIncludes": [
+    "893391708161",
+    "Architecture & Systems",
+    "Santa Clara, CA, United States",
+    "low-latency GPU runtime kernels"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-api-error",
+      "status": 404,
+      "payload": "{\"status\":404,\"error\":\"position_not_found\",\"message\":\"Position does not exist\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://nvidia.eightfold.ai/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Careers service is undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-json-shell",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

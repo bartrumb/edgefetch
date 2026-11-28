@@ -143,7 +143,7 @@ func formatPaylocityFeedJSONGo(rawBytes []byte, params map[string]string, origUR
 		if !okO {
 			continue
 		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "title"))
+		title := SanitizeScrapedMeta(strFieldM4(obj, "title", "JobTitle", "jobTitle", "Title"))
 		if title == "" {
 			continue
 		}
@@ -1591,7 +1591,7 @@ func runUkgProHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID
 						if !okM {
 							continue
 						}
-						title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title"))
+						title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title", "JobTitle", "jobTitle"))
 						if title == "" {
 							continue
 						}
@@ -1686,7 +1686,7 @@ func runPaylocityHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extracto
 		if !okM {
 			continue
 		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title"))
+		title := SanitizeScrapedMeta(strFieldM4(obj, "Title", "title", "JobTitle", "jobTitle"))
 		if title == "" {
 			continue
 		}
@@ -1870,7 +1870,7 @@ func runDoverHTMLExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID 
 		if !okM {
 			continue
 		}
-		title := SanitizeScrapedMeta(strFieldM4(obj, "title"))
+		title := SanitizeScrapedMeta(strFieldM4(obj, "title", "JobTitle", "jobTitle", "Title"))
 		if title == "" {
 			continue
 		}

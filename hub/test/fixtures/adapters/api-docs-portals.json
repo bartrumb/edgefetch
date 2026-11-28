@@ -1,0 +1,36 @@
+{
+  "adapterId": "api-docs-portals",
+  "mode": "twin",
+  "inputUrl": "https://petstore3.swagger.io/api/v3/openapi.json",
+  "expectedFetchUrl": "https://petstore3.swagger.io/api/v3/openapi.json",
+  "mockPayload": "{\"openapi\":\"3.0.4\",\"info\":{\"title\":\"Swagger Petstore - OpenAPI 3.0\",\"version\":\"1.0.27\",\"description\":\"Sample Pet Store Server based on the OpenAPI 3.0 specification.\"},\"servers\":[{\"url\":\"https://petstore3.swagger.io/api/v3\"}],\"paths\":{\"/pet\":{\"put\":{\"summary\":\"Update an existing pet\",\"operationId\":\"updatePet\"},\"post\":{\"summary\":\"Add a new pet to the store\",\"operationId\":\"addPet\"}}}}",
+  "expectTitleIncludes": "Swagger Petstore",
+  "expectMarkdownIncludes": [
+    "OpenAPI",
+    "3.0.4",
+    "/pet"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Spec not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://petstore3.swagger.io/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-openapi-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

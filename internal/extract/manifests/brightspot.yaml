@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Brightspot CMS (#147)
+id: brightspot
+name: Brightspot Publishing CMS
+category: commerce-social
+description: "Extracts NewsArticle JSON-LD and Brightspot RichText article bodies across Brightspot-powered newsrooms."
+domains:
+  - www.latimes.com
+  - news.byu.edu
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides"
+
+htmlRoutes:
+  - id: brightspot
+    match:
+      exactSegments: false
+    mode: brightspot_html

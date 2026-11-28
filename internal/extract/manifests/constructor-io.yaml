@@ -1,0 +1,49 @@
+# Shared Go + TypeScript Declarative Site Adapter: Constructor.io Search (page-key opt-in)
+id: constructor-io
+name: Constructor.io On-Site Search
+category: commerce-social
+description: "Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+domains:
+  - ac.cnstrc.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10"
+
+routes:
+  - match:
+      anyOf:
+        - hostSubdomain:
+            suffix: .cnstrc.com
+            param: regionHost
+          pathSegments:
+            - search
+            - param: query
+              charset: url_seg
+              minLen: 1
+              maxLen: 200
+        - hostSubdomain:
+            suffix: .cnstrc.com
+            param: regionHost
+          pathSegments:
+            - v1
+            - search
+            - param: query
+              charset: url_seg
+              minLen: 1
+              maxLen: 200
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: constructor_io
+
+htmlRoutes:
+  - id: constructor-io
+    match:
+      exactSegments: false
+    mode: constructor_io_html

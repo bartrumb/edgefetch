@@ -1,0 +1,69 @@
+# Shared Go + TypeScript Declarative Site Adapter: Rumble & Odysee (#162)
+id: rumble-odysee
+name: Rumble & Odysee Video
+category: commerce-social
+description: "Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee HTML without hitting disallowed rumble.com/api/* routes."
+domains:
+  - rumble.com
+  - www.rumble.com
+  - odysee.com
+  - www.odysee.com
+  - api.na-backend.odysee.com
+auth_mode: pub
+exampleUrls:
+  - "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e"
+  - "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json"
+  - "https://www.rumble.com/c/Rumble"
+
+routes:
+  - match:
+      hosts:
+        - odysee.com
+        - www.odysee.com
+      pathEquals:
+        - /$/oembed
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: rumble_odysee_json
+
+  - match:
+      hosts:
+        - odysee.com
+        - www.odysee.com
+      exactSegments: true
+      pathSegments:
+        - param: chan
+          charset: at_handle
+          minLen: 2
+          maxLen: 100
+        - param: claimSlug
+          charset: url_seg
+          minLen: 2
+          maxLen: 180
+    twin:
+      fetchUrl: "https://{host}/$/oembed?url=https%3A%2F%2F{host}%2F{chan}%2F{claimSlug}&format=json"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: rumble_odysee_json
+
+  - match:
+      hosts:
+        - api.na-backend.odysee.com
+      pathEquals:
+        - /api/v1/proxy
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: rumble_odysee_json
+
+htmlRoutes:
+  - id: rumble-odysee
+    match:
+      exactSegments: false
+    mode: rumble_odysee_html

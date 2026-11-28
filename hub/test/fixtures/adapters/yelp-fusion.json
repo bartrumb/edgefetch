@@ -1,0 +1,42 @@
+{
+  "adapterId": "yelp-fusion",
+  "mode": "twin",
+  "inputUrl": "https://api.yelp.com/v3/businesses/search?term=coffee&location=San+Francisco",
+  "expectedFetchUrl": "https://api.yelp.com/v3/businesses/search?term=coffee&location=San+Francisco",
+  "mockPayload": "{\"total\":2,\"businesses\":[{\"id\":\"WavvLdfdP6g8aZTtbBQHTw\",\"alias\":\"sightglass-coffee-san-francisco\",\"name\":\"Sightglass Coffee\",\"rating\":4.5,\"review_count\":842,\"price\":\"$$\",\"categories\":[{\"alias\":\"coffee\",\"title\":\"Coffee & Tea\"}],\"location\":{\"address1\":\"270 7th St\",\"city\":\"San Francisco\",\"state\":\"CA\",\"zip_code\":\"94103\",\"display_address\":[\"270 7th St\",\"San Francisco, CA 94103\"]},\"display_phone\":\"(415) 861-1313\",\"is_closed\":false,\"url\":\"https://www.yelp.com/biz/sightglass-coffee-san-francisco\"},{\"id\":\"4kMBvIEWPxWkWKFN__8SxQ\",\"alias\":\"blue-bottle-coffee-san-francisco\",\"name\":\"Blue Bottle Coffee\",\"rating\":4.3,\"review_count\":615,\"price\":\"$$\",\"categories\":[{\"alias\":\"coffee\",\"title\":\"Coffee & Tea\"}],\"location\":{\"address1\":\"66 Mint St\",\"city\":\"San Francisco\",\"state\":\"CA\",\"zip_code\":\"94103\",\"display_address\":[\"66 Mint St\",\"San Francisco, CA 94103\"]},\"display_phone\":\"(510) 653-3394\",\"is_closed\":false,\"url\":\"https://www.yelp.com/biz/blue-bottle-coffee-san-francisco\"}]}",
+  "expectTitleIncludes": "Yelp Fusion Businesses",
+  "expectMarkdownIncludes": [
+    "Sightglass Coffee",
+    "Blue Bottle Coffee",
+    "Coffee & Tea",
+    "San Francisco, CA 94103"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-400-validation-error",
+      "status": 400,
+      "payload": "{\"error\":{\"code\":\"VALIDATION_ERROR\",\"description\":\"Authorization is a required parameter.\"}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"BUSINESS_NOT_FOUND\",\"description\":\"The requested business could not be found.\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.yelp.com/error",
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-businesses-array",
+      "status": 200,
+      "payload": "{\"total\":0,\"businesses\":[]}"
+    }
+  ]
+}

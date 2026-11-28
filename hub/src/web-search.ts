@@ -32,7 +32,12 @@ import {
 } from './otel';
 import { decodeHtmlEntities } from './scrape';
 import { D1FtsSearchIndex, executeExtractCall, resolveUserCollectionId } from './search-index';
-import { isPrivateRequestPayload, type OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+} from './storage';
 import {
   buildWikipediaDirectTitleGuessUrl,
   extractWikipediaLangFromHost,
@@ -1062,6 +1067,9 @@ export async function executeSearchCall(params: {
   const runSearchCall = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
   const { payload, env, executeHubFetch, source = 'search', userId = 'owner' } = params;
   const isPrivateSearch = isPrivateRequestPayload(payload as Record<string, unknown>, userId);
+  if (findCallerCookieRejection(payload).rejected) {
+    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateSearch) };
+  }
   const allowLiveFetch = params.allowLiveFetch !== false;
   const providerFetchFn = params.providerFetchFn ?? fetch;
   const enforcePacing = params.providerFetchFn === undefined;

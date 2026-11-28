@@ -1,0 +1,36 @@
+{
+  "adapterId": "rippling-board",
+  "mode": "twin",
+  "inputUrl": "https://ats.rippling.com/rippling/jobs",
+  "expectedFetchUrl": "https://api.rippling.com/platform/api/ats/v1/board/rippling/jobs",
+  "mockPayload": "[{\"uuid\":\"96601a74-e7b6-469d-8c69-6fdfd1c83bc0\",\"name\":\"Account Executive, Accountant Channel (East Coast)\",\"department\":{\"label\":\"Sales\"},\"url\":\"https://ats.rippling.com/rippling/jobs/96601a74-e7b6-469d-8c69-6fdfd1c83bc0\",\"workLocation\":{\"label\":\"MD\"}},{\"uuid\":\"96601a74-e7b6-469d-8c69-6fdfd1c83bc0\",\"name\":\"Account Executive, Accountant Channel (East Coast)\",\"department\":{\"label\":\"Sales\"},\"url\":\"https://ats.rippling.com/rippling/jobs/96601a74-e7b6-469d-8c69-6fdfd1c83bc0\",\"workLocation\":{\"label\":\"NY\"}}]",
+  "expectTitleIncludes": "rippling — Rippling Job Board (1 open roles)",
+  "expectMarkdownIncludes": [
+    "Account Executive, Accountant Channel (East Coast)",
+    "Sales",
+    "MD; NY"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"error\":\"Board not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ats.rippling.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-html-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    }
+  ]
+}

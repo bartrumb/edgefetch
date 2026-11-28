@@ -295,6 +295,16 @@ export function extractShopware6ProductHtml(ctx: HtmlExtractContext, extractorId
   return callCoreWasmRaw<{ result: PostFetchSiteResult | null }>('commerce_extract_shopware6_html', meta, String(ctx.rawHtml ?? loose.html ?? '')).result ?? null;
 }
 
+export function formatWave2aCommerceMode(mode: string, rawBody: string, origUrl: string): TwinFormattedDoc | null {
+  return (
+    callCoreWasmRaw<{ doc: TwinFormattedDoc | null }>(
+      'commerce_format_wave2a_mode',
+      { mode: String(mode ?? ''), origUrl: String(origUrl ?? '') },
+      String(rawBody ?? ''),
+    ).doc ?? null
+  );
+}
+
 export function buildDeclarativeCatalogSpec(cfg: DeclarativeCatalogConfig): CatalogSpec {
   const rawPlatform = typeof cfg?.platform === 'string' ? cfg.platform.trim().toLowerCase() : '';
   if (!VALID_CATALOG_PLATFORMS.has(rawPlatform)) {

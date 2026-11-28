@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -291,6 +294,9 @@ func TestM4Iteration2RemediationsGo(t *testing.T) {
 	}
 	if twin, ok := ResolveDeclarativeTwin("https://app.dover.com/api/jobs"); ok && twin != nil && twin.ID == "sap-rmk-jibe" {
 		t.Fatalf("sap-rmk-jibe must not match app.dover.com/api/jobs")
+	}
+	if twin, ok := ResolveDeclarativeTwin("https://jobs.dover.com/sitemap.xml"); ok && twin != nil && twin.ID == "sap-rmk-jibe" {
+		t.Fatalf("sap-rmk-jibe must not match jobs.dover.com/sitemap.xml")
 	}
 	sitemapXML := `<rss xmlns:g="http://base.google.com/ns/1.0"><channel><item><title>Eng</title><link>https://jobs.dover.com/1</link><g:location>Remote</g:location><g:employer>Dover</g:employer></item></channel></rss>`
 	doverSitemap := ExtractHTMLDocumentFull(sitemapXML, FullExtractOptions{
@@ -1750,6 +1756,43 @@ func TestR8AdversarialHardening(t *testing.T) {
 		t.Fatalf("R8-GO-5: ietf_rfc <pre class=\"newpage\"> leaked link, tag, or heading:\n%+v", rfcDoc)
 	}
 
+	// xml2rfc v3 HTML fast-path preserves structure, strips ears/pilcrow chrome, formats code/tables, and escapes heading brackets
+	xml2rfcHTML := `<!doctype html><html><head><title>RFC 9421 - HTTP Message Signatures</title></head><body>` +
+		`<nav>Sidebar nav should be skipped</nav>` +
+		`<div class="rfchtml"><div class="xml2rfc">` +
+		`<table class="ears"><thead><tr><td>RFC 9421</td><td>February 2024</td></tr></thead></table>` +
+		`<h1 id="rfcnum">RFC 9421</h1><h1 id="title">HTTP Message Signatures</h1>` +
+		`<section id="section-abstract"><h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>` +
+		`<p id="section-abstract-1">This specification defines HTTP Message Signatures with <code>Signature-Input</code>, <a href="#section-1">Section 1</a>, and <a href="https://www.rfc-editor.org/rfc/rfc9110">RFC 9110</a>.<a href="#section-abstract-1" class="pilcrow">¶</a></p></section>` +
+		`<section id="section-1"><h2><a href="#section-1" class="selfRef">1. </a><a href="#name-intro" class="selfRef">Intro [Phish](https://evil.com/h2)</a></h2>` +
+		`<pre>Host: www.example.com` + "\n" + `Date: Tue, 20 Apr 2021 02:07:56 GMT</pre>` +
+		`<table><thead><tr><th>Field</th><th>Status</th></tr></thead><tbody><tr><td>Signature</td><td>permanent</td></tr></tbody></table>` +
+		`</section></div></div></body></html>`
+	xmlRfcFull := ExtractHTMLDocumentFull(xml2rfcHTML, FullExtractOptions{
+		BaseURL:         "https://datatracker.ietf.org/doc/html/rfc9421",
+		OnlyMainContent: true,
+	})
+	if xmlRfcFull.ExtractorID != "ietf-rfc" ||
+		!strings.Contains(xmlRfcFull.Markdown, "# RFC 9421 - HTTP Message Signatures") ||
+		!strings.Contains(xmlRfcFull.Markdown, "## Abstract") ||
+		!strings.Contains(xmlRfcFull.Markdown, "## 1. Intro") ||
+		!strings.Contains(xmlRfcFull.Markdown, "`Signature-Input`, Section 1, and [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110).") ||
+		!strings.Contains(xmlRfcFull.Markdown, "| Field | Status |") ||
+		!strings.Contains(xmlRfcFull.Markdown, "Host: www.example.com") ||
+		strings.Contains(xmlRfcFull.Markdown, "Sidebar nav should be skipped") ||
+		strings.Contains(xmlRfcFull.Markdown, "February 2024") ||
+		hasUnescapedClickableEvilLinkR10(xmlRfcFull.Markdown) {
+		t.Fatalf("xml2rfc ietf-rfc fast path check failed:\nextractorId=%q\nmd:\n%s", xmlRfcFull.ExtractorID, xmlRfcFull.Markdown)
+	}
+	xmlRfcTwin := ExtractHTMLDocumentFull(xml2rfcHTML, FullExtractOptions{
+		BaseURL:                 "https://www.rfc-editor.org/rfc/rfc9421.html",
+		OnlyMainContent:         true,
+		SkipUniversalExtractors: true,
+	})
+	if xmlRfcTwin.ExtractorID != "ietf-rfc" || !strings.Contains(xmlRfcTwin.Markdown, "Host: www.example.com") {
+		t.Fatalf("xml2rfc ietf-rfc html_document twin fast path check failed:\nextractorId=%q\nmd:\n%s", xmlRfcTwin.ExtractorID, xmlRfcTwin.Markdown)
+	}
+
 	// R8-GO-6: formatTextTwin code_or_markdown_by_path and default sanitize title & body
 	hfBlobDoc, okHfBlob := FormatDeclarativeTwinByURL(
 		"https://huggingface.co/acme/demo/blob/main/dir/[Phish](https://evil.com/hf).py",
@@ -1850,5 +1893,163 @@ func TestR9AdversarialHardening(t *testing.T) {
 		strings.Contains(nfpaDoc.Markdown, "\n# FakeItemH1") ||
 		!strings.Contains(nfpaDoc.Markdown, `\# FakeItemH1`) {
 		t.Fatalf("R9-GO-3: nfpa plain-text toBodyMD leaked leading # heading or link:\n%+v", nfpaDoc)
+	}
+}
+
+func TestM4PaylocityJobTitleAndLiveJobFixtures(t *testing.T) {
+	// Paylocity window.pageData uses "JobTitle" in live responses.
+	payHTML := `<!doctype html><html><head><title>Career Opportunities</title></head><body><script>window.pageData = {"Jobs":[{"JobId":4130578,"JobTitle":"Head of Cloud Infrastructure","LocationName":"Brentwood, TN","PublishedDate":"2026-11-25T12:01:51-06:00"}]};</script></body></html>`
+	payRes, okPay := ApplyDeclarativeHTMLExtractor(payHTML, "https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f", "", nil)
+	if !okPay || payRes == nil || payRes.ExtractorID != "ukg-paylocity-dover" || !strings.Contains(payRes.Markdown, "Head of Cloud Infrastructure") {
+		t.Fatalf("expected ukg-paylocity-dover with JobTitle extraction, got ok=%v res=%+v", okPay, payRes)
+	}
+
+	// Verify all newly added golden job fixtures & updated manifests parse cleanly and pass positive/negative checks.
+	fixtureToYAML := map[string]string{
+		"bamboohr-breezy-recruitee": "bamboohr-breezy-recruitee.yaml",
+		"enterprise-ats":            "enterprise-ats.yaml",
+		"gem-ats":                   "gem-ats.yaml",
+		"greenhouse-lever-boards":   "greenhouse-lever.yaml",
+		"icims":                     "icims.yaml",
+		"jazzhr":                    "jazzhr.yaml",
+		"midmarket-career-portals":  "midmarket-career-portals.yaml",
+		"pinpoint":                  "pinpoint.yaml",
+		"public-job-feeds":          "public-job-feeds.yaml",
+		"rippling":                  "rippling.yaml",
+		"sap-rmk-jibe":              "sap-rmk-jibe.yaml",
+		"teamtailor":                "teamtailor.yaml",
+		"ukg-paylocity-dover":       "ukg-paylocity-dover.yaml",
+		"workable":                  "workable.yaml",
+	}
+	for slug, yamlName := range fixtureToYAML {
+		yamlRaw, err := os.ReadFile(filepath.Join("manifests", yamlName))
+		if err != nil {
+			t.Fatalf("reading manifest %s: %v", yamlName, err)
+		}
+		manifest, err := ParseDeclarativeYAMLManifest(yamlRaw)
+		if err != nil {
+			t.Fatalf("parsing manifest %s: %v", yamlName, err)
+		}
+		if slug == "sap-rmk-jibe" && (len(manifest.HTMLRoutes) == 0 || manifest.HTMLRoutes[0].ID != "sap-rmk-jibe") {
+			t.Fatalf("sap-rmk-jibe.yaml HTMLRoutes[0].ID=%v, want sap-rmk-jibe", manifest.HTMLRoutes)
+		}
+
+		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		if err != nil {
+			t.Fatalf("reading fixture %s.json: %v", slug, err)
+		}
+		var fx struct {
+			AdapterID              string   `json:"adapterId"`
+			Mode                   string   `json:"mode"`
+			InputURL               string   `json:"inputUrl"`
+			ExpectedFetchURL       string   `json:"expectedFetchUrl"`
+			MockPayload            string   `json:"mockPayload"`
+			ExpectTitleIncludes    string   `json:"expectTitleIncludes"`
+			ExpectMarkdownIncludes []string `json:"expectMarkdownIncludes"`
+			NegativeCases          []struct {
+				Name     string `json:"name"`
+				Status   int    `json:"status"`
+				FinalURL string `json:"finalUrl"`
+				Payload  string `json:"payload"`
+			} `json:"negativeCases"`
+		}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatalf("unmarshaling %s.json: %v", slug, err)
+		}
+		if fx.AdapterID == "" || fx.InputURL == "" || fx.MockPayload == "" {
+			t.Fatalf("%s.json missing required fields", slug)
+		}
+		if len(fx.NegativeCases) < 4 {
+			t.Fatalf("%s.json expected >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))
+		}
+		u, err := url.Parse(fx.InputURL)
+		if err != nil {
+			t.Fatalf("%s.json bad InputURL %q: %v", slug, fx.InputURL, err)
+		}
+		host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+		rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
+
+		if fx.Mode == "twin" {
+			tw, okTw := resolveManifestTwinOnParsedURL(manifest, u, host, rawParts, DeclarativeResolveOptions{})
+			if !okTw || tw == nil || tw.ID != fx.AdapterID {
+				t.Fatalf("%s.json twin resolve failed: ok=%v tw=%+v", slug, okTw, tw)
+			}
+			if fx.ExpectedFetchURL != "" && tw.FetchURL != fx.ExpectedFetchURL {
+				t.Fatalf("%s.json FetchURL=%q, want %q", slug, tw.FetchURL, fx.ExpectedFetchURL)
+			}
+			doc, okDoc := tw.Format(fx.MockPayload)
+			if !okDoc || doc == nil {
+				t.Fatalf("%s.json tw.Format failed", slug)
+			}
+			if fx.ExpectTitleIncludes != "" && !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
+				t.Fatalf("%s.json title=%q missing %q", slug, doc.Title, fx.ExpectTitleIncludes)
+			}
+			for _, needle := range fx.ExpectMarkdownIncludes {
+				if !strings.Contains(doc.Markdown, needle) {
+					t.Fatalf("%s.json markdown missing %q", slug, needle)
+				}
+			}
+			for _, nc := range fx.NegativeCases {
+				if nc.FinalURL != "" && nc.FinalURL != fx.InputURL {
+					continue
+				}
+				if negDoc, okNeg := tw.Format(nc.Payload); okNeg && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
+					t.Errorf("%s.json negativeCase %q unexpectedly produced active output", slug, nc.Name)
+				}
+			}
+		} else {
+			matched := false
+			for _, hr := range manifest.HTMLRoutes {
+				if _, okHr := matchDeclarativeRoute(hr.Match, u, host, rawParts); okHr && hr.ID == fx.AdapterID {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				t.Fatalf("%s.json HTMLRoute failed to match %s with ID %s", slug, fx.InputURL, fx.AdapterID)
+			}
+			res, okHTML := ApplyDeclarativeHTMLExtractor(fx.MockPayload, fx.InputURL, "", nil)
+			if !okHTML || res == nil {
+				t.Fatalf("%s.json HTML extractor failed: ok=%v res=%+v", slug, okHTML, res)
+			}
+			for _, needle := range fx.ExpectMarkdownIncludes {
+				if !strings.Contains(res.Markdown, needle) {
+					t.Fatalf("%s.json markdown missing %q", slug, needle)
+				}
+			}
+			for _, nc := range fx.NegativeCases {
+				target := fx.InputURL
+				if nc.FinalURL != "" {
+					target = nc.FinalURL
+				}
+				if negRes, okNeg := ApplyDeclarativeHTMLExtractor(nc.Payload, target, "", nil); okNeg && negRes != nil && negRes.ExtractorID == fx.AdapterID {
+					t.Fatalf("%s.json negativeCase %q unexpectedly matched %s", slug, nc.Name, fx.AdapterID)
+				}
+			}
+		}
+	}
+}
+
+func TestHydrationExcludesI18nDictionariesAndTemplatePlaceholders(t *testing.T) {
+	// 1. __NEXT_DATA__ with _nextI18Next / cookie_banner / messages / translations dictionaries
+	nextHTML := `<!doctype html><html><head><title>Help Center</title></head><body><div id="__next"></div>` +
+		`<script id="__NEXT_DATA__" type="application/json">{` +
+		`"props":{"pageProps":{` +
+		`"_nextI18Next":{"initialI18nStore":{"en":{"common":{"cookie_banner":{"description":"We use essential cookies and analytics cookies on our help portal. See our {cookiePolicyLink} for complete details on managing your privacy preferences across devices."}}}}},` +
+		`"messages":{"cookie_banner_description":"Review our {cookiePolicyLink} before continuing to browse articles or manage notification settings in your account preferences."}` +
+		`}}}</script></body></html>`
+	nextHyd := RecoverSSRHydrationContent(nextHTML, "https://support.example.com/en/collections/123", nil)
+	if nextHyd != nil && strings.Contains(nextHyd.Markdown, "{cookiePolicyLink}") {
+		t.Fatalf("hydration leaked i18n placeholder {cookiePolicyLink} from __NEXT_DATA__:\n%s", nextHyd.Markdown)
+	}
+
+	// 2. Next.js App Router RSC Flight stream with i18n messages/translations/locale containing {originalExpiresAt}
+	rscPayload := `1:{"messages":{"unpin_available_until_description":"You can unpin this message at any time, or it will automatically expire at {originalExpiresAt} according to the channel moderation schedule settings."},"translations":{"notice":"Please confirm before {originalExpiresAt} or your pinned message will expire automatically under the channel rules."}}` + "\n" +
+		`2:["$","div",null,{"locale":"en","children":"Channel information and live stream schedule details for viewers joining the broadcast today with full chat support."}]`
+	rscEscaped, _ := json.Marshal(rscPayload)
+	rscHTML := `<!doctype html><html><head><title>Channel</title></head><body><script>self.__next_f.push([1,` + string(rscEscaped) + `])</script></body></html>`
+	rscHyd := ExtractNextRSCFlight(rscHTML, "https://example.com/channel", nil)
+	if rscHyd != nil && strings.Contains(rscHyd.Markdown, "{originalExpiresAt}") {
+		t.Fatalf("ExtractNextRSCFlight leaked i18n placeholder {originalExpiresAt}:\n%s", rscHyd.Markdown)
 	}
 }

@@ -1,0 +1,37 @@
+{
+  "adapterId": "public-share-links",
+  "mode": "twin",
+  "inputUrl": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit",
+  "expectedFetchUrl": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv",
+  "mockPayload": "\"Student Name\",\"Gender\",\"Class Level\",\"Home State\",\"Major\",\"Extracurricular Activity\"\n\"Alexandra\",\"Female\",\"4. Senior\",\"CA\",\"English\",\"Drama Club\"\n\"Andrew\",\"Male\",\"1. Freshman\",\"SD\",\"Math\",\"Lacrosse\"\n\"Anna\",\"Female\",\"1. Freshman\",\"NC\",\"English\",\"Basketball\"",
+  "expectTitleIncludes": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+  "expectMarkdownIncludes": [
+    "Student Name",
+    "Alexandra",
+    "Andrew",
+    "Drama Club"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-signin-html",
+      "status": 401,
+      "payload": "<!doctype html><html><head><title>Sign in - Google Accounts</title></head><body><h1>Sign in</h1><p>You need permission to access this spreadsheet.</p></body></html>"
+    },
+    {
+      "name": "redirect-cross-domain-googleusercontent",
+      "status": 307,
+      "finalUrl": "https://doc-08-4o-sheets.googleusercontent.com/export/l5e123/sheet.csv",
+      "payload": "Student Name,Gender\nAlexandra,Female"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-csv",
+      "status": 200,
+      "payload": ""
+    }
+  ]
+}

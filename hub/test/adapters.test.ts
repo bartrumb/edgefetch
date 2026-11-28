@@ -55,6 +55,7 @@ import {
   safeFence,
   unescapeHrefUrl,
 } from '../src/extractors/utils.ts';
+import { isTrustedTwinRedirectUrl } from '../src/scrape.ts';
 
 const hackernewsAdapter = getRegisteredAdapterById('hackernews');
 const openfoodfactsAdapter = getRegisteredAdapterById('openfoodfacts');
@@ -172,6 +173,7 @@ import {
   tryParseJsonPayloadForScrape,
 } from '../src/scrape.ts';
 import { executeExtractCall } from '../src/search-index.ts';
+import { classifyDetectOnly } from '../src/detect-only.ts';
 import { sha256HexString } from '../src/ingest.ts';
 import { r2DerivedKey } from '../src/storage.ts';
 import { classifyContentState } from '../src/waf.ts';
@@ -254,16 +256,31 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
   for (const file of files) {
     const fx = JSON.parse(readFileSync(join(fixturesDir, file), 'utf8')) as {
       adapterId: string;
-      mode: 'twin' | 'html';
+      mode: 'twin' | 'html' | 'detect-only';
+      allowPageKeyTwins?: boolean;
       inputUrl: string;
       expectedFetchUrl?: string;
       mockPayload: string;
       expectTitleIncludes?: string;
-      expectMarkdownIncludes: string[];
+      expectMarkdownIncludes?: string[];
+      expectDetectOnlyStatus?: string;
+      expectHandoffAdapter?: string;
+      expectGuidanceIncludes?: string;
+      negativeCases?: Array<{
+        name: string;
+        status?: number;
+        inputUrl?: string;
+        finalUrl?: string;
+        payload: string;
+      }>;
     };
 
     if (fx.mode === 'twin') {
-      const twin = resolveSiteExtractorTwin(fx.inputUrl);
+      if (fx.allowPageKeyTwins === true) {
+        const twinOff = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false });
+        assert.equal(twinOff, null, `[fixture ${file}] expected page-key twin to return null when allowPageKeyTwins=false`);
+      }
+      const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
       assert.ok(twin, `[fixture ${file}] expected resolveSiteExtractorTwin to match ${fx.inputUrl}`);
       assert.equal(twin.id, fx.adapterId, `[fixture ${file}] adapterId mismatch`);
       if (fx.expectedFetchUrl) {
@@ -283,6 +300,20 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
           `[fixture ${file}] expected markdown to include "${needle}", got:\n${formatted.markdown}`,
         );
       }
+    } else if (fx.mode === 'detect-only') {
+      const hit = classifyDetectOnly(fx.inputUrl);
+      assert.ok(hit, `[fixture ${file}] expected classifyDetectOnly to match ${fx.inputUrl}`);
+      assert.equal(hit.adapter, fx.adapterId, `[fixture ${file}] detect-only adapter mismatch`);
+      assert.equal(hit.status, fx.expectDetectOnlyStatus ?? 'detect_only', `[fixture ${file}] detect-only status mismatch`);
+      if (fx.expectHandoffAdapter) {
+        assert.equal(hit.handoffAdapter, fx.expectHandoffAdapter, `[fixture ${file}] handoffAdapter mismatch`);
+      }
+      if (fx.expectGuidanceIncludes) {
+        assert.ok(
+          hit.guidance.toLowerCase().includes(fx.expectGuidanceIncludes.toLowerCase()),
+          `[fixture ${file}] guidance "${hit.guidance}" missing "${fx.expectGuidanceIncludes}"`,
+        );
+      }
     } else {
       const baseDoc = extractHtmlDocument(fx.mockPayload, { baseUrl: fx.inputUrl, onlyMainContent: true });
       const htmlRes = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, baseDoc.markdown, simpleHtmlToMd);
@@ -291,10 +322,54 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
       if (fx.expectTitleIncludes && htmlRes.title) {
         assert.ok(htmlRes.title.includes(fx.expectTitleIncludes), `[fixture ${file}] title mismatch`);
       }
-      for (const needle of fx.expectMarkdownIncludes) {
+      for (const needle of fx.expectMarkdownIncludes ?? []) {
         assert.ok(
           htmlRes.markdown.includes(needle),
           `[fixture ${file}] expected markdown to include "${needle}", got:\n${htmlRes.markdown}`,
+        );
+      }
+    }
+
+    for (const nc of fx.negativeCases ?? []) {
+      const ncUrl = nc.inputUrl || fx.inputUrl;
+      const ncFinal = nc.finalUrl || ncUrl;
+      const ncStatus = typeof nc.status === 'number' ? nc.status : 200;
+      if (fx.mode === 'twin') {
+        if (nc.finalUrl && nc.finalUrl !== ncUrl) {
+          assert.equal(
+            isTrustedTwinRedirectUrl(fx.adapterId, fx.expectedFetchUrl || ncUrl, { finalUrl: ncFinal }),
+            false,
+            `[fixture ${file}] negativeCase "${nc.name}" expected redirect ${ncFinal} to be rejected`,
+          );
+        } else {
+          const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+          const negOut = twin ? twin.formatTwin(nc.payload, ncUrl, simpleHtmlToMd) : null;
+          assert.equal(
+            Boolean(negOut && negOut.markdown?.trim()),
+            false,
+            `[fixture ${file}] negativeCase "${nc.name}" must not produce twin markdown`,
+          );
+        }
+      } else if (fx.mode === 'html') {
+        const negHtml = applyPostFetchSiteExtractor(nc.payload, ncFinal, '', simpleHtmlToMd);
+        assert.notEqual(
+          negHtml?.extractorId,
+          fx.adapterId,
+          `[fixture ${file}] negativeCase "${nc.name}" must not match HTML extractor "${fx.adapterId}"`,
+        );
+      }
+      if (ncStatus >= 200 && ncStatus < 300) {
+        const cs = classifyContentState({
+          status: ncStatus,
+          url: ncUrl,
+          finalUrl: ncFinal,
+          rawHtml: nc.payload,
+          markdown: '',
+        });
+        assert.notEqual(
+          cs.state,
+          'active',
+          `[fixture ${file}] negativeCase "${nc.name}" must not classify as active`,
         );
       }
     }

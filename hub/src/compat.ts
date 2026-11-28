@@ -6,6 +6,7 @@
  */
 
 import { MAX_CALL_UTF8_BYTES } from './agent-hub';
+import type { ApiKeyVaultStore } from './api-keys';
 import {
   cancelAgentRun,
   formatPublicAgentResponse,
@@ -39,7 +40,14 @@ import { getActiveRequestTracer, type RequestTracer, type TraceContext } from '.
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import { executeScrapeCall } from './scrape';
 import { executeExtractCall, resolveUserCollectionId } from './search-index';
-import { isPrivateRequestPayload, sanitizeStorageUserId, type OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  hasInboundHttpCookieHeader,
+  isPrivateRequestPayload,
+  sanitizeStorageUserId,
+  type OptionalStorageBindings,
+} from './storage';
 import { executeSearchCall, type SearchBindings } from './web-search';
 
 export async function handleCompatRoutes(params: {
@@ -57,12 +65,13 @@ export async function handleCompatRoutes(params: {
     };
   oauthStore: OAuthStore;
   vaultStore?: McpVaultStore;
+  apiKeyVaultStore?: ApiKeyVaultStore;
   executeHubFetch: HubFetchExecutor;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
   preReadBody?: { ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' };
 }): Promise<Response | null> {
-  const { request, url, env, oauthStore, vaultStore, executeHubFetch, waitUntil } = params;
+  const { request, url, env, oauthStore, vaultStore, apiKeyVaultStore, executeHubFetch, waitUntil } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runCompat = async (): Promise<Response | null> => {
   const p = url.pathname;
@@ -173,6 +182,13 @@ export async function handleCompatRoutes(params: {
 
   // ── Firecrawl v2 Compatibility Surface (`/v2/*` & `/compat/firecrawl/v2/*`) ──
   if (fcSubpath === '/scrape' && request.method === 'POST') {
+    const isPrivateScrapeReq = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateScrapeReq) },
+        { status: 400, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
+      );
+    }
     const out = await executeScrapeCall({
       payload: {
         ...bodyObj,
@@ -183,6 +199,8 @@ export async function handleCompatRoutes(params: {
       selfHost: url.hostname,
       userId: callerUserId,
       source: 'compat:firecrawl:scrape',
+      ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+      ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
       ...(activeTracer ? { tracer: activeTracer } : {}),
     });
     const isPrivateScrape =
@@ -201,6 +219,9 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/map' && request.method === 'POST') {
     const isPrivateMapReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const mapHeaders = { 'cache-control': isPrivateMapReq ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateMapReq), { status: 400, headers: mapHeaders });
+    }
     const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
     if (!releaseMapSlot) {
       return Response.json(
@@ -260,6 +281,9 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/crawl' && request.method === 'POST') {
     const isPrivateCrawlReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const crawlHeaders = { 'cache-control': isPrivateCrawlReq ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateCrawlReq), { status: 400, headers: crawlHeaders });
+    }
     const crawlPayload = { ...bodyObj };
     if (typeof crawlPayload.collectionId === 'string' && crawlPayload.collectionId.trim()) {
       const scoped = resolveUserCollectionId(
@@ -387,6 +411,9 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/batch/scrape' && request.method === 'POST') {
     const isPrivateBatchReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const batchHeaders = { 'cache-control': isPrivateBatchReq ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateBatchReq), { status: 400, headers: batchHeaders });
+    }
     const batchOut = await startOrExecuteBatchScrape({
       payload: bodyObj,
       selfHost: url.hostname,
@@ -399,6 +426,8 @@ export async function handleCompatRoutes(params: {
           selfHost: url.hostname,
           userId: callerUserId,
           source: 'compat:firecrawl:batch-scrape',
+          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+          ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
           ...(activeTracer ? { tracer: activeTracer } : {}),
         });
         return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
@@ -494,6 +523,12 @@ export async function handleCompatRoutes(params: {
 
   if (fcSubpath === '/search' && request.method === 'POST') {
     const isPrivateSearchReq = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateSearchReq), {
+        status: 400,
+        headers: { 'cache-control': isPrivateSearchReq ? 'private, no-store' : 'no-store' },
+      });
+    }
     const out = await executeSearchCall({
       payload: bodyObj,
       env,
@@ -517,6 +552,12 @@ export async function handleCompatRoutes(params: {
 
   if (fcSubpath === '/extract' && request.method === 'POST') {
     const isPrivateExtractReq = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateExtractReq) },
+        { status: 400, headers: { 'cache-control': isPrivateExtractReq ? 'private, no-store' : 'no-store' } },
+      );
+    }
     const hasInvalidUrls =
       !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
     const releaseExtractSlots = hasInvalidUrls
@@ -545,6 +586,8 @@ export async function handleCompatRoutes(params: {
         selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:firecrawl:extract',
+        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivateExtract =
@@ -570,6 +613,9 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/agent' && request.method === 'POST') {
     const isPrivateAgentReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const agentHeaders = { 'cache-control': isPrivateAgentReq ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateAgentReq), { status: 400, headers: agentHeaders });
+    }
     const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
     // Firecrawl POST /v2/agent defaults to async job creation unless zeroDataRetention=true or sync=true/stream=true
     const effectivePayload =
@@ -698,6 +744,12 @@ export async function handleCompatRoutes(params: {
   // ── Tavily Compatibility Surface ──
   if (p === '/compat/tavily/search' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
+        status: 400,
+        headers: { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' },
+      });
+    }
     const out = await executeSearchCall({
       payload: bodyObj,
       env,
@@ -717,6 +769,12 @@ export async function handleCompatRoutes(params: {
   if (p === '/compat/tavily/extract' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
     const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateTavily) },
+        { status: 400, headers: tavilyHeaders },
+      );
+    }
     const hasInvalidUrls =
       !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
     const releaseExtractSlots = hasInvalidUrls
@@ -742,6 +800,8 @@ export async function handleCompatRoutes(params: {
         selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:tavily:extract',
+        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivOut = isPrivateTavily || (out.body as { visibility?: string }).visibility === 'private';
@@ -772,6 +832,12 @@ export async function handleCompatRoutes(params: {
   if (p === '/compat/tavily/map' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
     const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
+      return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
+        status: 400,
+        headers: tavilyHeaders,
+      });
+    }
     const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
     if (!releaseMapSlot) {
       return Response.json(

@@ -8,9 +8,9 @@ domains:
   - "*.oraclecloud.com"
   - jobs.jobvite.com
 exampleUrls:
-  - "https://jobs.smartrecruiters.com/Visa/744000012345678-senior-software-engineer"
-  - "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions"
-  - "https://jobs.jobvite.com/acme/job/oABCdef1"
+  - "https://jobs.smartrecruiters.com/Canva/6000000001554828-enterprise-security-manager-"
+  - "https://eeho.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/requisitions"
+  - "https://jobs.jobvite.com/optimizely/job/oHG8efwt"
 
 routes:
   # 1. Oracle HCM Cloud single requisition detail (/sites/<siteNumber>/job/<reqId> or /requisitions/preview/<reqId>)

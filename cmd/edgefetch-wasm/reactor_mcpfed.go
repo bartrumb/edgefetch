@@ -269,9 +269,11 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "mcp_vault_is_tool_permitted":
 		var p struct {
-			ServerSlug string                     `json:"serverSlug"`
-			Tool       mcpfed.CachedMCPToolSchema `json:"tool"`
-			Allowed    []string                   `json:"allowed"`
+			ServerSlug   string                     `json:"serverSlug"`
+			RemoteOrigin string                     `json:"remoteOrigin"`
+			Tool         mcpfed.CachedMCPToolSchema `json:"tool"`
+			Allowed      []string                   `json:"allowed"`
+			WriteConsent *bool                      `json:"writeConsent"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
@@ -279,6 +281,14 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		allowedSet := make(map[string]bool, len(p.Allowed))
 		for _, a := range p.Allowed {
 			allowedSet[a] = true
+		}
+		if p.RemoteOrigin != "" || p.WriteConsent != nil {
+			wc := len(allowedSet) > 0
+			if p.WriteConsent != nil {
+				wc = *p.WriteConsent
+			}
+			res := mcpfed.EvaluateMCPToolPermission(p.ServerSlug, p.RemoteOrigin, p.Tool, allowedSet, wc, false)
+			return map[string]any{"permitted": res.Permitted, "result": res}, true, nil
 		}
 		return map[string]any{"permitted": mcpfed.IsCachedMCPToolPermitted(p.ServerSlug, p.Tool, allowedSet)}, true, nil
 
@@ -509,6 +519,108 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"out": mcpfed.RedactVaultSecretsFromText(p.Raw, decodeOptionalVaultSecret(p.Secret))}, true, nil
 
+	case "mcp_fed_redact_secrets_extra":
+		var p struct {
+			Raw          string          `json:"raw"`
+			Secret       json.RawMessage `json:"secret"`
+			ExtraSecrets []string        `json:"extraSecrets"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"out": mcpfed.RedactVaultSecretsWithExtra(p.Raw, decodeOptionalVaultSecret(p.Secret), p.ExtraSecrets...)}, true, nil
+
+	case "mcp_fed_canonical_cache_key":
+		var p struct {
+			UserID     string          `json:"userId"`
+			ServerSlug string          `json:"serverSlug"`
+			ToolName   string          `json:"toolName"`
+			Arguments  json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		key, err := mcpfed.BuildFederatedMCPCacheKey(p.UserID, p.ServerSlug, p.ToolName, p.Arguments)
+		if err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, true, nil
+		}
+		return map[string]any{"ok": true, "key": key}, true, nil
+
+	case "mcp_catalog_list":
+		cat := mcpfed.OfficialVendorMCPCatalog()
+		return map[string]any{"count": len(cat), "catalog": cat}, true, nil
+
+	case "mcp_catalog_lookup":
+		var p struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		entry, found := mcpfed.LookupOfficialVendorMCP(p.Query)
+		if !found {
+			return map[string]any{"found": false}, true, nil
+		}
+		return map[string]any{"found": true, "entry": entry}, true, nil
+
+	case "mcp_catalog_eval_tool_policy":
+		var p struct {
+			Slug         string                     `json:"slug"`
+			RemoteOrigin string                     `json:"remoteOrigin"`
+			Tool         mcpfed.CachedMCPToolSchema `json:"tool"`
+			Allowed      []string                   `json:"allowed"`
+			WriteConsent *bool                      `json:"writeConsent"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		allowedSet := make(map[string]bool, len(p.Allowed))
+		for _, a := range p.Allowed {
+			allowedSet[a] = true
+		}
+		wc := len(allowedSet) > 0
+		if p.WriteConsent != nil {
+			wc = *p.WriteConsent
+		}
+		res := mcpfed.EvaluateMCPToolPermission(p.Slug, p.RemoteOrigin, p.Tool, allowedSet, wc, false)
+		return map[string]any{"result": res}, true, nil
+
+	case "mcp_virtual_list":
+		return map[string]any{"facades": mcpfed.ListVirtualMCPFacades(false)}, true, nil
+
+	case "mcp_virtual_lookup":
+		var p struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		facade, found := mcpfed.LookupVirtualMCPFacade(p.Query, false)
+		if !found {
+			return map[string]any{"found": false}, true, nil
+		}
+		return map[string]any{"found": true, "facade": facade}, true, nil
+
+	case "mcp_virtual_check_refusal":
+		var p struct {
+			Slug      string `json:"slug"`
+			Name      string `json:"name"`
+			RemoteURL string `json:"remoteUrl"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.CheckClosedAPIMCPTarget(p.Slug, p.Name, p.RemoteURL), true, nil
+
+	case "mcp_virtual_is_internal_dealer":
+		var p struct {
+			Target string `json:"target"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"internal": mcpfed.IsInternalOnlyDealerPortalTarget(p.Target)}, true, nil
+
 	case "mcp_reg_strip_smuggling":
 		var p struct {
 			Text string `json:"text"`
@@ -587,13 +699,33 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var p struct {
 			Official []mcpfed.NormalizedMCPRegistryEntry `json:"official"`
 			Glama    []mcpfed.NormalizedMCPRegistryEntry `json:"glama"`
+			Smithery []mcpfed.NormalizedMCPRegistryEntry `json:"smithery"`
+			Pulsemcp []mcpfed.NormalizedMCPRegistryEntry `json:"pulsemcp"`
 			Query    string                              `json:"query"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		fused := mcpfed.FuseRegistryEntries(p.Official, p.Glama)
+		fused := mcpfed.FuseRegistryEntries(p.Official, p.Glama, p.Smithery, p.Pulsemcp)
 		return map[string]any{"entries": mcpfed.PrependFirstPartyPresets(fused, p.Query)}, true, nil
+
+	case "mcp_reg_is_community_blocked":
+		var p struct {
+			Slug         string `json:"slug"`
+			Name         string `json:"name"`
+			RemoteURL    string `json:"remoteUrl"`
+			RemoteOrigin string `json:"remoteOrigin"`
+			TrustTier    string `json:"trustTier"`
+			Untrusted    bool   `json:"untrusted"`
+			Source       string `json:"source"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		blocked := mcpfed.IsCommunityDirectoryMcpBlocked(
+			p.Slug, p.Name, p.RemoteURL, p.RemoteOrigin, p.TrustTier, p.Untrusted, p.Source,
+		)
+		return map[string]any{"blocked": blocked}, true, nil
 
 	default:
 		return handleHubPolicyRPC(op, payload)
@@ -736,6 +868,7 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 			SelfHost          string          `json:"selfHost"`
 			TokenRefreshed    bool            `json:"tokenRefreshed"`
 			ActiveSecret      json.RawMessage `json:"activeSecret"`
+			ExtraSecrets      []string        `json:"extraSecrets"`
 		}
 		if err := json.Unmarshal(meta, &m); err != nil {
 			return nil, true, err
@@ -754,9 +887,9 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 				}
 			}
 		}
-		status, body := mcpfed.SanitizeCallToolRPCResponse(
+		status, body := mcpfed.SanitizeCallToolRPCResponseWithExtra(
 			rpc, m.ServerSlug, m.ServerName, m.RemoteOrigin, m.ToolName,
-			m.SanitizeBaseURL, m.SelfHost, m.TokenRefreshed, decodeOptionalVaultSecret(m.ActiveSecret),
+			m.SanitizeBaseURL, m.SelfHost, m.TokenRefreshed, decodeOptionalVaultSecret(m.ActiveSecret), m.ExtraSecrets...,
 		)
 		return map[string]any{"found": true, "status": status, "body": body}, true, nil
 
@@ -770,6 +903,7 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 			SelfHost        string          `json:"selfHost"`
 			TokenRefreshed  bool            `json:"tokenRefreshed"`
 			ActiveSecret    json.RawMessage `json:"activeSecret"`
+			ExtraSecrets    []string        `json:"extraSecrets"`
 		}
 		if err := json.Unmarshal(meta, &m); err != nil {
 			return nil, true, err
@@ -782,9 +916,9 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 		if !isObj {
 			return nil, true, fmt.Errorf("expected rpc JSON object")
 		}
-		status, body := mcpfed.SanitizeCallToolRPCResponse(
+		status, body := mcpfed.SanitizeCallToolRPCResponseWithExtra(
 			rpcObj, m.ServerSlug, m.ServerName, m.RemoteOrigin, m.ToolName,
-			m.SanitizeBaseURL, m.SelfHost, m.TokenRefreshed, decodeOptionalVaultSecret(m.ActiveSecret),
+			m.SanitizeBaseURL, m.SelfHost, m.TokenRefreshed, decodeOptionalVaultSecret(m.ActiveSecret), m.ExtraSecrets...,
 		)
 		return map[string]any{"status": status, "body": body}, true, nil
 
@@ -818,6 +952,32 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 			_ = json.Unmarshal(meta, &m)
 		}
 		entries, err := mcpfed.ParseGlamaRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"entries": entries}, true, nil
+
+	case "mcp_reg_parse_smithery":
+		var m struct {
+			SelfHost string `json:"selfHost"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		entries, err := mcpfed.ParseSmitheryRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"entries": entries}, true, nil
+
+	case "mcp_reg_parse_pulsemcp":
+		var m struct {
+			SelfHost string `json:"selfHost"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		entries, err := mcpfed.ParsePulseMCPRegistryPayload(rawStr, m.SelfHost)
 		if err != nil {
 			return nil, true, err
 		}

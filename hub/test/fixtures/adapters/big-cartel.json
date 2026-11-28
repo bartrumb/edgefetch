@@ -1,0 +1,37 @@
+{
+  "adapterId": "big-cartel",
+  "mode": "twin",
+  "inputUrl": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+  "expectedFetchUrl": "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+  "mockPayload": "{\"id\":141234567,\"name\":\"Buy From Artists Tote Bag\",\"permalink\":\"buy-from-artists-tote-bag\",\"position\":1,\"url\":\"https://shop.bigcartel.com/product/buy-from-artists-tote-bag\",\"status\":\"active\",\"has_password_protection\":false,\"images\":[{\"url\":\"https://assets.bigcartel.com/product_images/398123456/tote.jpg\",\"width\":1200,\"height\":1200}],\"price\":25.0,\"default_price\":25.0,\"on_sale\":false,\"description\":\"Heavyweight natural cotton canvas tote celebrating independent artists.\",\"has_option_groups\":false,\"options\":[{\"id\":412345678,\"name\":\"Default\",\"price\":25.0,\"sold_out\":false}],\"categories\":[{\"id\":1,\"name\":\"Accessories\",\"permalink\":\"accessories\",\"url\":\"/category/accessories\"}]}",
+  "expectTitleIncludes": "Buy From Artists Tote Bag",
+  "expectMarkdownIncludes": [
+    "Buy From Artists Tote Bag",
+    "25.00",
+    "In Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://shop.bigcartel.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>An unexpected error occurred.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Storefront temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

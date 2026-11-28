@@ -9,9 +9,7 @@ domains:
   - app.dover.com
   - jobs.dover.com
 exampleUrls:
-  - "https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/"
-  - "https://recruiting.paylocity.com/Recruiting/Jobs/All/aaaa-bbbb-cccc"
-  - "https://app.dover.com/jobs/acme"
+  - "https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f"
 
 routes:
   # Paylocity public JSON feed upgrade from HTML board /Recruiting/Jobs/All/<guid>

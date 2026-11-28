@@ -1,0 +1,60 @@
+# Shared Go + TypeScript Declarative Site Adapter: Senate LDA Lobbying Disclosures (#74)
+id: senate-lda
+name: Senate Lobbying Disclosures (LDA)
+category: public-records
+description: Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov) REST API v1 JSON with Crawl-delay 4s politeness and HTML fallback.
+domains:
+  - lda.gov
+  - lda.senate.gov
+auth_mode: pub
+min_interval_ms: 4000
+strict_robots: true
+exampleUrls:
+  - "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/"
+  - "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/"
+
+routes:
+  - match:
+      hosts:
+        - lda.gov
+        - lda.senate.gov
+      exactSegments: false
+      pathSegments:
+        - filings
+        - public
+        - filing
+        - param: filingId
+          charset: alnum_dash
+          minLen: 4
+          maxLen: 64
+    twin:
+      fetchUrl: "https://{host}/api/v1/filings/{filingId}/"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: senate_lda_json
+
+  - match:
+      hosts:
+        - lda.gov
+        - lda.senate.gov
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: senate_lda_json
+
+htmlRoutes:
+  - id: senate-lda
+    match:
+      hosts:
+        - lda.gov
+        - lda.senate.gov
+      exactSegments: false
+    mode: senate_lda_html

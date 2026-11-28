@@ -1,0 +1,37 @@
+{
+  "adapterId": "chronicling-america",
+  "mode": "twin",
+  "inputUrl": "https://chroniclingamerica.loc.gov/lccn/sn83030214.json",
+  "expectedFetchUrl": "https://www.loc.gov/item/sn83030214/?fo=json",
+  "mockPayload": "{\"item\":{\"id\":\"https://www.loc.gov/item/sn83030214/\",\"title\":\"New-York tribune. [volume]\",\"date\":\"1866-04-10\",\"call_number\":\"sn 83030214\",\"format_headings\":[\"Newspapers\"],\"location\":[\"New York, N.Y.\"],\"contributor_names\":[\"Greeley, Horace\"],\"description\":[\"Historic American newspaper published in New York, N.Y., 1866-1924.\"]}}",
+  "expectTitleIncludes": "New-York tribune",
+  "expectMarkdownIncludes": [
+    "New-York tribune",
+    "1866-04-10",
+    "Greeley, Horace"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":404,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.loc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Checking your browser before accessing www.loc.gov</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Chronicling America</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

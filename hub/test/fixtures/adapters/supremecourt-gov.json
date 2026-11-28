@@ -1,0 +1,36 @@
+{
+  "adapterId": "supremecourt-gov",
+  "mode": "html",
+  "inputUrl": "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html",
+  "mockPayload": "<!doctype html><html><head><title>Docket for 23-939</title><meta name=\"Term\" content=\"2024\"><meta name=\"CaseNumber\" content=\"23-939\"><meta name=\"CaseType\" content=\"Certiorari\"><meta name=\"Petitioner\" content=\"Smith\"><meta name=\"Respondent\" content=\"United States\"><meta name=\"Docketed\" content=\"February 28, 2024\"></head><body><table id=\"docketinfo\"><tr><td>Lower Ct:</td><td>United States Court of Appeals for the Ninth Circuit</td></tr></table><div id=\"proceedings\"><table class=\"ProceedingItem\"><tr><td class=\"ProceedingDate\">Feb 28 2024</td><td>Petition for a writ of certiorari filed. <span class=\"documentlinks\"><a class=\"documentanchor\" href=\"https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf\">Petition</a></span></td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Smith v. United States",
+  "expectMarkdownIncludes": [
+    "23-939",
+    "Smith v. United States",
+    "Proceedings",
+    "Petition for a writ of certiorari filed"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.supremecourt.gov/error",
+      "payload": "<html><head><title>404 - Page Not Found</title></head><body><h1>404 - Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>503 Service Unavailable</h1><p>Supreme Court website is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-docket-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Docket</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

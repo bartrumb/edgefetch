@@ -244,4 +244,19 @@ func TestLargeGreenhouseAndAshbyStreamingBoundedHeap(t *testing.T) {
 	if liteRes == nil || len(liteRes.Jobs) != 1 || len(liteRes.Links) != 1 || liteRes.Jobs[0].URL != "https://job-boards.greenhouse.io/anthropic/jobs/5462972008" {
 		t.Fatalf("unexpected lite Greenhouse board result: %+v", liteRes)
 	}
+
+	// Oversized board fallback: `?content=true` spec provides a `?content=false` (`/jobs`) LiteFallbackSpec preserving adapter ID `greenhouse-board`.
+	cfSpec := ResolveATSPreFetchSpec("https://job-boards.greenhouse.io/cloudflare")
+	if cfSpec == nil || cfSpec.ID != "greenhouse-board" || cfSpec.FetchURL != "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs?content=true" {
+		t.Fatalf("expected cloudflare ?content=true primary spec, got %+v", cfSpec)
+	}
+	cfLite := ResolveATSPreFetchLiteSpec("https://job-boards.greenhouse.io/cloudflare")
+	if cfLite == nil || cfLite.ID != "greenhouse-board" || cfLite.FetchURL != "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs" {
+		t.Fatalf("expected cloudflare ?content=false lite fallback spec with ID=greenhouse-board, got %+v", cfLite)
+	}
+	cfLiteJSON := `{"jobs":[{"id":7001,"title":"Systems Engineer","absolute_url":"https://job-boards.greenhouse.io/cloudflare/jobs/7001","location":{"name":"Austin, TX"},"company_name":"Cloudflare","updated_at":"2026-11-24T12:00:00Z"}],"meta":{"total":1}}`
+	cfLiteDoc := cfLite.Format(cfLiteJSON, "https://job-boards.greenhouse.io/cloudflare", nil)
+	if cfLiteDoc == nil || len(cfLiteDoc.Jobs) != 1 || cfLiteDoc.Jobs[0].Title != "Systems Engineer" {
+		t.Fatalf("expected cloudflare lite spec to format jobs cleanly, got %+v", cfLiteDoc)
+	}
 }

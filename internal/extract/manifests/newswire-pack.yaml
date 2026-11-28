@@ -1,0 +1,37 @@
+# Shared Go + TypeScript Declarative Site Adapter: Newswire Pack (#155)
+id: newswire-pack
+name: Newswire Pack (PR Newswire / Business Wire / GlobeNewswire)
+category: commerce-social
+description: "Extracts PR Newswire, Business Wire, and GlobeNewswire RSS feeds and NewsArticle HTML press releases."
+domains:
+  - www.prnewswire.com
+  - prnewswire.com
+  - www.businesswire.com
+  - businesswire.com
+  - www.globenewswire.com
+  - globenewswire.com
+auth_mode: pub
+exampleUrls:
+  - "https://www.prnewswire.com/rss/news-releases-list.rss"
+  - "https://www.prnewswire.com/news-releases/binance-secures-in-principle-approval-in-gelephu-mindfulness-city-plans-asia-hub-in-bhutan-302951995.html"
+
+routes:
+  - match:
+      anyOf:
+        - pathPrefix: /rss/
+        - pathPrefix: /RssFeed/
+        - pathPrefix: /feed/
+        - pathSuffix: .rss
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+    extract:
+      textMode: newswire_rss_xml
+
+htmlRoutes:
+  - id: newswire-pack
+    match:
+      exactSegments: false
+    mode: newswire_html

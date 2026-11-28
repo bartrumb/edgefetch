@@ -397,6 +397,27 @@ func TestClassifyWAFLayer3DOMDetectors(t *testing.T) {
 			wantNil: true,
 		},
 		{
+			name:     "fastly 200 client-side js challenge with _fs_ch_st_ cookie",
+			status:   200,
+			headers:  http.Header{"Set-Cookie": []string{"_fs_ch_st_FSBmUei20MqUiJb9=abc; Max-Age=10; HttpOnly; Path=/"}},
+			body:     `<!DOCTYPE html><html lang="en"><head><link href="/_fs-ch-1T1wmsGaOgGaSxcX/assets/styles.css" rel="stylesheet" /><title>Client Challenge</title></head><body><noscript><p>Please enable JavaScript to proceed.</p></noscript><script>loadScript('/_fs-ch-1T1wmsGaOgGaSxcX/errors.js');</script></body></html>`,
+			wantVend: "fastly",
+			wantCat:  "challenge",
+		},
+		{
+			name:     "fastly 200 client-side js challenge without headers",
+			status:   200,
+			body:     `<!DOCTYPE html><html lang="en"><head><title>Client Challenge</title></head><body><noscript><p>Please enable JavaScript to proceed.</p></noscript><script src="/_fs-ch-1T1wmsGaOgGaSxcX/errors.js"></script></body></html>`,
+			wantVend: "fastly",
+			wantCat:  "challenge",
+		},
+		{
+			name:    "fastly client challenge >= 120 words documentation page does not false-positive",
+			status:  200,
+			body:    `<!DOCTYPE html><html><head><title>Client Challenge</title></head><body><main><p>` + strings.Repeat("Explaining how edge JS challenges use /_fs-ch- loader paths safely in documentation. ", 15) + `</p></main></body></html>`,
+			wantNil: true,
+		},
+		{
 			name:     "generic title + g-recaptcha",
 			status:   403,
 			body:     `<html><head><title>Verify you are human</title></head><body><div class="g-recaptcha"></div></body></html>`,
@@ -465,5 +486,81 @@ func TestClassifyWAFLayer3DOMDetectors(t *testing.T) {
 				t.Fatalf("got %+v, want vendor=%q category=%q", got, tc.wantVend, tc.wantCat)
 			}
 		})
+	}
+}
+
+func TestClassifyContentStateLocalizedRedirectsAndErrorTitle(t *testing.T) {
+	// 1. Localized, nested, 404-page, and ?error=1 redirects -> soft_404
+	longBody := strings.Repeat("Navigation link item in site header and footer. ", 40)
+	for _, finURL := range []string{
+		"https://site.example/en-us/error/",
+		"https://site.example/error/404",
+		"https://site.example/errors/not-found",
+		"https://site.example/not-found/item",
+		"https://site.example/404-page.html",
+		"https://site.example/catalog?error=1",
+	} {
+		res := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      "https://site.example/products/widget",
+			FinalURL: finURL,
+			Markdown: longBody,
+		})
+		if res.State != "soft_404" {
+			t.Fatalf("expected redirect to %q to classify soft_404, got %+v", finURL, res)
+		}
+	}
+
+	// 2. Non-redirected 180-word nav-chrome HTML with unambiguous <title>404 Page Not Found</title> -> soft_404
+	navChrome180 := strings.Repeat("navitem ", 180)
+	titleSoft404 := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://site.example/missing-item",
+		FinalURL: "https://site.example/missing-item",
+		RawHTML:  "<html><head><title>404 Page Not Found</title></head><body><nav>" + navChrome180 + "</nav><h1>Page Not Found</h1></body></html>",
+		Markdown: navChrome180,
+	})
+	if titleSoft404.State != "soft_404" {
+		t.Fatalf("expected 180-word <title>404 Page Not Found</title> to classify soft_404, got %+v", titleSoft404)
+	}
+
+	// 3. Technical article discussing HTTP 404 Not Found with >= 120 words must stay active
+	techDoc := strings.Repeat("Detailed HTTP status code documentation explaining server routing and client handling. ", 25)
+	techActive := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example/http-status-codes",
+		FinalURL: "https://docs.example/http-status-codes",
+		RawHTML:  "<html><head><title>How to Handle HTTP 404 Not Found Errors in Go</title></head><body><main><p>" + techDoc + "</p></main></body></html>",
+		Markdown: techDoc,
+	})
+	if techActive.State != "active" {
+		t.Fatalf("expected technical article discussing 404 to stay active, got %+v", techActive)
+	}
+}
+
+func TestClassifyWAFAndChallengeFullFastlyJSChallenge(t *testing.T) {
+	pypiBody := `<!DOCTYPE html><html lang="en"><head><link href="/_fs-ch-1T1wmsGaOgGaSxcX/assets/styles.css" rel="stylesheet" /><title>Client Challenge</title></head><body><noscript><p>Please enable JavaScript to proceed.</p></noscript><script src="/_fs-ch-1T1wmsGaOgGaSxcX/errors.js"></script></body></html>`
+	m := ClassifyWAFAndChallengeFull(WAFChallengeInput{
+		Status:  200,
+		Headers: map[string]string{"set-cookie": "_fs_ch_st_FSBmUei20MqUiJb9=abc; Path=/"},
+		RawHTML: pypiBody,
+	})
+	if m == nil || m.Vendor != "fastly" || m.Category != "challenge" {
+		t.Fatalf("expected fastly challenge with headers, got %+v", m)
+	}
+
+	mNoHdr := ClassifyWAFAndChallengeFull(WAFChallengeInput{
+		Status:  200,
+		RawHTML: pypiBody,
+	})
+	if mNoHdr == nil || mNoHdr.Vendor != "fastly" || mNoHdr.Category != "challenge" {
+		t.Fatalf("expected fastly challenge without headers, got %+v", mNoHdr)
+	}
+
+	docPage := `<!DOCTYPE html><html><head><title>Client Challenge</title></head><body><main><p>` +
+		strings.Repeat("Documentation explaining Fastly challenge tokens and /_fs-ch- script tags in detail. ", 15) +
+		`</p></main></body></html>`
+	if got := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 200, RawHTML: docPage}); got != nil {
+		t.Fatalf("expected >=120-word doc page to veto Fastly challenge, got %+v", got)
 	}
 }

@@ -1,0 +1,44 @@
+# Shared Go + TypeScript Declarative Site Adapter: NHL Web API (#194)
+id: nhl-api
+name: NHL Web API
+category: commerce-social
+description: "Extracts public NHL standings, schedule, club stats, and gamecenter landing JSON from api-web.nhle.com with nhl.com HTML/JSON-LD fallback."
+domains:
+  - api-web.nhle.com
+  - nhl.com
+  - www.nhl.com
+auth_mode: pub
+exampleUrls:
+  - "https://api-web.nhle.com/v1/standings/now"
+  - "https://api-web.nhle.com/v1/schedule/now"
+  - "https://api-web.nhle.com/v1/club-stats/TOR/now"
+  - "https://api-web.nhle.com/v1/gamecenter/2024020001/landing"
+
+routes:
+  - match:
+      hosts:
+        - api-web.nhle.com
+      anyOf:
+        - pathPrefix: /v1/standings
+        - pathPrefix: /v1/schedule
+        - pathPrefix: /v1/club-stats/
+        - pathPrefix: /v1/gamecenter/
+        - pathPrefix: /v1/player/
+        - pathPrefix: /v1/roster/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: nhl_api_json
+
+htmlRoutes:
+  - id: nhl-api
+    mode: nhl_api_html
+    match:
+      hosts:
+        - nhl.com
+        - www.nhl.com
+      exactSegments: false

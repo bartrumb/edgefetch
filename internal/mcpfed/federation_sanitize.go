@@ -3,6 +3,8 @@ package mcpfed
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -51,6 +53,11 @@ var (
 	untrustedBoundaryTagRe    = newLazyRegexp(`(?i)<(\s*/?\s*untrusted_[a-z0-9_-]*)`)
 	envelopeAttrKeyRe         = newLazyRegexp(`^[a-zA-Z_][a-zA-Z0-9_.-]{0,31}$`)
 	bearerSecretRedactRe      = newLazyRegexp(`(?i)\bBearer\s+[^\s"',;)]+`)
+	basicAuthHeaderRedactRe   = newLazyRegexp(`(?i)\bAuthorization\s*:\s*Basic\s+[^\s"',;)]+`)
+	basicSecretRedactRe       = newLazyRegexp(`(?i)\bBasic\s+(?:[A-Za-z0-9+/=_-]{8,}|[A-Za-z0-9+/=_-]*[0-9+/=_-][A-Za-z0-9+/=_-]{3,})`)
+	queryParamSecretRedactRe  = newLazyRegexp(`(?i)([?&;"'(\s]|^)(token|access_token|id_token|refresh_token|api_key|api-key|apikey|client_secret|secret)\s*=\s*[^\s&"',;)#]+`)
+	vaultMasterKeyAssignRe    = newLazyRegexp(`(?i)\bVAULT_MASTER_KEY\s*[:=]\s*["']?[^\s"',;)]+["']?`)
+	vendorTokenPrefixRe       = newLazyRegexp(`\b(?:(?:ghp|gho|ghs|sk_live|sk_test|rk_live|lin_api)_[A-Za-z0-9_-]{6,}|xox[bp]-[A-Za-z0-9-]{6,}|ntn_[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{10,})`)
 	hiddenStyleAttrRe         = newLazyRegexp(`(?i)\bstyle\s*=`)
 	hiddenStylePropRe         = newLazyRegexp(`(?i)(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0)`)
 )
@@ -90,6 +97,7 @@ type StructuredSanitizeOptions struct {
 	BaseURL                string
 	ApplyRedact            bool
 	RedactSecret           *VaultSecretPayload
+	ExtraSecrets           []string
 	MaxDepth               int
 	MaxEntriesPerContainer int
 	MaxNodeBudget          int
@@ -459,45 +467,137 @@ func SanitizeRemoteMCPText(raw string, maxChars int) SanitizedTextResult {
 	}
 }
 
-// RedactVaultSecretsFromText scrubs Bearer tokens and decrypted vault header/OAuth secrets from untrusted error/tool text.
-func RedactVaultSecretsFromText(raw string, secret *VaultSecretPayload) string {
-	if raw == "" {
-		return raw
+func stripLeadingBasicPrefix(s string) string {
+	t := strings.TrimSpace(s)
+	if len(t) >= 6 && strings.EqualFold(t[:5], "basic") && (t[5] == ' ' || t[5] == '\t' || t[5] == '\r' || t[5] == '\n') {
+		return strings.TrimSpace(t[5:])
 	}
-	out := raw
-	if containsFoldASCII(out, "bearer") {
-		out = bearerSecretRedactRe.ReplaceAllString(out, "Bearer [REDACTED]")
+	return t
+}
+
+func lowercasePercentHex(s string) string {
+	if !strings.ContainsRune(s, '%') {
+		return s
 	}
-	if secret == nil {
-		return out
-	}
-	sensitiveValues := make([]string, 0, 6)
-	for _, entry := range secret.Headers {
-		v, ok := entry.Value.(string)
-		if !ok {
-			continue
-		}
-		trimmed := strings.TrimSpace(v)
-		if utf16Len(trimmed) >= 4 {
-			sensitiveValues = append(sensitiveValues, trimmed)
-		}
-		strippedBearer := stripLeadingBearerPrefix(trimmed)
-		if utf16Len(strippedBearer) >= 4 {
-			sensitiveValues = append(sensitiveValues, strippedBearer)
-		}
-	}
-	if secret.OAuth != nil {
-		for _, tok := range []string{secret.OAuth.AccessToken, secret.OAuth.RefreshToken, secret.OAuth.ClientSecret} {
-			t := strings.TrimSpace(tok)
-			if utf16Len(t) >= 4 {
-				sensitiveValues = append(sensitiveValues, t)
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			h1, h2 := s[i+1], s[i+2]
+			isHex1 := (h1 >= '0' && h1 <= '9') || (h1 >= 'a' && h1 <= 'f') || (h1 >= 'A' && h1 <= 'F')
+			isHex2 := (h2 >= '0' && h2 <= '9') || (h2 >= 'a' && h2 <= 'f') || (h2 >= 'A' && h2 <= 'F')
+			if isHex1 && isHex2 {
+				if h1 >= 'A' && h1 <= 'F' {
+					h1 += 'a' - 'A'
+				}
+				if h2 >= 'A' && h2 <= 'F' {
+					h2 += 'a' - 'A'
+				}
+				b.WriteByte('%')
+				b.WriteByte(h1)
+				b.WriteByte(h2)
+				i += 2
+				continue
 			}
 		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
+	trimmed := strings.TrimSpace(rawVal)
+	if utf16Len(trimmed) < 4 {
+		return
+	}
+	queryEsc := url.QueryEscape(trimmed)
+	uriCompEsc := strings.ReplaceAll(queryEsc, "+", "%20")
+	pathEsc := url.PathEscape(trimmed)
+	candidates := []string{
+		trimmed,
+		queryEsc,
+		lowercasePercentHex(queryEsc),
+		uriCompEsc,
+		lowercasePercentHex(uriCompEsc),
+		pathEsc,
+		lowercasePercentHex(pathEsc),
+	}
+	for _, c := range candidates {
+		if utf16Len(c) >= 4 && !seen[c] {
+			seen[c] = true
+			*out = append(*out, c)
+		}
+	}
+}
+
+// RedactVaultSecretsFromText scrubs Bearer/Basic tokens, query-param secrets, VAULT_MASTER_KEY assignments,
+// vendor token prefixes, and decrypted vault header/OAuth secrets (including URL-encoded forms) from untrusted text.
+func RedactVaultSecretsFromText(raw string, secret *VaultSecretPayload) string {
+	return RedactVaultSecretsWithExtra(raw, secret)
+}
+
+// RedactVaultSecretsWithExtra scrubs vault secrets, common secret patterns, and explicit extraSecrets from untrusted text.
+func RedactVaultSecretsWithExtra(text string, secret *VaultSecretPayload, extraSecrets ...string) string {
+	if text == "" {
+		return text
+	}
+	out := text
+
+	seen := make(map[string]bool, 12)
+	sensitiveValues := make([]string, 0, 12)
+	if secret != nil {
+		for _, entry := range secret.Headers {
+			v, ok := entry.Value.(string)
+			if !ok {
+				continue
+			}
+			appendSecretVariants(seen, &sensitiveValues, v)
+			strippedBearer := stripLeadingBearerPrefix(v)
+			if strippedBearer != v {
+				appendSecretVariants(seen, &sensitiveValues, strippedBearer)
+			}
+			strippedBasic := stripLeadingBasicPrefix(v)
+			if strippedBasic != v {
+				appendSecretVariants(seen, &sensitiveValues, strippedBasic)
+			}
+		}
+		if secret.OAuth != nil {
+			for _, tok := range []string{secret.OAuth.AccessToken, secret.OAuth.RefreshToken, secret.OAuth.ClientSecret} {
+				appendSecretVariants(seen, &sensitiveValues, tok)
+			}
+		}
+	}
+	for _, extra := range extraSecrets {
+		appendSecretVariants(seen, &sensitiveValues, extra)
+	}
+	if len(sensitiveValues) > 1 {
+		sort.Slice(sensitiveValues, func(i, j int) bool {
+			return len(sensitiveValues[i]) > len(sensitiveValues[j])
+		})
 	}
 	for _, val := range sensitiveValues {
 		if strings.Contains(out, val) {
 			out = strings.ReplaceAll(out, val, "[REDACTED]")
 		}
+	}
+
+	if containsFoldASCII(out, "bearer") {
+		out = bearerSecretRedactRe.ReplaceAllString(out, "Bearer [REDACTED]")
+	}
+	if containsFoldASCII(out, "basic") {
+		if containsFoldASCII(out, "authorization") {
+			out = basicAuthHeaderRedactRe.ReplaceAllString(out, "Authorization: Basic [REDACTED]")
+		}
+		out = basicSecretRedactRe.ReplaceAllString(out, "Basic [REDACTED]")
+	}
+	if containsFoldASCII(out, "vault_master_key") {
+		out = vaultMasterKeyAssignRe.ReplaceAllString(out, "VAULT_MASTER_KEY=[REDACTED]")
+	}
+	if strings.IndexByte(out, '=') >= 0 {
+		out = queryParamSecretRedactRe.ReplaceAllString(out, "$1$2=[REDACTED]")
+	}
+	if strings.IndexByte(out, '_') >= 0 || strings.IndexByte(out, '-') >= 0 || strings.Contains(out, "AIza") {
+		out = vendorTokenPrefixRe.ReplaceAllString(out, "[REDACTED]")
 	}
 	return out
 }
@@ -509,6 +609,18 @@ func SanitizeConnectorText(
 	baseURL string,
 	applyRedact bool,
 	redactSecret *VaultSecretPayload,
+) SanitizedConnectorTextResult {
+	return SanitizeConnectorTextWithExtra(raw, maxChars, baseURL, applyRedact, redactSecret)
+}
+
+// SanitizeConnectorTextWithExtra runs secret redaction (including extraSecrets) -> prompt-injection scrubbing -> Markdown sanitization.
+func SanitizeConnectorTextWithExtra(
+	raw string,
+	maxChars int,
+	baseURL string,
+	applyRedact bool,
+	redactSecret *VaultSecretPayload,
+	extraSecrets ...string,
 ) SanitizedConnectorTextResult {
 	if raw == "" {
 		return SanitizedConnectorTextResult{
@@ -529,7 +641,7 @@ func SanitizeConnectorText(
 	}
 	redacted := raw
 	if applyRedact {
-		redacted = RedactVaultSecretsFromText(raw, redactSecret)
+		redacted = RedactVaultSecretsWithExtra(raw, redactSecret, extraSecrets...)
 	}
 	bounded, truncated := sliceUTF16(redacted, maxChars)
 	piRes := SanitizeRemoteMCPText(bounded, maxChars)
@@ -623,7 +735,7 @@ func SanitizeConnectorStructuredValue(rawValue any, opts StructuredSanitizeOptio
 				truncated = true
 				return "[truncated]"
 			case "bigint":
-				s := SanitizeConnectorText(v.Raw, 128, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret)
+				s := SanitizeConnectorTextWithExtra(v.Raw, 128, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret, opts.ExtraSecrets...)
 				totalProcessedChars += utf16Len(s.Text)
 				if !s.Sanitized {
 					allLeavesSanitized = false
@@ -646,7 +758,7 @@ func SanitizeConnectorStructuredValue(rawValue any, opts StructuredSanitizeOptio
 				}
 			}
 			leafBudget := min(maxStringChars, remChars)
-			s := SanitizeConnectorText(v, leafBudget, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret)
+			s := SanitizeConnectorTextWithExtra(v, leafBudget, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret, opts.ExtraSecrets...)
 			totalProcessedChars += utf16Len(s.Text)
 			if !s.Sanitized {
 				allLeavesSanitized = false
@@ -693,7 +805,7 @@ func SanitizeConnectorStructuredValue(rawValue any, opts StructuredSanitizeOptio
 					truncated = true
 					break
 				}
-				keySan := SanitizeConnectorText(rawK, 256, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret)
+				keySan := SanitizeConnectorTextWithExtra(rawK, 256, opts.BaseURL, opts.ApplyRedact, opts.RedactSecret, opts.ExtraSecrets...)
 				totalProcessedChars += utf16Len(keySan.Text)
 				if !keySan.Sanitized {
 					allLeavesSanitized = false

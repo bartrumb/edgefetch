@@ -1,0 +1,37 @@
+{
+  "adapterId": "openstreetmap",
+  "mode": "twin",
+  "inputUrl": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&q=Yosemite+Valley",
+  "expectedFetchUrl": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&q=Yosemite+Valley",
+  "mockPayload": "[{\"place_id\":334292117,\"licence\":\"Data OpenStreetMap contributors\",\"osm_type\":\"relation\",\"osm_id\":1643367,\"lat\":\"37.7455701\",\"lon\":\"-119.5936038\",\"category\":\"boundary\",\"type\":\"protected_area\",\"name\":\"Yosemite Valley\",\"display_name\":\"Yosemite Valley, Mariposa County, California, United States\"}]",
+  "expectTitleIncludes": "OpenStreetMap Nominatim",
+  "expectMarkdownIncludes": [
+    "relation/1643367",
+    "Yosemite Valley",
+    "37.7456"
+  ],
+  "negativeCases": [
+    {
+      "name": "overpass-502-busy",
+      "status": 502,
+      "payload": "<html><head><title>502 Bad Gateway</title></head><body><p>All query workers are busy.</p></body></html>"
+    },
+    {
+      "name": "nominatim-error-json",
+      "status": 400,
+      "payload": "{\"error\":{\"code\":400,\"message\":\"Unable to geocode\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://nominatim.openstreetmap.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>OSM</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

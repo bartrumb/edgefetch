@@ -1,0 +1,37 @@
+{
+  "adapterId": "vanilla-forums",
+  "mode": "twin",
+  "inputUrl": "https://forum.onshape.com/discussion/32195/new-feature-codes",
+  "expectedFetchUrl": "https://forum.onshape.com/api/v2/discussions/32195",
+  "mockPayload": "{\"discussionID\":32195,\"type\":\"discussion\",\"name\":\"New Feature: Codes\",\"body\":\"<p>FeatureScript now supports structured code identifiers across Part Studios and Assemblies.</p>\",\"categoryID\":42,\"dateInserted\":\"2026-11-21T17:12:28+00:00\",\"dateUpdated\":\"2026-11-21T18:00:00+00:00\",\"insertUser\":{\"userID\":101,\"name\":\"Onshape Product Team\"},\"countComments\":4,\"countViews\":285,\"url\":\"https://forum.onshape.com/discussion/32195/new-feature-codes\",\"canonicalUrl\":\"https://forum.onshape.com/discussion/32195/new-feature-codes\",\"format\":\"Html\"}",
+  "expectTitleIncludes": "New Feature: Codes",
+  "expectMarkdownIncludes": [
+    "New Feature: Codes",
+    "Onshape Product Team",
+    "2026-11-21T17:12:28+00:00",
+    "FeatureScript now supports structured code identifiers"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Discussion not found.\",\"status\":404,\"discussionID\":999999999,\"description\":null}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://forum.onshape.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Unable to load discussion.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Forum maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

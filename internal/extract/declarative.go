@@ -84,15 +84,16 @@ func (s *DeclarativeSegmentSpec) UnmarshalJSON(data []byte) error {
 
 // DeclarativeQueryParamSpec defines a query parameter capture and validation rule.
 type DeclarativeQueryParamSpec struct {
-	Name      string   `json:"name,omitempty"`
-	Names     []string `json:"names,omitempty"`
-	Param     string   `json:"param"`
-	Charset   string   `json:"charset,omitempty"`
-	MinLen    int      `json:"minLen,omitempty"`
-	MaxLen    int      `json:"maxLen,omitempty"`
-	Optional  bool     `json:"optional,omitempty"`
-	Default   string   `json:"default,omitempty"`
-	Transform string   `json:"transform,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Names       []string `json:"names,omitempty"`
+	Param       string   `json:"param"`
+	Charset     string   `json:"charset,omitempty"`
+	AllowValues []string `json:"allowValues,omitempty"`
+	MinLen      int      `json:"minLen,omitempty"`
+	MaxLen      int      `json:"maxLen,omitempty"`
+	Optional    bool     `json:"optional,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Transform   string   `json:"transform,omitempty"`
 }
 
 // DeclarativeHostSubdomainSpec captures `<sub-label><suffix>` from incoming hostnames.
@@ -115,6 +116,7 @@ type DeclarativeHostMapSpec struct {
 type DeclarativeScanSegmentSpec struct {
 	AfterLiteral        string `json:"afterLiteral,omitempty"`
 	LastOrBeforeLiteral string `json:"lastOrBeforeLiteral,omitempty"`
+	ScanLast            bool   `json:"scanLast,omitempty"`
 	Param               string `json:"param"`
 	Charset             string `json:"charset,omitempty"`
 	StripPrefix         string `json:"stripPrefix,omitempty"`
@@ -213,15 +215,31 @@ type DeclarativePathOverrideSpec struct {
 
 // DeclarativeTwinSpec describes the 1-hop HTTPS JSON/text endpoint upgrade.
 type DeclarativeTwinSpec struct {
-	ID                 string                       `json:"id,omitempty"`
-	FetchURL           string                       `json:"fetchUrl"`
-	RawPathParams      []string                     `json:"rawPathParams,omitempty"`
-	OverridePathIf     *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
-	SetQueryParams     map[string]string            `json:"setQueryParams,omitempty"`
-	DefaultQueryParams map[string]string            `json:"defaultQueryParams,omitempty"`
-	Kind               string                       `json:"kind"`
-	Accept             string                       `json:"accept"`
-	MaxBytes           int                          `json:"maxBytes,omitempty"`
+	ID                   string                       `json:"id,omitempty"`
+	FetchURL             string                       `json:"fetchUrl"`
+	RawPathParams        []string                     `json:"rawPathParams,omitempty"`
+	OverridePathIf       *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
+	SetQueryParams       map[string]string            `json:"setQueryParams,omitempty"`
+	DefaultQueryParams   map[string]string            `json:"defaultQueryParams,omitempty"`
+	Kind                 string                       `json:"kind"`
+	Accept               string                       `json:"accept"`
+	Method               string                       `json:"method,omitempty"`
+	RequestBody          string                       `json:"requestBody,omitempty"`
+	ContentType          string                       `json:"contentType,omitempty"`
+	Headers              map[string]string            `json:"headers,omitempty"`
+	MaxBytes             int                          `json:"maxBytes,omitempty"`
+	RequiresPageKeyOptIn bool                         `json:"requires_page_key_opt_in,omitempty"`
+	AuthMode             string                       `json:"auth_mode,omitempty"`
+}
+
+// DeclarativeDetectOnlySpec describes structured guidance for detect-only / official-API-only targets.
+type DeclarativeDetectOnlySpec struct {
+	OfficialAPI         string `json:"official_api,omitempty"`
+	RecommendedMCP      string `json:"recommended_mcp,omitempty"`
+	HandoffAdapter      string `json:"handoff_adapter,omitempty"`
+	AllowJSONLDFallback bool   `json:"allow_json_ld_fallback,omitempty"`
+	Reason              string `json:"reason,omitempty"`
+	Guidance            string `json:"guidance,omitempty"`
 }
 
 // DeclarativeDynamicKeyPath looks up root[Base][vars[KeyVar]][SubPath].
@@ -662,19 +680,27 @@ type DeclarativeCatalogConfig struct {
 
 // DeclarativeAdapterManifest is the canonical shared Go + TypeScript declarative YAML v2 adapter contract.
 type DeclarativeAdapterManifest struct {
-	ID              string                     `json:"id"`
-	Name            string                     `json:"name"`
-	Category        string                     `json:"category"`
-	Description     string                     `json:"description"`
-	Domains         []string                   `json:"domains"`
-	UniversalEngine bool                       `json:"universalEngine,omitempty"`
-	ExampleURLs     []string                   `json:"exampleUrls"`
-	Match           *DeclarativeMatchSpec      `json:"match,omitempty"`
-	Twin            *DeclarativeTwinSpec       `json:"twin,omitempty"`
-	Extract         *DeclarativeExtractSpec    `json:"extract,omitempty"`
-	Routes          []DeclarativeRouteSpec     `json:"routes,omitempty"`
-	HTMLRoutes      []DeclarativeHTMLRouteSpec `json:"htmlRoutes,omitempty"`
-	Catalog         *DeclarativeCatalogConfig  `json:"catalog,omitempty"`
+	ID                   string                     `json:"id"`
+	Name                 string                     `json:"name"`
+	Category             string                     `json:"category"`
+	Description          string                     `json:"description"`
+	Domains              []string                   `json:"domains"`
+	UniversalEngine      bool                       `json:"universalEngine,omitempty"`
+	ExampleURLs          []string                   `json:"exampleUrls"`
+	AuthMode             string                     `json:"auth_mode,omitempty"`
+	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`
+	UserAgentProfile     string                     `json:"user_agent_profile,omitempty"`
+	MinIntervalMs        int                        `json:"min_interval_ms,omitempty"`
+	MaxCacheTtlMs        int                        `json:"max_cache_ttl_ms,omitempty"`
+	MaxConcurrent        int                        `json:"max_concurrent,omitempty"`
+	StrictRobots         bool                       `json:"strict_robots,omitempty"`
+	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
+	Match                *DeclarativeMatchSpec      `json:"match,omitempty"`
+	Twin                 *DeclarativeTwinSpec       `json:"twin,omitempty"`
+	Extract              *DeclarativeExtractSpec    `json:"extract,omitempty"`
+	Routes               []DeclarativeRouteSpec     `json:"routes,omitempty"`
+	HTMLRoutes           []DeclarativeHTMLRouteSpec `json:"htmlRoutes,omitempty"`
+	Catalog              *DeclarativeCatalogConfig  `json:"catalog,omitempty"`
 }
 
 // DeclarativeManifest is an alias for DeclarativeAdapterManifest.
@@ -687,14 +713,26 @@ type compiledManifestBundle struct {
 
 // DeclarativeAdapterSummary describes an embedded declarative site adapter in `GET /v1/extractors` and MCP `find_extractors`.
 type DeclarativeAdapterSummary struct {
-	ID              string   `json:"id"`
-	Name            string   `json:"name"`
-	Category        string   `json:"category"`
-	Description     string   `json:"description"`
-	Modes           []string `json:"modes"`
-	Domains         []string `json:"domains"`
-	UniversalEngine bool     `json:"universalEngine"`
-	ExampleURLs     []string `json:"exampleUrls"`
+	ID                   string   `json:"id"`
+	Name                 string   `json:"name"`
+	Category             string   `json:"category"`
+	Description          string   `json:"description"`
+	Modes                []string `json:"modes"`
+	Domains              []string `json:"domains"`
+	UniversalEngine      bool     `json:"universalEngine"`
+	ExampleURLs          []string `json:"exampleUrls"`
+	AuthMode             string   `json:"authMode,omitempty"`
+	RequiresPageKeyOptIn bool     `json:"requiresPageKeyOptIn,omitempty"`
+	UserAgentProfile     string   `json:"userAgentProfile,omitempty"`
+	MinIntervalMs        int      `json:"minIntervalMs,omitempty"`
+	MaxCacheTtlMs        int      `json:"maxCacheTtlMs,omitempty"`
+	MaxConcurrent        int      `json:"maxConcurrent,omitempty"`
+	StrictRobots         bool     `json:"strictRobots,omitempty"`
+}
+
+// DeclarativeResolveOptions controls opt-in twin resolution behavior (e.g. `page-key` twins default OFF).
+type DeclarativeResolveOptions struct {
+	AllowPageKeyTwins bool
 }
 
 // DeclarativeFormattedDoc holds the structured Markdown and metadata produced from a declarative twin payload.
@@ -714,11 +752,23 @@ type DeclarativeFormattedDoc struct {
 
 // DeclarativeTwinMatch represents a resolved 1-hop declarative twin upgrade ready to fetch and format.
 type DeclarativeTwinMatch struct {
-	ID        string
-	AdapterID string
-	FetchURL  string
-	Kind      classify.Kind
-	Accept    string
+	ID                   string
+	AdapterID            string
+	FetchURL             string
+	FallbackFetchURL     string
+	Kind                 classify.Kind
+	Accept               string
+	Method               string
+	RequestBody          string
+	ContentType          string
+	Headers              map[string]string
+	RequiresPageKeyOptIn bool
+	AuthMode             string
+	UserAgentProfile     string
+	MinIntervalMs        int
+	MaxCacheTtlMs        int
+	MaxConcurrent        int
+	StrictRobots         bool
 
 	route           DeclarativeRouteSpec
 	params          map[string]string
@@ -765,13 +815,29 @@ type declarativeWildcard struct {
 	adapter *DeclarativeAdapterManifest
 }
 
+type universalRouteEntry struct {
+	adapter *DeclarativeAdapterManifest
+	route   DeclarativeRouteSpec
+	order   int
+}
+
 type declarativeRegistry struct {
-	manifests []*DeclarativeAdapterManifest
-	summaries []DeclarativeAdapterSummary
-	byID      map[string]*DeclarativeAdapterManifest
-	byHost    map[string][]*DeclarativeAdapterManifest
-	wildcards []declarativeWildcard
-	universal []*DeclarativeAdapterManifest
+	manifests           []*DeclarativeAdapterManifest
+	summaries           []DeclarativeAdapterSummary
+	byID                map[string]*DeclarativeAdapterManifest
+	byHost              map[string][]*DeclarativeAdapterManifest
+	wildcards           []declarativeWildcard
+	wildcardBySuffix    map[string][]declarativeWildcard
+	wildcardsOther      []declarativeWildcard
+	universal           []*DeclarativeAdapterManifest
+	univNextOrder       int
+	univByExactHost     map[string][]*universalRouteEntry
+	univByHostSubdomain map[string][]*universalRouteEntry
+	univSocrata         []*universalRouteEntry
+	univArcgis          []*universalRouteEntry
+	univByFirstSeg      map[string][]*universalRouteEntry
+	univByQueryKey      map[string][]*universalRouteEntry
+	univFallback        []*universalRouteEntry
 }
 
 var (
@@ -1048,12 +1114,104 @@ func validateStrictASCIIJSONKeys(raw []byte) error {
 	return validateValueAgainstReflectTypeGo(top, reflect.TypeOf(DeclarativeAdapterManifest{}), "manifest")
 }
 
+func isValidAuthModeGo(mode string) bool {
+	switch mode {
+	case "", "pub", "page-key", "key", "html", "detect-only":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateSafeTwinTransportGo(scope string, twin DeclarativeTwinSpec) error {
+	m := strings.ToUpper(strings.TrimSpace(twin.Method))
+	if m != "" && m != "GET" && m != "POST" {
+		return fmt.Errorf("%s method %q must be GET or POST", scope, twin.Method)
+	}
+	if len(twin.RequestBody) > 16_384 {
+		return fmt.Errorf("%s requestBody exceeds 16384 bytes", scope)
+	}
+	if twin.ContentType != "" {
+		if len(twin.ContentType) > 128 {
+			return fmt.Errorf("%s contentType exceeds 128 chars", scope)
+		}
+		for idx := 0; idx < len(twin.ContentType); idx++ {
+			if twin.ContentType[idx] < 0x20 || twin.ContentType[idx] > 0x7e {
+				return fmt.Errorf("%s contentType must be printable ASCII", scope)
+			}
+		}
+	}
+	if len(twin.Headers) > 8 {
+		return fmt.Errorf("%s headers exceed 8 entries", scope)
+	}
+	totalBytes := 0
+	for k, v := range twin.Headers {
+		if len(k) == 0 || len(k) > 64 {
+			return fmt.Errorf("%s invalid header name %q", scope, k)
+		}
+		for i := 0; i < len(k); i++ {
+			c := k[i]
+			if !isASCIIAlnum(c) && strings.IndexByte("!#$%&'*+.^_`|~-", c) < 0 {
+				return fmt.Errorf("%s invalid header name %q", scope, k)
+			}
+		}
+		lk := strings.ToLower(k)
+		switch lk {
+		case "host", "user-agent", "authorization", "cookie", "cookie2", "set-cookie",
+			"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection",
+			"te", "trailer", "transfer-encoding", "upgrade", "content-length", "via", "forwarded",
+			"signature", "signature-input", "signature-agent":
+			return fmt.Errorf("%s forbidden header %q", scope, k)
+		}
+		if strings.HasPrefix(lk, "proxy-") || strings.HasPrefix(lk, "sec-") ||
+			strings.HasPrefix(lk, "cf-") || strings.HasPrefix(lk, "x-forwarded-") ||
+			strings.HasPrefix(lk, "x-real-ip") {
+			return fmt.Errorf("%s forbidden header %q", scope, k)
+		}
+		for i := 0; i < len(v); i++ {
+			if v[i] < 0x20 || v[i] > 0x7e {
+				return fmt.Errorf("%s header %q contains non-printable ASCII", scope, k)
+			}
+		}
+		totalBytes += len(k) + len(v)
+		if totalBytes > 2048 {
+			return fmt.Errorf("%s headers exceed 2048 bytes", scope)
+		}
+	}
+	return nil
+}
+
 func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	if !isValidAdapterIDGo(m.ID) {
 		return fmt.Errorf("manifest has invalid id %q", m.ID)
 	}
 	if strings.TrimSpace(m.Name) == "" || len(m.Domains) == 0 || len(m.ExampleURLs) == 0 {
 		return fmt.Errorf("manifest %q missing required metadata", m.ID)
+	}
+	if !isValidAuthModeGo(m.AuthMode) {
+		return fmt.Errorf("manifest %q has invalid auth_mode %q", m.ID, m.AuthMode)
+	}
+	if m.UserAgentProfile != "" {
+		if len(m.UserAgentProfile) > 128 {
+			return fmt.Errorf("manifest %q user_agent_profile exceeds 128 chars", m.ID)
+		}
+		for idx := 0; idx < len(m.UserAgentProfile); idx++ {
+			if m.UserAgentProfile[idx] < 0x20 || m.UserAgentProfile[idx] > 0x7e {
+				return fmt.Errorf("manifest %q user_agent_profile must be printable ASCII", m.ID)
+			}
+		}
+	}
+	if m.MinIntervalMs < 0 || m.MinIntervalMs > 604_800_000 {
+		return fmt.Errorf("manifest %q min_interval_ms (%d) out of range", m.ID, m.MinIntervalMs)
+	}
+	if m.MaxCacheTtlMs < 0 || m.MaxCacheTtlMs > 604_800_000 {
+		return fmt.Errorf("manifest %q max_cache_ttl_ms (%d) out of range", m.ID, m.MaxCacheTtlMs)
+	}
+	if m.MaxConcurrent < 0 || m.MaxConcurrent > 100 {
+		return fmt.Errorf("manifest %q max_concurrent (%d) out of range", m.ID, m.MaxConcurrent)
+	}
+	if m.DetectOnly != nil && m.DetectOnly.HandoffAdapter != "" && !isValidAdapterIDGo(m.DetectOnly.HandoffAdapter) {
+		return fmt.Errorf("manifest %q detect_only.handoff_adapter %q is invalid", m.ID, m.DetectOnly.HandoffAdapter)
 	}
 	switch m.Category {
 	case "developer", "genai", "jobs", "finance", "public-records", "research-health", "commerce-social":
@@ -1108,8 +1266,16 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	}
 
 	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil
-	if m.Twin != nil && m.Twin.MaxBytes != 0 && (m.Twin.MaxBytes < 16_384 || m.Twin.MaxBytes > (4<<20)) {
-		return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
+	if m.Twin != nil {
+		if !isValidAuthModeGo(m.Twin.AuthMode) {
+			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
+		}
+		if err := validateSafeTwinTransportGo(fmt.Sprintf("manifest %q twin", m.ID), *m.Twin); err != nil {
+			return err
+		}
+		if m.Twin.MaxBytes != 0 && (m.Twin.MaxBytes < 16_384 || m.Twin.MaxBytes > (4<<20)) {
+			return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
+		}
 	}
 	if hasSingle && (m.Match == nil || m.Twin == nil || m.Extract == nil) {
 		return fmt.Errorf("manifest %q single-route shorthand requires match, twin, and extract", m.ID)
@@ -1121,16 +1287,22 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			Extract: *m.Extract,
 		}}
 	}
-	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil {
-		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, or catalog", m.ID)
+	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil && m.DetectOnly == nil {
+		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, catalog, or detect_only", m.ID)
 	}
 
 	for i, r := range m.Routes {
+		if !isValidAuthModeGo(r.Twin.AuthMode) {
+			return fmt.Errorf("manifest %q route %d twin has invalid auth_mode %q", m.ID, i, r.Twin.AuthMode)
+		}
 		if r.Twin.Kind != "json" && r.Twin.Kind != "text" {
 			return fmt.Errorf("manifest %q route %d has unsupported twin kind %q", m.ID, i, r.Twin.Kind)
 		}
 		if r.Twin.ID != "" && !isValidAdapterIDGo(r.Twin.ID) {
 			return fmt.Errorf("manifest %q route %d has invalid twin.id %q", m.ID, i, r.Twin.ID)
+		}
+		if err := validateSafeTwinTransportGo(fmt.Sprintf("manifest %q route %d twin", m.ID, i), r.Twin); err != nil {
+			return err
 		}
 		if r.Twin.MaxBytes != 0 && (r.Twin.MaxBytes < 16_384 || r.Twin.MaxBytes > (4<<20)) {
 			return fmt.Errorf("manifest %q route %d twin.maxBytes (%d) must be between 16384 and %d", m.ID, i, r.Twin.MaxBytes, 4<<20)
@@ -1343,11 +1515,159 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 	return nil
 }
 
+func lastTwoLabelsHostGo(host string) string {
+	trimmed := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if trimmed == "" {
+		return ""
+	}
+	lastDot := strings.LastIndexByte(trimmed, '.')
+	if lastDot <= 0 {
+		return ""
+	}
+	prevDot := strings.LastIndexByte(trimmed[:lastDot], '.')
+	if prevDot < 0 {
+		return trimmed
+	}
+	return trimmed[prevDot+1:]
+}
+
+func indexUniversalRouteInRegistry(reg *declarativeRegistry, entry *universalRouteEntry) {
+	spec := entry.route.Match
+	if spec.SocrataHost {
+		reg.univSocrata = append(reg.univSocrata, entry)
+		return
+	}
+	if spec.ArcgisRestLayer {
+		reg.univArcgis = append(reg.univArcgis, entry)
+		return
+	}
+	if len(spec.Hosts) > 0 {
+		allExact := true
+		for _, hp := range spec.Hosts {
+			if strings.Contains(hp, "*") {
+				allExact = false
+				break
+			}
+		}
+		if allExact {
+			if reg.univByExactHost == nil {
+				reg.univByExactHost = make(map[string][]*universalRouteEntry)
+			}
+			seenH := make(map[string]bool, len(spec.Hosts))
+			for _, hp := range spec.Hosts {
+				hNorm := strings.ToLower(strings.TrimSpace(hp))
+				if hNorm != "" && !seenH[hNorm] {
+					seenH[hNorm] = true
+					reg.univByExactHost[hNorm] = append(reg.univByExactHost[hNorm], entry)
+				}
+			}
+			return
+		}
+		reg.univFallback = append(reg.univFallback, entry)
+		return
+	}
+	if spec.HostSubdomain != nil {
+		tail := lastTwoLabelsHostGo(spec.HostSubdomain.Suffix)
+		if tail != "" {
+			if reg.univByHostSubdomain == nil {
+				reg.univByHostSubdomain = make(map[string][]*universalRouteEntry)
+			}
+			reg.univByHostSubdomain[tail] = append(reg.univByHostSubdomain[tail], entry)
+			return
+		}
+		reg.univFallback = append(reg.univFallback, entry)
+		return
+	}
+	if spec.HostMap != nil && len(spec.HostMap.Exact) > 0 && spec.HostMap.SuffixSubdomain == "" {
+		if reg.univByExactHost == nil {
+			reg.univByExactHost = make(map[string][]*universalRouteEntry)
+		}
+		seenH := make(map[string]bool, len(spec.HostMap.Exact)*2)
+		for _, hk := range sortedMapKeys(spec.HostMap.Exact) {
+			hNorm := strings.ToLower(strings.TrimSpace(hk))
+			if hNorm != "" && !seenH[hNorm] {
+				seenH[hNorm] = true
+				reg.univByExactHost[hNorm] = append(reg.univByExactHost[hNorm], entry)
+			}
+			if spec.HostMap.StripWww && hNorm != "" && !strings.HasPrefix(hNorm, "www.") {
+				wh := "www." + hNorm
+				if !seenH[wh] {
+					seenH[wh] = true
+					reg.univByExactHost[wh] = append(reg.univByExactHost[wh], entry)
+				}
+			}
+		}
+		return
+	}
+	if !spec.OptionalLeadingLocale && len(spec.AnyOf) == 0 {
+		if len(spec.PathSegments) > 0 && spec.PathSegments[0].Literal != "" {
+			if reg.univByFirstSeg == nil {
+				reg.univByFirstSeg = make(map[string][]*universalRouteEntry)
+			}
+			seg := strings.ToLower(spec.PathSegments[0].Literal)
+			reg.univByFirstSeg[seg] = append(reg.univByFirstSeg[seg], entry)
+			return
+		}
+		if spec.PathPrefix != "" {
+			trimmed := strings.TrimPrefix(strings.ToLower(spec.PathPrefix), "/")
+			if slash := strings.IndexByte(trimmed, '/'); slash > 0 {
+				if reg.univByFirstSeg == nil {
+					reg.univByFirstSeg = make(map[string][]*universalRouteEntry)
+				}
+				seg := trimmed[:slash]
+				reg.univByFirstSeg[seg] = append(reg.univByFirstSeg[seg], entry)
+				return
+			}
+			reg.univFallback = append(reg.univFallback, entry)
+			return
+		}
+		if len(spec.PathEquals) > 0 {
+			if reg.univByFirstSeg == nil {
+				reg.univByFirstSeg = make(map[string][]*universalRouteEntry)
+			}
+			seenSeg := make(map[string]bool, len(spec.PathEquals))
+			for _, pe := range spec.PathEquals {
+				peLow := strings.TrimPrefix(strings.ToLower(pe), "/")
+				seg := peLow
+				if slash := strings.IndexByte(peLow, '/'); slash >= 0 {
+					seg = peLow[:slash]
+				}
+				if !seenSeg[seg] {
+					seenSeg[seg] = true
+					reg.univByFirstSeg[seg] = append(reg.univByFirstSeg[seg], entry)
+				}
+			}
+			return
+		}
+		if len(spec.QueryParams) > 0 && !spec.QueryParams[0].Optional && spec.QueryParams[0].Name != "" &&
+			len(spec.PathSegments) == 0 && len(spec.PathEquals) == 0 {
+			if reg.univByQueryKey == nil {
+				reg.univByQueryKey = make(map[string][]*universalRouteEntry)
+			}
+			qk := spec.QueryParams[0].Name
+			reg.univByQueryKey[qk] = append(reg.univByQueryKey[qk], entry)
+			return
+		}
+	}
+	reg.univFallback = append(reg.univFallback, entry)
+}
+
 func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterManifest, seenIDs map[string]bool, twinOwners map[string]string) error {
 	if seenIDs[m.ID] {
 		return fmt.Errorf("duplicate declarative manifest id %q (M2)", m.ID)
 	}
 	seenIDs[m.ID] = true
+
+	if len(m.Routes) == 0 && m.Match != nil && m.Twin != nil && m.Extract != nil {
+		m.Routes = []DeclarativeRouteSpec{{
+			Match:   *m.Match,
+			Twin:    *m.Twin,
+			Extract: *m.Extract,
+		}}
+		m.Match = nil
+		m.Twin = nil
+		m.Extract = nil
+	}
 
 	for _, r := range m.Routes {
 		tid := r.Twin.ID
@@ -1370,6 +1690,9 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	if m.Catalog != nil {
 		modes = append(modes, "catalog")
 	}
+	if m.DetectOnly != nil {
+		modes = append(modes, "detect-only")
+	}
 
 	reg.manifests = append(reg.manifests, m)
 	if reg.byID == nil {
@@ -1377,14 +1700,21 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	}
 	reg.byID[m.ID] = m
 	reg.summaries = append(reg.summaries, DeclarativeAdapterSummary{
-		ID:              m.ID,
-		Name:            m.Name,
-		Category:        m.Category,
-		Description:     m.Description,
-		Modes:           modes,
-		Domains:         append([]string(nil), m.Domains...),
-		UniversalEngine: m.UniversalEngine,
-		ExampleURLs:     append([]string(nil), m.ExampleURLs...),
+		ID:                   m.ID,
+		Name:                 m.Name,
+		Category:             m.Category,
+		Description:          m.Description,
+		Modes:                modes,
+		Domains:              append([]string(nil), m.Domains...),
+		UniversalEngine:      m.UniversalEngine,
+		ExampleURLs:          append([]string(nil), m.ExampleURLs...),
+		AuthMode:             m.AuthMode,
+		RequiresPageKeyOptIn: m.RequiresPageKeyOptIn || m.AuthMode == "page-key",
+		UserAgentProfile:     m.UserAgentProfile,
+		MinIntervalMs:        m.MinIntervalMs,
+		MaxCacheTtlMs:        m.MaxCacheTtlMs,
+		MaxConcurrent:        m.MaxConcurrent,
+		StrictRobots:         m.StrictRobots,
 	})
 
 	for _, d := range m.Domains {
@@ -1393,17 +1723,39 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 			continue
 		}
 		if strings.HasPrefix(pat, "*.") && !strings.Contains(pat[2:], "*") {
-			reg.wildcards = append(reg.wildcards, declarativeWildcard{kind: "suffix", pattern: pat[1:], adapter: m})
+			w := declarativeWildcard{kind: "suffix", pattern: pat[1:], adapter: m}
+			reg.wildcards = append(reg.wildcards, w)
+			if tail := lastTwoLabelsHostGo(pat[1:]); tail != "" {
+				if reg.wildcardBySuffix == nil {
+					reg.wildcardBySuffix = make(map[string][]declarativeWildcard)
+				}
+				reg.wildcardBySuffix[tail] = append(reg.wildcardBySuffix[tail], w)
+			} else {
+				reg.wildcardsOther = append(reg.wildcardsOther, w)
+			}
 		} else if strings.HasSuffix(pat, ".*") && !strings.Contains(pat[:len(pat)-2], "*") {
-			reg.wildcards = append(reg.wildcards, declarativeWildcard{kind: "prefix", pattern: pat[:len(pat)-1], adapter: m})
+			w := declarativeWildcard{kind: "prefix", pattern: pat[:len(pat)-1], adapter: m}
+			reg.wildcards = append(reg.wildcards, w)
+			reg.wildcardsOther = append(reg.wildcardsOther, w)
 		} else if strings.Contains(pat, "*") {
-			reg.wildcards = append(reg.wildcards, declarativeWildcard{kind: "infix", pattern: pat, adapter: m})
+			w := declarativeWildcard{kind: "infix", pattern: pat, adapter: m}
+			reg.wildcards = append(reg.wildcards, w)
+			reg.wildcardsOther = append(reg.wildcardsOther, w)
 		} else {
 			reg.byHost[pat] = append(reg.byHost[pat], m)
 		}
 	}
 	if m.UniversalEngine {
 		reg.universal = append(reg.universal, m)
+		for _, r := range m.Routes {
+			entry := &universalRouteEntry{
+				adapter: m,
+				route:   r,
+				order:   reg.univNextOrder,
+			}
+			reg.univNextOrder++
+			indexUniversalRouteInRegistry(reg, entry)
+		}
 	}
 	return nil
 }
@@ -1417,41 +1769,29 @@ func loadRegistry() *declarativeRegistry {
 		twinOwners := make(map[string]string)
 
 		// Load canonical pre-compiled bundle (`manifests/compiled.json`) produced by `npm run adapter:compile`.
-		rawCompiled, rErr := embeddedManifestFS.ReadFile("manifests/compiled.json")
+		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
+		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
+		f, rErr := embeddedManifestFS.Open("manifests/compiled.json")
 		if rErr != nil {
 			regInitErr = fmt.Errorf("read embedded manifests/compiled.json: %w", rErr)
 			defaultReg = reg
 			return
 		}
-		var rawBundleMap map[string]any
-		if kErr := json.NewDecoder(bytes.NewReader(rawCompiled)).Decode(&rawBundleMap); kErr != nil {
-			regInitErr = fmt.Errorf("decode manifests/compiled.json map: %w", kErr)
-			panic("extract: " + regInitErr.Error())
-		}
-		if sErr := validateValueAgainstReflectTypeGo(rawBundleMap, reflect.TypeOf(compiledManifestBundle{}), "compiledBundle"); sErr != nil {
-			regInitErr = sErr
-			panic("extract: " + regInitErr.Error())
-		}
+		defer f.Close()
 
 		var bundle compiledManifestBundle
-		dec := json.NewDecoder(bytes.NewReader(rawCompiled))
+		dec := json.NewDecoder(f)
 		dec.DisallowUnknownFields()
 		if dErr := dec.Decode(&bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
 			panic("extract: " + regInitErr.Error())
 		}
-		if vSetErr := ValidateDeclarativeManifests(bundle.Manifests); vSetErr != nil {
-			regInitErr = vSetErr
+		if bundle.Version != 1 && bundle.Version != 2 {
+			regInitErr = fmt.Errorf("unsupported compiled.json version %d", bundle.Version)
 			panic("extract: " + regInitErr.Error())
 		}
 		for i := range bundle.Manifests {
-			m := bundle.Manifests[i]
-			if vErr := validateManifestRulesGo(&m); vErr != nil {
-				regInitErr = vErr
-				panic("extract: " + regInitErr.Error())
-			}
-			mCopy := m
-			if regErr := registerManifestInRegistry(reg, &mCopy, seenIDs, twinOwners); regErr != nil {
+			if regErr := registerManifestInRegistry(reg, &bundle.Manifests[i], seenIDs, twinOwners); regErr != nil {
 				regInitErr = regErr
 				panic("extract: " + regInitErr.Error())
 			}
@@ -1529,14 +1869,21 @@ func ListDeclarativeAdapters() []DeclarativeAdapterSummary {
 	out := make([]DeclarativeAdapterSummary, len(reg.summaries))
 	for i, s := range reg.summaries {
 		out[i] = DeclarativeAdapterSummary{
-			ID:              s.ID,
-			Name:            s.Name,
-			Category:        s.Category,
-			Description:     s.Description,
-			Modes:           append([]string(nil), s.Modes...),
-			Domains:         append([]string(nil), s.Domains...),
-			UniversalEngine: s.UniversalEngine,
-			ExampleURLs:     append([]string(nil), s.ExampleURLs...),
+			ID:                   s.ID,
+			Name:                 s.Name,
+			Category:             s.Category,
+			Description:          s.Description,
+			Modes:                append([]string(nil), s.Modes...),
+			Domains:              append([]string(nil), s.Domains...),
+			UniversalEngine:      s.UniversalEngine,
+			ExampleURLs:          append([]string(nil), s.ExampleURLs...),
+			AuthMode:             s.AuthMode,
+			RequiresPageKeyOptIn: s.RequiresPageKeyOptIn,
+			UserAgentProfile:     s.UserAgentProfile,
+			MinIntervalMs:        s.MinIntervalMs,
+			MaxCacheTtlMs:        s.MaxCacheTtlMs,
+			MaxConcurrent:        s.MaxConcurrent,
+			StrictRobots:         s.StrictRobots,
 		}
 	}
 	return out
@@ -1646,12 +1993,18 @@ func matchesHostPatternLinearGo(host, rawPat string) bool {
 	return true
 }
 
-// ResolveDeclarativeTwin checks if `rawURL` matches any embedded declarative adapter and returns its 1-hop twin descriptor.
+// ResolveDeclarativeTwin checks if `rawURL` matches any embedded declarative adapter and returns its 1-hop twin descriptor
+// (with `page-key` opt-in twins disabled by default).
 func ResolveDeclarativeTwin(rawURL string) (*DeclarativeTwinMatch, bool) {
-	return resolveDeclarativeTwinWithRegistry(loadRegistry(), rawURL)
+	return ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})
 }
 
-func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string) (*DeclarativeTwinMatch, bool) {
+// ResolveDeclarativeTwinWithOptions checks if `rawURL` matches any embedded declarative adapter under the given options.
+func ResolveDeclarativeTwinWithOptions(rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
+	return resolveDeclarativeTwinWithRegistry(loadRegistry(), rawURL, opts)
+}
+
+func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	trimmed := strings.TrimSpace(rawURL)
 	u, err := url.Parse(trimmed)
 	if err != nil || u.Scheme != "https" || u.User != nil {
@@ -1664,85 +2017,212 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string)
 	if !isSafePublicHostnameGo(host) {
 		return nil, false
 	}
-	var candidates []*DeclarativeAdapterManifest
+	var hostCandidates []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
-	push := func(a *DeclarativeAdapterManifest) {
+	pushHost := func(a *DeclarativeAdapterManifest) {
 		if len(a.Routes) > 0 && !seen[a] {
 			seen[a] = true
-			candidates = append(candidates, a)
+			hostCandidates = append(hostCandidates, a)
 		}
 	}
 
 	for _, a := range reg.byHost[host] {
-		push(a)
+		pushHost(a)
 	}
-	for _, w := range reg.wildcards {
-		switch w.kind {
-		case "suffix":
+	hostTail2 := lastTwoLabelsHostGo(host)
+	if hostTail2 != "" {
+		for _, w := range reg.wildcardBySuffix[hostTail2] {
 			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter)
-			}
-		case "prefix":
-			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter)
-			}
-		case "infix":
-			if matchesHostPatternLinearGo(host, w.pattern) {
-				push(w.adapter)
+				pushHost(w.adapter)
 			}
 		}
 	}
-	for _, uEng := range reg.universal {
-		push(uEng)
-	}
-	if len(candidates) == 0 {
-		return nil, false
+	for _, w := range reg.wildcardsOther {
+		switch w.kind {
+		case "suffix":
+			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
+				pushHost(w.adapter)
+			}
+		case "prefix":
+			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
+				pushHost(w.adapter)
+			}
+		case "infix":
+			if matchesHostPatternLinearGo(host, w.pattern) {
+				pushHost(w.adapter)
+			}
+		}
 	}
 
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	for _, adapter := range candidates {
-		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts); ok {
+	for _, adapter := range hostCandidates {
+		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts, opts); ok {
+			return match, true
+		}
+	}
+
+	if len(reg.universal) == 0 {
+		return nil, false
+	}
+
+	var univCands []*universalRouteEntry
+	appendUniv := func(list []*universalRouteEntry) {
+		for _, e := range list {
+			if !seen[e.adapter] {
+				univCands = append(univCands, e)
+			}
+		}
+	}
+	appendUniv(reg.univByExactHost[host])
+	if hostTail2 != "" {
+		appendUniv(reg.univByHostSubdomain[hostTail2])
+	}
+	if len(reg.univSocrata) > 0 && isLikelySocrataHostGo(host) {
+		appendUniv(reg.univSocrata)
+	}
+	if len(reg.univArcgis) > 0 && isArcgisRestLayerPathGo(u.Path) {
+		appendUniv(reg.univArcgis)
+	}
+	if len(reg.univByFirstSeg) > 0 {
+		firstSeg := ""
+		if len(rawParts) > 0 {
+			dec0, err0 := url.PathUnescape(rawParts[0])
+			if err0 != nil {
+				dec0 = rawParts[0]
+			}
+			firstSeg = strings.ToLower(dec0)
+		}
+		appendUniv(reg.univByFirstSeg[firstSeg])
+	}
+	if u.RawQuery != "" && len(reg.univByQueryKey) > 0 {
+		for qk := range u.Query() {
+			appendUniv(reg.univByQueryKey[qk])
+		}
+	}
+	appendUniv(reg.univFallback)
+
+	if len(univCands) == 0 {
+		return nil, false
+	}
+	// Deterministic priority order across buckets (insertion sort on typically <= 8 candidates).
+	for i := 1; i < len(univCands); i++ {
+		cur := univCands[i]
+		j := i - 1
+		for j >= 0 && univCands[j].order > cur.order {
+			univCands[j+1] = univCands[j]
+			j--
+		}
+		univCands[j+1] = cur
+	}
+	prevOrder := -1
+	for _, entry := range univCands {
+		if entry.order == prevOrder {
+			continue
+		}
+		prevOrder = entry.order
+		if match, ok := resolveSingleTwinRouteOnParsedURL(entry.adapter, entry.route, u, host, rawParts, opts); ok {
 			return match, true
 		}
 	}
 	return nil, false
 }
 
-func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.URL, host string, rawParts []string) (*DeclarativeTwinMatch, bool) {
+func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.URL, host string, rawParts []string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	for _, route := range adapter.Routes {
-		params, matched := matchDeclarativeRoute(route.Match, u, host, rawParts)
-		if !matched {
-			continue
+		if match, ok := resolveSingleTwinRouteOnParsedURL(adapter, route, u, host, rawParts, opts); ok {
+			return match, true
 		}
-		fetchURL, okURL := buildResolvedTwinURLGo(route, u, host, params)
-		if !okURL {
-			continue
-		}
-		twinID := route.Twin.ID
-		if twinID == "" {
-			twinID = adapter.ID
-		}
-		kind := classify.KindJSON
-		if route.Twin.Kind == "text" {
-			kind = classify.KindText
-		}
-		cleanOrig := *u
-		cleanOrig.Fragment = ""
-		cleanOrig.User = nil
-		return &DeclarativeTwinMatch{
-			ID:              twinID,
-			AdapterID:       adapter.ID,
-			FetchURL:        fetchURL,
-			Kind:            kind,
-			Accept:          normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
-			route:           route,
-			params:          params,
-			origURL:         cleanOrig.String(),
-			domains:         append([]string(nil), adapter.Domains...),
-			universalEngine: adapter.UniversalEngine,
-		}, true
 	}
 	return nil, false
+}
+
+func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, route DeclarativeRouteSpec, u *url.URL, host string, rawParts []string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
+	twinAuthMode := strings.TrimSpace(route.Twin.AuthMode)
+	if twinAuthMode == "" {
+		twinAuthMode = strings.TrimSpace(adapter.AuthMode)
+	}
+	requiresOptIn := route.Twin.RequiresPageKeyOptIn ||
+		twinAuthMode == "page-key" ||
+		(strings.TrimSpace(route.Twin.AuthMode) == "" && adapter.RequiresPageKeyOptIn)
+	if requiresOptIn && !opts.AllowPageKeyTwins {
+		return nil, false
+	}
+	params, matched := matchDeclarativeRoute(route.Match, u, host, rawParts)
+	if !matched {
+		return nil, false
+	}
+	fetchURL, okURL := buildResolvedTwinURLGo(route, u, host, params)
+	if !okURL {
+		return nil, false
+	}
+	twinID := route.Twin.ID
+	if twinID == "" {
+		twinID = adapter.ID
+	}
+	kind := classify.KindJSON
+	if route.Twin.Kind == "text" {
+		kind = classify.KindText
+	}
+	cleanOrig := *u
+	cleanOrig.Fragment = ""
+	cleanOrig.User = nil
+	fallbackFetchURL := ""
+	if adapter.ID == "aem" && strings.HasSuffix(fetchURL, ".model.json") {
+		candInf := fetchURL[:len(fetchURL)-len(".model.json")] + ".infinity.json"
+		if isSafePublicTwinURL(candInf) {
+			fallbackFetchURL = candInf
+		}
+	}
+	var hdrsCopy map[string]string
+	if len(route.Twin.Headers) > 0 {
+		hdrsCopy = make(map[string]string, len(route.Twin.Headers))
+		for hk, hv := range route.Twin.Headers {
+			hdrsCopy[hk] = hv
+		}
+	}
+	reqBody := route.Twin.RequestBody
+	if reqBody != "" {
+		reqBody = expandTemplate(reqBody, func(key string) string {
+			var val string
+			switch key {
+			case "host":
+				val = host
+			case "origin":
+				val = "https://" + host
+			default:
+				val = params[key]
+			}
+			encoded, mErr := json.Marshal(val)
+			if mErr != nil || len(encoded) < 2 {
+				return ""
+			}
+			return string(encoded[1 : len(encoded)-1])
+		})
+	}
+	return &DeclarativeTwinMatch{
+		ID:                   twinID,
+		AdapterID:            adapter.ID,
+		FetchURL:             fetchURL,
+		FallbackFetchURL:     fallbackFetchURL,
+		Kind:                 kind,
+		Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
+		Method:               strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
+		RequestBody:          reqBody,
+		ContentType:          strings.TrimSpace(route.Twin.ContentType),
+		Headers:              hdrsCopy,
+		RequiresPageKeyOptIn: requiresOptIn,
+		AuthMode:             twinAuthMode,
+		UserAgentProfile:     adapter.UserAgentProfile,
+		MinIntervalMs:        adapter.MinIntervalMs,
+		MaxCacheTtlMs:        adapter.MaxCacheTtlMs,
+		MaxConcurrent:        adapter.MaxConcurrent,
+		StrictRobots:         adapter.StrictRobots,
+		route:                route,
+		params:               params,
+		origURL:              cleanOrig.String(),
+		domains:              append([]string(nil), adapter.Domains...),
+		universalEngine:      adapter.UniversalEngine,
+	}, true
 }
 
 // ValidateRedirectTarget verifies that a twin HTTP redirect destination remains a safe public HTTPS URL
@@ -1822,35 +2302,42 @@ func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string,
 		}
 		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
 			q := cloned.Query()
+			queryModified := false
 			for k, v := range twin.DefaultQueryParams {
 				if q.Get(k) == "" {
 					q.Set(k, v)
+					queryModified = true
 				}
 			}
 			for k, v := range twin.SetQueryParams {
-				q.Set(k, v)
-			}
-			keys := make([]string, 0, len(q))
-			for k := range q {
-				keys = append(keys, k)
-			}
-			sort.Slice(keys, func(i, j int) bool {
-				if keys[i] == "ss" && keys[j] == "in_iframe" {
-					return true
-				}
-				if keys[i] == "in_iframe" && keys[j] == "ss" {
-					return false
-				}
-				return keys[i] < keys[j]
-			})
-			var qParts []string
-			for _, k := range keys {
-				ek := url.QueryEscape(k)
-				for _, v := range q[k] {
-					qParts = append(qParts, ek+"="+url.QueryEscape(v))
+				if q.Get(k) != v || len(q[k]) != 1 {
+					q.Set(k, v)
+					queryModified = true
 				}
 			}
-			cloned.RawQuery = strings.Join(qParts, "&")
+			if queryModified {
+				keys := make([]string, 0, len(q))
+				for k := range q {
+					keys = append(keys, k)
+				}
+				sort.Slice(keys, func(i, j int) bool {
+					if keys[i] == "ss" && keys[j] == "in_iframe" {
+						return true
+					}
+					if keys[i] == "in_iframe" && keys[j] == "ss" {
+						return false
+					}
+					return keys[i] < keys[j]
+				})
+				var qParts []string
+				for _, k := range keys {
+					ek := url.QueryEscape(k)
+					for _, v := range q[k] {
+						qParts = append(qParts, ek+"="+url.QueryEscape(v))
+					}
+				}
+				cloned.RawQuery = strings.Join(qParts, "&")
+			}
 		}
 		candidate = cloned.String()
 	} else {
@@ -2005,25 +2492,227 @@ func asciiLowerExtractString(s string) string {
 }
 
 func indexFoldASCIIExtract(s, lowerNeedle string) int {
-	if lowerNeedle == "" {
+	nLen := len(lowerNeedle)
+	if nLen == 0 {
 		return 0
 	}
-	if len(s) < len(lowerNeedle) {
+	if len(s) < nLen {
 		return -1
 	}
-	for i := 0; i+len(lowerNeedle) <= len(s); i++ {
+	anchorIdx := -1
+	bestAnchorRank := 999
+	for j := 0; j < nLen; j++ {
+		c := lowerNeedle[j]
+		if c < 'a' || c > 'z' {
+			rank := 10
+			switch c {
+			case '_', '=', '?', '&', ';', '[', '{', '#':
+				rank = 1
+			case '<', '>', '/', ':':
+				rank = 2
+			case '-':
+				rank = 5
+			case '.':
+				rank = 6
+			case ' ':
+				rank = 8
+			}
+			if rank < bestAnchorRank {
+				bestAnchorRank = rank
+				anchorIdx = j
+				if rank == 1 {
+					break
+				}
+			}
+		}
+	}
+	if anchorIdx >= 0 {
+		if nLen >= 2 && lowerNeedle[0] == '<' && lowerNeedle[1] == '/' {
+			limit := len(s) - nLen
+			pos := 0
+			for pos <= limit {
+				rel := strings.Index(s[pos:], "</")
+				if rel < 0 {
+					return -1
+				}
+				cand := pos + rel
+				if cand > limit {
+					return -1
+				}
+				match := true
+				for j := 2; j < nLen; j++ {
+					if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+						match = false
+						break
+					}
+				}
+				if match {
+					return cand
+				}
+				pos = cand + 2
+			}
+			return -1
+		}
+		anchorByte := lowerNeedle[anchorIdx]
+		limit := len(s) - nLen
+		pos := 0
+		for pos <= limit {
+			rel := strings.IndexByte(s[pos+anchorIdx:limit+anchorIdx+1], anchorByte)
+			if rel < 0 {
+				return -1
+			}
+			cand := pos + rel
+			match := true
+			for j := 0; j < nLen; j++ {
+				if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return cand
+			}
+			pos = cand + 1
+		}
+		return -1
+	}
+	bestIdx := 0
+	bestRank := 999
+	for j := 0; j < nLen; j++ {
+		r := 20
+		switch lowerNeedle[j] {
+		case 'q', 'z', 'x', 'j':
+			r = 1
+		case 'k', 'v', 'w', 'y':
+			r = 3
+		case 'b', 'g', 'p', 'f', 'm':
+			r = 6
+		case 'h', 'u', 'c', 'd':
+			r = 10
+		}
+		if r < bestRank {
+			bestRank = r
+			bestIdx = j
+		}
+	}
+	cBest := lowerNeedle[bestIdx]
+	CBest := cBest - ('a' - 'A')
+	limit := len(s) - nLen
+	i := bestIdx
+	end := limit + bestIdx
+	for ; i+3 <= end; i += 4 {
+		b0, b1, b2, b3 := s[i], s[i+1], s[i+2], s[i+3]
+		if b0 != cBest && b0 != CBest &&
+			b1 != cBest && b1 != CBest &&
+			b2 != cBest && b2 != CBest &&
+			b3 != cBest && b3 != CBest {
+			continue
+		}
+		for k := 0; k < 4; k++ {
+			b := s[i+k]
+			if b != cBest && b != CBest {
+				continue
+			}
+			cand := i + k - bestIdx
+			match := true
+			for j := 0; j < nLen; j++ {
+				if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return cand
+			}
+		}
+	}
+	for ; i <= end; i++ {
+		b := s[i]
+		if b != cBest && b != CBest {
+			continue
+		}
+		cand := i - bestIdx
 		match := true
-		for j := 0; j < len(lowerNeedle); j++ {
-			if asciiLowerExtractByte(s[i+j]) != lowerNeedle[j] {
+		for j := 0; j < nLen; j++ {
+			if asciiLowerExtractByte(s[cand+j]) != lowerNeedle[j] {
 				match = false
 				break
 			}
 		}
 		if match {
-			return i
+			return cand
 		}
 	}
 	return -1
+}
+
+// containsAnyFoldASCIIExtract checks whether s contains any of the given
+// already-lowercased ASCII needles in a single scan for all-letter needles.
+func containsAnyFoldASCIIExtract(s string, needles ...string) bool {
+	if len(needles) == 0 || s == "" {
+		return false
+	}
+	var letterNeedles []string
+	for _, needle := range needles {
+		if needle == "" {
+			return true
+		}
+		hasAnchor := false
+		for i := 0; i < len(needle); i++ {
+			c := needle[i]
+			if c < 'a' || c > 'z' {
+				hasAnchor = true
+				break
+			}
+		}
+		if hasAnchor {
+			if indexFoldASCIIExtract(s, needle) >= 0 {
+				return true
+			}
+		} else {
+			letterNeedles = append(letterNeedles, needle)
+		}
+	}
+	if len(letterNeedles) == 0 {
+		return false
+	}
+	if len(letterNeedles) == 1 {
+		return indexFoldASCIIExtract(s, letterNeedles[0]) >= 0
+	}
+	var startMask [256]bool
+	minLen := len(letterNeedles[0])
+	for _, n := range letterNeedles {
+		c := n[0]
+		startMask[c] = true
+		if c >= 'a' && c <= 'z' {
+			startMask[c-('a'-'A')] = true
+		}
+		if len(n) < minLen {
+			minLen = len(n)
+		}
+	}
+	limit := len(s) - minLen
+	for i := 0; i <= limit; i++ {
+		if !startMask[s[i]] {
+			continue
+		}
+		for _, n := range letterNeedles {
+			if i+len(n) > len(s) {
+				continue
+			}
+			match := true
+			for j := 0; j < len(n); j++ {
+				if asciiLowerExtractByte(s[i+j]) != n[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func isArcgisRestLayerPathGo(p string) bool {
@@ -2094,9 +2783,65 @@ func applyParamTransformGo(val, transform string) string {
 		return val[:i]
 	case "strip_dashes":
 		return strings.ReplaceAll(val, "-", "")
+	case "notion_uuid":
+		hex32, ok := extractNotionPageUUID32(val)
+		if !ok {
+			return ""
+		}
+		return hex32[0:8] + "-" + hex32[8:12] + "-" + hex32[12:16] + "-" + hex32[16:20] + "-" + hex32[20:32]
 	default:
 		return val
 	}
+}
+
+func isASCIIHexString(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func parseHyphenatedUUID32(s string) (string, bool) {
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return "", false
+	}
+	joined := s[0:8] + s[9:13] + s[14:18] + s[19:23] + s[24:36]
+	if !isASCIIHexString(joined) {
+		return "", false
+	}
+	return strings.ToLower(joined), true
+}
+
+func extractNotionPageUUID32(seg string) (string, bool) {
+	if len(seg) < 32 || seg == "." || seg == ".." || strings.ContainsAny(seg, "/\\?# \t\r\n") {
+		return "", false
+	}
+	if len(seg) == 32 && isASCIIHexString(seg) {
+		return strings.ToLower(seg), true
+	}
+	if len(seg) == 36 {
+		if hex32, ok := parseHyphenatedUUID32(seg); ok {
+			return hex32, true
+		}
+	}
+	if len(seg) > 33 && seg[len(seg)-33] == '-' {
+		tail := seg[len(seg)-32:]
+		if isASCIIHexString(tail) {
+			return strings.ToLower(tail), true
+		}
+	}
+	if len(seg) > 37 && seg[len(seg)-37] == '-' {
+		if hex32, ok := parseHyphenatedUUID32(seg[len(seg)-36:]); ok {
+			return hex32, true
+		}
+	}
+	return "", false
 }
 
 func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, rawParts []string) (map[string]string, bool) {
@@ -2381,6 +3126,16 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 					break
 				}
 			}
+		} else if sc.ScanLast {
+			for i := len(activeParts) - 1; i >= 0; i-- {
+				rp := activeParts[i]
+				dec, err := url.PathUnescape(rp)
+				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+					candRaw = rp
+					hasCand = true
+					break
+				}
+			}
 		} else {
 			for _, rp := range activeParts {
 				dec, err := url.PathUnescape(rp)
@@ -2525,11 +3280,15 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 				}
 				return nil, false
 			}
-			if !validateDeclarativeParam(val, qp.Charset, nil, nil, qp.MinLen, qp.MaxLen) {
+			if qp.Charset == "prismic_single_doc_query" {
+				if !validatePrismicSingleDocQueryParam(val, qp.AllowValues, qp.MinLen, qp.MaxLen, hasExactPageSize1(q)) {
+					return nil, false
+				}
+			} else if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
 			transformed := applyParamTransformGo(val, qp.Transform)
-			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, nil, nil, qp.MinLen, qp.MaxLen) {
+			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
 			params[qp.Param] = transformed
@@ -2690,9 +3449,243 @@ func validateDeclarativeParam(val, charset string, allowValues, reserved []strin
 			}
 		}
 		return val != "." && val != ".."
+	case "notion_page_id":
+		_, ok := extractNotionPageUUID32(val)
+		return ok
+	case "sanity_single_doc_query":
+		return isSanitySingleDocGROQ(val)
+	case "prismic_single_doc_query":
+		return isPrismicSingleDocQuery(val, false)
+	case "strapi_content_type":
+		return isValidStrapiContentType(val)
+	case "strapi_doc_id":
+		return isValidStrapiDocID(val)
 	default:
 		return false
 	}
+}
+
+var (
+	rePrismicSingleDocPred = newLazyRegexp(`(?i)(?:^|[^a-z0-9_])at\s*\(\s*(?:document\.(?:id|uid)|my\.[a-z0-9_-]+\.uid)\s*,`)
+	rePrismicAnyAtPred     = newLazyRegexp(`(?i)(?:^|[^a-z0-9_])at\s*\(`)
+)
+
+func isPrintableASCIIParam(val string) bool {
+	if val == "" {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		if val[i] < 0x20 || val[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+func isSanitySingleDocGROQ(val string) bool {
+	if !isPrintableASCIIParam(val) {
+		return false
+	}
+	trimmed := strings.TrimSpace(val)
+	if len(trimmed) < 5 || trimmed[0] != '*' {
+		return false
+	}
+	i := 1
+	for i < len(trimmed) && (trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\n' || trimmed[i] == '\r') {
+		i++
+	}
+	if i >= len(trimmed) || trimmed[i] != '[' {
+		return false
+	}
+	depth := 0
+	var quote byte
+	escaped := false
+	closeFilterIdx := -1
+	for ; i < len(trimmed); i++ {
+		c := trimmed[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '[' {
+			depth++
+		} else if c == ']' {
+			depth--
+			if depth == 0 {
+				closeFilterIdx = i
+				break
+			}
+		}
+	}
+	if closeFilterIdx < 0 || depth != 0 {
+		return false
+	}
+	rest := strings.TrimSpace(trimmed[closeFilterIdx+1:])
+	if !strings.HasPrefix(rest, "[0]") {
+		return false
+	}
+	afterSelector := strings.TrimSpace(rest[3:])
+	if afterSelector == "" {
+		return true
+	}
+	if afterSelector[0] != '{' {
+		return false
+	}
+	// Verify balanced projection `{...}` running to end of query (reject trailing slices/arrays).
+	braceDepth := 0
+	quote = 0
+	escaped = false
+	for j := 0; j < len(afterSelector); j++ {
+		c := afterSelector[j]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '{' {
+			braceDepth++
+		} else if c == '}' {
+			braceDepth--
+			if braceDepth == 0 {
+				return strings.TrimSpace(afterSelector[j+1:]) == ""
+			}
+		}
+	}
+	return false
+}
+
+func hasExactPageSize1(q url.Values) bool {
+	if len(q) == 0 {
+		return false
+	}
+	var matched []string
+	for k, vals := range q {
+		if strings.EqualFold(k, "pageSize") {
+			matched = append(matched, vals...)
+		}
+	}
+	return len(matched) == 1 && strings.TrimSpace(matched[0]) == "1"
+}
+
+func isPrismicSingleDocQuery(val string, hasPageSize1 bool) bool {
+	if !isPrintableASCIIParam(val) {
+		return false
+	}
+	if rePrismicSingleDocPred.MatchString(val) {
+		return true
+	}
+	if hasPageSize1 && rePrismicAnyAtPred.MatchString(val) {
+		return true
+	}
+	return false
+}
+
+func validatePrismicSingleDocQueryParam(val string, allowValues []string, minLen, maxLen int, hasPageSize1 bool) bool {
+	if minLen <= 0 {
+		minLen = 1
+	}
+	if maxLen <= 0 {
+		maxLen = 160
+	}
+	if len(val) < minLen || len(val) > maxLen {
+		return false
+	}
+	if len(allowValues) > 0 {
+		matched := false
+		for _, av := range allowValues {
+			if val == av {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return isPrismicSingleDocQuery(val, hasPageSize1)
+}
+
+func isValidStrapiContentType(val string) bool {
+	if val == "" || len(val) > 80 {
+		return false
+	}
+	c0 := val[0]
+	if !((c0 >= 'a' && c0 <= 'z') || (c0 >= 'A' && c0 <= 'Z')) {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		b := val[i]
+		if !isASCIIAlnum(b) && b != '_' && b != '-' {
+			return false
+		}
+	}
+	low := strings.ToLower(val)
+	// Reject API version tokens (v0..v9, v10, v2024, etc.)
+	if low[0] == 'v' && len(low) >= 2 {
+		allDigits := true
+		for i := 1; i < len(low); i++ {
+			if low[i] < '0' || low[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			return false
+		}
+	}
+	switch low {
+	case "auth", "users", "upload", "graphql", "all", "list", "search", "export", "status", "health", "metrics", "admin", "oauth", "webhook", "webhooks":
+		return false
+	}
+	return true
+}
+
+func isValidStrapiDocID(val string) bool {
+	if val == "" || len(val) > 128 || val == "." || val == ".." {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		b := val[i]
+		if !isASCIIAlnum(b) && b != '_' && b != '-' && b != '.' && b != ':' && b != '~' {
+			return false
+		}
+	}
+	low := strings.ToLower(val)
+	if strings.HasSuffix(low, ".json") || strings.HasSuffix(low, ".xml") || strings.HasSuffix(low, ".csv") {
+		return false
+	}
+	switch low {
+	case "all", "list", "search", "export", "graphql", "users":
+		return false
+	}
+	return true
 }
 
 func isValidNpmTokenGo(s string) bool {
@@ -2884,7 +3877,10 @@ func escapeDeclMarkdownBrackets(val string) string {
 }
 
 func escapeUnescapedMarkdownBracketsGo(val string) string {
-	clean := neutralizeAllUnsafeMarkdownLinksLinearGo(val)
+	clean := val
+	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
+		clean = neutralizeAllUnsafeMarkdownLinksLinearGo(clean)
+	}
 	if !strings.ContainsAny(clean, "\r\n[]") {
 		return clean
 	}
@@ -3431,8 +4427,8 @@ func formatXMLTwinGo(rawXML string, xmlSpec *DeclarativeXMLSpec, params map[stri
 	}
 	if len(xmlSpec.RequireAnyTags) > 0 {
 		head := clean
-		if len(head) > 24000 {
-			head = head[:24000]
+		if len(head) > 65536 {
+			head = head[:65536]
 		}
 		headLow := strings.ToLower(head)
 		anyHit := false
@@ -3689,6 +4685,30 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)
 	}
+	if IsWave2cMoneyTextMode(ext.TextMode) {
+		return FormatWave2cMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2cHealthTransportTextMode(ext.TextMode) {
+		return FormatWave2cHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2cScienceTextMode(ext.TextMode) {
+		return FormatWave2cScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dRetailTextMode(ext.TextMode) {
+		return FormatWave2dRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dMediaVideoTextMode(ext.TextMode) {
+		return FormatWave2dMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dDevTextMode(ext.TextMode) {
+		return FormatWave2dDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dLocalTextMode(ext.TextMode) {
+		return FormatWave2dLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dSportsMiscTextMode(ext.TextMode) {
+		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -3698,15 +4718,16 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	}
 	if ext.TextMode == "html_document" {
 		fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
-		cleanRaw := stripInvisibleAndNUL(rawBody)
-		trimmed := strings.TrimLeft(cleanRaw, " \t\r\n")
+		trimmed := strings.TrimLeft(rawBody, " \t\r\n")
 		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
 			return nil, false
 		}
-		extDoc := ExtractHTMLDocumentFull(cleanRaw, FullExtractOptions{
-			BaseURL:         m.origURL,
-			OnlyMainContent: true,
-			IncludeImages:   true,
+		extDoc := ExtractHTMLDocumentFull(rawBody, FullExtractOptions{
+			BaseURL:                 m.origURL,
+			OnlyMainContent:         true,
+			IncludeImages:           true,
+			SkipUniversalExtractors: true,
+			SkipPlainText:           true,
 		})
 		if strings.TrimSpace(extDoc.Markdown) == "" {
 			return nil, false
@@ -3732,6 +4753,8 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	cleanRaw := stripInvisibleAndNUL(rawBody)
 
 	switch ext.TextMode {
+	case "kml_placemarks":
+		return formatKMLPlacemarksGo(rawBody, m.origURL)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
 		return card, card != nil && strings.TrimSpace(card.Markdown) != ""
@@ -4424,36 +5447,100 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if ext.JSONMode == "paylocity_feed" {
 		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
 	}
-	parsed, ok := decodeJSONWithNumbers(rawBytes)
-	if !ok || parsed == nil {
-		return nil, false
+	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
+		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	rootVal := parsed
-	unwrappedArray := false
-	if ext.WrapRootArrayAs != "" {
-		if arr, isArr := rootVal.([]any); isArr {
-			rootVal = map[string]any{ext.WrapRootArrayAs: arr}
-		}
-	}
-	if ext.UnwrapFirstArrayElement {
-		if arr, isArr := rootVal.([]any); isArr {
-			if len(arr) == 0 {
-				return nil, false
-			}
-			rootVal = arr[0]
-			unwrappedArray = true
-		}
-	}
-	rootObj, isObj := rootVal.(map[string]any)
-	if !isObj {
-		return nil, false
-	}
-	if ext.RootPath != "" {
-		sub, subOK := getByDotPath(rootObj, ext.RootPath).(map[string]any)
-		if !subOK || sub == nil {
+	if IsWave2cLawJSONMode(ext.JSONMode) {
+		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
 			return nil, false
 		}
-		rootObj = sub
+		parsedLaw, okLaw := decodeJSONWithNumbers(rawBytes)
+		if !okLaw || parsedLaw == nil {
+			return nil, false
+		}
+		doc, docOK := wave2cLawFormatJSONDoc(ext.JSONMode, parsedLaw, m.params, m.origURL)
+		if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+			return nil, false
+		}
+		return doc, true
+	}
+	if IsWave2cMoneyJSONMode(ext.JSONMode) {
+		doc, okMoney := FormatWave2cMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+		if !okMoney || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+			return nil, false
+		}
+		return doc, true
+	}
+	if IsWave2cEconJSONMode(ext.JSONMode) {
+		return wave2cEconFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cHealthTransportJSONMode(ext.JSONMode) {
+		return FormatWave2cHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cScienceJSONMode(ext.JSONMode) {
+		return FormatWave2cScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cIpArchivesJSONMode(ext.JSONMode) {
+		return FormatWave2cIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dRetailJSONMode(ext.JSONMode) {
+		return FormatWave2dRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dMediaVideoJSONMode(ext.JSONMode) {
+		return FormatWave2dMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dJobsJSONMode(ext.JSONMode) {
+		return FormatWave2dJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dDevJSONMode(ext.JSONMode) {
+		return FormatWave2dDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dLocalJSONMode(ext.JSONMode) {
+		return FormatWave2dLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
+		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	var rootObj map[string]any
+	var selectiveCache *selectiveJSONCache
+	unwrappedArray := false
+	usedFindInArray := false
+
+	if selRoot, selCache, selOK := decodeJSONSelectiveForSpec(rawBytes, ext); selOK {
+		rootObj = selRoot
+		selectiveCache = selCache
+	} else {
+		parsed, ok := decodeJSONWithNumbers(rawBytes)
+		if !ok || parsed == nil {
+			return nil, false
+		}
+		rootVal := parsed
+		if ext.WrapRootArrayAs != "" {
+			if arr, isArr := rootVal.([]any); isArr {
+				rootVal = map[string]any{ext.WrapRootArrayAs: arr}
+			}
+		}
+		if ext.UnwrapFirstArrayElement {
+			if arr, isArr := rootVal.([]any); isArr {
+				if len(arr) == 0 {
+					return nil, false
+				}
+				rootVal = arr[0]
+				unwrappedArray = true
+			}
+		}
+		var isObj bool
+		rootObj, isObj = rootVal.(map[string]any)
+		if !isObj {
+			return nil, false
+		}
+		if ext.RootPath != "" {
+			sub, subOK := getByDotPath(rootObj, ext.RootPath).(map[string]any)
+			if !subOK || sub == nil {
+				return nil, false
+			}
+			rootObj = sub
+		}
 	}
 	if ext.RejectIfFieldTruthy != "" && isJSONTruthy(getByDotPath(rootObj, ext.RejectIfFieldTruthy)) {
 		return nil, false
@@ -4476,7 +5563,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		}
 	}
 
-	usedFindInArray := false
 	if ext.FindInArray != nil {
 		fia := ext.FindInArray
 		arr, isArr := getByDotPath(rootObj, fia.ArrayPath).([]any)
@@ -4572,7 +5658,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	var lookup func(string) string
 	var isTopComposed func(string) bool
 	var isTopPlainText func(string) bool
-	var evalVar func(DeclarativeVarSpec, map[string]any, func(string) string, func(string) bool, func(string) bool) (string, bool, bool)
+	var evalVar func(DeclarativeVarSpec, map[string]any, bool, func(string) string, func(string) bool, func(string) bool) (string, bool, bool)
 
 	isTopComposed = func(name string) bool {
 		return resolvedComposed[name]
@@ -4591,7 +5677,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 				return ""
 			}
 			visiting[name] = true
-			v, comp, isPlain := evalVar(spec, rootObj, lookup, isTopComposed, isTopPlainText)
+			v, comp, isPlain := evalVar(spec, rootObj, true, lookup, isTopComposed, isTopPlainText)
 			delete(visiting, name)
 			resolved[name] = v
 			if comp {
@@ -4606,6 +5692,11 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 
 	orderedKeysFor := func(relPath string) []string {
+		if selectiveCache != nil {
+			if cached, hasCached := selectiveCache.orderedKeys[relPath]; hasCached {
+				return cached
+			}
+		}
 		if !usedFindInArray && ext.WrapRootArrayAs == "" {
 			var fullSegs []string
 			if unwrappedArray {
@@ -4633,7 +5724,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return keys
 	}
 
-	evalVar = func(spec DeclarativeVarSpec, activeObj map[string]any, varLookup func(string) string, isComposedParent func(string) bool, isPlainTextParent func(string) bool) (string, bool, bool) {
+	evalVar = func(spec DeclarativeVarSpec, activeObj map[string]any, isRootObj bool, varLookup func(string) string, isComposedParent func(string) bool, isPlainTextParent func(string) bool) (string, bool, bool) {
 		var val string
 		composed := false
 		plainText := spec.Format == "plain_text"
@@ -4769,9 +5860,21 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		} else if spec.DynamicKeyPath != nil {
 			keyVal := varLookup(spec.DynamicKeyPath.KeyVar)
 			if keyVal != "" {
-				baseObj, okBase := getByDotPath(activeObj, spec.DynamicKeyPath.Base).(map[string]any)
-				if okBase {
-					entry := baseObj[keyVal]
+				var entry any
+				handledDyn := false
+				if selectiveCache != nil && isRootObj {
+					if ent, okDyn := selectiveCache.lookupDynEntry(spec.DynamicKeyPath.Base, keyVal); okDyn {
+						entry = ent
+						handledDyn = true
+					}
+				}
+				if !handledDyn {
+					if baseObj, okBase := getByDotPath(activeObj, spec.DynamicKeyPath.Base).(map[string]any); okBase {
+						entry = baseObj[keyVal]
+						handledDyn = true
+					}
+				}
+				if handledDyn && entry != nil {
 					if spec.DynamicKeyPath.SubPath != "" {
 						if entryObj, okEntry := entry.(map[string]any); okEntry {
 							entry = getByDotPath(entryObj, spec.DynamicKeyPath.SubPath)
@@ -5411,7 +6514,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 						return ""
 					}
 					rowVisiting[k] = true
-					v, comp, _ := evalVar(ivSpec, itemObj, rowLookup, isRowComposed, nil)
+					v, comp, _ := evalVar(ivSpec, itemObj, false, rowLookup, isRowComposed, nil)
 					delete(rowVisiting, k)
 					itemMap[k] = v
 					if comp {

@@ -1,0 +1,38 @@
+{
+  "adapterId": "brightcove",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "requiresPageKeyOptIn": true,
+  "inputUrl": "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001",
+  "expectedFetchUrl": "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001",
+  "mockPayload": "{\"id\":\"4093643993001\",\"account_id\":\"1752604059001\",\"name\":\"Tiger Conservation Clip\",\"description\":\"Wildlife documentary preview clip.\",\"duration\":31200,\"published_at\":\"2015-03-05T15:12:00Z\",\"tags\":[\"wildlife\",\"nature\"],\"poster\":\"https://cf-images.us-east-1.prod.boltdns.net/poster.jpg\",\"sources\":[{\"type\":\"application/x-mpegURL\",\"src\":\"https://manifest.prod.boltdns.net/sample.m3u8\"}]}",
+  "expectTitleIncludes": "Tiger Conservation Clip",
+  "expectMarkdownIncludes": [
+    "4093643993001",
+    "1752604059001",
+    "Wildlife documentary preview clip."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error-array",
+      "status": 404,
+      "payload": "[{\"error_code\":\"VIDEO_NOT_FOUND\",\"message\":\"The video was not found.\"}]"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://edge.api.brightcove.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "policy-key-invalid-401",
+      "status": 401,
+      "payload": "[{\"error_code\":\"INVALID_POLICY_KEY\",\"message\":\"Policy key invalid.\"}]"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Brightcove</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

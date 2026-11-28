@@ -31,14 +31,134 @@ type DeclarativePostFetchResult struct {
 }
 
 type htmlExtractContextDeclHTML struct {
-	u         *url.URL
-	baseURL   string
-	host      string
-	path      string
-	parts     []string
-	rawHTML   string
-	currentMD string
-	htmlToMD  func(frag, base string) (string, []string)
+	u                    *url.URL
+	baseURL              string
+	host                 string
+	path                 string
+	parts                []string
+	rawHTML              string
+	currentMD            string
+	getCurrentMD         func() string
+	currentMDReady       bool
+	htmlToMD             func(frag, base string) (string, []string)
+	lowerProbe64K        string
+	hasLowerProbe64K     bool
+	lowerProbe180K       string
+	hasLowerProbe180K    bool
+	lowerProbe512K       string
+	hasLowerProbe512K    bool
+	helpCenterNegChecked bool
+	helpCenterNegResult  bool
+	communityNegChecked  bool
+	communityNegResult   bool
+}
+
+func (ctx *htmlExtractContextDeclHTML) getMD() string {
+	if ctx.currentMDReady {
+		return ctx.currentMD
+	}
+	if ctx.getCurrentMD != nil {
+		ctx.currentMD = ctx.getCurrentMD()
+	}
+	ctx.currentMDReady = true
+	return ctx.currentMD
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe64K() string {
+	if ctx.hasLowerProbe64K {
+		return ctx.lowerProbe64K
+	}
+	if ctx.hasLowerProbe512K {
+		n := len(ctx.lowerProbe512K)
+		if n > 65536 {
+			n = 65536
+		}
+		ctx.lowerProbe64K = ctx.lowerProbe512K[:n]
+		ctx.hasLowerProbe64K = true
+		return ctx.lowerProbe64K
+	}
+	if ctx.hasLowerProbe180K {
+		n := len(ctx.lowerProbe180K)
+		if n > 65536 {
+			n = 65536
+		}
+		ctx.lowerProbe64K = ctx.lowerProbe180K[:n]
+		ctx.hasLowerProbe64K = true
+		return ctx.lowerProbe64K
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 65536 {
+		probe = probe[:65536]
+	}
+	ctx.lowerProbe64K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe64K = true
+	return ctx.lowerProbe64K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe180K() string {
+	if ctx.hasLowerProbe180K {
+		return ctx.lowerProbe180K
+	}
+	if ctx.hasLowerProbe512K {
+		n := len(ctx.lowerProbe512K)
+		if n > 180_000 {
+			n = 180_000
+		}
+		ctx.lowerProbe180K = ctx.lowerProbe512K[:n]
+		ctx.hasLowerProbe180K = true
+		return ctx.lowerProbe180K
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 180_000 {
+		probe = probe[:180_000]
+	}
+	ctx.lowerProbe180K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe180K = true
+	if len(ctx.rawHTML) <= 180_000 {
+		ctx.lowerProbe512K = ctx.lowerProbe180K
+		ctx.hasLowerProbe512K = true
+	}
+	return ctx.lowerProbe180K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe512K() string {
+	if ctx.hasLowerProbe512K {
+		return ctx.lowerProbe512K
+	}
+	if len(ctx.rawHTML) <= 180_000 {
+		return ctx.getLowerProbe180K()
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 512*1024 {
+		probe = probe[:512*1024]
+	}
+	ctx.lowerProbe512K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe512K = true
+	return ctx.lowerProbe512K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe200K() string {
+	s := ctx.getLowerProbe512K()
+	if len(s) > 200_000 {
+		return s[:200_000]
+	}
+	return s
+}
+
+func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
+	if !ctx.helpCenterNegChecked {
+		ctx.helpCenterNegResult = hasHelpCenterNegativeShellWithLowerDeclHTML(ctx.rawHTML, ctx.baseURL, ctx.getLowerProbe64K())
+		ctx.helpCenterNegChecked = true
+	}
+	return ctx.helpCenterNegResult
+}
+
+func (ctx *htmlExtractContextDeclHTML) getCommunityNeg() bool {
+	if !ctx.communityNegChecked {
+		ctx.communityNegResult = hasCommunityNegativeShellCtx(ctx)
+		ctx.communityNegChecked = true
+	}
+	return ctx.communityNegResult
 }
 
 var (
@@ -55,7 +175,7 @@ var (
 	reSEAnswerIDDeclHTML       = newLazyRegexp(`(?i)^answer-\d+$`)
 	reSEAcceptedIndDeclHTML    = newLazyRegexp(`(?i)\bjs-accepted-answer-indicator\b`)
 	reHrefAmpEntDeclHTML       = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
-	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld\+json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld\+json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
+	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
 
 	reIcimsSingleJobDeclHTML    = newLazyRegexp(`(?i)/jobs/\d+(?:/|$)`)
 	reIcimsJobIDHrefDeclHTML    = newLazyRegexp(`(?i)/jobs/(\d+)(?:/|\?|$)`)
@@ -447,40 +567,292 @@ func stripScriptsStylesNoscriptDeclHTML(rawHTML string) string {
 	})
 }
 
+func skipHTMLCommentDeclHTMLCached(src string, commentStart int, nextStd, nextBang *int) int {
+	n := len(src)
+	bodyStart := commentStart + 4
+	if bodyStart >= n {
+		return n
+	}
+	if src[bodyStart] == '>' {
+		return bodyStart + 1
+	}
+	if bodyStart+1 < n && src[bodyStart] == '-' && src[bodyStart+1] == '>' {
+		return bodyStart + 2
+	}
+	if *nextStd != -1 && *nextStd < bodyStart {
+		if rel := strings.Index(src[bodyStart:], "-->"); rel < 0 {
+			*nextStd = -1
+		} else {
+			*nextStd = bodyStart + rel
+		}
+	}
+	if *nextBang != -1 && *nextBang < bodyStart {
+		if rel := strings.Index(src[bodyStart:], "--!>"); rel < 0 {
+			*nextBang = -1
+		} else {
+			*nextBang = bodyStart + rel
+		}
+	}
+	stdPos := *nextStd
+	bangPos := *nextBang
+	if stdPos < 0 && bangPos < 0 {
+		return n
+	}
+	if stdPos >= 0 && (bangPos < 0 || stdPos <= bangPos) {
+		return stdPos + 3
+	}
+	return bangPos + 4
+}
+
+func findNextValidCloseTagFoldGo(src, closeNeedleLower string, from int) int {
+	pos := from
+	n := len(src)
+	needleLen := len(closeNeedleLower)
+	for pos < n {
+		rel := indexFoldASCIIExtract(src[pos:], closeNeedleLower)
+		if rel < 0 {
+			return -1
+		}
+		hit := pos + rel
+		after := hit + needleLen
+		if after < n && isHTMLTagBoundaryByteGo(src[after]) {
+			return hit
+		}
+		pos = after
+	}
+	return -1
+}
+
+func asciiLowerTagStackDeclHTML(raw string, buf *[24]byte) string {
+	if len(raw) <= len(buf) {
+		for i := 0; i < len(raw); i++ {
+			b := raw[i]
+			if b >= 'A' && b <= 'Z' {
+				b += 'a' - 'A'
+			}
+			buf[i] = b
+		}
+		return string(buf[:len(raw)])
+	}
+	return asciiLowerExtractString(raw)
+}
+
 func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string {
 	src := rawHTML
 	if len(src) > 2*1024*1024 {
 		src = src[:2*1024*1024]
 	}
-	lower := asciiLowerExtractString(src)
+	if len(dropTags) == 0 || strings.IndexByte(src, '<') < 0 {
+		return src
+	}
+	var firstCharMask [256]bool
+	for t := range dropTags {
+		if len(t) > 0 {
+			c := t[0]
+			firstCharMask[c] = true
+			if c >= 'a' && c <= 'z' {
+				firstCharMask[c-('a'-'A')] = true
+			}
+		}
+	}
 	var sb strings.Builder
-	sb.Grow(len(src))
 	last := 0
 	pos := 0
+	n := len(src)
 	var noDbl, noSgl bool
-	for pos < len(src) {
-		tag, ok := scanNextHTMLTagQuoteAwareGo(src, pos, &noDbl, &noSgl)
-		if !ok {
+	nextStdCommentClose := -2
+	nextBangCommentClose := -2
+	var tagBuf [24]byte
+	for pos < n {
+		rel := strings.IndexByte(src[pos:], '<')
+		if rel < 0 {
 			break
 		}
-		if !dropTags[tag.tagLower] {
-			pos = tag.end
+		lt := pos + rel
+		if lt+1 >= n {
+			break
+		}
+		c1 := src[lt+1]
+		if c1 == '!' {
+			if lt+3 < n && src[lt+2] == '-' && src[lt+3] == '-' {
+				pos = skipHTMLCommentDeclHTMLCached(src, lt, &nextStdCommentClose, &nextBangCommentClose)
+				continue
+			}
+			gtRel := strings.IndexByte(src[lt+2:], '>')
+			if gtRel < 0 {
+				break
+			}
+			pos = lt + 2 + gtRel + 1
 			continue
 		}
-		sb.WriteString(src[last:tag.start])
-		if tag.isClosing || tag.selfClosing {
-			last = tag.end
+		if c1 == '?' {
+			gtRel := strings.IndexByte(src[lt+2:], '>')
+			if gtRel < 0 {
+				break
+			}
+			pos = lt + 2 + gtRel + 1
+			continue
+		}
+		isClosing := false
+		nameStart := lt + 1
+		if c1 == '/' {
+			isClosing = true
+			nameStart++
+		}
+		if nameStart >= n {
+			break
+		}
+		firstCh := src[nameStart]
+		if !((firstCh >= 'a' && firstCh <= 'z') || (firstCh >= 'A' && firstCh <= 'Z')) {
+			pos = nameStart
+			continue
+		}
+		// Fast skip for tags whose first letter cannot match any dropTag (still quote-aware for '>' inside attrs).
+		if !firstCharMask[firstCh] {
+			p := nameStart + 1
+			for p < n && !isHTMLTagBoundaryByteGo(src[p]) {
+				p++
+			}
+			if isClosing {
+				gtRel := strings.IndexByte(src[p:], '>')
+				if gtRel < 0 {
+					break
+				}
+				pos = p + gtRel + 1
+				continue
+			}
+			var quote byte
+			j := p
+			for j < n {
+				c := src[j]
+				if quote != 0 {
+					if c == quote {
+						quote = 0
+					} else if qRel := strings.IndexByte(src[j:], quote); qRel >= 0 {
+						j += qRel
+						quote = 0
+					} else {
+						j = n
+						break
+					}
+				} else {
+					if c == '"' && !noDbl {
+						quote = '"'
+					} else if c == '\'' && !noSgl {
+						quote = '\''
+					} else if c == '>' {
+						break
+					}
+				}
+				j++
+			}
+			if j >= n {
+				if quote == '"' {
+					noDbl = true
+					continue
+				}
+				if quote == '\'' {
+					noSgl = true
+					continue
+				}
+				break
+			}
+			pos = j + 1
+			continue
+		}
+
+		p := nameStart + 1
+		for p < n {
+			ch := src[p]
+			if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == ':' {
+				p++
+			} else {
+				break
+			}
+		}
+		if p < n && !isHTMLTagBoundaryByteGo(src[p]) {
+			pos = nameStart + 1
+			continue
+		}
+		tagLower := asciiLowerTagStackDeclHTML(src[nameStart:p], &tagBuf)
+		var tagEnd int
+		var selfClosing bool
+		if isClosing {
+			gtRel := strings.IndexByte(src[p:], '>')
+			if gtRel < 0 {
+				break
+			}
+			tagEnd = p + gtRel + 1
+		} else {
+			j := p
+			var quote byte
+			for {
+				for j < n {
+					c := src[j]
+					if quote != 0 {
+						if qRel := strings.IndexByte(src[j:], quote); qRel >= 0 {
+							j += qRel
+							quote = 0
+						} else {
+							j = n
+							break
+						}
+					} else {
+						if c == '"' && !noDbl {
+							quote = '"'
+						} else if c == '\'' && !noSgl {
+							quote = '\''
+						} else if c == '>' {
+							break
+						}
+					}
+					j++
+				}
+				if j < n && src[j] == '>' {
+					selfClosing = j > p && src[j-1] == '/'
+					tagEnd = j + 1
+					break
+				}
+				if quote == '"' {
+					noDbl = true
+					j = p
+					quote = 0
+					continue
+				}
+				if quote == '\'' {
+					noSgl = true
+					j = p
+					quote = 0
+					continue
+				}
+				tagEnd = -1
+				break
+			}
+			if tagEnd < 0 {
+				break
+			}
+		}
+		if !dropTags[tagLower] {
+			pos = tagEnd
+			continue
+		}
+		if sb.Cap() == 0 {
+			sb.Grow(n)
+		}
+		sb.WriteString(src[last:lt])
+		if isClosing || selfClosing {
+			last = tagEnd
 			pos = last
 			continue
 		}
-		closeIdx := findNextValidCloseTagGo(lower, src, "</"+tag.tagLower, tag.end)
+		closeIdx := findNextValidCloseTagFoldGo(src, "</"+tagLower, tagEnd)
 		if closeIdx < 0 {
-			last = len(src)
+			last = n
 			break
 		}
 		endRel := strings.IndexByte(src[closeIdx:], '>')
 		if endRel < 0 {
-			last = len(src)
+			last = n
 			break
 		}
 		last = closeIdx + endRel + 1
@@ -589,7 +961,7 @@ func parseJSONObjectDeclHTML(raw string) (map[string]any, bool) {
 }
 
 func extractJSONLDObjectsDeclHTML(rawHTML string, maxEntities int) []map[string]any {
-	if indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
 	capCount := maxEntities
@@ -1065,24 +1437,33 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			}
 			sourceText = strings.Join(parts, "\n")
 		} else {
-			sourceText = ctx.currentMD
+			if xmlTitle, xmlMD, xmlLinks, xmlOk := extractXML2RFCMarkdownGo(ctx.rawHTML, ctx.baseURL, ""); xmlOk {
+				return &DeclarativePostFetchResult{
+					ExtractorID:  extractorID,
+					Title:        xmlTitle,
+					Markdown:     xmlMD,
+					Links:        xmlLinks,
+					ReplaceLinks: true,
+				}
+			}
+			sourceText = ctx.getMD()
 		}
 		if strings.TrimSpace(sourceText) == "" || len(strings.TrimSpace(sourceText)) < 80 {
 			return nil
 		}
 
 		norm := strings.ReplaceAll(strings.ReplaceAll(sourceText, "\r\n", "\n"), "\f", "\n")
-		var cleanedLines []string
+		cleanedLines := make([]string, 0, 512)
 		for _, rawLine := range strings.Split(norm, "\n") {
 			rTrim := strings.TrimRight(rawLine, " \t\r")
-			if reIETFPageFooterDeclHTML.MatchString(rTrim) {
+			if strings.HasSuffix(rTrim, "]") && reIETFPageFooterDeclHTML.MatchString(rTrim) {
 				continue
 			}
 			fullTrim := strings.TrimLeft(rTrim, " \t")
 			if strings.HasPrefix(fullTrim, "RFC ") && strings.Contains(fullTrim, "  ") && reIETFRFCHeaderDeclHTML.MatchString(fullTrim) {
 				continue
 			}
-			if rawLine == fullTrim {
+			if rawLine == fullTrim && len(fullTrim) > 2 && fullTrim[0] >= '0' && fullTrim[0] <= '9' {
 				if secMatch := reIETFSectionDeclHTML.FindStringSubmatch(fullTrim); len(secMatch) == 3 {
 					safeSecTitle := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(secMatch[2]))
 					depth := strings.Count(secMatch[1], ".") + 2
@@ -1116,10 +1497,11 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 		}
 
 	case "jsr_io":
-		if ctx.currentMD == "" {
+		curMD := ctx.getMD()
+		if curMD == "" {
 			return nil
 		}
-		body := ctx.currentMD
+		body := curMD
 		skipIdx := strings.Index(strings.ToLower(body), "skip to main content")
 		if skipIdx != -1 && skipIdx < 1500 {
 			if h1Rel := strings.Index(body[skipIdx:], "\n# "); h1Rel != -1 {
@@ -1145,7 +1527,7 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			outLines = append(outLines, ln)
 		}
 		cleaned := strings.TrimSpace(reMWExcessBlankDeclHTML.ReplaceAllString(strings.Join(outLines, "\n"), "\n\n"))
-		if cleaned != "" && cleaned != strings.TrimSpace(ctx.currentMD) {
+		if cleaned != "" && cleaned != strings.TrimSpace(curMD) {
 			return &DeclarativePostFetchResult{
 				ExtractorID: extractorID,
 				Markdown:    cleaned,
@@ -1163,8 +1545,9 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			!reMediaWikiGenDeclHTML.MatchString(headSlice) {
 			return nil
 		}
-		cleaned := cleanMediaWikiMarkdownDeclHTML(ctx.currentMD)
-		if cleaned != "" && (len(cleaned) != len(ctx.currentMD) || cleaned != strings.TrimSpace(ctx.currentMD)) {
+		curMD := ctx.getMD()
+		cleaned := cleanMediaWikiMarkdownDeclHTML(curMD)
+		if cleaned != "" && (len(cleaned) != len(curMD) || cleaned != strings.TrimSpace(curMD)) {
 			return &DeclarativePostFetchResult{
 				ExtractorID: extractorID,
 				Markdown:    cleaned,
@@ -2179,6 +2562,9 @@ func isShopifyHTMLDeclHTML(rawHTML string) bool {
 	if len(head) > 120_000 {
 		head = head[:120_000]
 	}
+	if indexFoldASCIIExtract(head, "shopify") < 0 {
+		return false
+	}
 	return reShopifyDomainDeclHTML.MatchString(head) ||
 		strings.Contains(head, "cdn.shopify.com") ||
 		reShopifyShopVarDeclHTML.MatchString(head) ||
@@ -2852,21 +3238,25 @@ func extractShopifyProductHTMLDeclHTML(ctx *htmlExtractContextDeclHTML, extracto
 			skuAny = skuStr
 		}
 
-		var barcodeRaw any
-		for _, bk := range []string{"gtin13", "gtin12", "gtin"} {
+		barcodeStr := ""
+		for _, bk := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
 			if off[bk] != nil {
-				barcodeRaw = off[bk]
-				break
+				if norm := NormalizeStrictGTIN(sanitizeCommerceFieldDeclHTML(off[bk], 64)); norm != "" {
+					barcodeStr = norm
+					break
+				}
 			}
 		}
-		if barcodeRaw == nil {
-			if subOffer["gtin13"] != nil {
-				barcodeRaw = subOffer["gtin13"]
-			} else {
-				barcodeRaw = subOffer["gtin12"]
+		if barcodeStr == "" {
+			for _, bk := range []string{"gtin13", "gtin14", "gtin12", "gtin8", "gtin"} {
+				if subOffer[bk] != nil {
+					if norm := NormalizeStrictGTIN(sanitizeCommerceFieldDeclHTML(subOffer[bk], 64)); norm != "" {
+						barcodeStr = norm
+						break
+					}
+				}
 			}
 		}
-		barcodeStr := sanitizeCommerceFieldDeclHTML(barcodeRaw, 160)
 
 		rawPrice := subOffer["price"]
 		if rawPrice == nil {
@@ -3880,14 +4270,16 @@ func runDomRouteDeclHTML(
 		}
 	}
 
-	if hr.AppendCurrentMdDelta != nil && ctx.currentMD != "" {
-		baseLen := 0
-		if hr.AppendCurrentMdDelta.BaseVar != "" {
-			baseLen = len(lookup(hr.AppendCurrentMdDelta.BaseVar))
-		}
-		if len(ctx.currentMD) > baseLen+hr.AppendCurrentMdDelta.MinExtraChars {
-			if delta := strings.TrimSpace(stripLeadingMarkdownH1Go(ctx.currentMD)); delta != "" {
-				blocks = append(blocks, delta)
+	if hr.AppendCurrentMdDelta != nil {
+		if curMD := ctx.getMD(); curMD != "" {
+			baseLen := 0
+			if hr.AppendCurrentMdDelta.BaseVar != "" {
+				baseLen = len(lookup(hr.AppendCurrentMdDelta.BaseVar))
+			}
+			if len(curMD) > baseLen+hr.AppendCurrentMdDelta.MinExtraChars {
+				if delta := strings.TrimSpace(stripLeadingMarkdownH1Go(curMD)); delta != "" {
+					blocks = append(blocks, delta)
+				}
 			}
 		}
 	}
@@ -3959,6 +4351,9 @@ func runEmbeddedJSONRouteDeclHTML(
 			rawJSON = strings.TrimSpace(inner)
 		}
 	} else if hr.DataAttr != "" {
+		if indexFoldASCIIExtract(ctx.rawHTML, hr.DataAttr) < 0 {
+			return nil
+		}
 		doc := ParseHTMLDoc(ctx.rawHTML, 0)
 		if el := doc.First("[" + hr.DataAttr + "]"); el != nil {
 			if rawAttr := el.AttrOrEmpty(hr.DataAttr); rawAttr != "" {
@@ -3996,6 +4391,10 @@ func runEmbeddedJSONRouteDeclHTML(
 // ── Route Dispatcher & Public Post-Fetch / Twin Formatting Entrypoints ──────────────────────────
 
 func sanitizePostFetchResultDeclHTML(out *DeclarativePostFetchResult) *DeclarativePostFetchResult {
+	return sanitizePostFetchResultDeclHTMLWithOpts(out, true)
+}
+
+func sanitizePostFetchResultDeclHTMLWithOpts(out *DeclarativePostFetchResult, sanitizeMarkdown bool) *DeclarativePostFetchResult {
 	if out == nil {
 		return nil
 	}
@@ -4003,7 +4402,9 @@ func sanitizePostFetchResultDeclHTML(out *DeclarativePostFetchResult) *Declarati
 	out.Description = SanitizeScrapedMeta(out.Description)
 	out.Author = SanitizeScrapedMeta(out.Author)
 	out.PublishedTime = SanitizeScrapedMeta(out.PublishedTime)
-	out.Markdown = SanitizeScrapedMarkdown(out.Markdown)
+	if sanitizeMarkdown {
+		out.Markdown = SanitizeScrapedMarkdown(out.Markdown)
+	}
 
 	if len(out.Links) > 0 {
 		filtered := make([]string, 0, len(out.Links))
@@ -4025,8 +4426,9 @@ func sanitizePostFetchResultDeclHTML(out *DeclarativePostFetchResult) *Declarati
 }
 
 var (
-	externalHTMLModesMu sync.RWMutex
-	externalHTMLModes   = make(map[string]func(rawHTML, baseURL, currentMD, extractorID string) *DeclarativePostFetchResult)
+	externalHTMLModesMu   sync.RWMutex
+	externalHTMLModes     = make(map[string]func(rawHTML, baseURL, currentMD, extractorID string) *DeclarativePostFetchResult)
+	externalHTMLModesLazy = make(map[string]func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult)
 )
 
 // RegisterExternalHTMLMode registers an external HTML extractor mode (e.g. from internal/catalog)
@@ -4040,11 +4442,35 @@ func RegisterExternalHTMLMode(mode string, fn func(rawHTML, baseURL, currentMD, 
 	externalHTMLModesMu.Unlock()
 }
 
-func getExternalHTMLMode(mode string) func(rawHTML, baseURL, currentMD, extractorID string) *DeclarativePostFetchResult {
+// RegisterExternalHTMLModeLazy registers an external HTML extractor mode that receives a lazy
+// getter for currentMD, avoiding generic Readability+Markdown work when currentMD is unused.
+func RegisterExternalHTMLModeLazy(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
+	if mode == "" || fn == nil {
+		return
+	}
+	externalHTMLModesMu.Lock()
+	externalHTMLModesLazy[mode] = fn
+	externalHTMLModesMu.Unlock()
+}
+
+func getExternalHTMLModeLazy(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	externalHTMLModesMu.RLock()
+	lazyFn := externalHTMLModesLazy[mode]
 	fn := externalHTMLModes[mode]
 	externalHTMLModesMu.RUnlock()
-	return fn
+	if lazyFn != nil {
+		return lazyFn
+	}
+	if fn != nil {
+		return func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+			curMD := ""
+			if getCurrentMD != nil {
+				curMD = getCurrentMD()
+			}
+			return fn(rawHTML, baseURL, curMD, extractorID)
+		}
+	}
+	return nil
 }
 
 func executeDeclarativeHTMLRouteDeclHTML(
@@ -4052,6 +4478,16 @@ func executeDeclarativeHTMLRouteDeclHTML(
 	hr DeclarativeHTMLRouteSpec,
 	ctx *htmlExtractContextDeclHTML,
 	rawParts []string,
+) *DeclarativePostFetchResult {
+	return executeDeclarativeHTMLRouteDeclHTMLWithOpts(manifest, hr, ctx, rawParts, true)
+}
+
+func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
+	manifest *DeclarativeAdapterManifest,
+	hr DeclarativeHTMLRouteSpec,
+	ctx *htmlExtractContextDeclHTML,
+	rawParts []string,
+	sanitizeMarkdown bool,
 ) *DeclarativePostFetchResult {
 	params, matched := matchDeclarativeRoute(hr.Match, ctx.u, ctx.host, rawParts)
 	if !matched {
@@ -4111,24 +4547,73 @@ func executeDeclarativeHTMLRouteDeclHTML(
 		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
 	case "giant_liv_html":
 		out = runGiantLivHTMLExtractorDeclHTML(ctx, extractorID)
+	case "algolia_html", "searchspring_html", "bazaarvoice_html", "powerreviews_html",
+		"yotpo_html", "stockist_html", "storemapper_html", "storerocket_html",
+		"yext_locator_html", "khoros_html", "statuspage_html", "aem_html",
+		"arc_xp_html", "townnews_blox_html":
+		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
+	case "constructor_io_html", "bloomreach_discovery_html", "klevu_html", "coveo_html",
+		"small_search_html", "okendo_html", "judgeme_html", "stamped_loox_junip_html",
+		"trustpilot_html", "dealer_locator_pack_html",
+		"bike_index_html", "specialized_html", "outdoor_retail_specs_html",
+		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
+		"freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
+		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",
+		"confluence_public_html", "notion_public_site_html",
+		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
+		"status_page_pack_html", "changelog_roadmap_html", "headless_cms_html", "hubspot_cms_html":
+		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
 	case "dom":
 		out = runDomRouteDeclHTML(hr, ctx, params, extractorID)
 	default:
-		if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
-			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.currentMD, extractorID)
+		if IsWave2cLawHTMLMode(hr.Mode) {
+			out = wave2cLawRunHTMLCtx(hr.Mode, ctx, extractorID)
+		} else if IsWave2cMoneyHTMLMode(hr.Mode) {
+			out = wave2cMoneyRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2cEconHTMLMode(hr.Mode) {
+			out = wave2cEconRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cHealthTransportHTMLMode(hr.Mode) {
+			out = wave2cHealthTransportRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cScienceHTMLMode(hr.Mode) {
+			out = wave2cScienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cIpArchivesHTMLMode(hr.Mode) {
+			out = wave2cIpArchivesRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dRetailHTMLMode(hr.Mode) {
+			out = Wave2dRetailRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dMediaVideoHTMLMode(hr.Mode) {
+			out = Wave2dMediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dJobsHTMLMode(hr.Mode) {
+			out = Wave2dJobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dDevHTMLMode(hr.Mode) {
+			out = Wave2dDevRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dLocalHTMLMode(hr.Mode) {
+			out = Wave2dLocalRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dSportsMiscHTMLMode(hr.Mode) {
+			out = Wave2dSportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if extFn := getExternalHTMLModeLazy(hr.Mode); extFn != nil {
+			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.getMD, extractorID)
 		} else {
 			return nil
 		}
 	}
 
-	return sanitizePostFetchResultDeclHTML(out)
+	return sanitizePostFetchResultDeclHTMLWithOpts(out, sanitizeMarkdown)
 }
 
 // ApplyDeclarativeHTMLExtractor runs matching post-fetch declarative htmlRoutes for baseURL across all embedded manifests.
 func ApplyDeclarativeHTMLExtractor(
 	rawHTML, baseURL, currentMD string,
+	htmlToMD func(frag, base string) (string, []string),
+) (*DeclarativePostFetchResult, bool) {
+	return applyDeclarativeHTMLExtractorLazy(rawHTML, baseURL, currentMD, nil, false, htmlToMD)
+}
+
+func applyDeclarativeHTMLExtractorLazy(
+	rawHTML, baseURL, currentMD string,
+	getCurrentMD func() string,
+	skipFinalMDSanitize bool,
 	htmlToMD func(frag, base string) (string, []string),
 ) (*DeclarativePostFetchResult, bool) {
 	trimmedBase := strings.TrimSpace(baseURL)
@@ -4144,18 +4629,6 @@ func ApplyDeclarativeHTMLExtractor(
 		return nil, false
 	}
 
-	if htmlToMD == nil {
-		htmlToMD = func(frag, base string) (string, []string) {
-			ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-				BaseURL:         base,
-				OnlyMainContent: false,
-				IncludeImages:   true,
-				IsFragment:      true,
-			})
-			return ext.Markdown, ext.Links
-		}
-	}
-
 	reg := loadRegistry()
 	var candidates []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
@@ -4169,7 +4642,14 @@ func ApplyDeclarativeHTMLExtractor(
 	for _, a := range reg.byHost[host] {
 		push(a)
 	}
-	for _, w := range reg.wildcards {
+	if hostTail2 := lastTwoLabelsHostGo(host); hostTail2 != "" {
+		for _, w := range reg.wildcardBySuffix[hostTail2] {
+			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
+				push(w.adapter)
+			}
+		}
+	}
+	for _, w := range reg.wildcardsOther {
 		switch w.kind {
 		case "suffix":
 			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
@@ -4185,11 +4665,24 @@ func ApplyDeclarativeHTMLExtractor(
 			}
 		}
 	}
+	hostMatchedCount := len(candidates)
 	for _, uEng := range reg.universal {
 		push(uEng)
 	}
 	if len(candidates) == 0 {
 		return nil, false
+	}
+
+	if htmlToMD == nil {
+		htmlToMD = func(frag, base string) (string, []string) {
+			ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
+				BaseURL:         base,
+				OnlyMainContent: false,
+				IncludeImages:   true,
+				IsFragment:      true,
+			})
+			return ext.Markdown, ext.Links
+		}
 	}
 
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
@@ -4203,19 +4696,34 @@ func ApplyDeclarativeHTMLExtractor(
 	}
 
 	ctx := &htmlExtractContextDeclHTML{
-		u:         u,
-		baseURL:   trimmedBase,
-		host:      host,
-		path:      u.Path,
-		parts:     decodedParts,
-		rawHTML:   rawHTML,
-		currentMD: currentMD,
-		htmlToMD:  htmlToMD,
+		u:              u,
+		baseURL:        trimmedBase,
+		host:           host,
+		path:           u.Path,
+		parts:          decodedParts,
+		rawHTML:        rawHTML,
+		currentMD:      currentMD,
+		getCurrentMD:   getCurrentMD,
+		currentMDReady: getCurrentMD == nil,
+		htmlToMD:       htmlToMD,
 	}
 
-	for _, adapter := range candidates {
+	for idx, adapter := range candidates {
+		if idx == hostMatchedCount && len(rawHTML) > 128*1024 {
+			if slimHTML := stripOversizedScriptsForUniversalScanDeclHTML(rawHTML); slimHTML != rawHTML {
+				ctx.rawHTML = slimHTML
+				ctx.lowerProbe64K = ""
+				ctx.hasLowerProbe64K = false
+				ctx.lowerProbe180K = ""
+				ctx.hasLowerProbe180K = false
+				ctx.lowerProbe512K = ""
+				ctx.hasLowerProbe512K = false
+				ctx.helpCenterNegChecked = false
+				ctx.communityNegChecked = false
+			}
+		}
 		for _, hr := range adapter.HTMLRoutes {
-			out := executeDeclarativeHTMLRouteDeclHTML(adapter, hr, ctx, rawParts)
+			out := executeDeclarativeHTMLRouteDeclHTMLWithOpts(adapter, hr, ctx, rawParts, !skipFinalMDSanitize)
 			if out != nil && strings.TrimSpace(out.Markdown) != "" {
 				return out, true
 			}
@@ -4224,9 +4732,84 @@ func ApplyDeclarativeHTMLExtractor(
 	return nil, false
 }
 
-// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL, overrides origURL when non-empty, and formats rawBody.
+func stripOversizedScriptsForUniversalScanDeclHTML(rawHTML string) string {
+	if indexFoldASCIIExtract(rawHTML, "<script") < 0 {
+		return rawHTML
+	}
+	var sb strings.Builder
+	changed := false
+	lastCopy := 0
+	pos := 0
+	n := len(rawHTML)
+	for pos < n {
+		rel := indexFoldASCIIExtract(rawHTML[pos:], "<script")
+		if rel < 0 {
+			break
+		}
+		tagStart := pos + rel
+		after := tagStart + 7
+		if after >= n {
+			break
+		}
+		nb := rawHTML[after]
+		if nb != '>' && nb != ' ' && nb != '\t' && nb != '\n' && nb != '\r' && nb != '/' {
+			pos = after
+			continue
+		}
+		gtRel := strings.IndexByte(rawHTML[after:], '>')
+		if gtRel < 0 {
+			break
+		}
+		attrStr := rawHTML[after : after+gtRel]
+		bodyStart := after + gtRel + 1
+		closeRel := indexFoldASCIIExtract(rawHTML[bodyStart:], "</script")
+		if closeRel < 0 {
+			break
+		}
+		bodyEnd := bodyStart + closeRel
+		if bodyEnd-bodyStart > 4*1024 {
+			lowAttr := asciiLowerExtractString(attrStr)
+			keepScript := strings.Contains(lowAttr, "ld+json") ||
+				strings.Contains(lowAttr, "ld&#") ||
+				strings.Contains(lowAttr, "__next_data__") ||
+				strings.Contains(lowAttr, "__nuxt") ||
+				strings.Contains(lowAttr, "preloads") ||
+				strings.Contains(lowAttr, "serialized-server-data") ||
+				strings.Contains(lowAttr, "math/tex") ||
+				strings.Contains(lowAttr, "shopify") ||
+				strings.Contains(lowAttr, "bcdata") ||
+				strings.Contains(lowAttr, "store")
+			if !keepScript {
+				if !changed {
+					sb.Grow(n - (bodyEnd - bodyStart) + 1024)
+					changed = true
+				}
+				sb.WriteString(rawHTML[lastCopy:bodyStart])
+				lastCopy = bodyEnd
+			}
+		}
+		closeEndRel := strings.IndexByte(rawHTML[bodyEnd+8:], '>')
+		if closeEndRel < 0 {
+			pos = bodyEnd + 8
+		} else {
+			pos = bodyEnd + 8 + closeEndRel + 1
+		}
+	}
+	if !changed {
+		return rawHTML
+	}
+	sb.WriteString(rawHTML[lastCopy:])
+	return sb.String()
+}
+
+// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL (with `page-key` twins off by default), overrides origURL when non-empty, and formats rawBody.
 func FormatDeclarativeTwinByURL(requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := ResolveDeclarativeTwin(requestURL)
+	return FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatDeclarativeTwinByURLWithOptions resolves the declarative twin for requestURL using the given options and formats rawBody.
+func FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	m, ok := ResolveDeclarativeTwinWithOptions(requestURL, opts)
 	if !ok || m == nil {
 		return nil, false
 	}
@@ -4267,6 +4850,11 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 
 // ResolveTwinOnManifest evaluates twin resolution against an explicit (ad-hoc or custom) DeclarativeAdapterManifest.
 func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+	return ResolveTwinOnManifestWithOptions(m, rawURL, DeclarativeResolveOptions{})
+}
+
+// ResolveTwinOnManifestWithOptions evaluates twin resolution against an explicit DeclarativeAdapterManifest under the given options.
+func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if m == nil {
 		return nil, false
 	}
@@ -4274,11 +4862,16 @@ func ResolveTwinOnManifest(m *DeclarativeAdapterManifest, rawURL string) (*Decla
 	if err := validateManifestRulesGo(&cp); err != nil {
 		return nil, false
 	}
-	return ResolveTwinOnValidatedManifest(&cp, rawURL)
+	return ResolveTwinOnValidatedManifestWithOptions(&cp, rawURL, opts)
 }
 
 // ResolveTwinOnValidatedManifest evaluates twin resolution against an already-validated DeclarativeAdapterManifest.
 func ResolveTwinOnValidatedManifest(cp *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
+	return ResolveTwinOnValidatedManifestWithOptions(cp, rawURL, DeclarativeResolveOptions{})
+}
+
+// ResolveTwinOnValidatedManifestWithOptions evaluates twin resolution against an already-validated DeclarativeAdapterManifest under the given options.
+func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, rawURL string, opts DeclarativeResolveOptions) (*DeclarativeTwinMatch, bool) {
 	if cp == nil {
 		return nil, false
 	}
@@ -4305,12 +4898,17 @@ func ResolveTwinOnValidatedManifest(cp *DeclarativeAdapterManifest, rawURL strin
 		return nil, false
 	}
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	return resolveManifestTwinOnParsedURL(cp, u, host, rawParts)
+	return resolveManifestTwinOnParsedURL(cp, u, host, rawParts, opts)
 }
 
 // FormatTwinOnValidatedManifest resolves and formats a twin body against an already-validated DeclarativeAdapterManifest.
 func FormatTwinOnValidatedManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	tm, ok := ResolveTwinOnValidatedManifest(m, requestURL)
+	return FormatTwinOnValidatedManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatTwinOnValidatedManifestWithOptions resolves and formats a twin body against an already-validated DeclarativeAdapterManifest under the given options.
+func FormatTwinOnValidatedManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveTwinOnValidatedManifestWithOptions(m, requestURL, opts)
 	if !ok || tm == nil {
 		return nil, false
 	}
@@ -4322,7 +4920,12 @@ func FormatTwinOnValidatedManifest(m *DeclarativeAdapterManifest, requestURL, ra
 
 // FormatTwinOnManifest resolves and formats a twin body against an explicit DeclarativeAdapterManifest.
 func FormatTwinOnManifest(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	tm, ok := ResolveTwinOnManifest(m, requestURL)
+	return FormatTwinOnManifestWithOptions(m, requestURL, rawBody, origURL, DeclarativeResolveOptions{})
+}
+
+// FormatTwinOnManifestWithOptions resolves and formats a twin body against an explicit DeclarativeAdapterManifest under the given options.
+func FormatTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, requestURL, rawBody, origURL string, opts DeclarativeResolveOptions) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveTwinOnManifestWithOptions(m, requestURL, opts)
 	if !ok || tm == nil {
 		return nil, false
 	}

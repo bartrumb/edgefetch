@@ -7,7 +7,7 @@ domains:
   - dev.to
   - www.dev.to
 exampleUrls:
-  - https://dev.to/gopher/writing-fuzz-tests
+  - https://dev.to/ben/long-live-rails-3p21
 
 # Matches /<author>/<slug> while skipping site-level navigation routes
 match:

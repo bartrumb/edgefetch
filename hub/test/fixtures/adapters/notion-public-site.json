@@ -1,0 +1,37 @@
+{
+  "adapterId": "notion-public-site",
+  "mode": "twin",
+  "inputUrl": "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373",
+  "expectedFetchUrl": "https://matt-mike.notion.site/api/v3/loadCachedPageChunk",
+  "mockPayload": "{\"cursor\":{\"stack\":[]},\"recordMap\":{\"__version__\":3,\"block\":{\"201029b2-3666-8096-9986-e484d1aa4373\":{\"spaceId\":\"bcd2037c-b3ff-48f6-a4bc-13c47a8d5b9c\",\"value\":{\"value\":{\"id\":\"201029b2-3666-8096-9986-e484d1aa4373\",\"version\":850,\"type\":\"page\",\"properties\":{\"title\":[[\"Matt Mike | Data Analyst Portfolio\"]]},\"content\":[\"blk-cols\"]}}},\"blk-cols\":{\"value\":{\"value\":{\"id\":\"blk-cols\",\"type\":\"column_list\",\"content\":[\"blk-col-1\"]}}},\"blk-col-1\":{\"value\":{\"value\":{\"id\":\"blk-col-1\",\"type\":\"column\",\"content\":[\"blk-hdr\",\"blk-txt\",\"blk-bm\"]}}},\"blk-hdr\":{\"value\":{\"value\":{\"id\":\"blk-hdr\",\"type\":\"header\",\"properties\":{\"title\":[[\"Featured Analytics Projects\"]]}}}},\"blk-txt\":{\"value\":{\"value\":{\"id\":\"blk-txt\",\"type\":\"text\",\"properties\":{\"title\":[[\"Interactive SQL and Python reporting case studies.\"]]}}}},\"blk-bm\":{\"value\":{\"value\":{\"id\":\"blk-bm\",\"type\":\"bookmark\",\"properties\":{\"title\":[[\"Portfolio Repository\"]],\"link\":[[\"https://github.com/example/analytics-portfolio\"]]},\"alive\":true}}}}}}",
+  "expectTitleIncludes": "Matt Mike | Data Analyst Portfolio",
+  "expectMarkdownIncludes": [
+    "Featured Analytics Projects",
+    "Interactive SQL and Python reporting case studies",
+    "Portfolio Repository"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-empty-recordmap",
+      "status": 404,
+      "payload": "{\"cursor\":{\"stack\":[]},\"recordMap\":{\"__version__\":3}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://matt-mike.notion.site/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Page unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Notion temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Notion</title></head><body><div id=\"notion-app\"></div><noscript>Please enable JavaScript to continue.</noscript><script>__notion_html_async.push(\"requiredRedirectMetadata\",{\"pageId\":\"00000000-0000-0000-0000-000000000000\"});</script></body></html>"
+    }
+  ]
+}

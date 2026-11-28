@@ -1,0 +1,64 @@
+# Shared Go + TypeScript Declarative Site Adapter: Trailforks & MTB Project (#40)
+id: trailforks-mtb-project
+name: Trailforks & MTB Project Trail Intelligence
+category: commerce-social
+description: "Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks and MTB Project trail reports (honoring mtbproject.com Crawl-delay: 60 and Disallow: /data*)."
+domains:
+  - trailforks.com
+  - www.trailforks.com
+  - mtbproject.com
+  - www.mtbproject.com
+auth_mode: key
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/"
+  - "https://www.trailforks.com/api/1/trail?id=40401"
+  - "https://www.mtbproject.com/trail/12376/buffehr-creek-trail"
+
+routes:
+  # Direct Trailforks API v1 trail endpoint (requires TRAILFORKS_API_KEY / Vault / caller apiKeys)
+  - match:
+      hosts:
+        - trailforks.com
+        - www.trailforks.com
+      pathEquals:
+        - /api/1/trail
+        - /api/1/trail/
+        - /api/1/trails
+        - /api/1/trails/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: trailforks_api_json
+
+  # Trailforks public trail page -> authenticated API v1 twin (falls back to HTML when key is unconfigured)
+  - match:
+      hosts:
+        - trailforks.com
+        - www.trailforks.com
+      pathSegments:
+        - trails
+        - param: slug
+          charset: url_seg
+          minLen: 1
+          maxLen: 160
+      exactSegments: false
+    twin:
+      fetchUrl: "https://www.trailforks.com/api/1/trail?id={slug}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: trailforks_api_json
+
+htmlRoutes:
+  - id: trailforks-mtb-project
+    match:
+      exactSegments: false
+    mode: trailforks_mtb_html

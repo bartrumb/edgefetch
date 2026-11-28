@@ -1,0 +1,39 @@
+{
+  "adapterId": "specialized",
+  "mode": "html",
+  "inputUrl": "https://www.specialized.com/us/en/s-works-tarmac-sl9-sram-red-axs/p/4293533",
+  "mockPayload": "<!doctype html><html><head><title>S-Works Tarmac SL9 - SRAM RED AXS</title><meta property=\"og:description\" content=\"Race-bred carbon road bike with SRAM RED AXS wireless shifting.\"></head><body><main><h1>S-Works Tarmac SL9</h1><div data-testid=\"pdp-pricing\">$$13,999.99</div><div class=\"size-picker\"><button aria-disabled=\"true\" data-component=\"attribute-button\" data-testid=\"in-stock-attribute\" disabled=\"\" type=\"button\"><span>44</span></button><button data-component=\"attribute-button\" data-testid=\"in-stock-attribute\" type=\"button\"><span>54</span></button></div><section id=\"technical-specifications\"><div data-testid=\"tech-specs-accordion-header\"><h3>Technical Specifications</h3></div><div data-testid=\"tech-specs-accordion-children\"><div><div class=\"lNMWPG_grid\"><div class=\"lNMWPG_specNameContainer\"><h4>Frameset</h4></div><div><div class=\"lNMWPG_componentContainer\"><p>Frame</p><p>S-Works Tarmac SL9 FACT 12r Carbon, Rider First Engineered, Win Tunnel Engineered</p></div></div></div><div class=\"lNMWPG_grid\"><div class=\"lNMWPG_specNameContainer\"><h4>Drivetrain</h4></div><div><div class=\"lNMWPG_componentContainer\"><p>Rear Derailleur</p><p>SRAM RED AXS E1, 12-speed</p></div><div class=\"lNMWPG_componentContainer\"><p>Crankset</p><p>SRAM RED AXS E1 with Quarq Power Meter, 50/37</p></div></div></div></div></div></section><section id=\"geometry\"><table><thead><tr><th>Measurement</th><th>52</th><th>54</th><th>56</th></tr></thead><tbody><tr><td>Stack</td><td>517</td><td>534</td><td>555</td></tr><tr><td>Reach</td><td>380</td><td>387</td><td>395</td></tr></tbody></table></section><section id=\"manual-downloads\"><a href=\"https://media.specialized.com/support/collateral/tarmac-sl9-manual.pdf\">Tarmac SL9 User Manual</a></section></main></body></html>",
+  "expectTitleIncludes": "S-Works Tarmac SL9",
+  "expectMarkdownIncludes": [
+    "13999.99",
+    "USD",
+    "Technical Specifications",
+    "FACT 12r Carbon",
+    "SRAM RED AXS E1",
+    "Geometry",
+    "Manuals"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1><p>Model not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.specialized.com/error",
+      "payload": "<html><head><title>Error</title><meta name=\"description\" content=\"An unexpected error occurred\"></head><body><h1>Something went wrong</h1><p>An unexpected error occurred while loading this page.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>Site maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Specialized</title></head><body><div id=\"__next\"></div><script src=\"/_next/app.js\"></script></body></html>"
+    }
+  ]
+}

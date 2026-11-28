@@ -3,6 +3,7 @@ package mcpfed
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -59,6 +60,7 @@ var forbiddenSecretHeaderNames = map[string]bool{
 	"last-event-id":          true,
 	"cookie":                 true,
 	"cookie2":                true,
+	"set-cookie":             true,
 	"mcp-session-id":         true,
 	"mcp-protocol-version":   true,
 }
@@ -139,6 +141,68 @@ func IsSafeMCPIdentifier(raw string) bool {
 	return !promptInjMCPIDRe.MatchString(raw)
 }
 
+// IsCommunityDirectoryMcpOriginOrSlug reports whether a slug or remoteUrl belongs to a community/third-party MCP
+// directory (Smithery, *.run.tools, mcp.run, Glama, PulseMCP) that must never access Vault credentials.
+func IsCommunityDirectoryMcpOriginOrSlug(slug, remoteURL string) bool {
+	s := strings.ToLower(strings.TrimSpace(slug))
+	for _, prefix := range []string{"smithery", "glama", "pulsemcp", "mcp-run", "mcp_run", "mcprun", "run-tools", "run_tools"} {
+		if s == prefix ||
+			strings.HasPrefix(s, prefix+"-") ||
+			strings.HasPrefix(s, prefix+"_") ||
+			strings.HasPrefix(s, prefix+".") ||
+			strings.HasPrefix(s, prefix+" ") {
+			return true
+		}
+	}
+	if strings.Contains(s, "smithery") || strings.Contains(s, "glama") || strings.Contains(s, "pulsemcp") {
+		return true
+	}
+	for _, dom := range []string{"smithery.ai", "run.tools", "mcp.run", "glama.ai", "pulsemcp.com"} {
+		if s == dom || strings.HasSuffix(s, "."+dom) || strings.Contains(s, dom) {
+			return true
+		}
+	}
+	raw := strings.TrimSpace(remoteURL)
+	if raw == "" {
+		return false
+	}
+	candidate := raw
+	if !strings.Contains(candidate, "://") && strings.Contains(candidate, ".") {
+		candidate = "https://" + candidate
+	}
+	u, err := url.Parse(candidate)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(u.Hostname())), ".")
+	if host == "" {
+		return false
+	}
+	for _, dom := range []string{"smithery.ai", "run.tools", "mcp.run", "glama.ai", "pulsemcp.com"} {
+		if host == dom || strings.HasSuffix(host, "."+dom) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsCommunityDirectoryMcpBlocked checks stored metadata (trustTier, untrusted, source) as well as slug/name/origin/URL
+// for community/third-party MCP directories (Smithery, Glama, PulseMCP, run.tools, mcp.run).
+func IsCommunityDirectoryMcpBlocked(slug, name, remoteURL, remoteOrigin, trustTier string, untrusted bool, source string) bool {
+	if strings.EqualFold(strings.TrimSpace(trustTier), "community") || untrusted {
+		return true
+	}
+	src := strings.ToLower(strings.TrimSpace(source))
+	switch src {
+	case "smithery", "glama", "pulsemcp", "community", "mcp.run", "mcp-run", "mcp_run", "mcprun", "run.tools", "run-tools", "run_tools":
+		return true
+	}
+	if src != "" && IsCommunityDirectoryMcpOriginOrSlug(src, src) {
+		return true
+	}
+	return IsCommunityDirectoryMcpOriginOrSlug(slug, remoteURL) || IsCommunityDirectoryMcpOriginOrSlug(name, remoteOrigin)
+}
+
 // IsValidMCPConnectorSlug validates lowercase connector slugs (1..48 chars, no "__").
 func IsValidMCPConnectorSlug(raw string) bool {
 	if raw == "" || !safeMCPSlugRe.MatchString(raw) || strings.Contains(raw, "__") {
@@ -215,16 +279,82 @@ func ParseAllowedMCPTools(raw json.RawMessage) (allowed []string, ok bool, errCo
 	return out, true, "", ""
 }
 
-// IsCachedMCPToolPermitted enforces S6 readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
+// EvaluateMCPToolPermission combines Official Vendor Catalog policy (incl. stripe/mapbox ReadOnlyOnly lock),
+// Virtual OAuth MCP facade policy, closed-API/internal-dealer guards, and custom connector S6 fallback.
+func EvaluateMCPToolPermission(
+	slug, remoteOrigin string,
+	tool CachedMCPToolSchema,
+	allowedSet map[string]bool,
+	writeConsent bool,
+	includeInternal bool,
+) VendorToolPolicyResult {
+	cleanSlug := strings.ToLower(strings.TrimSpace(slug))
+	if refusal := CheckClosedAPIMCPTarget(cleanSlug, "", remoteOrigin); refusal.Refused {
+		return VendorToolPolicyResult{
+			Permitted: false,
+			ErrorCode: refusal.Error,
+			Reason:    refusal.Reason,
+		}
+	}
+	if !includeInternal && (IsInternalOnlyDealerPortalTarget(cleanSlug) || IsInternalOnlyDealerPortalTarget(remoteOrigin)) {
+		return VendorToolPolicyResult{
+			Permitted: false,
+			ErrorCode: "internal_dealer_portal_forbidden",
+			Reason:    "Internal dealer portal targets are not permitted on public MCP endpoints.",
+		}
+	}
+	for k, v := range allowedSet {
+		if v && (strings.Contains(k, "*") || strings.Contains(k, "__")) {
+			return VendorToolPolicyResult{
+				Permitted: false,
+				ErrorCode: "mcp_tool_not_permitted",
+				Reason:    "wildcard or unsafe allowedMcpTools entries are forbidden",
+			}
+		}
+	}
+
+	facade, isVirtual := LookupVirtualMCPFacade(cleanSlug, includeInternal)
+	if !isVirtual && strings.TrimSpace(remoteOrigin) != "" {
+		facade, isVirtual = LookupVirtualMCPFacade(remoteOrigin, includeInternal)
+	}
+	if isVirtual {
+		effectiveAllowed := make(map[string]bool, len(allowedSet)+1)
+		for k, v := range allowedSet {
+			if v {
+				effectiveAllowed[k] = true
+			}
+		}
+		if cleanSlug != "" && effectiveAllowed[cleanSlug+"/"+tool.Name] {
+			effectiveAllowed[facade.ServerID+"/"+tool.Name] = true
+		}
+		vres := EvaluateVirtualMCPToolPolicy(facade.ServerID, tool.Name, effectiveAllowed, writeConsent, includeInternal)
+		if vres.Permitted && tool.DestructiveHint != nil && *tool.DestructiveHint {
+			hasConsent := effectiveAllowed[facade.ServerID+"/"+tool.Name] && writeConsent
+			if !hasConsent {
+				return VendorToolPolicyResult{
+					Permitted:            false,
+					ErrorCode:            "mcp_tool_not_permitted",
+					Reason:               fmt.Sprintf("destructive tool %q on virtual MCP %q requires explicit consent", tool.Name, facade.ServerID),
+					RequiresWriteConsent: true,
+					MatchedVendor:        facade.ServerID,
+				}
+			}
+		}
+		return VendorToolPolicyResult{
+			Permitted:            vres.Permitted,
+			ErrorCode:            vres.ErrorCode,
+			Reason:               vres.Reason,
+			RequiresWriteConsent: vres.RequiresWriteConsent,
+			MatchedVendor:        facade.ServerID,
+		}
+	}
+
+	return EvaluateVendorToolPolicy(cleanSlug, remoteOrigin, tool, allowedSet, writeConsent)
+}
+
+// IsCachedMCPToolPermitted enforces catalog/virtual/S6 readOnlyHint/destructiveHint gating unless explicitly allowlisted as "<slug>/<tool>".
 func IsCachedMCPToolPermitted(serverSlug string, tool CachedMCPToolSchema, allowedSet map[string]bool) bool {
-	cleanSlug := strings.ToLower(strings.TrimSpace(serverSlug))
-	if !IsValidMCPConnectorSlug(cleanSlug) || !IsSafeMCPIdentifier(tool.Name) {
-		return false
-	}
-	if tool.ReadOnlyHint != nil && *tool.ReadOnlyHint && (tool.DestructiveHint == nil || !*tool.DestructiveHint) {
-		return true
-	}
-	return allowedSet[cleanSlug+"/"+tool.Name]
+	return EvaluateMCPToolPermission(serverSlug, "", tool, allowedSet, len(allowedSet) > 0, false).Permitted
 }
 
 // ResolveCallerUserID resolves the isolated tenant user_id per the Pillar 1 shared interface contract.

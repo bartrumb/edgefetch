@@ -50,6 +50,8 @@ import {
   sanitizeExtractedTitle,
 } from './search-index';
 import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   isPrivateRequestPayload,
   r2DerivedKey,
   r2PrivateDerivedKey,
@@ -59,6 +61,7 @@ import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
 } from './storage';
+import { classifyContentState } from './waf';
 import { getCachedWikipediaSitemapUrls, isWikipediaHost, setCachedWikipediaSitemapUrls } from './wikipedia';
 
 export const MAX_CONCURRENT_MAPS_PER_USER = 4;
@@ -448,6 +451,13 @@ export async function executeMapCall(params: {
 }): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
   const { payload, executeHubFetch, selfHost, source = 'map' } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    return {
+      status: 400,
+      via: 'hub',
+      body: buildSessionCookieRejectedBody(isPrivateRequestPayload(payload)),
+    };
+  }
   const check = validatePublicHttpsUrl(payload.url, selfHost);
   if (!check.ok) {
     return { status: 400, via: 'hub', body: { ok: false, error: 'invalid_url', message: check.message } };
@@ -1818,6 +1828,15 @@ export async function createCrawlJob(params: {
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
+  if (findCallerCookieRejection(payload).rejected) {
+    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
+    return {
+      ok: false,
+      status: 400,
+      error: 'session_cookies_not_supported',
+      message: String(rejected.message),
+    };
+  }
   const urlCheck = validatePublicHttpsUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };
@@ -2186,19 +2205,51 @@ export async function executeCrawlJob(params: {
                 isPrivateCrawl ? 'private' : 'public',
               );
               if (scopedColl.ok) {
-                const pageId = (await sha256HexLocal(`${effectiveUserId}:${itemUrl}`)).slice(0, 32);
-                const idx = new D1FtsSearchIndex(env.SEARCH);
-                await idx
-                  .replacePageChunks({
-                    collectionId: scopedColl.scopedId,
-                    documentId: `${isPrivateCrawl ? 'privcrawl' : 'crawl'}:${contentSha256.slice(0, 32)}`,
-                    pageId,
-                    url: itemUrl,
-                    title: resolvedPageTitle || itemUrl,
-                    markdown: md,
-                    fetchedAt: pageFetchedAt,
-                  })
-                  .catch(() => undefined);
+                const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
+                const trimmedRawForState = rawHtml.replace(/^\ufeff+/, '').trimStart();
+                const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
+                const isJsonOrXmlForState =
+                  !isHtml &&
+                  rawHtml.length > 0 &&
+                  (rawCtLowerForState.includes('json') ||
+                    rawCtLowerForState.includes('xml') ||
+                    trimmedRawPrefixForState === '{' ||
+                    trimmedRawPrefixForState === '[' ||
+                    trimmedRawPrefixForState === '<' ||
+                    trimmedRawForState.startsWith('])}while(1);'));
+                const rawBodyForState = isHtml
+                  ? rawHtml.replace(/^\ufeff+/, '')
+                  : isJsonOrXmlForState
+                    ? trimmedRawForState.slice(0, 65_536)
+                    : undefined;
+                const crawlContentState = classifyContentState({
+                  status: typeof item.status === 'number' ? item.status : 200,
+                  url: itemUrl,
+                  finalUrl: typeof item.finalUrl === 'string' && item.finalUrl ? item.finalUrl : itemUrl,
+                  title: resolvedPageTitle,
+                  markdown: md,
+                  ...(rawBodyForState !== undefined ? { rawHtml: rawBodyForState } : {}),
+                  nowMs: pageFetchedAt,
+                });
+                if (
+                  crawlContentState.state !== 'soft_404' &&
+                  crawlContentState.state !== 'login_wall' &&
+                  crawlContentState.state !== 'temporarily_unavailable'
+                ) {
+                  const pageId = (await sha256HexLocal(`${effectiveUserId}:${itemUrl}`)).slice(0, 32);
+                  const idx = new D1FtsSearchIndex(env.SEARCH);
+                  await idx
+                    .replacePageChunks({
+                      collectionId: scopedColl.scopedId,
+                      documentId: `${isPrivateCrawl ? 'privcrawl' : 'crawl'}:${contentSha256.slice(0, 32)}`,
+                      pageId,
+                      url: itemUrl,
+                      title: resolvedPageTitle || itemUrl,
+                      markdown: md,
+                      fetchedAt: pageFetchedAt,
+                    })
+                    .catch(() => undefined);
+                }
               }
             }
           }
@@ -3017,6 +3068,15 @@ export async function startOrExecuteBatchScrape(params: {
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
   const activeTracer = getActiveRequestTracer(params.tracer);
+  if (findCallerCookieRejection(payload).rejected) {
+    const rejected = buildSessionCookieRejectedBody(isPrivateRequestPayload(payload, effectiveUserId));
+    return {
+      ok: false,
+      status: 400,
+      error: 'session_cookies_not_supported',
+      message: String(rejected.message),
+    };
+  }
   if (!Array.isArray(payload.urls) || payload.urls.length === 0) {
     return { ok: false, status: 400, error: 'missing_urls', message: 'urls must be a non-empty array of public https:// URLs' };
   }

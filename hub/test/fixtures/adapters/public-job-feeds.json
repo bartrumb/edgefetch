@@ -1,0 +1,36 @@
+{
+  "adapterId": "himalayas-feed",
+  "mode": "twin",
+  "inputUrl": "https://himalayas.app/jobs/api?limit=50",
+  "expectedFetchUrl": "https://himalayas.app/jobs/api?limit=50",
+  "mockPayload": "{\"totalCount\":119942,\"jobs\":[{\"title\":\"Resolution Specialist - Payroll (UK)\",\"companyName\":\"PayFit\",\"applicationLink\":\"https://himalayas.app/companies/payfit/jobs/resolution-specialist\",\"locationRestrictions\":[\"United Kingdom\"],\"currency\":\"GBP\",\"minSalary\":40000,\"maxSalary\":50000}]}",
+  "expectTitleIncludes": "Himalayas Remote Jobs (1 of 119,942)",
+  "expectMarkdownIncludes": [
+    "Resolution Specialist - Payroll (UK)",
+    "PayFit",
+    "United Kingdom"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://himalayas.app/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-object-json",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "maintenance-html",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1></body></html>"
+    }
+  ]
+}

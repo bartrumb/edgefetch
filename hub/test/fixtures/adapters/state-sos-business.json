@@ -1,0 +1,43 @@
+{
+  "adapterId": "state-sos-business",
+  "mode": "twin",
+  "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600001",
+  "expectedFetchUrl": "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/8600001",
+  "mockPayload": "{\"rows\":{\"1\":{\"ENTITY_NUM\":\"C8600001\",\"TITLE\":[\"PACIFIC TRAIL WORKS LLC\"],\"STATUS\":\"Active\",\"FILING_DATE\":\"2024-03-15\",\"JURISDICTION\":\"California\"}}}",
+  "expectTitleIncludes": "State SOS Business Search Results",
+  "expectMarkdownIncludes": [
+    "C8600001",
+    "PACIFIC TRAIL WORKS LLC",
+    "Active",
+    "2024-03-15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Entity not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bizfileonline.sos.ca.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "incapsula-challenge-shell",
+      "status": 200,
+      "payload": "<html><head><META NAME=\"robots\" CONTENT=\"NOINDEX, NOFOLLOW\"><script src=\"/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3\"></script></head><body><p>Request unsuccessful. Incapsula incident ID: 12345</p></body></html>"
+    },
+    {
+      "name": "cloudflare-403-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "empty-rows-object",
+      "status": 200,
+      "payload": "{\"rows\":{}}"
+    }
+  ]
+}

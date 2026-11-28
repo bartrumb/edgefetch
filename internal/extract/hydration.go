@@ -63,7 +63,23 @@ var (
 		"polyfillfiles":    true,
 		"lowpriorityfiles": true,
 		"ampfirstpages":    true,
+		"_nexti18next":     true,
+		"i18n":             true,
+		"intl":             true,
+		"l10n":             true,
+		"locale":           true,
+		"locales":          true,
+		"localization":     true,
+		"messages":         true,
+		"translation":      true,
+		"translations":     true,
+		"cookie_banner":    true,
+		"cookiebanner":     true,
+		"cookie_policy":    true,
+		"cookiepolicy":     true,
 	}
+
+	reI18nPlaceholderHydrateGo = newLazyRegexp(`(^|[^{])\{[A-Za-z_][A-Za-z0-9_.-]{0,48}\}([^}]|$)`)
 
 	inertiaSkipPropKeysHydrateGo = map[string]bool{
 		"errors":       true,
@@ -592,6 +608,9 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 			return
 		}
 		hasHTML := strings.IndexByte(pre, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(pre)
+		if !hasHTML && strings.IndexByte(pre, '{') >= 0 && strings.IndexByte(pre, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(pre) {
+			return
+		}
 		var converted string
 		if hasHTML {
 			converted = convertHTMLFragmentHydrateGo(pre, baseURL, htmlToMD)
@@ -1485,6 +1504,9 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 
 			preClean := StripInvisibleSchemaChars(rawTrimmed)
 			hasHTML := strings.IndexByte(preClean, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(preClean)
+			if !hasHTML && strings.IndexByte(preClean, '{') >= 0 && strings.IndexByte(preClean, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(preClean) {
+				return
+			}
 			var converted string
 			if hasHTML {
 				converted = convertHTMLFragmentHydrateGo(preClean, baseURL, htmlToMD)

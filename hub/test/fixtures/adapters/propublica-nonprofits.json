@@ -1,0 +1,38 @@
+{
+  "adapterId": "propublica-nonprofits",
+  "mode": "twin",
+  "inputUrl": "https://projects.propublica.org/nonprofits/organizations/521693387",
+  "expectedFetchUrl": "https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json",
+  "mockPayload": "{\"organization\":{\"ein\":521693387,\"name\":\"World Wildlife Fund Inc\",\"city\":\"Washington\",\"state\":\"DC\",\"subsection_code\":3,\"ruling_date\":\"1990-01\",\"ntee_code\":\"C30\"},\"filings_with_data\":[{\"tax_prd_yr\":2023,\"formtype\":0,\"totrevenue\":450000000,\"totfuncexpns\":420000000,\"totassetsend\":610000000,\"pdf_url\":\"https://projects.propublica.org/nonprofits/download-filing?path=521693387_2023.pdf\"}]}",
+  "expectTitleIncludes": "World Wildlife Fund Inc",
+  "expectMarkdownIncludes": [
+    "52-1693387",
+    "Washington, DC",
+    "C30",
+    "$450,000,000.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Organization not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://projects.propublica.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>Maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-json-object",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

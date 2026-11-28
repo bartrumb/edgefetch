@@ -1,0 +1,36 @@
+{
+  "adapterId": "vimeo",
+  "mode": "twin",
+  "inputUrl": "https://vimeo.com/76979871",
+  "expectedFetchUrl": "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871",
+  "mockPayload": "{\"type\":\"video\",\"version\":\"1.0\",\"provider_name\":\"Vimeo\",\"provider_url\":\"https://vimeo.com/\",\"title\":\"The New Vimeo Player (You Know, For Videos)\",\"author_name\":\"Vimeo\",\"author_url\":\"https://vimeo.com/staff\",\"duration\":62,\"description\":\"The new Vimeo player is built for speed and clean playback.\",\"video_id\":76979871,\"upload_date\":\"2013-10-15 11:00:00\"}",
+  "expectTitleIncludes": "The New Vimeo Player",
+  "expectMarkdownIncludes": [
+    "76979871",
+    "1:02",
+    "https://vimeo.com/76979871"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"404 Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://vimeo.com/not-found",
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>404</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-json-object",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "adapterId": "etsy",
+  "mode": "twin",
+  "inputUrl": "https://www.etsy.com/listing/134000134/walnut-desk-tray",
+  "expectedFetchUrl": "https://openapi.etsy.com/v3/application/listings/134000134",
+  "mockPayload": "{\"listing_id\":134000134,\"title\":\"Hand-Finished Black Walnut Desk Tray\",\"price\":{\"amount\":4500,\"divisor\":100,\"currency_code\":\"USD\"},\"sku\":[\"WALNUT-134\"],\"state\":\"active\",\"quantity\":8,\"url\":\"https://www.etsy.com/listing/134000134/walnut-desk-tray\",\"description\":\"Solid American black walnut valet tray finished with natural beeswax.\"}",
+  "expectTitleIncludes": "Hand-Finished Black Walnut Desk Tray",
+  "expectMarkdownIncludes": [
+    "134000134",
+    "45.00 USD",
+    "WALNUT-134",
+    "active"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Listing not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://openapi.etsy.com/not-found",
+      "payload": "<html><head><title>Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-results-array",
+      "status": 200,
+      "payload": "{\"count\":0,\"results\":[]}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Etsy</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

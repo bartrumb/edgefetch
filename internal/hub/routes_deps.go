@@ -146,6 +146,9 @@ type ConnectedMcpConfig struct {
 	ToolsCache     []map[string]any  `json:"toolsCache,omitempty"`
 	SealedAuth     string            `json:"sealedAuth,omitempty"`
 	PlainHeaders   map[string]string `json:"plainHeaders,omitempty"`
+	TrustTier      string            `json:"trustTier,omitempty"`
+	Untrusted      bool              `json:"untrusted,omitempty"`
+	Source         string            `json:"source,omitempty"`
 	UpdatedAtMs    int64             `json:"updatedAtMs,omitempty"`
 }
 

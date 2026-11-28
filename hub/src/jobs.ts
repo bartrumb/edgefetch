@@ -12,7 +12,12 @@
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { compileSafeUserRegex } from './safe-input';
-import type { OptionalStorageBindings } from './storage';
+import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
+  isPrivateRequestPayload,
+  type OptionalStorageBindings,
+} from './storage';
 import { recordSalaryObservations } from './salaries';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from './wasm-bridge';
 
@@ -302,7 +307,7 @@ export function inspectRawJobPostingJsonLdLinear(rawHtml: string): {
   descriptionHtml: string;
   rawDecodedStringsForPiCheck: string;
 } {
-  if (!rawHtml || !/ld\+json/i.test(rawHtml)) return { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
+  if (!rawHtml || !/ld(?:\+|&#x2b;|&#43;)json/i.test(rawHtml)) return { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
   return callCoreWasmRaw<{ descriptionHtml: string; rawDecodedStringsForPiCheck: string }>(
     'jobs_inspect_jsonld',
     null,
@@ -315,7 +320,7 @@ export function extractJobPostingJsonLd(
   baseUrl?: string,
   fallbackProse = '',
 ): StructuredJobPosting | null {
-  if (!rawHtml || !/ld\+json/i.test(rawHtml)) return null;
+  if (!rawHtml || !/ld(?:\+|&#x2b;|&#43;)json/i.test(rawHtml)) return null;
   const boundedProse = fallbackProse.length > 65_536 ? fallbackProse.slice(0, 65_536) : fallbackProse;
   return (
     callCoreWasmRaw<{ jobPosting: StructuredJobPosting | null }>(
@@ -1508,6 +1513,14 @@ export async function executeJobsCall(params: {
 
   const runJobs = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
     const { payload, env } = params;
+    if (findCallerCookieRejection(payload).rejected) {
+      return {
+        status: 400,
+        body: buildSessionCookieRejectedBody(
+          isPrivateRequestPayload(payload as Record<string, unknown>, resolvedCallerId === 'public' ? 'owner' : resolvedCallerId),
+        ),
+      };
+    }
     const rawExecuteSearch = params.executeSearch;
     const executeSearch = (args: Record<string, unknown>) =>
       activeTracer ? activeTracer.run(() => rawExecuteSearch(args)) : rawExecuteSearch(args);

@@ -9,7 +9,7 @@ domains:
 universalEngine: true
 exampleUrls:
   - "https://careers.rivian.com/api/jobs?page=1&limit=25"
-  - "https://jobs.sap.com/sitemap.xml"
+  - "https://jobs.eastman.com/sitemap.xml"
 
 routes:
   # Jibe enterprise career JSON (/api/jobs?page=...)
@@ -135,9 +135,54 @@ routes:
             - header: Location
               template: "{loc}"
 
+  # SAP SuccessFactors RMK /sitemap.xml RSS feed (<g:location> / <g:employer>)
+  - match:
+      pathSuffix: sitemap.xml
+      excludeHosts:
+        - "jobs.dover.com"
+        - "app.dover.com"
+        - "*.dover.com"
+    twin:
+      id: sap-rmk-jibe
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/xml
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - "g:location"
+          - "g:employer"
+        itemTag: item
+        firstItemVars:
+          employer:
+            - "g:employer"
+        titleTemplate: "{employer} — SAP RMK Job Feed ({itemCount} open roles)"
+        limit: 100
+        collectLinkVar: jLink
+        itemVars:
+          jTitle:
+            tags: [title]
+            default: Role
+          jLink:
+            tags: [link]
+          jId:
+            tags: ["g:id"]
+            default: "-"
+          loc:
+            tags: ["g:location"]
+            default: "-"
+        columns:
+          - header: Role
+            template: "[{jTitle}]({jLink})"
+          - header: "Req ID"
+            template: "{jId}"
+          - header: Location
+            template: "{loc}"
+
 htmlRoutes:
   # SAP SuccessFactors RMK /sitemap.xml RSS feed (<g:location> / <g:employer>)
-  - id: sap-rmk
+  - id: sap-rmk-jibe
     mode: xml_items_table
     match:
       pathSuffix: sitemap.xml

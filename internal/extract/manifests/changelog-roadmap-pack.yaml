@@ -1,0 +1,37 @@
+# Shared Go + TypeScript Declarative Site Adapter: Changelog & Roadmap Pack
+id: changelog-roadmap-pack
+name: Changelog & Roadmap Pack
+category: developer
+description: "Extracts changelog releases and roadmap items from Canny, Productboard Portal, Headway, Beamer (via /loadMoreNews companion), and LaunchNotes."
+domains:
+  - feedback.canny.io
+  - portal.productboard.com
+  - headwayapp.co
+  - app.getbeamer.com
+  - updates.launchnotes.io
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://feedback.canny.io/changelog"
+  - "https://portal.productboard.com/pb/1-productboard-portal/tabs/7-under-consideration"
+  - "https://app.getbeamer.com/beamer/changelog"
+  - "https://updates.launchnotes.io/"
+
+routes:
+  - match:
+      pathEquals:
+        - /changelog.json
+        - /releases.json
+        - /updates.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      jsonMode: changelog_roadmap_json
+
+htmlRoutes:
+  - id: changelog-roadmap-pack
+    match:
+      exactSegments: false
+    mode: changelog_roadmap_html

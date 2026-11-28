@@ -414,6 +414,32 @@ func ResolveATSPreFetchSpec(urlStr string) *ATSPreFetchSpec {
 	return nil
 }
 
+// ResolveATSPreFetchLiteSpec returns the lightweight `?content=false` ATS pre-fetch spec for oversized
+// Greenhouse boards that exceed the 4 MiB `?content=true` response budget, or nil when no lite variant exists.
+func ResolveATSPreFetchLiteSpec(urlStr string) *ATSPreFetchSpec {
+	spec := ResolveATSPreFetchSpec(urlStr)
+	if spec == nil {
+		return nil
+	}
+	return spec.LiteFallbackSpec()
+}
+
+// LiteFallbackSpec returns a `?content=false` (`/jobs`) spec for `greenhouse-board` and `greenhouse-eu-board`
+// when `?content=true` exceeds the response size budget, preserving the adapter ID (`greenhouse-board` /
+// `greenhouse-eu-board`). Returns nil if this spec has no lightweight fallback.
+func (s *ATSPreFetchSpec) LiteFallbackSpec() *ATSPreFetchSpec {
+	if s == nil || (s.ID != "greenhouse-board" && s.ID != "greenhouse-eu-board") {
+		return nil
+	}
+	const contentTrueSuffix = "?content=true"
+	if !strings.HasSuffix(s.FetchURL, contentTrueSuffix) {
+		return nil
+	}
+	clone := *s
+	clone.FetchURL = strings.TrimSuffix(s.FetchURL, contentTrueSuffix)
+	return &clone
+}
+
 // FormatATSResponse resolves urlStr via ResolveATSPreFetchSpec and formats rawBody into an ATSFormattedResult.
 func FormatATSResponse(urlStr, rawBody, origURL string, htmlToMD HTMLToMDFunc, now time.Time) *ATSFormattedResult {
 	spec := ResolveATSPreFetchSpec(urlStr)

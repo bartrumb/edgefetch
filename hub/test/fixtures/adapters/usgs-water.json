@@ -1,0 +1,37 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://waterservices.usgs.gov/nwis/iv/?format=json&parameterCd=00060&sites=01646500",
+  "expectedFetchUrl": "https://waterservices.usgs.gov/nwis/iv/?format=json&parameterCd=00060&sites=01646500",
+  "mockPayload": "{\"name\":\"ns1:timeSeriesResponseType\",\"value\":{\"timeSeries\":[{\"sourceInfo\":{\"siteName\":\"POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA\",\"siteCode\":[{\"value\":\"01646500\",\"network\":\"NWIS\",\"agencyCode\":\"USGS\"}],\"geoLocation\":{\"geogLocation\":{\"latitude\":38.94977778,\"longitude\":-77.12763889}}},\"variable\":{\"variableCode\":[{\"value\":\"00060\",\"network\":\"NWIS\"}],\"variableName\":\"Streamflow, ft&#179;/s\",\"unit\":{\"unitCode\":\"ft3/s\"}},\"values\":[{\"value\":[{\"value\":\"4820\",\"qualifiers\":[\"P\"],\"dateTime\":\"2026-11-28T05:30:00.000-05:00\"}]}]}]}}",
+  "expectTitleIncludes": "POTOMAC RIVER",
+  "expectMarkdownIncludes": [
+    "01646500",
+    "4820",
+    "ft3/s"
+  ],
+  "negativeCases": [
+    {
+      "name": "cloudfront-403-html",
+      "status": 403,
+      "payload": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\"><html><head><title>ERROR: The request could not be satisfied</title></head><body><h1>403 ERROR</h1><p>The request could not be satisfied. Request blocked.</p></body></html>"
+    },
+    {
+      "name": "empty-timeseries",
+      "status": 200,
+      "payload": "{\"value\":{\"timeSeries\":[]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://waterservices.usgs.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>USGS Water</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { listRegisteredAdapters, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { hasHtmlSiteAdapterForHost, listRegisteredAdapters, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import {
   backfillProductFromRecord,
   executeScrapeCall,
@@ -396,6 +396,10 @@ test('M3-6 (Item #5): bigcommerce-store Stencil BCData + /xmlsitemap.php twin + 
   assert.ok(String(htmlRes.body.markdown ?? '').includes('BC-900'));
   assert.ok(String(htmlRes.body.markdown ?? '').includes('27.2 mm'));
   assert.equal((htmlRes.body.records as Array<Record<string, unknown>>)?.[0]?.platform, 'bigcommerce');
+
+  // 3. Declared BigCommerce domains request HTML instead of origin text/markdown
+  assert.equal(hasHtmlSiteAdapterForHost('https://ascolour.com/classic-organic-tee-5026g/'), true);
+  assert.equal(hasHtmlSiteAdapterForHost('https://demo.mybigcommerce.com/helmet-1/'), true);
 });
 
 test('M3-7 (Item #6): sfcc-demandware structural detection, Product-Variation twin, and 403 fail-open to geometry HTML', async () => {

@@ -1,0 +1,64 @@
+# Shared Go + TypeScript Declarative Site Adapter: Ecwid Commerce (page-key opt-in)
+id: ecwid
+name: Ecwid Storefronts & REST API v3
+category: commerce-social
+description: "Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with clean HTML/JSON-LD storefront fallback when disabled."
+domains:
+  - app.ecwid.com
+  - www.ecwid.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://mdemo.company.site/Black-Tank-p109736045"
+
+routes:
+  - match:
+      hosts:
+        - app.ecwid.com
+      pathSegments:
+        - api
+        - v3
+        - param: storeId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+        - products
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      commerceMode: ecwid_v3_json
+
+  - match:
+      hosts:
+        - app.ecwid.com
+      pathSegments:
+        - api
+        - v3
+        - param: storeId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+        - products
+        - param: productId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      commerceMode: ecwid_v3_json
+
+htmlRoutes:
+  - id: ecwid
+    match:
+      exactSegments: false
+    mode: ecwid_html

@@ -1,0 +1,37 @@
+{
+  "adapterId": "epa-envirofacts-echo",
+  "mode": "twin",
+  "inputUrl": "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+  "expectedFetchUrl": "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+  "mockPayload": "[{\"tri_facility_id\":\"20001DCWTR5000O\",\"facility_name\":\"DC WATER BLUE PLAINS ADVANCED WASTEWATER TREATMENT PLANT\",\"street_address\":\"5000 OVERLOOK AVE SW\",\"city_name\":\"WASHINGTON\",\"state_abbr\":\"DC\",\"zip_code\":\"20032\",\"pref_latitude\":38.817,\"pref_longitude\":-77.018}]",
+  "expectTitleIncludes": "EPA Envirofacts",
+  "expectMarkdownIncludes": [
+    "20001DCWTR5000O",
+    "DC WATER BLUE PLAINS",
+    "WASHINGTON"
+  ],
+  "negativeCases": [
+    {
+      "name": "echo-results-error",
+      "status": 500,
+      "payload": "{\"Results\":{\"Error\":{\"ErrorMessage\":\"Invalid facility identifier.\"}}}"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.epa.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>EPA ECHO</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

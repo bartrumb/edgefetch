@@ -1,0 +1,39 @@
+{
+  "adapterId": "auto-parts-fitment",
+  "mode": "html",
+  "inputUrl": "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0",
+  "mockPayload": "<!doctype html><html><head><title>Duralast Gold Ceramic Front Brake Pads DG1410</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Duralast Gold Ceramic Front Brake Pads DG1410\",\"sku\":\"DG1410\",\"mpn\":\"DG1410\",\"gtin12\":\"012345678905\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Duralast Gold\"},\"description\":\"Front ceramic disc brake pad set for 2022 Toyota Tacoma 3.5L V6.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"64.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"},\"isRelatedTo\":{\"@type\":\"Vehicle\",\"vehicleModelDate\":\"2022\",\"manufacturer\":\"Toyota\",\"model\":\"Tacoma\",\"vehicleEngine\":{\"@type\":\"EngineSpecification\",\"name\":\"3.5L V6\"}},\"additionalProperty\":[{\"@type\":\"PropertyValue\",\"name\":\"year\",\"value\":\"2022\"},{\"@type\":\"PropertyValue\",\"name\":\"make\",\"value\":\"Toyota\"},{\"@type\":\"PropertyValue\",\"name\":\"model\",\"value\":\"Tacoma\"},{\"@type\":\"PropertyValue\",\"name\":\"engine\",\"value\":\"3.5L V6\"}]}</script></head><body><main><h1>Duralast Gold Ceramic Front Brake Pads DG1410</h1><section class=\"fitment-table\"><table><tr><th>Year</th><th>Make</th><th>Model</th><th>Engine</th></tr><tr><td>2022</td><td>Toyota</td><td>Tacoma</td><td>3.5L V6</td></tr></table></section></main></body></html>",
+  "expectTitleIncludes": "Duralast Gold Ceramic Front Brake Pads DG1410",
+  "expectMarkdownIncludes": [
+    "DG1410",
+    "012345678905",
+    "Vehicle Fitment",
+    "2022",
+    "Toyota",
+    "Tacoma",
+    "3.5L V6"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.autozone.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-blocked",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\"></div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>AutoZone</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -9,8 +9,38 @@
  *  - Only verified documents (`isContentVerifiedInMetaD1 === true`) are indexed into `SEARCH` D1.
  */
 
+import {
+  clampMaxAgeMsByPolicy,
+  isValidUserAgentHeaderValue,
+  resolveAdapterPolicyById,
+  resolveAdapterPolicyForUrl,
+} from './adapter-policy';
+import {
+  buildKeyRequiredResponse,
+  computeCallerApiKeysScopeHash,
+  fetchWithOfficialApiKey,
+  hasExplicitCallerApiKeys,
+  isSameApiEndpointOriginAndPath,
+  resolveOfficialApiExtraHeaders,
+  resolveOfficialApiKey,
+  resolveOfficialApiProviderSpecForUrl,
+  scrubSecretFromText,
+  type ApiKeyVaultStore,
+  type ResolveOfficialApiKeyResult,
+} from './api-keys';
+import type { McpVaultStore } from './mcp-vault';
+import {
+  buildDetectOnlyErrorResponse,
+  classifyDetectOnly,
+  extractDetectOnlyJsonLdDoc,
+  type DetectOnlyClassification,
+} from './detect-only';
 import { resolveSiteExtractorTwin } from './extractors/registry';
-import { checkUnboundedTwinEndpointGuard } from './extractors/twin-companions';
+import {
+  checkUnboundedTwinEndpointGuard,
+  resolveAndFetchPlatformCompanionTwin,
+  type FetchBoundedTwinFn,
+} from './extractors/twin-companions';
 import {
   acquireIsolateByteBudget,
   isWasmInputBudgetExceededError,
@@ -34,6 +64,7 @@ import {
   type StructuredJobPosting,
 } from './jobs';
 import {
+  decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   isSchemeDowngradeError,
@@ -79,10 +110,13 @@ import {
   writeOptionsScrapeCache,
 } from './scrape';
 import {
+  buildSessionCookieRejectedBody,
+  findCallerCookieRejection,
   hasAnyCallerCookies,
   hasAnyCallerHeader,
   normalizeCallerHeadersRecord,
   normalizeVisibility,
+  resolveAllowPageKeyTwins,
   sanitizeFtsQuery,
   sanitizeStorageUserId,
   type ArtifactRetention,
@@ -1202,6 +1236,8 @@ export interface ExtractRequestPayload {
   collectionId?: unknown;
   visibility?: unknown;
   headers?: unknown;
+  allowPageKeyTwins?: unknown;
+  apiKeys?: unknown;
   ephemeral?: boolean;
   target?: unknown;
   site?: unknown;
@@ -1242,29 +1278,48 @@ export async function executeExtractCall(params: {
    * cache when fresh and otherwise returned as `failedResults` with `error: "host_fetch_cap"` without being fetched.
    */
   maxFetchPerHost?: number;
+  apiKeyVaultStore?: ApiKeyVaultStore;
+  mcpVaultStore?: McpVaultStore;
 }): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {
-  const { payload, env, executeHubFetch, source = 'extract', selfHost, userId = 'owner', now = Date.now() } = params;
-  const budgetDeadlineAt =
+  const {
+    payload,
+    env,
+    executeHubFetch,
+    source = 'extract',
+    selfHost,
+    userId = 'owner',
+    now = Date.now(),
+    apiKeyVaultStore,
+    mcpVaultStore,
+  } = params;
+  const budgetMsNorm =
     typeof params.budgetMs === 'number' && Number.isFinite(params.budgetMs) && params.budgetMs > 0
-      ? Date.now() + params.budgetMs
+      ? params.budgetMs
       : null;
+  const budgetDeadlineAt = budgetMsNorm !== null ? Date.now() + budgetMsNorm : null;
   /** `capSecs` clamped to the budget left, rounded to the nearest whole second (never below 1; flooring dropped ~1 s after a few ms of setup), or `capSecs` when unbudgeted. */
   const budgetSecs = (capSecs: number): number =>
     budgetDeadlineAt === null ? capSecs : Math.max(1, Math.min(capSecs, Math.round((budgetDeadlineAt - Date.now()) / 1_000)));
   /** True when unbudgeted, or when at least `minSecs` of the budget remain for an optional follow-up fetch. */
   const hasBudgetFor = (minSecs: number): boolean =>
     budgetDeadlineAt === null || budgetDeadlineAt - Date.now() >= minSecs * 1_000;
-  const visibility = normalizeVisibility(payload.visibility, payload.headers, {
+  const hasCallerApiKeys = hasExplicitCallerApiKeys(payload, payload.headers);
+  let visibility = normalizeVisibility(payload.visibility, payload.headers, {
     cookies: (payload as { cookies?: unknown }).cookies,
     preferMcp:
       (payload as { useConnectedMcp?: unknown }).useConnectedMcp === true ||
       (payload as { preferMcp?: unknown }).preferMcp === true,
     hasAuthContext: Boolean((payload as { auth?: unknown }).auth),
+    hasApiKeys: hasCallerApiKeys,
     userId,
   });
-  const isPrivateExtract = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  let isPrivateExtract = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  const cookieRejection = findCallerCookieRejection(payload);
+  if (cookieRejection.rejected) {
+    return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateExtract) };
+  }
   if (!Array.isArray(payload.urls) || payload.urls.length === 0 || payload.urls.length > 20) {
     return {
       status: 400,
@@ -1280,6 +1335,8 @@ export async function executeExtractCall(params: {
 
   const normalizedUrls: string[] = [];
   const seenNormalizedUrls = new Set<string>();
+  const detectOnlyRefusedByUrl = new Map<string, DetectOnlyClassification>();
+  const detectOnlyJsonLdByUrl = new Map<string, DetectOnlyClassification>();
   for (const raw of payload.urls) {
     const check = validatePublicHttpsTargetUrl(raw, selfHost);
     if (!check.ok) {
@@ -1304,11 +1361,25 @@ export async function executeExtractCall(params: {
         },
       };
     }
+    const detectOnlyHit = classifyDetectOnly(check.normalized);
+    if (detectOnlyHit) {
+      if (!detectOnlyHit.allowJsonLdFallback) {
+        detectOnlyRefusedByUrl.set(check.normalized, detectOnlyHit);
+      } else {
+        detectOnlyJsonLdByUrl.set(check.normalized, detectOnlyHit);
+      }
+    }
     if (!seenNormalizedUrls.has(check.normalized)) {
       seenNormalizedUrls.add(check.normalized);
       normalizedUrls.push(check.normalized);
     }
   }
+  if (normalizedUrls.length > 0 && detectOnlyRefusedByUrl.size === normalizedUrls.length) {
+    const firstHit = detectOnlyRefusedByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstHit.adapter, activeTracer ?? undefined);
+    return buildDetectOnlyErrorResponse(firstHit, isPrivateExtract);
+  }
+  const allowPageKeyTwins = resolveAllowPageKeyTwins(payload, env);
 
   const query = typeof payload.query === 'string' ? payload.query.trim() : '';
   const jsonFilterStr = typeof payload.jsonFilter === 'string' ? payload.jsonFilter.trim() : '';
@@ -1320,6 +1391,102 @@ export async function executeExtractCall(params: {
         ? rawRenderModeStr
         : undefined;
   const effectiveRenderMode: 'always' | 'auto' | 'off' = explicitRenderMode ?? 'auto';
+
+  const envRecord = env as unknown as Record<string, unknown>;
+  const vaultMasterKey =
+    typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+      ? envRecord.API_KEY_VAULT_MASTER_KEY
+      : typeof envRecord.VAULT_MASTER_KEY === 'string'
+        ? envRecord.VAULT_MASTER_KEY
+        : undefined;
+  const resolvedKeyByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: true }>;
+    }
+  >();
+  const keyRequiredByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: false }>;
+    }
+  >();
+  const vaultErrorByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: false }>;
+    }
+  >();
+  const keySkippedHtmlFallbackUrls = new Set<string>();
+  const resolvedKeyScopes: string[] = [];
+
+  for (const u of normalizedUrls) {
+    if (detectOnlyRefusedByUrl.has(u) || detectOnlyJsonLdByUrl.has(u) || resolveAtsPreFetchSpec(u)) {
+      continue;
+    }
+    const preTwin = resolveSiteExtractorTwin(u, { allowPageKeyTwins });
+    if (preTwin?.authMode !== 'key') continue;
+    if (effectiveRenderMode === 'always' && preTwin.id !== 'walmart') continue;
+    const keyRes = await resolveOfficialApiKey({
+      provider: preTwin.id,
+      adapterId: preTwin.id,
+      targetUrl: preTwin.fetchUrl,
+      userId,
+      vaultStore: apiKeyVaultStore,
+      mcpVaultStore,
+      vaultMasterKey,
+      callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+      callerHeaders: payload.headers,
+      env: envRecord,
+    });
+    if (keyRes.ok) {
+      if (keyRes.requiresPrivateVisibility) {
+        visibility = 'private';
+        isPrivateExtract = true;
+      }
+      resolvedKeyByUrl.set(u, { twin: preTwin, keyRes });
+      resolvedKeyScopes.push(`${preTwin.id}:${keyRes.keyScope}`);
+    } else if (keyRes.outcome === 'vault_error') {
+      vaultErrorByUrl.set(u, { twin: preTwin, keyRes });
+    } else if (isSameApiEndpointOriginAndPath(preTwin.fetchUrl, u) || preTwin.id === 'walmart') {
+      keyRequiredByUrl.set(u, { twin: preTwin, keyRes });
+    } else {
+      keySkippedHtmlFallbackUrls.add(u);
+    }
+  }
+  if (normalizedUrls.length > 0 && vaultErrorByUrl.size === normalizedUrls.length) {
+    const firstVaultErr = vaultErrorByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstVaultErr.twin.id, activeTracer ?? undefined);
+    return {
+      status: firstVaultErr.keyRes.status,
+      via: 'hub',
+      body: {
+        ok: false,
+        success: false,
+        outcome: firstVaultErr.keyRes.outcome,
+        error: firstVaultErr.keyRes.error,
+        adapter: firstVaultErr.keyRes.adapter,
+        provider: firstVaultErr.keyRes.provider,
+        message: firstVaultErr.keyRes.message,
+        ...(isPrivateExtract ? { visibility: 'private' as const } : {}),
+      },
+    };
+  }
+  if (normalizedUrls.length > 0 && keyRequiredByUrl.size === normalizedUrls.length) {
+    const firstKeyReq = keyRequiredByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstKeyReq.twin.id, activeTracer ?? undefined);
+    return buildKeyRequiredResponse({
+      adapter: firstKeyReq.twin.id,
+      provider: firstKeyReq.keyRes.provider,
+      envKeyName: firstKeyReq.keyRes.envKeyName,
+      vaultProvider: firstKeyReq.keyRes.vaultProvider,
+      message: firstKeyReq.keyRes.message,
+      isPrivate: isPrivateExtract,
+    });
+  }
   const blockTrackersOpt = typeof payload.blockTrackers === 'boolean' ? payload.blockTrackers : undefined;
   const chunksPerSource =
     typeof payload.chunksPerSource === 'number' && Number.isFinite(payload.chunksPerSource)
@@ -1336,6 +1503,13 @@ export async function executeExtractCall(params: {
   const callerCookiesRaw = (payload as { cookies?: unknown }).cookies;
   const hasCallerCookies = hasAnyCallerCookies(callerCookiesRaw);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
+  const callerApiKeysScope = hasCallerApiKeys ? await computeCallerApiKeysScopeHash(payload, payload.headers) : undefined;
+  const apiKeysScopeHash =
+    resolvedKeyScopes.length > 0 || callerApiKeysScope
+      ? resolvedKeyScopes.length > 0
+        ? await sha256HexString(JSON.stringify({ caller: callerApiKeysScope ?? null, official: resolvedKeyScopes }))
+        : callerApiKeysScope
+      : undefined;
   const extractOptionsHash = await sha256HexString(
     JSON.stringify({
       v: SCRAPE_PIPELINE_VERSION,
@@ -1345,6 +1519,8 @@ export async function executeExtractCall(params: {
       redactPii,
       ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
       ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
+      ...(allowPageKeyTwins ? { allowPageKeyTwins: true } : {}),
+      ...(apiKeysScopeHash ? { keyScope: apiKeysScopeHash } : {}),
     }),
   );
   let collectionId: string | undefined;
@@ -1410,6 +1586,49 @@ export async function executeExtractCall(params: {
   const fetchesQueuedByHost = new Map<string, number>();
   for (let i = 0; i < normalizedUrls.length; i++) {
     const u = normalizedUrls[i]!;
+    const refusedDetectOnly = detectOnlyRefusedByUrl.get(u);
+    if (refusedDetectOnly) {
+      setActiveSpanAttribute('edgefetch.adapter_id', refusedDetectOnly.adapter, activeTracer ?? undefined);
+      byUrl.set(u, {
+        url: u,
+        status: 422,
+        cached: false,
+        failedReason: 'detect_only',
+        retryable: false,
+        errorMessage: refusedDetectOnly.guidance,
+      });
+      continue;
+    }
+    const vaultErrEntry = vaultErrorByUrl.get(u);
+    if (vaultErrEntry) {
+      setActiveSpanAttribute('edgefetch.adapter_id', vaultErrEntry.twin.id, activeTracer ?? undefined);
+      byUrl.set(u, {
+        url: u,
+        status: vaultErrEntry.keyRes.status,
+        cached: false,
+        failedReason: vaultErrEntry.keyRes.error,
+        retryable: false,
+        errorMessage: vaultErrEntry.keyRes.message,
+      });
+      continue;
+    }
+    const keyRequiredEntry = keyRequiredByUrl.get(u);
+    if (keyRequiredEntry) {
+      setActiveSpanAttribute('edgefetch.adapter_id', keyRequiredEntry.twin.id, activeTracer ?? undefined);
+      byUrl.set(u, {
+        url: u,
+        status: 422,
+        cached: false,
+        failedReason: 'key_required',
+        retryable: false,
+        errorMessage: keyRequiredEntry.keyRes.message,
+      });
+      continue;
+    }
+    const preTwinForUrl = !detectOnlyJsonLdByUrl.has(u)
+      ? resolveSiteExtractorTwin(u, { allowPageKeyTwins })
+      : null;
+    const urlMaxAgeMs = clampMaxAgeMsByPolicy(maxAgeMs, u, preTwinForUrl?.id);
     if (isPrivateExtract && Boolean(payload.noCache) && payload.ephemeral !== true && env.ARTIFACTS && !hasCallerHeaders) {
       await deleteOptionsScrapeCache({
         bucket: env.ARTIFACTS,
@@ -1422,7 +1641,7 @@ export async function executeExtractCall(params: {
     }
     if (
       isPrivateExtract &&
-      maxAgeMs > 0 &&
+      urlMaxAgeMs > 0 &&
       !payload.noCache &&
       !hasCallerHeaders &&
       env.ARTIFACTS
@@ -1434,7 +1653,7 @@ export async function executeExtractCall(params: {
         userId,
         url: u,
         optionsHash: extractOptionsHash,
-        maxAgeMs,
+        maxAgeMs: urlMaxAgeMs,
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         now,
       });
@@ -1489,13 +1708,16 @@ export async function executeExtractCall(params: {
       }
     } else if (
       !isPrivateExtract &&
-      maxAgeMs > 0 &&
+      urlMaxAgeMs > 0 &&
       !payload.noCache &&
       blockTrackersOpt !== false &&
       (!explicitRenderMode || explicitRenderMode === 'auto') &&
       !jsonFilterStr &&
       !hasCallerHeaders &&
       !hasCallerCookies &&
+      !hasCallerApiKeys &&
+      !resolvedKeyByUrl.has(u) &&
+      !allowPageKeyTwins &&
       env.ARTIFACTS &&
       env.META
     ) {
@@ -1504,7 +1726,7 @@ export async function executeExtractCall(params: {
         bucket: env.ARTIFACTS,
         metaDb: env.META,
         url: u,
-        maxAgeMs,
+        maxAgeMs: urlMaxAgeMs,
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         now,
       });
@@ -1568,10 +1790,22 @@ export async function executeExtractCall(params: {
   }
   if (toFetch.length > 0) {
     const isEphemeral = Boolean(payload.ephemeral) && !collectionId;
+    const hasShortCacheTtlCap = toFetch.some((item) => {
+      const pol = resolveAdapterPolicyForUrl(item.url);
+      if (pol.maxCacheTtlMs && pol.maxCacheTtlMs <= 86_400_000) return true;
+      const twin = !detectOnlyJsonLdByUrl.has(item.url)
+        ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
+        : null;
+      if (twin?.id) {
+        const twinPol = resolveAdapterPolicyById(twin.id);
+        if (twinPol.maxCacheTtlMs && twinPol.maxCacheTtlMs <= 86_400_000) return true;
+      }
+      return false;
+    });
     const retentionMode: ArtifactRetention | 'off' | undefined =
       isEphemeral || isPrivateExtract
         ? 'off'
-        : env.ARTIFACTS && env.META && blockTrackersOpt !== false
+        : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
           ? 'stored'
           : env.ARTIFACTS
             ? 'transient'
@@ -1580,9 +1814,187 @@ export async function executeExtractCall(params: {
     const atsByIdx = new Map<number, NonNullable<ReturnType<typeof resolveAtsPreFetchSpec>>>();
     const twinByIdx = new Map<number, NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>>();
     const companionByIdx = new Map<number, string>();
+    const pageKeyPrecheckedPageItems = new Map<number, Record<string, unknown>>();
+    const pageKeyBlockedIndices = new Set<number>();
+    const keyedTwinFetches: Array<{
+      idx: number;
+      url: string;
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: true }>;
+    }> = [];
+    const keyFetchDirectErrorByIdx = new Map<
+      number,
+      { adapterId: string; status: number; error: string; message: string }
+    >();
 
+    const initialRequests: Array<Record<string, unknown> | null> = toFetch.map((item) => {
+      const isJsonLdOnlyItem = detectOnlyJsonLdByUrl.has(item.url);
+      const itemPolicy = resolveAdapterPolicyForUrl(item.url);
+      // P1 & P2: Route Ashby, Workday CXS (`GET` & `POST`), Greenhouse, and Lever URLs directly to their structured APIs!
+      const ats = !isJsonLdOnlyItem ? resolveAtsPreFetchSpec(item.url) : null;
+      if (ats) {
+        atsByIdx.set(item.idx, ats);
+        return {
+          id: `ext-${item.idx + 1}`,
+          url: ats.fetchUrl,
+          method: ats.method,
+          ...(ats.requestBody ? { requestBody: ats.requestBody } : {}),
+          ...(ats.contentType ? { contentType: ats.contentType } : {}),
+          kind: ats.kind,
+          accept: ats.accept,
+          maxBytes: MAX_WASM_INPUT_BYTES,
+        };
+      }
+      const twinCandidate =
+        !isJsonLdOnlyItem && !keySkippedHtmlFallbackUrls.has(item.url)
+          ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
+          : null;
+      const twin =
+        twinCandidate && (effectiveRenderMode !== 'always' || twinCandidate.id === 'walmart')
+          ? twinCandidate
+          : null;
+      if (twin) {
+        if (twin.authMode === 'key') {
+          const resolvedKey = resolvedKeyByUrl.get(item.url);
+          if (resolvedKey) {
+            twinByIdx.set(item.idx, twin);
+            keyedTwinFetches.push({ idx: item.idx, url: item.url, twin, keyRes: resolvedKey.keyRes });
+            return null;
+          }
+          const reqKeyErr = keyRequiredByUrl.get(item.url);
+          if (reqKeyErr) {
+            keyFetchDirectErrorByIdx.set(item.idx, {
+              adapterId: twin.id,
+              status: 422,
+              error: 'key_required',
+              message: reqKeyErr.keyRes.message,
+            });
+            return null;
+          }
+          // Unconfigured HTML->API twin: fall through cleanly to companion/HTML scrape.
+        } else {
+          twinByIdx.set(item.idx, twin);
+          const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
+          const twinUa = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? itemPolicy.userAgentProfile;
+          const twinMinInt = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
+          return {
+            id: `ext-${item.idx + 1}`,
+            url: twin.fetchUrl,
+            kind: twin.kind,
+            accept: twin.accept,
+            maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+            ...(twin.id !== 'workday-job' && twin.id !== 'workday-board'
+              ? { blockCrossOriginRedirects: true }
+              : {}),
+            ...(twin.method ? { method: twin.method } : {}),
+            ...(twin.requestBody ? { requestBody: twin.requestBody } : {}),
+            ...(twin.contentType ? { contentType: twin.contentType } : {}),
+            ...(twin.headers && Object.keys(twin.headers).length > 0 ? { headers: twin.headers } : {}),
+            ...(twinUa ? { userAgentProfile: twinUa } : {}),
+            ...(twinMinInt > 0 ? { minIntervalMs: twinMinInt } : {}),
+          };
+        }
+      }
+      const companionMd = !isJsonLdOnlyItem && effectiveRenderMode !== 'always' ? lookupCompanionMdUrl(item.url, now) : undefined;
+      if (companionMd) {
+        companionByIdx.set(item.idx, companionMd);
+        return {
+          id: `ext-${item.idx + 1}`,
+          url: companionMd,
+          kind: 'text',
+          accept: 'text/markdown',
+          ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
+        };
+      }
+      const itemRenderAlways = !isJsonLdOnlyItem && explicitRenderMode === 'always';
+      return {
+        id: `ext-${item.idx + 1}`,
+        url: item.url,
+        kind: itemRenderAlways ? 'render' : 'scrape',
+        renderMode: itemRenderAlways ? 'always' : 'off',
+        ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
+        ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
+        ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
+        ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
+        formats: ['markdown'],
+        onlyMainContent: true,
+        discoverLlms: false,
+        redactPii,
+      };
+    });
+
+    // Dual robots.txt check for resolved `page-key` twins BEFORE hitting the twin endpoint.
+    const pageKeyPrecheckTargets = toFetch.filter((item) => {
+      const twin = twinByIdx.get(item.idx);
+      return Boolean(twin && (twin.requiresPageKeyOptIn || twin.authMode === 'page-key') && twin.fetchUrl !== item.url);
+    });
+    if (pageKeyPrecheckTargets.length > 0) {
+      const precheckCall = {
+        maxSeconds: budgetSecs(isEphemeral ? 25 : 40),
+        options: {
+          includeBody: true,
+          respectRobots: true,
+          maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+          discoverLlms: false,
+          concurrency: 4,
+          pauseMs: isEphemeral ? 500 : 800,
+          pauseJitterMs: isEphemeral ? 150 : 200,
+        },
+        requests: pageKeyPrecheckTargets.map((item) => {
+          const itemPolicy = resolveAdapterPolicyForUrl(item.url);
+          return {
+            id: `ext-pagecheck-${item.idx + 1}`,
+            url: item.url,
+            kind: 'scrape',
+            renderMode: 'off',
+            ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
+            ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
+            ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
+            formats: ['markdown'],
+            onlyMainContent: true,
+            discoverLlms: false,
+            redactPii,
+          };
+        }),
+      };
+      const precheckOut = await executeHubFetch(
+        target,
+        JSON.stringify(precheckCall),
+        site,
+        `${source}:page-key-robots`,
+        retentionMode,
+        isPrivateExtract ? true : !isEphemeral,
+        isPrivateExtract ? undefined : collectionId,
+      );
+      if (precheckOut.status === 200) {
+        const parsedPre = JSON.parse(precheckOut.bodyText) as { results?: Array<Record<string, unknown>> };
+        const preById = new Map<string, Record<string, unknown>>();
+        for (const r of parsedPre.results ?? []) {
+          if (typeof r.id === 'string') preById.set(r.id, r);
+        }
+        for (const item of pageKeyPrecheckTargets) {
+          const pItem = preById.get(`ext-pagecheck-${item.idx + 1}`);
+          if (pItem) {
+            pageKeyPrecheckedPageItems.set(item.idx, { ...pItem, id: `ext-${item.idx + 1}` });
+          }
+          if (!pItem || pItem.outcome !== 'ok') {
+            pageKeyBlockedIndices.add(item.idx);
+            twinByIdx.delete(item.idx);
+          }
+        }
+      } else {
+        for (const item of pageKeyPrecheckTargets) {
+          pageKeyBlockedIndices.add(item.idx);
+          twinByIdx.delete(item.idx);
+        }
+      }
+    }
+
+    const filteredRequests = initialRequests.filter(
+      (req, idxPos): req is Record<string, unknown> => req !== null && !pageKeyBlockedIndices.has(toFetch[idxPos]!.idx),
+    );
     const call = {
-      maxSeconds: budgetSecs(isEphemeral ? 35 : 60),
+      maxSeconds: budgetSecs(isEphemeral ? 35 : 110),
       options: {
         includeBody: true,
         respectRobots: true,
@@ -1592,69 +2004,59 @@ export async function executeExtractCall(params: {
         pauseMs: isEphemeral ? 500 : 800,
         pauseJitterMs: isEphemeral ? 150 : 200,
       },
-      requests: toFetch.map((item) => {
-        // P1 & P2: Route Ashby, Workday CXS (`GET` & `POST`), Greenhouse, and Lever URLs directly to their structured APIs!
-        const ats = resolveAtsPreFetchSpec(item.url);
-        if (ats) {
-          atsByIdx.set(item.idx, ats);
-          return {
-            id: `ext-${item.idx + 1}`,
-            url: ats.fetchUrl,
-            method: ats.method,
-            ...(ats.requestBody ? { requestBody: ats.requestBody } : {}),
-            ...(ats.contentType ? { contentType: ats.contentType } : {}),
-            kind: ats.kind,
-            accept: ats.accept,
-            maxBytes: MAX_WASM_INPUT_BYTES,
-          };
-        }
-        const twin = effectiveRenderMode !== 'always' ? resolveSiteExtractorTwin(item.url) : null;
-        if (twin) {
-          twinByIdx.set(item.idx, twin);
-          return {
-            id: `ext-${item.idx + 1}`,
-            url: twin.fetchUrl,
-            kind: twin.kind,
-            accept: twin.accept,
-            maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-          };
-        }
-        const companionMd = effectiveRenderMode !== 'always' ? lookupCompanionMdUrl(item.url, now) : undefined;
-        if (companionMd) {
-          companionByIdx.set(item.idx, companionMd);
-          return {
-            id: `ext-${item.idx + 1}`,
-            url: companionMd,
-            kind: 'text',
-            accept: 'text/markdown',
-            ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
-          };
-        }
-        return {
-          id: `ext-${item.idx + 1}`,
-          url: item.url,
-          kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
-          renderMode: explicitRenderMode === 'always' ? 'always' : 'off',
-          ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-          ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
-          formats: ['markdown'],
-          onlyMainContent: true,
-          discoverLlms: false,
-          redactPii,
-        };
-      }),
+      requests: filteredRequests,
     };
-    const fetchOut = await executeHubFetch(
-      target,
-      JSON.stringify(call),
-      site,
-      source,
-      retentionMode,
-      isPrivateExtract ? true : !isEphemeral,
-      isPrivateExtract ? undefined : collectionId,
-    );
+    const [fetchOut, keyedResults] = await Promise.all([
+      filteredRequests.length > 0
+        ? executeHubFetch(
+            target,
+            JSON.stringify(call),
+            site,
+            source,
+            retentionMode,
+            isPrivateExtract ? true : !isEphemeral,
+            isPrivateExtract ? undefined : collectionId,
+          )
+        : Promise.resolve<{ status: number; via: string; bodyText: string; retryAfter?: string }>({
+            status: 200,
+            via: 'hub',
+            bodyText: JSON.stringify({ results: [] }),
+          }),
+      Promise.all(
+        keyedTwinFetches.map(async (kf) => {
+          const keySpec = resolveOfficialApiProviderSpecForUrl(kf.twin.id, kf.twin.fetchUrl);
+          const extraHeaders = resolveOfficialApiExtraHeaders({
+            provider: kf.twin.id,
+            targetUrl: kf.twin.fetchUrl,
+            callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+            callerHeaders: payload.headers,
+            env: envRecord,
+            baseHeaders: kf.twin.headers,
+          });
+          const usajobsUaRaw = kf.twin.id === 'usajobs' ? envRecord.USAJOBS_USER_AGENT : undefined;
+          const usajobsUa =
+            typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
+          const keyFetchRes = await fetchWithOfficialApiKey({
+            url: kf.twin.fetchUrl,
+            apiKey: kf.keyRes.apiKey,
+            injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
+            ...(kf.twin.method === 'GET' || kf.twin.method === 'POST' ? { method: kf.twin.method } : {}),
+            ...(kf.twin.requestBody ? { body: kf.twin.requestBody } : {}),
+            ...(kf.twin.contentType ? { contentType: kf.twin.contentType } : {}),
+            accept: kf.twin.accept,
+            ...(extraHeaders ? { extraHeaders } : {}),
+            ...(usajobsUa ? { userAgent: usajobsUa } : {}),
+            fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
+            selfHost,
+            maxBytes: kf.twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+            respectRobots: true,
+          });
+          return { kf, keyFetchRes, extraHeaders };
+        }),
+      ),
+    ]);
     const mainFetchCompletedAt = params.now ?? Date.now();
-    via = fetchOut.via;
+    via = filteredRequests.length > 0 ? fetchOut.via : keyedResults.length > 0 ? 'hub:official-api' : fetchOut.via;
     let batchHubErrCode: unknown;
     const resMap = new Map<string, Record<string, unknown>>();
     if (fetchOut.status !== 200) {
@@ -1686,16 +2088,133 @@ export async function executeExtractCall(params: {
       for (const r of parsed.results ?? []) {
         if (typeof r.id === 'string') resMap.set(r.id, r);
       }
+      for (const [idx, pItem] of pageKeyPrecheckedPageItems.entries()) {
+        if (pageKeyBlockedIndices.has(idx)) {
+          resMap.set(`ext-${idx + 1}`, pItem);
+        }
+      }
+    }
+    for (const { kf, keyFetchRes, extraHeaders } of keyedResults) {
+      if (keyFetchRes.ok) {
+        resMap.set(`ext-${kf.idx + 1}`, {
+          id: `ext-${kf.idx + 1}`,
+          outcome: 'ok',
+          status: keyFetchRes.status,
+          contentType: keyFetchRes.contentType,
+          finalUrl: keyFetchRes.finalUrl,
+          body: keyFetchRes.body,
+          truncated: keyFetchRes.truncated,
+        });
+      } else {
+        const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
+        const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [kf.keyRes.apiKey, ...extraSecrets]);
+        if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url) || kf.twin.id === 'walmart') {
+          keyFetchDirectErrorByIdx.set(kf.idx, {
+            adapterId: kf.twin.id,
+            status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
+            error: keyFetchRes.error,
+            message: scrubbedMsg,
+          });
+        } else {
+          resMap.set(`ext-${kf.idx + 1}`, {
+            id: `ext-${kf.idx + 1}`,
+            outcome: 'error',
+            status: keyFetchRes.status,
+            problem: scrubbedMsg,
+          });
+        }
+      }
+    }
+
+    const ghOversizedLiteItems = toFetch.filter((item) => {
+      const atsSpec = atsByIdx.get(item.idx);
+      if (!atsSpec || (atsSpec.id !== 'greenhouse-board' && atsSpec.id !== 'greenhouse-eu-board')) return false;
+      const r = resMap.get(`ext-${item.idx + 1}`);
+      if (
+        r?.outcome === 'challenge' ||
+        r?.outcome === 'robots_disallowed' ||
+        r?.outcome === 'content_signal_disallowed' ||
+        r?.waf ||
+        (typeof r?.status === 'number' && r.status >= 400 && r.status < 500)
+      ) {
+        return false;
+      }
+      const rBody = typeof r?.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '';
+      return Boolean(r?.truncated === true || (r?.outcome === 'error' && !rBody.trim()));
+    });
+    if (ghOversizedLiteItems.length > 0 && hasBudgetFor(3)) {
+      const liteRequests: Array<Record<string, unknown>> = [];
+      const liteSpecByIdx = new Map<number, NonNullable<ReturnType<typeof resolveAtsPreFetchSpec>>>();
+      for (const item of ghOversizedLiteItems) {
+        const prevSpec = atsByIdx.get(item.idx);
+        const liteSpec = resolveAtsPreFetchSpec(item.url, { liteBoard: true });
+        if (prevSpec && liteSpec && liteSpec.fetchUrl !== prevSpec.fetchUrl) {
+          liteSpecByIdx.set(item.idx, liteSpec);
+          liteRequests.push({
+            id: `ext-${item.idx + 1}`,
+            url: liteSpec.fetchUrl,
+            method: liteSpec.method,
+            kind: liteSpec.kind,
+            accept: liteSpec.accept,
+            maxBytes: MAX_WASM_INPUT_BYTES,
+          });
+        }
+      }
+      if (liteRequests.length > 0) {
+        const liteOut = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: budgetSecs(isEphemeral ? 25 : 45),
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+              discoverLlms: false,
+              concurrency: 4,
+              pauseMs: isEphemeral ? 500 : 800,
+              pauseJitterMs: isEphemeral ? 150 : 200,
+            },
+            requests: liteRequests,
+          }),
+          site,
+          `${source}:ats-lite-fallback`,
+          retentionMode,
+          isPrivateExtract ? true : !isEphemeral,
+          isPrivateExtract ? undefined : collectionId,
+        );
+        if (liteOut.status === 200) {
+          const liteParsed = JSON.parse(liteOut.bodyText) as { results?: Array<Record<string, unknown>> };
+          for (const lr of liteParsed.results ?? []) {
+            if (typeof lr.id !== 'string' || !lr.id.startsWith('ext-')) continue;
+            const idxNum = Number.parseInt(lr.id.slice(4), 10) - 1;
+            const liteSpec = liteSpecByIdx.get(idxNum);
+            const lrBody = typeof lr.body === 'string' && lr.bodyEncoding !== 'base64' ? lr.body : '';
+            if (liteSpec && lr.outcome === 'ok' && lrBody.trim() && isTrustedTwinRedirectUrl(liteSpec.id, liteSpec.fetchUrl, lr, selfHost)) {
+              atsByIdx.set(idxNum, liteSpec);
+              resMap.set(lr.id, lr);
+            }
+          }
+        }
+      }
     }
 
     const fallbackHtmlItems = toFetch.filter((item) => {
+      if (keyFetchDirectErrorByIdx.has(item.idx)) return false;
       const atsSpec = atsByIdx.get(item.idx);
       const twinSpec = twinByIdx.get(item.idx);
+      if (twinSpec?.authMode === 'key' && (isSameApiEndpointOriginAndPath(twinSpec.fetchUrl, item.url) || twinSpec.id === 'walmart')) {
+        return false;
+      }
       const compUrl = companionByIdx.get(item.idx);
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
       const r = resMap.get(`ext-${item.idx + 1}`);
-      if (!r || r.outcome !== 'ok') return true;
+      if (!r || r.outcome !== 'ok') {
+        if (twinSpec && twinSpec.fetchUrl === item.url && r && explicitRenderMode !== 'always') {
+          return false;
+        }
+        return true;
+      }
       if (atsSpec && !isTrustedTwinRedirectUrl(atsSpec.id, atsSpec.fetchUrl, r, selfHost)) return true;
       if (twinSpec && !isTrustedTwinRedirectUrl(twinSpec.id, twinSpec.fetchUrl, r, selfHost)) return true;
       if (compUrl && !isTrustedTwinRedirectUrl(undefined, compUrl, r, selfHost)) return true;
@@ -1703,15 +2222,27 @@ export async function executeExtractCall(params: {
     });
     const retryUrls = new Set(fallbackHtmlItems.map((f) => f.url));
     let retryFetchCompletedAt = mainFetchCompletedAt;
-    if (fallbackHtmlItems.length > 0 && hasBudgetFor(3)) {
-      for (const fItem of fallbackHtmlItems) {
+    const itemsRequiringRetryFetch: typeof fallbackHtmlItems = [];
+    for (const fItem of fallbackHtmlItems) {
+      const precheckedPage = pageKeyPrecheckedPageItems.get(fItem.idx);
+      if (precheckedPage && precheckedPage.outcome === 'ok') {
+        atsByIdx.delete(fItem.idx);
+        twinByIdx.delete(fItem.idx);
+        companionByIdx.delete(fItem.idx);
+        resMap.set(`ext-${fItem.idx + 1}`, precheckedPage);
+      } else {
+        itemsRequiringRetryFetch.push(fItem);
+      }
+    }
+    if (itemsRequiringRetryFetch.length > 0 && hasBudgetFor(3)) {
+      for (const fItem of itemsRequiringRetryFetch) {
         atsByIdx.delete(fItem.idx);
         twinByIdx.delete(fItem.idx);
         companionByIdx.delete(fItem.idx);
         resMap.delete(`ext-${fItem.idx + 1}`);
       }
       const retryCall = {
-        maxSeconds: budgetSecs(isEphemeral ? 25 : 45),
+        maxSeconds: budgetSecs(isEphemeral ? 25 : 95),
         options: {
           includeBody: true,
           respectRobots: true,
@@ -1721,18 +2252,23 @@ export async function executeExtractCall(params: {
           pauseMs: isEphemeral ? 500 : 800,
           pauseJitterMs: isEphemeral ? 150 : 200,
         },
-        requests: fallbackHtmlItems.map((item) => ({
-          id: `ext-${item.idx + 1}`,
-          url: item.url,
-          kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
-          ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
-          ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-          ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
-          formats: ['markdown'],
-          onlyMainContent: true,
-          discoverLlms: false,
-          redactPii,
-        })),
+        requests: itemsRequiringRetryFetch.map((item) => {
+          const itemPolicy = resolveAdapterPolicyForUrl(item.url);
+          return {
+            id: `ext-${item.idx + 1}`,
+            url: item.url,
+            kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
+            ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
+            ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
+            ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
+            ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
+            ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
+            formats: ['markdown'],
+            onlyMainContent: true,
+            discoverLlms: false,
+            redactPii,
+          };
+        }),
       };
       const retryOut = await executeHubFetch(
         target,
@@ -1753,6 +2289,19 @@ export async function executeExtractCall(params: {
     }
 
     for (const item of toFetch) {
+      const directKeyErr = keyFetchDirectErrorByIdx.get(item.idx);
+      if (directKeyErr) {
+        setActiveSpanAttribute('edgefetch.adapter_id', directKeyErr.adapterId, activeTracer ?? undefined);
+        byUrl.set(item.url, {
+          url: item.url,
+          status: directKeyErr.status,
+          cached: false,
+          failedReason: directKeyErr.error,
+          retryable: false,
+          errorMessage: directKeyErr.message,
+        });
+        continue;
+      }
       let itemFetchCompletedAt = retryUrls.has(item.url) ? retryFetchCompletedAt : mainFetchCompletedAt;
       let r = resMap.get(`ext-${item.idx + 1}`);
       if (!r || r.outcome !== 'ok') {
@@ -1795,6 +2344,7 @@ export async function executeExtractCall(params: {
           classifyWafAndChallenge({ status: typeof r?.status === 'number' ? r.status : 0, rawBody: rawErrBody });
 
         if (
+          !detectOnlyJsonLdByUrl.has(item.url) &&
           isEligibleForExternalSpaFallback({
             mode: spaFallbackMode,
             outcome: r?.outcome ?? 'error',
@@ -1892,7 +2442,15 @@ export async function executeExtractCall(params: {
         continue;
       }
 
-      let rawBodyStr = typeof r.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '';
+      const decodedBase64Text =
+        r.bodyEncoding === 'base64' ? decodeBase64TextWireBody(r.body, r.contentType) : null;
+      let rawBodyStr =
+        decodedBase64Text !== null
+          ? decodedBase64Text
+          : typeof r.body === 'string' && r.bodyEncoding !== 'base64'
+            ? r.body
+            : '';
+      const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : r.bodyEncoding;
       let finalUrl = resolveValidatedFinalUrl(r.finalUrl, item.url, selfHost);
       if (
         r.markdownOverBudget === true ||
@@ -1928,7 +2486,7 @@ export async function executeExtractCall(params: {
       }
       try {
       let renderedVia: 'browser' | 'browser-auto' | SpaFallbackProvider | undefined =
-        explicitRenderMode === 'always'
+        explicitRenderMode === 'always' && !detectOnlyJsonLdByUrl.has(item.url)
           ? 'browser'
           : r.rendered === true && (!rawBodyStr || hasExecutableScriptTag(rawBodyStr))
             ? 'browser-auto'
@@ -2011,12 +2569,22 @@ export async function executeExtractCall(params: {
         if (twinOut && twinOut.markdown.trim()) {
           setActiveSpanAttribute('edgefetch.adapter_id', twinSpec.id, activeTracer ?? undefined);
           const sanitizedTwin = sanitizeInlineHtmlInMarkdown(twinOut.markdown, item.url).trim();
+          const twinState = classifyContentState({
+            status: typeof r.status === 'number' ? r.status : 200,
+            url: twinSpec.fetchUrl,
+            finalUrl: typeof r.finalUrl === 'string' && r.finalUrl.trim() ? r.finalUrl.trim() : twinSpec.fetchUrl,
+            title: twinOut.title,
+            markdown: sanitizedTwin,
+            rawHtml: rawBodyStr,
+            nowMs: itemFetchCompletedAt,
+          });
           byUrl.set(item.url, {
             url: item.url,
             finalUrl: item.url,
             status: typeof r.status === 'number' ? r.status : 200,
             cached: false,
             title: twinOut.title,
+            contentState: twinState.state,
             markdown: redactPii ? redactPiiText(sanitizedTwin) : sanitizedTwin,
             truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
             fetchCompletedAt: itemFetchCompletedAt,
@@ -2100,7 +2668,7 @@ export async function executeExtractCall(params: {
         rawBody: rawBodyStr,
         contentType: r.contentType,
         url: item.url,
-        bodyEncoding: r.bodyEncoding,
+        bodyEncoding: effectiveBodyEncoding,
         isPdf,
       });
       if (binaryProblem) {
@@ -2148,6 +2716,15 @@ export async function executeExtractCall(params: {
       if (jsonRecordsDoc) {
         const sanitizedJsonMd = sanitizeInlineHtmlInMarkdown(jsonRecordsDoc.markdown, finalUrl).trim();
         const cleanJsonMd = redactPii ? redactPiiText(sanitizedJsonMd) : sanitizedJsonMd;
+        const jsonRecState = classifyContentState({
+          status: typeof r.status === 'number' ? r.status : 200,
+          url: item.url,
+          finalUrl,
+          title: jsonRecordsDoc.title,
+          markdown: cleanJsonMd,
+          rawHtml: rawBodyStr.replace(/^\ufeff+/, '').trimStart().slice(0, 65_536),
+          nowMs: now,
+        });
         byUrl.set(item.url, {
           url: item.url,
           finalUrl,
@@ -2155,6 +2732,7 @@ export async function executeExtractCall(params: {
           status: typeof r.status === 'number' ? r.status : 200,
           cached: false,
           title: jsonRecordsDoc.title,
+          contentState: jsonRecState.state,
           markdown: cleanJsonMd,
           truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
           fetchCompletedAt: itemFetchCompletedAt,
@@ -2217,18 +2795,120 @@ export async function executeExtractCall(params: {
               }
             : undefined;
 
-        const universalSchema =
-          isHtml && !isPdf && countExtractWords(extracted?.markdown ?? '') < 80
+        const isJsonLdOnlyItem = detectOnlyJsonLdByUrl.has(item.url);
+        let platformCompDoc: { extractorId: string; title: string; markdown: string } | null = null;
+        if (
+          !platformCompDoc &&
+          !isJsonLdOnlyItem &&
+          isHtml &&
+          !isPdf &&
+          explicitRenderMode !== 'always'
+        ) {
+          const itemHeaders =
+            r.headers && typeof r.headers === 'object' && !Array.isArray(r.headers)
+              ? (r.headers as Record<string, string | undefined>)
+              : undefined;
+          const fetchBoundedForExtract: FetchBoundedTwinFn = async ({
+            url: epUrl,
+            tag,
+            kind,
+            accept,
+            trustAdapterId,
+            method,
+            requestBody,
+            contentType,
+          }) => {
+            const epOut = await executeHubFetch(
+              target,
+              JSON.stringify({
+                maxSeconds: budgetSecs(25),
+                options: {
+                  includeBody: true,
+                  respectRobots: true,
+                  maxBytes: MAX_WASM_INPUT_BYTES,
+                  maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+                },
+                requests: [
+                  {
+                    id: tag,
+                    url: epUrl,
+                    kind,
+                    accept,
+                    ...(method ? { method } : {}),
+                    ...(requestBody ? { requestBody } : {}),
+                    ...(contentType ? { contentType } : {}),
+                  },
+                ],
+              }),
+              site,
+              `${source}:${tag}`,
+              retentionMode,
+              isPrivateExtract ? true : !isEphemeral,
+              isPrivateExtract ? undefined : collectionId,
+            );
+            if (epOut.status !== 200) return null;
+            const epParsed = JSON.parse(epOut.bodyText) as { results?: Array<Record<string, unknown>> };
+            const epItem = epParsed.results?.[0];
+            if (!epItem || epItem.outcome !== 'ok' || !isTrustedTwinRedirectUrl(trustAdapterId, epUrl, epItem, selfHost)) {
+              return null;
+            }
+            const epBody = typeof epItem.body === 'string' && epItem.bodyEncoding !== 'base64' ? epItem.body : '';
+            if (!epBody.trim()) return null;
+            return { item: epItem, body: epBody, via: epOut.via };
+          };
+          const compRes = await resolveAndFetchPlatformCompanionTwin({
+            finalUrl,
+            rawHtml: rawBodyStr,
+            allowPageKeyTwins,
+            headers: itemHeaders,
+            selfHost,
+            existingExtractorId: extracted?.extractorId,
+            fetchBoundedTwin: fetchBoundedForExtract,
+          });
+          if (compRes && compRes.doc.markdown.trim()) {
+            setActiveSpanAttribute('edgefetch.adapter_id', compRes.extractorId, activeTracer ?? undefined);
+            platformCompDoc = {
+              extractorId: compRes.extractorId,
+              title: compRes.doc.title,
+              markdown: compRes.doc.markdown,
+            };
+          }
+        }
+        let universalSchema =
+          !platformCompDoc && isHtml && !isPdf && (isJsonLdOnlyItem || countExtractWords(extracted?.markdown ?? '') < 80)
             ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
             : null;
+        if (isJsonLdOnlyItem && !universalSchema?.markdown && isHtml && !isPdf) {
+          universalSchema = extractDetectOnlyJsonLdDoc(rawBodyStr, finalUrl);
+        }
+        if (isJsonLdOnlyItem && !universalSchema?.markdown) {
+          const hit = detectOnlyJsonLdByUrl.get(item.url)!;
+          setActiveSpanAttribute('edgefetch.adapter_id', hit.adapter, activeTracer ?? undefined);
+          byUrl.set(item.url, {
+            url: item.url,
+            status: 422,
+            cached: false,
+            failedReason: 'detect_only',
+            retryable: false,
+            errorMessage: hit.guidance,
+          });
+          continue;
+        }
+        if (isJsonLdOnlyItem && universalSchema?.markdown) {
+          const hit = detectOnlyJsonLdByUrl.get(item.url);
+          if (hit) {
+            setActiveSpanAttribute('edgefetch.adapter_id', hit.adapter, activeTracer ?? undefined);
+          }
+        }
         const schemaUpgraded = Boolean(
           universalSchema?.markdown &&
-            countExtractWords(universalSchema.markdown) >= Math.max(25, countExtractWords(extracted?.markdown ?? '') * 2),
+            (isJsonLdOnlyItem ||
+              countExtractWords(universalSchema.markdown) >= Math.max(25, countExtractWords(extracted?.markdown ?? '') * 2)),
         );
 
         // R6 v2: SSR Hydration State Recovery (`__NEXT_DATA__`, linear RSC, Nuxt 3 `devalue`, Remix, Apollo, Angular, Wix) before falling back to Chromium!
         const ssrHydrated =
-          isHtml && !isPdf && !schemaUpgraded && countExtractWords(extracted?.markdown ?? '') < 80
+          !platformCompDoc && !isJsonLdOnlyItem && isHtml && !isPdf && !schemaUpgraded && countExtractWords(extracted?.markdown ?? '') < 80
             ? recoverSsrHydrationContent(rawBodyStr, finalUrl, htmlFragToMd)
             : null;
         if (
@@ -2241,6 +2921,8 @@ export async function executeExtractCall(params: {
 
         // P3: Automatic browser switch on thin / filter-only scripted HTML pages (`renderedVia: "browser-auto"`).
         if (
+          !platformCompDoc &&
+          !isJsonLdOnlyItem &&
           isHtml &&
           !contentSource &&
           !schemaUpgraded &&
@@ -2316,6 +2998,7 @@ export async function executeExtractCall(params: {
         if (jp) jobPosting = jp;
 
         const rawCandidateMd =
+          platformCompDoc?.markdown ||
           (contentSource === 'ssr-hydration' && ssrHydrated ? ssrHydrated.markdown : undefined) ||
           (schemaUpgraded && universalSchema?.markdown ? universalSchema.markdown : undefined) ||
           (cdpDistilled?.markdown && countExtractWords(extracted?.markdown ?? '') < 80
@@ -2334,6 +3017,7 @@ export async function executeExtractCall(params: {
         }
         md = cleaned.trim();
         const rawCandidateTitle =
+          platformCompDoc?.title ||
           (contentSource === 'ssr-hydration' ? ssrHydrated?.title : undefined) ||
           extracted?.title ||
           stripped.title ||
@@ -2359,23 +3043,47 @@ export async function executeExtractCall(params: {
         const desc = extracted?.description;
         const mdWords = countExtractWords(md);
         const descWords = desc ? countExtractWords(desc) : 0;
-        if (isHtml && !isPdf && mdWords < 50 && desc && descWords >= 18 && descWords > mdWords * 2) {
+        if (!platformCompDoc && isHtml && !isPdf && mdWords < 50 && desc && descWords >= 18 && descWords > mdWords * 2) {
           const rawRescued = [title ? `# ${title}` : '', desc].filter(Boolean).join('\n\n');
           md = sanitizeAndRedactExtractMarkdown(decodeMarkdownEntities(rawRescued), finalUrl, redactPii);
           contentSource = 'meta-description';
         }
+        if (!platformCompDoc && extracted?.extractorId) {
+          setActiveSpanAttribute('edgefetch.adapter_id', extracted.extractorId, activeTracer ?? undefined);
+        }
       }
 
+      const rawCtLowerForState = typeof r.contentType === 'string' ? r.contentType.toLowerCase() : '';
+      const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
+      const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
+      const isJsonOrXmlForState =
+        !isHtml &&
+        !isPdf &&
+        rawBodyStr.length > 0 &&
+        (rawCtLowerForState.includes('json') ||
+          rawCtLowerForState.includes('xml') ||
+          trimmedRawPrefixForState === '{' ||
+          trimmedRawPrefixForState === '[' ||
+          trimmedRawPrefixForState === '<' ||
+          trimmedRawForState.startsWith('])}while(1);'));
+      const rawBodyForContentState = isHtml
+        ? rawBodyStr.replace(/^\ufeff+/, '')
+        : isJsonOrXmlForState
+          ? trimmedRawForState.slice(0, 65_536)
+          : undefined;
       let stateRes = classifyContentState({
         status: typeof r.status === 'number' ? r.status : 200,
+        url: item.url,
+        finalUrl,
         title,
         markdown: md,
-        ...(isHtml ? { rawHtml: rawBodyStr } : {}),
+        ...(rawBodyForContentState !== undefined ? { rawHtml: rawBodyForContentState } : {}),
         ...(jobPosting?.validThrough ? { validThrough: jobPosting.validThrough } : {}),
         nowMs: now,
       });
 
       if (
+        !detectOnlyJsonLdByUrl.has(item.url) &&
         isHtml &&
         !isPdf &&
         effectiveRenderMode !== 'off' &&
@@ -2515,6 +3223,8 @@ export async function executeExtractCall(params: {
     if (
       isPrivateExtract &&
       !entry.cached &&
+      entry.contentState !== 'soft_404' &&
+      entry.contentState !== 'login_wall' &&
       entry.contentState !== 'temporarily_unavailable' &&
       safeIndexMarkdown &&
       payload.ephemeral !== true &&

@@ -165,7 +165,7 @@ import {
 import { executeJobsCall } from '../src/jobs.ts';
 import { executeCatalogCall } from '../src/catalog.ts';
 import { createCrawlJob, executeCrawlJob, executeMapCall, getCrawlJobStatus } from '../src/map-crawl.ts';
-import { chunkMarkdownForSearch, D1FtsSearchIndex, executeExtractCall } from '../src/search-index.ts';
+import { chunkMarkdownForSearch, D1FtsSearchIndex, executeExtractCall, resolveUserCollectionId } from '../src/search-index.ts';
 import {
   buildCapabilities,
   handleAgentArtifactUpload,
@@ -2373,35 +2373,59 @@ test('V2-12: v2.3.0 Handoff Regression Suite (P1-P12 + structured jobs tool)', a
   assert.equal(wellfoundScrape.body.filtersMayBeLost, true);
   assert.match(String(wellfoundScrape.body.redirectNote), /filters.*lost/i);
 
-  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges ---
-  const liBlocked = await executeScrapeCall({
+  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges (and pre-fetch detect-only on LinkedIn/Indeed) ---
+  const liDetectOnly = await executeScrapeCall({
     payload: { url: 'https://www.linkedin.com/jobs/view/123456789' },
+    env: {},
+    executeHubFetch: async () => {
+      throw new Error('detect-only linkedin.com must refuse pre-fetch without calling executeHubFetch');
+    },
+  });
+  assert.equal(liDetectOnly.status, 422);
+  assert.equal(liDetectOnly.body.error, 'detect_only');
+  assert.equal(liDetectOnly.body.status, 'detect_only');
+  assert.equal(liDetectOnly.body.adapter, 'linkedin');
+  assert.match(String(liDetectOnly.body.guidance), /use the official API or user-authorized MCP/i);
+
+  const indeedDetectOnly = await executeScrapeCall({
+    payload: { url: 'https://www.indeed.com/viewjob?jk=abcd1234' },
+    env: {},
+    executeHubFetch: async () => {
+      throw new Error('detect-only indeed.com must refuse pre-fetch without calling executeHubFetch');
+    },
+  });
+  assert.equal(indeedDetectOnly.status, 422);
+  assert.equal(indeedDetectOnly.body.error, 'detect_only');
+  assert.equal(indeedDetectOnly.body.adapter, 'indeed');
+
+  const zrBlocked = await executeScrapeCall({
+    payload: { url: 'https://www.ziprecruiter.com/jobs/acme/123456789' },
     env: {},
     executeHubFetch: async () => ({
       status: 200,
       via: 'agent:site-arm64',
       bodyText: JSON.stringify({
-        results: [{ id: 'scrape-1', url: 'https://www.linkedin.com/jobs/view/123456789', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /jobs/view/123456789' }],
+        results: [{ id: 'scrape-1', url: 'https://www.ziprecruiter.com/jobs/acme/123456789', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /jobs/acme/123456789' }],
       }),
     }),
   });
-  assert.equal(liBlocked.status, 422);
-  assert.equal((liBlocked.body.blocked as { reason: string }).reason, 'robots');
-  assert.match((liBlocked.body.blocked as { suggestion: string }).suggestion, /site:job-boards\.greenhouse\.io/);
+  assert.equal(zrBlocked.status, 422);
+  assert.equal((zrBlocked.body.blocked as { reason: string }).reason, 'robots');
+  assert.match((zrBlocked.body.blocked as { suggestion: string }).suggestion, /site:job-boards\.greenhouse\.io/);
 
-  const indeedChallenge = await executeScrapeCall({
-    payload: { url: 'https://www.indeed.com/viewjob?jk=abcd1234' },
+  const startupChallenge = await executeScrapeCall({
+    payload: { url: 'https://startup.jobs/software-engineer-123' },
     env: {},
     executeHubFetch: async () => ({
       status: 200,
       via: 'agent:site-x86',
       bodyText: JSON.stringify({
-        results: [{ id: 'scrape-1', url: 'https://www.indeed.com/viewjob?jk=abcd1234', status: 403, outcome: 'challenge', problem: 'Cloudflare challenge (cf-mitigated)' }],
+        results: [{ id: 'scrape-1', url: 'https://startup.jobs/software-engineer-123', status: 403, outcome: 'challenge', problem: 'Cloudflare challenge (cf-mitigated)' }],
       }),
     }),
   });
-  assert.equal(indeedChallenge.status, 403);
-  assert.equal((indeedChallenge.body.blocked as { reason: string }).reason, 'challenge');
+  assert.equal(startupChallenge.status, 403);
+  assert.equal((startupChallenge.body.blocked as { reason: string }).reason, 'challenge');
 
   // --- P12: MCP `fetch_batch` sends `concurrency: 4` and surfaces `stageTimingsMs` ---
   let capturedBatchConcurrency = 0;
@@ -13146,4 +13170,845 @@ test('POST /v1/catalog caps inline bodies at the WASM input budget and surfaces 
   assert.equal(body.reason, 'page_too_large_for_edge');
   assert.equal(body.truncated, true);
   assert.equal(body.products, 1);
+});
+
+test('Bug A1 & Bug A3: key-auth twin upstream 5xx maps to 502 while preserving 4xx, and registryTwin fast path indexes private/public collectionId', async () => {
+  // Bug A1: developer.nps.gov upstream 500 -> 502; upstream 404 -> 404
+  const npsUrl = 'https://developer.nps.gov/api/v1/parks?parkCode=romo';
+  const res500 = await executeScrapeCall({
+    payload: {
+      url: npsUrl,
+      apiKeys: { 'api-data-gov': 'TEST_DATAGOV_KEY_123' },
+      discoverLlmsTxt: false,
+    },
+    env: {
+      SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.endsWith('/robots.txt')) {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'upstream boom' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    },
+    executeHubFetch: async () => ({ status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) }),
+  });
+  assert.equal(res500.status, 502);
+  assert.equal(res500.body.ok, false);
+
+  const res404 = await executeScrapeCall({
+    payload: {
+      url: npsUrl,
+      apiKeys: { 'api-data-gov': 'TEST_DATAGOV_KEY_123' },
+      discoverLlmsTxt: false,
+    },
+    env: {
+      SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.endsWith('/robots.txt')) {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'not found' }), {
+          status: 404,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    },
+    executeHubFetch: async () => ({ status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) }),
+  });
+  assert.equal(res404.status, 404);
+
+  // Bug A3: registryTwin fast path indexes private & public collectionId into env.SEARCH
+  const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);
+  try {
+    const congressHtmlUrl = 'https://www.congress.gov/bill/119th-congress/house-bill/100';
+    const okNpsBody = JSON.stringify({
+      bill: {
+        congress: 119,
+        type: 'HR',
+        number: '100',
+        title: 'Grid Modernization Act',
+        latestAction: { actionDate: '2026-10-12', text: 'CONGRESS_PRIVATE_INDEX_TOKEN_A3 Referred to committee.' },
+      },
+    });
+    const privRes = await executeScrapeCall({
+      payload: {
+        url: congressHtmlUrl,
+        collectionId: 'bills-a3',
+        visibility: 'private',
+        apiKeys: { 'api-data-gov': 'ALICE_KEY_A3' },
+        discoverLlmsTxt: false,
+      },
+      userId: 'alice-a3',
+      env: {
+        SEARCH: searchDb as unknown as D1Database,
+        SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+          const u = String(input);
+          if (u.endsWith('/robots.txt')) {
+            return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+          }
+          return new Response(okNpsBody, { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+      },
+      executeHubFetch: async () => ({ status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) }),
+    });
+    assert.equal(privRes.status, 200);
+    assert.equal(privRes.body.visibility, 'private');
+
+    const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
+    const resolvedPriv = resolveUserCollectionId('bills-a3', 'alice-a3', 'private');
+    assert.equal(resolvedPriv.ok, true);
+    if (!resolvedPriv.ok) return;
+    const privHits = await idx.searchCollection({
+      collectionId: resolvedPriv.scopedId,
+      query: 'CONGRESS_PRIVATE_INDEX_TOKEN_A3',
+      limit: 5,
+    });
+    assert.ok(privHits.length >= 1, 'Expected private registryTwin scrape indexed in FTS5');
+
+    const resolvedPub = resolveUserCollectionId('bills-a3', 'owner', 'public');
+    assert.equal(resolvedPub.ok, true);
+    if (!resolvedPub.ok) return;
+    const pubBefore = await idx.searchCollection({
+      collectionId: resolvedPub.scopedId,
+      query: 'CONGRESS_PRIVATE_INDEX_TOKEN_A3',
+      limit: 5,
+    });
+    assert.equal(pubBefore.length, 0, 'Private scrape must not leak into public collection');
+
+    const pubRes = await executeScrapeCall({
+      payload: {
+        url: congressHtmlUrl,
+        collectionId: 'bills-a3',
+        discoverLlmsTxt: false,
+      },
+      userId: 'owner',
+      env: {
+        DATA_GOV_API_KEY: 'ENV_DATAGOV_KEY_A3',
+        SEARCH: searchDb as unknown as D1Database,
+        SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+          const u = String(input);
+          if (u.endsWith('/robots.txt')) {
+            return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+          }
+          return new Response(okNpsBody, { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+      },
+      executeHubFetch: async () => ({ status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) }),
+    });
+    assert.equal(pubRes.status, 200);
+    const pubHits = await idx.searchCollection({
+      collectionId: resolvedPub.scopedId,
+      query: 'CONGRESS_PRIVATE_INDEX_TOKEN_A3',
+      limit: 5,
+    });
+    assert.ok(pubHits.length >= 1, 'Expected public key-auth registryTwin scrape indexed in FTS5');
+
+    // Bug A3b: public overflow scrape with collectionId indexes into env.SEARCH even without R2 artifacts
+    const overflowHtml = '<html><head><title>Overflow Fitment</title></head><body><main><p>PUBLIC_OVERFLOW_FTS_TOKEN_987 Tacoma brake pads.</p></main></body></html>';
+    const pubOverflowRes = await executeScrapeCall({
+      payload: {
+        url: 'https://parts-overflow.example.com/p/1',
+        collectionId: 'bills-a3',
+        discoverLlmsTxt: false,
+      },
+      userId: 'owner',
+      env: {
+        SEARCH: searchDb as unknown as D1Database,
+      },
+      executeHubFetch: async () => ({
+        status: 200,
+        via: 'cloudflare',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: 'scrape-1',
+              url: 'https://parts-overflow.example.com/p/1',
+              finalUrl: 'https://parts-overflow.example.com/p/1',
+              status: 200,
+              outcome: 'ok',
+              contentType: 'text/html; charset=utf-8',
+              body: overflowHtml,
+            },
+          ],
+        }),
+      }),
+    });
+    assert.equal(pubOverflowRes.status, 200);
+    const pubOverflowHits = await idx.searchCollection({
+      collectionId: resolvedPub.scopedId,
+      query: 'PUBLIC_OVERFLOW_FTS_TOKEN_987',
+      limit: 5,
+    });
+    assert.ok(pubOverflowHits.length >= 1, 'Expected public overflow scrape indexed in FTS5');
+  } finally {
+    searchDb.close();
+  }
+
+  // blockCrossOriginRedirects: cloudflareOverflowFetch must NOT follow cross-origin 302 when enabled
+  const seenRedirectHosts: string[] = [];
+  const blockRedirRes = await cloudflareOverflowFetch(
+    JSON.stringify({
+      maxSeconds: 10,
+      options: { includeBody: true, respectRobots: true },
+      requests: [
+        {
+          id: 'twin-redir-1',
+          url: 'https://cms.example.com/entries/doc-1',
+          kind: 'json',
+          accept: 'application/json',
+          blockCrossOriginRedirects: true,
+        },
+      ],
+    }),
+    'EdgeFetchTestBot/1.0',
+    'hub.example.com',
+    {
+      useSharedRobotsCache: false,
+      fetchFn: async (input) => {
+        const u = new URL(String(input));
+        seenRedirectHosts.push(u.hostname);
+        if (u.pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+        }
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://evil-redirect-sink.example.org/steal' },
+        });
+      },
+    },
+  );
+  assert.equal(blockRedirRes.status, 200);
+  const blockRedirJson = (await blockRedirRes.json()) as { results?: Array<{ outcome?: string; problem?: string }> };
+  assert.equal(blockRedirJson.results?.[0]?.outcome, 'error');
+  assert.equal(blockRedirJson.results?.[0]?.problem, 'cross_origin_redirect_blocked');
+  assert.equal(seenRedirectHosts.includes('evil-redirect-sink.example.org'), false);
+});
+
+test('M6 P1 R2: /v1/extract 5xx->502, private non-twin soft_404/login_wall FTS5 guard, and registryTwin cross-origin redirect blocking', async () => {
+  // (a) /v1/extract key-auth twin upstream 500 & 503 -> failedResults[0].status === 502 (and 404 -> 404)
+  const npsUrl = 'https://developer.nps.gov/api/v1/parks?parkCode=romo';
+  const secretExtractKey = 'TEST_DATAGOV_KEY_EXTRACT_R2';
+  for (const [upstreamStatus, expectedStatus] of [
+    [500, 502],
+    [503, 502],
+    [404, 404],
+  ] as const) {
+    const extRes = await executeExtractCall({
+      payload: {
+        urls: [npsUrl],
+        apiKeys: { 'api-data-gov': secretExtractKey },
+        discoverLlmsTxt: false,
+      },
+      env: {
+        SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+          const u = String(input);
+          if (u.endsWith('/robots.txt')) {
+            return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+          }
+          return new Response(JSON.stringify({ error: `upstream ${upstreamStatus} with ${secretExtractKey}` }), {
+            status: upstreamStatus,
+            headers: { 'content-type': 'application/json' },
+          });
+        },
+      },
+      executeHubFetch: async () => ({ status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) }),
+    });
+    assert.equal(extRes.status, 200);
+    const failed = (extRes.body.failedResults ?? []) as Array<{ url?: string; status?: number; message?: string }>;
+    assert.equal(failed.length, 1, `Expected 1 failedResult for upstream ${upstreamStatus}`);
+    assert.equal(failed[0]?.status, expectedStatus, `Expected /v1/extract status ${expectedStatus} for upstream ${upstreamStatus}`);
+    assert.equal(String(failed[0]?.message ?? '').includes(secretExtractKey), false, 'API key must be scrubbed from failedResults message');
+  }
+
+  // (b) Private non-twin HTML soft_404 & login_wall must NOT be indexed into private FTS5 collection
+  const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);
+  try {
+    const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
+    const resolvedPriv = resolveUserCollectionId('col-priv-guard', 'alice-guard', 'private');
+    assert.equal(resolvedPriv.ok, true);
+    if (!resolvedPriv.ok) return;
+
+    const soft404Url = 'https://non-twin-priv.example.com/missing-page';
+    const soft404Html =
+      '<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>404 Not Found</h1><p>PRIV_SOFT404_TOKEN_R2 page not found.</p></main></body></html>';
+    const softRes = await executeScrapeCall({
+      payload: {
+        url: soft404Url,
+        collectionId: 'col-priv-guard',
+        visibility: 'private',
+        discoverLlmsTxt: false,
+      },
+      userId: 'alice-guard',
+      env: { SEARCH: searchDb as unknown as D1Database },
+      executeHubFetch: async () => ({
+        status: 200,
+        via: 'cloudflare',
+        bodyText: JSON.stringify({
+          results: [{ id: 's1', url: soft404Url, finalUrl: soft404Url, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: soft404Html }],
+        }),
+      }),
+    });
+    assert.equal(softRes.status, 200);
+    assert.equal(softRes.body.contentState, 'soft_404');
+    const softHits = await idx.searchCollection({ collectionId: resolvedPriv.scopedId, query: 'PRIV_SOFT404_TOKEN_R2', limit: 5 });
+    assert.equal(softHits.length, 0, 'Private non-twin soft_404 HTML must not be indexed in private FTS5');
+
+    const loginUrl = 'https://non-twin-priv.example.com/dashboard';
+    const loginHtml =
+      '<!doctype html><html><head><title>Sign in to continue</title></head><body><main><h1>Sign in to continue</h1><p>PRIV_LOGINWALL_TOKEN_R2 Please log in to view your workspace.</p><form><input type="email"><input type="password"></form></main></body></html>';
+    const loginRes = await executeScrapeCall({
+      payload: {
+        url: loginUrl,
+        collectionId: 'col-priv-guard',
+        visibility: 'private',
+        discoverLlmsTxt: false,
+      },
+      userId: 'alice-guard',
+      env: { SEARCH: searchDb as unknown as D1Database },
+      executeHubFetch: async () => ({
+        status: 200,
+        via: 'cloudflare',
+        bodyText: JSON.stringify({
+          results: [{ id: 's2', url: loginUrl, finalUrl: loginUrl, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: loginHtml }],
+        }),
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    assert.equal(loginRes.body.contentState, 'login_wall');
+    const loginHits = await idx.searchCollection({ collectionId: resolvedPriv.scopedId, query: 'PRIV_LOGINWALL_TOKEN_R2', limit: 5 });
+    assert.equal(loginHits.length, 0, 'Private non-twin login_wall HTML must not be indexed in private FTS5');
+
+    const activeUrl = 'https://non-twin-priv.example.com/notes';
+    const activeHtml =
+      '<!doctype html><html><head><title>Engineering Notes</title></head><body><main><h1>Engineering Notes</h1><p>PRIV_ACTIVE_TOKEN_R2 Detailed architecture notes for private search.</p></main></body></html>';
+    const activeRes = await executeScrapeCall({
+      payload: {
+        url: activeUrl,
+        collectionId: 'col-priv-guard',
+        visibility: 'private',
+        discoverLlmsTxt: false,
+      },
+      userId: 'alice-guard',
+      env: { SEARCH: searchDb as unknown as D1Database },
+      executeHubFetch: async () => ({
+        status: 200,
+        via: 'cloudflare',
+        bodyText: JSON.stringify({
+          results: [{ id: 's3', url: activeUrl, finalUrl: activeUrl, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: activeHtml }],
+        }),
+      }),
+    });
+    assert.equal(activeRes.status, 200);
+    assert.equal(activeRes.body.contentState, 'active');
+    const activeHits = await idx.searchCollection({ collectionId: resolvedPriv.scopedId, query: 'PRIV_ACTIVE_TOKEN_R2', limit: 5 });
+    assert.equal(activeHits.length, 1, 'Active private non-twin HTML should still be indexed in private FTS5');
+  } finally {
+    searchDb.close();
+  }
+
+  // (c) Non-key-auth registryTwin (#153 medium ?format=json) returning 302 -> evil host makes 0 outbound requests to foreign host
+  const seenMediumHosts: string[] = [];
+  const seenRequestFlags: boolean[] = [];
+  const mediumTwinUrl = 'https://medium.com/p/62edea66ffa4?format=json';
+  const overflowWithMockFetch = async (_target: 'auto' | 'agent' | 'container', body: string) => {
+    const parsed = JSON.parse(body) as { requests?: Array<{ blockCrossOriginRedirects?: boolean }> };
+    if (parsed.requests?.[0]) {
+      seenRequestFlags.push(parsed.requests[0].blockCrossOriginRedirects === true);
+    }
+    const resp = await cloudflareOverflowFetch(body, 'EdgeFetchTestBot/1.0', 'hub.example.com', {
+      useSharedRobotsCache: false,
+      fetchFn: async (input) => {
+        const u = new URL(String(input));
+        seenMediumHosts.push(u.hostname);
+        if (u.hostname === 'medium.com' && u.pathname === '/robots.txt') {
+          return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+        }
+        if (u.hostname === 'medium.com') {
+          return new Response(null, {
+            status: 302,
+            headers: { location: 'https://evil-medium-sink.example.org/steal' },
+          });
+        }
+        return new Response('should not be reached', { status: 200 });
+      },
+    });
+    return { status: resp.status, via: 'cloudflare', bodyText: await resp.text() };
+  };
+
+  await executeScrapeCall({
+    payload: { url: mediumTwinUrl, discoverLlmsTxt: false, noCache: true },
+    env: {},
+    executeHubFetch: overflowWithMockFetch,
+  });
+  assert.ok(seenRequestFlags.length >= 1 && seenRequestFlags.every(Boolean), 'registryTwin executeHubFetch must set blockCrossOriginRedirects: true');
+  assert.equal(seenMediumHosts.includes('evil-medium-sink.example.org'), false, 'Scrape registryTwin 302 must make 0 outbound requests to foreign host');
+
+  seenMediumHosts.length = 0;
+  seenRequestFlags.length = 0;
+  await executeExtractCall({
+    payload: { urls: [mediumTwinUrl], discoverLlmsTxt: false },
+    env: {},
+    executeHubFetch: overflowWithMockFetch,
+  });
+  assert.ok(seenRequestFlags.length >= 1 && seenRequestFlags.every(Boolean), 'Extract registryTwin executeHubFetch must set blockCrossOriginRedirects: true');
+  assert.equal(seenMediumHosts.includes('evil-medium-sink.example.org'), false, 'Extract registryTwin 302 must make 0 outbound requests to foreign host');
+});
+
+test('M6 P1 R3: private /v1/extract & /v1/crawl FTS5 guard skips soft_404, login_wall, and temporarily_unavailable while keeping active isolated', async () => {
+  const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
+  const metaSql = readFileSync(resolve('migrations/meta/0001_tracking.sql'), 'utf8');
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);
+  const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: metaSql }]);
+  try {
+    const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
+
+    // 1. executeExtractCall (/v1/extract) with visibility: 'private' + collectionId
+    const aliceExtractColl = resolveUserCollectionId('col-ext-priv-r3', 'alice-ext-r3', 'private');
+    const bobExtractColl = resolveUserCollectionId('col-ext-priv-r3', 'bob-ext-r3', 'private');
+    const pubExtractColl = resolveUserCollectionId('col-ext-priv-r3', 'owner', 'public');
+    assert.equal(aliceExtractColl.ok, true);
+    assert.equal(bobExtractColl.ok, true);
+    assert.equal(pubExtractColl.ok, true);
+    if (!aliceExtractColl.ok || !bobExtractColl.ok || !pubExtractColl.ok) return;
+
+    const extractCases = [
+      {
+        name: 'soft_404',
+        url: 'https://priv-ext-r3.example.com/missing',
+        token: 'EXT_PRIV_SOFT404_R3',
+        html: '<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>404 Not Found</h1><p>EXT_PRIV_SOFT404_R3 The page you requested could not be found.</p></main></body></html>',
+        expectedState: 'soft_404',
+        expectedHits: 0,
+      },
+      {
+        name: 'login_wall',
+        url: 'https://priv-ext-r3.example.com/login',
+        token: 'EXT_PRIV_LOGIN_R3',
+        html: '<!doctype html><html><head><title>Sign in to continue</title></head><body><main><h1>Sign in to continue</h1><p>EXT_PRIV_LOGIN_R3 Please log in to view your workspace.</p><form><input type="email"><input type="password"></form></main></body></html>',
+        expectedState: 'login_wall',
+        expectedHits: 0,
+      },
+      {
+        name: 'temporarily_unavailable',
+        url: 'https://priv-ext-r3.example.com/maintenance',
+        token: 'EXT_PRIV_UNAVAIL_R3',
+        html: '<!doctype html><html><head><title>Service Unavailable</title></head><body><main><h1>Temporarily Unavailable</h1><p>EXT_PRIV_UNAVAIL_R3 The service is temporarily unavailable. Please try again later.</p></main></body></html>',
+        expectedState: 'temporarily_unavailable',
+        expectedHits: 0,
+      },
+      {
+        name: 'active',
+        url: 'https://priv-ext-r3.example.com/notes',
+        token: 'EXT_PRIV_ACTIVE_R3',
+        html: '<!doctype html><html><head><title>Architecture Spec</title></head><body><main><h1>Architecture Spec</h1><p>EXT_PRIV_ACTIVE_R3 Private engineering design notes for isolated search.</p></main></body></html>',
+        expectedState: 'active',
+        expectedHits: 1,
+      },
+    ] as const;
+
+    for (const tc of extractCases) {
+      const extRes = await executeExtractCall({
+        payload: {
+          urls: [tc.url],
+          visibility: 'private',
+          collectionId: 'col-ext-priv-r3',
+          discoverLlmsTxt: false,
+        },
+        userId: 'alice-ext-r3',
+        env: { SEARCH: searchDb as unknown as D1Database },
+        executeHubFetch: async (_t, rawBody) => {
+          const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+          return {
+            status: 200,
+            via: 'cloudflare',
+            bodyText: JSON.stringify({
+              results: reqs.map((req) => ({
+                id: req.id,
+                url: tc.url,
+                finalUrl: tc.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: 'text/html; charset=utf-8',
+                body: tc.html,
+              })),
+            }),
+          };
+        },
+      });
+      assert.equal(extRes.status, 200);
+      const firstResult = (extRes.body.results as Array<Record<string, unknown>>)?.[0];
+      assert.equal(firstResult?.contentState, tc.expectedState, `Expected ${tc.name} contentState`);
+      const aliceHits = await idx.searchCollection({ collectionId: aliceExtractColl.scopedId, query: tc.token, limit: 5 });
+      assert.equal(aliceHits.length, tc.expectedHits, `Expected ${tc.expectedHits} FTS5 hit(s) for private /v1/extract ${tc.name}`);
+      const bobHits = await idx.searchCollection({ collectionId: bobExtractColl.scopedId, query: tc.token, limit: 5 });
+      assert.equal(bobHits.length, 0, `Private /v1/extract ${tc.name} must not leak to another user`);
+      const pubHits = await idx.searchCollection({ collectionId: pubExtractColl.scopedId, query: tc.token, limit: 5 });
+      assert.equal(pubHits.length, 0, `Private /v1/extract ${tc.name} must not leak to public collection`);
+    }
+
+    // 2. executeCrawlJob (/v1/crawl) private FTS5 guard skips soft_404, login_wall, temporarily_unavailable
+    const aliceCrawlColl = resolveUserCollectionId('col-crawl-priv-r3', 'alice-crawl-r3', 'private');
+    const bobCrawlColl = resolveUserCollectionId('col-crawl-priv-r3', 'bob-crawl-r3', 'private');
+    const pubCrawlColl = resolveUserCollectionId('col-crawl-priv-r3', 'owner', 'public');
+    assert.equal(aliceCrawlColl.ok, true);
+    assert.equal(bobCrawlColl.ok, true);
+    assert.equal(pubCrawlColl.ok, true);
+    if (!aliceCrawlColl.ok || !bobCrawlColl.ok || !pubCrawlColl.ok) return;
+
+    const crawlRoot = 'https://priv-crawl-r3.example.com/';
+    const crawlPages: Record<string, { contentType: string; body: string }> = {
+      [crawlRoot]: {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>Portal Root</title></head><body><main><h1>Portal Root</h1><p>CRAWL_PRIV_ROOT_R3 Main portal landing page.</p><a href="/missing">Missing</a><a href="/login">Login</a><a href="/maintenance">Maintenance</a><a href="/api-error.json">API Error</a><a href="/s3-error.xml">XML Error</a><a href="/docs">Docs</a></main></body></html>',
+      },
+      'https://priv-crawl-r3.example.com/missing': {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>404 Not Found</title></head><body><main><h1>404 Not Found</h1><p>CRAWL_PRIV_SOFT404_R3 The page you requested could not be found.</p></main></body></html>',
+      },
+      'https://priv-crawl-r3.example.com/login': {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>Sign in to continue</title></head><body><main><h1>Sign in to continue</h1><p>CRAWL_PRIV_LOGIN_R3 Please log in to view your workspace.</p><form><input type="email"><input type="password"></form></main></body></html>',
+      },
+      'https://priv-crawl-r3.example.com/maintenance': {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>Service Unavailable</title></head><body><main><h1>Temporarily Unavailable</h1><p>CRAWL_PRIV_UNAVAIL_R3 The service is temporarily unavailable. Please try again later.</p></main></body></html>',
+      },
+      'https://priv-crawl-r3.example.com/api-error.json': {
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({
+          error: 'Not Found',
+          message: 'CRAWL_PRIV_JSON_SOFT404_R4 The requested resource could not be found.',
+        }),
+      },
+      'https://priv-crawl-r3.example.com/s3-error.xml': {
+        contentType: 'application/xml; charset=utf-8',
+        body: '<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_PRIV_XML_SOFT404_R4 The specified key does not exist.</Message></Error>',
+      },
+      'https://priv-crawl-r3.example.com/docs': {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>Private Docs</title></head><body><main><h1>Private Docs</h1><p>CRAWL_PRIV_ACTIVE_R3 Detailed operational handbook for private crawl search.</p></main></body></html>',
+      },
+    };
+
+    const created = await createCrawlJob({
+      payload: {
+        url: crawlRoot,
+        limit: 10,
+        maxDepth: 1,
+        sitemap: 'skip',
+        delayMs: 0,
+        visibility: 'private',
+        collectionId: 'col-crawl-priv-r3',
+      },
+      userId: 'alice-crawl-r3',
+      metaDb: metaDb as unknown as D1Database,
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+
+    const crawlOut = await executeCrawlJob({
+      crawlId: created.crawlId,
+      rootUrl: created.rootUrl,
+      options: created.options,
+      userId: 'alice-crawl-r3',
+      env: {
+        META: metaDb as unknown as D1Database,
+        SEARCH: searchDb as unknown as D1Database,
+      },
+      executeHubFetch: async (_t, rawBody) => {
+        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+        return {
+          status: 200,
+          via: 'cloudflare',
+          bodyText: JSON.stringify({
+            results: reqs.map((req) => {
+              const page = crawlPages[req.url];
+              return {
+                id: req.id,
+                url: req.url,
+                finalUrl: req.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: page?.contentType ?? 'text/html; charset=utf-8',
+                body: page?.body ?? '',
+              };
+            }),
+          }),
+        };
+      },
+    });
+    assert.equal(crawlOut.status, 'completed');
+    assert.equal(crawlOut.fetchedCount, 7);
+
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_SOFT404_R3', limit: 5 })).length, 0, 'Private crawl soft_404 must not be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_LOGIN_R3', limit: 5 })).length, 0, 'Private crawl login_wall must not be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_UNAVAIL_R3', limit: 5 })).length, 0, 'Private crawl temporarily_unavailable must not be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_JSON_SOFT404_R4', limit: 5 })).length, 0, 'Private crawl HTTP 200 JSON error shell must not be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_XML_SOFT404_R4', limit: 5 })).length, 0, 'Private crawl HTTP 200 XML error shell must not be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: aliceCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 1, 'Private crawl active page must be indexed');
+    assert.equal((await idx.searchCollection({ collectionId: bobCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 0, 'Private crawl must not leak to another user');
+    assert.equal((await idx.searchCollection({ collectionId: pubCrawlColl.scopedId, query: 'CRAWL_PRIV_ACTIVE_R3', limit: 5 })).length, 0, 'Private crawl must not leak to public collection');
+  } finally {
+    searchDb.close();
+    metaDb.close();
+  }
+});
+
+test('M6 P1 R5: BOM-prefixed JSON, JSON-array, XML, and anti-XSSI error shells are classified soft_404 and excluded from FTS5', async () => {
+  const searchSql = readFileSync(resolve('migrations/search/0001_fts.sql'), 'utf8');
+  const metaSql = readFileSync(resolve('migrations/meta/0001_tracking.sql'), 'utf8');
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: searchSql }]);
+  const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: metaSql }]);
+  try {
+    const idx = new D1FtsSearchIndex(searchDb as unknown as D1Database);
+
+    // 1. executeExtractCall (/v1/extract) with literal single/double BOM payloads
+    const extColl = resolveUserCollectionId('col-bom-ext-r5', 'alice-bom-r5', 'private');
+    assert.equal(extColl.ok, true);
+    if (!extColl.ok) return;
+
+    const extCases = [
+      {
+        name: 'bom_json_obj',
+        url: 'https://bom-ext-r5.example.com/err-obj',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'EXT_BOM_OBJ_R5',
+        body: '\ufeff{"error":"Not Found","message":"EXT_BOM_OBJ_R5 The requested resource could not be found."}',
+        expectedState: 'soft_404',
+        expectedHits: 0,
+      },
+      {
+        name: 'bom_json_arr',
+        url: 'https://bom-ext-r5.example.com/err-arr',
+        contentType: 'application/json; charset=utf-8',
+        token: 'EXT_BOM_ARR_R5',
+        body: '\ufeff[{"error":"Not Found","message":"EXT_BOM_ARR_R5 The requested item does not exist."}]',
+        expectedState: 'soft_404',
+        expectedHits: 0,
+      },
+      {
+        name: 'double_bom_xml',
+        url: 'https://bom-ext-r5.example.com/err-xml',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'EXT_BOM2_XML_R5',
+        body: '\ufeff\ufeff<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>EXT_BOM2_XML_R5 The specified key does not exist.</Message></Error>',
+        expectedState: 'soft_404',
+        expectedHits: 0,
+      },
+      {
+        name: 'bom_xssi_json',
+        url: 'https://bom-ext-r5.example.com/err-xssi',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'EXT_BOM_XSSI_R5',
+        body: '\ufeff])}while(1);</x>{"error":"Not Found","message":"EXT_BOM_XSSI_R5 Missing resource"}',
+        expectedState: 'soft_404',
+        expectedHits: 0,
+      },
+      {
+        name: 'bom_active_json',
+        url: 'https://bom-ext-r5.example.com/active-json',
+        contentType: 'application/json; charset=utf-8',
+        token: 'EXT_BOM_ACTIVE_R5',
+        body: '\ufeff{"title":"Quarterly Engineering Summary","summary":"EXT_BOM_ACTIVE_R5 Complete telemetry and architecture report for private search."}',
+        expectedState: 'active',
+        expectedHits: 1,
+      },
+    ] as const;
+
+    for (const tc of extCases) {
+      const extRes = await executeExtractCall({
+        payload: {
+          urls: [tc.url],
+          visibility: 'private',
+          collectionId: 'col-bom-ext-r5',
+          discoverLlmsTxt: false,
+        },
+        userId: 'alice-bom-r5',
+        env: { SEARCH: searchDb as unknown as D1Database },
+        executeHubFetch: async (_t, rawBody) => {
+          const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+          return {
+            status: 200,
+            via: 'agent:site-bom',
+            bodyText: JSON.stringify({
+              results: reqs.map((req) => ({
+                id: req.id,
+                url: tc.url,
+                finalUrl: tc.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: tc.contentType,
+                body: tc.body,
+              })),
+            }),
+          };
+        },
+      });
+      assert.equal(extRes.status, 200);
+      const firstResult = (extRes.body.results as Array<Record<string, unknown>>)?.[0];
+      assert.equal(firstResult?.contentState, tc.expectedState, `Expected extract ${tc.name} contentState`);
+      const hits = await idx.searchCollection({ collectionId: extColl.scopedId, query: tc.token, limit: 5 });
+      assert.equal(hits.length, tc.expectedHits, `Expected ${tc.expectedHits} FTS5 hit(s) for extract ${tc.name}`);
+    }
+
+    // 2. executeCrawlJob (/v1/crawl) with literal single/double BOM error shells
+    const crawlColl = resolveUserCollectionId('col-bom-crawl-r5', 'alice-bom-r5', 'private');
+    assert.equal(crawlColl.ok, true);
+    if (!crawlColl.ok) return;
+
+    const crawlRoot = 'https://bom-crawl-r5.example.com/';
+    const crawlPages: Record<string, { contentType: string; body: string }> = {
+      [crawlRoot]: {
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html><head><title>BOM Crawl Root</title></head><body><main><h1>BOM Crawl Root</h1><p>CRAWL_BOM_ROOT_R5 Landing page.</p><a href="/bom-obj">Obj</a><a href="/bom-arr">Arr</a><a href="/bom2-xml">XML</a><a href="/bom-xssi">XSSI</a><a href="/bom-active">Active</a></main></body></html>',
+      },
+      'https://bom-crawl-r5.example.com/bom-obj': {
+        contentType: 'text/plain; charset=utf-8',
+        body: '\ufeff{"error":"Not Found","message":"CRAWL_BOM_OBJ_R5 The requested resource could not be found."}',
+      },
+      'https://bom-crawl-r5.example.com/bom-arr': {
+        contentType: 'application/json; charset=utf-8',
+        body: '\ufeff[{"error":"Not Found","message":"CRAWL_BOM_ARR_R5 The requested item does not exist."}]',
+      },
+      'https://bom-crawl-r5.example.com/bom2-xml': {
+        contentType: 'text/plain; charset=utf-8',
+        body: '\ufeff\ufeff<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>CRAWL_BOM2_XML_R5 The specified key does not exist.</Message></Error>',
+      },
+      'https://bom-crawl-r5.example.com/bom-xssi': {
+        contentType: 'text/plain; charset=utf-8',
+        body: '\ufeff])}while(1);</x>{"error":"Not Found","message":"CRAWL_BOM_XSSI_R5 Missing resource"}',
+      },
+      'https://bom-crawl-r5.example.com/bom-active': {
+        contentType: 'application/json; charset=utf-8',
+        body: '\ufeff{"title":"Active BOM Payload","summary":"CRAWL_BOM_ACTIVE_R5 Operational runbook and telemetry summary."}',
+      },
+    };
+
+    const created = await createCrawlJob({
+      payload: {
+        url: crawlRoot,
+        limit: 10,
+        maxDepth: 1,
+        sitemap: 'skip',
+        delayMs: 0,
+        visibility: 'private',
+        collectionId: 'col-bom-crawl-r5',
+      },
+      userId: 'alice-bom-r5',
+      metaDb: metaDb as unknown as D1Database,
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+
+    const crawlOut = await executeCrawlJob({
+      crawlId: created.crawlId,
+      rootUrl: created.rootUrl,
+      options: created.options,
+      userId: 'alice-bom-r5',
+      env: {
+        META: metaDb as unknown as D1Database,
+        SEARCH: searchDb as unknown as D1Database,
+      },
+      executeHubFetch: async (_t, rawBody) => {
+        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+        return {
+          status: 200,
+          via: 'agent:site-bom',
+          bodyText: JSON.stringify({
+            results: reqs.map((req) => {
+              const page = crawlPages[req.url];
+              return {
+                id: req.id,
+                url: req.url,
+                finalUrl: req.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: page?.contentType ?? 'text/html; charset=utf-8',
+                body: page?.body ?? '',
+              };
+            }),
+          }),
+        };
+      },
+    });
+    assert.equal(crawlOut.status, 'completed');
+    assert.equal(crawlOut.fetchedCount, 6);
+
+    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_OBJ_R5', limit: 5 })).length, 0, 'Crawl BOM JSON object error shell must yield 0 FTS5 hits');
+    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_ARR_R5', limit: 5 })).length, 0, 'Crawl BOM JSON array error shell must yield 0 FTS5 hits');
+    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM2_XML_R5', limit: 5 })).length, 0, 'Crawl double-BOM XML error shell must yield 0 FTS5 hits');
+    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_XSSI_R5', limit: 5 })).length, 0, 'Crawl BOM anti-XSSI error shell must yield 0 FTS5 hits');
+    assert.equal((await idx.searchCollection({ collectionId: crawlColl.scopedId, query: 'CRAWL_BOM_ACTIVE_R5', limit: 5 })).length, 1, 'Crawl active BOM JSON must still yield 1 FTS5 hit');
+
+    // 3. executeScrapeCall (/v1/scrape) with literal single/double BOM error shells
+    const scrapeColl = resolveUserCollectionId('col-bom-scrape-r5', 'alice-bom-r5', 'private');
+    assert.equal(scrapeColl.ok, true);
+    if (!scrapeColl.ok) return;
+
+    const scrapeCases = [
+      {
+        name: 'bom_json_obj',
+        url: 'https://bom-scrape-r5.example.com/err-obj',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'SCRAPE_BOM_OBJ_R5',
+        body: '\ufeff{"error":"Not Found","message":"SCRAPE_BOM_OBJ_R5 The requested resource could not be found."}',
+      },
+      {
+        name: 'double_bom_xml',
+        url: 'https://bom-scrape-r5.example.com/err-xml',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'SCRAPE_BOM2_XML_R5',
+        body: '\ufeff\ufeff<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>SCRAPE_BOM2_XML_R5 The specified key does not exist.</Message></Error>',
+      },
+      {
+        name: 'bom_xssi_json',
+        url: 'https://bom-scrape-r5.example.com/err-xssi',
+        contentType: 'text/plain; charset=utf-8',
+        token: 'SCRAPE_BOM_XSSI_R5',
+        body: '\ufeff])}while(1);</x>{"error":"Not Found","message":"SCRAPE_BOM_XSSI_R5 Missing resource"}',
+      },
+    ] as const;
+
+    for (const tc of scrapeCases) {
+      const scrapeRes = await executeScrapeCall({
+        payload: {
+          url: tc.url,
+          visibility: 'private',
+          collectionId: 'col-bom-scrape-r5',
+          discoverLlmsTxt: false,
+        },
+        userId: 'alice-bom-r5',
+        env: { SEARCH: searchDb as unknown as D1Database },
+        executeHubFetch: async () => ({
+          status: 200,
+          via: 'agent:site-bom',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: 'scrape-bom-1',
+                url: tc.url,
+                finalUrl: tc.url,
+                status: 200,
+                outcome: 'ok',
+                contentType: tc.contentType,
+                body: tc.body,
+              },
+            ],
+          }),
+        }),
+      });
+      assert.equal(scrapeRes.status, 200);
+      assert.equal(scrapeRes.body.contentState, 'soft_404', `Expected scrape ${tc.name} contentState === soft_404`);
+      const hits = await idx.searchCollection({ collectionId: scrapeColl.scopedId, query: tc.token, limit: 5 });
+      assert.equal(hits.length, 0, `Expected 0 FTS5 hits for scrape ${tc.name}`);
+    }
+  } finally {
+    searchDb.close();
+    metaDb.close();
+  }
 });

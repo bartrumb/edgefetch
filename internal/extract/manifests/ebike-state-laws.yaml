@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: PeopleForBikes & BikeLeague E-Bike State Laws (#41)
+id: ebike-state-laws
+name: US E-Bike & Bicycle State Laws
+category: public-records
+description: "Extracts US state electric bicycle and cycling statutes from PeopleForBikes Prismic/Next.js state tables and League of American Bicyclists state law profiles."
+domains:
+  - peopleforbikes.org
+  - www.peopleforbikes.org
+  - bikeleague.org
+  - www.bikeleague.org
+auth_mode: html
+exampleUrls:
+  - "https://www.peopleforbikes.org/electric-bikes/state-laws"
+  - "https://www.peopleforbikes.org/electric-bikes/policies-and-laws"
+  - "https://bikeleague.org/bike-laws/state-bike-laws/?bikelaw-by-state=colorado"
+
+htmlRoutes:
+  - id: ebike-state-laws
+    match:
+      exactSegments: false
+    mode: ebike_state_laws_html

@@ -1,0 +1,59 @@
+# Shared Go + TypeScript Declarative Site Adapter: USFS & BLM Trails ArcGIS (#113)
+id: usfs-blm-trails
+name: USFS & BLM Trails ArcGIS Services
+category: public-records
+description: "US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/FeatureServer layer metadata and /query feature adapter, scoped off *.arcgis.com."
+domains:
+  - apps.fs.usda.gov
+  - gis.blm.gov
+auth_mode: pub
+exampleUrls:
+  - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json"
+  - "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json"
+  - "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer?f=json"
+
+routes:
+  - match:
+      anyOf:
+        - hosts:
+            - apps.fs.usda.gov
+          pathPrefix: /arcx/rest/services/
+          pathSuffix: /query
+        - hosts:
+            - gis.blm.gov
+          pathPrefix: /arcgis/rest/services/
+          pathSuffix: /query
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        f: json
+      defaultQueryParams:
+        where: "1=1"
+        outFields: "*"
+        returnGeometry: "false"
+        resultRecordCount: "25"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: usfs_blm_trails_json
+
+  - match:
+      anyOf:
+        - hosts:
+            - apps.fs.usda.gov
+          pathPrefix: /arcx/rest/services/
+          arcgisRestLayer: true
+        - hosts:
+            - gis.blm.gov
+          pathPrefix: /arcgis/rest/services/
+          arcgisRestLayer: true
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        f: json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: usfs_blm_trails_json

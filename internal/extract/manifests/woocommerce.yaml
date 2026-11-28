@@ -7,7 +7,7 @@ domains:
   - woocommerce.com
 universalEngine: true
 exampleUrls:
-  - "https://woocommerce.com/wp-json/wc/store/v1/products?per_page=20&page=1"
+  - "https://yithemes.com/wp-json/wc/store/v1/products?per_page=20&page=1"
 
 # Polite WooCommerce Store API v1 catalog pagination configuration
 catalog:

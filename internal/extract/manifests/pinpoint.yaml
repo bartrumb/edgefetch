@@ -6,7 +6,7 @@ description: "Upgrades <org>.pinpointhq.com career portals to /postings.json wit
 domains:
   - "*.pinpointhq.com"
 exampleUrls:
-  - "https://acme.pinpointhq.com/"
+  - "https://workwithus.pinpointhq.com/"
 
 routes:
   # 1. Single posting (<org>.pinpointhq.com/postings/<postId> -> /postings.json, falling back to board)

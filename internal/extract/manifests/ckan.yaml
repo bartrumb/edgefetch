@@ -14,8 +14,7 @@ domains:
   - data.gov.au
   - open.canada.ca
 exampleUrls:
-  - https://catalog.data.gov/dataset/electric-vehicle-population-data
-  - https://data.boston.gov/dataset/building-permits
+  - https://open.canada.ca/data/en/dataset/0032ce54-c5dd-4b66-99a0-320a7b5e99f2
 
 # Four CKAN portal groups with portal-specific dataset prefixes and package_show endpoints
 routes:

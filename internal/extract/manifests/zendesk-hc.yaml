@@ -8,7 +8,7 @@ domains:
   # Custom-domain Help Centers (same /hc/ paths and /api/v2/help_center API).
   - support.sram.com
 exampleUrls:
-  - "https://support.zendesk.com/hc/en-us/articles/4408886858138-What-is-Zendesk"
+  - "https://support.zendesk.com/hc/en-us/articles/4408885959066-Lesson-4-Business-rules"
   - "https://support.zendesk.com/hc/en-us/sections/5634465167514-Business-rules"
   - "https://support.zendesk.com/hc/en-us/categories/6191910393754-Product-guides"
 

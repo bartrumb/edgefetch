@@ -2,6 +2,14 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.25] - 2026-11-28
+
+### Changed
+- Worker nodes now wait 1 s by default between requests to the same site (`pause_ms`), down from 3 s, matching the hub's 1 s gap between dispatches. The default random extra wait (`pause_jitter_ms`) drops from 1.5 s to 0.4 s. `Crawl-delay`, `Retry-After`, 429 cooldowns and adaptive pacing still apply. Existing installs keep the values saved in their options, so change `pause_ms` and `pause_jitter_ms` on each node to pick up the new defaults (#127).
+
+### Fixed
+- A request for a site's `/robots.txt` is now answered from the copy the node already fetched for its own robots check, instead of downloading it a second time and waiting its turn. `map`, which reads `robots.txt` to find sitemaps, makes one fewer paced request per site. These answers are marked `contentSource: "robots-cache"`. Conditional requests, requests with custom headers and any other path still go to the site (#127).
+
 ## [2.8.24] - 2026-11-28
 
 ### Changed

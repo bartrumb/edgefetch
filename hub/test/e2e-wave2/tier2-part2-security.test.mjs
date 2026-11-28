@@ -1290,7 +1290,7 @@ describe('Tier 2 Part 2 Group 7 — Community Directory MCPs (#178) Vault Block'
     const router = createOutboundRouter();
     mountMcpDirectories(router);
 
-    await withFreshHub({ router }, async (hub) => {
+    await withFreshHub({ router, glamaApiKey: 'glama_e2e_test_key' }, async (hub) => {
       const regRes = await hub.mcpRegistry({ q: '', limit: 50 });
       assert.equal(regRes.status, 200);
       assert.equal(regRes.body.ok, true);

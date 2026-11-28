@@ -150,6 +150,15 @@ jobs:
       - run: npm run adapter:check
       - run: npm run psl:check
       - run: npm run adapter:test
+      - name: Prebuild the Go packages the Hub suite shells out to
+        # Round 8/9 Go/TS parity tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under
+        # internal/) that compile took ~37 s on every runner core, starving the wall-clock perf budgets running alongside
+        # (SEC-AUDIT-5 M4 went 357 ms -> 4.5 s). Compile once here so the in-suite run only links and executes.
+        working-directory: .
+        run: |
+          start=$(date +%s)
+          go test -count=1 -run '^$' ./internal/extract
+          echo "internal/extract test prebuild: $(( $(date +%s) - start )) s"
       - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests with V8 coverage
         run: node scripts/run-tests.mjs --coverage --include-sdk
       - name: Run uninstrumented npm test (exact release/tag-gate parity)

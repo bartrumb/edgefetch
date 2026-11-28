@@ -116,6 +116,7 @@ type DeclarativeHostMapSpec struct {
 type DeclarativeScanSegmentSpec struct {
 	AfterLiteral        string `json:"afterLiteral,omitempty"`
 	LastOrBeforeLiteral string `json:"lastOrBeforeLiteral,omitempty"`
+	ScanLast            bool   `json:"scanLast,omitempty"`
 	Param               string `json:"param"`
 	Charset             string `json:"charset,omitempty"`
 	StripPrefix         string `json:"stripPrefix,omitempty"`
@@ -1931,6 +1932,25 @@ func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.
 				hdrsCopy[hk] = hv
 			}
 		}
+		reqBody := route.Twin.RequestBody
+		if reqBody != "" {
+			reqBody = expandTemplate(reqBody, func(key string) string {
+				var val string
+				switch key {
+				case "host":
+					val = host
+				case "origin":
+					val = "https://" + host
+				default:
+					val = params[key]
+				}
+				encoded, mErr := json.Marshal(val)
+				if mErr != nil || len(encoded) < 2 {
+					return ""
+				}
+				return string(encoded[1 : len(encoded)-1])
+			})
+		}
 		return &DeclarativeTwinMatch{
 			ID:                   twinID,
 			AdapterID:            adapter.ID,
@@ -1939,7 +1959,7 @@ func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.
 			Kind:                 kind,
 			Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
 			Method:               strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
-			RequestBody:          route.Twin.RequestBody,
+			RequestBody:          reqBody,
 			ContentType:          strings.TrimSpace(route.Twin.ContentType),
 			Headers:              hdrsCopy,
 			RequiresPageKeyOptIn: requiresOptIn,
@@ -2308,9 +2328,65 @@ func applyParamTransformGo(val, transform string) string {
 		return val[:i]
 	case "strip_dashes":
 		return strings.ReplaceAll(val, "-", "")
+	case "notion_uuid":
+		hex32, ok := extractNotionPageUUID32(val)
+		if !ok {
+			return ""
+		}
+		return hex32[0:8] + "-" + hex32[8:12] + "-" + hex32[12:16] + "-" + hex32[16:20] + "-" + hex32[20:32]
 	default:
 		return val
 	}
+}
+
+func isASCIIHexString(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func parseHyphenatedUUID32(s string) (string, bool) {
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return "", false
+	}
+	joined := s[0:8] + s[9:13] + s[14:18] + s[19:23] + s[24:36]
+	if !isASCIIHexString(joined) {
+		return "", false
+	}
+	return strings.ToLower(joined), true
+}
+
+func extractNotionPageUUID32(seg string) (string, bool) {
+	if len(seg) < 32 || seg == "." || seg == ".." || strings.ContainsAny(seg, "/\\?# \t\r\n") {
+		return "", false
+	}
+	if len(seg) == 32 && isASCIIHexString(seg) {
+		return strings.ToLower(seg), true
+	}
+	if len(seg) == 36 {
+		if hex32, ok := parseHyphenatedUUID32(seg); ok {
+			return hex32, true
+		}
+	}
+	if len(seg) > 33 && seg[len(seg)-33] == '-' {
+		tail := seg[len(seg)-32:]
+		if isASCIIHexString(tail) {
+			return strings.ToLower(tail), true
+		}
+	}
+	if len(seg) > 37 && seg[len(seg)-37] == '-' {
+		if hex32, ok := parseHyphenatedUUID32(seg[len(seg)-36:]); ok {
+			return hex32, true
+		}
+	}
+	return "", false
 }
 
 func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, rawParts []string) (map[string]string, bool) {
@@ -2595,6 +2671,16 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 					break
 				}
 			}
+		} else if sc.ScanLast {
+			for i := len(activeParts) - 1; i >= 0; i-- {
+				rp := activeParts[i]
+				dec, err := url.PathUnescape(rp)
+				if err == nil && validateDeclarativeParam(dec, sc.Charset, nil, nil, sc.MinLen, sc.MaxLen) {
+					candRaw = rp
+					hasCand = true
+					break
+				}
+			}
 		} else {
 			for _, rp := range activeParts {
 				dec, err := url.PathUnescape(rp)
@@ -2739,7 +2825,11 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 				}
 				return nil, false
 			}
-			if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
+			if qp.Charset == "prismic_single_doc_query" {
+				if !validatePrismicSingleDocQueryParam(val, qp.AllowValues, qp.MinLen, qp.MaxLen, hasExactPageSize1(q)) {
+					return nil, false
+				}
+			} else if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
 			transformed := applyParamTransformGo(val, qp.Transform)
@@ -2904,9 +2994,243 @@ func validateDeclarativeParam(val, charset string, allowValues, reserved []strin
 			}
 		}
 		return val != "." && val != ".."
+	case "notion_page_id":
+		_, ok := extractNotionPageUUID32(val)
+		return ok
+	case "sanity_single_doc_query":
+		return isSanitySingleDocGROQ(val)
+	case "prismic_single_doc_query":
+		return isPrismicSingleDocQuery(val, false)
+	case "strapi_content_type":
+		return isValidStrapiContentType(val)
+	case "strapi_doc_id":
+		return isValidStrapiDocID(val)
 	default:
 		return false
 	}
+}
+
+var (
+	rePrismicSingleDocPred = newLazyRegexp(`(?i)(?:^|[^a-z0-9_])at\s*\(\s*(?:document\.(?:id|uid)|my\.[a-z0-9_-]+\.uid)\s*,`)
+	rePrismicAnyAtPred     = newLazyRegexp(`(?i)(?:^|[^a-z0-9_])at\s*\(`)
+)
+
+func isPrintableASCIIParam(val string) bool {
+	if val == "" {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		if val[i] < 0x20 || val[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+func isSanitySingleDocGROQ(val string) bool {
+	if !isPrintableASCIIParam(val) {
+		return false
+	}
+	trimmed := strings.TrimSpace(val)
+	if len(trimmed) < 5 || trimmed[0] != '*' {
+		return false
+	}
+	i := 1
+	for i < len(trimmed) && (trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\n' || trimmed[i] == '\r') {
+		i++
+	}
+	if i >= len(trimmed) || trimmed[i] != '[' {
+		return false
+	}
+	depth := 0
+	var quote byte
+	escaped := false
+	closeFilterIdx := -1
+	for ; i < len(trimmed); i++ {
+		c := trimmed[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '[' {
+			depth++
+		} else if c == ']' {
+			depth--
+			if depth == 0 {
+				closeFilterIdx = i
+				break
+			}
+		}
+	}
+	if closeFilterIdx < 0 || depth != 0 {
+		return false
+	}
+	rest := strings.TrimSpace(trimmed[closeFilterIdx+1:])
+	if !strings.HasPrefix(rest, "[0]") {
+		return false
+	}
+	afterSelector := strings.TrimSpace(rest[3:])
+	if afterSelector == "" {
+		return true
+	}
+	if afterSelector[0] != '{' {
+		return false
+	}
+	// Verify balanced projection `{...}` running to end of query (reject trailing slices/arrays).
+	braceDepth := 0
+	quote = 0
+	escaped = false
+	for j := 0; j < len(afterSelector); j++ {
+		c := afterSelector[j]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if c == '\\' {
+				escaped = true
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '{' {
+			braceDepth++
+		} else if c == '}' {
+			braceDepth--
+			if braceDepth == 0 {
+				return strings.TrimSpace(afterSelector[j+1:]) == ""
+			}
+		}
+	}
+	return false
+}
+
+func hasExactPageSize1(q url.Values) bool {
+	if len(q) == 0 {
+		return false
+	}
+	var matched []string
+	for k, vals := range q {
+		if strings.EqualFold(k, "pageSize") {
+			matched = append(matched, vals...)
+		}
+	}
+	return len(matched) == 1 && strings.TrimSpace(matched[0]) == "1"
+}
+
+func isPrismicSingleDocQuery(val string, hasPageSize1 bool) bool {
+	if !isPrintableASCIIParam(val) {
+		return false
+	}
+	if rePrismicSingleDocPred.MatchString(val) {
+		return true
+	}
+	if hasPageSize1 && rePrismicAnyAtPred.MatchString(val) {
+		return true
+	}
+	return false
+}
+
+func validatePrismicSingleDocQueryParam(val string, allowValues []string, minLen, maxLen int, hasPageSize1 bool) bool {
+	if minLen <= 0 {
+		minLen = 1
+	}
+	if maxLen <= 0 {
+		maxLen = 160
+	}
+	if len(val) < minLen || len(val) > maxLen {
+		return false
+	}
+	if len(allowValues) > 0 {
+		matched := false
+		for _, av := range allowValues {
+			if val == av {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return false
+		}
+	}
+	return isPrismicSingleDocQuery(val, hasPageSize1)
+}
+
+func isValidStrapiContentType(val string) bool {
+	if val == "" || len(val) > 80 {
+		return false
+	}
+	c0 := val[0]
+	if !((c0 >= 'a' && c0 <= 'z') || (c0 >= 'A' && c0 <= 'Z')) {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		b := val[i]
+		if !isASCIIAlnum(b) && b != '_' && b != '-' {
+			return false
+		}
+	}
+	low := strings.ToLower(val)
+	// Reject API version tokens (v0..v9, v10, v2024, etc.)
+	if low[0] == 'v' && len(low) >= 2 {
+		allDigits := true
+		for i := 1; i < len(low); i++ {
+			if low[i] < '0' || low[i] > '9' {
+				allDigits = false
+				break
+			}
+		}
+		if allDigits {
+			return false
+		}
+	}
+	switch low {
+	case "auth", "users", "upload", "graphql", "all", "list", "search", "export", "status", "health", "metrics", "admin", "oauth", "webhook", "webhooks":
+		return false
+	}
+	return true
+}
+
+func isValidStrapiDocID(val string) bool {
+	if val == "" || len(val) > 128 || val == "." || val == ".." {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		b := val[i]
+		if !isASCIIAlnum(b) && b != '_' && b != '-' && b != '.' && b != ':' && b != '~' {
+			return false
+		}
+	}
+	low := strings.ToLower(val)
+	if strings.HasSuffix(low, ".json") || strings.HasSuffix(low, ".xml") || strings.HasSuffix(low, ".csv") {
+		return false
+	}
+	switch low {
+	case "all", "list", "search", "export", "graphql", "users":
+		return false
+	}
+	return true
 }
 
 func isValidNpmTokenGo(s string) bool {

@@ -82,6 +82,9 @@ const suiteSpecs = [
   ['test/wave2b-commerce.test.ts', 'wave2b-commerce.test.mjs'],
   ['test/wave2b-search-reviews-locators.test.ts', 'wave2b-search-reviews-locators.test.mjs'],
   ['test/wave2b-cycling.test.ts', 'wave2b-cycling.test.mjs'],
+  ['test/wave2b-help-centers.test.ts', 'wave2b-help-centers.test.mjs'],
+  ['test/wave2b-communities.test.ts', 'wave2b-communities.test.mjs'],
+  ['test/wave2b-status-changelog-cms.test.ts', 'wave2b-status-changelog-cms.test.mjs'],
 ];
 
 try {

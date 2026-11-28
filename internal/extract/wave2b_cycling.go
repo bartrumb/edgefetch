@@ -137,15 +137,22 @@ func hasCyclingNegativeShellDeclHTML(rawHTML, baseURL string) bool {
 }
 
 func extractTitleLinearQuick(probe string) string {
-	open, ok := findOpenTagLinearDeclHTML(probe, "title", nil, 0)
+	src := probe
+	if strings.Contains(src, "<!--") {
+		src = stripHtmlCommentsLinearGo(src, false)
+	}
+	if indexFoldASCIIExtract(src, "<svg") >= 0 {
+		src = stripHTMLDropTagsDeclHTML(src, map[string]bool{"svg": true})
+	}
+	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
 	if !ok {
 		return ""
 	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(probe, "title", open.openEnd)
+	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
 	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
 		return ""
 	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(probe[open.openEnd:cStart]), 256)
+	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
 }
 
 func extractLinearScriptByPredDeclHTML(rawHTML string, pred func(attrStr string) bool, maxBytes int) []string {

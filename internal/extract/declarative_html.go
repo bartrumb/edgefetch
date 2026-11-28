@@ -447,12 +447,36 @@ func stripScriptsStylesNoscriptDeclHTML(rawHTML string) string {
 	})
 }
 
+func skipHTMLCommentDeclHTML(src string, commentStart int) int {
+	n := len(src)
+	bodyStart := commentStart + 4
+	if bodyStart >= n {
+		return n
+	}
+	if src[bodyStart] == '>' {
+		return bodyStart + 1
+	}
+	if bodyStart+1 < n && src[bodyStart] == '-' && src[bodyStart+1] == '>' {
+		return bodyStart + 2
+	}
+	stdRel := strings.Index(src[bodyStart:], "-->")
+	bangRel := strings.Index(src[bodyStart:], "--!>")
+	if stdRel < 0 && bangRel < 0 {
+		return n
+	}
+	if stdRel >= 0 && (bangRel < 0 || stdRel <= bangRel) {
+		return bodyStart + stdRel + 3
+	}
+	return bodyStart + bangRel + 4
+}
+
 func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string {
 	src := rawHTML
 	if len(src) > 2*1024*1024 {
 		src = src[:2*1024*1024]
 	}
 	lower := asciiLowerExtractString(src)
+	hasComments := strings.Contains(src, "<!--")
 	var sb strings.Builder
 	sb.Grow(len(src))
 	last := 0
@@ -462,6 +486,12 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 		tag, ok := scanNextHTMLTagQuoteAwareGo(src, pos, &noDbl, &noSgl)
 		if !ok {
 			break
+		}
+		if hasComments {
+			if cRel := strings.Index(src[pos:tag.start], "<!--"); cRel >= 0 {
+				pos = skipHTMLCommentDeclHTML(src, pos+cRel)
+				continue
+			}
 		}
 		if !dropTags[tag.tagLower] {
 			pos = tag.end
@@ -4124,7 +4154,12 @@ func executeDeclarativeHTMLRouteDeclHTML(
 		"small_search_html", "okendo_html", "judgeme_html", "stamped_loox_junip_html",
 		"trustpilot_html", "dealer_locator_pack_html",
 		"bike_index_html", "specialized_html", "outdoor_retail_specs_html",
-		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html":
+		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
+		"freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
+		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",
+		"confluence_public_html", "notion_public_site_html",
+		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
+		"status_page_pack_html", "changelog_roadmap_html", "headless_cms_html", "hubspot_cms_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)

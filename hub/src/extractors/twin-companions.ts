@@ -410,10 +410,11 @@ export function formatPlatformCompanionTwinPayload(params: {
   if (mode.startsWith('commerce:')) {
     return formatWave2aCommerceMode(mode.slice('commerce:'.length), params.rawBody, params.origUrl);
   }
-  if (mode.startsWith('json:')) {
+  if (mode.startsWith('json:') || mode.startsWith('text:')) {
+    const cleanMode = mode.startsWith('text:') ? mode.slice('text:'.length) : mode.slice('json:'.length);
     const res = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
       'format_wave2a_json',
-      { mode: mode.slice('json:'.length), origUrl: String(params.origUrl ?? '') },
+      { mode: cleanMode, origUrl: String(params.origUrl ?? '') },
       String(params.rawBody ?? ''),
     );
     return res.ok && res.doc ? res.doc : null;
@@ -464,7 +465,7 @@ export async function resolveAndFetchPlatformCompanionTwin(params: {
       const reply = await params.fetchBoundedTwin({
         url: targetUrl,
         tag,
-        kind: 'json',
+        kind: cand.accept && (cand.accept.includes('html') || cand.accept.includes('xml')) ? 'text' : 'json',
         accept: cand.accept || 'application/json',
         trustAdapterId: cand.adapterId!,
         ...(cand.headers && Object.keys(cand.headers).length > 0 ? { headers: cand.headers } : {}),

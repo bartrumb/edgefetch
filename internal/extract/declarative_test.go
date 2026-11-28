@@ -60,9 +60,11 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"arc-xp":                 true,
 		"atlassian-statuspage":   true,
 		"bazaarvoice":            true,
+		"changelog-roadmap-pack": true,
 		"dealer-locator-pack":    true,
 		"ecwid":                  true,
 		"hcl-websphere-commerce": true,
+		"hubspot-cms":            true,
 		"klevu":                  true,
 		"medusa":                 true,
 		"powerreviews":           true,
@@ -151,6 +153,11 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		{"stamped-loox-junip", "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957", false},
 		{"stamped-loox-junip", "https://api.juniphq.com/v1/display_settings?include=store", false},
 		{"hcl-websphere-commerce", "https://store.example.com/wcs/resources/store/10151/productview/byPartNumber/ABC100", false},
+		{"changelog-roadmap-pack", "https://updates.example.com/changelog.json", false},
+		{"hubspot-cms", "https://www.hubspot.com/_hcms/api/hubdb/v3/tables/12345/rows", false},
+		{"headless-cms-delivery", "https://cdn.contentful.com/spaces/s1/environments/master/entries/e1", true},
+		{"status-page-pack", "https://deno.instatus.com/summary.json", false},
+		{"vanilla-forums", "https://forum.onshape.com/discussion/32195/new-feature-codes", false},
 	} {
 		if tc.pageKey {
 			if mOff, okOff := ResolveDeclarativeTwin(tc.url); okOff || mOff != nil {
@@ -211,10 +218,23 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"https://www.google.com/search?q=edgefetch",
 		"https://www.google.com/maps/place/Boulder,+CO",
 		"https://www.google.com/maps/d/viewer?mid=short",
+		"https://shop.example.com/api/2024-01/graphql.json",
+		"https://api.example.com/api/v5/users",
 	}
 	for _, bad := range rejectURLs {
 		if m, ok := ResolveDeclarativeTwin(bad); ok {
 			t.Fatalf("expected %q to be rejected, got %+v", bad, m)
+		}
+	}
+	// Non-CMS /api/* paths must also stay rejected even with AllowPageKeyTwins=true
+	for _, badCMS := range []string{
+		"https://shop.example.com/api/2024-01/graphql.json",
+		"https://api.example.com/api/v5/users",
+		"https://api.example.com/api/articles/search",
+		"https://api.example.com/api/articles/42.json",
+	} {
+		if m, ok := ResolveDeclarativeTwinWithOptions(badCMS, DeclarativeResolveOptions{AllowPageKeyTwins: true}); ok {
+			t.Fatalf("expected %q to be rejected under AllowPageKeyTwins=true, got %+v", badCMS, m)
 		}
 	}
 }

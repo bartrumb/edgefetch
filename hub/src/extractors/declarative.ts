@@ -115,6 +115,7 @@ export interface DeclarativeHostMapSpec {
 export interface DeclarativeScanSegmentSpec {
   afterLiteral?: string;
   lastOrBeforeLiteral?: string;
+  scanLast?: boolean;
   param: string;
   charset?: DeclarativeCharset;
   stripPrefix?: string;
@@ -449,7 +450,14 @@ export type DeclarativeJsonMode =
   | 'stamped_loox_junip_reviews'
   | 'dealer_locator_pack'
   | 'bike_index_json'
-  | 'trailforks_api_json';
+  | 'trailforks_api_json'
+  | 'confluence_public'
+  | 'notion_public_site'
+  | 'vanilla_forums'
+  | 'status_page_pack'
+  | 'changelog_roadmap_json'
+  | 'headless_cms_doc'
+  | 'hubspot_hubdb_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -581,7 +589,22 @@ export type DeclarativeHtmlMode =
   | 'outdoor_retail_specs_html'
   | 'trailforks_mtb_html'
   | 'ebike_state_laws_html'
-  | 'cpsc_ebike_battery_html';
+  | 'cpsc_ebike_battery_html'
+  | 'freshdesk_portal_html'
+  | 'intercom_help_html'
+  | 'helpscout_docs_html'
+  | 'kb_platform_pack_html'
+  | 'servicenow_kb_html'
+  | 'salesforce_knowledge_html'
+  | 'confluence_public_html'
+  | 'notion_public_site_html'
+  | 'vanilla_forums_html'
+  | 'classic_forum_pack_html'
+  | 'modern_community_pack_html'
+  | 'status_page_pack_html'
+  | 'changelog_roadmap_html'
+  | 'headless_cms_html'
+  | 'hubspot_cms_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

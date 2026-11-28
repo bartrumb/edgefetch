@@ -34,7 +34,14 @@ func isWave2bJSONMode(mode string) bool {
 		"stamped_loox_junip_reviews",
 		"dealer_locator_pack",
 		"bike_index_json",
-		"trailforks_api_json":
+		"trailforks_api_json",
+		"confluence_public",
+		"notion_public_site",
+		"vanilla_forums",
+		"status_page_pack",
+		"changelog_roadmap_json",
+		"headless_cms_doc",
+		"hubspot_hubdb_json":
 		return true
 	default:
 		return false
@@ -88,6 +95,12 @@ func formatWave2bJSONMode(mode string, parsed any, params map[string]string, ori
 		return formatDealerLocatorPackJSON(parsed, origURL)
 	case "bike_index_json", "trailforks_api_json":
 		return formatWave2bCyclingJSONMode(mode, parsed, origURL)
+	case "confluence_public", "notion_public_site":
+		return formatWave2bHelpCenterJSONMode(mode, parsed, params, origURL)
+	case "vanilla_forums":
+		return formatWave2bCommunityJSONMode(mode, parsed, origURL)
+	case "status_page_pack", "changelog_roadmap_json", "headless_cms_doc", "hubspot_hubdb_json":
+		return formatWave2bStatusChangelogCMSJSONMode(mode, parsed, origURL)
 	default:
 		return nil, false
 	}
@@ -119,6 +132,24 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		"ebike_state_laws_html",
 		"cpsc_ebike_battery_html":
 		return runWave2bCyclingHTMLMode(mode, ctx, extractorID)
+	case "freshdesk_portal_html",
+		"intercom_help_html",
+		"helpscout_docs_html",
+		"kb_platform_pack_html",
+		"servicenow_kb_html",
+		"salesforce_knowledge_html",
+		"confluence_public_html",
+		"notion_public_site_html":
+		return runWave2bHelpCenterHTMLMode(mode, ctx, extractorID)
+	case "vanilla_forums_html",
+		"classic_forum_pack_html",
+		"modern_community_pack_html":
+		return runWave2bCommunityHTMLMode(mode, ctx, extractorID)
+	case "status_page_pack_html",
+		"changelog_roadmap_html",
+		"headless_cms_html",
+		"hubspot_cms_html":
+		return runWave2bStatusChangelogCMSHTMLMode(mode, ctx, extractorID)
 	default:
 		return nil
 	}

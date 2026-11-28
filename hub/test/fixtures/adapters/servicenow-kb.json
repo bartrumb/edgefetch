@@ -1,0 +1,35 @@
+{
+  "adapterId": "servicenow-kb",
+  "mode": "html",
+  "inputUrl": "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589",
+  "mockPayload": "<!doctype html><html ng-app=\"sn.$sp\" lang=\"en\"><head><title>KB0963589 - Now Support Portal</title><meta property=\"og:site_name\" content=\"Now Support Portal\"><script custom-tag=\"\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"TechArticle\",\"headline\":\"How to Configure MID Server Mutual Authentication\",\"datePublished\":\"2025-04-10T10:00:00Z\",\"dateModified\":\"2026-09-18T14:22:00Z\",\"keywords\":\"MID Server,mTLS,Security\",\"author\":{\"@type\":\"Organization\",\"name\":\"ServiceNow Support\"},\"articleBody\":\"<p>Upload the client certificate to the MID Server keystore and enable glide.mid.mtls.enabled on the instance.</p>\"}</script></head><body><div>Loading...</div></body></html>",
+  "expectTitleIncludes": "How to Configure MID Server Mutual Authentication",
+  "expectMarkdownIncludes": [
+    "ServiceNow Support",
+    "2026-09-18T14:22:00Z",
+    "glide.mid.mtls.enabled"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://support.servicenow.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Unable to load KB article.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Instance maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/sp.js\"></script></body></html>"
+    }
+  ]
+}

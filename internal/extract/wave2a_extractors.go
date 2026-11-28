@@ -219,6 +219,9 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	if len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
 		return nil, false
 	}
+	if mode == "changelog_beamer_html" {
+		return formatChangelogBeamerHTML(rawBytes, origURL, htmlToMD)
+	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {
 		return nil, false

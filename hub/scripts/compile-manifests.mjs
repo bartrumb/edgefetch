@@ -103,6 +103,21 @@ export const VALID_HTML_MODES = new Set([
   'trailforks_mtb_html',
   'ebike_state_laws_html',
   'cpsc_ebike_battery_html',
+  'freshdesk_portal_html',
+  'intercom_help_html',
+  'helpscout_docs_html',
+  'kb_platform_pack_html',
+  'servicenow_kb_html',
+  'salesforce_knowledge_html',
+  'confluence_public_html',
+  'notion_public_site_html',
+  'vanilla_forums_html',
+  'classic_forum_pack_html',
+  'modern_community_pack_html',
+  'status_page_pack_html',
+  'changelog_roadmap_html',
+  'headless_cms_html',
+  'hubspot_cms_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -321,7 +336,7 @@ const SCHEMA_KEYS = {
   hostSubdomain: new Set(['suffix', 'param', 'reserved', 'stripOptional2LetterRegion']),
   hostMap: new Set(['param', 'exact', 'stripWww', 'suffixSubdomain']),
   scanSegment: new Set([
-    'afterLiteral', 'lastOrBeforeLiteral', 'param', 'charset',
+    'afterLiteral', 'lastOrBeforeLiteral', 'scanLast', 'param', 'charset',
     'stripPrefix', 'stripSuffix', 'minLen', 'maxLen', 'transform',
   ]),
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
@@ -458,6 +473,9 @@ function validateMatch(match, ctxPath) {
   }
   if (match.scanSegment) {
     assertAllowedKeys(match.scanSegment, SCHEMA_KEYS.scanSegment, `${ctxPath}.scanSegment`);
+    if (match.scanSegment.scanLast !== undefined && typeof match.scanSegment.scanLast !== 'boolean') {
+      throw new Error(`${ctxPath}.scanSegment.scanLast: must be boolean`);
+    }
   }
   if (match.splitOnSegment) {
     assertAllowedKeys(match.splitOnSegment, SCHEMA_KEYS.splitOnSegment, `${ctxPath}.splitOnSegment`);

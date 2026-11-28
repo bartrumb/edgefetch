@@ -1,0 +1,60 @@
+# Shared Go + TypeScript Declarative Site Adapter: Notion Public Sites
+id: notion-public-site
+name: Notion Public Sites
+category: developer
+description: "Extracts public Notion site pages (*.notion.site and www.notion.so) via POST /api/v3/loadCachedPageChunk with fail-closed SSR HTML fallback."
+domains:
+  - www.notion.so
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .notion.site
+        param: siteSub
+      scanSegment:
+        scanLast: true
+        param: pageUuid
+        charset: notion_page_id
+        minLen: 32
+        maxLen: 200
+        transform: notion_uuid
+    twin:
+      fetchUrl: "https://{host}/api/v3/loadCachedPageChunk"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"page":{"id":"{pageUuid}"},"limit":50,"cursor":{"stack":[]},"chunkNumber":0,"verticalColumns":false}'
+    extract:
+      jsonMode: notion_public_site
+
+  - match:
+      hosts:
+        - www.notion.so
+        - notion.so
+      scanSegment:
+        scanLast: true
+        param: pageUuid
+        charset: notion_page_id
+        minLen: 32
+        maxLen: 200
+        transform: notion_uuid
+    twin:
+      fetchUrl: "https://{host}/api/v3/loadCachedPageChunk"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"page":{"id":"{pageUuid}"},"limit":50,"cursor":{"stack":[]},"chunkNumber":0,"verticalColumns":false}'
+    extract:
+      jsonMode: notion_public_site
+
+htmlRoutes:
+  - id: notion-public-site
+    match:
+      exactSegments: false
+    mode: notion_public_site_html

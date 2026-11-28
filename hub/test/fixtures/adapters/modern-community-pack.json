@@ -1,0 +1,42 @@
+{
+  "adapterId": "modern-community-pack",
+  "mode": "html",
+  "inputUrl": "https://community.broadcom.com/vmware-cloud-foundation/discussion/black-screen-after-upgrading-opensuse-leap-16-0-to-16-1-disabling-vmware-graphics-driver-restores-desktop",
+  "mockPayload": "<!doctype html><html><head><title>Black screen after upgrading openSUSE Leap 16.0 to 16.1 - Broadcom Community</title></head><body><h1 id=\"PageTitleH1\">VMware Workstation</h1><div class=\"messagetitle-container\"><span class=\"messagetitle\">Black screen after upgrading openSUSE Leap 16.0 to 16.1 - disabling VMware graphics driver restores desktop</span></div><ul id=\"DiscussionContentContainer\"><li class=\"depth0\"><a id=\"ctl00_MainCopy_NameLink\" biobubblekey=\"u-100\">BurkSchu</a><span class=\"timeAgoFormat\">Posted 3 days ago</span><div class=\"messageContentColumn\"><p>After upgrading openSUSE Leap 16.0 to 16.1, disabling 3D graphics acceleration in the VM display settings restores the X11/Wayland desktop cleanly.</p></div></li></ul></body></html>",
+  "expectTitleIncludes": "Black screen after upgrading openSUSE Leap 16.0 to 16.1",
+  "expectMarkdownIncludes": [
+    "Black screen after upgrading openSUSE Leap 16.0 to 16.1 - disabling VMware graphics driver restores desktop",
+    "BurkSchu",
+    "disabling 3D graphics acceleration"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-200-higher-logic-soft-404",
+      "status": 200,
+      "finalUrl": "https://community.broadcom.com/vmware-cloud-foundation/discussion/nonexistent-thread-999999",
+      "payload": "<!doctype html><html><head><title>Forum | Information</title></head><body><h1 id=\"PageTitleH1\">Information</h1><div class=\"alert\">The discussion you requested could not be found. Error Code: 8f2b1c4a-9999-4444-8888-1234567890ab</div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "finalUrl": "https://community.flutterflow.io/discussions/post/nonexistent-post-zzzz999999",
+      "payload": "<!doctype html><html><head><title>FlutterFlow Community</title></head><body><script>window.BM=window.Tribe;</script><main><h1>404 Not Found</h1></main></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://community.broadcom.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Community page unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Community platform maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/community.js\"></script></body></html>"
+    }
+  ]
+}

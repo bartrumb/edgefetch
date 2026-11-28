@@ -2142,6 +2142,56 @@
       ]
     },
     {
+      "id": "changelog-roadmap-pack",
+      "name": "Changelog & Roadmap Pack",
+      "category": "developer",
+      "description": "Extracts changelog releases and roadmap items from Canny, Productboard Portal, Headway, Beamer (via /loadMoreNews companion), and LaunchNotes.",
+      "domains": [
+        "feedback.canny.io",
+        "portal.productboard.com",
+        "headwayapp.co",
+        "app.getbeamer.com",
+        "updates.launchnotes.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://feedback.canny.io/changelog",
+        "https://portal.productboard.com/pb/1-productboard-portal/tabs/7-under-consideration",
+        "https://headwayapp.co/headway-changelog",
+        "https://app.getbeamer.com/beamer/changelog",
+        "https://updates.launchnotes.io/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/changelog.json",
+              "/releases.json",
+              "/updates.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "changelog_roadmap_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "changelog-roadmap-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "changelog_roadmap_html"
+        }
+      ]
+    },
+    {
       "id": "ckan",
       "name": "CKAN Open Data Portals (Data.gov, UK, AU, Canada & City Portals)",
       "category": "public-records",
@@ -2857,6 +2907,33 @@
       ]
     },
     {
+      "id": "classic-forum-pack",
+      "name": "Classic Forum Pack",
+      "category": "commerce-social",
+      "description": "Extracts structured posts, authors, timestamps, and quote blocks from Invision Community, vBulletin (vB3/4 & vB5), and phpBB thread HTML while rejecting HTTP 200 soft-404s.",
+      "domains": [
+        "gtaforums.com",
+        "forum.doom9.org",
+        "forum.image-line.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/",
+        "https://forum.doom9.org/showthread.php?t=187224",
+        "https://forum.image-line.com/viewtopic.php?t=343634"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "classic-forum-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "classic_forum_pack_html"
+        }
+      ]
+    },
+    {
       "id": "clinicaltrials",
       "name": "ClinicalTrials.gov Studies",
       "category": "research-health",
@@ -2999,6 +3076,127 @@
             "baseVar": "summary",
             "minExtraChars": 120
           }
+        }
+      ]
+    },
+    {
+      "id": "confluence-public",
+      "name": "Confluence Public Spaces",
+      "category": "developer",
+      "description": "Upgrades public Confluence /wiki/spaces/.../pages/{pageId} URLs to same-origin REST content API JSON twins with SSR HTML fallback; keyless public spaces only.",
+      "domains": [
+        "openmrs.atlassian.net",
+        "ecosystem.atlassian.net"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module",
+        "https://openmrs.atlassian.net/wiki/spaces/docs/overview"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/wiki/spaces/",
+            "exactSegments": false,
+            "pathSegments": [
+              "wiki",
+              "spaces",
+              {
+                "param": "space",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 80
+              },
+              "pages",
+              {
+                "param": "pageId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              },
+              {
+                "param": "slug",
+                "charset": "safe_subpath",
+                "optional": true,
+                "greedy": true
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/wiki/rest/api/content/{pageId}?expand=body.view,space,version,ancestors",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "confluence_public"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "wiki",
+              "rest",
+              "api",
+              "content",
+              {
+                "param": "pageId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "expand": "body.view,space,version,ancestors"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "confluence_public"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "wiki",
+              "api",
+              "v2",
+              "pages",
+              {
+                "param": "pageId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "body-format": "view"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "confluence_public"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "confluence-public",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "confluence_public_html"
         }
       ]
     },
@@ -5808,6 +6006,30 @@
       }
     },
     {
+      "id": "freshdesk-portal",
+      "name": "Freshdesk Support Portal",
+      "category": "developer",
+      "description": "Extracts Freshdesk support portal articles, folders, and categories from public knowledge base HTML.",
+      "domains": [
+        "support.freshdesk.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://support.freshdesk.com/support/solutions/articles/240170-setting-up-your-support-email-in-gmail-video-guide",
+        "https://support.freshdesk.com/support/solutions/folders/275395"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "freshdesk-portal",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "freshdesk_portal_html"
+        }
+      ]
+    },
+    {
       "id": "gem-ats",
       "name": "Gem Job Boards",
       "category": "jobs",
@@ -7380,6 +7602,293 @@
       ]
     },
     {
+      "id": "headless-cms-delivery",
+      "name": "Headless CMS Delivery",
+      "category": "developer",
+      "description": "Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful, Builder.io, and Strapi (gated by allowPageKeyTwins; falls back to HTML/JSON-LD when OFF).",
+      "domains": [
+        "3do82whm.apicdn.sanity.io",
+        "www.sanity.io",
+        "api.storyblok.com",
+        "www.storyblok.com",
+        "nextjs-starter-prismic-blog.cdn.prismic.io",
+        "prismic.io",
+        "cdn.contentful.com",
+        "cdn.builder.io",
+        "www.builder.io",
+        "strapi.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D",
+        "https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D",
+        "https://cdn.builder.io/api/v3/content/docs/9f6f5d07-9c2e-4b44-983a-3f065151247f?apiKey=YJIGb4i01jvw0SRdL5Bt",
+        "https://www.sanity.io/docs/content-lake"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "cdn.contentful.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "spaces",
+              {
+                "param": "spaceId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 64
+              },
+              "environments",
+              {
+                "param": "envId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 64
+              },
+              "entries",
+              {
+                "param": "entryId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 128
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.storyblok.com",
+              "api-us.storyblok.com"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "v2",
+              "cdn",
+              "stories",
+              {
+                "param": "slug",
+                "charset": "safe_subpath",
+                "minLen": 1,
+                "maxLen": 200,
+                "greedy": true
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "cdn.builder.io"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "api",
+              "v3",
+              "content",
+              {
+                "param": "model",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 80
+              },
+              {
+                "param": "entryId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 128
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".apicdn.sanity.io",
+              "param": "projectId"
+            },
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "version",
+                "charset": "url_seg",
+                "minLen": 4,
+                "maxLen": 24
+              },
+              "data",
+              "query",
+              {
+                "param": "dataset",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ],
+            "queryParams": [
+              {
+                "name": "query",
+                "param": "groqQuery",
+                "charset": "sanity_single_doc_query",
+                "minLen": 5,
+                "maxLen": 400
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".cdn.prismic.io",
+              "param": "repo"
+            },
+            "exactSegments": true,
+            "pathSegments": [
+              "api",
+              "v2",
+              "documents",
+              "search"
+            ],
+            "queryParams": [
+              {
+                "name": "q",
+                "param": "prismicQ",
+                "charset": "prismic_single_doc_query",
+                "minLen": 5,
+                "maxLen": 300
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "excludeSegmentSuffixes": [
+              ".json",
+              ".xml",
+              ".csv"
+            ],
+            "pathSegments": [
+              "api",
+              {
+                "param": "contentType",
+                "charset": "strapi_content_type",
+                "minLen": 1,
+                "maxLen": 80,
+                "reserved": [
+                  "auth",
+                  "users",
+                  "upload",
+                  "graphql",
+                  "all",
+                  "list",
+                  "search",
+                  "export",
+                  "v0",
+                  "v1",
+                  "v2",
+                  "v3",
+                  "v4",
+                  "v5",
+                  "v6",
+                  "v7",
+                  "v8",
+                  "v9"
+                ]
+              },
+              {
+                "param": "docId",
+                "charset": "strapi_doc_id",
+                "minLen": 1,
+                "maxLen": 128,
+                "reserved": [
+                  "all",
+                  "list",
+                  "search",
+                  "export",
+                  "graphql",
+                  "graphql.json",
+                  "users"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "headless_cms_doc"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "headless-cms-delivery",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "headless_cms_html"
+        }
+      ]
+    },
+    {
       "id": "headless-commerce",
       "name": "Headless & Enterprise Commerce (commercetools, Elastic Path, Kibo, Optimizely)",
       "category": "commerce-social",
@@ -7401,6 +7910,30 @@
             "exactSegments": false
           },
           "mode": "headless_commerce_html"
+        }
+      ]
+    },
+    {
+      "id": "helpscout-docs",
+      "name": "Help Scout Docs",
+      "category": "developer",
+      "description": "Extracts Help Scout Docs knowledge base articles and collections from server-rendered HTML and BreadcrumbList JSON-LD.",
+      "domains": [
+        "docs.helpscout.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://docs.helpscout.com/article/666-use-dkim-to-help-with-email-delivery",
+        "https://docs.helpscout.com/collection/1543-getting-started"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "helpscout-docs",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "helpscout_docs_html"
         }
       ]
     },
@@ -7953,6 +8486,89 @@
       ]
     },
     {
+      "id": "hubspot-cms",
+      "name": "HubSpot CMS",
+      "category": "developer",
+      "description": "Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/api/hubdb/v2/...) and HubSpot CMS HTML metadata while rejecting page_id:0 404s.",
+      "domains": [
+        "www.hubspot.com",
+        "developers.hubspot.com",
+        "www.smartbugmedia.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.hubspot.com/products/cms",
+        "https://www.smartbugmedia.com/",
+        "https://developers.hubspot.com/docs/cms/start-building"
+      ],
+      "routes": [
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "_hcms",
+              "api",
+              "hubdb",
+              "v3",
+              "tables",
+              {
+                "param": "tableId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 120
+              },
+              "rows"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "hubspot_hubdb_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "hs",
+              "api",
+              "hubdb",
+              "v2",
+              "tables",
+              {
+                "param": "tableId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 120
+              },
+              "rows"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "hubspot_hubdb_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "hubspot-cms",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "hubspot_cms_html"
+        }
+      ]
+    },
+    {
       "id": "huggingface",
       "name": "Hugging Face Models, Datasets & Spaces",
       "category": "genai",
@@ -8432,6 +9048,32 @@
       ]
     },
     {
+      "id": "intercom-help",
+      "name": "Intercom Help Center",
+      "category": "developer",
+      "description": "Extracts Intercom Help Center articles and collections from __NEXT_DATA__ hydration, JSON-LD, and semantic HTML.",
+      "domains": [
+        "support.claude.com",
+        "www.intercom.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://support.claude.com/en/articles/7996845-what-are-some-things-i-can-use-claude-for",
+        "https://support.claude.com/en/collections/4078531-claude"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "intercom-help",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "intercom_help_html"
+        }
+      ]
+    },
+    {
       "id": "internet-archive",
       "name": "Internet Archive Items (archive.org)",
       "category": "genai",
@@ -8792,6 +9434,33 @@
             "exactSegments": false
           },
           "mode": "judgeme_html"
+        }
+      ]
+    },
+    {
+      "id": "kb-platform-pack",
+      "name": "KB Platform Pack (Document360, Helpjuice, KnowledgeOwl)",
+      "category": "developer",
+      "description": "Extracts public knowledge base articles and categories across Document360, Helpjuice, and KnowledgeOwl.",
+      "domains": [
+        "docs.document360.com",
+        "help.helpjuice.com",
+        "support.knowledgeowl.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://docs.document360.com/docs/formatting",
+        "https://help.helpjuice.com/getting-started/what-is-a-knowledge-base",
+        "https://support.knowledgeowl.com/help/enable-single-sign-on-sso"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "kb-platform-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "kb_platform_pack_html"
         }
       ]
     },
@@ -9795,6 +10464,33 @@
       ]
     },
     {
+      "id": "modern-community-pack",
+      "name": "Modern Community Pack",
+      "category": "commerce-social",
+      "description": "Extracts community discussions, authors, and timestamps from Higher Logic, Bettermode (rendered SSR DOM only), and Circle HTML while rejecting soft-404s and empty shells.",
+      "domains": [
+        "community.broadcom.com",
+        "community.flutterflow.io",
+        "community.xano.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://community.broadcom.com/vmware-cloud-foundation/discussion/black-screen-after-upgrading-opensuse-leap-16-0-to-16-1-disabling-vmware-graphics-driver-restores-desktop",
+        "https://community.flutterflow.io/discussions/post/how-to-build-a-browser-based-instagram-story-viewer-with-flutterflow-lldyNB3IG314wPU",
+        "https://community.xano.com/ask-the-community/post/api-cache-bug-0GJQtNpHlTb471k"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "modern-community-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "modern_community_pack_html"
+        }
+      ]
+    },
+    {
       "id": "nfpa",
       "name": "NFPA Standards & Codes (www.nfpa.org)",
       "category": "public-records",
@@ -10443,6 +11139,85 @@
           }
         ]
       }
+    },
+    {
+      "id": "notion-public-site",
+      "name": "Notion Public Sites",
+      "category": "developer",
+      "description": "Extracts public Notion site pages (*.notion.site and www.notion.so) via POST /api/v3/loadCachedPageChunk with fail-closed SSR HTML fallback.",
+      "domains": [
+        "www.notion.so"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://matt-mike.notion.site/Matt-Mike-Data-Analyst-Portfolio-201029b2366680969986e484d1aa4373"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".notion.site",
+              "param": "siteSub"
+            },
+            "scanSegment": {
+              "scanLast": true,
+              "param": "pageUuid",
+              "charset": "notion_page_id",
+              "minLen": 32,
+              "maxLen": 200,
+              "transform": "notion_uuid"
+            }
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/v3/loadCachedPageChunk",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requestBody": "{\"page\":{\"id\":\"{pageUuid}\"},\"limit\":50,\"cursor\":{\"stack\":[]},\"chunkNumber\":0,\"verticalColumns\":false}"
+          },
+          "extract": {
+            "jsonMode": "notion_public_site"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.notion.so",
+              "notion.so"
+            ],
+            "scanSegment": {
+              "scanLast": true,
+              "param": "pageUuid",
+              "charset": "notion_page_id",
+              "minLen": 32,
+              "maxLen": 200,
+              "transform": "notion_uuid"
+            }
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/v3/loadCachedPageChunk",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requestBody": "{\"page\":{\"id\":\"{pageUuid}\"},\"limit\":50,\"cursor\":{\"stack\":[]},\"chunkNumber\":0,\"verticalColumns\":false}"
+          },
+          "extract": {
+            "jsonMode": "notion_public_site"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "notion-public-site",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "notion_public_site_html"
+        }
+      ]
     },
     {
       "id": "npm-registry",
@@ -15830,6 +16605,30 @@
       ]
     },
     {
+      "id": "salesforce-knowledge",
+      "name": "Salesforce Knowledge (Experience Cloud)",
+      "category": "developer",
+      "description": "Extracts public Salesforce Knowledge and Experience Cloud articles when SSR/hydrated DOM or TechArticle JSON-LD is present; rejects unhydrated Aura error shells and login redirects.",
+      "domains": [
+        "help.salesforce.com",
+        "help.mulesoft.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://help.salesforce.com/s/articleView?id=000391748&type=1"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "salesforce-knowledge",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "salesforce_knowledge_html"
+        }
+      ]
+    },
+    {
       "id": "sap-commerce-occ",
       "name": "SAP Commerce Cloud (OCC v2)",
       "category": "commerce-social",
@@ -16672,6 +17471,29 @@
           }
         ]
       }
+    },
+    {
+      "id": "servicenow-kb",
+      "name": "ServiceNow Knowledge Base",
+      "category": "developer",
+      "description": "Extracts public ServiceNow Knowledge Base articles from TechArticle JSON-LD and Service Portal KB DOM while rejecting soft-404 shells.",
+      "domains": [
+        "support.servicenow.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "servicenow-kb",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "servicenow_kb_html"
+        }
+      ]
     },
     {
       "id": "sfcc-demandware",
@@ -17826,6 +18648,84 @@
             "exactSegments": false
           },
           "mode": "stamped_loox_junip_html"
+        }
+      ]
+    },
+    {
+      "id": "status-page-pack",
+      "name": "Status Page Pack",
+      "category": "developer",
+      "description": "Extracts service status, components, and incidents from Instatus, Better Stack, Status.io, and Cachet public JSON endpoints and SSR HTML pages.",
+      "domains": [
+        "deno.instatus.com",
+        "status.instatus.com",
+        "status.betterstack.com",
+        "status.raycast.com",
+        "status.gitlab.com",
+        "demo.cachethq.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://deno.instatus.com/",
+        "https://deno.instatus.com/v2/components.json",
+        "https://status.betterstack.com/",
+        "https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7",
+        "https://demo.cachethq.io/api/v1/components"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/summary.json",
+              "/v2/components.json",
+              "/v2/incidents.json",
+              "/index.json",
+              "/api/v1/components",
+              "/api/v1/incidents",
+              "/api/v1/status"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "status_page_pack"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "1.0",
+              "status",
+              {
+                "param": "statusId",
+                "charset": "alnum",
+                "minLen": 16,
+                "maxLen": 48
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "status_page_pack"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "status-page-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "status_page_pack_html"
         }
       ]
     },
@@ -20130,6 +21030,105 @@
           }
         ]
       }
+    },
+    {
+      "id": "vanilla-forums",
+      "name": "Vanilla Forums",
+      "category": "commerce-social",
+      "description": "Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/discussions/{discussionID} JSON twins with HTML fallback.",
+      "domains": [
+        "forum.onshape.com",
+        "forum.polkaudio.com",
+        "forum.linuxfoundation.org"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://forum.onshape.com/discussion/32195/new-feature-codes",
+        "https://forum.onshape.com/api/v2/discussions/32195",
+        "https://forum.polkaudio.com/api/v2/discussions/163343"
+      ],
+      "routes": [
+        {
+          "match": {
+            "exactSegments": false,
+            "pathSegments": [
+              "discussion",
+              {
+                "param": "discussionID",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              },
+              {
+                "param": "slug",
+                "charset": "safe_subpath",
+                "optional": true,
+                "greedy": true
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/v2/discussions/{discussionID}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vanilla_forums"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "api",
+              "v2",
+              "discussions"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vanilla_forums"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "api",
+              "v2",
+              "discussions",
+              {
+                "param": "discussionID",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vanilla_forums"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "vanilla-forums",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "vanilla_forums_html"
+        }
+      ]
     },
     {
       "id": "vtex",

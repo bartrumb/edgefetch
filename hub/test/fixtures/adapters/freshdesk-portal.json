@@ -1,0 +1,36 @@
+{
+  "adapterId": "freshdesk-portal",
+  "mode": "html",
+  "inputUrl": "https://support.freshdesk.com/support/solutions/articles/240170-setting-up-your-support-email-in-gmail-video-guide",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Setting up your support email in Gmail - video guide : Freshdesk</title><meta property=\"og:site_name\" content=\"Freshdesk\"><meta property=\"og:title\" content=\"Setting up your support email in Gmail - video guide\"></head><body><main id=\"fw-main-content\" class=\"fw-main-wrapper\"><nav><a class=\"solution-hyper-link-color sol-breadcrumb\" href=\"/support/solutions\">Solutions</a><a class=\"solution-hyper-link-color sol-breadcrumb\" href=\"/support/solutions/folders/275395\">Email</a></nav><div class=\"article-main\"><p class=\"page-title\">Setting up your support email in Gmail - video guide</p><div class=\"author-info\">Modified on: Wed, 5 Jun, 2024 at 3:22 PM</div><div class=\"article-content-wrapper fw-content--single-article line-numbers\"><div class=\"plans-table hidden\"><p>Enterprise Plan Only</p></div><div class=\"css-article-navigation hidden\"><a href=\"/support/solutions/articles/240169\">Previous</a></div><p>Connect your Gmail support address to Freshdesk by configuring auto-forwarding in Gmail settings.</p><ol><li>Open Gmail Forwarding and POP/IMAP settings.</li><li>Add your Freshdesk support forwarding address and verify the confirmation email.</li></ol></div></div></main></body></html>",
+  "expectTitleIncludes": "Setting up your support email in Gmail",
+  "expectMarkdownIncludes": [
+    "Freshdesk",
+    "Solutions > Email",
+    "2024-06-05",
+    "auto-forwarding in Gmail settings"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>The page you were looking for doesn't exist (404)</title></head><body><h1>The page you were looking for doesn't exist.</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://support.freshdesk.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Unable to load article.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Support portal temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

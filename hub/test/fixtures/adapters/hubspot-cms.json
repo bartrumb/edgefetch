@@ -1,0 +1,35 @@
+{
+  "adapterId": "hubspot-cms",
+  "mode": "html",
+  "inputUrl": "https://www.hubspot.com/products/cms",
+  "mockPayload": "<!doctype html><html><head><title>Content Hub | HubSpot CMS</title><meta name=\"generator\" content=\"HubSpot\"><meta name=\"description\" content=\"Build and manage content pages with HubSpot CMS and HubDB.\"><script>var hsVars = { render_id: \"r-1\", page_id: 192837465, portal_id: 53, content_group_id: 101 };</script></head><body><main><div id=\"hs_cos_wrapper_post_body\" class=\"hs_cos_wrapper hs_cos_wrapper_type_rich_text\"><h1>Content Hub CMS</h1><p>Create dynamic data-driven pages powered by HubDB tables and serverless functions.</p></div></main></body></html>",
+  "expectTitleIncludes": "Content Hub CMS",
+  "expectMarkdownIncludes": [
+    "Content Hub CMS",
+    "dynamic data-driven pages powered by HubDB tables"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-page-id-zero",
+      "status": 404,
+      "finalUrl": "https://www.hubspot.com/nonexistent-page-999999",
+      "payload": "<!doctype html><html><head><title></title><meta name=\"generator\" content=\"HubSpot\"><script>var hsVars = { page_id: 0, portal_id: 53 };</script></head><body><main><p>No view mapper found to handle request.</p></main></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.hubspot.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Unable to load page.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>HubSpot CMS maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/hs.js\"></script></body></html>"
+    }
+  ]
+}

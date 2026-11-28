@@ -13,35 +13,43 @@ const (
 )
 
 var (
-	reVTEXProdID       = newLazyRegexp(`(?i)"productId"\s*:\s*"?([0-9A-Za-z_-]{1,64})"?`)
-	reSAPSiteOccBase   = newLazyRegexp(`(?i)(?:occ/v2/|baseSite["']?\s*[:=]\s*["'])([a-z0-9_-]{2,40})`)
-	reSAPPathCode      = newLazyRegexp(`(?i)/p/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
-	reOracleProdPath   = newLazyRegexp(`(?i)/product/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
-	reOracleRepoID     = newLazyRegexp(`(?i)"repositoryId"\s*:\s*"([A-Za-z0-9_.-]{2,80})"`)
-	reHCLWCSStoreID    = newLazyRegexp(`(?i)(?:/wcs/resources/store/|storeId["']?\s*[:=]\s*["']?)(\d{2,12})`)
-	reHCLWCSPartNum    = newLazyRegexp(`(?i)(?:partNumber["']?\s*[:=]\s*["']|/p/)([A-Za-z0-9_.-]{2,80})`)
-	reSearchspringSite = newLazyRegexp(`(?i)(?:siteId["']?\s*[:=]\s*["']?|data-searchspring-site=["']|searchspring\.net/sites/|searchspring\.net/search/v\d+/js/searchspring\.catalog\.js\?)([a-z0-9_-]{3,32})`)
-	reYotpoScript      = newLazyRegexp(`(?i)(?:staticw2\.yotpo\.com/([A-Za-z0-9]{12,64})/widget\.js|yotpo\.com/v1/loader/([A-Za-z0-9]{12,64}))`)
-	reYotpoAppKey      = newLazyRegexp(`(?i)data-appkey=["']([A-Za-z0-9]{12,64})["']`)
-	reYotpoProductID   = newLazyRegexp(`(?i)data-(?:yotpo-)?product-id=["']([A-Za-z0-9_.-]{1,80})["']`)
-	reStockistTag      = newLazyRegexp(`(?i)(?:stockist\.co/api/v1/|data-stockist-widget-tag=["'])([a-z0-9_-]{2,40})`)
-	reStoremapperID    = newLazyRegexp(`(?i)(?:storemapper\.co/api/users/|data-storemapper-id=["']|storemapper_user_id\s*[:=]\s*["']?)([A-Za-z0-9_-]{2,40})`)
-	reStoreRocketID    = newLazyRegexp(`(?i)(?:storerocket\.io/api/user/|data-storerocket-id=["'])([A-Za-z0-9_-]{2,40})`)
-	reAlgoliaSearch    = newLazyRegexp(`algoliasearch\(\s*["']([A-Za-z0-9]{6,20})["']\s*,\s*["']([a-zA-Z0-9]{16,64})["']`)
-	reAlgoliaIndex     = newLazyRegexp(`(?i)(?:indexName|data-algolia-index)\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
-	reBVPasskey        = newLazyRegexp(`(?i)passkey["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	reBVProductID      = newLazyRegexp(`(?i)(?:data-bv-product-id=|productId["']?\s*[:=]\s*["'])([A-Za-z0-9_.-]{1,80})`)
-	rePRApiKey         = newLazyRegexp(`(?i)(?:pr_api_key|api_key|apikey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	rePRMerchantID     = newLazyRegexp(`(?i)(?:pr_merchant_id|merchant_id|merchantId)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{2,40})["']`)
-	rePRPageID         = newLazyRegexp(`(?i)(?:pr_page_id|page_id|pageId)["']?\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
-	reYextApiKey       = newLazyRegexp(`(?i)(?:api_key|apiKey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	reKhorosMsgID      = newLazyRegexp(`(?i)/(?:td-p|m-p|ba-p|ta-p)/(\d{1,16})(?:[/?#]|$)`)
-	reEcwidScriptStore = newLazyRegexp(`(?i)app\.ecwid\.com/script\.js\?(\d{2,16})`)
-	reEcwidPublicTok   = newLazyRegexp(`\b(public_[A-Za-z0-9_-]{12,80})\b`)
-	reMedusaPubKey     = newLazyRegexp(`\b(pk_[A-Za-z0-9]{16,120})\b`)
-	reMedusaProdSlug   = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
-	reBigCartelProd    = newLazyRegexp(`(?i)^/product/([A-Za-z0-9_.-]{1,160})/?$`)
-	reSpreeProdPath    = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reVTEXProdID        = newLazyRegexp(`(?i)"productId"\s*:\s*"?([0-9A-Za-z_-]{1,64})"?`)
+	reSAPSiteOccBase    = newLazyRegexp(`(?i)(?:occ/v2/|baseSite["']?\s*[:=]\s*["'])([a-z0-9_-]{2,40})`)
+	reSAPPathCode       = newLazyRegexp(`(?i)/p/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
+	reOracleProdPath    = newLazyRegexp(`(?i)/product/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
+	reOracleRepoID      = newLazyRegexp(`(?i)"repositoryId"\s*:\s*"([A-Za-z0-9_.-]{2,80})"`)
+	reHCLWCSStoreID     = newLazyRegexp(`(?i)(?:/wcs/resources/store/|storeId["']?\s*[:=]\s*["']?)(\d{2,12})`)
+	reHCLWCSPartNum     = newLazyRegexp(`(?i)(?:partNumber["']?\s*[:=]\s*["']|/p/)([A-Za-z0-9_.-]{2,80})`)
+	reSearchspringSite  = newLazyRegexp(`(?i)(?:siteId["']?\s*[:=]\s*["']?|data-searchspring-site=["']|searchspring\.net/sites/|searchspring\.net/search/v\d+/js/searchspring\.catalog\.js\?)([a-z0-9_-]{3,32})`)
+	reYotpoScript       = newLazyRegexp(`(?i)(?:staticw2\.yotpo\.com/([A-Za-z0-9]{12,64})/widget\.js|yotpo\.com/v1/loader/([A-Za-z0-9]{12,64}))`)
+	reYotpoAppKey       = newLazyRegexp(`(?i)data-appkey=["']([A-Za-z0-9]{12,64})["']`)
+	reYotpoProductID    = newLazyRegexp(`(?i)data-(?:yotpo-)?product-id=["']([A-Za-z0-9_.-]{1,80})["']`)
+	reStockistTag       = newLazyRegexp(`(?i)(?:stockist\.co/api/v1/|data-stockist-widget-tag=["'])([a-z0-9_-]{2,40})`)
+	reStoremapperID     = newLazyRegexp(`(?i)(?:storemapper\.co/api/users/|data-storemapper-id=["']|storemapper_user_id\s*[:=]\s*["']?)([A-Za-z0-9_-]{2,40})`)
+	reStoreRocketID     = newLazyRegexp(`(?i)(?:storerocket\.io/api/user/|data-storerocket-id=["'])([A-Za-z0-9_-]{2,40})`)
+	reAlgoliaSearch     = newLazyRegexp(`algoliasearch\(\s*["']([A-Za-z0-9]{6,20})["']\s*,\s*["']([a-zA-Z0-9]{16,64})["']`)
+	reAlgoliaIndex      = newLazyRegexp(`(?i)(?:indexName|data-algolia-index)\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
+	reBVPasskey         = newLazyRegexp(`(?i)passkey["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	reBVProductID       = newLazyRegexp(`(?i)(?:data-bv-product-id=|productId["']?\s*[:=]\s*["'])([A-Za-z0-9_.-]{1,80})`)
+	rePRApiKey          = newLazyRegexp(`(?i)(?:pr_api_key|api_key|apikey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	rePRMerchantID      = newLazyRegexp(`(?i)(?:pr_merchant_id|merchant_id|merchantId)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{2,40})["']`)
+	rePRPageID          = newLazyRegexp(`(?i)(?:pr_page_id|page_id|pageId)["']?\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
+	reYextApiKey        = newLazyRegexp(`(?i)(?:api_key|apiKey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	reKhorosMsgID       = newLazyRegexp(`(?i)/(?:td-p|m-p|ba-p|ta-p)/(\d{1,16})(?:[/?#]|$)`)
+	reEcwidScriptStore  = newLazyRegexp(`(?i)app\.ecwid\.com/script\.js\?(\d{2,16})`)
+	reEcwidPublicTok    = newLazyRegexp(`\b(public_[A-Za-z0-9_-]{12,80})\b`)
+	reMedusaPubKey      = newLazyRegexp(`\b(pk_[A-Za-z0-9]{16,120})\b`)
+	reMedusaProdSlug    = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reBigCartelProd     = newLazyRegexp(`(?i)^/product/([A-Za-z0-9_.-]{1,160})/?$`)
+	reSpreeProdPath     = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reStatusIOID        = newLazyRegexp(`(?i)/pages/(?:history/)?([0-9a-f]{24})(?:[/?#]|$)`)
+	reBeamerProductID   = newLazyRegexp(`(?i)\b_product_id\s*=\s*["']([A-Za-z0-9_-]{4,40})["']`)
+	reBeamerLanguage    = newLazyRegexp(`(?i)\b_language\s*=\s*["']([A-Za-z_-]{2,10})["']`)
+	reHubSpotHubDBPath  = newLazyRegexp(`(?i)(/(?:_hcms/api/hubdb/v3|hs/api/hubdb/v2)/tables/[A-Za-z0-9_.-]{1,120}/rows)(?:[?"'\s<]|$)`)
+	reCMSContentfulPath = newLazyRegexp(`(?i)^/spaces/[^/]+/environments/[^/]+/entries/[^/]+/?$`)
+	reCMSStoryblokPath  = newLazyRegexp(`(?i)^/v2/cdn/stories/.+`)
+	reCMSBuilderPath    = newLazyRegexp(`(?i)^/api/v3/content/[^/]+/[^/]+/?$`)
+	reCMSStrapiPath     = newLazyRegexp(`(?i)^/api/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9_.-]{1,128})/?$`)
 )
 
 // PlatformTwinDiscoveryInput configures post-HTML companion twin discovery.
@@ -96,7 +104,8 @@ func isAllowedPlatformTwinHost(adapterID, candHost, pageHost string) bool {
 		"algolia", "searchspring", "bazaarvoice", "powerreviews", "yotpo",
 		"stockist", "storemapper", "storerocket", "yext-locator",
 		"constructor-io", "bloomreach-discovery", "klevu", "coveo", "small-search",
-		"okendo", "judge-me", "stamped-loox-junip", "dealer-locator-pack":
+		"okendo", "judge-me", "stamped-loox-junip", "dealer-locator-pack",
+		"vanilla-forums", "status-page-pack", "changelog-roadmap-pack", "headless-cms-delivery", "hubspot-cms":
 		return ch == ph
 	default:
 		return false
@@ -460,6 +469,25 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 							Accept:               "application/json",
 							RequiresPageKeyOptIn: true,
 							FormatMode:           "json:klevu",
+						}
+					}
+				}
+			case "headless-cms-delivery", "sanity", "storyblok", "prismic", "contentful", "builder-io", "strapi":
+				var cand string
+				if strings.TrimSpace(cfg.Endpoint) != "" && isSingleDocHeadlessCMSEndpoint(prov, cfg.Endpoint) {
+					cand = cfg.Endpoint
+				} else if prov == "strapi" && cfg.Index != "" && cfg.PageID != "" {
+					cand = fmt.Sprintf("https://%s/api/%s/%s", pageHost, url.PathEscape(cfg.Index), url.PathEscape(cfg.PageID))
+				}
+				if cand != "" {
+					if target := validatePlatformCandidateURL("headless-cms-delivery", cand, pageHost, in.SelfHost); target != "" {
+						return PlatformTwinCandidate{
+							Matched:              true,
+							AdapterID:            "headless-cms-delivery",
+							FetchURL:             target,
+							Accept:               "application/json",
+							RequiresPageKeyOptIn: true,
+							FormatMode:           "json:headless_cms_doc",
 						}
 					}
 				}
@@ -831,5 +859,111 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		}
 	}
 
+	// #56 status-page-pack (avoid Atlassian Statuspage markers)
+	lowPath := strings.ToLower(pageU.Path)
+	if !strings.Contains(markerSlice, "cdn.statuspage.io") &&
+		!strings.Contains(markerSlice, "sp-container") &&
+		!strings.Contains(markerSlice, "Powered by Statuspage") &&
+		!strings.HasSuffix(lowPath, ".json") &&
+		!strings.HasPrefix(lowPath, "/1.0/status/") &&
+		!strings.HasPrefix(lowPath, "/api/v1/") {
+		var statusCand string
+		if strings.Contains(markerSlice, "instatus") || strings.Contains(markerSlice, "Powered by Instatus") {
+			statusCand = fmt.Sprintf("https://%s/summary.json", pageHost)
+		} else if strings.Contains(markerSlice, "betterstack") || strings.Contains(markerSlice, "betteruptime") {
+			statusCand = fmt.Sprintf("https://%s/index.json", pageHost)
+		} else if strings.Contains(markerSlice, "status.io") || strings.Contains(markerSlice, "statusio") {
+			if sm := reStatusIOID.FindStringSubmatch(configSlice); len(sm) == 2 {
+				statusCand = fmt.Sprintf("https://%s/1.0/status/%s", pageHost, sm[1])
+			} else if sm := reStatusIOID.FindStringSubmatch(pageU.Path); len(sm) == 2 {
+				statusCand = fmt.Sprintf("https://%s/1.0/status/%s", pageHost, sm[1])
+			}
+		} else if strings.Contains(markerSlice, "Powered by Cachet") || strings.Contains(markerSlice, "cachethq") {
+			statusCand = fmt.Sprintf("https://%s/api/v1/components", pageHost)
+		}
+		if statusCand != "" {
+			if target := validatePlatformCandidateURL("status-page-pack", statusCand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "status-page-pack", FetchURL: target, Accept: "application/json", FormatMode: "json:status_page_pack"}
+			}
+		}
+	}
+
+	// #57 changelog-roadmap-pack (Beamer empty .feature.mockup skeleton -> same-origin /loadMoreNews)
+	if (strings.Contains(markerSlice, "feature mockup") || strings.Contains(markerSlice, "Powered by Beamer") || strings.Contains(markerSlice, "getbeamer.com")) &&
+		!strings.Contains(lowPath, "/loadmorenews") &&
+		!reWave2bBeamerIDAttr.MatchString(markerSlice) {
+		if pm := reBeamerProductID.FindStringSubmatch(configSlice); len(pm) == 2 {
+			lang := "EN"
+			if lm := reBeamerLanguage.FindStringSubmatch(configSlice); len(lm) == 2 {
+				lang = lm[1]
+			}
+			cand := fmt.Sprintf("https://%s/loadMoreNews?app_id=%s&language=%s&page=0", pageHost, url.QueryEscape(pm[1]), url.QueryEscape(lang))
+			if target := validatePlatformCandidateURL("changelog-roadmap-pack", cand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "changelog-roadmap-pack", FetchURL: target, Accept: "text/html", FormatMode: "text:changelog_beamer_html"}
+			}
+		}
+	}
+
+	// #60 hubspot-cms (strictly same-origin HubDB table endpoint; never target api.hubapi.com)
+	if (strings.Contains(markerSlice, `content="HubSpot"`) || strings.Contains(markerSlice, `content='HubSpot'`) || strings.Contains(markerSlice, "hsVars") || strings.Contains(markerSlice, "hs_cos_wrapper")) &&
+		!reWave2bHubSpotZeroPageID.MatchString(configSlice) &&
+		!strings.Contains(lowPath, "/hubdb/") {
+		if hm := reHubSpotHubDBPath.FindStringSubmatch(configSlice); len(hm) == 2 {
+			cand := fmt.Sprintf("https://%s%s", pageHost, hm[1])
+			if target := validatePlatformCandidateURL("hubspot-cms", cand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "hubspot-cms", FetchURL: target, Accept: "application/json", FormatMode: "json:hubspot_hubdb_json"}
+			}
+		}
+	}
+
 	return PlatformTwinCandidate{}
+}
+
+func isSingleDocHeadlessCMSEndpoint(prov, rawEndpoint string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawEndpoint))
+	if err != nil || strings.ToLower(u.Scheme) != "https" || u.User != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	p := u.Path
+	switch prov {
+	case "contentful":
+		return reCMSContentfulPath.MatchString(p)
+	case "storyblok":
+		return reCMSStoryblokPath.MatchString(p)
+	case "builder-io":
+		return reCMSBuilderPath.MatchString(p)
+	case "sanity":
+		return strings.Contains(p, "/data/query/") && isSanitySingleDocGROQ(u.Query().Get("query"))
+	case "prismic":
+		return p == "/api/v2/documents/search" && isPrismicSingleDocQuery(u.Query().Get("q"), hasExactPageSize1(u.Query()))
+	case "strapi":
+		m := reCMSStrapiPath.FindStringSubmatch(p)
+		if len(m) != 3 {
+			return false
+		}
+		return isValidStrapiContentType(m[1]) && isValidStrapiDocID(m[2])
+	default:
+		// Generic headless-cms-delivery single-doc check across any supported provider endpoint
+		if strings.Contains(host, "contentful") {
+			return reCMSContentfulPath.MatchString(p)
+		}
+		if strings.Contains(host, "storyblok") {
+			return reCMSStoryblokPath.MatchString(p)
+		}
+		if strings.Contains(host, "builder.io") {
+			return reCMSBuilderPath.MatchString(p)
+		}
+		if strings.Contains(host, "sanity.io") {
+			return strings.Contains(p, "/data/query/") && isSanitySingleDocGROQ(u.Query().Get("query"))
+		}
+		if strings.Contains(host, "prismic.io") {
+			return p == "/api/v2/documents/search" && isPrismicSingleDocQuery(u.Query().Get("q"), hasExactPageSize1(u.Query()))
+		}
+		m := reCMSStrapiPath.FindStringSubmatch(p)
+		if len(m) != 3 {
+			return false
+		}
+		return isValidStrapiContentType(m[1]) && isValidStrapiDocID(m[2])
+	}
 }

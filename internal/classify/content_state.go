@@ -73,6 +73,7 @@ var (
 	reScrubDomBlocksCSGo            = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style)>`)
 	reProseLeakBlocksCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>`)
 	reVisibleHTMLDropCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template|svg)\b[^>]*>.*?</(?:script|style|noscript|template|svg)>`)
+	reHeadBlockCSGo                 = newLazyRegexp(`(?is)<head\b[^>]*>.*?</head>`)
 	reH1BlockCSGo                   = newLazyRegexp(`(?is)<h1\b[^>]*>(.*?)</h1>`)
 	reMarkdownH1CSGo                = newLazyRegexp(`^(?:\s*\r?\n)*[ \t]{0,3}#{1,2}[ \t]+([^\r\n]{1,200})`)
 	reCloudflareTitleFullCSGo       = newLazyRegexp(`(?i)^(?:just a moment\.{0,3}|attention required!\s*\|\s*cloudflare|ddos-guard|checking your browser)$`)
@@ -87,12 +88,14 @@ var (
 	reSimpleTagAttrCSGo        = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
 	reWidgetSameHostHintCSGo   = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
 
-	reClosedPostingCSGo         = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
-	reSoft404H1CSGo             = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo       = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
-	reUnambiguousErrorTitleCSGo = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
-	reNotFoundBodyCSGo          = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
-	reLoginGateHeadingCSGo      = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
+	reClosedPostingCSGo          = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
+	reSoft404H1CSGo              = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
+	reNotFoundHeadingCSGo        = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
+	reUnambiguousErrorTitleCSGo  = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
+	reNotFoundBodyCSGo           = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
+	reForumStatusSoft404CSGo     = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
+	reStatusPageNotFoundJSONCSGo = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
+	reLoginGateHeadingCSGo       = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
@@ -1008,6 +1011,36 @@ func hasPasswordInputLinearCSGo(cleanVisibleHTML string) bool {
 	return found
 }
 
+func isStatusIOErrorJSONBody(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "{") {
+		return false
+	}
+	low := strings.ToLower(capStringBytesUTF8CSGo(trimmed, 8_192))
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	return reStatusPageNotFoundJSONCSGo.MatchString(low)
+}
+
+func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
+	stripped := cleanVisibleHTML
+	if strings.Contains(stripped, "<!--") {
+		stripped = reWafHTMLComments.ReplaceAllString(stripped, " ")
+	}
+	low := strings.ToLower(stripped)
+	if strings.Contains(low, "</head") {
+		stripped = reHeadBlockCSGo.ReplaceAllString(stripped, " ")
+	}
+	if strings.Contains(low, "</pre") ||
+		strings.Contains(low, "</code") ||
+		strings.Contains(low, "</blockquote") ||
+		strings.Contains(low, "</textarea") {
+		stripped = reScrubDomBlocksCSGo.ReplaceAllString(stripped, " ")
+	}
+	return stripped
+}
+
 // ClassifyContentState classifies a response into `"active"`, `"closed_posting"`, `"soft_404"`, `"temporarily_unavailable"`,
 // `"login_wall"`, or `"empty_shell"`
 // while applying word-count and structural vetoes so technical articles discussing HTTP 404 or authentication stay `"active"`.
@@ -1091,7 +1124,18 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		headingText := strings.TrimSpace(title + " " + h1Text)
 		isNotFoundHeading := headingText != "" && reNotFoundHeadingCSGo.MatchString(headingText)
-		isNotFoundBody := proseOnly != "" && reNotFoundBodyCSGo.MatchString(proseOnly)
+		isNotFoundBody := proseOnly != "" && (reNotFoundBodyCSGo.MatchString(proseOnly) || reForumStatusSoft404CSGo.MatchString(proseOnly) || isStatusIOErrorJSONBody(proseOnly))
+		if !isNotFoundBody && words == 0 && cleanVisibleHTML != "" &&
+			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+			visibleWindow := capStringBytesUTF8CSGo(stripVisibleSoft404NoiseCSGo(cleanVisibleHTML), 98_304)
+			visibleBody := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(visibleWindow, 98_304)))
+			if countWordsFromTextCSGo(visibleBody) < 60 &&
+				(reNotFoundBodyCSGo.MatchString(visibleBody) ||
+					reForumStatusSoft404CSGo.MatchString(visibleBody) ||
+					isStatusIOErrorJSONBody(cleanVisibleHTML)) {
+				isNotFoundBody = true
+			}
+		}
 		if isNotFoundHeading || (words < 60 && isNotFoundBody) {
 			return ContentStateResult{
 				State:      "soft_404",

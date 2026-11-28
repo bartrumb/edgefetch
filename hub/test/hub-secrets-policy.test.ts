@@ -94,6 +94,7 @@ test('hub secrets: catalog comes from Go and covers the provider + Cloudflare we
     'OTEL_EXPORTER_OTLP_HEADERS',
     'WEBHOOK_SECRET',
     'GOOGLE_MAPS_API_KEY',
+    'GLAMA_API_KEY',
     'CLOUDFLARE_ACCOUNT_ID',
     'CLOUDFLARE_WEBSEARCH_API_TOKEN',
     'CLOUDFLARE_AI_GATEWAY_ID',

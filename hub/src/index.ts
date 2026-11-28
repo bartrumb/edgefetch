@@ -254,6 +254,8 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   EDGEFETCH_CF_NATIVE_SPANS?: string;
   /** Google Maps Platform key for Places API (New) Text Search in the `company` tool (admin-managed secret). */
   GOOGLE_MAPS_API_KEY?: string;
+  /** Glama MCP directory API key; `discover_mcps` skips Glama without it (admin-managed secret). */
+  GLAMA_API_KEY?: string;
   WEBHOOK_SECRET?: string;
   EDGEFETCH_PUBLIC_ORIGIN?: string;
   EDGEFETCH_DISABLE_UPDATE_CHECK?: string;
@@ -2689,6 +2691,7 @@ export default {
               limit,
               fetchFn: safePublicFetch,
               selfHost: url.hostname,
+              ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
             });
             return { status: out.status, body: out as unknown as Record<string, unknown> };
           },
@@ -2780,6 +2783,7 @@ export default {
         vaultMasterKey: env.VAULT_MASTER_KEY,
         vaultStore,
         safePublicFetch,
+        ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
         selfHost: url.hostname,
         oauthStore,
         onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
@@ -3272,6 +3276,7 @@ export default {
             ...(Number.isFinite(rawLimit) ? { limit: rawLimit } : {}),
             fetchFn: safePublicFetch,
             selfHost: url.hostname,
+            ...(env.GLAMA_API_KEY ? { glamaApiKey: env.GLAMA_API_KEY } : {}),
           });
           return Response.json(out, { status: out.status, headers: { 'cache-control': 'no-store' } });
         });

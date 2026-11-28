@@ -313,6 +313,36 @@ const AGENT_PAGE_EVIDENCE_CHARS = 14_000;
 /** Opening of a long page always shown before the ranked passages (title, intro, table of contents). */
 const AGENT_PAGE_HEAD_CHARS = 1_500;
 
+/** Question and filler words that never identify the relevant part of a page. */
+const AGENT_FOCUS_STOPWORDS = new Set(
+  (
+    'a an and are as at be but by can could did do does for from had has have how i in into is it its me my of on or ' +
+    'our please should so tell than that the their them then there these they this those to us was we were what when ' +
+    'where which who whom why will with would you your answer answers sentence sentences source sources cite briefly ' +
+    'short list give find show explain describe summarize about any all also add adds added one two three few ' +
+    'several some many most more'
+  ).split(' '),
+);
+
+/**
+ * Turns the model's own page query plus the user's request into ranking terms: question and filler words are
+ * dropped, and a singular form is added for simple plurals (`packages` -> `package`), because the ranker keeps only
+ * its first 12 distinct terms and does no stemming. The model's query terms come first.
+ */
+export function buildAgentFocusQuery(modelQuery: string | undefined, request: string): string {
+  const terms: string[] = [];
+  const add = (t: string) => {
+    if (t.length >= 2 && !AGENT_FOCUS_STOPWORDS.has(t) && !terms.includes(t)) terms.push(t);
+  };
+  for (const raw of `${modelQuery ?? ''} ${request}`.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []) {
+    if (AGENT_FOCUS_STOPWORDS.has(raw)) continue;
+    add(raw);
+    if (raw.length > 4 && raw.endsWith('ies')) add(`${raw.slice(0, -3)}y`);
+    else if (raw.length > 3 && raw.endsWith('s') && !raw.endsWith('ss')) add(raw.slice(0, -1));
+  }
+  return terms.slice(0, 12).join(' ');
+}
+
 /**
  * Builds the agent's view of a page. A page that fits in `budget` is returned whole. A longer page is the opening
  * `AGENT_PAGE_HEAD_CHARS` plus the passages most relevant to `focus` (BM25-ranked with the hub's search chunker), in
@@ -1346,13 +1376,13 @@ export async function startOrExecuteAgentCall(params: {
             payload: {
               url: targetUrl,
               formats: schema ? ['markdown', { type: 'json', schema }] : ['markdown'],
-              ...(typeof args.query === 'string' && args.query.trim() ? { query: args.query.trim() } : {}),
               ...(typeof args.renderMode === 'string' ? { renderMode: args.renderMode } : {}),
               ...(acceptLanguageHeader ? { headers: { 'Accept-Language': acceptLanguageHeader } } : {}),
               ...(isPrivateRun ? { ephemeral: true } : {}),
-              // Without a model-supplied query, fetch the whole page once so a long page can be focused on the
-              // request below instead of cut off at its first few thousand characters.
-              maxChars: typeof args.query === 'string' && args.query.trim() ? AGENT_PAGE_EVIDENCE_CHARS : 200_000,
+              // Fetch the whole page once and focus it below with the model's query AND the user's request. Passing
+              // the model's query to scrape instead kept only scrape's top 5 passages for that narrow query, so
+              // each run saw a different slice of a long page (e.g. one release-notes section but not another).
+              maxChars: 200_000,
             },
             env: isPrivateRun ? {} : env,
             executeHubFetch,
@@ -1362,7 +1392,8 @@ export async function startOrExecuteAgentCall(params: {
             ...(scTracer ? { tracer: scTracer } : {}),
           });
           const fullMd = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
-          const pageFocus = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : prompt;
+          const modelPageQuery = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : undefined;
+          const pageFocus = buildAgentFocusQuery(modelPageQuery, prompt);
           const md = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_EVIDENCE_CHARS).text;
           const pageView = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_VIEW_CHARS);
           const meta = (scOut.body.metadata as Record<string, unknown> | undefined) ?? {};
@@ -1396,7 +1427,11 @@ export async function startOrExecuteAgentCall(params: {
             status: scOut.status === 200 ? 'ok' : 'error',
             startedAt: t0,
             durationMs: Date.now() - t0,
-            input: { url: targetUrl, ...(extractorId ? { extractorId } : {}) },
+            input: {
+              url: targetUrl,
+              ...(modelPageQuery ? { query: modelPageQuery } : {}),
+              ...(extractorId ? { extractorId } : {}),
+            },
             outputPreview: {
               status: scOut.status,
               title,

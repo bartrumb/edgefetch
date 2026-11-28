@@ -66,11 +66,14 @@ func isCommunityErrorTitle(title string) bool {
 	return false
 }
 
-func hasCommunityNegativeShell(rawHTML, baseURL string) bool {
-	if hasHelpCenterNegativeShellDeclHTML(rawHTML, baseURL) {
+func hasCommunityNegativeShellCtx(ctx *htmlExtractContextDeclHTML) bool {
+	if ctx == nil {
 		return true
 	}
-	probe := rawHTML
+	if ctx.getHelpCenterNeg() {
+		return true
+	}
+	probe := ctx.rawHTML
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
@@ -78,7 +81,7 @@ func hasCommunityNegativeShell(rawHTML, baseURL string) bool {
 	if isCommunityErrorTitle(title) {
 		return true
 	}
-	lower := asciiLowerExtractString(probe)
+	lower := ctx.getLowerProbe64K()
 	if strings.Contains(lower, "just a moment...") && strings.Contains(lower, "cloudflare") {
 		return true
 	}
@@ -452,7 +455,7 @@ func formatVanillaForumsDiscussionList(items []any, origURL string) (*Declarativ
 }
 
 func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML
@@ -605,7 +608,7 @@ func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 }
 
 func runClassicForumPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML
@@ -955,7 +958,7 @@ func buildClassicForumResult(
 }
 
 func runModernCommunityPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML

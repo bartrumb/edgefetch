@@ -1,0 +1,48 @@
+{
+  "adapterId": "state-legislatures",
+  "mode": "twin",
+  "inputUrl": "https://openstates.org/tx/bills/89/HB1/",
+  "expectedFetchUrl": "https://v3.openstates.org/bills/tx/89/HB1",
+  "mockPayload": "{\"id\":\"ocd-bill/tx-89-hb1\",\"session\":\"89\",\"jurisdiction\":{\"id\":\"ocd-jurisdiction/country:us/state:tx/government\",\"name\":\"Texas\"},\"identifier\":\"HB 1\",\"title\":\"General Appropriations Bill\",\"classification\":[\"bill\"],\"subject\":[\"Budget\",\"State Finance\"],\"created_at\":\"2025-01-15T12:00:00Z\",\"updated_at\":\"2025-02-01T12:00:00Z\",\"openstates_url\":\"https://openstates.org/tx/bills/89/HB%201/\",\"sponsorships\":[{\"name\":\"Rep. Bonnen\",\"primary\":true}],\"actions\":[{\"description\":\"Referred to Appropriations\"}]}",
+  "expectTitleIncludes": "General Appropriations Bill",
+  "expectMarkdownIncludes": [
+    "HB 1",
+    "Texas",
+    "Budget, State Finance",
+    "Referred to Appropriations"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    },
+    {
+      "name": "redirect-to-cross-origin-pluralpolicy",
+      "status": 200,
+      "finalUrl": "https://pluralpolicy.com/app/legislative-tracking/bill/details/tx-89-hb1",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Checking browser</div></body></html>"
+    },
+    {
+      "name": "api-key-missing-error",
+      "status": 403,
+      "payload": "{\"detail\":\"Must provide API Key as ?apikey or X-API-KEY\"}"
+    },
+    {
+      "name": "legiscan-api-error",
+      "status": 401,
+      "payload": "{\"status\":\"ERROR\",\"alert\":{\"message\":\"Invalid API key\"}}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Open States</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

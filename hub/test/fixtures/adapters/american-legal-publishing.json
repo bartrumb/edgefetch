@@ -1,0 +1,34 @@
+{
+  "adapterId": "american-legal-publishing",
+  "mode": "html",
+  "inputUrl": "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview",
+  "mockPayload": "<!doctype html><html><head><title>San Francisco Transportation Code | American Legal Publishing</title></head><body><main class=\"code-container\"><h1 class=\"code-title\">San Francisco Transportation Code</h1><div class=\"document-content\"><div class=\"law-section\"><h2 class=\"section-title\">Sec. 7.2.12 Bicycle Lanes</h2><p>Parking or standing a motor vehicle in a designated bicycle lane is prohibited.</p></div></div></main></body></html>",
+  "expectTitleIncludes": "San Francisco Transportation Code",
+  "expectMarkdownIncludes": [
+    "Sec. 7.2.12 Bicycle Lanes",
+    "designated bicycle lane is prohibited"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://codelibrary.amlegal.com/error",
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Just a moment...</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>American Legal</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

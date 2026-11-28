@@ -1,0 +1,44 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "twin",
+  "inputUrl": "https://api.nal.usda.gov/fdc/v1/food/171705",
+  "expectedFetchUrl": "https://api.nal.usda.gov/fdc/v1/food/171705",
+  "mockPayload": "{\"fdcId\":171705,\"description\":\"Avocados, raw, all commercial varieties\",\"dataType\":\"SR Legacy\",\"publicationDate\":\"4/1/2019\",\"foodNutrients\":[{\"nutrient\":{\"id\":1008,\"number\":\"208\",\"name\":\"Energy\",\"unitName\":\"kcal\"},\"amount\":160},{\"nutrient\":{\"id\":1003,\"number\":\"203\",\"name\":\"Protein\",\"unitName\":\"g\"},\"amount\":2}]}",
+  "expectTitleIncludes": "Avocados",
+  "expectMarkdownIncludes": [
+    "171705",
+    "SR Legacy",
+    "Energy",
+    "160",
+    "kcal"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Food not found\"}}"
+    },
+    {
+      "name": "http-403-api-key-invalid",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_INVALID\",\"message\":\"An invalid api_key was supplied.\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.nal.usda.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>FDC API Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1><p>USDA API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FoodData Central</title></head><body><app-root></app-root><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

@@ -2102,6 +2102,8 @@ export default {
                 selfHost: url.hostname,
                 source: `mcp-extract:${principal ?? 'client'}`,
                 userId: effectiveUserId,
+                ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                mcpVaultStore: vaultStore,
               });
               return { status: out.status, body: { via: out.via, ...out.body } };
             } finally {
@@ -3520,6 +3522,8 @@ export default {
               selfHost: url.hostname,
               source: `extract:${auth.principal}`,
               userId: callerUserId,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+              mcpVaultStore: vaultStore,
             });
             const isPrivateExtract =
               (out.body as { visibility?: string }).visibility === 'private' || isPrivateExtractReq;

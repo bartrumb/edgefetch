@@ -164,6 +164,29 @@
       ]
     },
     {
+      "id": "american-legal-publishing",
+      "name": "American Legal Publishing Municipal Codes",
+      "category": "public-records",
+      "description": "HTML extractor for American Legal Publishing Code Library municipal codes and ordinance sections.",
+      "domains": [
+        "codelibrary.amlegal.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview",
+        "https://codelibrary.amlegal.com/codes/chicago/latest/overview"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "american-legal-publishing",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "amlegal_html"
+        }
+      ]
+    },
+    {
       "id": "apple-app-store",
       "name": "Apple App Store",
       "category": "developer",
@@ -1440,6 +1463,64 @@
       ]
     },
     {
+      "id": "bea",
+      "name": "Bureau of Economic Analysis (BEA)",
+      "category": "finance",
+      "description": "U.S. Bureau of Economic Analysis apps.bea.gov JSON API adapter (NIPA/GDP/Regional/International) with bea.gov HTML fallback.",
+      "domains": [
+        "bea.gov",
+        "www.bea.gov",
+        "apps.bea.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON",
+        "https://www.bea.gov/data/gdp/gross-domestic-product"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "apps.bea.gov"
+            ],
+            "exactSegments": true,
+            "pathEquals": [
+              "/api/data",
+              "/API/data",
+              "/api/data/",
+              "/API/data/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "ResultFormat": "JSON"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "bea_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bea",
+          "match": {
+            "hosts": [
+              "bea.gov",
+              "www.bea.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "bea_html"
+        }
+      ]
+    },
+    {
       "id": "bicycleretailer",
       "name": "Bicycle Retailer & Industry News",
       "category": "commerce-social",
@@ -1813,6 +1894,79 @@
       ]
     },
     {
+      "id": "bls",
+      "name": "Bureau of Labor Statistics (BLS)",
+      "category": "public-records",
+      "description": "U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON adapter with bls.gov HTML fallback.",
+      "domains": [
+        "bls.gov",
+        "www.bls.gov",
+        "data.bls.gov",
+        "api.bls.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0",
+        "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+        "https://www.bls.gov/cpi/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.bls.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/publicAPI/v1/timeseries/data"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "bls_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.bls.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/publicAPI/v2/timeseries/data"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "bls_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bls",
+          "match": {
+            "hosts": [
+              "bls.gov",
+              "www.bls.gov",
+              "data.bls.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "bls_html"
+        }
+      ]
+    },
+    {
       "id": "bluesky-thread",
       "name": "Bluesky ATProto Post Threads",
       "category": "commerce-social",
@@ -2138,6 +2292,165 @@
           ],
           "bodyVar": "body",
           "preserveBodyLinksFromVar": "body"
+        }
+      ]
+    },
+    {
+      "id": "census",
+      "name": "U.S. Census Bureau Data API",
+      "category": "public-records",
+      "description": "U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json DCAT catalog adapter with data.census.gov fallback.",
+      "domains": [
+        "data.census.gov",
+        "api.census.gov",
+        "census.gov",
+        "www.census.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:06",
+        "https://api.census.gov/data.json",
+        "https://data.census.gov/profile/California?g=040XX00US06"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.census.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/data/",
+            "excludeSegmentSuffixes": [
+              ".html",
+              ".htm"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "census_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.census.gov"
+            ],
+            "exactSegments": true,
+            "pathEquals": [
+              "/data.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "census_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "census",
+          "match": {
+            "hosts": [
+              "data.census.gov",
+              "census.gov",
+              "www.census.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "census_html"
+        }
+      ]
+    },
+    {
+      "id": "cfpb-complaints",
+      "name": "CFPB Consumer Complaint Database",
+      "category": "finance",
+      "description": "Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Complaint Database JSON API v1 with HTML fallback.",
+      "domains": [
+        "www.consumerfinance.gov",
+        "consumerfinance.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968",
+        "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.consumerfinance.gov",
+              "consumerfinance.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "data-research",
+              "consumer-complaints",
+              "search",
+              "detail",
+              {
+                "param": "complaintId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/{complaintId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "cfpb_complaints_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.consumerfinance.gov",
+              "consumerfinance.gov"
+            ],
+            "pathPrefix": "/data-research/consumer-complaints/search/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "cfpb_complaints_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "cfpb-complaints",
+          "match": {
+            "hosts": [
+              "www.consumerfinance.gov",
+              "consumerfinance.gov"
+            ],
+            "pathPrefix": "/data-research/consumer-complaints/",
+            "exactSegments": false
+          },
+          "mode": "cfpb_complaints_html"
         }
       ]
     },
@@ -3080,6 +3393,58 @@
       ]
     },
     {
+      "id": "college-scorecard",
+      "name": "College Scorecard (U.S. Department of Education)",
+      "category": "public-records",
+      "description": "U.S. Department of Education College Scorecard API adapter scoped to api.data.gov/ed/collegescorecard with compact default fields.",
+      "domains": [
+        "collegescorecard.ed.gov",
+        "api.data.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027",
+        "https://collegescorecard.ed.gov/school/?166027-Harvard-University"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.data.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/ed/collegescorecard"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "fields": "id,school.name,school.city,school.state,school.school_url,latest.student.size,latest.admissions.admission_rate.overall,latest.cost.tuition.in_state,latest.cost.tuition.out_of_state,latest.earnings.10_yrs_after_entry.median",
+              "per_page": "10"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "college_scorecard_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "college-scorecard",
+          "match": {
+            "hosts": [
+              "collegescorecard.ed.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "college_scorecard_html"
+        }
+      ]
+    },
+    {
       "id": "confluence-public",
       "name": "Confluence Public Spaces",
       "category": "developer",
@@ -3197,6 +3562,344 @@
             "exactSegments": false
           },
           "mode": "confluence_public_html"
+        }
+      ]
+    },
+    {
+      "id": "congress-gov",
+      "name": "Congress.gov Federal Legislation",
+      "category": "public-records",
+      "description": "Official api.congress.gov v3 API adapter for federal bills, amendments, nominations, committees, and members with HTML fallback for www.congress.gov.",
+      "domains": [
+        "congress.gov",
+        "www.congress.gov",
+        "api.congress.gov"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 2000,
+      "exampleUrls": [
+        "https://api.congress.gov/v3/bill/118/hr/815?format=json",
+        "https://www.congress.gov/bill/118th-congress/house-bill/815"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.congress.gov"
+            ],
+            "pathPrefix": "/v3/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "house-bill",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/hr/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "senate-bill",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/s/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "house-joint-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/hjres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "senate-joint-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/sjres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "house-concurrent-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/hconres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "senate-concurrent-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/sconres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "house-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/hres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "bill",
+              {
+                "param": "congress",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 20,
+                "transform": "leading_digits"
+              },
+              "senate-resolution",
+              {
+                "param": "billNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 8
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.congress.gov/v3/bill/{congress}/sres/{billNumber}?format=json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "congress_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "congress-gov",
+          "match": {
+            "hosts": [
+              "congress.gov",
+              "www.congress.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "congress_gov_html"
         }
       ]
     },
@@ -3350,6 +4053,96 @@
           "titleTemplate": "{title}",
           "bodyVar": "body",
           "preserveBodyLinksFromVar": "body"
+        }
+      ]
+    },
+    {
+      "id": "courtlistener",
+      "name": "CourtListener Federal & State Case Law",
+      "category": "public-records",
+      "description": "Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets, and court metadata with HTML fallback.",
+      "domains": [
+        "courtlistener.com",
+        "www.courtlistener.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.courtlistener.com/api/rest/v4/courts/scotus/",
+        "https://www.courtlistener.com/api/rest/v4/clusters/108713/",
+        "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/api/rest/v4/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "courtlistener_v4_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": false,
+            "pathSegments": [
+              "opinion",
+              {
+                "param": "clusterId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.courtlistener.com/api/rest/v4/clusters/{clusterId}/",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "courtlistener_v4_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": false,
+            "pathSegments": [
+              "docket",
+              {
+                "param": "docketId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.courtlistener.com/api/rest/v4/dockets/{docketId}/",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "courtlistener_v4_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "courtlistener",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "courtlistener_html"
         }
       ]
     },
@@ -4995,6 +5788,104 @@
       ]
     },
     {
+      "id": "ecfr",
+      "name": "Electronic Code of Federal Regulations (eCFR)",
+      "category": "public-records",
+      "description": "Public eCFR Versioner and Search API adapter enforcing strict robots.txt politeness on structure, ancestry, versions, titles, and search endpoints.",
+      "domains": [
+        "ecfr.gov",
+        "www.ecfr.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.ecfr.gov/api/versioner/v1/titles.json",
+        "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512",
+        "https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "pathEquals": [
+                  "/api/versioner/v1/titles.json",
+                  "/api/search/v1/results",
+                  "/api/admin/v1/agencies.json"
+                ]
+              },
+              {
+                "pathPrefix": "/api/versioner/v1/structure/"
+              },
+              {
+                "pathPrefix": "/api/versioner/v1/ancestry/"
+              },
+              {
+                "pathPrefix": "/api/versioner/v1/versions/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "ecfr_api_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": false,
+            "pathSegments": [
+              "current",
+              {
+                "param": "title",
+                "charset": "alnum_dash",
+                "stripPrefix": "title-",
+                "minLen": 1,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.ecfr.gov/api/search/v1/results?query=title+{title}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "ecfr_api_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ecode360-general-code",
+      "name": "eCode360 Municipal Codes",
+      "category": "public-records",
+      "description": "HTML extractor for General Code eCode360 municipal ordinances, chapters, and statutory sections.",
+      "domains": [
+        "ecode360.com",
+        "www.ecode360.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://ecode360.com/NY0101",
+        "https://ecode360.com/SA0422"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "ecode360-general-code",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "ecode360_html"
+        }
+      ]
+    },
+    {
       "id": "ecwid",
       "name": "Ecwid Storefronts & REST API v3",
       "category": "commerce-social",
@@ -5080,6 +5971,57 @@
             "exactSegments": false
           },
           "mode": "ecwid_html"
+        }
+      ]
+    },
+    {
+      "id": "eia",
+      "name": "U.S. Energy Information Administration (EIA)",
+      "category": "public-records",
+      "description": "U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.gov HTML table/prose fallback.",
+      "domains": [
+        "eia.gov",
+        "www.eia.gov",
+        "api.eia.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.eia.gov/v2/petroleum/pri/gnd/data/?frequency=weekly&data[0]=value&length=10",
+        "https://www.eia.gov/opendata/",
+        "https://www.eia.gov/petroleum/gasdiesel/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.eia.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/v2/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "eia_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "eia",
+          "match": {
+            "hosts": [
+              "eia.gov",
+              "www.eia.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "eia_html"
         }
       ]
     },
@@ -5717,6 +6659,212 @@
       ]
     },
     {
+      "id": "fdic-bankfind",
+      "name": "FDIC BankFind Suite",
+      "category": "finance",
+      "description": "Extracts insured institution profiles and failed bank lists directly from api.fdic.gov/banks/ (avoiding banks.data.fdic.gov/api 301 redirects) with 1 req/s politeness and SPA shell rejection.",
+      "domains": [
+        "banks.data.fdic.gov",
+        "api.fdic.gov",
+        "www.fdic.gov",
+        "fdic.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1",
+        "https://www.fdic.gov/resources/resolutions/bank-failures/",
+        "https://api.fdic.gov/banks/failures?limit=1"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.fdic.gov"
+            ],
+            "pathPrefix": "/banks/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fdic_bankfind_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "banks.data.fdic.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "api",
+              {
+                "param": "endpoint",
+                "charset": "url_seg",
+                "minLen": 2,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.fdic.gov/banks/{endpoint}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fdic_bankfind_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.fdic.gov",
+              "fdic.gov"
+            ],
+            "pathPrefix": "/resources/resolutions/bank-failures"
+          },
+          "twin": {
+            "fetchUrl": "https://api.fdic.gov/banks/failures?sort_by=FAILDATE&sort_order=DESC&limit=25",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fdic_bankfind_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "fdic-bankfind",
+          "match": {
+            "hosts": [
+              "banks.data.fdic.gov",
+              "www.fdic.gov",
+              "fdic.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "fdic_bankfind_html"
+        }
+      ]
+    },
+    {
+      "id": "fec",
+      "name": "FEC Campaign Finance",
+      "category": "public-records",
+      "description": "Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON summaries via api.data.gov key helper with HTML fallback.",
+      "domains": [
+        "www.fec.gov",
+        "fec.gov",
+        "api.open.fec.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.fec.gov/data/candidate/S8FL00216/",
+        "https://api.open.fec.gov/v1/candidate/S8FL00216/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.fec.gov",
+              "fec.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "data",
+              "candidate",
+              {
+                "param": "candId",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.open.fec.gov/v1/candidate/{candId}/",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fec_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.fec.gov",
+              "fec.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "data",
+              "committee",
+              {
+                "param": "commId",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.open.fec.gov/v1/committee/{commId}/",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fec_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.open.fec.gov"
+            ],
+            "pathPrefix": "/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fec_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "fec",
+          "match": {
+            "hosts": [
+              "www.fec.gov",
+              "fec.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "fec_html"
+        }
+      ]
+    },
+    {
       "id": "federal-register",
       "name": "Federal Register",
       "category": "public-records",
@@ -6004,6 +7152,248 @@
           "xmlUrl"
         ]
       }
+    },
+    {
+      "id": "finra-brokercheck",
+      "name": "FINRA BrokerCheck",
+      "category": "finance",
+      "description": "Pre-fetch detect-only guidance stub for brokercheck.finra.org directing callers to the FINRA BrokerCheck Official Data Download / SEC IAPD or user-authorized MCP.",
+      "domains": [
+        "brokercheck.finra.org"
+      ],
+      "auth_mode": "detect-only",
+      "exampleUrls": [
+        "https://brokercheck.finra.org/individual/summary/123456"
+      ],
+      "detect_only": {
+        "official_api": "FINRA BrokerCheck Official Data Download / SEC IAPD",
+        "recommended_mcp": "finra-brokercheck",
+        "allow_json_ld_fallback": false,
+        "reason": "FINRA BrokerCheck restricts automated scraping.",
+        "guidance": "FINRA BrokerCheck restricts automated scraping; use the official API or user-authorized MCP."
+      }
+    },
+    {
+      "id": "fpds-sam-contract-awards",
+      "name": "FPDS & SAM.gov Contract Awards",
+      "category": "public-records",
+      "description": "Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-authenticated api.sam.gov/contract-awards JSON without colliding with sam-gov.",
+      "domains": [
+        "fpds.gov",
+        "www.fpds.gov"
+      ],
+      "universalEngine": true,
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=LAST_MOD_DATE:[2026/06/25,2026/06/26]",
+        "https://api.sam.gov/contract-awards/v1/search?limit=1"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "fpds.gov",
+              "www.fpds.gov"
+            ],
+            "pathEquals": [
+              "/ezsearch/FEEDS/ATOM"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "FEEDNAME": "PUBLIC"
+            },
+            "kind": "text",
+            "accept": "application/atom+xml",
+            "auth_mode": "pub",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "fpds_atom_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "fpds.gov",
+              "www.fpds.gov"
+            ],
+            "pathEquals": [
+              "/ezsearch/search.do"
+            ],
+            "queryParams": [
+              {
+                "name": "q",
+                "param": "q",
+                "charset": "safe_subpath",
+                "minLen": 1,
+                "maxLen": 240
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q={q}",
+            "kind": "text",
+            "accept": "application/atom+xml",
+            "auth_mode": "pub",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "fpds_atom_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "fpds.gov",
+              "www.fpds.gov"
+            ],
+            "pathEquals": [
+              "/ezsearch/search.do"
+            ],
+            "queryParams": [
+              {
+                "name": "s",
+                "param": "s",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&s={s}",
+            "kind": "text",
+            "accept": "application/atom+xml",
+            "auth_mode": "pub",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "fpds_atom_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.sam.gov"
+            ],
+            "pathPrefix": "/contract-awards"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fpds_sam_awards_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "fpds-sam-contract-awards",
+          "match": {
+            "hosts": [
+              "fpds.gov",
+              "www.fpds.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "fpds_sam_awards_html"
+        }
+      ]
+    },
+    {
+      "id": "fred",
+      "name": "FRED Economic Data",
+      "category": "finance",
+      "description": "Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter with stlouisfed.org HTML series fallback.",
+      "domains": [
+        "fred.stlouisfed.org",
+        "api.stlouisfed.org"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://fred.stlouisfed.org/series/GDP",
+        "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json",
+        "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.stlouisfed.org"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/fred/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "file_type": "json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "fred_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "fred.stlouisfed.org"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "series",
+              {
+                "param": "seriesId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.stlouisfed.org/fred/series/observations?series_id={seriesId}&file_type=json&limit=25&sort_order=desc",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "fred_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "fred",
+          "match": {
+            "hosts": [
+              "fred.stlouisfed.org"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "series",
+              {
+                "param": "seriesId",
+                "charset": "alnum_dash",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "mode": "fred_html"
+        }
+      ]
     },
     {
       "id": "freshdesk-portal",
@@ -6851,6 +8241,86 @@
               "textVar": "desc"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "grants-gov",
+      "name": "Grants.gov Federal Grant Opportunities",
+      "category": "public-records",
+      "description": "Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1/api/fetchOpportunity JSON with HTML fallback.",
+      "domains": [
+        "grants.gov",
+        "www.grants.gov",
+        "api.grants.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.grants.gov/search-results-detail/357601",
+        "https://api.grants.gov/v1/api/fetchOpportunity"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "grants.gov",
+              "www.grants.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "search-results-detail",
+              {
+                "param": "oppId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.grants.gov/v1/api/fetchOpportunity",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requestBody": "{\"opportunityId\":{oppId}}",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "grants_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.grants.gov"
+            ],
+            "pathPrefix": "/v1/api/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "grants_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "grants-gov",
+          "match": {
+            "hosts": [
+              "grants.gov",
+              "www.grants.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "grants_gov_html"
         }
       ]
     },
@@ -9257,6 +10727,83 @@
       }
     },
     {
+      "id": "irs-teos",
+      "name": "IRS Tax Exempt Organization Search (TEOS)",
+      "category": "public-records",
+      "description": "Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records while respecting robots.txt and strictly rejecting Akamai WAF challenge pages.",
+      "domains": [
+        "apps.irs.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://apps.irs.gov/app/eos/allSearch?ein=521693387",
+        "https://apps.irs.gov/app/eos/details/521693387"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "apps.irs.gov"
+            ],
+            "pathPrefix": "/app/eos/allSearch"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "irs_teos_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "apps.irs.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "app",
+              "eos",
+              "details",
+              {
+                "param": "ein",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://apps.irs.gov/app/eos/allSearch?ein={ein}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "irs_teos_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "irs-teos",
+          "match": {
+            "hosts": [
+              "apps.irs.gov"
+            ],
+            "pathPrefix": "/app/eos/",
+            "exactSegments": false
+          },
+          "mode": "irs_teos_html"
+        }
+      ]
+    },
+    {
       "id": "jazzhr",
       "name": "JazzHR Career Boards (applytojob.com)",
       "category": "jobs",
@@ -10487,6 +12034,182 @@
             "exactSegments": false
           },
           "mode": "modern_community_pack_html"
+        }
+      ]
+    },
+    {
+      "id": "municode",
+      "name": "Municode Municipal Codes",
+      "category": "public-records",
+      "description": "Municode API JSON and municipal code library HTML adapter for city and county ordinances.",
+      "domains": [
+        "library.municode.com",
+        "api.municode.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://library.municode.com/tx/austin/codes/code_of_ordinances",
+        "https://api.municode.com/States"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.municode.com"
+            ],
+            "pathPrefix": "/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "municode_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "municode",
+          "match": {
+            "hosts": [
+              "library.municode.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "municode_html"
+        }
+      ]
+    },
+    {
+      "id": "nces-ipeds",
+      "name": "NCES IPEDS & Urban Institute Education Data",
+      "category": "public-records",
+      "description": "NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute Education Data API JSON support (strict robots).",
+      "domains": [
+        "nces.ed.gov",
+        "educationdata.urban.org"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://nces.ed.gov/ipeds/use-the-data",
+        "https://nces.ed.gov/programs/digest/current_tables.asp",
+        "https://educationdata.urban.org/documentation/colleges.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "educationdata.urban.org"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "nces_ipeds_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "nces-ipeds",
+          "match": {
+            "hosts": [
+              "nces.ed.gov",
+              "educationdata.urban.org"
+            ],
+            "exactSegments": false
+          },
+          "mode": "nces_ipeds_html"
+        }
+      ]
+    },
+    {
+      "id": "ncua-credit-unions",
+      "name": "NCUA Credit Union Lookup",
+      "category": "finance",
+      "description": "Extracts NCUA credit union details and call report pages with strict robots.txt enforcement (honoring mapping.ncua.gov Disallow /) and ncua.gov HTML fallback.",
+      "domains": [
+        "mapping.ncua.gov",
+        "ncua.gov",
+        "www.ncua.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://ncua.gov/analysis/credit-union-corporate-call-report-data",
+        "https://mapping.ncua.gov/CreditUnionDetails/60006"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "mapping.ncua.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "CreditUnionDetails",
+              {
+                "param": "charter",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://mapping.ncua.gov/api/CreditUnionDetails/{charter}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "ncua_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "mapping.ncua.gov"
+            ],
+            "pathPrefix": "/api/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "ncua_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "ncua-credit-unions",
+          "match": {
+            "hosts": [
+              "ncua.gov",
+              "www.ncua.gov",
+              "mapping.ncua.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "ncua_html"
         }
       ]
     },
@@ -12041,6 +13764,90 @@
       }
     },
     {
+      "id": "opencorporates",
+      "name": "OpenCorporates Company Registry",
+      "category": "public-records",
+      "description": "Upgrades opencorporates.com company pages to key-authenticated OpenCorporates API v0.4 JSON with clean public HTML attributes fallback when unconfigured.",
+      "domains": [
+        "opencorporates.com",
+        "www.opencorporates.com",
+        "api.opencorporates.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://opencorporates.com/companies/us_de/3857729",
+        "https://api.opencorporates.com/v0.4/companies/us_de/3857729"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "opencorporates.com",
+              "www.opencorporates.com"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "companies",
+              {
+                "param": "jurisdiction",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 16
+              },
+              {
+                "param": "companyNumber",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.opencorporates.com/v0.4/companies/{jurisdiction}/{companyNumber}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "opencorporates_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.opencorporates.com"
+            ],
+            "pathPrefix": "/v0.4/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "opencorporates_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "opencorporates",
+          "match": {
+            "hosts": [
+              "opencorporates.com",
+              "www.opencorporates.com"
+            ],
+            "pathPrefix": "/companies/",
+            "exactSegments": false
+          },
+          "mode": "opencorporates_html"
+        }
+      ]
+    },
+    {
       "id": "openfda",
       "name": "openFDA Recalls, Labels & Adverse Events API",
       "category": "research-health",
@@ -13080,6 +14887,30 @@
       ]
     },
     {
+      "id": "pacer-case-locator",
+      "name": "PACER Case Locator (Detect-Only Handoff)",
+      "category": "public-records",
+      "description": "Detect-only pre-fetch stub for PACER Case Locator and federal ECF portals, guiding callers to CourtListener RECAP or user-authorized access.",
+      "domains": [
+        "pcl.uscourts.gov",
+        "pacer.uscourts.gov",
+        "ecf.dcd.uscourts.gov"
+      ],
+      "auth_mode": "detect-only",
+      "exampleUrls": [
+        "https://pcl.uscourts.gov/pcl/index.jsf",
+        "https://pacer.uscourts.gov/"
+      ],
+      "detect_only": {
+        "official_api": "PACER Case Locator / CourtListener RECAP API",
+        "recommended_mcp": "courtlistener",
+        "handoff_adapter": "courtlistener",
+        "allow_json_ld_fallback": false,
+        "reason": "PACER requires authenticated billing access; hand off to CourtListener RECAP.",
+        "guidance": "PACER requires authenticated billing access; use the official API or user-authorized MCP, or hand off to courtlistener."
+      }
+    },
+    {
       "id": "packagist",
       "name": "Packagist PHP Composer Registry",
       "category": "developer",
@@ -13982,6 +15813,81 @@
             "exactSegments": false
           },
           "mode": "prestashop_html"
+        }
+      ]
+    },
+    {
+      "id": "propublica-nonprofits",
+      "name": "ProPublica Nonprofit Explorer",
+      "category": "public-records",
+      "description": "Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JSON API v2 with HTML fallback.",
+      "domains": [
+        "projects.propublica.org"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://projects.propublica.org/nonprofits/organizations/521693387",
+        "https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "projects.propublica.org"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "nonprofits",
+              "organizations",
+              {
+                "param": "ein",
+                "charset": "digits",
+                "minLen": 8,
+                "maxLen": 10
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "propublica_nonprofit_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "projects.propublica.org"
+            ],
+            "pathPrefix": "/nonprofits/api/v2/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "propublica_nonprofit_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "propublica-nonprofits",
+          "match": {
+            "hosts": [
+              "projects.propublica.org"
+            ],
+            "pathPrefix": "/nonprofits/",
+            "exactSegments": false
+          },
+          "mode": "propublica_nonprofit_html"
         }
       ]
     },
@@ -16196,6 +18102,140 @@
       ]
     },
     {
+      "id": "regulations-gov",
+      "name": "Regulations.gov Federal Rulemaking",
+      "category": "public-records",
+      "description": "Official api.regulations.gov v4 JSON:API adapter for federal rulemaking documents, dockets, and public comments with HTML fallback.",
+      "domains": [
+        "regulations.gov",
+        "www.regulations.gov",
+        "api.regulations.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001",
+        "https://api.regulations.gov/v4/dockets/FTC-2023-0007",
+        "https://www.regulations.gov/document/FTC-2023-0007-0001"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.regulations.gov"
+            ],
+            "pathPrefix": "/v4/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "regulations_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "regulations.gov",
+              "www.regulations.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "document",
+              {
+                "param": "docId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.regulations.gov/v4/documents/{docId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "regulations_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "regulations.gov",
+              "www.regulations.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "docket",
+              {
+                "param": "docketId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.regulations.gov/v4/dockets/{docketId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "regulations_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "regulations.gov",
+              "www.regulations.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "comment",
+              {
+                "param": "commentId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.regulations.gov/v4/comments/{commentId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "regulations_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "regulations-gov",
+          "match": {
+            "hosts": [
+              "regulations.gov",
+              "www.regulations.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "regulations_gov_html"
+        }
+      ]
+    },
+    {
       "id": "rippling",
       "name": "Rippling ATS Career Boards",
       "category": "jobs",
@@ -16625,6 +18665,139 @@
             "exactSegments": false
           },
           "mode": "salesforce_knowledge_html"
+        }
+      ]
+    },
+    {
+      "id": "sam-gov",
+      "name": "SAM.gov Opportunities & Entities",
+      "category": "public-records",
+      "description": "Extracts SAM.gov contract opportunities and entity registrations via official SAM.gov v2/v3 APIs (excluding /contract-awards handled by fpds-sam-contract-awards) with HTML fallback.",
+      "domains": [
+        "sam.gov",
+        "www.sam.gov",
+        "api.sam.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://sam.gov/opp/sam-opp-75001/view",
+        "https://api.sam.gov/opportunities/v2/search?limit=1",
+        "https://sam.gov/contracting"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "sam.gov",
+              "www.sam.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "opp",
+              {
+                "param": "noticeId",
+                "charset": "url_seg",
+                "minLen": 4,
+                "maxLen": 120
+              },
+              "view"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.sam.gov/opportunities/v2/search?noticeid={noticeId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "sam_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.sam.gov"
+            ],
+            "pathPrefix": "/opportunities/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "sam_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.sam.gov"
+            ],
+            "pathPrefix": "/prod/opportunities/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "sam_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.sam.gov"
+            ],
+            "pathPrefix": "/entity-information/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "sam_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.sam.gov"
+            ],
+            "pathPrefix": "/prod/entity-information/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "sam_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "sam-gov",
+          "match": {
+            "hosts": [
+              "sam.gov",
+              "www.sam.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "sam_gov_html"
         }
       ]
     },
@@ -17471,6 +19644,87 @@
           }
         ]
       }
+    },
+    {
+      "id": "senate-lda",
+      "name": "Senate Lobbying Disclosures (LDA)",
+      "category": "public-records",
+      "description": "Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov) REST API v1 JSON with Crawl-delay 4s politeness and HTML fallback.",
+      "domains": [
+        "lda.gov",
+        "lda.senate.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 4000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/",
+        "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "lda.gov",
+              "lda.senate.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "filings",
+              "public",
+              "filing",
+              {
+                "param": "filingId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/v1/filings/{filingId}/",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "senate_lda_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "lda.gov",
+              "lda.senate.gov"
+            ],
+            "pathPrefix": "/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "senate_lda_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "senate-lda",
+          "match": {
+            "hosts": [
+              "lda.gov",
+              "lda.senate.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "senate_lda_html"
+        }
+      ]
     },
     {
       "id": "servicenow-kb",
@@ -18652,6 +20906,249 @@
       ]
     },
     {
+      "id": "state-court-portals",
+      "name": "State Court Portals (Detect-Only)",
+      "category": "public-records",
+      "description": "Detect-only pre-fetch stub for state court Tyler Odyssey and re:SearchTX portals, directing callers to official APIs or user-authorized MCP.",
+      "domains": [
+        "research.txcourts.gov"
+      ],
+      "auth_mode": "detect-only",
+      "exampleUrls": [
+        "https://research.txcourts.gov/CourtRecordsSearch/#!/home"
+      ],
+      "detect_only": {
+        "official_api": "State Court Official Bulk / Tyler Odyssey Portal API",
+        "recommended_mcp": "state-court-portals",
+        "allow_json_ld_fallback": false,
+        "reason": "State court Odyssey / re:SearchTX portals disallow automated scraping.",
+        "guidance": "State court portals disallow automated scraping; use the official API or user-authorized MCP."
+      }
+    },
+    {
+      "id": "state-legislatures",
+      "name": "State Legislatures (Open States & LegiScan)",
+      "category": "public-records",
+      "description": "Official Open States v3 API and LegiScan API adapter for state bills, sessions, legislators, and jurisdictions with HTML fallback.",
+      "domains": [
+        "openstates.org",
+        "www.openstates.org",
+        "v3.openstates.org",
+        "legiscan.com",
+        "www.legiscan.com",
+        "api.legiscan.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://v3.openstates.org/bills/tx/89/HB%201",
+        "https://api.legiscan.com/?op=getBill&id=1167968"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "v3.openstates.org"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/bills"
+              },
+              {
+                "pathPrefix": "/jurisdictions"
+              },
+              {
+                "pathPrefix": "/people"
+              },
+              {
+                "pathPrefix": "/events"
+              },
+              {
+                "pathPrefix": "/committees"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "state_legislatures_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "openstates.org",
+              "www.openstates.org"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              {
+                "param": "state",
+                "charset": "alnum",
+                "minLen": 2,
+                "maxLen": 2,
+                "transform": "lower"
+              },
+              "bills",
+              {
+                "param": "session",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 40
+              },
+              {
+                "param": "billId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://v3.openstates.org/bills/{state}/{session}/{billId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "state_legislatures_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.legiscan.com"
+            ],
+            "queryParams": [
+              {
+                "name": "op",
+                "param": "op",
+                "charset": "alnum",
+                "minLen": 3,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "state_legislatures_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "state-legislatures",
+          "match": {
+            "hosts": [
+              "openstates.org",
+              "www.openstates.org",
+              "legiscan.com",
+              "www.legiscan.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "state_legislatures_html"
+        }
+      ]
+    },
+    {
+      "id": "state-sos-business",
+      "name": "State Secretary of State Business Registries",
+      "category": "public-records",
+      "description": "Extracts public state business registry filings (DE, CA, FL, TX) with strict robots.txt enforcement, rate pacing, and WAF/Incapsula/Cloudflare rejection.",
+      "domains": [
+        "icis.corp.delaware.gov",
+        "bizfileonline.sos.ca.gov",
+        "search.sunbiz.org",
+        "mycpa.cpa.state.tx.us",
+        "comptroller.texas.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "min_interval_ms": 2000,
+      "max_concurrent": 1,
+      "exampleUrls": [
+        "https://bizfileonline.sos.ca.gov/search/business/8600001",
+        "https://icis.corp.delaware.gov/ecorp/entitysearch/namesearch.aspx",
+        "https://comptroller.texas.gov/taxes/franchise/account-status/search"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "bizfileonline.sos.ca.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "search",
+              "business",
+              {
+                "param": "recordId",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/{recordId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "state_sos_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "bizfileonline.sos.ca.gov"
+            ],
+            "pathPrefix": "/api/Records/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "state_sos_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "state-sos-business",
+          "match": {
+            "hosts": [
+              "icis.corp.delaware.gov",
+              "bizfileonline.sos.ca.gov",
+              "search.sunbiz.org",
+              "mycpa.cpa.state.tx.us",
+              "comptroller.texas.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "state_sos_html"
+        }
+      ]
+    },
+    {
       "id": "status-page-pack",
       "name": "Status Page Pack",
       "category": "developer",
@@ -18913,6 +21410,43 @@
             "exactSegments": false
           },
           "mode": "storerocket_html"
+        }
+      ]
+    },
+    {
+      "id": "supremecourt-gov",
+      "name": "U.S. Supreme Court Opinions, Dockets & Orders",
+      "category": "public-records",
+      "description": "Robots-enforced HTML adapter for Supreme Court slip opinions, public docket files, and orders of the Court.",
+      "domains": [
+        "supremecourt.gov",
+        "www.supremecourt.gov"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 1000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.supremecourt.gov/opinions/slipopinion/24",
+        "https://www.supremecourt.gov/docket/docketfiles/html/public/23-939.html",
+        "https://www.supremecourt.gov/orders/ordersofthecourt/24"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "supremecourt-gov",
+          "match": {
+            "anyOf": [
+              {
+                "pathPrefix": "/opinions/"
+              },
+              {
+                "pathPrefix": "/docket/"
+              },
+              {
+                "pathPrefix": "/orders/"
+              }
+            ]
+          },
+          "mode": "supremecourt_html"
         }
       ]
     },
@@ -20456,6 +22990,71 @@
       ]
     },
     {
+      "id": "treasury-fiscal-data",
+      "name": "U.S. Treasury Fiscal Data",
+      "category": "finance",
+      "description": "Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasury.gov JSON endpoints with metadata-labeled GFM tables and HTML fallback.",
+      "domains": [
+        "fiscaldata.treasury.gov",
+        "api.fiscaldata.treasury.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny",
+        "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?page[size]=1"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.fiscaldata.treasury.gov"
+            ],
+            "pathPrefix": "/services/api/fiscal_service/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "treasury_fiscal_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "fiscaldata.treasury.gov"
+            ],
+            "pathPrefix": "/datasets/debt-to-the-penny"
+          },
+          "twin": {
+            "fetchUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=1",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "treasury_fiscal_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "treasury-fiscal-data",
+          "match": {
+            "hosts": [
+              "fiscaldata.treasury.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "treasury_fiscal_html"
+        }
+      ]
+    },
+    {
       "id": "trustpilot",
       "name": "Trustpilot Business Reviews",
       "category": "commerce-social",
@@ -21030,6 +23629,152 @@
           }
         ]
       }
+    },
+    {
+      "id": "uscode-house",
+      "name": "U.S. Code (House OLRC)",
+      "category": "public-records",
+      "description": "HTML extractor for U.S. House Office of the Law Revision Counsel United States Code sections, title browse trees, and legacy /view.xhtml pages.",
+      "domains": [
+        "uscode.house.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://uscode.house.gov/us/usc/t17/s107/",
+        "https://uscode.house.gov/browse.html",
+        "https://uscode.house.gov/us/usc/t17/frontmatter/"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "uscode-house",
+          "match": {
+            "anyOf": [
+              {
+                "pathPrefix": "/us/usc/"
+              },
+              {
+                "pathEquals": [
+                  "/browse.html"
+                ]
+              },
+              {
+                "pathPrefix": "/browse-tree/"
+              },
+              {
+                "pathEquals": [
+                  "/view.xhtml"
+                ]
+              }
+            ]
+          },
+          "mode": "uscode_house_html"
+        }
+      ]
+    },
+    {
+      "id": "usda-nass-fdc",
+      "name": "USDA FoodData Central & NASS QuickStats",
+      "category": "research-health",
+      "description": "USDA FoodData Central REST API v1 (/fdc/v1/...) and NASS QuickStats (/api/api_GET/) adapter with Angular SPA shell guard.",
+      "domains": [
+        "quickstats.nass.usda.gov",
+        "fdc.nal.usda.gov",
+        "api.nal.usda.gov"
+      ],
+      "auth_mode": "key",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://api.nal.usda.gov/fdc/v1/food/171705",
+        "https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=3",
+        "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.nal.usda.gov"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "fdc",
+              "v1",
+              "food",
+              {
+                "param": "fdcId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.nal.usda.gov/fdc/v1/food/{fdcId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "usda_fdc_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.nal.usda.gov"
+            ],
+            "exactSegments": false,
+            "pathPrefix": "/fdc/v1/foods"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "usda_fdc_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "quickstats.nass.usda.gov"
+            ],
+            "exactSegments": false,
+            "pathEquals": [
+              "/api/api_GET",
+              "/api/api_GET/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "format": "JSON"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "usda_nass_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "usda-nass-fdc",
+          "match": {
+            "hosts": [
+              "fdc.nal.usda.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "usda_fdc_html"
+        }
+      ]
     },
     {
       "id": "vanilla-forums",

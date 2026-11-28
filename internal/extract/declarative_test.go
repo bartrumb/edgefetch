@@ -67,6 +67,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"hubspot-cms":            true,
 		"klevu":                  true,
 		"medusa":                 true,
+		"nces-ipeds":             true,
 		"powerreviews":           true,
 		"prestashop":             true,
 		"saleor":                 true,
@@ -158,6 +159,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		{"headless-cms-delivery", "https://cdn.contentful.com/spaces/s1/environments/master/entries/e1", true},
 		{"status-page-pack", "https://deno.instatus.com/summary.json", false},
 		{"vanilla-forums", "https://forum.onshape.com/discussion/32195/new-feature-codes", false},
+		{"nces-ipeds", "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027", false},
 	} {
 		if tc.pageKey {
 			if mOff, okOff := ResolveDeclarativeTwin(tc.url); okOff || mOff != nil {

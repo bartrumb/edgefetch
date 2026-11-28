@@ -1,0 +1,30 @@
+{
+  "adapterId": "finra-brokercheck",
+  "mode": "detect-only",
+  "inputUrl": "https://brokercheck.finra.org/individual/summary/123456",
+  "expectDetectOnlyStatus": "detect_only",
+  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://brokercheck.finra.org/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-waf-shell",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>Automated access is restricted.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>BrokerCheck</title></head><body><app-root></app-root></body></html>"
+    }
+  ]
+}

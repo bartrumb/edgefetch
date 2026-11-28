@@ -1,0 +1,43 @@
+# Shared Go + TypeScript Declarative Site Adapter: Bureau of Economic Analysis (#89)
+id: bea
+name: Bureau of Economic Analysis (BEA)
+category: finance
+description: "U.S. Bureau of Economic Analysis apps.bea.gov JSON API adapter (NIPA/GDP/Regional/International) with bea.gov HTML fallback."
+domains:
+  - bea.gov
+  - www.bea.gov
+  - apps.bea.gov
+auth_mode: key
+exampleUrls:
+  - "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON"
+  - "https://www.bea.gov/data/gdp/gross-domestic-product"
+
+routes:
+  - match:
+      hosts:
+        - apps.bea.gov
+      exactSegments: true
+      pathEquals:
+        - /api/data
+        - /API/data
+        - /api/data/
+        - /API/data/
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        ResultFormat: JSON
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    extract:
+      jsonMode: bea_json
+
+htmlRoutes:
+  - id: bea
+    match:
+      hosts:
+        - bea.gov
+        - www.bea.gov
+      exactSegments: false
+    mode: bea_html

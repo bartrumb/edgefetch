@@ -1,0 +1,17 @@
+# Shared Go + TypeScript Declarative Site Adapter: American Legal Publishing (#71)
+id: american-legal-publishing
+name: American Legal Publishing Municipal Codes
+category: public-records
+description: "HTML extractor for American Legal Publishing Code Library municipal codes and ordinance sections."
+domains:
+  - codelibrary.amlegal.com
+auth_mode: html
+exampleUrls:
+  - "https://codelibrary.amlegal.com/codes/san_francisco/latest/overview"
+  - "https://codelibrary.amlegal.com/codes/chicago/latest/overview"
+
+htmlRoutes:
+  - id: american-legal-publishing
+    match:
+      exactSegments: false
+    mode: amlegal_html

@@ -1,0 +1,43 @@
+{
+  "adapterId": "fec",
+  "mode": "twin",
+  "inputUrl": "https://www.fec.gov/data/candidate/S8FL00216/",
+  "expectedFetchUrl": "https://api.open.fec.gov/v1/candidate/S8FL00216/",
+  "mockPayload": "{\"api_version\":\"1.0\",\"pagination\":{\"count\":1,\"page\":1,\"pages\":1,\"per_page\":20},\"results\":[{\"candidate_id\":\"S8FL00216\",\"name\":\"BARTLETT, HAMILTON ALLEN SMITH\",\"party\":\"DEM\",\"party_full\":\"DEMOCRATIC PARTY\",\"office\":\"S\",\"office_full\":\"Senate\",\"state\":\"FL\",\"district\":\"00\",\"cycles\":[2018],\"incumbent_challenge_full\":\"Challenger\"}]}",
+  "expectTitleIncludes": "BARTLETT",
+  "expectMarkdownIncludes": [
+    "S8FL00216",
+    "DEMOCRATIC PARTY",
+    "Senate",
+    "FL"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Candidate not found\",\"status\":404}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.fec.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Lookup error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-waf-shell",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>OpenFEC maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-api-results",
+      "status": 200,
+      "payload": "{\"api_version\":\"1.0\",\"pagination\":{\"count\":0},\"results\":[]}"
+    },
+    {
+      "name": "missing-api-key-error",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied.\"}}"
+    }
+  ]
+}

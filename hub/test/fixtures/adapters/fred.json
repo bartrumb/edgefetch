@@ -1,0 +1,42 @@
+{
+  "adapterId": "fred",
+  "mode": "twin",
+  "inputUrl": "https://fred.stlouisfed.org/series/GDP",
+  "expectedFetchUrl": "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json&limit=25&sort_order=desc",
+  "mockPayload": "{\"realtime_start\":\"2026-10-01\",\"realtime_end\":\"2026-10-01\",\"observation_start\":\"1776-07-04\",\"observation_end\":\"9999-12-31\",\"units\":\"lin\",\"output_type\":1,\"file_type\":\"json\",\"order_by\":\"observation_date\",\"sort_order\":\"desc\",\"count\":2,\"offset\":0,\"limit\":25,\"observations\":[{\"realtime_start\":\"2026-10-01\",\"realtime_end\":\"2026-10-01\",\"date\":\"2026-07-01\",\"value\":\"29354.321\"},{\"realtime_start\":\"2026-10-01\",\"realtime_end\":\"2026-10-01\",\"date\":\"2026-04-01\",\"value\":\"29016.714\"}]}",
+  "expectTitleIncludes": "GDP",
+  "expectMarkdownIncludes": [
+    "GDP",
+    "2026-07-01",
+    "29354.321"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error_code\":404,\"error_message\":\"Series does not exist.\"}"
+    },
+    {
+      "name": "api-key-missing-400",
+      "status": 400,
+      "payload": "{\"error_code\":400,\"error_message\":\"Bad Request.  Variable api_key is not set.  Read https://fred.stlouisfed.org/docs/api/fred/api_key.html for more information.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.stlouisfed.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error - St. Louis Fed</title></head><body><h1>Error</h1><p>FRED API request error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>FRED is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

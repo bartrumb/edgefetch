@@ -571,6 +571,8 @@ export async function handleCompatRoutes(params: {
         selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:firecrawl:extract',
+        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivateExtract =
@@ -776,6 +778,8 @@ export async function handleCompatRoutes(params: {
         selfHost: url.hostname,
         userId: callerUserId,
         source: 'compat:tavily:extract',
+        ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+        ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
         ...(activeTracer ? { tracer: activeTracer } : {}),
       });
       const isPrivOut = isPrivateTavily || (out.body as { visibility?: string }).visibility === 'private';

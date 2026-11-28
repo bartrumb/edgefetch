@@ -1,0 +1,38 @@
+# Shared Go + TypeScript Declarative Site Adapter: College Scorecard (#93)
+id: college-scorecard
+name: College Scorecard (U.S. Department of Education)
+category: public-records
+description: "U.S. Department of Education College Scorecard API adapter scoped to api.data.gov/ed/collegescorecard with compact default fields."
+domains:
+  - collegescorecard.ed.gov
+  - api.data.gov
+auth_mode: key
+exampleUrls:
+  - "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027"
+  - "https://collegescorecard.ed.gov/school/?166027-Harvard-University"
+
+routes:
+  - match:
+      hosts:
+        - api.data.gov
+      exactSegments: false
+      pathPrefix: /ed/collegescorecard
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        fields: "id,school.name,school.city,school.state,school.school_url,latest.student.size,latest.admissions.admission_rate.overall,latest.cost.tuition.in_state,latest.cost.tuition.out_of_state,latest.earnings.10_yrs_after_entry.median"
+        per_page: "10"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    extract:
+      jsonMode: college_scorecard_json
+
+htmlRoutes:
+  - id: college-scorecard
+    match:
+      hosts:
+        - collegescorecard.ed.gov
+      exactSegments: false
+    mode: college_scorecard_html

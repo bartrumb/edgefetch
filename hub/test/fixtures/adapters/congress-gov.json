@@ -1,0 +1,43 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/house-bill/815",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/hr/815?format=json",
+  "mockPayload": "{\"bill\":{\"congress\":118,\"type\":\"HR\",\"number\":\"815\",\"title\":\"Making emergency supplemental appropriations for the fiscal year ending September 30, 2024, and for other purposes.\",\"originChamber\":\"House\",\"introducedDate\":\"2023-02-02\",\"updateDate\":\"2024-04-24\",\"legislationUrl\":\"https://www.congress.gov/bill/118th-congress/house-bill/815\",\"policyArea\":{\"name\":\"International Affairs\"},\"sponsors\":[{\"bioguideId\":\"R000395\",\"fullName\":\"Rep. Rogers, Harold [R-KY-5]\"}],\"cosponsors\":{\"count\":0},\"actions\":{\"count\":42},\"latestAction\":{\"actionDate\":\"2024-04-24\",\"text\":\"Became Public Law No: 118-50.\"},\"laws\":[{\"type\":\"Public Law\",\"number\":\"118-50\"}]}}",
+  "expectTitleIncludes": "emergency supplemental appropriations",
+  "expectMarkdownIncludes": [
+    "HR 815",
+    "118",
+    "Became Public Law No: 118-50",
+    "International Affairs"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Bill not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.congress.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Checking your browser before accessing congress.gov</div></body></html>"
+    },
+    {
+      "name": "api-key-missing-error",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied. Get one at https://api.congress.gov\"}}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Congress.gov</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

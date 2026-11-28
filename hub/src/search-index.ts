@@ -10,7 +10,19 @@
  */
 
 import { clampMaxAgeMsByPolicy, resolveAdapterPolicyForUrl } from './adapter-policy';
-import { computeCallerApiKeysScopeHash, hasExplicitCallerApiKeys } from './api-keys';
+import {
+  buildKeyRequiredResponse,
+  computeCallerApiKeysScopeHash,
+  fetchWithOfficialApiKey,
+  hasExplicitCallerApiKeys,
+  isSameApiEndpointOriginAndPath,
+  resolveOfficialApiKey,
+  resolveOfficialApiProviderSpecForUrl,
+  scrubSecretFromText,
+  type ApiKeyVaultStore,
+  type ResolveOfficialApiKeyResult,
+} from './api-keys';
+import type { McpVaultStore } from './mcp-vault';
 import {
   buildDetectOnlyErrorResponse,
   classifyDetectOnly,
@@ -1259,10 +1271,22 @@ export async function executeExtractCall(params: {
    * cache when fresh and otherwise returned as `failedResults` with `error: "host_fetch_cap"` without being fetched.
    */
   maxFetchPerHost?: number;
+  apiKeyVaultStore?: ApiKeyVaultStore;
+  mcpVaultStore?: McpVaultStore;
 }): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runExtract = async (): Promise<{ status: number; via: string; body: Record<string, unknown>; retryAfter?: string }> => {
-  const { payload, env, executeHubFetch, source = 'extract', selfHost, userId = 'owner', now = Date.now() } = params;
+  const {
+    payload,
+    env,
+    executeHubFetch,
+    source = 'extract',
+    selfHost,
+    userId = 'owner',
+    now = Date.now(),
+    apiKeyVaultStore,
+    mcpVaultStore,
+  } = params;
   const budgetMsNorm =
     typeof params.budgetMs === 'number' && Number.isFinite(params.budgetMs) && params.budgetMs > 0
       ? params.budgetMs
@@ -1275,7 +1299,7 @@ export async function executeExtractCall(params: {
   const hasBudgetFor = (minSecs: number): boolean =>
     budgetDeadlineAt === null || budgetDeadlineAt - Date.now() >= minSecs * 1_000;
   const hasCallerApiKeys = hasExplicitCallerApiKeys(payload, payload.headers);
-  const visibility = normalizeVisibility(payload.visibility, payload.headers, {
+  let visibility = normalizeVisibility(payload.visibility, payload.headers, {
     cookies: (payload as { cookies?: unknown }).cookies,
     preferMcp:
       (payload as { useConnectedMcp?: unknown }).useConnectedMcp === true ||
@@ -1284,7 +1308,7 @@ export async function executeExtractCall(params: {
     hasApiKeys: hasCallerApiKeys,
     userId,
   });
-  const isPrivateExtract = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  let isPrivateExtract = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
   const cookieRejection = findCallerCookieRejection(payload);
   if (cookieRejection.rejected) {
     return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateExtract) };
@@ -1345,6 +1369,7 @@ export async function executeExtractCall(params: {
   }
   if (normalizedUrls.length > 0 && detectOnlyRefusedByUrl.size === normalizedUrls.length) {
     const firstHit = detectOnlyRefusedByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstHit.adapter, activeTracer ?? undefined);
     return buildDetectOnlyErrorResponse(firstHit, isPrivateExtract);
   }
   const allowPageKeyTwins = resolveAllowPageKeyTwins(payload, env);
@@ -1359,6 +1384,101 @@ export async function executeExtractCall(params: {
         ? rawRenderModeStr
         : undefined;
   const effectiveRenderMode: 'always' | 'auto' | 'off' = explicitRenderMode ?? 'auto';
+
+  const envRecord = env as unknown as Record<string, unknown>;
+  const vaultMasterKey =
+    typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+      ? envRecord.API_KEY_VAULT_MASTER_KEY
+      : typeof envRecord.VAULT_MASTER_KEY === 'string'
+        ? envRecord.VAULT_MASTER_KEY
+        : undefined;
+  const resolvedKeyByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: true }>;
+    }
+  >();
+  const keyRequiredByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: false }>;
+    }
+  >();
+  const vaultErrorByUrl = new Map<
+    string,
+    {
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: false }>;
+    }
+  >();
+  const keySkippedHtmlFallbackUrls = new Set<string>();
+  const resolvedKeyScopes: string[] = [];
+
+  for (const u of normalizedUrls) {
+    if (detectOnlyRefusedByUrl.has(u) || detectOnlyJsonLdByUrl.has(u) || effectiveRenderMode === 'always' || resolveAtsPreFetchSpec(u)) {
+      continue;
+    }
+    const preTwin = resolveSiteExtractorTwin(u, { allowPageKeyTwins });
+    if (preTwin?.authMode !== 'key') continue;
+    const keyRes = await resolveOfficialApiKey({
+      provider: preTwin.id,
+      adapterId: preTwin.id,
+      targetUrl: preTwin.fetchUrl,
+      userId,
+      vaultStore: apiKeyVaultStore,
+      mcpVaultStore,
+      vaultMasterKey,
+      callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+      callerHeaders: payload.headers,
+      env: envRecord,
+    });
+    if (keyRes.ok) {
+      if (keyRes.requiresPrivateVisibility) {
+        visibility = 'private';
+        isPrivateExtract = true;
+      }
+      resolvedKeyByUrl.set(u, { twin: preTwin, keyRes });
+      resolvedKeyScopes.push(`${preTwin.id}:${keyRes.keyScope}`);
+    } else if (keyRes.outcome === 'vault_error') {
+      vaultErrorByUrl.set(u, { twin: preTwin, keyRes });
+    } else if (isSameApiEndpointOriginAndPath(preTwin.fetchUrl, u)) {
+      keyRequiredByUrl.set(u, { twin: preTwin, keyRes });
+    } else {
+      keySkippedHtmlFallbackUrls.add(u);
+    }
+  }
+  if (normalizedUrls.length > 0 && vaultErrorByUrl.size === normalizedUrls.length) {
+    const firstVaultErr = vaultErrorByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstVaultErr.twin.id, activeTracer ?? undefined);
+    return {
+      status: firstVaultErr.keyRes.status,
+      via: 'hub',
+      body: {
+        ok: false,
+        success: false,
+        outcome: firstVaultErr.keyRes.outcome,
+        error: firstVaultErr.keyRes.error,
+        adapter: firstVaultErr.keyRes.adapter,
+        provider: firstVaultErr.keyRes.provider,
+        message: firstVaultErr.keyRes.message,
+        ...(isPrivateExtract ? { visibility: 'private' as const } : {}),
+      },
+    };
+  }
+  if (normalizedUrls.length > 0 && keyRequiredByUrl.size === normalizedUrls.length) {
+    const firstKeyReq = keyRequiredByUrl.get(normalizedUrls[0]!)!;
+    setActiveSpanAttribute('edgefetch.adapter_id', firstKeyReq.twin.id, activeTracer ?? undefined);
+    return buildKeyRequiredResponse({
+      adapter: firstKeyReq.twin.id,
+      provider: firstKeyReq.keyRes.provider,
+      envKeyName: firstKeyReq.keyRes.envKeyName,
+      vaultProvider: firstKeyReq.keyRes.vaultProvider,
+      message: firstKeyReq.keyRes.message,
+      isPrivate: isPrivateExtract,
+    });
+  }
   const blockTrackersOpt = typeof payload.blockTrackers === 'boolean' ? payload.blockTrackers : undefined;
   const chunksPerSource =
     typeof payload.chunksPerSource === 'number' && Number.isFinite(payload.chunksPerSource)
@@ -1375,7 +1495,13 @@ export async function executeExtractCall(params: {
   const callerCookiesRaw = (payload as { cookies?: unknown }).cookies;
   const hasCallerCookies = hasAnyCallerCookies(callerCookiesRaw);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
-  const apiKeysScopeHash = hasCallerApiKeys ? await computeCallerApiKeysScopeHash(payload, payload.headers) : undefined;
+  const callerApiKeysScope = hasCallerApiKeys ? await computeCallerApiKeysScopeHash(payload, payload.headers) : undefined;
+  const apiKeysScopeHash =
+    resolvedKeyScopes.length > 0 || callerApiKeysScope
+      ? resolvedKeyScopes.length > 0
+        ? await sha256HexString(JSON.stringify({ caller: callerApiKeysScope ?? null, official: resolvedKeyScopes }))
+        : callerApiKeysScope
+      : undefined;
   const extractOptionsHash = await sha256HexString(
     JSON.stringify({
       v: SCRAPE_PIPELINE_VERSION,
@@ -1454,6 +1580,7 @@ export async function executeExtractCall(params: {
     const u = normalizedUrls[i]!;
     const refusedDetectOnly = detectOnlyRefusedByUrl.get(u);
     if (refusedDetectOnly) {
+      setActiveSpanAttribute('edgefetch.adapter_id', refusedDetectOnly.adapter, activeTracer ?? undefined);
       byUrl.set(u, {
         url: u,
         status: 422,
@@ -1461,6 +1588,32 @@ export async function executeExtractCall(params: {
         failedReason: 'detect_only',
         retryable: false,
         errorMessage: refusedDetectOnly.guidance,
+      });
+      continue;
+    }
+    const vaultErrEntry = vaultErrorByUrl.get(u);
+    if (vaultErrEntry) {
+      setActiveSpanAttribute('edgefetch.adapter_id', vaultErrEntry.twin.id, activeTracer ?? undefined);
+      byUrl.set(u, {
+        url: u,
+        status: vaultErrEntry.keyRes.status,
+        cached: false,
+        failedReason: vaultErrEntry.keyRes.error,
+        retryable: false,
+        errorMessage: vaultErrEntry.keyRes.message,
+      });
+      continue;
+    }
+    const keyRequiredEntry = keyRequiredByUrl.get(u);
+    if (keyRequiredEntry) {
+      setActiveSpanAttribute('edgefetch.adapter_id', keyRequiredEntry.twin.id, activeTracer ?? undefined);
+      byUrl.set(u, {
+        url: u,
+        status: 422,
+        cached: false,
+        failedReason: 'key_required',
+        retryable: false,
+        errorMessage: keyRequiredEntry.keyRes.message,
       });
       continue;
     }
@@ -1551,6 +1704,8 @@ export async function executeExtractCall(params: {
       !jsonFilterStr &&
       !hasCallerHeaders &&
       !hasCallerCookies &&
+      !hasCallerApiKeys &&
+      !resolvedKeyByUrl.has(u) &&
       !allowPageKeyTwins &&
       env.ARTIFACTS &&
       env.META
@@ -1638,8 +1793,18 @@ export async function executeExtractCall(params: {
     const companionByIdx = new Map<number, string>();
     const pageKeyPrecheckedPageItems = new Map<number, Record<string, unknown>>();
     const pageKeyBlockedIndices = new Set<number>();
+    const keyedTwinFetches: Array<{
+      idx: number;
+      url: string;
+      twin: NonNullable<ReturnType<typeof resolveSiteExtractorTwin>>;
+      keyRes: Extract<ResolveOfficialApiKeyResult, { ok: true }>;
+    }> = [];
+    const keyFetchDirectErrorByIdx = new Map<
+      number,
+      { adapterId: string; status: number; error: string; message: string }
+    >();
 
-    const initialRequests = toFetch.map((item) => {
+    const initialRequests: Array<Record<string, unknown> | null> = toFetch.map((item) => {
       const isJsonLdOnlyItem = detectOnlyJsonLdByUrl.has(item.url);
       const itemPolicy = resolveAdapterPolicyForUrl(item.url);
       // P1 & P2: Route Ashby, Workday CXS (`GET` & `POST`), Greenhouse, and Lever URLs directly to their structured APIs!
@@ -1658,23 +1823,37 @@ export async function executeExtractCall(params: {
         };
       }
       const twin =
-        !isJsonLdOnlyItem && effectiveRenderMode !== 'always'
+        !isJsonLdOnlyItem && effectiveRenderMode !== 'always' && !keySkippedHtmlFallbackUrls.has(item.url)
           ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
           : null;
       if (twin) {
-        twinByIdx.set(item.idx, twin);
-        const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
-        const twinUa = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? itemPolicy.userAgentProfile;
-        const twinMinInt = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
-        return {
-          id: `ext-${item.idx + 1}`,
-          url: twin.fetchUrl,
-          kind: twin.kind,
-          accept: twin.accept,
-          maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-          ...(twinUa ? { userAgentProfile: twinUa } : {}),
-          ...(twinMinInt > 0 ? { minIntervalMs: twinMinInt } : {}),
-        };
+        if (twin.authMode === 'key') {
+          const resolvedKey = resolvedKeyByUrl.get(item.url);
+          if (resolvedKey) {
+            twinByIdx.set(item.idx, twin);
+            keyedTwinFetches.push({ idx: item.idx, url: item.url, twin, keyRes: resolvedKey.keyRes });
+            return null;
+          }
+          // Unconfigured HTML->API twin: fall through cleanly to companion/HTML scrape.
+        } else {
+          twinByIdx.set(item.idx, twin);
+          const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
+          const twinUa = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? itemPolicy.userAgentProfile;
+          const twinMinInt = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
+          return {
+            id: `ext-${item.idx + 1}`,
+            url: twin.fetchUrl,
+            kind: twin.kind,
+            accept: twin.accept,
+            maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+            ...(twin.method ? { method: twin.method } : {}),
+            ...(twin.requestBody ? { requestBody: twin.requestBody } : {}),
+            ...(twin.contentType ? { contentType: twin.contentType } : {}),
+            ...(twin.headers && Object.keys(twin.headers).length > 0 ? { headers: twin.headers } : {}),
+            ...(twinUa ? { userAgentProfile: twinUa } : {}),
+            ...(twinMinInt > 0 ? { minIntervalMs: twinMinInt } : {}),
+          };
+        }
       }
       const companionMd = !isJsonLdOnlyItem && effectiveRenderMode !== 'always' ? lookupCompanionMdUrl(item.url, now) : undefined;
       if (companionMd) {
@@ -1771,7 +1950,9 @@ export async function executeExtractCall(params: {
       }
     }
 
-    const filteredRequests = initialRequests.filter((_req, idxPos) => !pageKeyBlockedIndices.has(toFetch[idxPos]!.idx));
+    const filteredRequests = initialRequests.filter(
+      (req, idxPos): req is Record<string, unknown> => req !== null && !pageKeyBlockedIndices.has(toFetch[idxPos]!.idx),
+    );
     const call = {
       maxSeconds: budgetSecs(isEphemeral ? 35 : 60),
       options: {
@@ -1785,9 +1966,9 @@ export async function executeExtractCall(params: {
       },
       requests: filteredRequests,
     };
-    const fetchOut =
+    const [fetchOut, keyedResults] = await Promise.all([
       filteredRequests.length > 0
-        ? await executeHubFetch(
+        ? executeHubFetch(
             target,
             JSON.stringify(call),
             site,
@@ -1796,9 +1977,34 @@ export async function executeExtractCall(params: {
             isPrivateExtract ? true : !isEphemeral,
             isPrivateExtract ? undefined : collectionId,
           )
-        : { status: 200, via: 'hub', bodyText: JSON.stringify({ results: [] }) };
+        : Promise.resolve<{ status: number; via: string; bodyText: string; retryAfter?: string }>({
+            status: 200,
+            via: 'hub',
+            bodyText: JSON.stringify({ results: [] }),
+          }),
+      Promise.all(
+        keyedTwinFetches.map(async (kf) => {
+          const keySpec = resolveOfficialApiProviderSpecForUrl(kf.twin.id, kf.twin.fetchUrl);
+          const keyFetchRes = await fetchWithOfficialApiKey({
+            url: kf.twin.fetchUrl,
+            apiKey: kf.keyRes.apiKey,
+            injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
+            ...(kf.twin.method === 'GET' || kf.twin.method === 'POST' ? { method: kf.twin.method } : {}),
+            ...(kf.twin.requestBody ? { body: kf.twin.requestBody } : {}),
+            ...(kf.twin.contentType ? { contentType: kf.twin.contentType } : {}),
+            accept: kf.twin.accept,
+            ...(kf.twin.headers ? { extraHeaders: kf.twin.headers } : {}),
+            fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
+            selfHost,
+            maxBytes: kf.twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+            respectRobots: true,
+          });
+          return { kf, keyFetchRes };
+        }),
+      ),
+    ]);
     const mainFetchCompletedAt = params.now ?? Date.now();
-    via = fetchOut.via;
+    via = filteredRequests.length > 0 ? fetchOut.via : keyedResults.length > 0 ? 'hub:official-api' : fetchOut.via;
     let batchHubErrCode: unknown;
     const resMap = new Map<string, Record<string, unknown>>();
     if (fetchOut.status !== 200) {
@@ -1836,10 +2042,42 @@ export async function executeExtractCall(params: {
         }
       }
     }
+    for (const { kf, keyFetchRes } of keyedResults) {
+      if (keyFetchRes.ok) {
+        resMap.set(`ext-${kf.idx + 1}`, {
+          id: `ext-${kf.idx + 1}`,
+          outcome: 'ok',
+          status: keyFetchRes.status,
+          contentType: keyFetchRes.contentType,
+          finalUrl: keyFetchRes.finalUrl,
+          body: keyFetchRes.body,
+          truncated: keyFetchRes.truncated,
+        });
+      } else {
+        const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [kf.keyRes.apiKey]);
+        if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url)) {
+          keyFetchDirectErrorByIdx.set(kf.idx, {
+            adapterId: kf.twin.id,
+            status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
+            error: keyFetchRes.error,
+            message: scrubbedMsg,
+          });
+        } else {
+          resMap.set(`ext-${kf.idx + 1}`, {
+            id: `ext-${kf.idx + 1}`,
+            outcome: 'error',
+            status: keyFetchRes.status,
+            problem: scrubbedMsg,
+          });
+        }
+      }
+    }
 
     const fallbackHtmlItems = toFetch.filter((item) => {
+      if (keyFetchDirectErrorByIdx.has(item.idx)) return false;
       const atsSpec = atsByIdx.get(item.idx);
       const twinSpec = twinByIdx.get(item.idx);
+      if (twinSpec?.authMode === 'key' && isSameApiEndpointOriginAndPath(twinSpec.fetchUrl, item.url)) return false;
       const compUrl = companionByIdx.get(item.idx);
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
@@ -1914,6 +2152,19 @@ export async function executeExtractCall(params: {
     }
 
     for (const item of toFetch) {
+      const directKeyErr = keyFetchDirectErrorByIdx.get(item.idx);
+      if (directKeyErr) {
+        setActiveSpanAttribute('edgefetch.adapter_id', directKeyErr.adapterId, activeTracer ?? undefined);
+        byUrl.set(item.url, {
+          url: item.url,
+          status: directKeyErr.status,
+          cached: false,
+          failedReason: directKeyErr.error,
+          retryable: false,
+          errorMessage: directKeyErr.message,
+        });
+        continue;
+      }
       let itemFetchCompletedAt = retryUrls.has(item.url) ? retryFetchCompletedAt : mainFetchCompletedAt;
       let r = resMap.get(`ext-${item.idx + 1}`);
       if (!r || r.outcome !== 'ok') {
@@ -2477,6 +2728,7 @@ export async function executeExtractCall(params: {
         }
         if (isJsonLdOnlyItem && !universalSchema?.markdown) {
           const hit = detectOnlyJsonLdByUrl.get(item.url)!;
+          setActiveSpanAttribute('edgefetch.adapter_id', hit.adapter, activeTracer ?? undefined);
           byUrl.set(item.url, {
             url: item.url,
             status: 422,
@@ -2634,6 +2886,9 @@ export async function executeExtractCall(params: {
           const rawRescued = [title ? `# ${title}` : '', desc].filter(Boolean).join('\n\n');
           md = sanitizeAndRedactExtractMarkdown(decodeMarkdownEntities(rawRescued), finalUrl, redactPii);
           contentSource = 'meta-description';
+        }
+        if (!platformCompDoc && extracted?.extractorId) {
+          setActiveSpanAttribute('edgefetch.adapter_id', extracted.extractorId, activeTracer ?? undefined);
         }
       }
 

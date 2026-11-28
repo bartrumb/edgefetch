@@ -1,0 +1,60 @@
+# Shared Go + TypeScript Declarative Site Adapter: CFPB Consumer Complaints (#84)
+id: cfpb-complaints
+name: CFPB Consumer Complaint Database
+category: finance
+description: Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Complaint Database JSON API v1 with HTML fallback.
+domains:
+  - www.consumerfinance.gov
+  - consumerfinance.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.consumerfinance.gov/data-research/consumer-complaints/search/detail/3204968"
+  - "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968"
+
+routes:
+  - match:
+      hosts:
+        - www.consumerfinance.gov
+        - consumerfinance.gov
+      exactSegments: false
+      pathSegments:
+        - data-research
+        - consumer-complaints
+        - search
+        - detail
+        - param: complaintId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+    twin:
+      fetchUrl: "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/{complaintId}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: cfpb_complaints_json
+
+  - match:
+      hosts:
+        - www.consumerfinance.gov
+        - consumerfinance.gov
+      pathPrefix: /data-research/consumer-complaints/search/api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: cfpb_complaints_json
+
+htmlRoutes:
+  - id: cfpb-complaints
+    match:
+      hosts:
+        - www.consumerfinance.gov
+        - consumerfinance.gov
+      pathPrefix: /data-research/consumer-complaints/
+      exactSegments: false
+    mode: cfpb_complaints_html

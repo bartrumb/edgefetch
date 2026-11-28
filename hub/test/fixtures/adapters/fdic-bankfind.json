@@ -1,0 +1,43 @@
+{
+  "adapterId": "fdic-bankfind",
+  "mode": "twin",
+  "inputUrl": "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1",
+  "expectedFetchUrl": "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1",
+  "mockPayload": "{\"meta\":{\"total\":1},\"data\":[{\"data\":{\"CERT\":3511,\"NAME\":\"Wells Fargo Bank, National Association\",\"CITY\":\"Sioux Falls\",\"STALP\":\"SD\",\"BKCLASS\":\"N\",\"ASSET\":1700000000,\"DEP\":1350000000,\"REPDTE\":\"2026-06-30\"}}]}",
+  "expectTitleIncludes": "CERT #3511",
+  "expectMarkdownIncludes": [
+    "3511",
+    "Wells Fargo Bank",
+    "Sioux Falls, SD",
+    "$1,700,000,000.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Resource not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.fdic.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>FDIC BankFind maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-react-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>BankFind Suite</title></head><body><div id=\"root\"></div><script src=\"/static/js/main.js\"></script></body></html>"
+    },
+    {
+      "name": "empty-data-array",
+      "status": 200,
+      "payload": "{\"meta\":{\"total\":0},\"data\":[]}"
+    }
+  ]
+}

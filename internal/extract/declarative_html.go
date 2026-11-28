@@ -31,14 +31,121 @@ type DeclarativePostFetchResult struct {
 }
 
 type htmlExtractContextDeclHTML struct {
-	u         *url.URL
-	baseURL   string
-	host      string
-	path      string
-	parts     []string
-	rawHTML   string
-	currentMD string
-	htmlToMD  func(frag, base string) (string, []string)
+	u                    *url.URL
+	baseURL              string
+	host                 string
+	path                 string
+	parts                []string
+	rawHTML              string
+	currentMD            string
+	htmlToMD             func(frag, base string) (string, []string)
+	lowerProbe64K        string
+	hasLowerProbe64K     bool
+	lowerProbe180K       string
+	hasLowerProbe180K    bool
+	lowerProbe512K       string
+	hasLowerProbe512K    bool
+	helpCenterNegChecked bool
+	helpCenterNegResult  bool
+	communityNegChecked  bool
+	communityNegResult   bool
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe64K() string {
+	if ctx.hasLowerProbe64K {
+		return ctx.lowerProbe64K
+	}
+	if ctx.hasLowerProbe512K {
+		n := len(ctx.lowerProbe512K)
+		if n > 65536 {
+			n = 65536
+		}
+		ctx.lowerProbe64K = ctx.lowerProbe512K[:n]
+		ctx.hasLowerProbe64K = true
+		return ctx.lowerProbe64K
+	}
+	if ctx.hasLowerProbe180K {
+		n := len(ctx.lowerProbe180K)
+		if n > 65536 {
+			n = 65536
+		}
+		ctx.lowerProbe64K = ctx.lowerProbe180K[:n]
+		ctx.hasLowerProbe64K = true
+		return ctx.lowerProbe64K
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 65536 {
+		probe = probe[:65536]
+	}
+	ctx.lowerProbe64K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe64K = true
+	return ctx.lowerProbe64K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe180K() string {
+	if ctx.hasLowerProbe180K {
+		return ctx.lowerProbe180K
+	}
+	if ctx.hasLowerProbe512K {
+		n := len(ctx.lowerProbe512K)
+		if n > 180_000 {
+			n = 180_000
+		}
+		ctx.lowerProbe180K = ctx.lowerProbe512K[:n]
+		ctx.hasLowerProbe180K = true
+		return ctx.lowerProbe180K
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 180_000 {
+		probe = probe[:180_000]
+	}
+	ctx.lowerProbe180K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe180K = true
+	if len(ctx.rawHTML) <= 180_000 {
+		ctx.lowerProbe512K = ctx.lowerProbe180K
+		ctx.hasLowerProbe512K = true
+	}
+	return ctx.lowerProbe180K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe512K() string {
+	if ctx.hasLowerProbe512K {
+		return ctx.lowerProbe512K
+	}
+	if len(ctx.rawHTML) <= 180_000 {
+		return ctx.getLowerProbe180K()
+	}
+	probe := ctx.rawHTML
+	if len(probe) > 512*1024 {
+		probe = probe[:512*1024]
+	}
+	ctx.lowerProbe512K = asciiLowerExtractString(probe)
+	ctx.hasLowerProbe512K = true
+	return ctx.lowerProbe512K
+}
+
+func (ctx *htmlExtractContextDeclHTML) getLowerProbe200K() string {
+	s := ctx.getLowerProbe512K()
+	if len(s) > 200_000 {
+		return s[:200_000]
+	}
+	return s
+}
+
+func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
+	if !ctx.helpCenterNegChecked {
+		ctx.helpCenterNegResult = hasHelpCenterNegativeShellWithLowerDeclHTML(ctx.rawHTML, ctx.baseURL, ctx.getLowerProbe64K())
+		ctx.helpCenterNegChecked = true
+	}
+	return ctx.helpCenterNegResult
+}
+
+func (ctx *htmlExtractContextDeclHTML) getCommunityNeg() bool {
+	if !ctx.communityNegChecked {
+		ctx.communityNegResult = hasCommunityNegativeShellCtx(ctx)
+		ctx.communityNegChecked = true
+	}
+	return ctx.communityNegResult
 }
 
 var (
@@ -3993,6 +4100,9 @@ func runEmbeddedJSONRouteDeclHTML(
 			rawJSON = strings.TrimSpace(inner)
 		}
 	} else if hr.DataAttr != "" {
+		if indexFoldASCIIExtract(ctx.rawHTML, hr.DataAttr) < 0 {
+			return nil
+		}
 		doc := ParseHTMLDoc(ctx.rawHTML, 0)
 		if el := doc.First("[" + hr.DataAttr + "]"); el != nil {
 			if rawAttr := el.AttrOrEmpty(hr.DataAttr); rawAttr != "" {
@@ -4166,7 +4276,13 @@ func executeDeclarativeHTMLRouteDeclHTML(
 	case "dom":
 		out = runDomRouteDeclHTML(hr, ctx, params, extractorID)
 	default:
-		if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
+		if IsWave2cLawHTMLMode(hr.Mode) {
+			out = wave2cLawRunHTMLCtx(hr.Mode, ctx, extractorID)
+		} else if IsWave2cMoneyHTMLMode(hr.Mode) {
+			out = wave2cMoneyRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2cEconHTMLMode(hr.Mode) {
+			out = wave2cEconRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.currentMD, extractorID)
 		} else {
 			return nil
@@ -4219,7 +4335,14 @@ func ApplyDeclarativeHTMLExtractor(
 	for _, a := range reg.byHost[host] {
 		push(a)
 	}
-	for _, w := range reg.wildcards {
+	if hostTail2 := lastTwoLabelsHostGo(host); hostTail2 != "" {
+		for _, w := range reg.wildcardBySuffix[hostTail2] {
+			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
+				push(w.adapter)
+			}
+		}
+	}
+	for _, w := range reg.wildcardsOther {
 		switch w.kind {
 		case "suffix":
 			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {

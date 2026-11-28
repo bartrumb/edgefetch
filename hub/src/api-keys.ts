@@ -105,6 +105,13 @@ const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpe
     aliases: ['openstates', 'legiscan', 'OPENSTATES_API_KEY', 'LEGISCAN_API_KEY'],
     defaultInjection: { kind: 'header', name: 'X-API-KEY' },
   },
+  legiscan: {
+    provider: 'legiscan',
+    envKeyName: 'LEGISCAN_API_KEY',
+    vaultProvider: 'legiscan',
+    aliases: ['LEGISCAN_API_KEY', 'state-legislatures'],
+    defaultInjection: { kind: 'query', name: 'key' },
+  },
   opencorporates: {
     provider: 'opencorporates',
     envKeyName: 'OPENCORPORATES_API_KEY',
@@ -366,6 +373,42 @@ export function resolveOfficialApiProviderSpec(providerOrAdapter: string): Offic
     vaultProvider: norm,
     aliases: [envKeyName],
   };
+}
+
+export function resolveOfficialApiProviderSpecForUrl(
+  providerOrAdapter: string,
+  targetUrl?: string,
+): OfficialApiKeyProviderSpec {
+  const base = resolveOfficialApiProviderSpec(providerOrAdapter);
+  if (!targetUrl) return base;
+  let host = '';
+  try {
+    host = new URL(targetUrl).hostname.toLowerCase().replace(/\.+$/, '');
+  } catch {
+    return base;
+  }
+  if (base.provider === 'state-legislatures' && (host === 'api.legiscan.com' || host.endsWith('.legiscan.com'))) {
+    return OFFICIAL_PROVIDER_SPECS.legiscan!;
+  }
+  if (base.provider === 'usda-nass-fdc') {
+    if (host === 'quickstats.nass.usda.gov') {
+      return {
+        ...base,
+        envKeyName: 'USDA_NASS_API_KEY',
+        aliases: ['usda-nass', 'USDA_NASS_API_KEY', 'USDA_FDC_API_KEY'],
+        defaultInjection: { kind: 'query', name: 'key' },
+      };
+    }
+    if (host === 'api.nal.usda.gov') {
+      return {
+        ...base,
+        envKeyName: 'USDA_FDC_API_KEY',
+        aliases: ['usda-fdc', 'USDA_FDC_API_KEY', 'USDA_NASS_API_KEY'],
+        defaultInjection: { kind: 'query', name: 'api_key' },
+      };
+    }
+  }
+  return base;
 }
 
 export function normalizeApiKeyUserId(rawUserId?: string): string {
@@ -894,6 +937,7 @@ export async function computeNonSecretKeyScope(params: {
 export async function resolveOfficialApiKey(params: {
   provider: string;
   adapterId?: string;
+  targetUrl?: string;
   userId?: string;
   vaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
@@ -903,7 +947,9 @@ export async function resolveOfficialApiKey(params: {
   env?: Record<string, unknown>;
 }): Promise<ResolveOfficialApiKeyResult> {
   const adapterId = typeof params.adapterId === 'string' && params.adapterId.trim() ? params.adapterId.trim().toLowerCase() : params.provider;
-  const spec = resolveOfficialApiProviderSpec(params.provider || adapterId);
+  const spec = params.targetUrl
+    ? resolveOfficialApiProviderSpecForUrl(params.provider || adapterId, params.targetUrl)
+    : resolveOfficialApiProviderSpec(params.provider || adapterId);
   const safeUser = normalizeApiKeyUserId(params.userId);
   const candidateNames = [
     spec.vaultProvider,
@@ -1218,6 +1264,21 @@ export function scrubSecretFromText(rawText: string, secrets: readonly string[])
     }
   }
   return out;
+}
+
+/**
+ * Returns true when `fetchUrl` and `normalizedUrl` refer to the same origin and pathname
+ * (ignoring query parameter additions/reordering from `setQueryParams` / `defaultQueryParams`).
+ */
+export function isSameApiEndpointOriginAndPath(fetchUrl: string, normalizedUrl: string): boolean {
+  if (fetchUrl === normalizedUrl) return true;
+  try {
+    const fetchParsed = new URL(fetchUrl);
+    const normParsed = new URL(normalizedUrl);
+    return fetchParsed.origin === normParsed.origin && fetchParsed.pathname === normParsed.pathname;
+  } catch {
+    return fetchUrl === normalizedUrl;
+  }
 }
 
 export interface OfficialApiKeyInjection {

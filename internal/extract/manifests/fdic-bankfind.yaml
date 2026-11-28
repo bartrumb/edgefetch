@@ -1,0 +1,73 @@
+# Shared Go + TypeScript Declarative Site Adapter: FDIC BankFind Suite (#81)
+id: fdic-bankfind
+name: FDIC BankFind Suite
+category: finance
+description: Extracts insured institution profiles and failed bank lists directly from api.fdic.gov/banks/ (avoiding banks.data.fdic.gov/api 301 redirects) with 1 req/s politeness and SPA shell rejection.
+domains:
+  - banks.data.fdic.gov
+  - api.fdic.gov
+  - www.fdic.gov
+  - fdic.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1"
+  - "https://www.fdic.gov/resources/resolutions/bank-failures/"
+  - "https://api.fdic.gov/banks/failures?limit=1"
+
+routes:
+  - match:
+      hosts:
+        - api.fdic.gov
+      pathPrefix: /banks/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: fdic_bankfind_json
+
+  - match:
+      hosts:
+        - banks.data.fdic.gov
+      exactSegments: false
+      pathSegments:
+        - api
+        - param: endpoint
+          charset: url_seg
+          minLen: 2
+          maxLen: 64
+    twin:
+      fetchUrl: "https://api.fdic.gov/banks/{endpoint}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: fdic_bankfind_json
+
+  - match:
+      hosts:
+        - www.fdic.gov
+        - fdic.gov
+      pathPrefix: /resources/resolutions/bank-failures
+    twin:
+      fetchUrl: "https://api.fdic.gov/banks/failures?sort_by=FAILDATE&sort_order=DESC&limit=25"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    extract:
+      jsonMode: fdic_bankfind_json
+
+htmlRoutes:
+  - id: fdic-bankfind
+    match:
+      hosts:
+        - banks.data.fdic.gov
+        - www.fdic.gov
+        - fdic.gov
+      exactSegments: false
+    mode: fdic_bankfind_html

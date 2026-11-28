@@ -599,7 +599,17 @@ func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, 
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
-	lower := asciiLowerExtractString(src)
+	lastGt := strings.LastIndexByte(src, '>')
+	if lastGt < 0 {
+		return src
+	}
+	scanSrc := src
+	tail := ""
+	if len(src)-(lastGt+1) > 256 {
+		scanSrc = src[:lastGt+1]
+		tail = src[lastGt+1:]
+	}
+	lower := asciiLowerExtractString(scanSrc)
 	hasAny := false
 	for _, t := range tagNamesLower {
 		if strings.Contains(lower, "<"+t) {
@@ -616,20 +626,20 @@ func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, 
 	}
 	var out []string
 	cursor := 0
-	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinearFullDocGo(scanSrc, func(tag scannedTagFullDocGo) bool {
 		if tag.isClosing || tag.isDeclaration || !targetSet[tag.tagNameLower] {
 			return true
 		}
 		if tag.index > cursor {
-			out = append(out, src[cursor:tag.index])
+			out = append(out, scanSrc[cursor:tag.index])
 		}
 		rep := replacer(tag)
-		if rep == "" && tag.end < len(src) {
+		if rep == "" && tag.end < len(scanSrc) {
 			endSuf := tag.end + 24
-			if endSuf > len(src) {
-				endSuf = len(src)
+			if endSuf > len(scanSrc) {
+				endSuf = len(scanSrc)
 			}
-			out = guardSplitTagReassemblyOnChunksFullDocGo(out, src[tag.end:endSuf], nil)
+			out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[tag.end:endSuf], nil)
 		} else if rep != "" {
 			out = append(out, rep)
 		}
@@ -639,8 +649,11 @@ func replaceHTMLOpenTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, 
 	if cursor == 0 {
 		return src
 	}
-	if cursor < len(src) {
-		out = append(out, src[cursor:])
+	if cursor < len(scanSrc) {
+		out = append(out, scanSrc[cursor:])
+	}
+	if tail != "" {
+		out = append(out, tail)
 	}
 	return strings.Join(out, "")
 }
@@ -661,7 +674,17 @@ func replacePairedHTMLElementsLinearFullDocGo(
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
-	lower := asciiLowerExtractString(src)
+	lastGt := strings.LastIndexByte(src, '>')
+	if lastGt < 0 {
+		return src
+	}
+	scanSrc := src
+	tail := ""
+	if len(src)-(lastGt+1) > 256 {
+		scanSrc = src[:lastGt+1]
+		tail = src[lastGt+1:]
+	}
+	lower := asciiLowerExtractString(scanSrc)
 	targetSet := make(map[string]bool, len(tagNamesLower))
 	hasAny := false
 	for _, t := range tagNamesLower {
@@ -682,16 +705,16 @@ func replacePairedHTMLElementsLinearFullDocGo(
 
 	var out []string
 	cursor := 0
-	rel := strings.IndexByte(src, '<')
+	rel := strings.IndexByte(scanSrc, '<')
 	pos := rel
 
-	for pos >= 0 && pos < len(src) {
-		parsed, ok := tryParseTagAtFullDocGo(src, pos, &dead, false)
+	for pos >= 0 && pos < len(scanSrc) {
+		parsed, ok := tryParseTagAtFullDocGo(scanSrc, pos, &dead, false)
 		if !ok {
 			if dead.nextGtPos == -1 {
 				break
 			}
-			nextRel := strings.IndexByte(src[pos+1:], '<')
+			nextRel := strings.IndexByte(scanSrc[pos+1:], '<')
 			if nextRel < 0 {
 				break
 			}
@@ -699,10 +722,10 @@ func replacePairedHTMLElementsLinearFullDocGo(
 			continue
 		}
 		if parsed.isClosing || parsed.isDeclaration || !targetSet[parsed.tagNameLower] {
-			if parsed.end >= len(src) {
+			if parsed.end >= len(scanSrc) {
 				break
 			}
-			nextRel := strings.IndexByte(src[parsed.end:], '<')
+			nextRel := strings.IndexByte(scanSrc[parsed.end:], '<')
 			if nextRel < 0 {
 				break
 			}
@@ -711,23 +734,23 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		}
 		if parsed.isSelfClosing {
 			if parsed.index > cursor {
-				out = append(out, src[cursor:parsed.index])
+				out = append(out, scanSrc[cursor:parsed.index])
 			}
 			rep := replacer(parsed.rawTag, parsed.tagNameLower, parsed.attrs, "")
-			if rep == "" && parsed.end < len(src) {
+			if rep == "" && parsed.end < len(scanSrc) {
 				endSuf := parsed.end + 24
-				if endSuf > len(src) {
-					endSuf = len(src)
+				if endSuf > len(scanSrc) {
+					endSuf = len(scanSrc)
 				}
-				out = guardSplitTagReassemblyOnChunksFullDocGo(out, src[parsed.end:endSuf], nil)
+				out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[parsed.end:endSuf], nil)
 			} else if rep != "" {
 				out = append(out, rep)
 			}
 			cursor = parsed.end
-			if cursor >= len(src) {
+			if cursor >= len(scanSrc) {
 				break
 			}
-			nextRel := strings.IndexByte(src[cursor:], '<')
+			nextRel := strings.IndexByte(scanSrc[cursor:], '<')
 			if nextRel < 0 {
 				break
 			}
@@ -738,7 +761,7 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		tag := parsed.tagNameLower
 		closePos := cachedClose[tag]
 		if closePos != -1 && closePos < parsed.end {
-			closePos = findNextValidCloseTagGo(lower, src, "</"+tag, parsed.end)
+			closePos = findNextValidCloseTagGo(lower, scanSrc, "</"+tag, parsed.end)
 			cachedClose[tag] = closePos
 		}
 		if closePos < 0 {
@@ -748,23 +771,23 @@ func replacePairedHTMLElementsLinearFullDocGo(
 			}
 		}
 		if closePos < 0 || closePos-parsed.end > maxInnerChars {
-			if parsed.end >= len(src) {
+			if parsed.end >= len(scanSrc) {
 				break
 			}
-			nextRel := strings.IndexByte(src[parsed.end:], '<')
+			nextRel := strings.IndexByte(scanSrc[parsed.end:], '<')
 			if nextRel < 0 {
 				break
 			}
 			pos = parsed.end + nextRel
 			continue
 		}
-		closeEndRel := strings.IndexByte(src[closePos+2+len(tag):], '>')
+		closeEndRel := strings.IndexByte(scanSrc[closePos+2+len(tag):], '>')
 		if closeEndRel < 0 {
 			cachedClose[tag] = -1
-			if parsed.end >= len(src) {
+			if parsed.end >= len(scanSrc) {
 				break
 			}
-			nextRel := strings.IndexByte(src[parsed.end:], '<')
+			nextRel := strings.IndexByte(scanSrc[parsed.end:], '<')
 			if nextRel < 0 {
 				break
 			}
@@ -773,24 +796,24 @@ func replacePairedHTMLElementsLinearFullDocGo(
 		}
 		closeEnd := closePos + 2 + len(tag) + closeEndRel
 		if parsed.index > cursor {
-			out = append(out, src[cursor:parsed.index])
+			out = append(out, scanSrc[cursor:parsed.index])
 		}
-		inner := src[parsed.end:closePos]
-		rep := replacer(src[parsed.index:closeEnd+1], tag, parsed.attrs, inner)
-		if rep == "" && closeEnd+1 < len(src) {
+		inner := scanSrc[parsed.end:closePos]
+		rep := replacer(scanSrc[parsed.index:closeEnd+1], tag, parsed.attrs, inner)
+		if rep == "" && closeEnd+1 < len(scanSrc) {
 			endSuf := closeEnd + 25
-			if endSuf > len(src) {
-				endSuf = len(src)
+			if endSuf > len(scanSrc) {
+				endSuf = len(scanSrc)
 			}
-			out = guardSplitTagReassemblyOnChunksFullDocGo(out, src[closeEnd+1:endSuf], nil)
+			out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[closeEnd+1:endSuf], nil)
 		} else if rep != "" {
 			out = append(out, rep)
 		}
 		cursor = closeEnd + 1
-		if cursor >= len(src) {
+		if cursor >= len(scanSrc) {
 			break
 		}
-		nextRel := strings.IndexByte(src[cursor:], '<')
+		nextRel := strings.IndexByte(scanSrc[cursor:], '<')
 		if nextRel < 0 {
 			break
 		}
@@ -800,8 +823,11 @@ func replacePairedHTMLElementsLinearFullDocGo(
 	if cursor == 0 {
 		return src
 	}
-	if cursor < len(src) {
-		out = append(out, src[cursor:])
+	if cursor < len(scanSrc) {
+		out = append(out, scanSrc[cursor:])
+	}
+	if tail != "" {
+		out = append(out, tail)
 	}
 	return strings.Join(out, "")
 }
@@ -820,7 +846,17 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
-	lower := asciiLowerExtractString(src)
+	lastGt := strings.LastIndexByte(src, '>')
+	if lastGt < 0 {
+		return src
+	}
+	scanSrc := src
+	tail := ""
+	if len(src)-(lastGt+1) > 256 {
+		scanSrc = src[:lastGt+1]
+		tail = src[lastGt+1:]
+	}
+	lower := asciiLowerExtractString(scanSrc)
 	targetSet := make(map[string]bool, len(tagNamesLower))
 	hasAny := false
 	for _, t := range tagNamesLower {
@@ -840,7 +876,7 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 	skipDepth := 0
 	skipStartIdx := 0
 
-	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinearFullDocGo(scanSrc, func(tag scannedTagFullDocGo) bool {
 		tName := tag.tagNameLower
 		isSelf := !tag.isClosing && (voidHTMLTagsFullDocGo[tName] || tag.isSelfClosing)
 		if skipDepth > 0 {
@@ -848,12 +884,12 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 				if tag.isClosing {
 					skipDepth--
 					if skipDepth == 0 {
-						if replacement == "" && tag.end < len(src) {
+						if replacement == "" && tag.end < len(scanSrc) {
 							endSuf := tag.end + 24
-							if endSuf > len(src) {
-								endSuf = len(src)
+							if endSuf > len(scanSrc) {
+								endSuf = len(scanSrc)
 							}
-							out = guardSplitTagReassemblyOnChunksFullDocGo(out, src[tag.end:endSuf], targetSet)
+							out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[tag.end:endSuf], targetSet)
 						} else if replacement != "" {
 							out = append(out, replacement)
 						}
@@ -867,20 +903,20 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 		}
 		if targetSet[tName] {
 			if tag.isClosing {
-				out = append(out, src[lastKeepIdx:tag.index])
-				if replacement == "" && tag.end < len(src) {
+				out = append(out, scanSrc[lastKeepIdx:tag.index])
+				if replacement == "" && tag.end < len(scanSrc) {
 					endSuf := tag.end + 24
-					if endSuf > len(src) {
-						endSuf = len(src)
+					if endSuf > len(scanSrc) {
+						endSuf = len(scanSrc)
 					}
-					out = guardSplitTagReassemblyOnChunksFullDocGo(out, src[tag.end:endSuf], targetSet)
+					out = guardSplitTagReassemblyOnChunksFullDocGo(out, scanSrc[tag.end:endSuf], targetSet)
 				} else if replacement != "" {
 					out = append(out, replacement)
 				}
 				lastKeepIdx = tag.end
 				return true
 			}
-			out = append(out, src[lastKeepIdx:tag.index])
+			out = append(out, scanSrc[lastKeepIdx:tag.index])
 			if isSelf {
 				if replacement != "" {
 					out = append(out, replacement)
@@ -891,7 +927,7 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 				skipDepth = 1
 				skipStartIdx = tag.index
 				if (tName == "script" || tName == "style" || tName == "head" || tName == "noscript" || tName == "template" || tName == "svg" || tName == "iframe") &&
-					findNextValidCloseTagGo(lower, src, "</"+tName, tag.end) < 0 {
+					findNextValidCloseTagGo(lower, scanSrc, "</"+tName, tag.end) < 0 {
 					return false
 				}
 			}
@@ -906,10 +942,18 @@ func stripHTMLTagsLinearFullDocGo(rawHTML string, tagNamesLower []string, replac
 		if skipTag == "script" || skipTag == "style" || skipTag == "head" || skipTag == "noscript" || skipTag == "template" || skipTag == "svg" || skipTag == "iframe" {
 			// Drop unclosed raw-text/dangerous blocks cleanly.
 		} else {
-			out = append(out, src[skipStartIdx:])
+			out = append(out, scanSrc[skipStartIdx:])
+			if tail != "" {
+				out = append(out, tail)
+			}
 		}
-	} else if lastKeepIdx < len(src) {
-		out = append(out, src[lastKeepIdx:])
+	} else {
+		if lastKeepIdx < len(scanSrc) {
+			out = append(out, scanSrc[lastKeepIdx:])
+		}
+		if tail != "" {
+			out = append(out, tail)
+		}
 	}
 	return strings.Join(out, "")
 }
@@ -4152,11 +4196,15 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 			title = rawDocTitle
 		}
 
-		lowBounded := asciiLowerExtractString(boundedRawHTML)
+		tagProbeHTML := boundedRawHTML
+		if lastGt := strings.LastIndexByte(boundedRawHTML, '>'); lastGt >= 0 && lastGt+1 < len(boundedRawHTML) {
+			tagProbeHTML = boundedRawHTML[:lastGt+1]
+		}
+		lowBounded := asciiLowerExtractString(tagProbeHTML)
 		if strings.Contains(lowBounded, "<html") || strings.Contains(lowBounded, "<meta") ||
 			strings.Contains(lowBounded, "<link") || strings.Contains(lowBounded, "<time") ||
 			strings.Contains(lowBounded, "<relative-time") || strings.Contains(lowBounded, "<img") {
-			scanHTMLTagsLinearFullDocGo(boundedRawHTML, func(tag scannedTagFullDocGo) bool {
+			scanHTMLTagsLinearFullDocGo(tagProbeHTML, func(tag scannedTagFullDocGo) bool {
 				if tag.isClosing || tag.isDeclaration {
 					return true
 				}
@@ -4428,7 +4476,7 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	work := withoutCommentsAndScripts
 
 	primaryH1Text := ""
-	if onlyMainContent && len(includeTags) == 0 && strings.Contains(asciiLowerExtractString(work), "<h1") {
+	if onlyMainContent && len(includeTags) == 0 && indexFoldASCIIExtract(work, "<h1") >= 0 {
 		h1ScanSrc := stripHTMLTagsLinearFullDocGo(work, []string{"nav", "footer", "aside", "dialog", "menu"}, "", maxHTMLScanCharsFullDocGo)
 		replacePairedHTMLElementsLinearFullDocGo(h1ScanSrc, []string{"h1"}, func(_, _, _, hInner string) string {
 			if primaryH1Text == "" {
@@ -4500,11 +4548,11 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 		}
 
 		isGitHubIssueOrPR := baseURL != "" && reGitHubIssueURLFullDocGo.MatchString(baseURL)
-		lowWork := asciiLowerExtractString(work)
+		hasSubstackBodyMarkup := indexFoldASCIIExtract(work, "body markup") >= 0 || indexFoldASCIIExtract(work, "markup body") >= 0
 		if !isGitHubIssueOrPR && len(strings.TrimSpace(joinedMdBody)) >= 32 {
 			work = joinedMdBody
 			extractedMarkdownBodyOnly = true
-		} else if (strings.Contains(lowWork, "body markup") || strings.Contains(lowWork, "markup body")) && len(strings.TrimSpace(substackMarkup)) >= 64 {
+		} else if hasSubstackBodyMarkup && len(strings.TrimSpace(substackMarkup)) >= 64 {
 			work = substackMarkup
 			extractedMarkdownBodyOnly = true
 		} else if substackPreload != nil && substackPreload.bodyHTML != "" && (mainInner == "" || countTextWordsFullDocGo(stripHTMLTagsQuoteAwareLinearFullDocGo(mainInner, " ", maxHTMLScanCharsFullDocGo)) < 40) {

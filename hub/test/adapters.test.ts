@@ -173,6 +173,7 @@ import {
   tryParseJsonPayloadForScrape,
 } from '../src/scrape.ts';
 import { executeExtractCall } from '../src/search-index.ts';
+import { classifyDetectOnly } from '../src/detect-only.ts';
 import { sha256HexString } from '../src/ingest.ts';
 import { r2DerivedKey } from '../src/storage.ts';
 import { classifyContentState } from '../src/waf.ts';
@@ -255,13 +256,16 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
   for (const file of files) {
     const fx = JSON.parse(readFileSync(join(fixturesDir, file), 'utf8')) as {
       adapterId: string;
-      mode: 'twin' | 'html';
+      mode: 'twin' | 'html' | 'detect-only';
       allowPageKeyTwins?: boolean;
       inputUrl: string;
       expectedFetchUrl?: string;
       mockPayload: string;
       expectTitleIncludes?: string;
-      expectMarkdownIncludes: string[];
+      expectMarkdownIncludes?: string[];
+      expectDetectOnlyStatus?: string;
+      expectHandoffAdapter?: string;
+      expectGuidanceIncludes?: string;
       negativeCases?: Array<{
         name: string;
         status?: number;
@@ -296,6 +300,20 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
           `[fixture ${file}] expected markdown to include "${needle}", got:\n${formatted.markdown}`,
         );
       }
+    } else if (fx.mode === 'detect-only') {
+      const hit = classifyDetectOnly(fx.inputUrl);
+      assert.ok(hit, `[fixture ${file}] expected classifyDetectOnly to match ${fx.inputUrl}`);
+      assert.equal(hit.adapter, fx.adapterId, `[fixture ${file}] detect-only adapter mismatch`);
+      assert.equal(hit.status, fx.expectDetectOnlyStatus ?? 'detect_only', `[fixture ${file}] detect-only status mismatch`);
+      if (fx.expectHandoffAdapter) {
+        assert.equal(hit.handoffAdapter, fx.expectHandoffAdapter, `[fixture ${file}] handoffAdapter mismatch`);
+      }
+      if (fx.expectGuidanceIncludes) {
+        assert.ok(
+          hit.guidance.toLowerCase().includes(fx.expectGuidanceIncludes.toLowerCase()),
+          `[fixture ${file}] guidance "${hit.guidance}" missing "${fx.expectGuidanceIncludes}"`,
+        );
+      }
     } else {
       const baseDoc = extractHtmlDocument(fx.mockPayload, { baseUrl: fx.inputUrl, onlyMainContent: true });
       const htmlRes = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, baseDoc.markdown, simpleHtmlToMd);
@@ -304,7 +322,7 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
       if (fx.expectTitleIncludes && htmlRes.title) {
         assert.ok(htmlRes.title.includes(fx.expectTitleIncludes), `[fixture ${file}] title mismatch`);
       }
-      for (const needle of fx.expectMarkdownIncludes) {
+      for (const needle of fx.expectMarkdownIncludes ?? []) {
         assert.ok(
           htmlRes.markdown.includes(needle),
           `[fixture ${file}] expected markdown to include "${needle}", got:\n${htmlRes.markdown}`,
@@ -332,7 +350,7 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
             `[fixture ${file}] negativeCase "${nc.name}" must not produce twin markdown`,
           );
         }
-      } else {
+      } else if (fx.mode === 'html') {
         const negHtml = applyPostFetchSiteExtractor(nc.payload, ncFinal, '', simpleHtmlToMd);
         assert.notEqual(
           negHtml?.extractorId,

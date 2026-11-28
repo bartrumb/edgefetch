@@ -1,0 +1,16 @@
+# Shared Go + TypeScript Declarative Site Adapter: FINRA BrokerCheck (#83)
+id: finra-brokercheck
+name: FINRA BrokerCheck
+category: finance
+description: Pre-fetch detect-only guidance stub for brokercheck.finra.org directing callers to the FINRA BrokerCheck Official Data Download / SEC IAPD or user-authorized MCP.
+domains:
+  - brokercheck.finra.org
+auth_mode: detect-only
+exampleUrls:
+  - "https://brokercheck.finra.org/individual/summary/123456"
+detect_only:
+  official_api: "FINRA BrokerCheck Official Data Download / SEC IAPD"
+  recommended_mcp: finra-brokercheck
+  allow_json_ld_fallback: false
+  reason: "FINRA BrokerCheck restricts automated scraping."
+  guidance: "FINRA BrokerCheck restricts automated scraping; use the official API or user-authorized MCP."

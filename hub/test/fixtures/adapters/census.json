@@ -1,0 +1,42 @@
+{
+  "adapterId": "census",
+  "mode": "twin",
+  "inputUrl": "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:06",
+  "expectedFetchUrl": "https://api.census.gov/data/2023/acs/acs1?get=NAME,B01001_001E&for=state:06",
+  "mockPayload": "[[\"NAME\",\"B01001_001E\",\"state\"],[\"California\",\"38965193\",\"06\"]]",
+  "expectTitleIncludes": "U.S. Census",
+  "expectMarkdownIncludes": [
+    "California",
+    "38965193",
+    "B01001_001E"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "missing-key-html",
+      "status": 403,
+      "payload": "<html><head><title>Invalid Key</title></head><body><h1>Missing API Key</h1><p>api.census.gov/data/missing_key.html</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.census.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Census API Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1><p>Census API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Census</title></head><body><app-root></app-root><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

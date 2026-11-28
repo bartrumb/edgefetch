@@ -457,13 +457,49 @@ export type DeclarativeJsonMode =
   | 'status_page_pack'
   | 'changelog_roadmap_json'
   | 'headless_cms_doc'
-  | 'hubspot_hubdb_json';
+  | 'hubspot_hubdb_json'
+  | 'congress_gov_json'
+  | 'regulations_gov_json'
+  | 'courtlistener_v4_json'
+  | 'ecfr_api_json'
+  | 'state_legislatures_json'
+  | 'municode_json'
+  | 'fec_json'
+  | 'senate_lda_json'
+  | 'sam_gov_json'
+  | 'grants_gov_json'
+  | 'fpds_sam_awards_json'
+  | 'treasury_fiscal_json'
+  | 'propublica_nonprofit_json'
+  | 'irs_teos_json'
+  | 'fdic_bankfind_json'
+  | 'ncua_json'
+  | 'cfpb_complaints_json'
+  | 'opencorporates_json'
+  | 'state_sos_json'
+  | 'fred_json'
+  | 'bls_json'
+  | 'bea_json'
+  | 'census_json'
+  | 'eia_json'
+  | 'usda_fdc_json'
+  | 'usda_nass_json'
+  | 'college_scorecard_json'
+  | 'nces_ipeds_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
   jsonMode?: DeclarativeJsonMode;
   icimsPortal?: boolean;
-  textMode?: 'yaml_frontmatter_card' | 'ietf_rfc' | 'code_by_path' | 'git_patch' | 'plain_markdown' | 'html_document' | 'kml_placemarks';
+  textMode?:
+    | 'yaml_frontmatter_card'
+    | 'ietf_rfc'
+    | 'code_by_path'
+    | 'git_patch'
+    | 'plain_markdown'
+    | 'html_document'
+    | 'kml_placemarks'
+    | 'fpds_atom_xml';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -604,7 +640,37 @@ export type DeclarativeHtmlMode =
   | 'status_page_pack_html'
   | 'changelog_roadmap_html'
   | 'headless_cms_html'
-  | 'hubspot_cms_html';
+  | 'hubspot_cms_html'
+  | 'congress_gov_html'
+  | 'regulations_gov_html'
+  | 'courtlistener_html'
+  | 'supremecourt_html'
+  | 'uscode_house_html'
+  | 'state_legislatures_html'
+  | 'municode_html'
+  | 'ecode360_html'
+  | 'amlegal_html'
+  | 'fec_html'
+  | 'senate_lda_html'
+  | 'sam_gov_html'
+  | 'grants_gov_html'
+  | 'fpds_sam_awards_html'
+  | 'treasury_fiscal_html'
+  | 'propublica_nonprofit_html'
+  | 'irs_teos_html'
+  | 'fdic_bankfind_html'
+  | 'ncua_html'
+  | 'cfpb_complaints_html'
+  | 'opencorporates_html'
+  | 'state_sos_html'
+  | 'fred_html'
+  | 'bls_html'
+  | 'bea_html'
+  | 'census_html'
+  | 'eia_html'
+  | 'usda_fdc_html'
+  | 'college_scorecard_html'
+  | 'nces_ipeds_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -829,6 +895,105 @@ export function parseDeclarativeManifest(input: DeclarativeAdapterManifest | str
   return res.manifest;
 }
 
+interface ResolvedTwinWasmPayload {
+  matched: boolean;
+  id?: string;
+  adapterId?: string;
+  fetchUrl?: string;
+  fallbackFetchUrl?: string;
+  kind?: 'json' | 'text';
+  accept?: string;
+  rawAccept?: string;
+  method?: string;
+  requestBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
+  maxBytes?: number;
+  commerceMode?: DeclarativeCommerceMode;
+  requiresPageKeyOptIn?: boolean;
+  authMode?: AdapterAuthMode;
+  userAgentProfile?: string;
+  minIntervalMs?: number;
+  maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
+}
+
+function buildTwinFromResolvedWasm(
+  resolved: ResolvedTwinWasmPayload,
+  fallbackId: string,
+  selector: { adapterId: string } | { manifest: DeclarativeAdapterManifest },
+  reqUrl: string,
+  allowPageKeyTwins: boolean,
+): SiteExtractorTwin | null {
+  if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
+  return {
+    id: resolved.id || fallbackId,
+    fetchUrl: resolved.fetchUrl,
+    ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
+    kind: resolved.kind,
+    accept:
+      resolved.rawAccept ||
+      resolved.accept ||
+      (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
+    ...(resolved.method ? { method: resolved.method } : {}),
+    ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
+    ...(resolved.contentType ? { contentType: resolved.contentType } : {}),
+    ...(resolved.headers && Object.keys(resolved.headers).length > 0 ? { headers: resolved.headers } : {}),
+    maxBytes:
+      typeof resolved.maxBytes === 'number' && resolved.maxBytes > 0
+        ? resolved.maxBytes
+        : resolved.kind === 'json'
+          ? 2 * 1024 * 1024
+          : 4 * 1024 * 1024,
+    ...(resolved.requiresPageKeyOptIn ? { requiresPageKeyOptIn: true } : {}),
+    ...(resolved.authMode ? { authMode: resolved.authMode } : {}),
+    ...(resolved.userAgentProfile ? { userAgentProfile: resolved.userAgentProfile } : {}),
+    ...(typeof resolved.minIntervalMs === 'number' && resolved.minIntervalMs > 0
+      ? { minIntervalMs: resolved.minIntervalMs }
+      : {}),
+    ...(typeof resolved.maxCacheTtlMs === 'number' && resolved.maxCacheTtlMs > 0
+      ? { maxCacheTtlMs: resolved.maxCacheTtlMs }
+      : {}),
+    ...(typeof resolved.maxConcurrent === 'number' && resolved.maxConcurrent > 0
+      ? { maxConcurrent: resolved.maxConcurrent }
+      : {}),
+    ...(resolved.strictRobots ? { strictRobots: true } : {}),
+    formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
+      if (resolved.commerceMode) {
+        return formatCommerceTwinDoc(
+          resolved.commerceMode,
+          String(rawBody ?? ''),
+          String(originalUrl || reqUrl),
+          htmlToMd,
+          resolved.fetchUrl,
+        );
+      }
+      const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
+        'manifest_format_twin',
+        {
+          ...selector,
+          url: reqUrl,
+          origUrl: String(originalUrl || reqUrl),
+          allowPageKeyTwins,
+        },
+        String(rawBody ?? ''),
+      );
+      return fmt.ok && fmt.doc ? fmt.doc : null;
+    },
+  };
+}
+
+export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTwins: boolean): SiteExtractorTwin | null {
+  const resolved = callCoreWasm<ResolvedTwinWasmPayload>('resolve_twin', {
+    url: reqUrl,
+    allowPageKeyTwins,
+  });
+  const targetId = resolved.adapterId || resolved.id;
+  if (!resolved.matched || !targetId) return null;
+  return buildTwinFromResolvedWasm(resolved, targetId, { adapterId: targetId }, reqUrl, allowPageKeyTwins);
+}
+
 function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest, isBuiltIn: boolean): SiteAdapter {
   const hasRoutes = Boolean(
     (manifest.routes && manifest.routes.length > 0) || (manifest.match && manifest.twin && manifest.extract),
@@ -873,85 +1038,12 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
           resolveTwin(ctx: TwinMatchContext): SiteExtractorTwin | null {
             const reqUrl = ctx.url.toString();
             const allowPageKeyTwins = Boolean(ctx.allowPageKeyTwins);
-            const resolved = callCoreWasm<{
-              matched: boolean;
-              id?: string;
-              adapterId?: string;
-              fetchUrl?: string;
-              fallbackFetchUrl?: string;
-              kind?: 'json' | 'text';
-              accept?: string;
-              rawAccept?: string;
-              method?: string;
-              requestBody?: string;
-              contentType?: string;
-              headers?: Record<string, string>;
-              maxBytes?: number;
-              commerceMode?: DeclarativeCommerceMode;
-              requiresPageKeyOptIn?: boolean;
-              authMode?: AdapterAuthMode;
-              userAgentProfile?: string;
-              minIntervalMs?: number;
-              maxCacheTtlMs?: number;
-              maxConcurrent?: number;
-              strictRobots?: boolean;
-            }>('manifest_resolve_twin', { ...manifestSelector, url: reqUrl, allowPageKeyTwins });
-            if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
-            return {
-              id: resolved.id || manifest.id,
-              fetchUrl: resolved.fetchUrl,
-              ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
-              kind: resolved.kind,
-              accept:
-                resolved.rawAccept ||
-                resolved.accept ||
-                (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
-              ...(resolved.method ? { method: resolved.method } : {}),
-              ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
-              ...(resolved.contentType ? { contentType: resolved.contentType } : {}),
-              ...(resolved.headers && Object.keys(resolved.headers).length > 0 ? { headers: resolved.headers } : {}),
-              maxBytes:
-                typeof resolved.maxBytes === 'number' && resolved.maxBytes > 0
-                  ? resolved.maxBytes
-                  : resolved.kind === 'json'
-                    ? 2 * 1024 * 1024
-                    : 4 * 1024 * 1024,
-              ...(resolved.requiresPageKeyOptIn ? { requiresPageKeyOptIn: true } : {}),
-              ...(resolved.authMode ? { authMode: resolved.authMode } : {}),
-              ...(resolved.userAgentProfile ? { userAgentProfile: resolved.userAgentProfile } : {}),
-              ...(typeof resolved.minIntervalMs === 'number' && resolved.minIntervalMs > 0
-                ? { minIntervalMs: resolved.minIntervalMs }
-                : {}),
-              ...(typeof resolved.maxCacheTtlMs === 'number' && resolved.maxCacheTtlMs > 0
-                ? { maxCacheTtlMs: resolved.maxCacheTtlMs }
-                : {}),
-              ...(typeof resolved.maxConcurrent === 'number' && resolved.maxConcurrent > 0
-                ? { maxConcurrent: resolved.maxConcurrent }
-                : {}),
-              ...(resolved.strictRobots ? { strictRobots: true } : {}),
-              formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
-                if (resolved.commerceMode) {
-                  return formatCommerceTwinDoc(
-                    resolved.commerceMode,
-                    String(rawBody ?? ''),
-                    String(originalUrl || reqUrl),
-                    htmlToMd,
-                    resolved.fetchUrl,
-                  );
-                }
-                const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
-                  'manifest_format_twin',
-                  {
-                    ...manifestSelector,
-                    url: reqUrl,
-                    origUrl: String(originalUrl || reqUrl),
-                    allowPageKeyTwins,
-                  },
-                  String(rawBody ?? ''),
-                );
-                return fmt.ok && fmt.doc ? fmt.doc : null;
-              },
-            };
+            const resolved = callCoreWasm<ResolvedTwinWasmPayload>('manifest_resolve_twin', {
+              ...manifestSelector,
+              url: reqUrl,
+              allowPageKeyTwins,
+            });
+            return buildTwinFromResolvedWasm(resolved, manifest.id, manifestSelector, reqUrl, allowPageKeyTwins);
           },
         }
       : {}),

@@ -559,7 +559,7 @@ func formatCachetListJSON(items []any, origURL string) (*DeclarativeFormattedDoc
 }
 
 func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML
@@ -900,7 +900,7 @@ func sanitizeJSUndefinedOutsideStrings(s string) string {
 }
 
 func runChangelogRoadmapHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML
@@ -1574,7 +1574,7 @@ func buildSingleHeadlessCMSDoc(provider, docID, published string, fields, meta m
 }
 
 func runHeadlessCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML
@@ -1795,7 +1795,7 @@ func formatHubSpotHubDBJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 }
 
 func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCommunityNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getCommunityNeg() {
 		return nil
 	}
 	probe := ctx.rawHTML

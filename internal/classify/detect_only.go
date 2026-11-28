@@ -30,7 +30,7 @@ var (
 	reDetectTikTok         = newLazyRegexp(`(?i)(?:^|\.)tiktok\.com$`)
 	reDetectYelp           = newLazyRegexp(`(?i)(?:^|\.)yelp\.(?:com|co\.uk|ca)$`)
 	reDetectPacer          = newLazyRegexp(`(?i)(?:^|\.)(?:pcl\.uscourts\.gov|pacer\.uscourts\.gov)$|^ecf\.[^.]+\.uscourts\.gov$`)
-	reDetectStateCourtHost = newLazyRegexp(`(?i)(?:^|\.)(?:research\.txcourts\.gov|tylerhost\.net|tylertech\.cloud|odysseyportal\.[^.]+|publicaccess\.courts\.[^.]+)$`)
+	reDetectStateCourtHost = newLazyRegexp(`(?i)(?:^|\.)(?:research\.txcourts\.gov|tylerhost\.net|tylertech\.cloud|odysseyportal\.(?:[^.]+\.)+[^.]+|publicaccess\.courts\.(?:[^.]+\.)+[^.]+)$`)
 	reDetectStateCourtPath = newLazyRegexp(`(?i)/(?:odyssey|portal|researchtx)(?:/|$)`)
 	reDetectFinra          = newLazyRegexp(`(?i)(?:^|\.)brokercheck\.finra\.org$`)
 	reDetectTargetHost     = newLazyRegexp(`(?i)(?:^|\.)target\.com$`)

@@ -41,7 +41,7 @@ import {
   resolveSfccProductVariationTwinUrl,
   resolveSquarespaceCommerceTwinUrl,
 } from './commerce-engine';
-import { DECLARATIVE_SITE_ADAPTERS } from './declarative';
+import { DECLARATIVE_SITE_ADAPTERS, resolveBuiltInDeclarativeTwinFast } from './declarative';
 import type {
   AdapterCatalogEntry,
   AdapterCategory,
@@ -185,6 +185,7 @@ class AdapterRegistryIndex {
 const ALL_REGISTERED_ADAPTERS: SiteAdapter[] = [...DECLARATIVE_SITE_ADAPTERS];
 
 const DEFAULT_INDEX = new AdapterRegistryIndex(ALL_REGISTERED_ADAPTERS);
+const tempAdapters: SiteAdapter[] = [];
 
 /** Looks up a registered declarative `SiteAdapter` by exact `id`, returning `undefined` if absent. */
 export function findRegisteredAdapterById(id: string): SiteAdapter | undefined {
@@ -289,31 +290,44 @@ export function resolveSiteExtractorTwin(
   const parts = path.split('/').filter(Boolean);
   const ctx = { url: u, urlStr, host, path, parts, allowPageKeyTwins: Boolean(opts?.allowPageKeyTwins) };
 
+  const wrapResolvedTwin = (adapterId: string, twin: SiteExtractorTwin | null): SiteExtractorTwin | null => {
+    if (!twin || !isSafePublicTwinUrl(twin.fetchUrl)) return null;
+    const rawFormat = twin.formatTwin;
+    return {
+      ...twin,
+      ...(twin.fallbackFetchUrl && isSafePublicTwinUrl(twin.fallbackFetchUrl)
+        ? { fallbackFetchUrl: twin.fallbackFetchUrl }
+        : { fallbackFetchUrl: undefined }),
+      accept: normalizeTwinAcceptForGo(twin.kind, twin.accept),
+      formatTwin: (rawBody, originalUrl, htmlToMd) => {
+        const fmtRes = runAdapterSyncInBulkhead(
+          adapterId,
+          (inp) => rawFormat(inp.rawBody, inp.originalUrl, inp.htmlToMd),
+          { rawBody, originalUrl, htmlToMd },
+        );
+        // Fault-isolated bulkhead: if an upstream JSON schema changes or adapter throws (including network attempts),
+        // return null so EdgeFetch automatically falls back to standard HTML / JSON-LD / SSR / CDP extraction!
+        return fmtRes.ok ? fmtRes.value : null;
+      },
+    };
+  };
+
+  if (tempAdapters.length === 0) {
+    const fastRes = runAdapterSyncInBulkhead(
+      'declarative-registry',
+      (inp) => resolveBuiltInDeclarativeTwinFast(inp.reqUrl, inp.allowPageKeyTwins),
+      { reqUrl: u.toString(), allowPageKeyTwins: Boolean(opts?.allowPageKeyTwins) },
+    );
+    if (!fastRes.ok || !fastRes.value) return null;
+    return wrapResolvedTwin(fastRes.value.id, fastRes.value);
+  }
+
   for (const adapter of DEFAULT_INDEX.candidatesForHost(host)) {
     if (!adapter.resolveTwin) continue;
     const twinRes = runAdapterSyncInBulkhead(adapter.id, (inp) => adapter.resolveTwin!(inp), ctx);
     if (!twinRes.ok) continue;
-    const twin = twinRes.value;
-    if (twin && isSafePublicTwinUrl(twin.fetchUrl)) {
-      const rawFormat = twin.formatTwin;
-      return {
-        ...twin,
-        ...(twin.fallbackFetchUrl && isSafePublicTwinUrl(twin.fallbackFetchUrl)
-          ? { fallbackFetchUrl: twin.fallbackFetchUrl }
-          : { fallbackFetchUrl: undefined }),
-        accept: normalizeTwinAcceptForGo(twin.kind, twin.accept),
-        formatTwin: (rawBody, originalUrl, htmlToMd) => {
-          const fmtRes = runAdapterSyncInBulkhead(
-            adapter.id,
-            (inp) => rawFormat(inp.rawBody, inp.originalUrl, inp.htmlToMd),
-            { rawBody, originalUrl, htmlToMd },
-          );
-          // Fault-isolated bulkhead: if an upstream JSON schema changes or adapter throws (including network attempts),
-          // return null so EdgeFetch automatically falls back to standard HTML / JSON-LD / SSR / CDP extraction!
-          return fmtRes.ok ? fmtRes.value : null;
-        },
-      };
-    }
+    const wrapped = wrapResolvedTwin(adapter.id, twinRes.value);
+    if (wrapped) return wrapped;
   }
   return null;
 }
@@ -491,8 +505,11 @@ export function getRawRegisteredSiteAdapters(): readonly SiteAdapter[] {
 
 /** Registers a temporary `SiteAdapter` in the default index for tests and returns an unregister callback. */
 export function registerTemporarySiteAdapterForTests(adapter: SiteAdapter): () => void {
+  tempAdapters.push(adapter);
   DEFAULT_INDEX.register(adapter);
   return () => {
+    const tempIdx = tempAdapters.indexOf(adapter);
+    if (tempIdx >= 0) tempAdapters.splice(tempIdx, 1);
     const allIdx = DEFAULT_INDEX.all.indexOf(adapter);
     if (allIdx >= 0) DEFAULT_INDEX.all.splice(allIdx, 1);
     for (const [host, list] of DEFAULT_INDEX.byExactHost.entries()) {

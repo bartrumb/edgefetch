@@ -428,7 +428,7 @@ func hasNonErrorHelpCenterBodyDOM(rawHTML string) bool {
 	return false
 }
 
-func hasHelpCenterNegativeShellDeclHTML(rawHTML, baseURL string) bool {
+func hasHelpCenterNegativeShellWithLowerDeclHTML(rawHTML, baseURL, preLower64K string) bool {
 	if len(rawHTML) == 0 {
 		return true
 	}
@@ -439,7 +439,10 @@ func hasHelpCenterNegativeShellDeclHTML(rawHTML, baseURL string) bool {
 	if len(probe) > 65536 {
 		probe = probe[:65536]
 	}
-	lower := asciiLowerExtractString(probe)
+	lower := preLower64K
+	if lower == "" {
+		lower = asciiLowerExtractString(probe)
+	}
 	if strings.Contains(lower, "cf-browser-verification") ||
 		strings.Contains(lower, "challenge-platform") ||
 		strings.Contains(lower, "errors.edgesuite.net") ||
@@ -713,14 +716,14 @@ func normalizeHelpCenterKeywords(v any) []string {
 
 // #43 freshdesk-portal
 func runFreshdeskPortalHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > 180_000 {
 		slice = slice[:180_000]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe180K()
 	if strings.Contains(lowerSlice, "the page you were looking for doesn") ||
 		strings.Contains(lowerSlice, "doesn't exist (404)") {
 		return nil
@@ -1037,14 +1040,14 @@ func renderIntercomBlocksMD(blocks []any, baseURL string, htmlToMD func(frag, ba
 }
 
 func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe512K()
 	if strings.Contains(lowerSlice, "that page doesn") && strings.Contains(lowerSlice, "uh oh") {
 		return nil
 	}
@@ -1306,14 +1309,14 @@ func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 
 // #45 helpscout-docs
 func runHelpScoutDocsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > 180_000 {
 		slice = slice[:180_000]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe180K()
 	if strings.Contains(lowerSlice, `id="errorcontainer"`) ||
 		strings.Contains(lowerSlice, "<h1>page not found</h1>") ||
 		strings.Contains(lowerSlice, "<h1>not found</h1>") ||
@@ -1472,14 +1475,14 @@ func runHelpScoutDocsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 
 // #46 kb-platform-pack (Document360, Helpjuice, KnowledgeOwl)
 func runKBPlatformPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > 200_000 {
 		slice = slice[:200_000]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe200K()
 
 	// Platform-specific 404 & login-wall guards (Rule 3)
 	if strings.Contains(lowerSlice, "oops! page not found") ||
@@ -1770,14 +1773,14 @@ func runKBPlatformPackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 
 // #47 servicenow-kb
 func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe512K()
 	lowerBase := strings.ToLower(ctx.baseURL)
 	lowerPath := strings.ToLower(ctx.path)
 	if strings.Contains(lowerSlice, "the article you are looking for") ||
@@ -1930,14 +1933,14 @@ func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 
 // #48 salesforce-knowledge
 func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > 200_000 {
 		slice = slice[:200_000]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe200K()
 
 	// Reject JS/meta /s/login redirects and unhydrated Aura error shells; allow hydrated KB pages with a header /s/login nav link
 	hasLoginRef := strings.Contains(lowerSlice, "/s/login") || strings.Contains(lowerSlice, "ec=302")
@@ -2218,14 +2221,14 @@ func formatConfluencePublicJSON(parsed any, origURL string) (*DeclarativeFormatt
 }
 
 func runConfluencePublicHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe512K()
 	if strings.Contains(lowerSlice, `id="login-form"`) ||
 		strings.Contains(lowerSlice, "log in to atlassian") {
 		return nil
@@ -2690,14 +2693,14 @@ func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL st
 }
 
 func runNotionPublicSiteHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasHelpCenterNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if ctx.getHelpCenterNeg() {
 		return nil
 	}
 	slice := ctx.rawHTML
 	if len(slice) > wave2bHelpCenterMaxHTMLBytes {
 		slice = slice[:wave2bHelpCenterMaxHTMLBytes]
 	}
-	lowerSlice := asciiLowerExtractString(slice)
+	lowerSlice := ctx.getLowerProbe512K()
 	// Require .notion.site / notion.so host OR Notion-specific SSR classes; never match bare data-block-id + <main>/<article> on unrelated hosts.
 	hostHit := strings.HasSuffix(ctx.host, ".notion.site") || ctx.host == "notion.so" || strings.HasSuffix(ctx.host, ".notion.so")
 	rawNotionClass := strings.Contains(slice, "notion-page-content") ||

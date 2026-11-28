@@ -14,8 +14,9 @@ import {
   computeCallerApiKeysScopeHash,
   fetchWithOfficialApiKey,
   hasExplicitCallerApiKeys,
+  isSameApiEndpointOriginAndPath,
   resolveOfficialApiKey,
-  resolveOfficialApiProviderSpec,
+  resolveOfficialApiProviderSpecForUrl,
   scrubSecretFromText,
   type ApiKeyVaultStore,
   type ResolveOfficialApiKeyResult,
@@ -225,6 +226,7 @@ function exactUtf8ByteLen(s: string): number {
 }
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
+export { isSameApiEndpointOriginAndPath } from './api-keys';
 export { SCRAPE_PIPELINE_VERSION } from './storage';
 
 export interface ScrapedImage {
@@ -3432,6 +3434,7 @@ export async function executeScrapeCall(params: {
   }
   const detectOnlyHit = classifyDetectOnly(normalizedUrl);
   if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
+    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }
   const detectOnlyJsonLdOnly = Boolean(detectOnlyHit && detectOnlyHit.allowJsonLdFallback);
@@ -3651,6 +3654,7 @@ export async function executeScrapeCall(params: {
     officialApiKeyResult = await resolveOfficialApiKey({
       provider: earlyRegistryTwin.id,
       adapterId: earlyRegistryTwin.id,
+      targetUrl: earlyRegistryTwin.fetchUrl,
       userId,
       vaultStore: apiKeyVaultStore,
       mcpVaultStore,
@@ -3677,7 +3681,8 @@ export async function executeScrapeCall(params: {
           ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         },
       };
-    } else if (!officialApiKeyResult.ok && earlyRegistryTwin.fetchUrl === normalizedUrl) {
+    } else if (!officialApiKeyResult.ok && isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl)) {
+      setActiveSpanAttribute('edgefetch.adapter_id', earlyRegistryTwin.id, activeTracer ?? undefined);
       return buildKeyRequiredResponse({
         adapter: earlyRegistryTwin.id,
         provider: officialApiKeyResult.provider,
@@ -4952,6 +4957,7 @@ export async function executeScrapeCall(params: {
       activeKeyRes = await resolveOfficialApiKey({
         provider: registryTwin.id,
         adapterId: registryTwin.id,
+        targetUrl: registryTwin.fetchUrl,
         userId,
         vaultStore: apiKeyVaultStore,
         mcpVaultStore,
@@ -4978,7 +4984,8 @@ export async function executeScrapeCall(params: {
           },
         };
       }
-      if (registryTwin.fetchUrl === normalizedUrl) {
+      if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)) {
+        setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
         return buildKeyRequiredResponse({
           adapter: registryTwin.id,
           provider: activeKeyRes.provider,
@@ -5034,7 +5041,7 @@ export async function executeScrapeCall(params: {
       const companionWarnings: string[] = [];
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
-        const keySpec = resolveOfficialApiProviderSpec(registryTwin.id);
+        const keySpec = resolveOfficialApiProviderSpecForUrl(registryTwin.id, registryTwin.fetchUrl);
         const keyFetchRes = await fetchWithOfficialApiKey({
           url: registryTwin.fetchUrl,
           apiKey: activeKeyRes.apiKey,
@@ -5051,7 +5058,8 @@ export async function executeScrapeCall(params: {
         });
         if (!keyFetchRes.ok) {
           const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey]);
-          if (registryTwin.fetchUrl === normalizedUrl) {
+          if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)) {
+            setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
             return {
               status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
               via: 'hub:official-api',
@@ -7429,6 +7437,7 @@ export async function executeScrapeCall(params: {
     universalSchemaDoc = extractDetectOnlyJsonLdDoc(rawBodyStr, finalUrl);
   }
   if (detectOnlyJsonLdOnly && detectOnlyHit && !universalSchemaDoc?.markdown) {
+    setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
     await deleteOptionsScrapeCacheIfNoCache();
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }

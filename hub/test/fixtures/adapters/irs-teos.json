@@ -1,0 +1,38 @@
+{
+  "adapterId": "irs-teos",
+  "mode": "twin",
+  "inputUrl": "https://apps.irs.gov/app/eos/details/521693387",
+  "expectedFetchUrl": "https://apps.irs.gov/app/eos/allSearch?ein=521693387",
+  "mockPayload": "{\"organizations\":[{\"ein\":\"521693387\",\"name\":\"World Wildlife Fund Inc\",\"city\":\"Washington\",\"state\":\"DC\",\"deductibilityStatus\":\"PC\"}]}",
+  "expectTitleIncludes": "IRS Tax Exempt Organization Search",
+  "expectMarkdownIncludes": [
+    "52-1693387",
+    "World Wildlife Fund Inc",
+    "Washington, DC",
+    "PC"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apps.irs.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "akamai-403-waf-shell",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access this resource. Reference errors.edgesuite.net</p></body></html>"
+    },
+    {
+      "name": "empty-results-array",
+      "status": 200,
+      "payload": "{\"organizations\":[]}"
+    }
+  ]
+}

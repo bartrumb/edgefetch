@@ -1,0 +1,34 @@
+{
+  "adapterId": "ncua-credit-unions",
+  "mode": "html",
+  "inputUrl": "https://ncua.gov/analysis/credit-union-corporate-call-report-data",
+  "mockPayload": "<!doctype html><html><head><title>Credit Union &amp; Corporate Call Report Data | NCUA</title><meta name=\"description\" content=\"Quarterly 5300 Call Report financial data for federally insured credit unions.\"></head><body><main><h1>Credit Union and Corporate Call Report Data</h1><p>NCUA publishes quarterly Call Report financial performance data for federally insured credit unions.</p></main></body></html>",
+  "expectTitleIncludes": "Credit Union",
+  "expectMarkdownIncludes": [
+    "Call Report",
+    "federally insured credit unions"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ncua.gov/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Request error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>NCUA maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-angular-csr-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Credit Union Locator &amp; Research a Credit Union | NCUA</title></head><body><app-root></app-root><script src=\"main.js\"></script></body></html>"
+    }
+  ]
+}

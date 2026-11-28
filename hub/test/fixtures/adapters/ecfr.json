@@ -1,0 +1,37 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512",
+  "mockPayload": "{\"ancestors\":[{\"type\":\"title\",\"identifier\":\"16\",\"label\":\"Title 16\",\"label_description\":\"Commercial Practices\"},{\"type\":\"chapter\",\"identifier\":\"II\",\"label\":\"Chapter II\",\"label_description\":\"Consumer Product Safety Commission\"},{\"type\":\"part\",\"identifier\":\"1512\",\"label\":\"Part 1512\",\"label_description\":\"Requirements for Bicycles\"}]}",
+  "expectTitleIncludes": "Part 1512",
+  "expectMarkdownIncludes": [
+    "Title 16",
+    "Consumer Product Safety Commission",
+    "Requirements for Bicycles"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-unblock-cross-origin",
+      "status": 200,
+      "finalUrl": "https://unblock.federalregister.gov/",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Request Blocked</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>eCFR is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>eCFR</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

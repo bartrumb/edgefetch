@@ -1,11 +1,13 @@
 package classify
 
 import (
+	"encoding/json"
 	"html"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -63,7 +65,6 @@ type BlockedRefinement struct {
 }
 
 var (
-	reWordTokensCSGo                = newLazyRegexp(`[\p{L}\p{N}_'-]+`)
 	reNamedEntitiesCSGo             = newLazyRegexp(`(?i)&[a-z0-9#]+;`)
 	reRichSchemaInnerCSGo           = newLazyRegexp(`(?is)"@type"\s*:\s*(?:\[[^\]]{0,400})?["'](?:Article|TechArticle|NewsArticle|BlogPosting|ScholarlyArticle|JobPosting|Product|SoftwareSourceCode|FAQPage|APIReference)["']`)
 	reJSONLDAttrCSGo                = newLazyRegexp(`(?i)\btype\s*=\s*["']application/ld\+json["']`)
@@ -203,6 +204,45 @@ func stripTagsQuoteAwareCSGo(s string, maxBytes int) string {
 	return out.String()
 }
 
+func isWordTokenRuneCSGo(r rune) bool {
+	if r < 0x80 {
+		return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '\'' || r == '-'
+	}
+	return unicode.IsLetter(r) || unicode.IsNumber(r)
+}
+
+func countWordTokensLinearCSGo(s string) int {
+	count := 0
+	inWord := false
+	for i := 0; i < len(s); {
+		b := s[i]
+		if b < 0x80 {
+			isW := (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '\'' || b == '-'
+			if isW {
+				if !inWord {
+					count++
+					inWord = true
+				}
+			} else {
+				inWord = false
+			}
+			i++
+			continue
+		}
+		r, sz := utf8.DecodeRuneInString(s[i:])
+		if isWordTokenRuneCSGo(r) {
+			if !inWord {
+				count++
+				inWord = true
+			}
+		} else {
+			inWord = false
+		}
+		i += sz
+	}
+	return count
+}
+
 func countWordsFromHTMLCSGo(htmlFragment string) int {
 	plain := stripTagsQuoteAwareCSGo(htmlFragment, 98_304)
 	plain = html.UnescapeString(plain)
@@ -211,7 +251,7 @@ func countWordsFromHTMLCSGo(htmlFragment string) int {
 	if plain == "" {
 		return 0
 	}
-	return len(reWordTokensCSGo.FindAllStringIndex(plain, -1))
+	return countWordTokensLinearCSGo(plain)
 }
 
 func countWordsFromTextCSGo(text string) int {
@@ -219,7 +259,7 @@ func countWordsFromTextCSGo(text string) int {
 	if trimmed == "" {
 		return 0
 	}
-	return len(reWordTokensCSGo.FindAllStringIndex(trimmed, -1))
+	return countWordTokensLinearCSGo(trimmed)
 }
 
 func hasRichSchemaJSONLDCSGo(sample string) bool {
@@ -1041,6 +1081,83 @@ func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
 	return stripped
 }
 
+func isEmptyJSONResponseShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) < 2 || len(trimmed) > 8192 || (trimmed[0] != '{' && trimmed[0] != '[') {
+		return false
+	}
+	var parsed any
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+		return false
+	}
+	hasEmptyContainer := false
+	hasContent := false
+	var inspect func(v any, inMeta bool)
+	inspect = func(v any, inMeta bool) {
+		if hasContent {
+			return
+		}
+		switch tv := v.(type) {
+		case []any:
+			if len(tv) == 0 {
+				hasEmptyContainer = true
+			} else {
+				hasContent = true
+			}
+		case map[string]any:
+			if len(tv) == 0 {
+				hasEmptyContainer = true
+				return
+			}
+			for k, val := range tv {
+				lk := strings.ToLower(k)
+				isMetaKey := inMeta || lk == "meta" || lk == "metadata" || lk == "pagination" ||
+					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
+					lk == "count" || lk == "value" || lk == "page" || lk == "pages" || lk == "per_page" ||
+					lk == "api_version" || lk == "version" || lk == "status"
+				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
+					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata"
+				if isContainerKey || isMetaKey {
+					inspect(val, isMetaKey)
+				} else {
+					hasContent = true
+					return
+				}
+			}
+		case float64:
+			if !inMeta || tv != 0 {
+				hasContent = true
+			}
+		case string:
+			if !inMeta && strings.TrimSpace(tv) != "" {
+				hasContent = true
+			}
+		case bool:
+			if !inMeta || tv {
+				hasContent = true
+			}
+		case nil:
+			// nil inside meta/container is empty
+		default:
+			hasContent = true
+		}
+	}
+	inspect(parsed, false)
+	return hasEmptyContainer && !hasContent
+}
+
+func isEmptyXMLFeedShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) == 0 || len(trimmed) > 8192 {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if !strings.Contains(low, "<feed") && !strings.Contains(low, "<rss") {
+		return false
+	}
+	return !strings.Contains(low, "<entry") && !strings.Contains(low, "<item")
+}
+
 // ClassifyContentState classifies a response into `"active"`, `"closed_posting"`, `"soft_404"`, `"temporarily_unavailable"`,
 // `"login_wall"`, or `"empty_shell"`
 // while applying word-count and structural vetoes so technical articles discussing HTTP 404 or authentication stay `"active"`.
@@ -1179,6 +1296,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 
 	// 4. Unrendered thin `<iframe>` or SPA mount shell check (< 50 extracted words on HTTP 2xx)
 	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
+		if words == 0 && (isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML)) {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "HTTP 2xx feed/JSON response has an empty result set / empty object shell.",
+				Confidence: 0.90,
+			}
+		}
 		iframeShell, isIcims := scanIframesInternalCSGo(rawHTML, finalURL, true)
 		if iframeShell.HasExternalIframe {
 			reason := "Unrendered HTML shell (< 50 words) wrapping an external or widget <iframe>."
@@ -1193,11 +1317,21 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		if words < 20 {
 			lowRaw := strings.ToLower(rawHTML)
+			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") && strings.Contains(lowRaw, "incapsula incident id") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "Imperva/Incapsula challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
 			hasSpaMarker := strings.Contains(lowRaw, `id="root"`) ||
 				strings.Contains(lowRaw, `id='root'`) ||
 				strings.Contains(lowRaw, `id="app"`) ||
 				strings.Contains(lowRaw, `id='app'`) ||
 				strings.Contains(lowRaw, `id="__next"`) ||
+				strings.Contains(lowRaw, `id='__next'`) ||
+				strings.Contains(lowRaw, `id="__nuxt"`) ||
+				strings.Contains(lowRaw, `id='__nuxt'`) ||
 				strings.Contains(lowRaw, `<app-root`) ||
 				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`))
 			if hasSpaMarker {

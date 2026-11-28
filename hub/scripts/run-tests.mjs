@@ -85,6 +85,9 @@ const suiteSpecs = [
   ['test/wave2b-help-centers.test.ts', 'wave2b-help-centers.test.mjs'],
   ['test/wave2b-communities.test.ts', 'wave2b-communities.test.mjs'],
   ['test/wave2b-status-changelog-cms.test.ts', 'wave2b-status-changelog-cms.test.mjs'],
+  ['test/wave2c-law.test.ts', 'wave2c-law.test.mjs'],
+  ['test/wave2c-money.test.ts', 'wave2c-money.test.mjs'],
+  ['test/wave2c-econ.test.ts', 'wave2c-econ.test.mjs'],
 ];
 
 try {

@@ -2,6 +2,19 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.24] - 2026-11-28
+
+### Changed
+- Calls to the same origin no longer run strictly one at a time. Up to 5 calls per origin can now be in flight at once across all worker nodes (`DEFAULT_MAX_HOST_CONCURRENCY`). Dispatch starts to that origin stay at least `pauseMs` apart, and `Retry-After` is still honoured. When the node an origin is pinned to is busy, an overlapping call goes to an idle node and the pin stays where it is. Each node still runs one job at a time, so the real parallelism per origin is the smaller of 5 and the number of connected nodes. Before this change, four concurrent calls to one docs site queued behind each other for 17–32 s on one node while the other nodes sat idle (#125).
+- The hub's default gap between dispatch starts to one origin is now 1 s, down from 2 s. A caller's `pauseMs` and each node's own `pause_ms` floor still apply (#125).
+
+### Added
+- Fetch-backed tool results now report queueing in `stageTimingsMs.hostQueueMs` (time spent waiting behind other calls to the same origin) and `stageTimingsMs.nodeQueueMs` (time spent waiting for the chosen worker node). The `edgefetch.dispatch` span carries the same values as `edgefetch.queue.host_ms` and `edgefetch.queue.node_ms`, so a call that queued can be told apart from a slow fetch (#125).
+- MCP `tools/call` now warns about arguments that the tool's schema does not declare, instead of ignoring them silently. The call still runs, and the result gains a warning that suggests the closest valid name, for example `companies` → `company`. The `edgefetch.mcp.tool` span records these arguments as `mcp.unknown_arguments` (#125).
+
+### Fixed
+- `edgefetch.dispatch` appeared twice in Cloudflare tracing: once as the hub's own native span and once more from the v2.8.23 span bridge. The bridge now skips span names the hub already opens natively. The native span gains `edgefetch.trace_id`, `edgefetch.span_id` and `edgefetch.span.duration_ms`, so it still joins the rest of the trace (#125).
+
 ## [2.8.23] - 2026-11-27
 
 ### Added

@@ -721,4 +721,19 @@ func TestExecuteFederatedMcpQueryWriteConsentAndCommunityMetadataParity(t *testi
 	if recAllow.Code != http.StatusOK || upstreamCalls != 1 {
 		t.Fatalf("expected 200 and 1 upstream call with exact allowedMcpTools, got %d calls=%d", recAllow.Code, upstreamCalls)
 	}
+
+	// 5. call_connected_mcp inputSchema includes allowedMcpTools, writeConsent, and refresh
+	var callConnectedSchema map[string]any
+	for _, def := range buildMCPCanonicalToolDefinitions() {
+		if def["name"] == "call_connected_mcp" {
+			callConnectedSchema, _ = def["inputSchema"].(map[string]any)
+			break
+		}
+	}
+	props, _ := callConnectedSchema["properties"].(map[string]any)
+	for _, key := range []string{"allowedMcpTools", "writeConsent", "refresh"} {
+		if _, ok := props[key]; !ok {
+			t.Fatalf("expected call_connected_mcp inputSchema to include %q, got %+v", key, props)
+		}
+	}
 }

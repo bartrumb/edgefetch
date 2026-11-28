@@ -60,6 +60,7 @@ import {
   type ArtifactVisibility,
   type OptionalStorageBindings,
 } from './storage';
+import { classifyContentState } from './waf';
 import { getCachedWikipediaSitemapUrls, isWikipediaHost, setCachedWikipediaSitemapUrls } from './wikipedia';
 
 export const MAX_CONCURRENT_MAPS_PER_USER = 4;
@@ -2138,19 +2139,51 @@ export async function executeCrawlJob(params: {
                 isPrivateCrawl ? 'private' : 'public',
               );
               if (scopedColl.ok) {
-                const pageId = (await sha256HexLocal(`${effectiveUserId}:${itemUrl}`)).slice(0, 32);
-                const idx = new D1FtsSearchIndex(env.SEARCH);
-                await idx
-                  .replacePageChunks({
-                    collectionId: scopedColl.scopedId,
-                    documentId: `${isPrivateCrawl ? 'privcrawl' : 'crawl'}:${contentSha256.slice(0, 32)}`,
-                    pageId,
-                    url: itemUrl,
-                    title: resolvedPageTitle || itemUrl,
-                    markdown: md,
-                    fetchedAt: pageFetchedAt,
-                  })
-                  .catch(() => undefined);
+                const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
+                const trimmedRawForState = rawHtml.replace(/^\ufeff+/, '').trimStart();
+                const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
+                const isJsonOrXmlForState =
+                  !isHtml &&
+                  rawHtml.length > 0 &&
+                  (rawCtLowerForState.includes('json') ||
+                    rawCtLowerForState.includes('xml') ||
+                    trimmedRawPrefixForState === '{' ||
+                    trimmedRawPrefixForState === '[' ||
+                    trimmedRawPrefixForState === '<' ||
+                    trimmedRawForState.startsWith('])}while(1);'));
+                const rawBodyForState = isHtml
+                  ? rawHtml.replace(/^\ufeff+/, '')
+                  : isJsonOrXmlForState
+                    ? trimmedRawForState.slice(0, 65_536)
+                    : undefined;
+                const crawlContentState = classifyContentState({
+                  status: typeof item.status === 'number' ? item.status : 200,
+                  url: itemUrl,
+                  finalUrl: typeof item.finalUrl === 'string' && item.finalUrl ? item.finalUrl : itemUrl,
+                  title: resolvedPageTitle,
+                  markdown: md,
+                  ...(rawBodyForState !== undefined ? { rawHtml: rawBodyForState } : {}),
+                  nowMs: pageFetchedAt,
+                });
+                if (
+                  crawlContentState.state !== 'soft_404' &&
+                  crawlContentState.state !== 'login_wall' &&
+                  crawlContentState.state !== 'temporarily_unavailable'
+                ) {
+                  const pageId = (await sha256HexLocal(`${effectiveUserId}:${itemUrl}`)).slice(0, 32);
+                  const idx = new D1FtsSearchIndex(env.SEARCH);
+                  await idx
+                    .replacePageChunks({
+                      collectionId: scopedColl.scopedId,
+                      documentId: `${isPrivateCrawl ? 'privcrawl' : 'crawl'}:${contentSha256.slice(0, 32)}`,
+                      pageId,
+                      url: itemUrl,
+                      title: resolvedPageTitle || itemUrl,
+                      markdown: md,
+                      fetchedAt: pageFetchedAt,
+                    })
+                    .catch(() => undefined);
+                }
               }
             }
           }

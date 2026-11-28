@@ -71,7 +71,7 @@ interface FederatedCallCacheEntry {
 }
 
 const activeFederatedCallsByUser = new Map<string, number>();
-const federatedMcpCallCachesByStore = new WeakMap<McpVaultStore, Map<string, FederatedCallCacheEntry>>();
+const federatedMcpCallCachesByStore = new WeakMap<object, Map<string, FederatedCallCacheEntry>>();
 let federatedMcpCallCacheEpoch = 1;
 
 export function resetFederatedMcpCallCacheForTests(): void {
@@ -79,10 +79,11 @@ export function resetFederatedMcpCallCacheForTests(): void {
 }
 
 function getStoreCallCache(vaultStore: McpVaultStore): Map<string, FederatedCallCacheEntry> {
-  let map = federatedMcpCallCachesByStore.get(vaultStore);
+  const scopeKey = vaultStore.cacheScope ?? vaultStore;
+  let map = federatedMcpCallCachesByStore.get(scopeKey);
   if (!map) {
     map = new Map<string, FederatedCallCacheEntry>();
-    federatedMcpCallCachesByStore.set(vaultStore, map);
+    federatedMcpCallCachesByStore.set(scopeKey, map);
   }
   return map;
 }

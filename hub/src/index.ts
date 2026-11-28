@@ -1127,8 +1127,9 @@ function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthStore {
   };
 }
 
-function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>): McpVaultStore {
+function hubMcpVaultStore(hub: () => DurableObjectStub<AgentHubDO>, cacheScope?: object): McpVaultStore {
   return {
+    ...(cacheScope ? { cacheScope } : {}),
     listServers: async (userId) => {
       const stub = hub() as unknown as Partial<AgentHubDO>;
       return typeof stub.vaultListServers === 'function' ? await stub.vaultListServers(userId) : [];
@@ -1811,9 +1812,14 @@ export default {
       }
 
       const oauthStore = hubOAuthStore(hub);
+      const vaultCacheScope =
+        (env.AGENT_HUB as unknown as object | undefined) ??
+        (env.META as unknown as object | undefined) ??
+        (env as unknown as object);
       const vaultStore: McpVaultStore = env.AGENT_HUB
-        ? hubMcpVaultStore(hub)
+        ? hubMcpVaultStore(hub, vaultCacheScope)
         : {
+            cacheScope: vaultCacheScope,
             listServers: () => [],
             getServer: () => null,
             upsertServer: () => undefined,
@@ -3642,7 +3648,7 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
@@ -3734,7 +3740,7 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
@@ -3819,7 +3825,7 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
@@ -3953,7 +3959,7 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const batchHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: batchHdrs,
@@ -4160,7 +4166,7 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
@@ -4395,7 +4401,7 @@ export default {
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
           const crawlHdrs = { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' };
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: crawlHdrs,
@@ -4730,7 +4736,7 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
-          if (findCallerCookieRejection(payload).rejected) {
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
             return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
               status: 400,
               headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
@@ -4845,6 +4851,12 @@ export default {
             );
           }
           const isPrivateReq = isPrivateRequestPayload(payload, callerUserId);
+          if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(payload).rejected) {
+            return Response.json(buildSessionCookieRejectedBody(isPrivateReq), {
+              status: 400,
+              headers: { 'cache-control': isPrivateReq ? 'private, no-store' : 'no-store' },
+            });
+          }
           const out = await executeCatalogCall({
             payload,
             env: env as unknown as OptionalStorageBindings & Record<string, unknown>,
@@ -5018,7 +5030,11 @@ export default {
               return Response.json({ error: 'bad_json' }, { status: 400, headers: { 'cache-control': 'no-store' } });
             }
             const parsedReq = parsedRaw as Record<string, unknown>;
-            if (findCallerCookieRejection(parsedReq).rejected || findCallerCookieRejection(parsedReq.options).rejected) {
+            if (
+              hasInboundHttpCookieHeader(request) ||
+              findCallerCookieRejection(parsedReq).rejected ||
+              findCallerCookieRejection(parsedReq.options).rejected
+            ) {
               return Response.json(buildSessionCookieRejectedBody(false), {
                 status: 400,
                 headers: { 'cache-control': 'no-store' },

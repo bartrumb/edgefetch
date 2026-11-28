@@ -219,7 +219,7 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/map' && request.method === 'POST') {
     const isPrivateMapReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const mapHeaders = { 'cache-control': isPrivateMapReq ? 'private, no-store' : 'no-store' };
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateMapReq), { status: 400, headers: mapHeaders });
     }
     const releaseMapSlot = tryAcquireUserMapSlot(callerUserId);
@@ -281,7 +281,7 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/crawl' && request.method === 'POST') {
     const isPrivateCrawlReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const crawlHeaders = { 'cache-control': isPrivateCrawlReq ? 'private, no-store' : 'no-store' };
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateCrawlReq), { status: 400, headers: crawlHeaders });
     }
     const crawlPayload = { ...bodyObj };
@@ -411,7 +411,7 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/batch/scrape' && request.method === 'POST') {
     const isPrivateBatchReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const batchHeaders = { 'cache-control': isPrivateBatchReq ? 'private, no-store' : 'no-store' };
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateBatchReq), { status: 400, headers: batchHeaders });
     }
     const batchOut = await startOrExecuteBatchScrape({
@@ -523,7 +523,7 @@ export async function handleCompatRoutes(params: {
 
   if (fcSubpath === '/search' && request.method === 'POST') {
     const isPrivateSearchReq = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateSearchReq), {
         status: 400,
         headers: { 'cache-control': isPrivateSearchReq ? 'private, no-store' : 'no-store' },
@@ -612,7 +612,7 @@ export async function handleCompatRoutes(params: {
   if (fcSubpath === '/agent' && request.method === 'POST') {
     const isPrivateAgentReq = isPrivateRequestPayload(bodyObj, callerUserId);
     const agentHeaders = { 'cache-control': isPrivateAgentReq ? 'private, no-store' : 'no-store' };
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateAgentReq), { status: 400, headers: agentHeaders });
     }
     const wantSse = (request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream');
@@ -743,7 +743,7 @@ export async function handleCompatRoutes(params: {
   // ── Tavily Compatibility Surface ──
   if (p === '/compat/tavily/search' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
         status: 400,
         headers: { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' },
@@ -830,7 +830,7 @@ export async function handleCompatRoutes(params: {
   if (p === '/compat/tavily/map' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
     const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
-    if (findCallerCookieRejection(bodyObj).rejected) {
+    if (hasInboundHttpCookieHeader(request) || findCallerCookieRejection(bodyObj).rejected) {
       return Response.json(buildSessionCookieRejectedBody(isPrivateTavily), {
         status: 400,
         headers: tavilyHeaders,

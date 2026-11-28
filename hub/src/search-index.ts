@@ -1882,6 +1882,9 @@ export async function executeExtractCall(params: {
             kind: twin.kind,
             accept: twin.accept,
             maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+            ...(twin.id !== 'workday-job' && twin.id !== 'workday-board'
+              ? { blockCrossOriginRedirects: true }
+              : {}),
             ...(twin.method ? { method: twin.method } : {}),
             ...(twin.requestBody ? { requestBody: twin.requestBody } : {}),
             ...(twin.contentType ? { contentType: twin.contentType } : {}),
@@ -2107,7 +2110,7 @@ export async function executeExtractCall(params: {
         if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url) || kf.twin.id === 'walmart') {
           keyFetchDirectErrorByIdx.set(kf.idx, {
             adapterId: kf.twin.id,
-            status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
+            status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
             error: keyFetchRes.error,
             message: scrubbedMsg,
           });
@@ -2133,7 +2136,12 @@ export async function executeExtractCall(params: {
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
       const r = resMap.get(`ext-${item.idx + 1}`);
-      if (!r || r.outcome !== 'ok') return true;
+      if (!r || r.outcome !== 'ok') {
+        if (twinSpec && twinSpec.fetchUrl === item.url && r && explicitRenderMode !== 'always') {
+          return false;
+        }
+        return true;
+      }
       if (atsSpec && !isTrustedTwinRedirectUrl(atsSpec.id, atsSpec.fetchUrl, r, selfHost)) return true;
       if (twinSpec && !isTrustedTwinRedirectUrl(twinSpec.id, twinSpec.fetchUrl, r, selfHost)) return true;
       if (compUrl && !isTrustedTwinRedirectUrl(undefined, compUrl, r, selfHost)) return true;
@@ -2633,7 +2641,7 @@ export async function executeExtractCall(params: {
           finalUrl,
           title: jsonRecordsDoc.title,
           markdown: cleanJsonMd,
-          rawHtml: rawBodyStr.slice(0, 65_536),
+          rawHtml: rawBodyStr.replace(/^\ufeff+/, '').trimStart().slice(0, 65_536),
           nowMs: now,
         });
         byUrl.set(item.url, {
@@ -2965,7 +2973,7 @@ export async function executeExtractCall(params: {
       }
 
       const rawCtLowerForState = typeof r.contentType === 'string' ? r.contentType.toLowerCase() : '';
-      const trimmedRawForState = rawBodyStr.replace(/^\ufeff/, '').trimStart();
+      const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
       const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
       const isJsonOrXmlForState =
         !isHtml &&
@@ -2978,9 +2986,9 @@ export async function executeExtractCall(params: {
           trimmedRawPrefixForState === '<' ||
           trimmedRawForState.startsWith('])}while(1);'));
       const rawBodyForContentState = isHtml
-        ? rawBodyStr
+        ? rawBodyStr.replace(/^\ufeff+/, '')
         : isJsonOrXmlForState
-          ? rawBodyStr.slice(0, 65_536)
+          ? trimmedRawForState.slice(0, 65_536)
           : undefined;
       let stateRes = classifyContentState({
         status: typeof r.status === 'number' ? r.status : 200,
@@ -3134,6 +3142,8 @@ export async function executeExtractCall(params: {
     if (
       isPrivateExtract &&
       !entry.cached &&
+      entry.contentState !== 'soft_404' &&
+      entry.contentState !== 'login_wall' &&
       entry.contentState !== 'temporarily_unavailable' &&
       safeIndexMarkdown &&
       payload.ephemeral !== true &&

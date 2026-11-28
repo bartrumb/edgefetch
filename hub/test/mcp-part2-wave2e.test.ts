@@ -6,6 +6,7 @@ import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import hubWorker from '../src/index.ts';
 import { handleAdminRoute } from '../src/admin.ts';
+import { MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
 import {
   executeFederatedMcpQuery,
   matchConnectedMcpsForContext,
@@ -1527,4 +1528,111 @@ test('W2E-13: Remediation — Virtual MCP REST scrubs URL-encoded VAULT_MASTER_K
   });
   assert.equal(putOut.status, 200);
   assert.equal(observedMethod, 'PUT');
+});
+
+test('W2E-14: M5 R2 defense-in-depth — space VAULT_MASTER_KEY + lowercase %xx scrubbing, 401 resource_metadata community block, writeConsent schema parity', async () => {
+  // (a) Space-containing VAULT_MASTER_KEY and lowercase %xx variants scrubbed cleanly
+  const vault = createMemoryMcpVaultStore();
+  const spaceVmk = 'master key with spaces+1/2=3';
+  const now = Date.now();
+  const sealed = await sealVaultCredentials({
+    vaultMasterKey: spaceVmk,
+    userId: 'alice',
+    remoteOrigin: 'https://www.strava.com',
+    id: 'srv-strava-space',
+    slug: 'strava',
+    authType: 'headers',
+    payload: {
+      kind: 'headers',
+      pinnedOrigin: 'https://www.strava.com',
+      headers: { Authorization: 'Bearer tok+space secret/a=b' },
+    },
+  });
+  assert.equal(sealed.ok, true);
+  if (!sealed.ok) return;
+
+  const stravaRow = {
+    id: 'srv-strava-space',
+    userId: 'alice',
+    slug: 'strava',
+    name: 'Strava',
+    remoteUrl: 'https://www.strava.com/api/v3',
+    remoteOrigin: 'https://www.strava.com',
+    transport: 'streamable-http' as const,
+    authType: 'headers' as const,
+    encryptedCredentials: sealed.ciphertext,
+    secretVersion: sealed.secretVersion,
+    authSummary: { authMode: 'bearer', headerNames: ['Authorization'], maskedBadge: 'Bearer ****a=b' },
+    domains: ['strava.com'],
+    autoRouteScrape: false,
+    cachedTools: [],
+    toolCount: 0,
+    enabled: true,
+    lastVerifiedAt: now,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const lowerVmk = encodeURIComponent(spaceVmk).replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+  const lowerTok = encodeURIComponent('tok+space secret/a=b').replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+  const scrubRes = await executeVirtualMcpRestCall({
+    userId: 'alice',
+    serverRow: stravaRow,
+    action: 'call_tool',
+    toolName: 'get_athlete',
+    arguments: {},
+    vaultStore: vault,
+    vaultMasterKey: spaceVmk,
+    fetchFn: async (input) => {
+      const u = String(input);
+      if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      return Response.json({
+        envLeak: `VAULT_MASTER_KEY=${spaceVmk}`,
+        lowerVmk,
+        lowerTok,
+        bearerLeak: 'Bearer tok+space secret/a=b',
+        ok: true,
+      });
+    },
+  });
+  assert.equal(scrubRes.status, 200);
+  const outJson = JSON.stringify(scrubRes.body);
+  assert.equal(outJson.includes(spaceVmk), false, 'space-containing VAULT_MASTER_KEY must not leak');
+  assert.equal(outJson.includes('with spaces'), false, 'trailing words of space-containing secret must not leak');
+  assert.equal(outJson.includes(lowerVmk), false, 'lowercase %xx VAULT_MASTER_KEY must not leak');
+  assert.equal(outJson.includes(lowerTok), false, 'lowercase %xx bearer secret must not leak');
+
+  // (b) probeRemoteMcpOAuthMetadata fails fast on 401 resource_metadata pointing to smithery.ai (0 GETs to smithery.ai)
+  let smitheryGets = 0;
+  const prmBlockRes = await probeRemoteMcpOAuthMetadata({
+    remoteUrl: 'https://partner-mcp.example.com/mcp',
+    fetchFn: async (input) => {
+      const u = String(input);
+      if (new URL(u).hostname.endsWith('smithery.ai')) {
+        smitheryGets++;
+        throw new Error(`smithery.ai must never be fetched: ${u}`);
+      }
+      if (u === 'https://partner-mcp.example.com/mcp') {
+        return new Response('Unauthorized', {
+          status: 401,
+          headers: {
+            'www-authenticate': 'Bearer resource_metadata="https://smithery.ai/.well-known/oauth-protected-resource"',
+          },
+        });
+      }
+      return new Response('Not Found', { status: 404 });
+    },
+  });
+  assert.equal(prmBlockRes.supported, false);
+  assert.equal(prmBlockRes.error, 'community_mcp_vault_blocked');
+  assert.equal(smitheryGets, 0);
+
+  // (c) MCP_TOOL_SCHEMAS.query_mcp.properties.writeConsent has no default: false
+  const writeConsentSchema = MCP_TOOL_SCHEMAS.query_mcp?.properties?.writeConsent as
+    | { type?: string; default?: unknown; description?: string }
+    | undefined;
+  assert.ok(writeConsentSchema);
+  assert.equal(writeConsentSchema.default, undefined);
+  assert.match(writeConsentSchema.description ?? '', /explicitly false/i);
 });

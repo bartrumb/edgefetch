@@ -1923,3 +1923,45 @@ func TestWave2dPolicyDefaultsAurAndYelp(t *testing.T) {
 		t.Fatalf("expected yelp 24h TTL cap, got host=%+v id=%+v", yelpHost, yelpID)
 	}
 }
+
+func TestSetQueryParamsPreservesOrderWhenMatching(t *testing.T) {
+	// Bug A2: already-matching SetQueryParams (e.g. format=jsonv2 on Nominatim) MUST preserve original query ordering.
+	orig := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=jsonv2&limit=1"
+	m, ok := ResolveDeclarativeTwin(orig)
+	if !ok || m == nil {
+		t.Fatalf("expected declarative twin for %s", orig)
+	}
+	if m.FetchURL != orig {
+		t.Fatalf("expected original query order preserved (%q), got %q", orig, m.FetchURL)
+	}
+
+	// Missing SetQueryParams param MUST still mutate and append/set it.
+	missing := "https://nominatim.openstreetmap.org/search?q=Denver+CO&limit=1"
+	mMissing, okMissing := ResolveDeclarativeTwin(missing)
+	if !okMissing || mMissing == nil {
+		t.Fatalf("expected declarative twin for %s", missing)
+	}
+	if mMissing.FetchURL == missing || !strings.Contains(mMissing.FetchURL, "format=jsonv2") {
+		t.Fatalf("expected missing format=jsonv2 to be added, got %q", mMissing.FetchURL)
+	}
+
+	// Mismatched SetQueryParams param MUST mutate to the forced value.
+	mismatch := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=xml&limit=1"
+	mMismatch, okMismatch := ResolveDeclarativeTwin(mismatch)
+	if !okMismatch || mMismatch == nil {
+		t.Fatalf("expected declarative twin for %s", mismatch)
+	}
+	if !strings.Contains(mMismatch.FetchURL, "format=jsonv2") || strings.Contains(mMismatch.FetchURL, "format=xml") {
+		t.Fatalf("expected mismatched format=xml to be replaced with format=jsonv2, got %q", mMismatch.FetchURL)
+	}
+
+	// Duplicate SetQueryParams key (len(q[k]) != 1) MUST normalize to single value.
+	dup := "https://nominatim.openstreetmap.org/search?q=Denver+CO&format=xml&format=jsonv2&limit=1"
+	mDup, okDup := ResolveDeclarativeTwin(dup)
+	if !okDup || mDup == nil {
+		t.Fatalf("expected declarative twin for %s", dup)
+	}
+	if strings.Count(mDup.FetchURL, "format=") != 1 || !strings.Contains(mDup.FetchURL, "format=jsonv2") {
+		t.Fatalf("expected duplicate format param normalized to single format=jsonv2, got %q", mDup.FetchURL)
+	}
+}

@@ -475,6 +475,36 @@ func stripLeadingBasicPrefix(s string) string {
 	return t
 }
 
+func lowercasePercentHex(s string) string {
+	if !strings.ContainsRune(s, '%') {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+2 < len(s) {
+			h1, h2 := s[i+1], s[i+2]
+			isHex1 := (h1 >= '0' && h1 <= '9') || (h1 >= 'a' && h1 <= 'f') || (h1 >= 'A' && h1 <= 'F')
+			isHex2 := (h2 >= '0' && h2 <= '9') || (h2 >= 'a' && h2 <= 'f') || (h2 >= 'A' && h2 <= 'F')
+			if isHex1 && isHex2 {
+				if h1 >= 'A' && h1 <= 'F' {
+					h1 += 'a' - 'A'
+				}
+				if h2 >= 'A' && h2 <= 'F' {
+					h2 += 'a' - 'A'
+				}
+				b.WriteByte('%')
+				b.WriteByte(h1)
+				b.WriteByte(h2)
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
 func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
 	trimmed := strings.TrimSpace(rawVal)
 	if utf16Len(trimmed) < 4 {
@@ -482,11 +512,15 @@ func appendSecretVariants(seen map[string]bool, out *[]string, rawVal string) {
 	}
 	queryEsc := url.QueryEscape(trimmed)
 	uriCompEsc := strings.ReplaceAll(queryEsc, "+", "%20")
+	pathEsc := url.PathEscape(trimmed)
 	candidates := []string{
 		trimmed,
 		queryEsc,
+		lowercasePercentHex(queryEsc),
 		uriCompEsc,
-		url.PathEscape(trimmed),
+		lowercasePercentHex(uriCompEsc),
+		pathEsc,
+		lowercasePercentHex(pathEsc),
 	}
 	for _, c := range candidates {
 		if utf16Len(c) >= 4 && !seen[c] {
@@ -508,24 +542,6 @@ func RedactVaultSecretsWithExtra(text string, secret *VaultSecretPayload, extraS
 		return text
 	}
 	out := text
-	if containsFoldASCII(out, "bearer") {
-		out = bearerSecretRedactRe.ReplaceAllString(out, "Bearer [REDACTED]")
-	}
-	if containsFoldASCII(out, "basic") {
-		if containsFoldASCII(out, "authorization") {
-			out = basicAuthHeaderRedactRe.ReplaceAllString(out, "Authorization: Basic [REDACTED]")
-		}
-		out = basicSecretRedactRe.ReplaceAllString(out, "Basic [REDACTED]")
-	}
-	if containsFoldASCII(out, "vault_master_key") {
-		out = vaultMasterKeyAssignRe.ReplaceAllString(out, "VAULT_MASTER_KEY=[REDACTED]")
-	}
-	if strings.IndexByte(out, '=') >= 0 {
-		out = queryParamSecretRedactRe.ReplaceAllString(out, "$1$2=[REDACTED]")
-	}
-	if strings.IndexByte(out, '_') >= 0 || strings.IndexByte(out, '-') >= 0 || strings.Contains(out, "AIza") {
-		out = vendorTokenPrefixRe.ReplaceAllString(out, "[REDACTED]")
-	}
 
 	seen := make(map[string]bool, 12)
 	sensitiveValues := make([]string, 0, 12)
@@ -563,6 +579,25 @@ func RedactVaultSecretsWithExtra(text string, secret *VaultSecretPayload, extraS
 		if strings.Contains(out, val) {
 			out = strings.ReplaceAll(out, val, "[REDACTED]")
 		}
+	}
+
+	if containsFoldASCII(out, "bearer") {
+		out = bearerSecretRedactRe.ReplaceAllString(out, "Bearer [REDACTED]")
+	}
+	if containsFoldASCII(out, "basic") {
+		if containsFoldASCII(out, "authorization") {
+			out = basicAuthHeaderRedactRe.ReplaceAllString(out, "Authorization: Basic [REDACTED]")
+		}
+		out = basicSecretRedactRe.ReplaceAllString(out, "Basic [REDACTED]")
+	}
+	if containsFoldASCII(out, "vault_master_key") {
+		out = vaultMasterKeyAssignRe.ReplaceAllString(out, "VAULT_MASTER_KEY=[REDACTED]")
+	}
+	if strings.IndexByte(out, '=') >= 0 {
+		out = queryParamSecretRedactRe.ReplaceAllString(out, "$1$2=[REDACTED]")
+	}
+	if strings.IndexByte(out, '_') >= 0 || strings.IndexByte(out, '-') >= 0 || strings.Contains(out, "AIza") {
+		out = vendorTokenPrefixRe.ReplaceAllString(out, "[REDACTED]")
 	}
 	return out
 }

@@ -202,6 +202,7 @@ export interface PendingMcpOAuthStateRow {
 }
 
 export interface McpVaultStore {
+  readonly cacheScope?: object;
   listServers(userId: string): Promise<StoredMcpServerRow[]> | StoredMcpServerRow[];
   getServer(userId: string, slugOrId: string): Promise<StoredMcpServerRow | null> | StoredMcpServerRow | null;
   upsertServer(row: StoredMcpServerRow): Promise<void> | void;
@@ -1228,6 +1229,10 @@ export async function probeRemoteMcpOAuthMetadata(params: {
           if (rawHint) {
             const hintCheck = isSafePublicHttpsUrl(rawHint, params.selfHost);
             if (hintCheck.ok) {
+              if (isCommunityMcpBlocked({ remoteUrl: hintCheck.normalized, remoteOrigin: hintCheck.normalized })) {
+                await probeResp.body?.cancel().catch(() => undefined);
+                return { supported: false, error: 'community_mcp_vault_blocked' };
+              }
               prmHintUrl = hintCheck.normalized;
             }
           }
@@ -1244,6 +1249,9 @@ export async function probeRemoteMcpOAuthMetadata(params: {
     ];
 
     for (const cand of prCandidates) {
+      if (isCommunityMcpBlocked({ remoteUrl: cand, remoteOrigin: cand })) {
+        return { supported: false, error: 'community_mcp_vault_blocked' };
+      }
       try {
         const pr = await fetchJsonSafeBounded(cand, fetchFn, params.selfHost, {
           method: 'GET',
@@ -1302,6 +1310,9 @@ export async function probeRemoteMcpOAuthMetadata(params: {
     }
 
     for (const asUrl of asCandidates) {
+      if (isCommunityMcpBlocked({ remoteUrl: asUrl, remoteOrigin: asUrl })) {
+        return { supported: false, error: 'community_mcp_vault_blocked' };
+      }
       try {
         const asRes = await fetchJsonSafeBounded(asUrl, fetchFn, params.selfHost, {
           method: 'GET',

@@ -64,7 +64,7 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": sType, "fields": sType, "maxPages": iType})},
 		{"name": "agent", "description": "Run a bounded research/extraction agent loop over web & site tools.", "inputSchema": objProp(nil, map[string]any{"prompt": sType, "agentId": sType, "urls": map[string]any{"type": "array", "items": sType}, "effort": sType})},
 		{"name": "discover_mcp_servers", "description": "Search Official MCP Registry, 26 Official Vendor Remote MCPs, and community directories (Smithery, Glama, PulseMCP).", "inputSchema": objProp(nil, map[string]any{"query": sType, "remoteOnly": bType, "limit": iType})},
-		{"name": "call_connected_mcp", "description": "List or invoke tools on a user-connected federated MCP server.", "inputSchema": objProp(nil, map[string]any{"action": sType, "server": sType, "tool": sType, "arguments": map[string]any{"type": "object"}})},
+		{"name": "call_connected_mcp", "description": "List or invoke tools on a user-connected federated MCP server.", "inputSchema": objProp(nil, map[string]any{"action": sType, "server": sType, "tool": sType, "arguments": map[string]any{"type": "object"}, "allowedMcpTools": map[string]any{"type": "array", "items": sType}, "writeConsent": bType, "refresh": bType})},
 	}
 }
 

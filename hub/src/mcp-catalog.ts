@@ -832,10 +832,10 @@ export const CLOSED_API_MCP_TARGETS: ReadonlyArray<{
   domains: readonly string[];
   officialApi: string;
 }> = [
-  { id: 'linkedin', domains: ['linkedin.com', 'licdn.com'], officialApi: 'LinkedIn Official API' },
+  { id: 'linkedin', domains: ['linkedin.com', 'licdn.com', 'lnkd.in'], officialApi: 'LinkedIn Official API' },
   { id: 'indeed', domains: ['indeed.com'], officialApi: 'Indeed Official API' },
   { id: 'glassdoor', domains: ['glassdoor.com'], officialApi: 'Glassdoor Official API' },
-  { id: 'zillow', domains: ['zillow.com'], officialApi: 'Zillow Official API' },
+  { id: 'zillow', domains: ['zillow.com', 'zillowgroup.com'], officialApi: 'Zillow Official API' },
 ];
 
 function tokenizeMcpText(raw: string): string[] {

@@ -1445,8 +1445,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           writeConsent: {
             type: 'boolean',
-            default: false,
-            description: 'Explicit caller consent required alongside allowedMcpTools when invoking non-read-only tools (blocked for readOnlyOnly vendors like stripe/mapbox).',
+            description:
+              'Optional per-call write consent flag. Permitted when exact "<slug>/<tool>" is in allowedMcpTools unless writeConsent is explicitly false (explicit false vetoes; always blocked for readOnlyOnly vendors like stripe/mapbox).',
           },
           refresh: {
             type: 'boolean',

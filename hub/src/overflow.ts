@@ -1323,6 +1323,7 @@ export async function cloudflareOverflowFetch(
       maxBytes?: number;
       userAgentProfile?: string;
       minIntervalMs?: number;
+      blockCrossOriginRedirects?: boolean;
     }>;
     options?: { includeBody?: boolean; maxBytes?: number; pauseMs?: number; timeoutMs?: number; respectRobots?: boolean; robots?: boolean };
   };
@@ -1668,6 +1669,28 @@ export async function cloudflareOverflowFetch(
           (resp.status === 301 || resp.status === 302 || resp.status === 303 || resp.status === 307 || resp.status === 308)
         ) {
           await resp.body?.cancel().catch(() => undefined);
+          let nextUrlObj: URL | null = null;
+          try {
+            nextUrlObj = new URL(loc, parsedUrl);
+          } catch {
+            nextUrlObj = null;
+          }
+          if (r.blockCrossOriginRedirects === true && nextUrlObj) {
+            const nextHost = nextUrlObj.hostname.toLowerCase().replace(/\.+$/, '');
+            if (nextHost !== host) {
+              results.push({
+                id: r.id,
+                url: r.url,
+                kind: r.kind,
+                status: resp.status,
+                outcome: 'error',
+                problem: 'cross_origin_redirect_blocked',
+                durationMs: Date.now() - reqStart,
+              });
+              finished = true;
+              break;
+            }
+          }
           if (hop === MAX_REDIRECT_HOPS) {
             results.push({
               id: r.id,

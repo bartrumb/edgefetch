@@ -1,16 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild-wasm-plugin.mjs';
+import { buildWorkerdBundle } from '../test/e2e-wave2/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
 const includeSdk = args.includes('--include-sdk');
+const wave2Only = args.includes('--wave2-only');
+const includeWave2 = wave2Only || args.includes('--wave2') || args.includes('--include-wave2') || process.env.EDGEFETCH_E2E_WAVE2 === '1';
 const jsonArg = args.find((a) => a.startsWith('--coverage-json='));
 const jsonOutPath = jsonArg ? jsonArg.slice('--coverage-json='.length) : process.env.EDGEFETCH_COVERAGE_JSON || null;
 
@@ -101,26 +104,43 @@ const suiteSpecs = [
 ];
 
 try {
-  const nodeTestFiles = suiteSpecs.map(([, outName]) => join(dir, outName));
+  const nodeTestFiles = wave2Only ? [] : suiteSpecs.map(([, outName]) => join(dir, outName));
+  const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
+  const wave2Dir = resolve('test/e2e-wave2');
+  const wave2TestFiles =
+    includeWave2 && existsSync(wave2Dir)
+      ? readdirSync(wave2Dir)
+          .filter((name) => name.endsWith('.test.mjs'))
+          .sort()
+          .map((name) => join(wave2Dir, name))
+      : [];
 
-  await Promise.all([
-    ...suiteSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
-    build({
-      entryPoints: ['test/workerd-harness-entry.ts'],
-      bundle: true,
-      platform: 'neutral',
-      mainFields: ['module', 'main'],
-      conditions: ['workerd', 'worker', 'browser'],
-      format: 'esm',
-      loader: textAssetLoaders,
-      plugins: [workerdWasmPlugin],
-      external: ['cloudflare:workers', 'node:*'],
-      outfile: workerOutfile,
-    }),
-  ]);
+  const buildTasks = [];
+  if (!wave2Only) {
+    buildTasks.push(
+      ...suiteSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
+      build({
+        entryPoints: ['test/workerd-harness-entry.ts'],
+        bundle: true,
+        platform: 'neutral',
+        mainFields: ['module', 'main'],
+        conditions: ['workerd', 'worker', 'browser'],
+        format: 'esm',
+        loader: textAssetLoaders,
+        plugins: [workerdWasmPlugin],
+        external: ['cloudflare:workers', 'node:*'],
+        outfile: workerOutfile,
+      }),
+    );
+  }
+  if (wave2TestFiles.length > 0) {
+    buildTasks.push(buildWorkerdBundle(wave2Outfile));
+  }
+
+  await Promise.all(buildTasks);
 
   const covDir = join(dir, 'v8-coverage');
-  if (coverageEnabled) {
+  if (coverageEnabled && !wave2Only) {
     mkdirSync(covDir, { recursive: true });
   }
 
@@ -130,30 +150,45 @@ try {
     EDGEFETCH_WASM_PATH: coreWasmPath,
     EDGEFETCH_HUB_ROOT: resolve('.'),
   };
-  if (coverageEnabled) {
+  if (coverageEnabled && !wave2Only) {
     childEnv.NODE_V8_COVERAGE = covDir;
   }
 
-  const testConcurrency = Math.min(2, availableParallelism());
+  const testConcurrency = Math.min(6, availableParallelism());
   let testErr = null;
   try {
-    execFileSync(
-      process.execPath,
-      ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
-      {
+    if (!wave2Only) {
+      execFileSync(
+        process.execPath,
+        ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
+        {
+          stdio: 'inherit',
+          env: childEnv,
+        },
+      );
+      execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
         stdio: 'inherit',
         env: childEnv,
-      },
-    );
-    execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
-      stdio: 'inherit',
-      env: childEnv,
-    });
+      });
+    }
+    if (wave2TestFiles.length > 0) {
+      execFileSync(
+        process.execPath,
+        ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...wave2TestFiles],
+        {
+          stdio: 'inherit',
+          env: {
+            ...childEnv,
+            EDGEFETCH_WORKERD_BUNDLE: wave2Outfile,
+          },
+        },
+      );
+    }
   } catch (err) {
     testErr = err;
   }
 
-  if (coverageEnabled) {
+  if (coverageEnabled && !wave2Only) {
     collectAndPrintCoverage({
       hubRoot: resolve('.'),
       bundles: nodeTestFiles,

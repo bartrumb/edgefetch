@@ -2302,7 +2302,7 @@ func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string,
 		}
 		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
 			q := cloned.Query()
-			queryModified := len(twin.SetQueryParams) > 0
+			queryModified := false
 			for k, v := range twin.DefaultQueryParams {
 				if q.Get(k) == "" {
 					q.Set(k, v)
@@ -2310,7 +2310,10 @@ func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string,
 				}
 			}
 			for k, v := range twin.SetQueryParams {
-				q.Set(k, v)
+				if q.Get(k) != v || len(q[k]) != 1 {
+					q.Set(k, v)
+					queryModified = true
+				}
 			}
 			if queryModified {
 				keys := make([]string, 0, len(q))

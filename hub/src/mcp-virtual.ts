@@ -187,7 +187,11 @@ function expandSecretVariants(secrets: readonly string[]): string[] {
     const queryEsc = strictRfc3986.replace(/%20/g, '+');
     const uriFull = encodeURI(trimmed);
     for (const cand of [trimmed, uriComp, strictRfc3986, queryEsc, uriFull]) {
-      if (cand.length >= 4) seen.add(cand);
+      if (cand.length >= 4) {
+        seen.add(cand);
+        const lowerHex = cand.replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+        if (lowerHex.length >= 4) seen.add(lowerHex);
+      }
     }
   }
   return [...seen].sort((a, b) => b.length - a.length);
@@ -199,13 +203,14 @@ function scrubSecretsInTextAndValue(
 ): unknown {
   const expandedSecrets = expandSecretVariants(secrets);
   const scrubString = (s: string): string => {
-    let out = s.replace(VAULT_MASTER_KEY_ENV_RE, 'VAULT_MASTER_KEY=[REDACTED]');
-    out = out.replace(BEARER_TOKEN_TEXT_RE, 'Bearer [REDACTED]');
+    let out = s;
     for (const sec of expandedSecrets) {
       if (out.includes(sec)) {
         out = out.split(sec).join('[REDACTED]');
       }
     }
+    out = out.replace(VAULT_MASTER_KEY_ENV_RE, 'VAULT_MASTER_KEY=[REDACTED]');
+    out = out.replace(BEARER_TOKEN_TEXT_RE, 'Bearer [REDACTED]');
     return out;
   };
 

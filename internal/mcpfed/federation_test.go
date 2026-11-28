@@ -344,3 +344,45 @@ func TestSanitizeCallToolRPCResponseStripsProtoKeysFromJSONText(t *testing.T) {
 		t.Fatal("expected promptInjection.scrubbed=true when prototype keys stripped")
 	}
 }
+
+func TestRedactVaultSecretsSpaceContainingAndLowercaseHex(t *testing.T) {
+	spaceSecret := "alpha beta+gamma/1=2"
+	secret := &VaultSecretPayload{
+		Kind:         "oauth2",
+		PinnedOrigin: "https://mcp.example.com",
+		Headers: OrderedObject{
+			{Key: "Authorization", Value: "Bearer bearer secret with spaces"},
+		},
+	}
+
+	raw := strings.Join([]string{
+		"env: VAULT_MASTER_KEY=alpha beta+gamma/1=2",
+		"auth: Bearer bearer secret with spaces",
+		"lower_q: https://api.example.com/cb?s=alpha+beta%2bgamma%2f1%3d2",
+		"lower_u: https://api.example.com/cb?s=alpha%20beta%2bgamma%2f1%3d2",
+		"upper_u: https://api.example.com/cb?s=alpha%20beta%2Bgamma%2F1%3D2",
+	}, "\n")
+
+	out := RedactVaultSecretsWithExtra(raw, secret, spaceSecret)
+
+	for _, leaked := range []string{
+		"alpha",
+		"beta",
+		"gamma",
+		"bearer secret with spaces",
+		"with spaces",
+		"%2b",
+		"%2f",
+		"%3d",
+		"%2B",
+		"%2F",
+		"%3D",
+	} {
+		if strings.Contains(out, leaked) {
+			t.Fatalf("expected %q to be scrubbed cleanly, got:\n%s", leaked, out)
+		}
+	}
+	if !strings.Contains(out, "VAULT_MASTER_KEY=[REDACTED]") {
+		t.Fatalf("expected VAULT_MASTER_KEY=[REDACTED] in output, got:\n%s", out)
+	}
+}

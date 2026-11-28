@@ -4396,6 +4396,9 @@ export async function executeScrapeCall(params: {
             url: epUrl,
             kind,
             accept,
+            ...(trustAdapterId !== 'workday-job' && trustAdapterId !== 'workday-board'
+              ? { blockCrossOriginRedirects: true }
+              : {}),
             ...(method ? { method } : {}),
             ...(requestBody ? { requestBody } : {}),
             ...(contentType ? { contentType } : {}),
@@ -5125,7 +5128,7 @@ export async function executeScrapeCall(params: {
           if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
             setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
             return {
-              status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
+              status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
               via: 'hub:official-api',
               body: {
                 ok: false,
@@ -5168,6 +5171,9 @@ export async function executeScrapeCall(params: {
                 url: registryTwin.fetchUrl,
                 kind: registryTwin.kind,
                 accept: registryTwin.accept,
+                ...(registryTwin.id !== 'workday-job' && registryTwin.id !== 'workday-board'
+                  ? { blockCrossOriginRedirects: true }
+                  : {}),
                 ...(registryTwin.method ? { method: registryTwin.method } : {}),
                 ...(registryTwin.requestBody ? { requestBody: registryTwin.requestBody } : {}),
                 ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
@@ -5537,6 +5543,50 @@ export async function executeScrapeCall(params: {
               lastFetchedAt: now,
             },
           }).catch(() => undefined);
+        }
+        if (
+          payload.ephemeral !== true &&
+          env.SEARCH &&
+          twinShapedFull.markdown &&
+          twinContentState.state !== 'soft_404' &&
+          twinContentState.state !== 'login_wall' &&
+          twinContentState.state !== 'temporarily_unavailable'
+        ) {
+          if (isPrivateScrape && scopedUserCollectionId) {
+            try {
+              const idx = new D1FtsSearchIndex(env.SEARCH);
+              const privPageId = `pg_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${normalizedUrl}`)).slice(0, 32)}`;
+              const privDocId = `pdoc_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${twinShapedFull.markdown}`)).slice(0, 32)}`;
+              await idx.replacePageChunks({
+                collectionId: scopedUserCollectionId,
+                documentId: privDocId,
+                pageId: privPageId,
+                url: normalizedUrl,
+                title: twinTitleOut || normalizedUrl,
+                markdown: twinShapedFull.markdown,
+                fetchedAt: now,
+              });
+            } catch {
+              // Non-fatal if FTS5 indexing fails
+            }
+          } else if (!isPrivateScrape && collectionId) {
+            try {
+              const idx = new D1FtsSearchIndex(env.SEARCH);
+              const pubPageId = `pg_${(await sha256HexString(normalizedUrl)).slice(0, 32)}`;
+              const pubDocId = `doc_${(await sha256HexString(twinShapedFull.markdown)).slice(0, 32)}`;
+              await idx.replacePageChunks({
+                collectionId,
+                documentId: pubDocId,
+                pageId: pubPageId,
+                url: normalizedUrl,
+                title: twinTitleOut || normalizedUrl,
+                markdown: twinShapedFull.markdown,
+                fetchedAt: now,
+              });
+            } catch {
+              // Non-fatal if FTS5 indexing fails
+            }
+          }
         }
         return {
           status: 200,
@@ -8510,7 +8560,7 @@ export async function executeScrapeCall(params: {
 
   // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
   const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
-  const trimmedRawForState = rawBodyStr.replace(/^\ufeff/, '').trimStart();
+  const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
   const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
   const isJsonOrXmlForState =
     !isHtmlBody &&
@@ -8524,9 +8574,9 @@ export async function executeScrapeCall(params: {
       trimmedRawPrefixForState === '<' ||
       trimmedRawForState.startsWith('])}while(1);'));
   const rawBodyForContentState = isHtmlBody
-    ? rawBodyStr
+    ? rawBodyStr.replace(/^\ufeff+/, '')
     : isJsonOrXmlForState
-      ? rawBodyStr.slice(0, 65_536)
+      ? trimmedRawForState.slice(0, 65_536)
       : undefined;
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: typeof item.status === 'number' ? item.status : 200,
@@ -8830,7 +8880,13 @@ export async function executeScrapeCall(params: {
         // Non-fatal if private derived R2 write fails
       }
     }
-    if (scopedUserCollectionId && env.SEARCH) {
+    if (
+      scopedUserCollectionId &&
+      env.SEARCH &&
+      contentStateCheck.state !== 'soft_404' &&
+      contentStateCheck.state !== 'login_wall' &&
+      contentStateCheck.state !== 'temporarily_unavailable'
+    ) {
       try {
         const idx = new D1FtsSearchIndex(env.SEARCH);
         const privPageId = `pg_${(await sha256HexString(`${sanitizeStorageUserId(userId)}:${normalizedUrl}`)).slice(0, 32)}`;
@@ -9121,6 +9177,36 @@ export async function executeScrapeCall(params: {
         lastFetchedAt: postFetchNow,
       },
     }).catch(() => undefined);
+  }
+
+  if (
+    !isPrivateScrape &&
+    collectionId &&
+    env.SEARCH &&
+    payload.ephemeral !== true &&
+    rawCleanMarkdown &&
+    contentStateCheck.state !== 'soft_404' &&
+    contentStateCheck.state !== 'login_wall' &&
+    contentStateCheck.state !== 'temporarily_unavailable' &&
+    (!art?.blobSha256 ||
+      Boolean(customShopifyDoc || cmsTwinDoc || cpscRecallDoc || hydratedFromUniversalSchema || alternateMarkdownBody))
+  ) {
+    try {
+      const idx = new D1FtsSearchIndex(env.SEARCH);
+      const pubPageId = `pg_${(await sha256HexString(normalizedUrl)).slice(0, 32)}`;
+      const pubDocId = `doc_${(await sha256HexString(rawCleanMarkdown)).slice(0, 32)}`;
+      await idx.replacePageChunks({
+        collectionId,
+        documentId: pubDocId,
+        pageId: pubPageId,
+        url: normalizedUrl,
+        title: resolvedTitle || normalizedUrl,
+        markdown: rawCleanMarkdown,
+        fetchedAt: writeNow,
+      });
+    } catch {
+      // Non-fatal if FTS5 indexing fails
+    }
   }
 
   const screenshotArtifactMeta =

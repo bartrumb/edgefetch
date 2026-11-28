@@ -931,6 +931,16 @@ func (c *Crawler) runRequestWithRedirects(
 			return Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: why}, false
 		}
 
+		// A plain GET for /robots.txt that this crawler already fetched for its own robots check is answered from that
+		// cached response: no request goes to the origin, so no pacing slot is spent on it.
+		if hop == 0 {
+			if res, ok := robotsCacheHit(origReq, parsedCur, hs.CachedRobots(c.Now()), opts, c.Now().Sub(started)); ok {
+				hs.Release()
+				c.logResult(ctx, log, origReq, res)
+				return res, false
+			}
+		}
+
 		var waitDur time.Duration
 		if (hop == 0 && paceInitialHop) || (hop > 0 && curHost == prevHost) {
 			waitDur = minPause
@@ -1841,6 +1851,57 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	return robotsCheckResult{allowed: true, fetched: fetched}
 }
 
+// robotsOriginURL is the canonical `scheme://host/robots.txt` key a cached robots response answers for.
+func robotsOriginURL(u *url.URL) string {
+	return (&url.URL{Scheme: strings.ToLower(u.Scheme), Host: strings.ToLower(u.Host), Path: "/robots.txt"}).String()
+}
+
+// robotsCacheHit answers an explicit `/robots.txt` request from the robots response the crawler already holds for the
+// host (fetched for its own RFC 9309 check). Only plain, unconditional GETs of exactly `/robots.txt` with no custom
+// headers, formats, or render/interact options qualify; anything else falls through to a normal (paced) fetch.
+func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts Options, elapsed time.Duration) (Result, bool) {
+	if entry == nil || entry.Distressed || entry.RawFromURL == "" || entry.RawStatus == 0 {
+		return Result{}, false
+	}
+	if cur == nil || cur.Path != "/robots.txt" || cur.RawQuery != "" || cur.User != nil || robotsOriginURL(cur) != entry.RawFromURL {
+		return Result{}, false
+	}
+	if (r.Method != "" && !strings.EqualFold(r.Method, http.MethodGet)) || r.RequestBody != "" || len(r.Headers) > 0 ||
+		r.IfNoneMatch != "" || r.IfModifiedSince != "" || len(r.Formats) > 0 || r.Interact != nil ||
+		(r.RenderMode != "" && !strings.EqualFold(r.RenderMode, "off")) {
+		return Result{}, false
+	}
+	if r.Kind != classify.KindText && !r.KindAuto {
+		return Result{}, false
+	}
+	body := []byte(entry.RawBody)
+	if (opts.MaxBytes > 0 && len(body) > opts.MaxBytes) || (r.MaxBytes > 0 && len(body) > r.MaxBytes) {
+		return Result{}, false
+	}
+	header := map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}
+	res := Result{
+		ID:            r.ID,
+		URL:           r.URL,
+		Kind:          r.Kind,
+		Status:        entry.RawStatus,
+		ContentSource: "robots-cache",
+		Bytes:         len(body),
+		DurationMs:    elapsed.Milliseconds(),
+	}
+	if entry.RawFinalURL != "" && entry.RawFinalURL != entry.RawFromURL {
+		res.FinalURL = entry.RawFinalURL
+	}
+	if entry.RawStatus >= 200 && entry.RawStatus < 300 {
+		res.ContentType = header["Content-Type"][0]
+	}
+	res.Outcome, res.Problem = classify.ClassifyAuto(r.Kind, r.KindAuto, entry.RawStatus, header, body)
+	if opts.IncludeBody && len(body) > 0 {
+		res.Body = entry.RawBody
+		res.BodyEncoding = "utf-8"
+	}
+	return res, true
+}
+
 // fetchRobots implements RFC 9309 §2.3.1 & §2.4 (following up to MaxRedirects = 5 validated redirects):
 //   - 3xx (up to 5 consecutive public redirects): validate Location via `c.allow` and follow; > 5 valid redirects -> unavailable (allow all).
 //   - 2xx: parse rules and cache for Cache-Control max-age clamped to [60s, RobotsCacheTTL (24h)].
@@ -1981,7 +2042,12 @@ func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness
 		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
 			ttl := parseRobotsCacheTTL(resp.Header)
 			_ = resp.Body.Close()
-			return &politeness.RobotsEntry{ExpiresAt: now.Add(ttl)}, 0
+			return &politeness.RobotsEntry{
+				ExpiresAt:   now.Add(ttl),
+				RawFromURL:  robotsOriginURL(target),
+				RawFinalURL: curURL.String(),
+				RawStatus:   resp.StatusCode,
+			}, 0
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			_ = resp.Body.Close()
@@ -2014,7 +2080,14 @@ func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness
 		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
 			uaProduct = uaProduct[:slash]
 		}
-		return politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl)), 0
+		entry := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))
+		if len(raw) <= politeness.RobotsRawCacheMaxBytes && utf8.Valid(raw) {
+			entry.RawFromURL = robotsOriginURL(target)
+			entry.RawFinalURL = curURL.String()
+			entry.RawStatus = resp.StatusCode
+			entry.RawBody = string(raw)
+		}
+		return entry, 0
 	}
 
 	return &politeness.RobotsEntry{ExpiresAt: c.Now().Add(politeness.RobotsCacheTTL)}, 0

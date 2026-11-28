@@ -20,8 +20,8 @@ options:
   agent_token: ""
   site_id: "site-ha-1"
   user_agent: "EdgeFetch/2.7 (bot@edgefetch.dev)"
-  pause_ms: 3000
-  pause_jitter_ms: 1500
+  pause_ms: 1000
+  pause_jitter_ms: 400
   allowed_hosts: []
   robots_bypass_hosts: []
   allow_no_sandbox_browser: false

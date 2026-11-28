@@ -461,8 +461,18 @@ type RobotsEntry struct {
 	SSRFBlocked     bool
 	Reason          string
 	ExpiresAt       time.Time
-	compiled        []compiledRobotsRule
+	// Raw* keep the robots.txt response the crawler fetched for its own robots check, so an explicit request for the
+	// same /robots.txt (e.g. the map tool's Sitemap: discovery) is answered from cache instead of fetching it again.
+	// Only set for a definitive 2xx (body <= RobotsRawCacheMaxBytes) or 4xx answer; empty RawFromURL means "not cached".
+	RawFromURL  string
+	RawFinalURL string
+	RawStatus   int
+	RawBody     string
+	compiled    []compiledRobotsRule
 }
+
+// RobotsRawCacheMaxBytes caps the robots.txt body kept per host for cache hits (MaxTrackedHosts * this bounds memory).
+const RobotsRawCacheMaxBytes = 64 << 10
 
 // ContentSignalBlocked reports whether `/robots.txt` disallowed agent retrieval via `Content-Signal: ai-input=no`.
 func (e *RobotsEntry) ContentSignalBlocked() bool {

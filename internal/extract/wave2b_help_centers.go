@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"html"
 	"net/url"
 	"strconv"
 	"strings"
@@ -1950,6 +1951,39 @@ func runServiceNowKBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 	}
 }
 
+// salesforceHelpArticleBodyHTML rebuilds the full help.salesforce.com Knowledge article body (Description,
+// Resolution, Additional Resources, ...) from the rendered <c-hc-knowledge-article> component: each
+// `.article-headers` label becomes an <h2> and each `.article-content` section is kept in document order.
+// Returns "" when the component (or any section content) is absent, e.g. on the unhydrated static shell.
+func salesforceHelpArticleBodyHTML(doc *HTMLDoc) string {
+	if doc == nil {
+		return ""
+	}
+	host := doc.First("c-hc-knowledge-article")
+	if host == nil {
+		return ""
+	}
+	skip := map[string]bool{"script": true, "style": true, "noscript": true}
+	var sb strings.Builder
+	sections := 0
+	for _, part := range host.Select(".article-headers, .article-content", 40) {
+		if strings.Contains(" "+part.AttrOrEmpty("class")+" ", " article-headers ") {
+			if label := SanitizeSchemaPlainField(part.Text(), 120); label != "" {
+				sb.WriteString("<h2>" + html.EscapeString(label) + "</h2>")
+			}
+			continue
+		}
+		if inner := serializeHTMLNodeExcluding(part, skip, nil); strings.TrimSpace(inner) != "" {
+			sb.WriteString("<div>" + inner + "</div>")
+			sections++
+		}
+	}
+	if sections == 0 {
+		return ""
+	}
+	return sb.String()
+}
+
 // #48 salesforce-knowledge
 func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	slice := ctx.rawHTML
@@ -2010,9 +2044,15 @@ func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 	if !hasLoginRef {
 		sfLDTypes = append(sfLDTypes, "Article")
 	}
+	// help.salesforce.com renders the article inside the open shadow root of <c-hc-knowledge-article>
+	// (flattened by the renderer); its TechArticle JSON-LD carries only a ~160-char truncated `description`.
+	helpBodyHTML := salesforceHelpArticleBodyHTML(doc)
 	lds := extractHelpCenterJSONLDArticles(ctx.rawHTML, sfLDTypes...)
 	for _, ld := range lds {
 		rawBody := jsonScalarToString(ld["articleBody"])
+		if strings.TrimSpace(rawBody) == "" {
+			rawBody = helpBodyHTML
+		}
 		if strings.TrimSpace(rawBody) == "" {
 			rawBody = jsonScalarToString(ld["description"])
 		}
@@ -2081,10 +2121,13 @@ func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 			}
 		}
 	}
-	if bodyNode == nil {
+	if bodyNode == nil && helpBodyHTML == "" {
 		return nil
 	}
-	bodyHTML := serializeHTMLNodeExcluding(bodyNode, map[string]bool{"script": true, "style": true, "noscript": true}, nil)
+	bodyHTML := helpBodyHTML
+	if bodyHTML == "" {
+		bodyHTML = serializeHTMLNodeExcluding(bodyNode, map[string]bool{"script": true, "style": true, "noscript": true}, nil)
+	}
 	bodyMD, links := wave2aHTMLToMD(bodyHTML, ctx.baseURL, ctx.htmlToMD)
 	if strings.TrimSpace(bodyMD) == "" {
 		return nil

@@ -17,12 +17,14 @@ var AllowlistedUserAgentProfiles = map[string]string{
 	"usajobs":       "EdgeFetch/2.7 (bot@edgefetch.dev; usajobs-client)",
 }
 
-// AdapterPolicy describes per-adapter politeness, User-Agent profile, host pacing, and cache TTL rules.
+// AdapterPolicy describes per-adapter politeness, User-Agent profile, host pacing, concurrency, strict robots, and cache TTL rules.
 type AdapterPolicy struct {
 	AdapterID        string `json:"adapterId,omitempty"`
 	UserAgentProfile string `json:"userAgentProfile,omitempty"`
 	MinIntervalMs    int    `json:"minIntervalMs,omitempty"`
 	MaxCacheTtlMs    int    `json:"maxCacheTtlMs,omitempty"`
+	MaxConcurrent    int    `json:"maxConcurrent,omitempty"`
+	StrictRobots     bool   `json:"strictRobots,omitempty"`
 }
 
 // IsValidUserAgentHeaderValue verifies that a User-Agent string is 1..256 printable ASCII characters.
@@ -40,7 +42,7 @@ func IsValidUserAgentHeaderValue(ua string) bool {
 	return true
 }
 
-// ResolveHostPolicyDefaults returns built-in Wave 2 host guardrail rules for weather.gov, OSM/Overpass, and Yelp.
+// ResolveHostPolicyDefaults returns built-in Wave 2 host guardrail rules for weather.gov, OSM/Overpass, Yelp, and strict cycling hosts.
 func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 	switch {
@@ -51,6 +53,34 @@ func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 		return AdapterPolicy{AdapterID: "openstreetmap", UserAgentProfile: "openstreetmap", MinIntervalMs: 1000}
 	case h == "api.yelp.com":
 		return AdapterPolicy{AdapterID: "yelp-fusion", MaxCacheTtlMs: 86_400_000}
+	case h == "rei.com" || strings.HasSuffix(h, ".rei.com") ||
+		h == "backcountry.com" || strings.HasSuffix(h, ".backcountry.com") ||
+		h == "competitivecyclist.com" || strings.HasSuffix(h, ".competitivecyclist.com"):
+		return AdapterPolicy{
+			AdapterID:     "outdoor-retail-specs",
+			MinIntervalMs: 5000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "specialized.com" || strings.HasSuffix(h, ".specialized.com"):
+		return AdapterPolicy{
+			AdapterID:     "specialized",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
+	case h == "mtbproject.com" || strings.HasSuffix(h, ".mtbproject.com"):
+		return AdapterPolicy{
+			AdapterID:     "trailforks-mtb-project",
+			MinIntervalMs: 60_000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "trailforks.com" || strings.HasSuffix(h, ".trailforks.com"):
+		return AdapterPolicy{
+			AdapterID:     "trailforks-mtb-project",
+			MinIntervalMs: 1000,
+			StrictRobots:  true,
+		}
 	default:
 		return AdapterPolicy{}
 	}
@@ -105,6 +135,12 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 		if m.MaxCacheTtlMs > 0 {
 			pol.MaxCacheTtlMs = m.MaxCacheTtlMs
 		}
+		if m.MaxConcurrent > 0 {
+			pol.MaxConcurrent = m.MaxConcurrent
+		}
+		if m.StrictRobots {
+			pol.StrictRobots = true
+		}
 	}
 	if id == "weather-gov" && pol.UserAgentProfile == "" {
 		pol.UserAgentProfile = "weather-gov"
@@ -121,6 +157,25 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 		if pol.MaxCacheTtlMs <= 0 || pol.MaxCacheTtlMs > 86_400_000 {
 			pol.MaxCacheTtlMs = 86_400_000
 		}
+	}
+	if id == "outdoor-retail-specs" {
+		if pol.MinIntervalMs < 5000 {
+			pol.MinIntervalMs = 5000
+		}
+		pol.MaxConcurrent = 1
+		pol.StrictRobots = true
+	}
+	if id == "specialized" {
+		if pol.MinIntervalMs < 2000 {
+			pol.MinIntervalMs = 2000
+		}
+		pol.StrictRobots = true
+	}
+	if id == "trailforks-mtb-project" {
+		if pol.MinIntervalMs < 1000 {
+			pol.MinIntervalMs = 1000
+		}
+		pol.StrictRobots = true
 	}
 	return pol
 }
@@ -147,7 +202,7 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 		if a == nil || a.UniversalEngine || seen[a] {
 			return
 		}
-		if a.UserAgentProfile != "" || a.MinIntervalMs > 0 || a.MaxCacheTtlMs > 0 {
+		if a.UserAgentProfile != "" || a.MinIntervalMs > 0 || a.MaxCacheTtlMs > 0 || a.MaxConcurrent > 0 || a.StrictRobots {
 			seen[a] = true
 			cands = append(cands, a)
 		}
@@ -186,6 +241,14 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 			if merged.MaxCacheTtlMs <= 0 || cand.MaxCacheTtlMs < merged.MaxCacheTtlMs {
 				merged.MaxCacheTtlMs = cand.MaxCacheTtlMs
 			}
+		}
+		if cand.MaxConcurrent > 0 {
+			if merged.MaxConcurrent <= 0 || cand.MaxConcurrent < merged.MaxConcurrent {
+				merged.MaxConcurrent = cand.MaxConcurrent
+			}
+		}
+		if cand.StrictRobots {
+			merged.StrictRobots = true
 		}
 	}
 	return merged

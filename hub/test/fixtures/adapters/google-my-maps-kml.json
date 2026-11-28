@@ -1,0 +1,36 @@
+{
+  "adapterId": "google-my-maps-kml",
+  "mode": "twin",
+  "inputUrl": "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E",
+  "expectedFetchUrl": "https://www.google.com/maps/d/kml?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E&forcekml=1",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document><name>Hydranty</name><description/><Folder><name>Warstwa bez nazwy</name><Placemark><name>1. Sportowa - stadion</name><description><![CDATA[<img src=\"https://lh3.googleusercontent.com/sample\" /><br><br>Tabliczka: + <br>TYP: 80]]></description><ExtendedData><Data name=\"gx_media_links\"><value>https://lh3.googleusercontent.com/sample</value></Data></ExtendedData><Point><coordinates>\n15.434675,53.152478,0\n</coordinates></Point></Placemark></Folder></Document></kml>",
+  "expectTitleIncludes": "Hydranty",
+  "expectMarkdownIncludes": [
+    "1. Sportowa - stadion",
+    "53.15248, 15.43468"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Map not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.google.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Map unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/maps.js\"></script></body></html>"
+    }
+  ]
+}

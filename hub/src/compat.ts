@@ -6,6 +6,7 @@
  */
 
 import { MAX_CALL_UTF8_BYTES } from './agent-hub';
+import type { ApiKeyVaultStore } from './api-keys';
 import {
   cancelAgentRun,
   formatPublicAgentResponse,
@@ -63,12 +64,13 @@ export async function handleCompatRoutes(params: {
     };
   oauthStore: OAuthStore;
   vaultStore?: McpVaultStore;
+  apiKeyVaultStore?: ApiKeyVaultStore;
   executeHubFetch: HubFetchExecutor;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
   preReadBody?: { ok: true; text: string; byteLength: number } | { ok: false; error: 'too_large' | 'read_error' };
 }): Promise<Response | null> {
-  const { request, url, env, oauthStore, vaultStore, executeHubFetch, waitUntil } = params;
+  const { request, url, env, oauthStore, vaultStore, apiKeyVaultStore, executeHubFetch, waitUntil } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runCompat = async (): Promise<Response | null> => {
   const p = url.pathname;
@@ -189,6 +191,8 @@ export async function handleCompatRoutes(params: {
       selfHost: url.hostname,
       userId: callerUserId,
       source: 'compat:firecrawl:scrape',
+      ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+      ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
       ...(activeTracer ? { tracer: activeTracer } : {}),
     });
     const isPrivateScrape =
@@ -414,6 +418,8 @@ export async function handleCompatRoutes(params: {
           selfHost: url.hostname,
           userId: callerUserId,
           source: 'compat:firecrawl:batch-scrape',
+          ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+          ...(vaultStore ? { mcpVaultStore: vaultStore } : {}),
           ...(activeTracer ? { tracer: activeTracer } : {}),
         });
         return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };

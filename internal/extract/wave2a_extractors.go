@@ -210,7 +210,7 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "townnews_blox_json":
 		return formatTownNewsBloxJSON(parsed, origURL, nil)
 	default:
-		return nil, false
+		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}
 }
 

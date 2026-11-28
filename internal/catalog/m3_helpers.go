@@ -46,6 +46,26 @@ func init() {
 	extract.RegisterExternalHTMLMode("smartetailing_html", func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
 		return postFetchResultToExtract(ExtractSmartEtailingHTML(baseURL, rawHTML, currentMD, extractorID))
 	})
+	for _, w2bHTML := range []struct {
+		mode string
+		id   string
+	}{
+		{"ecwid_html", "ecwid"},
+		{"big_cartel_html", "big-cartel"},
+		{"wix_stores_html", "wix-stores"},
+		{"square_online_html", "square-online"},
+		{"spree_solidus_html", "spree-solidus"},
+		{"medusa_html", "medusa"},
+		{"saleor_html", "saleor"},
+		{"prestashop_html", "prestashop"},
+		{"legacy_cart_html", "legacy-cart"},
+		{"headless_commerce_html", "headless-commerce"},
+	} {
+		pair := w2bHTML
+		extract.RegisterExternalHTMLMode(pair.mode, func(rawHTML, baseURL, currentMD, extractorID string) *extract.DeclarativePostFetchResult {
+			return postFetchResultToExtract(ExtractWave2bCommerceHTML(baseURL, rawHTML, currentMD, pair.id))
+		})
+	}
 
 	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
@@ -69,6 +89,12 @@ func init() {
 		"oracle_commerce_product",
 		"hcl_wcs_product",
 		"lightspeed_ecom_json",
+		"ecwid_v3_json",
+		"big_cartel_json",
+		"spree_solidus_json",
+		"medusa_product",
+		"saleor_graphql",
+		"prestashop_quickview",
 	} {
 		modeCopy := w2aMode
 		extract.RegisterExternalCommerceMode(modeCopy, func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {

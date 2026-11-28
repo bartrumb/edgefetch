@@ -27,6 +27,7 @@ export type FetchBoundedTwinFn = (params: {
   method?: string;
   requestBody?: string;
   contentType?: string;
+  headers?: Record<string, string>;
 }) => Promise<BoundedTwinFetchReply | null>;
 
 const ZENDESK_ARTICLE_TWIN_RE = /^https:\/\/([^/]+)\/api\/v2\/help_center\/([a-z0-9-]+)\/articles\/(\d+)\.json(?:\?|$)/i;
@@ -366,6 +367,7 @@ export interface PlatformTwinCandidate {
   method?: string;
   requestBody?: string;
   contentType?: string;
+  headers?: Record<string, string>;
   accept?: string;
   requiresPageKeyOptIn?: boolean;
   formatMode?: string;
@@ -465,6 +467,7 @@ export async function resolveAndFetchPlatformCompanionTwin(params: {
         kind: 'json',
         accept: cand.accept || 'application/json',
         trustAdapterId: cand.adapterId!,
+        ...(cand.headers && Object.keys(cand.headers).length > 0 ? { headers: cand.headers } : {}),
         ...(usePost && cand.method === 'POST'
           ? {
               method: 'POST',

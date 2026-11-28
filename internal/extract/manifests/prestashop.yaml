@@ -1,0 +1,47 @@
+# Shared Go + TypeScript Declarative Site Adapter: PrestaShop
+id: prestashop
+name: PrestaShop Storefronts
+category: commerce-social
+description: "Extracts PrestaShop storefront JSON-LD, data-product attributes, features tables, and ?action=quickview AJAX JSON payloads."
+domains:
+  - www.esprit-barbecue.fr
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html"
+
+routes:
+  - match:
+      anyOf:
+        - hosts:
+            - www.esprit-barbecue.fr
+          queryParams:
+            - name: action
+              param: action
+              allowValues:
+                - quickview
+              charset: alnum
+        - pathSuffix: .html
+          queryParams:
+            - name: action
+              param: action
+              allowValues:
+                - quickview
+              charset: alnum
+            - name: ajax
+              param: ajax
+              allowValues:
+                - "1"
+              charset: digits
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: prestashop_quickview
+
+htmlRoutes:
+  - id: prestashop
+    match:
+      exactSegments: false
+    mode: prestashop_html

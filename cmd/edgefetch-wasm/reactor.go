@@ -1144,9 +1144,23 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"userAgentProfile":     m.UserAgentProfile,
 			"minIntervalMs":        m.MinIntervalMs,
 			"maxCacheTtlMs":        m.MaxCacheTtlMs,
+			"maxConcurrent":        m.MaxConcurrent,
+			"strictRobots":         m.StrictRobots,
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		if m.Method != "" {
+			out["method"] = m.Method
+		}
+		if m.RequestBody != "" {
+			out["requestBody"] = m.RequestBody
+		}
+		if m.ContentType != "" {
+			out["contentType"] = m.ContentType
+		}
+		if len(m.Headers) > 0 {
+			out["headers"] = m.Headers
 		}
 		return out, nil
 
@@ -1294,9 +1308,23 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"userAgentProfile":     m.UserAgentProfile,
 			"minIntervalMs":        m.MinIntervalMs,
 			"maxCacheTtlMs":        m.MaxCacheTtlMs,
+			"maxConcurrent":        m.MaxConcurrent,
+			"strictRobots":         m.StrictRobots,
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		if m.Method != "" {
+			out["method"] = m.Method
+		}
+		if m.RequestBody != "" {
+			out["requestBody"] = m.RequestBody
+		}
+		if m.ContentType != "" {
+			out["contentType"] = m.ContentType
+		}
+		if len(m.Headers) > 0 {
+			out["headers"] = m.Headers
 		}
 		return out, nil
 

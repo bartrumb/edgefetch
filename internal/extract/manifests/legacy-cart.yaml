@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: Legacy Shopping Carts
+id: legacy-cart
+name: Legacy Shopping Carts (OpenCart, nopCommerce, Shift4Shop, Volusion)
+category: commerce-social
+description: "Extracts OpenCart, nopCommerce, Shift4Shop, and Volusion product JSON-LD, Microdata, and spec-table DOM while filtering template noise."
+domains:
+  - www.eurekagolf.co.uk
+  - www.sturdybuiltonline.com
+  - www.cctvcamerapros.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue"
+  - "https://www.sturdybuiltonline.com/Steel-Diamond-Plate-Utility-Trailer-Fender-Single-Axle-10-in-x-32-in-x-13-in_p_215.html"
+  - "https://www.cctvcamerapros.com/HDMI-to-USB-Converter-p/hdmi-u3.htm"
+
+htmlRoutes:
+  - id: legacy-cart
+    match:
+      exactSegments: false
+    mode: legacy_cart_html

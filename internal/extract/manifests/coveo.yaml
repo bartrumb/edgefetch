@@ -1,0 +1,34 @@
+# Shared Go + TypeScript Declarative Site Adapter: Coveo Cloud Search (page-key opt-in)
+id: coveo
+name: Coveo Cloud Search
+category: developer
+description: "Opt-in page-key adapter for Coveo /rest/search/v2 endpoints; honors robots.txt Allow /rest/search and defaults OFF."
+domains:
+  - platform.cloud.coveo.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .cloud.coveo.com
+        param: regionHost
+      pathEquals:
+        - /rest/search/v2
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: coveo
+
+htmlRoutes:
+  - id: coveo
+    match:
+      exactSegments: false
+    mode: coveo_html

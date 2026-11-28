@@ -79,6 +79,9 @@ const suiteSpecs = [
   ['test/m4-adapters.test.ts', 'm4-adapters.test.mjs'],
   ['test/wave2a-guardrails.test.ts', 'wave2a-guardrails.test.mjs'],
   ['test/wave2a-multipliers.test.ts', 'wave2a-multipliers.test.mjs'],
+  ['test/wave2b-commerce.test.ts', 'wave2b-commerce.test.mjs'],
+  ['test/wave2b-search-reviews-locators.test.ts', 'wave2b-search-reviews-locators.test.mjs'],
+  ['test/wave2b-cycling.test.ts', 'wave2b-cycling.test.mjs'],
 ];
 
 try {

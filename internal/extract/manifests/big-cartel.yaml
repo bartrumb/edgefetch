@@ -1,0 +1,71 @@
+# Shared Go + TypeScript Declarative Site Adapter: Big Cartel
+id: big-cartel
+name: Big Cartel Storefronts & Products
+category: commerce-social
+description: "Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins without colliding with Shopify /products.json, plus storefront HTML/JSON-LD fallback."
+domains:
+  - shop.bigcartel.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js"
+  - "https://shop.bigcartel.com/products.json"
+
+routes:
+  - match:
+      anyOf:
+        - hosts:
+            - shop.bigcartel.com
+          pathEquals:
+            - /products.json
+        - hostSubdomain:
+            suffix: .bigcartel.com
+            param: shopSub
+            reserved:
+              - www
+              - my
+              - api
+              - developers
+              - blog
+              - assets
+              - help
+          pathEquals:
+            - /products.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: big_cartel_json
+
+  - match:
+      excludeHosts:
+        - bigcartel.com
+        - www.bigcartel.com
+        - api.bigcartel.com
+        - my.bigcartel.com
+        - developers.bigcartel.com
+        - blog.bigcartel.com
+        - assets.bigcartel.com
+        - help.bigcartel.com
+      exactSegments: true
+      pathSuffix: .js
+      pathSegments:
+        - product
+        - param: slug
+          charset: pkg
+          stripSuffix: .js
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: big_cartel_json
+
+htmlRoutes:
+  - id: big-cartel
+    match:
+      exactSegments: false
+    mode: big_cartel_html

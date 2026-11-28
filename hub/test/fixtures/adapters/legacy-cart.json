@@ -1,0 +1,35 @@
+{
+  "adapterId": "legacy-cart",
+  "mode": "html",
+  "inputUrl": "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue",
+  "mockPayload": "<!doctype html><html><head><title>Oakley Standard Polo Shirt Pacific Blue | Eureka Golf</title></head><body class=\"nopCommerce\"><main><div itemscope itemtype=\"http://schema.org/Product\"><h1 itemprop=\"name\">Oakley Standard Polo Shirt Pacific Blue</h1><meta itemprop=\"brand\" content=\"Oakley\"><div itemprop=\"offers\" itemscope itemtype=\"http://schema.org/Offer\"><meta itemprop=\"priceCurrency\" content=\"GBP\"><span itemprop=\"price\" content=\"27.99\">£27.99</span><link itemprop=\"availability\" href=\"http://schema.org/InStock\"></div><div class=\"sku\"># var sku = \"\"; if (data.CustomProperties.Sku != null) { sku = data.CustomProperties.Sku; } #</div><div class=\"product-specs-box\"><table class=\"data-table\"><tr><td>Colour</td><td>Pacific Blue</td></tr></table></div></div></main></body></html>",
+  "expectTitleIncludes": "Oakley Standard Polo Shirt",
+  "expectMarkdownIncludes": [
+    "Oakley",
+    "GBP 27.99",
+    "Pacific Blue"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.eurekagolf.co.uk/error",
+      "payload": "<html><body><h1>Error</h1><p>Product unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Our store is currently undergoing scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

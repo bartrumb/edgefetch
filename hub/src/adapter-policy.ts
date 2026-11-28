@@ -23,6 +23,8 @@ export interface AdapterPolicy {
   userAgentProfile?: string;
   minIntervalMs?: number;
   maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
 }
 
 export function isValidUserAgentHeaderValue(ua: string): boolean {
@@ -60,6 +62,11 @@ export function resolveAdapterPolicyById(adapterId: string): AdapterPolicy {
     (v): v is number => typeof v === 'number' && v > 0,
   );
   if (ttlCaps.length > 0) merged.maxCacheTtlMs = Math.min(...ttlCaps);
+  const concCaps = [goPol.maxConcurrent, tempManifest.maxConcurrent].filter(
+    (v): v is number => typeof v === 'number' && v > 0,
+  );
+  if (concCaps.length > 0) merged.maxConcurrent = Math.min(...concCaps);
+  if (goPol.strictRobots || tempManifest.strictRobots) merged.strictRobots = true;
   return merged;
 }
 
@@ -84,6 +91,13 @@ export function resolveAdapterPolicyForUrl(urlStr: string): AdapterPolicy {
     if (typeof cand.maxCacheTtlMs === 'number' && cand.maxCacheTtlMs > 0) {
       merged.maxCacheTtlMs =
         merged.maxCacheTtlMs !== undefined ? Math.min(merged.maxCacheTtlMs, cand.maxCacheTtlMs) : cand.maxCacheTtlMs;
+    }
+    if (typeof cand.maxConcurrent === 'number' && cand.maxConcurrent > 0) {
+      merged.maxConcurrent =
+        merged.maxConcurrent !== undefined ? Math.min(merged.maxConcurrent, cand.maxConcurrent) : cand.maxConcurrent;
+    }
+    if (cand.strictRobots) {
+      merged.strictRobots = true;
     }
   }
   return merged;

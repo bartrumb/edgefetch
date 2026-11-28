@@ -272,7 +272,7 @@ func FormatWave2aCommerceMode(mode, rawJSON, origURL string) *TwinFormattedDoc {
 	case "lightspeed_ecom_json":
 		return FormatLightspeedEcomJSON(rawJSON, origURL)
 	default:
-		return nil
+		return FormatWave2bCommerceMode(mode, rawJSON, origURL)
 	}
 }
 

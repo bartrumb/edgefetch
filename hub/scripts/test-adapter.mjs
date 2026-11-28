@@ -309,7 +309,9 @@ try {
               ? `From 0123456789abcdef Mon Sep 17 00:00:00 2001\nSubject: [PATCH] ${sd.str.slice(0, 120)}\n---\n a.txt | 1 +\n---\ndiff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n+${sd.str.slice(0, 200)}\n`
               : ext.textMode === 'html_document'
                 ? `<!doctype html><html><head><title>Twin Doc ${sd.str.slice(0, 60)}</title></head><body><main><h1>Document Heading</h1><p>${sd.str}</p><a href="${sd.url}">Reference</a><a href="${sd.badUrl}">Bad</a></main></body></html>`
-                : `# Markdown Twin\n\n${sd.str}\n`,
+                : ext.textMode === 'kml_placemarks'
+                  ? `<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Map ${sd.str.slice(0, 60)}</name><Folder><name>Layer 1</name><Placemark><name>Spot ${sd.str.slice(0, 60)}</name><description><![CDATA[<p>${sd.str}</p>]]></description><ExtendedData><Data name="gx_media_links"><value>${sd.url} ${sd.badUrl}</value></Data></ExtendedData><Point><coordinates>-105.2705,40.015,0</coordinates></Point></Placemark></Folder></Document></kml>`
+                  : `# Markdown Twin\n\n${sd.str}\n`,
       }));
     }
 

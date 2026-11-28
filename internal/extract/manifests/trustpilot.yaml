@@ -1,0 +1,20 @@
+# Shared Go + TypeScript Declarative Site Adapter: Trustpilot Business Reviews
+id: trustpilot
+name: Trustpilot Business Reviews
+category: commerce-social
+description: "Extracts Trustpilot business summary and review records from __NEXT_DATA__ or JSON-LD while honoring robots.txt policies."
+domains:
+  - trustpilot.com
+  - www.trustpilot.com
+auth_mode: html
+exampleUrls:
+  - "https://www.trustpilot.com/review/shopify.com"
+
+htmlRoutes:
+  - id: trustpilot
+    match:
+      hosts:
+        - trustpilot.com
+        - www.trustpilot.com
+      exactSegments: false
+    mode: trustpilot_html

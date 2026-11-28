@@ -1,0 +1,37 @@
+{
+  "adapterId": "coveo",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10",
+  "expectedFetchUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10",
+  "mockPayload": "{\"totalCount\":240,\"totalCountFiltered\":240,\"pipeline\":\"default\",\"results\":[{\"title\":\"Coveo Query Pipeline Reference\",\"clickUri\":\"https://docs.coveo.com/en/1450/manage-a-query-pipeline/query-pipeline-reference\",\"uniqueId\":\"cov-doc-1\",\"excerpt\":\"Configure rules and ranking expressions.\",\"raw\":{\"source\":\"Coveo Docs\"}},{\"title\":\"Search API v2 Overview\",\"clickUri\":\"https://docs.coveo.com/en/13/api-reference/search-api\",\"uniqueId\":\"cov-doc-2\",\"excerpt\":\"Execute REST search queries.\",\"raw\":{\"source\":\"Coveo Docs\"}}]}",
+  "expectTitleIncludes": "coveo",
+  "expectMarkdownIncludes": [
+    "Coveo Query Pipeline Reference",
+    "cov-doc-1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Organization not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://platform.cloud.coveo.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Search API error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Coveo Cloud Search maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

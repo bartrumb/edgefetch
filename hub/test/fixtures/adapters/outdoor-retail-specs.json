@@ -1,0 +1,36 @@
+{
+  "adapterId": "outdoor-retail-specs",
+  "mode": "html",
+  "inputUrl": "https://www.rei.com/product/230456/co-op-cycles-adv-22-bike",
+  "mockPayload": "<!doctype html><html><head><title>Co-op Cycles ADV 2.2 Gravel Bike | REI Co-op</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Co-op Cycles ADV 2.2 Gravel Bike\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Co-op Cycles\"},\"sku\":\"230456\",\"gtin12\":\"601479130405\",\"description\":\"All-road aluminum gravel bike built for bikepacking.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1399.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Co-op Cycles ADV 2.2 Gravel Bike</h1><table class=\"tech-specs\"><tr><th>Weight</th><td>23 lbs 6 oz</td></tr><tr><th>Tire Clearance</th><td>700x50mm</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Co-op Cycles ADV 2.2",
+  "expectMarkdownIncludes": [
+    "230456",
+    "601479130405",
+    "1399.00",
+    "700x50mm"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.rei.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Page unavailable</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><script src=\"/bundle.js\"></script></body></html>"
+    }
+  ]
+}

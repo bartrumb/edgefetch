@@ -1,0 +1,37 @@
+# Shared Go + TypeScript Declarative Site Adapter: Klevu Smart Search (page-key opt-in)
+id: klevu
+name: Klevu Smart Search
+category: commerce-social
+description: "Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+domains:
+  - eucs15v2.ksearchnet.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://shopify-demo.klevu.com/"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .ksearchnet.com
+        param: clusterHost
+      pathEquals:
+        - /cs/v2/search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: "{\"context\":{\"apiKeys\":[\"klevu-156925593843210765\"]},\"recordQueries\":[{\"id\":\"productList\",\"typeOfRequest\":\"SEARCH\",\"settings\":{\"query\":{\"term\":\"bag\"},\"limit\":10}}]}"
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: klevu
+
+htmlRoutes:
+  - id: klevu
+    match:
+      exactSegments: false
+    mode: klevu_html

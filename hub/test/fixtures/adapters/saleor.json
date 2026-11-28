@@ -1,0 +1,37 @@
+{
+  "adapterId": "saleor",
+  "mode": "twin",
+  "inputUrl": "https://storefront1.saleor.cloud/graphql/",
+  "expectedFetchUrl": "https://storefront1.saleor.cloud/graphql/",
+  "mockPayload": "{\"data\":{\"products\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"YXJyYXljb25uZWN0aW9uOjE=\"},\"edges\":[{\"node\":{\"id\":\"UHJvZHVjdDoxNDk=\",\"slug\":\"mighty-mug\",\"name\":\"Mighty Mug\",\"description\":\"{\\\"blocks\\\":[{\\\"type\\\":\\\"paragraph\\\",\\\"data\\\":{\\\"text\\\":\\\"Grip-tech <b>insulated</b> travel mug.\\\"}}]}\",\"category\":{\"name\":\"Homewares\",\"slug\":\"homewares\"},\"thumbnail\":{\"url\":\"https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png\",\"alt\":\"Mighty Mug\"},\"pricing\":{\"priceRange\":{\"start\":{\"gross\":{\"amount\":11.99,\"currency\":\"USD\"}},\"stop\":{\"gross\":{\"amount\":11.99,\"currency\":\"USD\"}}}},\"variants\":[{\"id\":\"UHJvZHVjdFZhcmlhbnQ6Mzc4\",\"name\":\"Standard\",\"sku\":\"MM-001\",\"quantityAvailable\":42,\"pricing\":{\"price\":{\"gross\":{\"amount\":11.99,\"currency\":\"USD\"}}}}]}}]}}}",
+  "expectTitleIncludes": "Saleor Storefront Catalog",
+  "expectMarkdownIncludes": [
+    "Mighty Mug",
+    "MM-001",
+    "USD 11.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>GraphQL endpoint not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://storefront1.saleor.cloud/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>GraphQL query failed.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Storefront temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

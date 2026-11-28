@@ -1,0 +1,37 @@
+{
+  "adapterId": "bloomreach-discovery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search",
+  "expectedFetchUrl": "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search",
+  "mockPayload": "{\"response\":{\"numFound\":2,\"start\":0,\"docs\":[{\"pid\":\"BR-901\",\"title\":\"Summit Trail Running Shoes\",\"price\":139.99,\"url\":\"https://www.example.com/p/summit-trail-shoes\"},{\"pid\":\"BR-902\",\"title\":\"City Walker Sneakers\",\"price\":89.5,\"url\":\"https://www.example.com/p/city-walker\"}]}}",
+  "expectTitleIncludes": "shoes",
+  "expectMarkdownIncludes": [
+    "Summit Trail Running Shoes",
+    "BR-901"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Bloomreach endpoint not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://core.dxpapi.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Discovery error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Bloomreach Discovery undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

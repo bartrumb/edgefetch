@@ -1,0 +1,35 @@
+{
+  "adapterId": "ebike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://www.peopleforbikes.org/electric-bikes/state-laws",
+  "mockPayload": "<!doctype html><html><head><title>E-Bike State Laws | PeopleForBikes</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"page\":[{\"node\":{\"location\":[{\"text\":\"Colorado\"}],\"_meta\":{\"uid\":\"colorado-ebike-law\",\"lastPublicationDate\":\"2026-01-15T12:00:00Z\"},\"ebike_laws\":{\"url\":\"https://www.peopleforbikes.org/state-laws/colorado.pdf\"}}},{\"node\":{\"location\":[{\"text\":\"California\"}],\"_meta\":{\"uid\":\"california-ebike-law\",\"lastPublicationDate\":\"2026-01-10T12:00:00Z\"},\"ebike_laws\":{\"url\":\"https://www.peopleforbikes.org/state-laws/california.pdf\"}}},{\"node\":{\"location\":[{\"text\":\"Oregon\"}],\"_meta\":{\"uid\":\"oregon-ebike-law\",\"lastPublicationDate\":\"2026-01-05T12:00:00Z\"},\"ebike_laws\":{\"url\":\"https://www.peopleforbikes.org/state-laws/oregon.pdf\"}}}]}}}</script></head><body><main><h1>Electric Bicycle State Laws</h1><h4>Colorado</h4><h4>California</h4><h4>Oregon</h4></main></body></html>",
+  "expectTitleIncludes": "PeopleForBikes Electric Bicycle State Laws",
+  "expectMarkdownIncludes": [
+    "Colorado",
+    "California",
+    "Oregon"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.peopleforbikes.org/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Page unavailable</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"__next\"></div><script src=\"/_next/main.js\"></script></body></html>"
+    }
+  ]
+}

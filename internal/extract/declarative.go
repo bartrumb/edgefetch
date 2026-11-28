@@ -84,15 +84,16 @@ func (s *DeclarativeSegmentSpec) UnmarshalJSON(data []byte) error {
 
 // DeclarativeQueryParamSpec defines a query parameter capture and validation rule.
 type DeclarativeQueryParamSpec struct {
-	Name      string   `json:"name,omitempty"`
-	Names     []string `json:"names,omitempty"`
-	Param     string   `json:"param"`
-	Charset   string   `json:"charset,omitempty"`
-	MinLen    int      `json:"minLen,omitempty"`
-	MaxLen    int      `json:"maxLen,omitempty"`
-	Optional  bool     `json:"optional,omitempty"`
-	Default   string   `json:"default,omitempty"`
-	Transform string   `json:"transform,omitempty"`
+	Name        string   `json:"name,omitempty"`
+	Names       []string `json:"names,omitempty"`
+	Param       string   `json:"param"`
+	Charset     string   `json:"charset,omitempty"`
+	AllowValues []string `json:"allowValues,omitempty"`
+	MinLen      int      `json:"minLen,omitempty"`
+	MaxLen      int      `json:"maxLen,omitempty"`
+	Optional    bool     `json:"optional,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Transform   string   `json:"transform,omitempty"`
 }
 
 // DeclarativeHostSubdomainSpec captures `<sub-label><suffix>` from incoming hostnames.
@@ -221,6 +222,10 @@ type DeclarativeTwinSpec struct {
 	DefaultQueryParams   map[string]string            `json:"defaultQueryParams,omitempty"`
 	Kind                 string                       `json:"kind"`
 	Accept               string                       `json:"accept"`
+	Method               string                       `json:"method,omitempty"`
+	RequestBody          string                       `json:"requestBody,omitempty"`
+	ContentType          string                       `json:"contentType,omitempty"`
+	Headers              map[string]string            `json:"headers,omitempty"`
 	MaxBytes             int                          `json:"maxBytes,omitempty"`
 	RequiresPageKeyOptIn bool                         `json:"requires_page_key_opt_in,omitempty"`
 	AuthMode             string                       `json:"auth_mode,omitempty"`
@@ -686,6 +691,8 @@ type DeclarativeAdapterManifest struct {
 	UserAgentProfile     string                     `json:"user_agent_profile,omitempty"`
 	MinIntervalMs        int                        `json:"min_interval_ms,omitempty"`
 	MaxCacheTtlMs        int                        `json:"max_cache_ttl_ms,omitempty"`
+	MaxConcurrent        int                        `json:"max_concurrent,omitempty"`
+	StrictRobots         bool                       `json:"strict_robots,omitempty"`
 	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
 	Match                *DeclarativeMatchSpec      `json:"match,omitempty"`
 	Twin                 *DeclarativeTwinSpec       `json:"twin,omitempty"`
@@ -718,6 +725,8 @@ type DeclarativeAdapterSummary struct {
 	UserAgentProfile     string   `json:"userAgentProfile,omitempty"`
 	MinIntervalMs        int      `json:"minIntervalMs,omitempty"`
 	MaxCacheTtlMs        int      `json:"maxCacheTtlMs,omitempty"`
+	MaxConcurrent        int      `json:"maxConcurrent,omitempty"`
+	StrictRobots         bool     `json:"strictRobots,omitempty"`
 }
 
 // DeclarativeResolveOptions controls opt-in twin resolution behavior (e.g. `page-key` twins default OFF).
@@ -748,11 +757,17 @@ type DeclarativeTwinMatch struct {
 	FallbackFetchURL     string
 	Kind                 classify.Kind
 	Accept               string
+	Method               string
+	RequestBody          string
+	ContentType          string
+	Headers              map[string]string
 	RequiresPageKeyOptIn bool
 	AuthMode             string
 	UserAgentProfile     string
 	MinIntervalMs        int
 	MaxCacheTtlMs        int
+	MaxConcurrent        int
+	StrictRobots         bool
 
 	route           DeclarativeRouteSpec
 	params          map[string]string
@@ -1091,6 +1106,64 @@ func isValidAuthModeGo(mode string) bool {
 	}
 }
 
+func validateSafeTwinTransportGo(scope string, twin DeclarativeTwinSpec) error {
+	m := strings.ToUpper(strings.TrimSpace(twin.Method))
+	if m != "" && m != "GET" && m != "POST" {
+		return fmt.Errorf("%s method %q must be GET or POST", scope, twin.Method)
+	}
+	if len(twin.RequestBody) > 16_384 {
+		return fmt.Errorf("%s requestBody exceeds 16384 bytes", scope)
+	}
+	if twin.ContentType != "" {
+		if len(twin.ContentType) > 128 {
+			return fmt.Errorf("%s contentType exceeds 128 chars", scope)
+		}
+		for idx := 0; idx < len(twin.ContentType); idx++ {
+			if twin.ContentType[idx] < 0x20 || twin.ContentType[idx] > 0x7e {
+				return fmt.Errorf("%s contentType must be printable ASCII", scope)
+			}
+		}
+	}
+	if len(twin.Headers) > 8 {
+		return fmt.Errorf("%s headers exceed 8 entries", scope)
+	}
+	totalBytes := 0
+	for k, v := range twin.Headers {
+		if len(k) == 0 || len(k) > 64 {
+			return fmt.Errorf("%s invalid header name %q", scope, k)
+		}
+		for i := 0; i < len(k); i++ {
+			c := k[i]
+			if !isASCIIAlnum(c) && strings.IndexByte("!#$%&'*+.^_`|~-", c) < 0 {
+				return fmt.Errorf("%s invalid header name %q", scope, k)
+			}
+		}
+		lk := strings.ToLower(k)
+		switch lk {
+		case "host", "user-agent", "authorization", "cookie", "cookie2", "set-cookie",
+			"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection",
+			"te", "trailer", "transfer-encoding", "upgrade", "content-length", "via", "forwarded",
+			"signature", "signature-input", "signature-agent":
+			return fmt.Errorf("%s forbidden header %q", scope, k)
+		}
+		if strings.HasPrefix(lk, "proxy-") || strings.HasPrefix(lk, "sec-") ||
+			strings.HasPrefix(lk, "cf-") || strings.HasPrefix(lk, "x-forwarded-") ||
+			strings.HasPrefix(lk, "x-real-ip") {
+			return fmt.Errorf("%s forbidden header %q", scope, k)
+		}
+		for i := 0; i < len(v); i++ {
+			if v[i] < 0x20 || v[i] > 0x7e {
+				return fmt.Errorf("%s header %q contains non-printable ASCII", scope, k)
+			}
+		}
+		totalBytes += len(k) + len(v)
+		if totalBytes > 2048 {
+			return fmt.Errorf("%s headers exceed 2048 bytes", scope)
+		}
+	}
+	return nil
+}
+
 func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	if !isValidAdapterIDGo(m.ID) {
 		return fmt.Errorf("manifest has invalid id %q", m.ID)
@@ -1116,6 +1189,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	}
 	if m.MaxCacheTtlMs < 0 || m.MaxCacheTtlMs > 604_800_000 {
 		return fmt.Errorf("manifest %q max_cache_ttl_ms (%d) out of range", m.ID, m.MaxCacheTtlMs)
+	}
+	if m.MaxConcurrent < 0 || m.MaxConcurrent > 100 {
+		return fmt.Errorf("manifest %q max_concurrent (%d) out of range", m.ID, m.MaxConcurrent)
 	}
 	if m.DetectOnly != nil && m.DetectOnly.HandoffAdapter != "" && !isValidAdapterIDGo(m.DetectOnly.HandoffAdapter) {
 		return fmt.Errorf("manifest %q detect_only.handoff_adapter %q is invalid", m.ID, m.DetectOnly.HandoffAdapter)
@@ -1177,6 +1253,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		if !isValidAuthModeGo(m.Twin.AuthMode) {
 			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
 		}
+		if err := validateSafeTwinTransportGo(fmt.Sprintf("manifest %q twin", m.ID), *m.Twin); err != nil {
+			return err
+		}
 		if m.Twin.MaxBytes != 0 && (m.Twin.MaxBytes < 16_384 || m.Twin.MaxBytes > (4<<20)) {
 			return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
 		}
@@ -1204,6 +1283,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		}
 		if r.Twin.ID != "" && !isValidAdapterIDGo(r.Twin.ID) {
 			return fmt.Errorf("manifest %q route %d has invalid twin.id %q", m.ID, i, r.Twin.ID)
+		}
+		if err := validateSafeTwinTransportGo(fmt.Sprintf("manifest %q route %d twin", m.ID, i), r.Twin); err != nil {
+			return err
 		}
 		if r.Twin.MaxBytes != 0 && (r.Twin.MaxBytes < 16_384 || r.Twin.MaxBytes > (4<<20)) {
 			return fmt.Errorf("manifest %q route %d twin.maxBytes (%d) must be between 16384 and %d", m.ID, i, r.Twin.MaxBytes, 4<<20)
@@ -1466,6 +1548,8 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 		UserAgentProfile:     m.UserAgentProfile,
 		MinIntervalMs:        m.MinIntervalMs,
 		MaxCacheTtlMs:        m.MaxCacheTtlMs,
+		MaxConcurrent:        m.MaxConcurrent,
+		StrictRobots:         m.StrictRobots,
 	})
 
 	for _, d := range m.Domains {
@@ -1623,6 +1707,8 @@ func ListDeclarativeAdapters() []DeclarativeAdapterSummary {
 			UserAgentProfile:     s.UserAgentProfile,
 			MinIntervalMs:        s.MinIntervalMs,
 			MaxCacheTtlMs:        s.MaxCacheTtlMs,
+			MaxConcurrent:        s.MaxConcurrent,
+			StrictRobots:         s.StrictRobots,
 		}
 	}
 	return out
@@ -1838,6 +1924,13 @@ func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.
 				fallbackFetchURL = candInf
 			}
 		}
+		var hdrsCopy map[string]string
+		if len(route.Twin.Headers) > 0 {
+			hdrsCopy = make(map[string]string, len(route.Twin.Headers))
+			for hk, hv := range route.Twin.Headers {
+				hdrsCopy[hk] = hv
+			}
+		}
 		return &DeclarativeTwinMatch{
 			ID:                   twinID,
 			AdapterID:            adapter.ID,
@@ -1845,11 +1938,17 @@ func resolveManifestTwinOnParsedURL(adapter *DeclarativeAdapterManifest, u *url.
 			FallbackFetchURL:     fallbackFetchURL,
 			Kind:                 kind,
 			Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
+			Method:               strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
+			RequestBody:          route.Twin.RequestBody,
+			ContentType:          strings.TrimSpace(route.Twin.ContentType),
+			Headers:              hdrsCopy,
 			RequiresPageKeyOptIn: requiresOptIn,
 			AuthMode:             twinAuthMode,
 			UserAgentProfile:     adapter.UserAgentProfile,
 			MinIntervalMs:        adapter.MinIntervalMs,
 			MaxCacheTtlMs:        adapter.MaxCacheTtlMs,
+			MaxConcurrent:        adapter.MaxConcurrent,
+			StrictRobots:         adapter.StrictRobots,
 			route:                route,
 			params:               params,
 			origURL:              cleanOrig.String(),
@@ -2640,11 +2739,11 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 				}
 				return nil, false
 			}
-			if !validateDeclarativeParam(val, qp.Charset, nil, nil, qp.MinLen, qp.MaxLen) {
+			if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
 			transformed := applyParamTransformGo(val, qp.Transform)
-			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, nil, nil, qp.MinLen, qp.MaxLen) {
+			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
 			params[qp.Param] = transformed
@@ -3847,6 +3946,8 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	cleanRaw := stripInvisibleAndNUL(rawBody)
 
 	switch ext.TextMode {
+	case "kml_placemarks":
+		return formatKMLPlacemarksGo(rawBody, m.origURL)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
 		return card, card != nil && strings.TrimSpace(card.Markdown) != ""
@@ -4539,7 +4640,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if ext.JSONMode == "paylocity_feed" {
 		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
 	}
-	if doc, handled := formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL); handled || ext.JSONMode != "" && strings.Contains(" algolia_search searchspring_search bazaarvoice_reviews powerreviews_reviews yotpo_reviews stockist_locations storemapper_locations storerocket_locations yext_locator khoros_message statuspage_v2 aem_model arc_xp_ans townnews_blox_json ", " "+ext.JSONMode+" ") {
+	if doc, handled := formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL); handled || (ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode)) {
 		return doc, handled
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)

@@ -90,6 +90,7 @@ export interface DeclarativeQueryParamSpec {
   names?: string[];
   param: string;
   charset?: DeclarativeCharset;
+  allowValues?: string[];
   minLen?: number;
   maxLen?: number;
   optional?: boolean;
@@ -178,6 +179,10 @@ export interface DeclarativeTwinSpec {
   defaultQueryParams?: Record<string, string>;
   kind: 'json' | 'text';
   accept: string;
+  method?: 'GET' | 'POST';
+  requestBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
   maxBytes?: number;
   requires_page_key_opt_in?: boolean;
   auth_mode?: AdapterAuthMode;
@@ -404,7 +409,13 @@ export type DeclarativeCommerceMode =
   | 'sap_occ_product'
   | 'oracle_commerce_product'
   | 'hcl_wcs_product'
-  | 'lightspeed_ecom_json';
+  | 'lightspeed_ecom_json'
+  | 'ecwid_v3_json'
+  | 'big_cartel_json'
+  | 'spree_solidus_json'
+  | 'medusa_product'
+  | 'saleor_graphql'
+  | 'prestashop_quickview';
 
 export interface DeclarativeCodeByPathSpec {
   pathParam: string;
@@ -427,13 +438,24 @@ export type DeclarativeJsonMode =
   | 'statuspage_v2'
   | 'aem_model'
   | 'arc_xp_ans'
-  | 'townnews_blox_json';
+  | 'townnews_blox_json'
+  | 'constructor_io'
+  | 'bloomreach_discovery'
+  | 'klevu'
+  | 'coveo'
+  | 'small_search'
+  | 'okendo_reviews'
+  | 'judgeme_reviews'
+  | 'stamped_loox_junip_reviews'
+  | 'dealer_locator_pack'
+  | 'bike_index_json'
+  | 'trailforks_api_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
   jsonMode?: DeclarativeJsonMode;
   icimsPortal?: boolean;
-  textMode?: 'yaml_frontmatter_card' | 'ietf_rfc' | 'code_by_path' | 'git_patch' | 'plain_markdown' | 'html_document';
+  textMode?: 'yaml_frontmatter_card' | 'ietf_rfc' | 'code_by_path' | 'git_patch' | 'plain_markdown' | 'html_document' | 'kml_placemarks';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -533,7 +555,33 @@ export type DeclarativeHtmlMode =
   | 'statuspage_html'
   | 'aem_html'
   | 'arc_xp_html'
-  | 'townnews_blox_html';
+  | 'townnews_blox_html'
+  | 'ecwid_html'
+  | 'big_cartel_html'
+  | 'wix_stores_html'
+  | 'square_online_html'
+  | 'spree_solidus_html'
+  | 'medusa_html'
+  | 'saleor_html'
+  | 'prestashop_html'
+  | 'legacy_cart_html'
+  | 'headless_commerce_html'
+  | 'constructor_io_html'
+  | 'bloomreach_discovery_html'
+  | 'klevu_html'
+  | 'coveo_html'
+  | 'small_search_html'
+  | 'okendo_html'
+  | 'judgeme_html'
+  | 'stamped_loox_junip_html'
+  | 'trustpilot_html'
+  | 'dealer_locator_pack_html'
+  | 'bike_index_html'
+  | 'specialized_html'
+  | 'outdoor_retail_specs_html'
+  | 'trailforks_mtb_html'
+  | 'ebike_state_laws_html'
+  | 'cpsc_ebike_battery_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -576,6 +624,8 @@ export interface DeclarativeAdapterManifest {
   user_agent_profile?: string;
   min_interval_ms?: number;
   max_cache_ttl_ms?: number;
+  max_concurrent?: number;
+  strict_robots?: boolean;
   detect_only?: DeclarativeDetectOnlySpec;
   match?: DeclarativeMatchSpec;
   twin?: DeclarativeTwinSpec;
@@ -676,6 +726,12 @@ function formatCommerceTwinDoc(
     case 'oracle_commerce_product':
     case 'hcl_wcs_product':
     case 'lightspeed_ecom_json':
+    case 'ecwid_v3_json':
+    case 'big_cartel_json':
+    case 'spree_solidus_json':
+    case 'medusa_product':
+    case 'saleor_graphql':
+    case 'prestashop_quickview':
       commDoc = formatWave2aCommerceMode(mode, rawBody, origUrl);
       break;
   }
@@ -784,6 +840,10 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
     ...(typeof manifest.max_cache_ttl_ms === 'number' && manifest.max_cache_ttl_ms > 0
       ? { maxCacheTtlMs: manifest.max_cache_ttl_ms }
       : {}),
+    ...(typeof manifest.max_concurrent === 'number' && manifest.max_concurrent > 0
+      ? { maxConcurrent: manifest.max_concurrent }
+      : {}),
+    ...(manifest.strict_robots ? { strictRobots: true } : {}),
     ...(manifest.detect_only ? { detectOnly: manifest.detect_only } : {}),
     ...(hasRoutes
       ? {
@@ -799,6 +859,10 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
               kind?: 'json' | 'text';
               accept?: string;
               rawAccept?: string;
+              method?: string;
+              requestBody?: string;
+              contentType?: string;
+              headers?: Record<string, string>;
               maxBytes?: number;
               commerceMode?: DeclarativeCommerceMode;
               requiresPageKeyOptIn?: boolean;
@@ -806,6 +870,8 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
               userAgentProfile?: string;
               minIntervalMs?: number;
               maxCacheTtlMs?: number;
+              maxConcurrent?: number;
+              strictRobots?: boolean;
             }>('manifest_resolve_twin', { ...manifestSelector, url: reqUrl, allowPageKeyTwins });
             if (!resolved.matched || !resolved.fetchUrl || !resolved.kind) return null;
             return {
@@ -817,6 +883,10 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
                 resolved.rawAccept ||
                 resolved.accept ||
                 (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
+              ...(resolved.method ? { method: resolved.method } : {}),
+              ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
+              ...(resolved.contentType ? { contentType: resolved.contentType } : {}),
+              ...(resolved.headers && Object.keys(resolved.headers).length > 0 ? { headers: resolved.headers } : {}),
               maxBytes:
                 typeof resolved.maxBytes === 'number' && resolved.maxBytes > 0
                   ? resolved.maxBytes
@@ -832,6 +902,10 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
               ...(typeof resolved.maxCacheTtlMs === 'number' && resolved.maxCacheTtlMs > 0
                 ? { maxCacheTtlMs: resolved.maxCacheTtlMs }
                 : {}),
+              ...(typeof resolved.maxConcurrent === 'number' && resolved.maxConcurrent > 0
+                ? { maxConcurrent: resolved.maxConcurrent }
+                : {}),
+              ...(resolved.strictRobots ? { strictRobots: true } : {}),
               formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
                 if (resolved.commerceMode) {
                   return formatCommerceTwinDoc(

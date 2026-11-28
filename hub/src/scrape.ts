@@ -9,7 +9,18 @@
  */
 
 import { clampMaxAgeMsByPolicy, resolveAdapterPolicyForUrl } from './adapter-policy';
-import { computeCallerApiKeysScopeHash, hasExplicitCallerApiKeys } from './api-keys';
+import {
+  buildKeyRequiredResponse,
+  computeCallerApiKeysScopeHash,
+  fetchWithOfficialApiKey,
+  hasExplicitCallerApiKeys,
+  resolveOfficialApiKey,
+  resolveOfficialApiProviderSpec,
+  scrubSecretFromText,
+  type ApiKeyVaultStore,
+  type ResolveOfficialApiKeyResult,
+} from './api-keys';
+import type { McpVaultStore } from './mcp-vault';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
 import {
   applyPostFetchSiteExtractor,
@@ -3371,6 +3382,8 @@ export async function executeScrapeCall(params: {
   now?: number;
   sleepFn?: (ms: number) => Promise<void>;
   tracer?: RequestTracer | TraceContext;
+  apiKeyVaultStore?: ApiKeyVaultStore;
+  mcpVaultStore?: McpVaultStore;
 }): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
@@ -3383,9 +3396,11 @@ export async function executeScrapeCall(params: {
     userId = 'owner',
     now = Date.now(),
     sleepFn = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+    apiKeyVaultStore,
+    mcpVaultStore,
   } = params;
   const hasCallerApiKeys = hasExplicitCallerApiKeys(payload, payload.headers);
-  const visibility = normalizeVisibility(payload.visibility, payload.headers, {
+  let visibility = normalizeVisibility(payload.visibility, payload.headers, {
     cookies: (payload as { cookies?: unknown }).cookies,
     preferMcp:
       (payload as { useConnectedMcp?: unknown }).useConnectedMcp === true ||
@@ -3394,7 +3409,7 @@ export async function executeScrapeCall(params: {
     hasApiKeys: hasCallerApiKeys,
     userId,
   });
-  const isPrivateScrape = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
+  let isPrivateScrape = visibility === 'private' || sanitizeStorageUserId(userId) !== 'owner';
   const cookieRejection = findCallerCookieRejection(payload);
   if (cookieRejection.rejected) {
     return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateScrape) };
@@ -3620,6 +3635,60 @@ export async function executeScrapeCall(params: {
         : rawRenderModeStrEarly === 'off'
           ? 'off'
           : 'auto';
+  const earlyRegistryTwin =
+    !detectOnlyJsonLdOnly && requestedRenderModeEarly !== 'always'
+      ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+      : null;
+  let officialApiKeyResult: ResolveOfficialApiKeyResult | undefined;
+  if (earlyRegistryTwin?.authMode === 'key') {
+    const envRecord = env as unknown as Record<string, unknown>;
+    const vaultMasterKey =
+      typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+        ? envRecord.API_KEY_VAULT_MASTER_KEY
+        : typeof envRecord.VAULT_MASTER_KEY === 'string'
+          ? envRecord.VAULT_MASTER_KEY
+          : undefined;
+    officialApiKeyResult = await resolveOfficialApiKey({
+      provider: earlyRegistryTwin.id,
+      adapterId: earlyRegistryTwin.id,
+      userId,
+      vaultStore: apiKeyVaultStore,
+      mcpVaultStore,
+      vaultMasterKey,
+      callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+      callerHeaders: payload.headers,
+      env: envRecord,
+    });
+    if (officialApiKeyResult.ok && officialApiKeyResult.requiresPrivateVisibility) {
+      visibility = 'private';
+      isPrivateScrape = true;
+    } else if (!officialApiKeyResult.ok && officialApiKeyResult.outcome === 'vault_error') {
+      return {
+        status: officialApiKeyResult.status,
+        via: 'hub',
+        body: {
+          ok: false,
+          success: false,
+          outcome: officialApiKeyResult.outcome,
+          error: officialApiKeyResult.error,
+          adapter: officialApiKeyResult.adapter,
+          provider: officialApiKeyResult.provider,
+          message: officialApiKeyResult.message,
+          ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+        },
+      };
+    } else if (!officialApiKeyResult.ok && earlyRegistryTwin.fetchUrl === normalizedUrl) {
+      return buildKeyRequiredResponse({
+        adapter: earlyRegistryTwin.id,
+        provider: officialApiKeyResult.provider,
+        envKeyName: officialApiKeyResult.envKeyName,
+        vaultProvider: officialApiKeyResult.vaultProvider,
+        message: officialApiKeyResult.message,
+        isPrivate: isPrivateScrape,
+      });
+    }
+  }
+  const hasOfficialApiKeyScope = Boolean(officialApiKeyResult?.ok);
   const sortedFormatsForCache = [...stringFormats].sort();
   // `jsonFilter` changes the returned Markdown, so it is part of the cache identity (L-01). Trimmed like
   // `jsonFilterStr` below; a blank filter is no filter.
@@ -3636,6 +3705,7 @@ export async function executeScrapeCall(params: {
     Boolean(locationCacheKey) ||
     hasCallerHeadersOrCookies ||
     hasCallerApiKeys ||
+    hasOfficialApiKeyScope ||
     allowPageKeyTwins ||
     includeTags.length > 0 ||
     excludeTags.length > 0 ||
@@ -3652,7 +3722,12 @@ export async function executeScrapeCall(params: {
     maxPagesCap !== 60;
   const hasNonDefaultCacheOptions = hasNonDefaultCacheOptionsWithoutRedact || Boolean(redactPii);
   const cookiesCacheHash = hasCallerCookies ? await hashCallerCookies(callerCookiesRaw) : undefined;
-  const apiKeysScopeHash = hasCallerApiKeys ? await computeCallerApiKeysScopeHash(payload, payload.headers) : undefined;
+  const apiKeysScopeHash =
+    officialApiKeyResult?.ok
+      ? officialApiKeyResult.keyScope
+      : hasCallerApiKeys
+        ? await computeCallerApiKeysScopeHash(payload, payload.headers)
+        : undefined;
   const scrapeOptionsHash = await sha256HexString(
     JSON.stringify({
       v: SCRAPE_PIPELINE_VERSION,
@@ -3719,6 +3794,8 @@ export async function executeScrapeCall(params: {
     !stringFormats.has('llmsTxt') &&
     !stringFormats.has('changes') &&
     !stringFormats.has('summary') &&
+    !stringFormats.has('records') &&
+    !stringFormats.has('json') &&
     inlineActions.length === 0;
 
   const canUseOptionsR2Cache =
@@ -4250,6 +4327,7 @@ export async function executeScrapeCall(params: {
     method,
     requestBody,
     contentType,
+    headers,
   }) => {
     const epRes = await executeHubFetch(
       target,
@@ -4270,6 +4348,7 @@ export async function executeScrapeCall(params: {
             ...(method ? { method } : {}),
             ...(requestBody ? { requestBody } : {}),
             ...(contentType ? { contentType } : {}),
+            ...(headers && Object.keys(headers).length > 0 ? { headers } : {}),
           },
         ],
       }),
@@ -4858,7 +4937,60 @@ export async function executeScrapeCall(params: {
   let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (registryTwin) {
     const isPageKeyTwin = Boolean(registryTwin.requiresPageKeyOptIn || registryTwin.authMode === 'page-key');
+    const isKeyAuthTwin = registryTwin.authMode === 'key';
     let skipPageKeyTwinToFallback = false;
+    let activeKeyRes: ResolveOfficialApiKeyResult | undefined =
+      isKeyAuthTwin ? officialApiKeyResult : undefined;
+    if (isKeyAuthTwin && !activeKeyRes) {
+      const envRecord = env as unknown as Record<string, unknown>;
+      const vaultMasterKey =
+        typeof envRecord.API_KEY_VAULT_MASTER_KEY === 'string' && envRecord.API_KEY_VAULT_MASTER_KEY.trim()
+          ? envRecord.API_KEY_VAULT_MASTER_KEY
+          : typeof envRecord.VAULT_MASTER_KEY === 'string'
+            ? envRecord.VAULT_MASTER_KEY
+            : undefined;
+      activeKeyRes = await resolveOfficialApiKey({
+        provider: registryTwin.id,
+        adapterId: registryTwin.id,
+        userId,
+        vaultStore: apiKeyVaultStore,
+        mcpVaultStore,
+        vaultMasterKey,
+        callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+        callerHeaders: payload.headers,
+        env: envRecord,
+      });
+    }
+    if (isKeyAuthTwin && activeKeyRes && !activeKeyRes.ok) {
+      if (activeKeyRes.outcome === 'vault_error') {
+        return {
+          status: activeKeyRes.status,
+          via: 'hub',
+          body: {
+            ok: false,
+            success: false,
+            outcome: activeKeyRes.outcome,
+            error: activeKeyRes.error,
+            adapter: activeKeyRes.adapter,
+            provider: activeKeyRes.provider,
+            message: activeKeyRes.message,
+            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+          },
+        };
+      }
+      if (registryTwin.fetchUrl === normalizedUrl) {
+        return buildKeyRequiredResponse({
+          adapter: registryTwin.id,
+          provider: activeKeyRes.provider,
+          envKeyName: activeKeyRes.envKeyName,
+          vaultProvider: activeKeyRes.vaultProvider,
+          message: activeKeyRes.message,
+          isPrivate: isPrivateScrape,
+        });
+      }
+      // Unconfigured key on a public HTML page URL (e.g. trailforks.com/trails/...): fall through cleanly to HTML extractor.
+      skipPageKeyTwinToFallback = true;
+    }
     if (isPageKeyTwin && registryTwin.fetchUrl !== normalizedUrl) {
       try {
         const pageRobotsCall = {
@@ -4893,34 +5025,7 @@ export async function executeScrapeCall(params: {
       const twinPolicy = resolveAdapterPolicyForUrl(registryTwin.fetchUrl);
       const twinUaProfile = registryTwin.userAgentProfile ?? twinPolicy.userAgentProfile ?? hostAdapterPolicy.userAgentProfile;
       const twinMinIntervalMs = Math.max(registryTwin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
-      const twinRes = await executeHubFetch(
-        target,
-        JSON.stringify({
-          maxSeconds: 30,
-          options: {
-            includeBody: true,
-            respectRobots: true,
-            maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-            maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
-          },
-          requests: [
-            {
-              id: `twin-${registryTwin.id}`,
-              url: registryTwin.fetchUrl,
-              kind: registryTwin.kind,
-              accept: registryTwin.accept,
-              ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
-              ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
-            },
-          ],
-        }),
-        site,
-        `${source}:extractor:${registryTwin.id}`,
-        retentionMode,
-        true,
-        collectionId,
-      );
-      let twinVia = twinRes.via;
+      let twinVia = 'hub:official-api';
       let twinItem: Record<string, unknown> | undefined;
       let twinBody = '';
       let activeFetchUrl = registryTwin.fetchUrl;
@@ -4928,20 +5033,103 @@ export async function executeScrapeCall(params: {
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
 
-      if (twinRes.status === 200) {
-        const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
-        twinItem = twinParsed.results?.[0];
-        twinBody = typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
-        if (
-          twinItem &&
-          twinItem.outcome === 'ok' &&
-          twinBody.trim().length > 0 &&
-          isTrustedTwinRedirectUrl(registryTwin.id, registryTwin.fetchUrl, twinItem, selfHost) &&
-          !isTwinRedirectedToErrorPage(registryTwin.fetchUrl, twinItem)
-        ) {
-          formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
-        } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
-          reusedTwinFetchRes = twinRes;
+      if (isKeyAuthTwin && activeKeyRes?.ok) {
+        const keySpec = resolveOfficialApiProviderSpec(registryTwin.id);
+        const keyFetchRes = await fetchWithOfficialApiKey({
+          url: registryTwin.fetchUrl,
+          apiKey: activeKeyRes.apiKey,
+          injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
+          ...(registryTwin.method === 'GET' || registryTwin.method === 'POST' ? { method: registryTwin.method } : {}),
+          ...(registryTwin.requestBody ? { body: registryTwin.requestBody } : {}),
+          ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
+          accept: registryTwin.accept,
+          ...(registryTwin.headers ? { extraHeaders: registryTwin.headers } : {}),
+          fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
+          selfHost,
+          maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+          respectRobots: true,
+        });
+        if (!keyFetchRes.ok) {
+          const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey]);
+          if (registryTwin.fetchUrl === normalizedUrl) {
+            return {
+              status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
+              via: 'hub:official-api',
+              body: {
+                ok: false,
+                success: false,
+                error: keyFetchRes.error,
+                adapter: registryTwin.id,
+                message: scrubbedMsg,
+                ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+              },
+            };
+          }
+        } else {
+          twinBody = keyFetchRes.body;
+          twinItem = {
+            outcome: 'ok',
+            status: keyFetchRes.status,
+            contentType: keyFetchRes.contentType,
+            finalUrl: keyFetchRes.finalUrl,
+            body: keyFetchRes.body,
+            truncated: keyFetchRes.truncated,
+          };
+          if (twinBody.trim().length > 0) {
+            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          }
+        }
+      } else {
+        const twinRes = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: 30,
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+            },
+            requests: [
+              {
+                id: `twin-${registryTwin.id}`,
+                url: registryTwin.fetchUrl,
+                kind: registryTwin.kind,
+                accept: registryTwin.accept,
+                ...(registryTwin.method ? { method: registryTwin.method } : {}),
+                ...(registryTwin.requestBody ? { requestBody: registryTwin.requestBody } : {}),
+                ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
+                ...(registryTwin.headers && Object.keys(registryTwin.headers).length > 0
+                  ? { headers: registryTwin.headers }
+                  : {}),
+                ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
+                ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
+              },
+            ],
+          }),
+          site,
+          `${source}:extractor:${registryTwin.id}`,
+          retentionMode,
+          true,
+          collectionId,
+        );
+        twinVia = twinRes.via;
+
+        if (twinRes.status === 200) {
+          const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
+          twinItem = twinParsed.results?.[0];
+          twinBody = typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
+          if (
+            twinItem &&
+            twinItem.outcome === 'ok' &&
+            twinBody.trim().length > 0 &&
+            isTrustedTwinRedirectUrl(registryTwin.id, registryTwin.fetchUrl, twinItem, selfHost) &&
+            !isTwinRedirectedToErrorPage(registryTwin.fetchUrl, twinItem)
+          ) {
+            formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
+            reusedTwinFetchRes = twinRes;
+          }
         }
       }
 
@@ -5220,6 +5408,48 @@ export async function executeScrapeCall(params: {
           nowMs: now,
         });
         await deleteOptionsScrapeCacheIfNoCache();
+        if (
+          canUseOptionsR2Cache &&
+          payload.ephemeral !== true &&
+          !Boolean(payload.noCache) &&
+          twinItem.truncated !== true &&
+          twinContentState.state !== 'temporarily_unavailable' &&
+          env.ARTIFACTS &&
+          twinShapedFull.markdown
+        ) {
+          const twinBodySha = await sha256HexString(twinBody || twinShapedFull.markdown);
+          const twinDocId = `doc_${(await sha256HexString(`${twinBodySha}:${SCRAPE_PIPELINE_VERSION}:${scrapeOptionsHash}`)).slice(0, 32)}`;
+          const twinResolvedCt =
+            typeof twinItem.contentType === 'string' && twinItem.contentType ? twinItem.contentType : activeAccept;
+          await writeOptionsScrapeCache({
+            bucket: env.ARTIFACTS,
+            isPrivate: isPrivateScrape,
+            userId,
+            optionsHash: scrapeOptionsHash,
+            ...(!isPrivateScrape && env.META ? { metaDb: env.META } : {}),
+            record: {
+              url: normalizedUrl,
+              finalUrl: normalizedUrl,
+              markdown: twinShapedFull.markdown,
+              contentSha256: twinBodySha,
+              rawContentSha256: twinBodySha,
+              ...(twinArt?.blobSha256 ? { blobSha256: twinArt.blobSha256 } : {}),
+              documentId: twinDocId,
+              pipelineVersion: SCRAPE_PIPELINE_VERSION,
+              ...(twinTitleOut ? { title: twinTitleOut } : {}),
+              ...(twinDescOut ? { description: twinDescOut } : {}),
+              canonicalUrl: normalizedUrl,
+              ...(twinResolvedCt ? { contentType: twinResolvedCt } : {}),
+              wordCount: countTextWords(twinShapedFull.markdown),
+              rendered: false,
+              contentState: twinContentState.state,
+              extractorId: registryTwin.id,
+              detected: twinDetectedWithAdapter,
+              status: typeof twinItem.status === 'number' ? twinItem.status : 200,
+              lastFetchedAt: now,
+            },
+          }).catch(() => undefined);
+        }
         return {
           status: 200,
           via: twinVia,
@@ -5489,7 +5719,11 @@ export async function executeScrapeCall(params: {
     } catch {
       // ignore
     }
+    const strictRobotsBlocksSpa1 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || fetchRes.status === 403 || Boolean(errJson.waf));
     if (
+      !strictRobotsBlocksSpa1 &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         status: fetchRes.status,
@@ -5666,7 +5900,11 @@ export async function executeScrapeCall(params: {
         classifyWafAndChallenge({ status: typeof item.status === 'number' ? item.status : 0, rawBody: rawErrBody }));
 
     // Ethical External Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) on local browser/transport failure (NEVER on robots.txt, 403, 429, or challenges!)
+    const strictRobotsBlocksSpa2 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || item.status === 403 || item.outcome === 'challenge' || Boolean(errWaf));
     if (
+      !strictRobotsBlocksSpa2 &&
       !detectOnlyJsonLdOnly &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
@@ -7933,7 +8171,11 @@ export async function executeScrapeCall(params: {
       rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
       nowMs: now,
     });
+    const strictRobotsBlocksSpa3 =
+      hostAdapterPolicy.strictRobots === true &&
+      (spaFallbackMode === 'auto' || item.status === 403 || Boolean(okWafMatch));
     if (
+      !strictRobotsBlocksSpa3 &&
       isEligibleForExternalSpaFallback({
         mode: spaFallbackMode,
         outcome: 'ok',

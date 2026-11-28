@@ -77,6 +77,32 @@ export const VALID_HTML_MODES = new Set([
   'aem_html',
   'arc_xp_html',
   'townnews_blox_html',
+  'ecwid_html',
+  'big_cartel_html',
+  'wix_stores_html',
+  'square_online_html',
+  'spree_solidus_html',
+  'medusa_html',
+  'saleor_html',
+  'prestashop_html',
+  'legacy_cart_html',
+  'headless_commerce_html',
+  'constructor_io_html',
+  'bloomreach_discovery_html',
+  'klevu_html',
+  'coveo_html',
+  'small_search_html',
+  'okendo_html',
+  'judgeme_html',
+  'stamped_loox_junip_html',
+  'trustpilot_html',
+  'dealer_locator_pack_html',
+  'bike_index_html',
+  'specialized_html',
+  'outdoor_retail_specs_html',
+  'trailforks_mtb_html',
+  'ebike_state_laws_html',
+  'cpsc_ebike_battery_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -273,7 +299,7 @@ function isExemptSapAtsExactClaim(wildOwnerId, wildPat, exactOwnerId, exactDom) 
 const SCHEMA_KEYS = {
   manifest: new Set([
     'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'exampleUrls',
-    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'detect_only',
+    'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
   route: new Set(['match', 'twin', 'extract']),
@@ -290,7 +316,7 @@ const SCHEMA_KEYS = {
     'minLen', 'maxLen', 'greedy', 'optional', 'transform',
   ]),
   queryParam: new Set([
-    'name', 'names', 'param', 'charset', 'minLen', 'maxLen', 'optional', 'default', 'transform',
+    'name', 'names', 'param', 'charset', 'allowValues', 'minLen', 'maxLen', 'optional', 'default', 'transform',
   ]),
   hostSubdomain: new Set(['suffix', 'param', 'reserved', 'stripOptional2LetterRegion']),
   hostMap: new Set(['param', 'exact', 'stripWww', 'suffixSubdomain']),
@@ -301,7 +327,8 @@ const SCHEMA_KEYS = {
   splitOnSegment: new Set(['delimiter', 'leftParam', 'leftMinSegs', 'afterLiteral', 'rightParam', 'tailParam']),
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
-    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept', 'maxBytes',
+    'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
   detectOnly: new Set([
@@ -560,6 +587,42 @@ function validateTwin(manifest, twin, ctxPath) {
   if (twin.auth_mode !== undefined && (typeof twin.auth_mode !== 'string' || !VALID_AUTH_MODES.has(twin.auth_mode))) {
     throw new Error(`${ctxPath}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
   }
+  if (twin.method !== undefined && twin.method !== 'GET' && twin.method !== 'POST') {
+    throw new Error(`${ctxPath}.method: must be "GET" or "POST"`);
+  }
+  if (twin.requestBody !== undefined && (typeof twin.requestBody !== 'string' || twin.requestBody.length > 16_384)) {
+    throw new Error(`${ctxPath}.requestBody: must be a string <= 16384 chars`);
+  }
+  if (twin.contentType !== undefined && (!isAsciiPrintable(twin.contentType) || twin.contentType.length > 128)) {
+    throw new Error(`${ctxPath}.contentType: must be printable ASCII <= 128 chars`);
+  }
+  if (twin.headers !== undefined) {
+    if (!twin.headers || typeof twin.headers !== 'object' || Array.isArray(twin.headers)) {
+      throw new Error(`${ctxPath}.headers: must be string map`);
+    }
+    const entries = Object.entries(twin.headers);
+    if (entries.length > 8) throw new Error(`${ctxPath}.headers: exceeds 8 entries`);
+    let totalBytes = 0;
+    for (const [hk, hv] of entries) {
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(hk)) {
+        throw new Error(`${ctxPath}.headers: invalid header name "${hk}"`);
+      }
+      const lk = hk.toLowerCase();
+      if (
+        ['host', 'user-agent', 'authorization', 'cookie', 'cookie2', 'set-cookie', 'connection', 'keep-alive',
+          'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding',
+          'upgrade', 'content-length', 'via', 'forwarded', 'signature', 'signature-input', 'signature-agent'].includes(lk) ||
+        lk.startsWith('proxy-') || lk.startsWith('sec-') || lk.startsWith('cf-') || lk.startsWith('x-forwarded-') || lk.startsWith('x-real-ip')
+      ) {
+        throw new Error(`${ctxPath}.headers: forbidden header "${hk}"`);
+      }
+      if (typeof hv !== 'string' || !isAsciiPrintable(hv)) {
+        throw new Error(`${ctxPath}.headers["${hk}"]: must be printable ASCII string`);
+      }
+      totalBytes += hk.length + hv.length;
+      if (totalBytes > 2048) throw new Error(`${ctxPath}.headers: exceeds 2048 bytes`);
+    }
+  }
   if (
     twin.maxBytes !== undefined &&
     (!Number.isInteger(twin.maxBytes) || twin.maxBytes < 16_384 || twin.maxBytes > 4 * 1024 * 1024)
@@ -699,6 +762,15 @@ export function validateManifest(m, fileLabel) {
     (!Number.isInteger(m.max_cache_ttl_ms) || m.max_cache_ttl_ms < 0 || m.max_cache_ttl_ms > 604_800_000)
   ) {
     throw new Error(`${fileLabel}.max_cache_ttl_ms: must be an integer between 0 and 604800000`);
+  }
+  if (
+    m.max_concurrent !== undefined &&
+    (!Number.isInteger(m.max_concurrent) || m.max_concurrent < 0 || m.max_concurrent > 100)
+  ) {
+    throw new Error(`${fileLabel}.max_concurrent: must be an integer between 0 and 100`);
+  }
+  if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
+    throw new Error(`${fileLabel}.strict_robots: must be boolean`);
   }
   if (m.detect_only !== undefined) {
     assertAllowedKeys(m.detect_only, SCHEMA_KEYS.detectOnly, `${fileLabel}.detect_only`);

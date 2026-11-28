@@ -4120,6 +4120,12 @@ func executeDeclarativeHTMLRouteDeclHTML(
 		"yext_locator_html", "khoros_html", "statuspage_html", "aem_html",
 		"arc_xp_html", "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
+	case "constructor_io_html", "bloomreach_discovery_html", "klevu_html", "coveo_html",
+		"small_search_html", "okendo_html", "judgeme_html", "stamped_loox_junip_html",
+		"trustpilot_html", "dealer_locator_pack_html",
+		"bike_index_html", "specialized_html", "outdoor_retail_specs_html",
+		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html":
+		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)
 	case "dom":

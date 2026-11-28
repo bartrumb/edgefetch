@@ -119,12 +119,18 @@ export interface SiteExtractorTwin {
   fallbackFetchUrl?: string;
   kind: 'json' | 'text';
   accept: string;
+  method?: string;
+  requestBody?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
   maxBytes?: number;
   requiresPageKeyOptIn?: boolean;
   authMode?: AdapterAuthMode;
   userAgentProfile?: string;
   minIntervalMs?: number;
   maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
   formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => TwinFormattedDoc | null;
 }
 
@@ -197,6 +203,10 @@ export interface SiteAdapter {
   minIntervalMs?: number;
   /** Optional maximum cache TTL ceiling in milliseconds (e.g. `86400000` for `yelp-fusion`). */
   maxCacheTtlMs?: number;
+  /** Optional per-host concurrency cap (e.g. `1` for strict hosts). */
+  maxConcurrent?: number;
+  /** True when `robots.txt` MUST NEVER be bypassed (ignores `ROBOTS_BYPASS_HOSTS` and `respectRobots: false`). */
+  strictRobots?: boolean;
   /** Optional detect-only official-API / MCP guidance specification. */
   detectOnly?: DeclarativeDetectOnlySpec;
   /** Optional pre-fetch 1-hop upgrade to an official public JSON, Markdown, or patch endpoint. */
@@ -221,6 +231,8 @@ export interface AdapterCatalogEntry {
   userAgentProfile?: string;
   minIntervalMs?: number;
   maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
 }
 
 /** Type-safe helper for authoring self-contained adapters in `hub/src/extractors/providers/`. */

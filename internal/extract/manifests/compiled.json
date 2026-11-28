@@ -1519,6 +1519,106 @@
       ]
     },
     {
+      "id": "big-cartel",
+      "name": "Big Cartel Storefronts & Products",
+      "category": "commerce-social",
+      "description": "Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins without colliding with Shopify /products.json, plus storefront HTML/JSON-LD fallback.",
+      "domains": [
+        "shop.bigcartel.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js",
+        "https://shop.bigcartel.com/products.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "shop.bigcartel.com"
+                ],
+                "pathEquals": [
+                  "/products.json"
+                ]
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".bigcartel.com",
+                  "param": "shopSub",
+                  "reserved": [
+                    "www",
+                    "my",
+                    "api",
+                    "developers",
+                    "blog",
+                    "assets",
+                    "help"
+                  ]
+                },
+                "pathEquals": [
+                  "/products.json"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "big_cartel_json"
+          }
+        },
+        {
+          "match": {
+            "excludeHosts": [
+              "bigcartel.com",
+              "www.bigcartel.com",
+              "api.bigcartel.com",
+              "my.bigcartel.com",
+              "developers.bigcartel.com",
+              "blog.bigcartel.com",
+              "assets.bigcartel.com",
+              "help.bigcartel.com"
+            ],
+            "exactSegments": true,
+            "pathSuffix": ".js",
+            "pathSegments": [
+              "product",
+              {
+                "param": "slug",
+                "charset": "pkg",
+                "stripSuffix": ".js",
+                "minLen": 1,
+                "maxLen": 160
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "big_cartel_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "big-cartel",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "big_cartel_html"
+        }
+      ]
+    },
+    {
       "id": "bigcommerce-store",
       "name": "BigCommerce Stencil Storefronts",
       "category": "commerce-social",
@@ -1559,6 +1659,156 @@
             "exactSegments": false
           },
           "mode": "bigcommerce_html"
+        }
+      ]
+    },
+    {
+      "id": "bike-index",
+      "name": "Bike Index Registry",
+      "category": "public-records",
+      "description": "Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports, and search queries with HTML detail fallback.",
+      "domains": [
+        "bikeindex.org",
+        "www.bikeindex.org"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://bikeindex.org/api/v3/search?page=1&per_page=5",
+        "https://bikeindex.org/api/v3/bikes/3550041",
+        "https://bikeindex.org/bikes/3550041"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "bikeindex.org",
+              "www.bikeindex.org"
+            ],
+            "pathEquals": [
+              "/api/v3/search",
+              "/api/v3/search/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "bike_index_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "bikeindex.org",
+              "www.bikeindex.org"
+            ],
+            "pathSegments": [
+              "api",
+              "v3",
+              "bikes",
+              {
+                "param": "bikeId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://bikeindex.org/api/v3/bikes/{bikeId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "bike_index_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "bikeindex.org",
+              "www.bikeindex.org"
+            ],
+            "pathSegments": [
+              "bikes",
+              {
+                "param": "bikeId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://bikeindex.org/api/v3/bikes/{bikeId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "bike_index_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bike-index",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "bike_index_html"
+        }
+      ]
+    },
+    {
+      "id": "bloomreach-discovery",
+      "name": "Bloomreach Discovery On-Site Search",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "core.dxpapi.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".dxpapi.com",
+              "param": "apiHost"
+            },
+            "pathEquals": [
+              "/api/v1/core",
+              "/api/v1/core/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "bloomreach_discovery"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bloomreach-discovery",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "bloomreach_discovery_html"
         }
       ]
     },
@@ -2753,6 +3003,79 @@
       ]
     },
     {
+      "id": "constructor-io",
+      "name": "Constructor.io On-Site Search",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "ac.cnstrc.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hostSubdomain": {
+                  "suffix": ".cnstrc.com",
+                  "param": "regionHost"
+                },
+                "pathSegments": [
+                  "search",
+                  {
+                    "param": "query",
+                    "charset": "url_seg",
+                    "minLen": 1,
+                    "maxLen": 200
+                  }
+                ]
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".cnstrc.com",
+                  "param": "regionHost"
+                },
+                "pathSegments": [
+                  "v1",
+                  "search",
+                  {
+                    "param": "query",
+                    "charset": "url_seg",
+                    "minLen": 1,
+                    "maxLen": 200
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "constructor_io"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "constructor-io",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "constructor_io_html"
+        }
+      ]
+    },
+    {
       "id": "cornell-lii",
       "name": "Cornell Law LII (CFR & US Code)",
       "category": "public-records",
@@ -2829,6 +3152,78 @@
           "titleTemplate": "{title}",
           "bodyVar": "body",
           "preserveBodyLinksFromVar": "body"
+        }
+      ]
+    },
+    {
+      "id": "coveo",
+      "name": "Coveo Cloud Search",
+      "category": "developer",
+      "description": "Opt-in page-key adapter for Coveo /rest/search/v2 endpoints; honors robots.txt Allow /rest/search and defaults OFF.",
+      "domains": [
+        "platform.cloud.coveo.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".cloud.coveo.com",
+              "param": "regionHost"
+            },
+            "pathEquals": [
+              "/rest/search/v2"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "coveo"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "coveo",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "coveo_html"
+        }
+      ]
+    },
+    {
+      "id": "cpsc-ebike-battery",
+      "name": "E-Bike Battery Safety Standards (UL 2849)",
+      "category": "public-records",
+      "description": "Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification guidance from ul.com (complementing cpsc-recalls and ebike-state-laws).",
+      "domains": [
+        "ul.com",
+        "www.ul.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849",
+        "https://www.ul.com/industries/automotive-and-mobility/micromobility-device-evaluation-testing-and-certification",
+        "https://www.ul.com/resources/comparison-e-bikes-standards-en-15194-and-ul-2849"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "cpsc-ebike-battery",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "cpsc_ebike_battery_html"
         }
       ]
     },
@@ -3418,6 +3813,115 @@
           "repo"
         ]
       }
+    },
+    {
+      "id": "dealer-locator-pack",
+      "name": "Dealer Locator Pack (Bullseye, Storepoint, MetaLocator, Where2GetIt)",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2GetIt locator APIs; defaults OFF and falls back to HTML/JSON-LD.",
+      "domains": [
+        "ws.bullseyelocations.com",
+        "www.bullseyelocations.com",
+        "api.storepoint.co",
+        "hosted.where2getit.com",
+        "api.metalocator.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://www.bullseyelocations.com/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "ws.bullseyelocations.com",
+                  "www.bullseyelocations.com"
+                ],
+                "pathEquals": [
+                  "/RestSearch.svc/DoSearch2",
+                  "/RestSearch.svc/DoSearch"
+                ]
+              },
+              {
+                "hosts": [
+                  "api.storepoint.co"
+                ],
+                "pathPrefix": "/v1/"
+              },
+              {
+                "hosts": [
+                  "api.storepoint.co"
+                ],
+                "pathPrefix": "/public/v1/"
+              },
+              {
+                "hosts": [
+                  "api.metalocator.com"
+                ],
+                "pathPrefix": "/api/"
+              },
+              {
+                "hosts": [
+                  "hosted.where2getit.com"
+                ],
+                "pathSegments": [
+                  {
+                    "param": "brand",
+                    "charset": "alnum_dash",
+                    "minLen": 1,
+                    "maxLen": 64
+                  },
+                  "responsive",
+                  "ajax"
+                ]
+              },
+              {
+                "hosts": [
+                  "hosted.where2getit.com"
+                ],
+                "pathSegments": [
+                  {
+                    "param": "brand",
+                    "charset": "alnum_dash",
+                    "minLen": 1,
+                    "maxLen": 64
+                  },
+                  "rest",
+                  {
+                    "param": "action",
+                    "charset": "alnum_dash",
+                    "minLen": 1,
+                    "maxLen": 64
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "dealer_locator_pack"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "dealer-locator-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "dealer_locator_pack_html"
+        }
+      ]
     },
     {
       "id": "dev-to",
@@ -4264,6 +4768,122 @@
           "pubUrl"
         ]
       }
+    },
+    {
+      "id": "ebike-state-laws",
+      "name": "US E-Bike & Bicycle State Laws",
+      "category": "public-records",
+      "description": "Extracts US state electric bicycle and cycling statutes from PeopleForBikes Prismic/Next.js state tables and League of American Bicyclists state law profiles.",
+      "domains": [
+        "peopleforbikes.org",
+        "www.peopleforbikes.org",
+        "bikeleague.org",
+        "www.bikeleague.org"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.peopleforbikes.org/electric-bikes/state-laws",
+        "https://www.peopleforbikes.org/electric-bikes/policies-and-laws",
+        "https://bikeleague.org/bike-laws/state-bike-laws/"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "ebike-state-laws",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "ebike_state_laws_html"
+        }
+      ]
+    },
+    {
+      "id": "ecwid",
+      "name": "Ecwid Storefronts & REST API v3",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with clean HTML/JSON-LD storefront fallback when disabled.",
+      "domains": [
+        "app.ecwid.com",
+        "www.ecwid.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://www.ecwid.com/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "app.ecwid.com"
+            ],
+            "pathSegments": [
+              "api",
+              "v3",
+              {
+                "param": "storeId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              },
+              "products"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "commerceMode": "ecwid_v3_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "app.ecwid.com"
+            ],
+            "pathSegments": [
+              "api",
+              "v3",
+              {
+                "param": "storeId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              },
+              "products",
+              {
+                "param": "productId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "commerceMode": "ecwid_v3_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "ecwid",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "ecwid_html"
+        }
+      ]
     },
     {
       "id": "enterprise-ats",
@@ -5757,6 +6377,102 @@
       ]
     },
     {
+      "id": "google-my-maps-kml",
+      "name": "Google My Maps KML",
+      "category": "commerce-social",
+      "description": "Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded KML placemark extraction with validated coordinates.",
+      "domains": [
+        "google.com",
+        "www.google.com",
+        "maps.google.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "google.com",
+                  "www.google.com",
+                  "maps.google.com"
+                ],
+                "pathSegments": [
+                  "maps",
+                  "d",
+                  {
+                    "param": "view",
+                    "allowValues": [
+                      "viewer",
+                      "embed",
+                      "edit",
+                      "kml"
+                    ]
+                  }
+                ],
+                "queryParams": [
+                  {
+                    "name": "mid",
+                    "param": "mid",
+                    "charset": "alnum_dash",
+                    "minLen": 12,
+                    "maxLen": 64
+                  }
+                ]
+              },
+              {
+                "hosts": [
+                  "google.com",
+                  "www.google.com",
+                  "maps.google.com"
+                ],
+                "pathSegments": [
+                  "maps",
+                  "d",
+                  "u",
+                  {
+                    "param": "userIdx",
+                    "charset": "digits",
+                    "minLen": 1,
+                    "maxLen": 4
+                  },
+                  {
+                    "param": "view",
+                    "allowValues": [
+                      "viewer",
+                      "embed",
+                      "edit",
+                      "kml"
+                    ]
+                  }
+                ],
+                "queryParams": [
+                  {
+                    "name": "mid",
+                    "param": "mid",
+                    "charset": "alnum_dash",
+                    "minLen": 12,
+                    "maxLen": 64
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.google.com/maps/d/kml?mid={mid}&forcekml=1",
+            "kind": "text",
+            "accept": "application/xml"
+          },
+          "extract": {
+            "textMode": "kml_placemarks"
+          }
+        }
+      ]
+    },
+    {
       "id": "google-play",
       "name": "Google Play Store",
       "category": "developer",
@@ -6660,6 +7376,31 @@
             "exactSegments": false
           },
           "mode": "hcl_wcs_html"
+        }
+      ]
+    },
+    {
+      "id": "headless-commerce",
+      "name": "Headless & Enterprise Commerce (commercetools, Elastic Path, Kibo, Optimizely)",
+      "category": "commerce-social",
+      "description": "Extracts commercetools, Elastic Path, Kibo/Mozu, and Optimizely Configured Commerce JSON-LD (with additionalProperty specs), Microdata, and hydration state.",
+      "domains": [
+        "www.bang-olufsen.com",
+        "www.guestsupply.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.bang-olufsen.com/en/us/headphones/beoplay-h100",
+        "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "headless-commerce",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "headless_commerce_html"
         }
       ]
     },
@@ -8006,6 +8747,55 @@
       ]
     },
     {
+      "id": "judge-me",
+      "name": "Judge.me Product Reviews",
+      "category": "commerce-social",
+      "description": "Extracts public Judge.me product reviews widget JSON and HTML-in-JSON payloads without preempting storefront extractors.",
+      "domains": [
+        "api.judge.me",
+        "judge.me",
+        "cache.judge.me"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://api.judge.me/reviews/reviews_for_widget?shop_domain=thebraindriver.myshopify.com&platform=shopify&product_id=3946432580&page=1&per_page=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.judge.me",
+              "judge.me",
+              "cache.judge.me"
+            ],
+            "pathEquals": [
+              "/reviews/reviews_for_widget",
+              "/api/v1/widgets/product_review",
+              "/api/v1/reviews"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "judgeme_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "judge-me",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "judgeme_html"
+        }
+      ]
+    },
+    {
       "id": "khoros-lithium",
       "name": "Khoros / Lithium Communities",
       "category": "developer",
@@ -8103,6 +8893,83 @@
             "exactSegments": false
           },
           "mode": "khoros_html"
+        }
+      ]
+    },
+    {
+      "id": "klevu",
+      "name": "Klevu Smart Search",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.",
+      "domains": [
+        "eucs15v2.ksearchnet.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://shopify-demo.klevu.com/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".ksearchnet.com",
+              "param": "clusterHost"
+            },
+            "pathEquals": [
+              "/cs/v2/search"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requestBody": "{\"context\":{\"apiKeys\":[\"klevu-156925593843210765\"]},\"recordQueries\":[{\"id\":\"productList\",\"typeOfRequest\":\"SEARCH\",\"settings\":{\"query\":{\"term\":\"bag\"},\"limit\":10}}]}",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "klevu"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "klevu",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "klevu_html"
+        }
+      ]
+    },
+    {
+      "id": "legacy-cart",
+      "name": "Legacy Shopping Carts (OpenCart, nopCommerce, Shift4Shop, Volusion)",
+      "category": "commerce-social",
+      "description": "Extracts OpenCart, nopCommerce, Shift4Shop, and Volusion product JSON-LD, Microdata, and spec-table DOM while filtering template noise.",
+      "domains": [
+        "www.eurekagolf.co.uk",
+        "www.sturdybuiltonline.com",
+        "www.cctvcamerapros.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.eurekagolf.co.uk/oakley-standard-polo-shirt-pacific-blue",
+        "https://www.sturdybuiltonline.com/Steel-Diamond-Plate-Utility-Trailer-Fender-Single-Axle-10-in-x-32-in-x-13-in_p_215.html",
+        "https://www.cctvcamerapros.com/HDMI-to-USB-Converter-p/hdmi-u3.htm"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "legacy-cart",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "legacy_cart_html"
         }
       ]
     },
@@ -8851,6 +9718,79 @@
           },
           "mode": "markdown_clean",
           "cleanPreset": "mediawiki"
+        }
+      ]
+    },
+    {
+      "id": "medusa",
+      "name": "Medusa Storefront & Store API",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, JSON-LD, and DOM storefront HTML fallback when disabled.",
+      "domains": [
+        "next.medusajs.com",
+        "www.mattsleeps.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://next.medusajs.com/dk/products/hoodie",
+        "https://www.mattsleeps.com/en/beds"
+      ],
+      "routes": [
+        {
+          "match": {
+            "optionalLeadingLocale": true,
+            "exactSegments": true,
+            "pathSegments": [
+              "store",
+              "products"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "commerceMode": "medusa_product"
+          }
+        },
+        {
+          "match": {
+            "optionalLeadingLocale": true,
+            "pathSegments": [
+              "store",
+              "products",
+              {
+                "param": "id",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 160
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "commerceMode": "medusa_product"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "medusa",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "medusa_html"
         }
       ]
     },
@@ -10083,6 +11023,90 @@
       ]
     },
     {
+      "id": "okendo",
+      "name": "Okendo Product Reviews",
+      "category": "commerce-social",
+      "description": "Extracts public Okendo product review and review aggregate JSON payloads without preempting storefront HTML extractors.",
+      "domains": [
+        "api.okendo.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://api.okendo.io/v1/stores/892ce72b-10d2-4dd3-a7ab-e2dfdee9d001/products/shopify-6861943013449/reviews?limit=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "api.okendo.io"
+                ],
+                "pathSegments": [
+                  "v1",
+                  "stores",
+                  {
+                    "param": "subscriberId",
+                    "charset": "alnum_dash",
+                    "minLen": 4,
+                    "maxLen": 80
+                  },
+                  "products",
+                  {
+                    "param": "productId",
+                    "charset": "pkg",
+                    "minLen": 1,
+                    "maxLen": 120
+                  },
+                  {
+                    "param": "endpoint",
+                    "allowValues": [
+                      "reviews",
+                      "review_aggregate"
+                    ]
+                  }
+                ]
+              },
+              {
+                "hosts": [
+                  "api.okendo.io"
+                ],
+                "pathSegments": [
+                  "v1",
+                  "stores",
+                  {
+                    "param": "subscriberId",
+                    "charset": "alnum_dash",
+                    "minLen": 4,
+                    "maxLen": 80
+                  },
+                  "reviews"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "okendo_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "okendo",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "okendo_html"
+        }
+      ]
+    },
+    {
       "id": "openalex",
       "name": "OpenAlex Scholarly Works",
       "category": "research-health",
@@ -11249,6 +12273,38 @@
       ]
     },
     {
+      "id": "outdoor-retail-specs",
+      "name": "Outdoor & Cycling Retail Spec Extractor",
+      "category": "commerce-social",
+      "description": "Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and Competitive Cyclist product pages and technical specification tables.",
+      "domains": [
+        "rei.com",
+        "www.rei.com",
+        "backcountry.com",
+        "www.backcountry.com",
+        "competitivecyclist.com",
+        "www.competitivecyclist.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 5000,
+      "max_concurrent": 1,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.rei.com/product/230456/co-op-cycles-adv-22-bike",
+        "https://www.backcountry.com/santa-cruz-bicycles-hightower-c-s-mountain-bike",
+        "https://www.competitivecyclist.com/cervelo-caledonia-105-road-bike"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "outdoor-retail-specs",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "outdoor_retail_specs_html"
+        }
+      ]
+    },
+    {
       "id": "packagist",
       "name": "Packagist PHP Composer Registry",
       "category": "developer",
@@ -12076,6 +13132,81 @@
             "exactSegments": false
           },
           "mode": "powerreviews_html"
+        }
+      ]
+    },
+    {
+      "id": "prestashop",
+      "name": "PrestaShop Storefronts",
+      "category": "commerce-social",
+      "description": "Extracts PrestaShop storefront JSON-LD, data-product attributes, features tables, and ?action=quickview AJAX JSON payloads.",
+      "domains": [
+        "www.esprit-barbecue.fr"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.esprit-barbecue.fr/barbecues/3364-master-touch-gbs-premium-e-5770-noir-weber-0077924129551.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "www.esprit-barbecue.fr"
+                ],
+                "queryParams": [
+                  {
+                    "name": "action",
+                    "param": "action",
+                    "allowValues": [
+                      "quickview"
+                    ],
+                    "charset": "alnum"
+                  }
+                ]
+              },
+              {
+                "pathSuffix": ".html",
+                "queryParams": [
+                  {
+                    "name": "action",
+                    "param": "action",
+                    "allowValues": [
+                      "quickview"
+                    ],
+                    "charset": "alnum"
+                  },
+                  {
+                    "name": "ajax",
+                    "param": "ajax",
+                    "allowValues": [
+                      "1"
+                    ],
+                    "charset": "digits"
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "prestashop_quickview"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "prestashop",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "prestashop_html"
         }
       ]
     },
@@ -14654,6 +15785,51 @@
       }
     },
     {
+      "id": "saleor",
+      "name": "Saleor Storefront & GraphQL API",
+      "category": "commerce-social",
+      "description": "Extracts Saleor Storefront bounded /graphql/ product queries (including EditorJS descriptions) and post-HTML JSON-LD/Microdata product pages.",
+      "domains": [
+        "demo.saleor.io",
+        "storefront1.saleor.cloud"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://demo.saleor.io/en/default/products/mighty-mug"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/graphql",
+              "/graphql/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requestBody": "{\"query\":\"query EdgeFetchProducts { products(first: 25, channel: \\\"default\\\") { pageInfo { hasNextPage endCursor } edges { node { id slug name description category { name slug } thumbnail { url alt } pricing { priceRange { start { gross { amount currency } } stop { gross { amount currency } } } } variants { id name sku quantityAvailable pricing { price { gross { amount currency } } } } } } } }\"}"
+          },
+          "extract": {
+            "commerceMode": "saleor_graphql"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "saleor",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "saleor_html"
+        }
+      ]
+    },
+    {
       "id": "sap-commerce-occ",
       "name": "SAP Commerce Cloud (OCC v2)",
       "category": "commerce-social",
@@ -15545,6 +16721,16 @@
       "routes": [
         {
           "match": {
+            "excludeHosts": [
+              "bigcartel.com",
+              "www.bigcartel.com",
+              "my.bigcartel.com",
+              "api.bigcartel.com",
+              "assets.bigcartel.com",
+              "help.bigcartel.com",
+              "developers.bigcartel.com",
+              "blog.bigcartel.com"
+            ],
             "anyOf": [
               {
                 "pathEquals": [
@@ -15691,6 +16877,141 @@
             "exactSegments": false
           },
           "mode": "shopware_magento_html"
+        }
+      ]
+    },
+    {
+      "id": "small-search",
+      "name": "Searchanise, Doofinder, Findify & Nosto Search",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto search APIs; defaults OFF and falls back to HTML/JSON-LD.",
+      "domains": [
+        "searchserverapi1.com",
+        "eu1-search.doofinder.com",
+        "api-v3.findify.io",
+        "api.nosto.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "searchserverapi1.com",
+              "www.searchserverapi1.com"
+            ],
+            "pathEquals": [
+              "/getresults",
+              "/getwidgets"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "small_search"
+          }
+        },
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hostSubdomain": {
+                  "suffix": "-search.doofinder.com",
+                  "param": "zone"
+                },
+                "pathEquals": [
+                  "/5/search"
+                ]
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": "-search.doofinder.com",
+                  "param": "zone"
+                },
+                "pathSegments": [
+                  "6",
+                  {
+                    "param": "hashid",
+                    "charset": "alnum_dash",
+                    "minLen": 8,
+                    "maxLen": 64
+                  },
+                  "_search"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "small_search"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api-v3.findify.io"
+            ],
+            "pathEquals": [
+              "/v3/search",
+              "/v3/autocomplete"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "small_search"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.nosto.com"
+            ],
+            "pathEquals": [
+              "/v1/graphql"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "method": "POST",
+            "contentType": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "small_search"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "small-search",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "small_search_html"
         }
       ]
     },
@@ -15916,6 +17237,120 @@
           "csvExportUrl"
         ]
       }
+    },
+    {
+      "id": "specialized",
+      "name": "Specialized Bicycles & Geometry Specs",
+      "category": "commerce-social",
+      "description": "Polite HTML adapter for Specialized product pages extracting technical specifications, frame geometry tables, pricing, availability, and manual downloads.",
+      "domains": [
+        "specialized.com",
+        "www.specialized.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 2000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.specialized.com/us/en/s-works-tarmac-sl9-sram-red-axs/p/4293533"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "specialized",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "specialized_html"
+        }
+      ]
+    },
+    {
+      "id": "spree-solidus",
+      "name": "Spree Commerce & Solidus",
+      "category": "commerce-social",
+      "description": "Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML JSON-LD/Microdata product pages.",
+      "domains": [
+        "demo.spreecommerce.org",
+        "demo.solidus.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit",
+        "https://demo.solidus.io/products/solidus-hoodie"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/api/v2/storefront/products"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "spree_solidus_json"
+          }
+        },
+        {
+          "match": {
+            "pathSegments": [
+              "api",
+              "v2",
+              "storefront",
+              "products",
+              {
+                "param": "id",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 160
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "commerceMode": "spree_solidus_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "spree-solidus",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "spree_solidus_html"
+        }
+      ]
+    },
+    {
+      "id": "square-online",
+      "name": "Square Online Storefronts",
+      "category": "commerce-social",
+      "description": "Extracts Square Online storefront product JSON-LD, Microdata, and __BOOTSTRAP_STATE__ storeInfo/commerceLinks hydration while rejecting empty SPA shells.",
+      "domains": [
+        "www.pessosices.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.pessosices.com/product/ice-cream-gelato/92"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "square-online",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "square_online_html"
+        }
+      ]
     },
     {
       "id": "squarespace-commerce",
@@ -16271,6 +17706,126 @@
             ]
           },
           "mode": "stackexchange_html"
+        }
+      ]
+    },
+    {
+      "id": "stamped-loox-junip",
+      "name": "Stamped, Loox & Junip Product Reviews",
+      "category": "commerce-social",
+      "description": "Extracts public Stamped, Junip, and Loox storefront API review JSON payloads without hitting disallowed loox.io/widget paths.",
+      "domains": [
+        "stamped.io",
+        "api.juniphq.com",
+        "apid.juniphq.com",
+        "storefront-api.loox.io"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "stamped.io"
+            ],
+            "pathEquals": [
+              "/api/widget/reviews",
+              "/api/widget/reviews/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "stamped_loox_junip_reviews"
+          }
+        },
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "api.juniphq.com",
+                  "apid.juniphq.com"
+                ],
+                "pathEquals": [
+                  "/v1/product_reviews",
+                  "/v1/display_settings"
+                ]
+              },
+              {
+                "hosts": [
+                  "api.juniphq.com",
+                  "apid.juniphq.com"
+                ],
+                "pathSegments": [
+                  "v1",
+                  "products",
+                  {
+                    "param": "productId",
+                    "charset": "pkg",
+                    "minLen": 1,
+                    "maxLen": 120
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "stamped_loox_junip_reviews"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "storefront-api.loox.io"
+            ],
+            "pathSegments": [
+              "storefront",
+              "v1",
+              "store",
+              {
+                "param": "storeId",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 80
+              },
+              {
+                "param": "endpoint",
+                "allowValues": [
+                  "product-reviews",
+                  "bottomline"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "stamped_loox_junip_reviews"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "stamped-loox-junip",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "stamped_loox_junip_html"
         }
       ]
     },
@@ -17918,6 +19473,116 @@
       ]
     },
     {
+      "id": "trailforks-mtb-project",
+      "name": "Trailforks & MTB Project Trail Intelligence",
+      "category": "commerce-social",
+      "description": "Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks and MTB Project trail reports (honoring mtbproject.com Crawl-delay: 60 and Disallow: /data*).",
+      "domains": [
+        "trailforks.com",
+        "www.trailforks.com",
+        "mtbproject.com",
+        "www.mtbproject.com"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.trailforks.com/trails/betasso-preserve-canyon-loop/",
+        "https://www.trailforks.com/api/1/trail?id=40401",
+        "https://www.mtbproject.com/trail/12376/buffehr-creek-trail"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "trailforks.com",
+              "www.trailforks.com"
+            ],
+            "pathEquals": [
+              "/api/1/trail",
+              "/api/1/trail/",
+              "/api/1/trails",
+              "/api/1/trails/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "trailforks_api_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "trailforks.com",
+              "www.trailforks.com"
+            ],
+            "pathSegments": [
+              "trails",
+              {
+                "param": "slug",
+                "charset": "url_seg",
+                "minLen": 1,
+                "maxLen": 160
+              }
+            ],
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "https://www.trailforks.com/api/1/trail?id={slug}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "trailforks_api_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "trailforks-mtb-project",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "trailforks_mtb_html"
+        }
+      ]
+    },
+    {
+      "id": "trustpilot",
+      "name": "Trustpilot Business Reviews",
+      "category": "commerce-social",
+      "description": "Extracts Trustpilot business summary and review records from __NEXT_DATA__ or JSON-LD while honoring robots.txt policies.",
+      "domains": [
+        "trustpilot.com",
+        "www.trustpilot.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.trustpilot.com/review/shopify.com"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "trustpilot",
+          "match": {
+            "hosts": [
+              "trustpilot.com",
+              "www.trustpilot.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "trustpilot_html"
+        }
+      ]
+    },
+    {
       "id": "ukg-paylocity-dover",
       "name": "UKG Pro, Paylocity & Dover Job Boards",
       "category": "jobs",
@@ -19156,6 +20821,29 @@
               "olUrl"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "wix-stores",
+      "name": "Wix Stores",
+      "category": "commerce-social",
+      "description": "Extracts Wix Stores product details, pricing, stock, options, and media from wix-warmup-data hydration and JSON-LD/Microdata.",
+      "domains": [
+        "www.vivietmargot.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "wix-stores",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "wix_stores_html"
         }
       ]
     },

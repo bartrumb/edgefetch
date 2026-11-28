@@ -591,11 +591,14 @@ export function validateCallRobotsPolicy(
     } catch {
       continue;
     }
-    if (!isHostInAllowlist(host, bypassAllowlist)) {
+    const hostStrictRobots = host ? resolveAdapterPolicyForUrl(`https://${host}/`).strictRobots === true : false;
+    if (hostStrictRobots || !isHostInAllowlist(host, bypassAllowlist)) {
       return {
         ok: false,
         error: 'robots_required',
-        message: `request ${i}: disabling robots.txt is not permitted for host '${host}'`,
+        message: hostStrictRobots
+          ? `request ${i}: disabling robots.txt is not permitted for strict-robots host '${host}'`
+          : `request ${i}: disabling robots.txt is not permitted for host '${host}'`,
       };
     }
     bypassedHosts.add(host);
@@ -957,13 +960,36 @@ async function readBoundedBytes(
 
 const hubRobotsTtlCache = new Map<string, { entry: ParsedRobots; expiresAt: number }>();
 const processHostLastFetchAt = new Map<string, number>();
+const processHostLocks = new Map<string, Promise<void>>();
 
 export function resetOverflowRobotsCacheForTests(): void {
   hubRobotsTtlCache.clear();
   processHostLastFetchAt.clear();
+  processHostLocks.clear();
 }
 
-function recordProcessHostFetch(host: string, atMs: number): void {
+export async function acquireOverflowHostLock(host: string): Promise<() => void> {
+  const prev = processHostLocks.get(host) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  processHostLocks.set(host, chained);
+  await prev;
+  return () => {
+    release();
+    if (processHostLocks.get(host) === chained) {
+      processHostLocks.delete(host);
+    }
+  };
+}
+
+export function getProcessHostLastFetchAt(host: string): number | undefined {
+  return processHostLastFetchAt.get(host);
+}
+
+export function recordProcessHostFetch(host: string, atMs: number): void {
   if (processHostLastFetchAt.size >= MAX_ROBOTS_CACHE_ENTRIES && !processHostLastFetchAt.has(host)) {
     const oldest = processHostLastFetchAt.keys().next().value;
     if (oldest !== undefined) processHostLastFetchAt.delete(oldest);
@@ -999,13 +1025,59 @@ function storeCachedHubRobots(cacheKey: string, entry: ParsedRobots, now: number
 const AUTO_KIND_ACCEPTABLE_CT_RE =
   /^(?:text\/[a-z0-9.+-]+|application\/(?:[a-z0-9.+-]*\+)?(?:json|xml)|application\/(?:xhtml\+xml|rss\+xml|atom\+xml|x-ndjson|yaml|x-yaml|csv|javascript|ecmascript))(?:[;\s]|$)/i;
 
+const OVERFLOW_VALID_HEADER_NAME_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
+const OVERFLOW_FORBIDDEN_EXACT_HEADERS = new Set([
+  'host',
+  'user-agent',
+  'authorization',
+  'cookie',
+  'cookie2',
+  'set-cookie',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'proxy-connection',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'via',
+  'forwarded',
+  'signature',
+  'signature-input',
+  'signature-agent',
+]);
+
+function isForbiddenOverflowCustomHeader(lower: string): boolean {
+  if (OVERFLOW_FORBIDDEN_EXACT_HEADERS.has(lower)) return true;
+  return (
+    lower.startsWith('proxy-') ||
+    lower.startsWith('sec-') ||
+    lower.startsWith('cf-') ||
+    lower.startsWith('x-forwarded-') ||
+    lower.startsWith('x-real-ip')
+  );
+}
+
+function isPrintableAsciiHeaderValue(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (!value.trim()) return false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code > 0x7e) return false;
+  }
+  return true;
+}
+
 function readCallerHeaderCaseInsensitive(
   hdrs: Record<string, unknown> | undefined,
   targetNameLower: string,
 ): string | undefined {
   if (!hdrs || typeof hdrs !== 'object' || Array.isArray(hdrs)) return undefined;
   for (const [k, v] of Object.entries(hdrs)) {
-    if (k.toLowerCase() === targetNameLower && typeof v === 'string' && v.trim() && !/[\r\n\0]/.test(v)) {
+    if (k.toLowerCase() === targetNameLower && isPrintableAsciiHeaderValue(v)) {
       return v.trim();
     }
   }
@@ -1355,9 +1427,17 @@ export async function cloudflareOverflowFetch(
           ? Math.max(0, Math.floor(r.minIntervalMs))
           : 0;
       const policyMinIntervalMs = Math.max(hostPolicy.minIntervalMs ?? 0, reqMinIntervalMs);
-      const enforceRobotsOnHop = callerWantsRobots || !isHostInAllowlist(host, bypassAllowlist);
+      const enforceRobotsOnHop =
+        Boolean(hostPolicy.strictRobots) || callerWantsRobots || !isHostInAllowlist(host, bypassAllowlist);
+      const serializeHost = hostPolicy.maxConcurrent === 1 || policyMinIntervalMs > 0;
 
-      let robotsEntry: ParsedRobots | undefined;
+      let releaseHostLock: (() => void) | undefined;
+      try {
+        if (serializeHost) {
+          releaseHostLock = await acquireOverflowHostLock(host);
+        }
+
+        let robotsEntry: ParsedRobots | undefined;
       if (enforceRobotsOnHop) {
         const batchRobotsKey = `${host}|${effectiveUaToken}`;
         robotsEntry = robotsCache.get(batchRobotsKey);
@@ -1439,7 +1519,7 @@ export async function cloudflareOverflowFetch(
 
       try {
         const callerExplicitAccept =
-          (typeof r.accept === 'string' && r.accept.trim() && !/[\r\n\0]/.test(r.accept) ? r.accept.trim() : undefined) ??
+          (isPrintableAsciiHeaderValue(r.accept) ? r.accept.trim() : undefined) ??
           readCallerHeaderCaseInsensitive(r.headers, 'accept');
         const acceptHeader = callerExplicitAccept
           ? callerExplicitAccept
@@ -1449,9 +1529,13 @@ export async function cloudflareOverflowFetch(
               ? 'application/json'
               : MARKDOWN_FOR_AGENTS_ACCEPT;
         const callerAcceptLang =
-          (typeof r.acceptLanguage === 'string' && r.acceptLanguage.trim() && !/[\r\n\0]/.test(r.acceptLanguage)
-            ? r.acceptLanguage.trim()
-            : undefined) ?? readCallerHeaderCaseInsensitive(r.headers, 'accept-language');
+          (isPrintableAsciiHeaderValue(r.acceptLanguage) ? r.acceptLanguage.trim() : undefined) ??
+          readCallerHeaderCaseInsensitive(r.headers, 'accept-language');
+        const callerIfNoneMatch = isPrintableAsciiHeaderValue(r.ifNoneMatch) ? r.ifNoneMatch.trim() : undefined;
+        const callerIfModifiedSince = isPrintableAsciiHeaderValue(r.ifModifiedSince)
+          ? r.ifModifiedSince.trim()
+          : undefined;
+        const callerContentType = isPrintableAsciiHeaderValue(r.contentType) ? r.contentType.trim() : undefined;
 
         let reqMethod = 'GET';
         let reqBody: string | undefined;
@@ -1483,10 +1567,42 @@ export async function cloudflareOverflowFetch(
             headers.set('accept-language', callerAcceptLang);
           }
           if (hop === 0) {
-            if (r.ifNoneMatch) headers.set('if-none-match', r.ifNoneMatch);
-            if (r.ifModifiedSince) headers.set('if-modified-since', r.ifModifiedSince);
+            if (callerIfNoneMatch) headers.set('if-none-match', callerIfNoneMatch);
+            if (callerIfModifiedSince) headers.set('if-modified-since', callerIfModifiedSince);
             if (reqMethod === 'POST') {
-              headers.set('content-type', r.contentType?.trim() || 'application/json');
+              headers.set('content-type', callerContentType || 'application/json');
+            }
+            if (r.headers && typeof r.headers === 'object' && !Array.isArray(r.headers)) {
+              let customCount = 0;
+              let customBytes = 0;
+              for (const [hk, hv] of Object.entries(r.headers)) {
+                if (customCount >= 16) break;
+                if (typeof hv !== 'string' || !OVERFLOW_VALID_HEADER_NAME_RE.test(hk)) continue;
+                const lk = hk.toLowerCase();
+                if (
+                  lk === 'accept' ||
+                  lk === 'accept-language' ||
+                  lk === 'if-none-match' ||
+                  lk === 'if-modified-since' ||
+                  (lk === 'content-type' && reqMethod === 'POST') ||
+                  isForbiddenOverflowCustomHeader(lk)
+                ) {
+                  continue;
+                }
+                let printable = true;
+                for (let ci = 0; ci < hv.length; ci++) {
+                  const code = hv.charCodeAt(ci);
+                  if (code < 0x20 || code > 0x7e) {
+                    printable = false;
+                    break;
+                  }
+                }
+                if (!printable) continue;
+                customBytes += hk.length + hv.length;
+                if (customBytes > 2048) break;
+                headers.set(hk, hv);
+                customCount++;
+              }
             }
           }
           if (deps.botAuth?.privateKey) {
@@ -1608,7 +1724,7 @@ export async function cloudflareOverflowFetch(
             : includeBody && !truncated
               ? encodeBodyForWire(bytes)
               : undefined;
-        const isNotModified = resp.status === 304 && Boolean(r.ifNoneMatch || r.ifModifiedSince);
+        const isNotModified = resp.status === 304 && Boolean(callerIfNoneMatch || callerIfModifiedSince);
         const respCt = (resp.headers.get('content-type') ?? '').trim();
         const isAutoKindSkip =
           r.kindAuto === true &&
@@ -1677,7 +1793,9 @@ export async function cloudflareOverflowFetch(
         finished = true;
         break;
       } catch (e) {
-        hostLastDone.set(host, Date.now());
+        const errAtMs = Date.now();
+        hostLastDone.set(host, errAtMs);
+        if (policyMinIntervalMs > 0) recordProcessHostFetch(host, errAtMs);
         const rawErrMsg = scrubResolverIpFromError(e instanceof Error ? e.message : String(e));
         if (isDnsNotFoundError(undefined, rawErrMsg)) {
           results.push({
@@ -1716,6 +1834,9 @@ export async function cloudflareOverflowFetch(
         }
         finished = true;
         break;
+      }
+      } finally {
+        releaseHostLock?.();
       }
     }
 

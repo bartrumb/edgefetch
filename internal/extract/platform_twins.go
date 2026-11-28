@@ -36,6 +36,12 @@ var (
 	rePRPageID         = newLazyRegexp(`(?i)(?:pr_page_id|page_id|pageId)["']?\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
 	reYextApiKey       = newLazyRegexp(`(?i)(?:api_key|apiKey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
 	reKhorosMsgID      = newLazyRegexp(`(?i)/(?:td-p|m-p|ba-p|ta-p)/(\d{1,16})(?:[/?#]|$)`)
+	reEcwidScriptStore = newLazyRegexp(`(?i)app\.ecwid\.com/script\.js\?(\d{2,16})`)
+	reEcwidPublicTok   = newLazyRegexp(`\b(public_[A-Za-z0-9_-]{12,80})\b`)
+	reMedusaPubKey     = newLazyRegexp(`\b(pk_[A-Za-z0-9]{16,120})\b`)
+	reMedusaProdSlug   = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reBigCartelProd    = newLazyRegexp(`(?i)^/product/([A-Za-z0-9_.-]{1,160})/?$`)
+	reSpreeProdPath    = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
 )
 
 // PlatformTwinDiscoveryInput configures post-HTML companion twin discovery.
@@ -49,16 +55,17 @@ type PlatformTwinDiscoveryInput struct {
 
 // PlatformTwinCandidate describes a discovered bounded companion twin endpoint.
 type PlatformTwinCandidate struct {
-	Matched              bool   `json:"matched"`
-	AdapterID            string `json:"adapterId,omitempty"`
-	FetchURL             string `json:"fetchUrl,omitempty"`
-	FallbackFetchURL     string `json:"fallbackFetchUrl,omitempty"`
-	Method               string `json:"method,omitempty"`
-	RequestBody          string `json:"requestBody,omitempty"`
-	ContentType          string `json:"contentType,omitempty"`
-	Accept               string `json:"accept,omitempty"`
-	RequiresPageKeyOptIn bool   `json:"requiresPageKeyOptIn,omitempty"`
-	FormatMode           string `json:"formatMode,omitempty"`
+	Matched              bool              `json:"matched"`
+	AdapterID            string            `json:"adapterId,omitempty"`
+	FetchURL             string            `json:"fetchUrl,omitempty"`
+	FallbackFetchURL     string            `json:"fallbackFetchUrl,omitempty"`
+	Method               string            `json:"method,omitempty"`
+	RequestBody          string            `json:"requestBody,omitempty"`
+	ContentType          string            `json:"contentType,omitempty"`
+	Headers              map[string]string `json:"headers,omitempty"`
+	Accept               string            `json:"accept,omitempty"`
+	RequiresPageKeyOptIn bool              `json:"requiresPageKeyOptIn,omitempty"`
+	FormatMode           string            `json:"formatMode,omitempty"`
 }
 
 type pageKeyEmbeddedConfig struct {
@@ -84,9 +91,12 @@ func isAllowedPlatformTwinHost(adapterID, candHost, pageHost string) bool {
 	}
 	switch adapterID {
 	case "vtex", "sap-commerce-occ", "oracle-commerce", "hcl-websphere-commerce", "lightspeed-ecom",
+		"ecwid", "big-cartel", "spree-solidus", "medusa", "saleor",
 		"khoros-lithium", "atlassian-statuspage", "aem", "arc-xp", "townnews-blox",
 		"algolia", "searchspring", "bazaarvoice", "powerreviews", "yotpo",
-		"stockist", "storemapper", "storerocket", "yext-locator":
+		"stockist", "storemapper", "storerocket", "yext-locator",
+		"constructor-io", "bloomreach-discovery", "klevu", "coveo", "small-search",
+		"okendo", "judge-me", "stamped-loox-junip", "dealer-locator-pack":
 		return ch == ph
 	default:
 		return false
@@ -97,17 +107,23 @@ var twinSecretQueryParams = map[string]bool{
 	"api_key":                  true,
 	"apikey":                   true,
 	"api-key":                  true,
+	"api_token":                true,
+	"appkey":                   true,
 	"passkey":                  true,
 	"x-algolia-api-key":        true,
 	"x-algolia-application-id": true,
+	"x-publishable-api-key":    true,
+	"publishable_api_key":      true,
+	"x-key":                    true,
 	"token":                    true,
 	"auth_key":                 true,
 	"access_token":             true,
 	"key":                      true,
 }
 
-// ScrubTwinURLSecrets strips credential/key query parameters (`api_key`, `apikey`, `passkey`,
-// `x-algolia-api-key`, `token`, `auth_key`, `access_token`, `key`) from twin URLs before returning
+// ScrubTwinURLSecrets strips credential/key query parameters (`api_key`, `apikey`, `api_token`,
+// `appkey`, `passkey`, `x-algolia-api-key`, `x-publishable-api-key`, `publishable_api_key`,
+// `x-key`, `token`, `auth_key`, `access_token`, `key`) from twin URLs before returning
 // `alternateMarkdownUrl` or response metadata.
 func ScrubTwinURLSecrets(rawURL string) string {
 	trimmed := strings.TrimSpace(rawURL)
@@ -352,6 +368,101 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FormatMode:           "json:yext_locator",
 					}
 				}
+			case "ecwid":
+				var target string
+				if strings.TrimSpace(cfg.Endpoint) != "" {
+					target = validatePlatformCandidateURL("ecwid", cfg.Endpoint, pageHost, in.SelfHost)
+				} else if cfg.AppID != "" && cfg.APIKey != "" {
+					cand := fmt.Sprintf("https://app.ecwid.com/api/v3/%s/products?token=%s&limit=25",
+						url.PathEscape(cfg.AppID), url.QueryEscape(cfg.APIKey))
+					target = validatePlatformCandidateURL("ecwid", cand, pageHost, in.SelfHost)
+				}
+				if target != "" {
+					return PlatformTwinCandidate{
+						Matched:              true,
+						AdapterID:            "ecwid",
+						FetchURL:             target,
+						Accept:               "application/json",
+						RequiresPageKeyOptIn: true,
+						FormatMode:           "commerce:ecwid_v3_json",
+					}
+				}
+			case "medusa":
+				var target string
+				if strings.TrimSpace(cfg.Endpoint) != "" {
+					target = validatePlatformCandidateURL("medusa", cfg.Endpoint, pageHost, in.SelfHost)
+				} else {
+					cand := fmt.Sprintf("https://%s/store/products?limit=25", pageHost)
+					if pm := reMedusaProdSlug.FindStringSubmatch(pageU.Path); len(pm) == 2 {
+						cand = fmt.Sprintf("https://%s/store/products?handle=%s&limit=25", pageHost, url.QueryEscape(pm[1]))
+					}
+					target = validatePlatformCandidateURL("medusa", cand, pageHost, in.SelfHost)
+				}
+				if target != "" {
+					var hdrs map[string]string
+					if strings.TrimSpace(cfg.APIKey) != "" {
+						hdrs = map[string]string{"x-publishable-api-key": strings.TrimSpace(cfg.APIKey)}
+					}
+					return PlatformTwinCandidate{
+						Matched:              true,
+						AdapterID:            "medusa",
+						FetchURL:             target,
+						Headers:              hdrs,
+						Accept:               "application/json",
+						RequiresPageKeyOptIn: true,
+						FormatMode:           "commerce:medusa_product",
+					}
+				}
+			case "constructor-io", "bloomreach-discovery", "coveo", "small-search", "dealer-locator-pack":
+				if strings.TrimSpace(cfg.Endpoint) != "" {
+					if target := validatePlatformCandidateURL(prov, cfg.Endpoint, pageHost, in.SelfHost); target != "" {
+						modeMap := map[string]string{
+							"constructor-io":       "json:constructor_io",
+							"bloomreach-discovery": "json:bloomreach_discovery",
+							"coveo":                "json:coveo",
+							"small-search":         "json:small_search",
+							"dealer-locator-pack":  "json:dealer_locator_pack",
+						}
+						return PlatformTwinCandidate{
+							Matched:              true,
+							AdapterID:            prov,
+							FetchURL:             target,
+							Accept:               "application/json",
+							RequiresPageKeyOptIn: true,
+							FormatMode:           modeMap[prov],
+						}
+					}
+				}
+			case "klevu":
+				if strings.TrimSpace(cfg.Endpoint) != "" {
+					if target := validatePlatformCandidateURL("klevu", cfg.Endpoint, pageHost, in.SelfHost); target != "" {
+						qText := firstNonEmptyWave2a(pageU.Query().Get("q"), pageU.Query().Get("query"))
+						reqBody, _ := json.Marshal(map[string]any{
+							"context": map[string]any{"apiKeys": []string{cfg.APIKey}},
+							"recordQueries": []map[string]any{
+								{
+									"id":            "productList",
+									"typeOfRequest": "SEARCH",
+									"settings": map[string]any{
+										"query": map[string]any{"term": qText},
+										"limit": 10,
+									},
+								},
+							},
+						})
+						return PlatformTwinCandidate{
+							Matched:              true,
+							AdapterID:            "klevu",
+							FetchURL:             target,
+							Method:               "POST",
+							RequestBody:          string(reqBody),
+							ContentType:          "application/json",
+							Accept:               "application/json",
+							RequiresPageKeyOptIn: true,
+							FormatMode:           "json:klevu",
+						}
+					}
+				}
 			}
 		}
 
@@ -411,6 +522,38 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "yext-locator", FetchURL: target, Accept: "application/json",
 						RequiresPageKeyOptIn: true, FormatMode: "json:yext_locator",
+					}
+				}
+			}
+		}
+		// #6 ecwid (strictly same-origin per Rule 7)
+		if pageHost == "app.ecwid.com" && (strings.Contains(markerSlice, "app.ecwid.com/script.js") || strings.Contains(markerSlice, "xProductBrowser")) {
+			sm := reEcwidScriptStore.FindStringSubmatch(configSlice)
+			tm := reEcwidPublicTok.FindStringSubmatch(configSlice)
+			if len(sm) == 2 && len(tm) == 2 {
+				cand := fmt.Sprintf("https://app.ecwid.com/api/v3/%s/products?token=%s&limit=25", url.PathEscape(sm[1]), url.QueryEscape(tm[1]))
+				if target := validatePlatformCandidateURL("ecwid", cand, pageHost, in.SelfHost); target != "" {
+					return PlatformTwinCandidate{
+						Matched: true, AdapterID: "ecwid", FetchURL: target, Accept: "application/json",
+						RequiresPageKeyOptIn: true, FormatMode: "commerce:ecwid_v3_json",
+					}
+				}
+			}
+		}
+		// #11 medusa (strictly same-origin per Rule 7; passes x-publishable-api-key header)
+		if strings.Contains(markerSlice, "_medusa_") || strings.Contains(markerSlice, "medusajs") ||
+			(strings.Contains(configSlice, "prod_01") && strings.Contains(configSlice, "variant_01")) {
+			if km := reMedusaPubKey.FindStringSubmatch(configSlice); len(km) == 2 {
+				cand := fmt.Sprintf("https://%s/store/products?limit=25", pageHost)
+				if pm := reMedusaProdSlug.FindStringSubmatch(pageU.Path); len(pm) == 2 {
+					cand = fmt.Sprintf("https://%s/store/products?handle=%s&limit=25", pageHost, url.QueryEscape(pm[1]))
+				}
+				if target := validatePlatformCandidateURL("medusa", cand, pageHost, in.SelfHost); target != "" {
+					return PlatformTwinCandidate{
+						Matched: true, AdapterID: "medusa", FetchURL: target,
+						Headers:              map[string]string{"x-publishable-api-key": km[1]},
+						Accept:               "application/json",
+						RequiresPageKeyOptIn: true, FormatMode: "commerce:medusa_product",
 					}
 				}
 			}
@@ -510,6 +653,57 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		uCopy.RawQuery = q.Encode()
 		if target := validatePlatformCandidateURL("lightspeed-ecom", uCopy.String(), pageHost, in.SelfHost); target != "" {
 			return PlatformTwinCandidate{Matched: true, AdapterID: "lightspeed-ecom", FetchURL: target, Accept: "application/json", FormatMode: "commerce:lightspeed_ecom_json"}
+		}
+	}
+
+	// #7 big-cartel (same-origin `/product/<slug>.js` or `/products.json`)
+	if pageHost != "www.bigcartel.com" && pageHost != "bigcartel.com" &&
+		pageHost != "api.bigcartel.com" && pageHost != "my.bigcartel.com" &&
+		pageHost != "developers.bigcartel.com" && pageHost != "blog.bigcartel.com" &&
+		pageHost != "assets.bigcartel.com" && pageHost != "help.bigcartel.com" &&
+		(strings.Contains(markerSlice, "Served from Big Cartel Storefront") ||
+			strings.Contains(markerSlice, `name="generator" content="Big Cartel"`) ||
+			strings.Contains(markerSlice, `name='generator' content='Big Cartel'`) ||
+			strings.Contains(markerSlice, "assets.bigcartel.com/product_images/")) {
+		if pm := reBigCartelProd.FindStringSubmatch(pageU.Path); len(pm) == 2 && !strings.HasSuffix(strings.ToLower(pm[1]), ".js") {
+			cand := fmt.Sprintf("https://%s/product/%s.js", pageHost, url.PathEscape(pm[1]))
+			if target := validatePlatformCandidateURL("big-cartel", cand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", FormatMode: "commerce:big_cartel_json"}
+			}
+		} else if pageU.Path == "" || pageU.Path == "/" || strings.HasPrefix(strings.ToLower(pageU.Path), "/products") || strings.HasPrefix(strings.ToLower(pageU.Path), "/category/") {
+			cand := fmt.Sprintf("https://%s/products.json", pageHost)
+			if target := validatePlatformCandidateURL("big-cartel", cand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "big-cartel", FetchURL: target, Accept: "application/json", FormatMode: "commerce:big_cartel_json"}
+			}
+		}
+	}
+
+	// #10 spree-solidus (same-origin `/api/v2/storefront/products/<slug>` when v2 API hint is present; skip demo.solidus.io where robots disallows /api)
+	if pageHost != "demo.solidus.io" &&
+		(strings.Contains(markerSlice, "spree_") || strings.Contains(markerSlice, `data-hook="product_`) || strings.Contains(markerSlice, "spree-product")) &&
+		strings.Contains(configSlice, "/api/v2/storefront") {
+		if pm := reSpreeProdPath.FindStringSubmatch(pageU.Path); len(pm) == 2 {
+			cand := fmt.Sprintf("https://%s/api/v2/storefront/products/%s?include=variants,images", pageHost, url.PathEscape(pm[1]))
+			if target := validatePlatformCandidateURL("spree-solidus", cand, pageHost, in.SelfHost); target != "" {
+				return PlatformTwinCandidate{Matched: true, AdapterID: "spree-solidus", FetchURL: target, Accept: "application/json", FormatMode: "commerce:spree_solidus_json"}
+			}
+		}
+	}
+
+	// #12 saleor (strictly same-origin POST `/graphql/` when same-origin GraphQL hint is present; never cross-origin per Rule 7)
+	if (strings.Contains(markerSlice, "saleor-storefront") || strings.Contains(markerSlice, "@saleor/") || strings.Contains(pageHost, "saleor.")) &&
+		strings.Contains(configSlice, "/graphql") &&
+		!strings.Contains(configSlice, "storefront1.saleor.cloud") {
+		cand := fmt.Sprintf("https://%s/graphql/", pageHost)
+		if target := validatePlatformCandidateURL("saleor", cand, pageHost, in.SelfHost); target != "" {
+			reqBody, _ := json.Marshal(map[string]string{
+				"query": `query EdgeFetchProducts { products(first: 25, channel: "default") { pageInfo { hasNextPage endCursor } edges { node { id slug name description category { name slug } thumbnail { url alt } pricing { priceRange { start { gross { amount currency } } stop { gross { amount currency } } } } variants { id name sku quantityAvailable pricing { price { gross { amount currency } } } } } } } }`,
+			})
+			return PlatformTwinCandidate{
+				Matched: true, AdapterID: "saleor", FetchURL: target, Method: "POST",
+				RequestBody: string(reqBody), ContentType: "application/json", Accept: "application/json",
+				FormatMode: "commerce:saleor_graphql",
+			}
 		}
 	}
 

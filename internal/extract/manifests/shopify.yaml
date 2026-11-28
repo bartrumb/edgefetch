@@ -24,6 +24,15 @@ catalog:
 routes:
   # 1. Storefront /products.json or /collections/<col>/products.json on any domain
   - match:
+      excludeHosts:
+        - bigcartel.com
+        - www.bigcartel.com
+        - my.bigcartel.com
+        - api.bigcartel.com
+        - assets.bigcartel.com
+        - help.bigcartel.com
+        - developers.bigcartel.com
+        - blog.bigcartel.com
       anyOf:
         - pathEquals:
             - /products.json

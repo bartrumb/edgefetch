@@ -10,6 +10,7 @@
  */
 
 import type { AdapterCategory } from './extractors/types';
+import type { ApiKeyVaultStore } from './api-keys';
 import { executeJobsCall, type JobsToolPayload } from './jobs';
 import {
   executeFederatedMcpQuery,
@@ -356,6 +357,7 @@ export async function startOrExecuteAgentCall(params: {
   userId?: string;
   sessionSigningSecret?: string;
   vaultStore?: McpVaultStore;
+  apiKeyVaultStore?: ApiKeyVaultStore;
   waitUntil?: (p: Promise<unknown>) => void;
   wantSseStream?: boolean;
   llmFetchFn?: typeof fetch;
@@ -372,6 +374,7 @@ export async function startOrExecuteAgentCall(params: {
     principal = 'api',
     sessionSigningSecret,
     vaultStore,
+    apiKeyVaultStore,
     waitUntil,
     wantSseStream = false,
     llmFetchFn,
@@ -877,6 +880,8 @@ export async function startOrExecuteAgentCall(params: {
                   selfHost,
                   userId,
                   source: `agent:${principal}:jobs-scrape`,
+                  ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
                   ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
                 });
                 return { status: scRes.status, body: scRes.body };
@@ -1296,6 +1301,8 @@ export async function startOrExecuteAgentCall(params: {
             selfHost,
             userId,
             source: `agent:${principal}:scrape`,
+            ...(!zeroDataRetention && apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+            ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
             ...(scTracer ? { tracer: scTracer } : {}),
           });
           const md = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';

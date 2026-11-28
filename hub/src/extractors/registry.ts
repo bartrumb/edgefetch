@@ -432,6 +432,8 @@ export function listRegisteredAdapters(categoryFilter?: string): AdapterCatalogE
       ...(a.userAgentProfile ? { userAgentProfile: a.userAgentProfile } : {}),
       ...(typeof a.minIntervalMs === 'number' && a.minIntervalMs > 0 ? { minIntervalMs: a.minIntervalMs } : {}),
       ...(typeof a.maxCacheTtlMs === 'number' && a.maxCacheTtlMs > 0 ? { maxCacheTtlMs: a.maxCacheTtlMs } : {}),
+      ...(typeof a.maxConcurrent === 'number' && a.maxConcurrent > 0 ? { maxConcurrent: a.maxConcurrent } : {}),
+      ...(a.strictRobots ? { strictRobots: true } : {}),
     };
   });
 
@@ -447,6 +449,8 @@ export function findRegisteredAdapterPoliciesForHost(host: string): Array<{
   userAgentProfile?: string;
   minIntervalMs?: number;
   maxCacheTtlMs?: number;
+  maxConcurrent?: number;
+  strictRobots?: boolean;
 }> {
   const h = host.trim().toLowerCase().replace(/\.+$/, '');
   if (!h) return [];
@@ -455,15 +459,25 @@ export function findRegisteredAdapterPoliciesForHost(host: string): Array<{
     userAgentProfile?: string;
     minIntervalMs?: number;
     maxCacheTtlMs?: number;
+    maxConcurrent?: number;
+    strictRobots?: boolean;
   }> = [];
   for (const a of DEFAULT_INDEX.candidatesForHost(h)) {
     if (a.universalEngine) continue;
-    if (a.userAgentProfile || (a.minIntervalMs && a.minIntervalMs > 0) || (a.maxCacheTtlMs && a.maxCacheTtlMs > 0)) {
+    if (
+      a.userAgentProfile ||
+      (a.minIntervalMs && a.minIntervalMs > 0) ||
+      (a.maxCacheTtlMs && a.maxCacheTtlMs > 0) ||
+      (a.maxConcurrent && a.maxConcurrent > 0) ||
+      a.strictRobots
+    ) {
       out.push({
         adapterId: a.id,
         ...(a.userAgentProfile ? { userAgentProfile: a.userAgentProfile } : {}),
         ...(typeof a.minIntervalMs === 'number' && a.minIntervalMs > 0 ? { minIntervalMs: a.minIntervalMs } : {}),
         ...(typeof a.maxCacheTtlMs === 'number' && a.maxCacheTtlMs > 0 ? { maxCacheTtlMs: a.maxCacheTtlMs } : {}),
+        ...(typeof a.maxConcurrent === 'number' && a.maxConcurrent > 0 ? { maxConcurrent: a.maxConcurrent } : {}),
+        ...(a.strictRobots ? { strictRobots: true } : {}),
       });
     }
   }

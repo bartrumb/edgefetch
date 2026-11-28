@@ -17,7 +17,14 @@ import { DEFAULT_EDGEFETCH_UA, resolveAdapterPolicyForUrl, resolveUserAgentProfi
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore, type SqlStorageLike } from './mcp-vault';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
-import { DNS_NOT_FOUND_MESSAGE, fetchOverflowRobots, isRobotsAllowed } from './overflow';
+import {
+  acquireOverflowHostLock,
+  DNS_NOT_FOUND_MESSAGE,
+  fetchOverflowRobots,
+  getProcessHostLastFetchAt,
+  isRobotsAllowed,
+  recordProcessHostFetch,
+} from './overflow';
 
 export const API_KEYS_VAULT_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS user_api_keys (
@@ -333,7 +340,7 @@ const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpe
     provider: 'trailforks-mtb-project',
     envKeyName: 'TRAILFORKS_API_KEY',
     vaultProvider: 'trailforks-mtb-project',
-    aliases: ['trailforks', 'TRAILFORKS_API_KEY'],
+    aliases: ['trailforks', 'TRAILFORKS_API_KEY', 'mtbproject', 'mtb-project', 'MTBPROJECT_API_KEY'],
     defaultInjection: { kind: 'query', name: 'key' },
   },
   'strava-segments': {
@@ -1292,6 +1299,7 @@ export async function fetchWithOfficialApiKey(params: {
   accept?: string;
   extraHeaders?: Record<string, string>;
   fetchFn?: typeof fetch;
+  sleepFn?: (ms: number) => Promise<void>;
   selfHost?: string;
   userAgent?: string;
   maxBytes?: number;
@@ -1299,6 +1307,7 @@ export async function fetchWithOfficialApiKey(params: {
   respectRobots?: boolean;
 }): Promise<OfficialApiFetchResult | OfficialApiFetchError> {
   const fetchFn = params.fetchFn ?? fetch;
+  const sleepFn = params.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const maxBytes = Math.min(8 * 1024 * 1024, Math.max(1024, Math.floor(params.maxBytes ?? 2 * 1024 * 1024)));
   const timeoutMs = Math.min(30_000, Math.max(500, Math.floor(params.timeoutMs ?? 15_000)));
   const safePublic = isSafePublicHttpsUrl(params.url, params.selfHost);
@@ -1315,116 +1324,140 @@ export async function fetchWithOfficialApiKey(params: {
   const pinnedOrigin = parsedUrl.origin.toLowerCase();
   const scrubbedUrl = sanitizeUrlForSpan(parsedUrl.toString());
 
+  const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
   const hostPolicy = resolveAdapterPolicyForUrl(parsedUrl.toString());
   const effectiveUa = resolveUserAgentProfile(hostPolicy.userAgentProfile, params.userAgent ?? DEFAULT_EDGEFETCH_UA);
+  const policyMinIntervalMs = Math.max(0, hostPolicy.minIntervalMs ?? 0);
+  const serializeHost = hostPolicy.maxConcurrent === 1 || policyMinIntervalMs > 0;
 
-  if (params.respectRobots !== false) {
-    const robots = await fetchOverflowRobots(
-      parsedUrl.origin,
-      effectiveUa,
-      fetchFn,
-      Date.now() + Math.min(timeoutMs, 10_000),
-      params.selfHost ?? '',
-    );
-    if (robots.dnsNotFound) {
-      return { ok: false, status: 502, error: 'dns_not_found', message: DNS_NOT_FOUND_MESSAGE };
-    }
-    const pathAndQuery = `${parsedUrl.pathname || '/'}${parsedUrl.search || ''}`;
-    if (!isRobotsAllowed(robots, pathAndQuery)) {
-      return {
-        ok: false,
-        status: 422,
-        error: 'robots_disallowed',
-        message: scrubSecretFromText(robots.reason ?? `robots.txt disallowed ${parsedUrl.pathname || '/'}`, [params.apiKey]),
-      };
-    }
-  }
-
-  const outboundUrl = new URL(parsedUrl.toString());
-  const headers = new Headers({
-    'user-agent': effectiveUa,
-    accept: params.accept ?? 'application/json',
-  });
-  if (params.extraHeaders) {
-    for (const [k, v] of Object.entries(params.extraHeaders)) {
-      const lower = k.trim().toLowerCase();
-      if (!lower || lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie' || /[\r\n\0]/.test(v)) continue;
-      headers.set(k.trim(), v.trim());
-    }
-  }
-  if (params.injection.kind === 'query') {
-    outboundUrl.searchParams.set(params.injection.name, params.apiKey);
-  } else {
-    headers.set(params.injection.name, `${params.injection.prefix ?? ''}${params.apiKey}`);
-  }
-  if (params.method === 'POST') {
-    headers.set('content-type', params.contentType ?? 'application/json');
-  }
-
-  // Re-verify origin pinning right before dispatch
-  if (outboundUrl.origin.toLowerCase() !== pinnedOrigin) {
-    return { ok: false, status: 403, error: 'origin_pin_mismatch', message: 'API key fetch origin mismatch' };
-  }
-
-  const signal = AbortSignal.timeout(timeoutMs);
-  let resp: Response;
+  let releaseHostLock: (() => void) | undefined;
   try {
-    resp = await fetchFn(outboundUrl.toString(), {
-      method: params.method ?? 'GET',
-      headers,
-      ...(params.method === 'POST' && params.body !== undefined ? { body: params.body } : {}),
-      redirect: 'manual',
-      signal,
-    });
-  } catch (e) {
-    return {
-      ok: false,
-      status: 502,
-      error: 'upstream_fetch_failed',
-      message: scrubSecretFromText(e instanceof Error ? e.message : String(e), [params.apiKey]),
-    };
-  }
+    if (serializeHost) {
+      releaseHostLock = await acquireOverflowHostLock(host);
+    }
 
-  // Strictly block 3xx redirects so API keys (in headers or query params) can NEVER be forwarded to redirect targets.
-  if (resp.status >= 300 && resp.status < 400) {
-    await resp.body?.cancel().catch(() => undefined);
-    const loc = resp.headers.get('location')?.trim() ?? '';
-    let crossOrigin = false;
-    if (loc) {
-      try {
-        const nextUrl = new URL(loc, parsedUrl);
-        crossOrigin = nextUrl.origin.toLowerCase() !== pinnedOrigin;
-      } catch {
-        crossOrigin = true;
+    if (params.respectRobots !== false || hostPolicy.strictRobots === true) {
+      const robots = await fetchOverflowRobots(
+        parsedUrl.origin,
+        effectiveUa,
+        fetchFn,
+        Date.now() + Math.min(timeoutMs, 10_000),
+        params.selfHost ?? '',
+      );
+      if (robots.dnsNotFound) {
+        return { ok: false, status: 502, error: 'dns_not_found', message: DNS_NOT_FOUND_MESSAGE };
+      }
+      const pathAndQuery = `${parsedUrl.pathname || '/'}${parsedUrl.search || ''}`;
+      if (!isRobotsAllowed(robots, pathAndQuery)) {
+        return {
+          ok: false,
+          status: 422,
+          error: 'robots_disallowed',
+          message: scrubSecretFromText(robots.reason ?? `robots.txt disallowed ${parsedUrl.pathname || '/'}`, [params.apiKey]),
+        };
       }
     }
-    return {
-      ok: false,
-      status: 403,
-      error: crossOrigin ? 'cross_origin_redirect_blocked' : 'redirect_blocked',
-      message: crossOrigin
-        ? 'Blocked cross-origin 3xx redirect on authenticated official API request.'
-        : 'Blocked 3xx redirect on authenticated official API request (origin-pinned).',
-    };
-  }
 
-  const { text, truncated } = await readLimitedText(resp.body, maxBytes, signal);
-  const contentType = resp.headers.get('content-type') ?? 'application/json';
-  if (!resp.ok) {
+    if (policyMinIntervalMs > 0) {
+      const prevDone = getProcessHostLastFetchAt(host);
+      if (prevDone !== undefined) {
+        const wait = prevDone + policyMinIntervalMs - Date.now();
+        if (wait > 0) {
+          await sleepFn(wait);
+        }
+      }
+    }
+
+    const outboundUrl = new URL(parsedUrl.toString());
+    const headers = new Headers({
+      'user-agent': effectiveUa,
+      accept: params.accept ?? 'application/json',
+    });
+    if (params.extraHeaders) {
+      for (const [k, v] of Object.entries(params.extraHeaders)) {
+        const lower = k.trim().toLowerCase();
+        if (!lower || lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie' || /[\r\n\0]/.test(v)) continue;
+        headers.set(k.trim(), v.trim());
+      }
+    }
+    if (params.injection.kind === 'query') {
+      outboundUrl.searchParams.set(params.injection.name, params.apiKey);
+    } else {
+      headers.set(params.injection.name, `${params.injection.prefix ?? ''}${params.apiKey}`);
+    }
+    if (params.method === 'POST') {
+      headers.set('content-type', params.contentType ?? 'application/json');
+    }
+
+    // Re-verify origin pinning right before dispatch
+    if (outboundUrl.origin.toLowerCase() !== pinnedOrigin) {
+      return { ok: false, status: 403, error: 'origin_pin_mismatch', message: 'API key fetch origin mismatch' };
+    }
+
+    const signal = AbortSignal.timeout(timeoutMs);
+    let resp: Response;
+    try {
+      resp = await fetchFn(outboundUrl.toString(), {
+        method: params.method ?? 'GET',
+        headers,
+        ...(params.method === 'POST' && params.body !== undefined ? { body: params.body } : {}),
+        redirect: 'manual',
+        signal,
+      });
+    } catch (e) {
+      if (policyMinIntervalMs > 0) recordProcessHostFetch(host, Date.now());
+      return {
+        ok: false,
+        status: 502,
+        error: 'upstream_fetch_failed',
+        message: scrubSecretFromText(e instanceof Error ? e.message : String(e), [params.apiKey]),
+      };
+    }
+    if (policyMinIntervalMs > 0) recordProcessHostFetch(host, Date.now());
+
+    // Strictly block 3xx redirects so API keys (in headers or query params) can NEVER be forwarded to redirect targets.
+    if (resp.status >= 300 && resp.status < 400) {
+      await resp.body?.cancel().catch(() => undefined);
+      const loc = resp.headers.get('location')?.trim() ?? '';
+      let crossOrigin = false;
+      if (loc) {
+        try {
+          const nextUrl = new URL(loc, parsedUrl);
+          crossOrigin = nextUrl.origin.toLowerCase() !== pinnedOrigin;
+        } catch {
+          crossOrigin = true;
+        }
+      }
+      return {
+        ok: false,
+        status: 403,
+        error: crossOrigin ? 'cross_origin_redirect_blocked' : 'redirect_blocked',
+        message: crossOrigin
+          ? 'Blocked cross-origin 3xx redirect on authenticated official API request.'
+          : 'Blocked 3xx redirect on authenticated official API request (origin-pinned).',
+      };
+    }
+
+    const { text, truncated } = await readLimitedText(resp.body, maxBytes, signal);
+    const contentType = resp.headers.get('content-type') ?? 'application/json';
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: resp.status,
+        error: `upstream_http_${resp.status}`,
+        message: scrubSecretFromText(`Official API returned HTTP ${resp.status} for ${scrubbedUrl}`, [params.apiKey]),
+      };
+    }
+
     return {
-      ok: false,
+      ok: true,
       status: resp.status,
-      error: `upstream_http_${resp.status}`,
-      message: scrubSecretFromText(`Official API returned HTTP ${resp.status} for ${scrubbedUrl}`, [params.apiKey]),
+      contentType,
+      body: text,
+      finalUrl: scrubbedUrl,
+      truncated,
     };
+  } finally {
+    releaseHostLock?.();
   }
-
-  return {
-    ok: true,
-    status: resp.status,
-    contentType,
-    body: text,
-    finalUrl: scrubbedUrl,
-    truncated,
-  };
 }

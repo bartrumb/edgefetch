@@ -2068,6 +2068,8 @@ export default {
                 selfHost: url.hostname,
                 source: `mcp-scrape:${principal ?? 'client'}`,
                 userId: effectiveUserId,
+                ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                mcpVaultStore: vaultStore,
               });
               return { status: out.status, body: { via: out.via, ...out.body } };
             } finally {
@@ -2321,6 +2323,8 @@ export default {
                     selfHost: url.hostname,
                     source: `mcp-jobs-scrape:${principal ?? 'client'}`,
                     userId: effectiveUserId,
+                    ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                    mcpVaultStore: vaultStore,
                   });
                   return { status: scOut.status, body: scOut.body };
                 },
@@ -2410,6 +2414,7 @@ export default {
               userId: effectiveUserId,
               sessionSigningSecret: sessionSecret,
               vaultStore,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
               waitUntil: mcpAgentWaitUntil,
             });
             if (out.kind === 'sse') {
@@ -2901,6 +2906,7 @@ export default {
               env,
               oauthStore,
               vaultStore,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
               executeHubFetch,
               waitUntil: compatWaitUntil,
               tracer: getActiveRequestTracer() ?? rootTracer,
@@ -3222,6 +3228,8 @@ export default {
               selfHost: url.hostname,
               source: `scrape:${auth.principal}`,
               userId: auth.userId,
+              ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+              mcpVaultStore: vaultStore,
             });
             const isPrivateScrape =
               (out.body as { visibility?: string }).visibility === 'private' ||
@@ -3931,6 +3939,8 @@ export default {
                   selfHost: url.hostname,
                   source: `batch-scrape:${auth.principal}`,
                   userId: auth.userId,
+                  ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  mcpVaultStore: vaultStore,
                 });
                 return { status: res.status, body: res.body, ...(res.retryAfter ? { retryAfter: res.retryAfter } : {}) };
               } finally {
@@ -4118,6 +4128,7 @@ export default {
             userId: callerUserId,
             sessionSigningSecret: sessionSecret,
             vaultStore,
+            ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
             wantSseStream: wantSse,
             waitUntil: agentWaitUntil,
           });
@@ -4706,6 +4717,8 @@ export default {
                   selfHost: url.hostname,
                   source: `jobs-scrape:${auth.principal}`,
                   userId: callerUserId,
+                  ...(apiKeyVaultStore ? { apiKeyVaultStore } : {}),
+                  mcpVaultStore: vaultStore,
                 });
                 return { status: scOut.status, body: scOut.body };
               },

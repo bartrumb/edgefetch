@@ -1,0 +1,47 @@
+# Shared Go + TypeScript Declarative Site Adapter: Spree Commerce & Solidus
+id: spree-solidus
+name: Spree Commerce & Solidus
+category: commerce-social
+description: "Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML JSON-LD/Microdata product pages."
+domains:
+  - demo.spreecommerce.org
+  - demo.solidus.io
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit"
+  - "https://demo.solidus.io/products/solidus-hoodie"
+
+routes:
+  - match:
+      pathEquals:
+        - /api/v2/storefront/products
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: spree_solidus_json
+
+  - match:
+      pathSegments:
+        - api
+        - v2
+        - storefront
+        - products
+        - param: id
+          charset: url_seg
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    extract:
+      commerceMode: spree_solidus_json
+
+htmlRoutes:
+  - id: spree-solidus
+    match:
+      exactSegments: false
+    mode: spree_solidus_html

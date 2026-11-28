@@ -1,0 +1,35 @@
+{
+  "adapterId": "headless-commerce",
+  "mode": "html",
+  "inputUrl": "https://www.guestsupply.com/product/0078423-Keystone-Liquid-Laundry-Built-Detergent-5-Gallon-1602538",
+  "mockPayload": "<!doctype html><html><head><title>Keystone Liquid Laundry Built Detergent 5 Gallon | Guest Supply</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Keystone Liquid Laundry Built Detergent 5 Gallon\",\"sku\":\"0078423\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Keystone\"},\"additionalProperty\":[{\"@type\":\"PropertyValue\",\"name\":\"Pack Size\",\"value\":\"5 Gallon Pail\"}],\"offers\":{\"@type\":\"Offer\",\"price\":\"89.50\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body data-test-selector=\"page_ProductDetailsPage\"><main><h1>Keystone Liquid Laundry Built Detergent 5 Gallon</h1></main></body></html>",
+  "expectTitleIncludes": "Keystone Liquid Laundry",
+  "expectMarkdownIncludes": [
+    "0078423",
+    "USD 89.50",
+    "5 Gallon Pail"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.guestsupply.com/error",
+      "payload": "<html><body><h1>Error</h1><p>Product unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1><p>Our store is currently undergoing scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

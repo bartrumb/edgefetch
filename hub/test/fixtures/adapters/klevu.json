@@ -1,0 +1,38 @@
+{
+  "adapterId": "klevu",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://eucs15v2.ksearchnet.com/cs/v2/search",
+  "expectedFetchUrl": "https://eucs15v2.ksearchnet.com/cs/v2/search",
+  "mockPayload": "{\"meta\":{\"qTime\":18,\"responseCode\":200},\"queryResults\":[{\"id\":\"productList\",\"meta\":{\"noOfResults\":2,\"totalResultsFound\":12,\"searchedTerm\":\"bag\"},\"records\":[{\"id\":\"41876391362709\",\"itemGroupId\":\"7261795451029\",\"sku\":\"KV-BAG-01\",\"brand\":\"Klevu Demo\",\"price\":\"55.0\",\"salePrice\":\"45.0\",\"currency\":\"USD\",\"url\":\"https://shopify-demo.klevu.com/products/canvas-duffel-bag\"},{\"id\":\"41876391362710\",\"sku\":\"KV-BAG-02\",\"name\":\"Waxed Messenger Bag\",\"price\":\"85.0\",\"currency\":\"USD\",\"url\":\"https://shopify-demo.klevu.com/products/waxed-messenger-bag\"}]}]}",
+  "expectTitleIncludes": "bag",
+  "expectMarkdownIncludes": [
+    "canvas duffel bag",
+    "Waxed Messenger Bag",
+    "USD 45.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Klevu search endpoint not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://eucs15v2.ksearchnet.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Search error.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Klevu search cluster unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

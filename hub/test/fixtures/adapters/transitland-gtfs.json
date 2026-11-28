@@ -1,0 +1,42 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://www.transit.land/data/feeds/f-9q9-bart",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/feeds/f-9q9-bart",
+  "mockPayload": "{\"feeds\":[{\"onestop_id\":\"f-9q9-bart\",\"name\":\"Bay Area Rapid Transit (BART)\",\"spec\":\"gtfs\",\"urls\":{\"static_current\":\"https://www.bart.gov/dev/schedules/google_transit.zip\"}}]}",
+  "expectTitleIncludes": "Bay Area Rapid Transit (BART)",
+  "expectMarkdownIncludes": [
+    "f-9q9-bart",
+    "gtfs",
+    "google_transit.zip"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-unauthorized",
+      "status": 401,
+      "payload": "{\"error\":\"Unauthorized\"}"
+    },
+    {
+      "name": "http-404-feed-not-found",
+      "status": 404,
+      "payload": "{\"feeds\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.transit.land/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Transitland</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

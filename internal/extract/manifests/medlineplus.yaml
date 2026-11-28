@@ -1,0 +1,52 @@
+# Shared Go + TypeScript Declarative Site Adapter: NLM MedlinePlus (#99)
+id: medlineplus
+name: NLM MedlinePlus
+category: research-health
+description: "MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and medlineplus.gov topic HTML extractor."
+domains:
+  - medlineplus.gov
+  - www.medlineplus.gov
+  - wsearch.nlm.nih.gov
+  - connect.medlineplus.gov
+auth_mode: pub
+exampleUrls:
+  - "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2"
+  - "https://medlineplus.gov/diabetes.html"
+
+routes:
+  - match:
+      hosts:
+        - wsearch.nlm.nih.gov
+      pathEquals:
+        - /ws/query
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/xml
+      maxBytes: 2097152
+    extract:
+      textMode: medlineplus_xml
+
+  - match:
+      hosts:
+        - connect.medlineplus.gov
+      pathEquals:
+        - /service
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        knowledgeResponseType: application/json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: medlineplus_connect_json
+
+htmlRoutes:
+  - id: medlineplus
+    match:
+      hosts:
+        - medlineplus.gov
+        - www.medlineplus.gov
+      exactSegments: false
+    mode: medlineplus_html

@@ -1,0 +1,37 @@
+{
+  "adapterId": "cms-data",
+  "mode": "twin",
+  "inputUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "expectedFetchUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "mockPayload": "{\"identifier\":\"mj5m-pzi6\",\"title\":\"National Downloadable File\",\"description\":\"The National Downloadable File contains information about physicians and other clinicians enrolled in Medicare.\",\"modified\":\"2026-11-01\",\"accessLevel\":\"public\",\"publisher\":{\"name\":\"Centers for Medicare & Medicaid Services (CMS)\"},\"distribution\":[{\"format\":\"csv\",\"mediaType\":\"text/csv\",\"downloadURL\":\"https://data.cms.gov/provider-data/sites/default/files/resources/mj5m-pzi6.csv\"}]}",
+  "expectTitleIncludes": "National Downloadable File",
+  "expectMarkdownIncludes": [
+    "mj5m-pzi6",
+    "Centers for Medicare & Medicaid Services",
+    "2026-11-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Dataset not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.cms.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-pqdc-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>PQDC</title></head><body><div id=\"root\"></div><script src=\"/static/js/main.js\"></script></body></html>"
+    }
+  ]
+}

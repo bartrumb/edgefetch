@@ -1,0 +1,34 @@
+{
+  "adapterId": "uspto-ppubs",
+  "mode": "html",
+  "inputUrl": "https://ppubs.uspto.gov/basic/",
+  "mockPayload": "<!doctype html><html><head><title>Patent Public Search Basic | USPTO</title><meta name=\"description\" content=\"Patent Public Search Basic provides full-text search across U.S. patents and published patent applications.\"></head><body><main><h1>Patent Public Search Basic</h1><form id=\"basicSearchForm\"><p>Enter search terms, patent numbers, publication numbers, or CPC classifications to search USPTO patent documents.</p></form></main></body></html>",
+  "expectTitleIncludes": "Patent Public Search Basic",
+  "expectMarkdownIncludes": [
+    "Patent Public Search Basic",
+    "U.S. patents and published patent applications"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ppubs.uspto.gov/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"message\":\"Unauthorized\"}"
+    },
+    {
+      "name": "empty-layout-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Patent Public Search</title></head><body><div class=\"layout\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/pubwebapp/main.js\"></script></body></html>"
+    }
+  ]
+}

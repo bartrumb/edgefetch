@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: USPTO Patent Public Search (#123)
+id: uspto-ppubs
+name: USPTO Patent Public Search (PPUBS)
+category: public-records
+description: "USPTO Patent Public Search (ppubs.uspto.gov) HTML adapter rejecting empty SPA shells."
+domains:
+  - ppubs.uspto.gov
+  - patft.uspto.gov
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://ppubs.uspto.gov/basic/"
+
+htmlRoutes:
+  - id: uspto-ppubs
+    match:
+      hosts:
+        - ppubs.uspto.gov
+        - patft.uspto.gov
+      exactSegments: false
+    mode: uspto_ppubs_html

@@ -1,0 +1,38 @@
+{
+  "adapterId": "epa-fueleconomy",
+  "mode": "twin",
+  "inputUrl": "https://www.fueleconomy.gov/ws/rest/vehicle/41276",
+  "expectedFetchUrl": "https://www.fueleconomy.gov/ws/rest/vehicle/41276",
+  "mockPayload": "{\"id\":\"41276\",\"make\":\"Nissan\",\"model\":\"Leaf (62 kW-hr battery pack)\",\"year\":\"2019\",\"city08\":\"118\",\"highway08\":\"97\",\"comb08\":\"108\",\"fuelType\":\"Electricity\",\"drive\":\"Front-Wheel Drive\",\"VClass\":\"Midsize Cars\",\"range\":\"226\",\"co2\":\"0\"}",
+  "expectTitleIncludes": "2019 Nissan Leaf",
+  "expectMarkdownIncludes": [
+    "41276",
+    "Electricity",
+    "226 mi",
+    "108"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.fueleconomy.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FuelEconomy.gov</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

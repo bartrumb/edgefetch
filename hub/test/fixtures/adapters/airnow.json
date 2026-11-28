@@ -1,0 +1,37 @@
+{
+  "adapterId": "airnow",
+  "mode": "twin",
+  "inputUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/?distance=25&format=application%2Fjson&zipCode=20002",
+  "expectedFetchUrl": "https://www.airnowapi.org/aq/observation/zipCode/current/?distance=25&format=application%2Fjson&zipCode=20002",
+  "mockPayload": "[{\"DateObserved\":\"2026-11-28\",\"HourObserved\":5,\"LocalTimeZone\":\"EST\",\"ReportingArea\":\"Washington\",\"StateCode\":\"DC\",\"Latitude\":38.919,\"Longitude\":-77.013,\"ParameterName\":\"PM2.5\",\"AQI\":42,\"Category\":{\"Number\":1,\"Name\":\"Good\"}}]",
+  "expectTitleIncludes": "Washington, DC",
+  "expectMarkdownIncludes": [
+    "PM2.5",
+    "42",
+    "Good"
+  ],
+  "negativeCases": [
+    {
+      "name": "webservice-error-401",
+      "status": 401,
+      "payload": "{\"WebServiceError\":[{\"Message\":\"Request not authenticated.\"}]}"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.airnowapi.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Request Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>AirNow</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

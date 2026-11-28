@@ -1,0 +1,57 @@
+# Shared Go + TypeScript Declarative Site Adapter: OpenStreetMap & Nominatim/Overpass (#114)
+id: openstreetmap
+name: OpenStreetMap (Nominatim & Overpass)
+category: public-records
+description: "OpenStreetMap Nominatim geocoding and Overpass API JSON adapter enforcing strict 1 req/s pacing, identifying User-Agent, and strict robots.txt politeness."
+domains:
+  - www.openstreetmap.org
+  - openstreetmap.org
+  - nominatim.openstreetmap.org
+  - overpass-api.de
+auth_mode: pub
+user_agent_profile: openstreetmap
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2"
+  - "https://nominatim.openstreetmap.org/reverse?lat=37.7456&lon=-119.5936&format=jsonv2"
+  - "https://overpass-api.de/api/interpreter?data=[out:json];node(358777768);out;"
+
+routes:
+  - match:
+      hosts:
+        - nominatim.openstreetmap.org
+      anyOf:
+        - pathPrefix: /search
+        - pathPrefix: /reverse
+        - pathPrefix: /lookup
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: jsonv2
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: openstreetmap_json
+
+  - match:
+      hosts:
+        - overpass-api.de
+      pathPrefix: /api/interpreter
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: openstreetmap_json
+
+htmlRoutes:
+  - id: openstreetmap
+    match:
+      hosts:
+        - www.openstreetmap.org
+        - openstreetmap.org
+      exactSegments: false
+    mode: openstreetmap_html

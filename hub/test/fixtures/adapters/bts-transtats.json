@@ -1,0 +1,37 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "twin",
+  "inputUrl": "https://data.bts.gov/api/views/crem-w557.json",
+  "expectedFetchUrl": "https://data.bts.gov/api/views/crem-w557.json",
+  "mockPayload": "{\"id\":\"crem-w557\",\"name\":\"Monthly Transportation Statistics\",\"attribution\":\"Bureau of Transportation Statistics\",\"category\":\"Transportation\",\"description\":\"Monthly Transportation Statistics compiled by BTS.\",\"rowsUpdatedAt\":1700000000,\"columns\":[{\"fieldName\":\"date\",\"name\":\"Date\",\"dataTypeName\":\"calendar_date\"},{\"fieldName\":\"auto_sales\",\"name\":\"Auto Sales\",\"dataTypeName\":\"number\"}]}",
+  "expectTitleIncludes": "Monthly Transportation Statistics",
+  "expectMarkdownIncludes": [
+    "crem-w557",
+    "Bureau of Transportation Statistics",
+    "auto_sales"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.transtats.bts.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "transtats-error-page-meta",
+      "status": 200,
+      "payload": "<html><head><title>BTS</title><meta name=\"description\" content=\"TranStats error page\"></head><body><h1>An error has occurred</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>TranStats</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

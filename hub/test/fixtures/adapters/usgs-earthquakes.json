@@ -1,0 +1,37 @@
+{
+  "adapterId": "usgs-earthquakes",
+  "mode": "twin",
+  "inputUrl": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+  "expectedFetchUrl": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+  "mockPayload": "{\"type\":\"FeatureCollection\",\"metadata\":{\"generated\":1764308000000,\"url\":\"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson\",\"title\":\"USGS Magnitude 4.5+ Earthquakes, Past Day\",\"status\":200,\"count\":1},\"features\":[{\"type\":\"Feature\",\"properties\":{\"mag\":4.6,\"place\":\"26 km NNW of Cuya, Chile\",\"time\":1764301200000,\"updated\":1764304000000,\"url\":\"https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k\",\"status\":\"reviewed\",\"magType\":\"mb\",\"title\":\"M 4.6 - 26 km NNW of Cuya, Chile\"},\"geometry\":{\"type\":\"Point\",\"coordinates\":[-70.2869,-18.945,78.805]},\"id\":\"us6000ue1k\"}]}",
+  "expectTitleIncludes": "USGS Magnitude 4.5+",
+  "expectMarkdownIncludes": [
+    "4.6",
+    "26 km NNW of Cuya, Chile",
+    "us6000ue1k"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-metadata-status",
+      "status": 404,
+      "payload": "{\"type\":\"FeatureCollection\",\"metadata\":{\"status\":404,\"title\":\"Not Found\"},\"features\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://earthquake.usgs.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Earthquakes</title></head><body><app-root></app-root></body></html>"
+    }
+  ]
+}

@@ -96,6 +96,8 @@ var (
 	reNotFoundBodyCSGo           = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
 	reForumStatusSoft404CSGo     = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
 	reStatusPageNotFoundJSONCSGo = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
+	reMetaErrorPageDescCSGo      = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
+	reGenericErrorHeadingCSGo    = newLazyRegexp(`(?i)\b(?:an\s+error\s+(?:has\s+)?occurred|error\s+page)\b`)
 	reLoginGateHeadingCSGo       = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+\S+|\s*[-|–]\s*.*)?$`)
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
@@ -965,6 +967,17 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 						Confidence: 0.95,
 					}
 				}
+				isTranstatsHost := finHost == "transtats.bts.gov" || finHost == "www.transtats.bts.gov" ||
+					origHost == "transtats.bts.gov" || origHost == "www.transtats.bts.gov"
+				if isTranstatsHost &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/homepage.asp") &&
+					!strings.EqualFold(strings.TrimRight(origPath, "/"), "/homepage.asp") {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "TranStats sub-route redirected to /Homepage.asp (" + finPath + ").",
+						Confidence: 0.95,
+					}
+				}
 				finErr := strings.ToLower(strings.TrimSpace(finU.Query().Get("error")))
 				origErr := strings.ToLower(strings.TrimSpace(origU.Query().Get("error")))
 				if !isGhFin && !isGhOrig && (finErr == "true" || finErr == "1") && origErr != "true" && origErr != "1" {
@@ -1081,6 +1094,168 @@ func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
 	return stripped
 }
 
+func isNonEmptyJSONErrorValCSGo(v any) bool {
+	switch tv := v.(type) {
+	case string:
+		return strings.TrimSpace(tv) != ""
+	case map[string]any:
+		return len(tv) > 0
+	case []any:
+		return len(tv) > 0
+	case bool:
+		return tv
+	default:
+		return false
+	}
+}
+
+func isAPIErrorJSONNestedResultCSGo(m map[string]any, depth int) (hasErr bool, hasData bool) {
+	if len(m) == 0 || depth > 3 {
+		return false, false
+	}
+	for k, v := range m {
+		lk := strings.ToLower(k)
+		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" {
+			if isNonEmptyJSONErrorValCSGo(v) {
+				hasErr = true
+			}
+			continue
+		}
+		if lk == "message" || lk == "status" || lk == "queryrows" || lk == "count" || lk == "code" {
+			continue
+		}
+		if lk == "results" || lk == "result" || lk == "response" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false, true
+			}
+			if sub, ok := v.(map[string]any); ok && len(sub) > 0 {
+				subErr, subData := isAPIErrorJSONNestedResultCSGo(sub, depth+1)
+				if subData {
+					return false, true
+				}
+				if subErr {
+					hasErr = true
+				} else {
+					return false, true
+				}
+			}
+			continue
+		}
+		if arr, ok := v.([]any); ok {
+			if len(arr) > 0 {
+				return false, true
+			}
+			continue
+		}
+		if sub, ok := v.(map[string]any); ok {
+			if len(sub) > 0 {
+				return false, true
+			}
+			continue
+		}
+		return false, true
+	}
+	return hasErr, hasData
+}
+
+func isAPIErrorJSONShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) < 2 || len(trimmed) > 8192 || trimmed[0] != '{' {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &obj); err != nil || len(obj) == 0 {
+		return false
+	}
+	hasErr := false
+	hasNonErrorComplex := false
+	hasProblemStatus := false
+	hasProblemIdentity := false
+	for k, v := range obj {
+		lk := strings.ToLower(k)
+		if lk == "error" || lk == "errors" || lk == "err" || lk == "webserviceerror" {
+			if isNonEmptyJSONErrorValCSGo(v) {
+				hasErr = true
+			}
+		} else if lk == "content" {
+			switch tv := v.(type) {
+			case string:
+				s := strings.ToLower(strings.TrimSpace(tv))
+				if strings.Contains(s, "webkey") &&
+					(strings.Contains(s, "must provide") || strings.Contains(s, "not found") || strings.Contains(s, "invalid") || strings.Contains(s, "required")) {
+					hasErr = true
+				} else if s != "" {
+					return false
+				}
+			case []any:
+				if len(tv) > 0 {
+					return false
+				}
+			case map[string]any:
+				if len(tv) > 0 {
+					return false
+				}
+			}
+		} else if lk == "results" || lk == "result" || lk == "response" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false
+			}
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				subErr, subData := isAPIErrorJSONNestedResultCSGo(m, 1)
+				if subData || !subErr {
+					return false
+				}
+				hasErr = true
+			}
+		} else if lk == "data" || lk == "rows" || lk == "records" ||
+			lk == "items" || lk == "features" || lk == "docs" || lk == "feeds" || lk == "recdata" ||
+			lk == "facilities" || lk == "carriers" || lk == "properties" {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				return false
+			}
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				return false
+			}
+		} else {
+			if arr, ok := v.([]any); ok && len(arr) > 0 {
+				hasNonErrorComplex = true
+			} else if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				hasNonErrorComplex = true
+			}
+		}
+		if lk == "status" {
+			if num, ok := v.(float64); ok && num >= 400 && num <= 599 {
+				hasProblemStatus = true
+			}
+		}
+		if lk == "type" || lk == "title" {
+			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+				hasProblemIdentity = true
+			}
+		}
+	}
+	if hasErr {
+		return true
+	}
+	return hasProblemStatus && hasProblemIdentity && !hasNonErrorComplex
+}
+
+func isXMLShortErrorShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	if len(trimmed) == 0 || len(trimmed) > 2048 || trimmed[0] != '<' {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	return strings.Contains(low, "<error") && strings.Contains(low, "</error>")
+}
+
 func isEmptyJSONResponseShellCSGo(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if len(trimmed) < 2 || len(trimmed) > 8192 || (trimmed[0] != '{' && trimmed[0] != '[') {
@@ -1092,8 +1267,8 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 	}
 	hasEmptyContainer := false
 	hasContent := false
-	var inspect func(v any, inMeta bool)
-	inspect = func(v any, inMeta bool) {
+	var inspect func(v any, inMeta bool, allowPosNum bool)
+	inspect = func(v any, inMeta bool, allowPosNum bool) {
 		if hasContent {
 			return
 		}
@@ -1111,21 +1286,27 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 			}
 			for k, val := range tv {
 				lk := strings.ToLower(k)
-				isMetaKey := inMeta || lk == "meta" || lk == "metadata" || lk == "pagination" ||
+				isPaginationIndex := lk == "page" || lk == "pages" || lk == "per_page" ||
+					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top"
+				isMetaKey := inMeta || isPaginationIndex || lk == "meta" || lk == "metadata" || lk == "pagination" ||
 					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
-					lk == "count" || lk == "value" || lk == "page" || lk == "pages" || lk == "per_page" ||
-					lk == "api_version" || lk == "version" || lk == "status"
+					lk == "total_count" || lk == "totalpages" || lk == "recordcount" || lk == "hit_count" ||
+					lk == "count" || lk == "value" || lk == "api_version" || lk == "version" || lk == "status"
 				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
-					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata"
-				if isContainerKey || isMetaKey {
-					inspect(val, isMetaKey)
+					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata" ||
+					lk == "recdata" || lk == "idgroup" || lk == "features" || lk == "docs" ||
+					lk == "entries" || lk == "feeds"
+				_, isEmptySlice := val.([]any)
+				isEmptyArrVal := isEmptySlice && len(val.([]any)) == 0
+				if isContainerKey || isMetaKey || isEmptyArrVal {
+					inspect(val, isMetaKey, allowPosNum || isPaginationIndex)
 				} else {
 					hasContent = true
 					return
 				}
 			}
 		case float64:
-			if !inMeta || tv != 0 {
+			if (!inMeta || tv != 0) && !(allowPosNum && tv >= 0) {
 				hasContent = true
 			}
 		case string:
@@ -1142,16 +1323,22 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 			hasContent = true
 		}
 	}
-	inspect(parsed, false)
+	inspect(parsed, false, false)
 	return hasEmptyContainer && !hasContent
 }
 
 func isEmptyXMLFeedShellCSGo(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
-	if len(trimmed) == 0 || len(trimmed) > 8192 {
+	if len(trimmed) == 0 || len(trimmed) > 8192 || trimmed[0] != '<' {
 		return false
 	}
 	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	if strings.Contains(low, "<nlmsearchresult") {
+		return !strings.Contains(low, "<document")
+	}
 	if !strings.Contains(low, "<feed") && !strings.Contains(low, "<rss") {
 		return false
 	}
@@ -1235,6 +1422,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 	if status >= 200 && status < 300 && words < 120 {
+		if rawHTML != "" && (isAPIErrorJSONShellCSGo(rawHTML) || isXMLShortErrorShellCSGo(rawHTML) || isStatusIOErrorJSONBody(rawHTML)) {
+			return ContentStateResult{
+				State:      "soft_404",
+				Reason:     "HTTP 200 API response contains an error envelope without data.",
+				Confidence: 0.90,
+			}
+		}
 		h1Text := ""
 		if m := reSoft404H1CSGo.FindStringSubmatch(proseOnly); len(m) == 2 {
 			h1Text = m[1]
@@ -1249,7 +1443,12 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			if countWordsFromTextCSGo(visibleBody) < 60 &&
 				(reNotFoundBodyCSGo.MatchString(visibleBody) ||
 					reForumStatusSoft404CSGo.MatchString(visibleBody) ||
-					isStatusIOErrorJSONBody(cleanVisibleHTML)) {
+					isStatusIOErrorJSONBody(cleanVisibleHTML) ||
+					isAPIErrorJSONShellCSGo(rawHTML) ||
+					isXMLShortErrorShellCSGo(rawHTML) ||
+					(countWordsFromTextCSGo(visibleBody) < 20 &&
+						reMetaErrorPageDescCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 16_384)) &&
+						reGenericErrorHeadingCSGo.MatchString(visibleBody))) {
 				isNotFoundBody = true
 			}
 		}
@@ -1294,15 +1493,17 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
-	// 4. Unrendered thin `<iframe>` or SPA mount shell check (< 50 extracted words on HTTP 2xx)
-	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
-		if words == 0 && (isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML)) {
+	// 4. Unrendered thin `<iframe>` or SPA/empty-feed shell check
+	if status >= 200 && status < 300 && words < 120 && rawHTML != "" {
+		if isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML) {
 			return ContentStateResult{
 				State:      "empty_shell",
 				Reason:     "HTTP 2xx feed/JSON response has an empty result set / empty object shell.",
 				Confidence: 0.90,
 			}
 		}
+	}
+	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
 		iframeShell, isIcims := scanIframesInternalCSGo(rawHTML, finalURL, true)
 		if iframeShell.HasExternalIframe {
 			reason := "Unrendered HTML shell (< 50 words) wrapping an external or widget <iframe>."
@@ -1328,11 +1529,16 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `id='root'`) ||
 				strings.Contains(lowRaw, `id="app"`) ||
 				strings.Contains(lowRaw, `id='app'`) ||
+				strings.Contains(lowRaw, `id="recapp"`) ||
+				strings.Contains(lowRaw, `id='recapp'`) ||
 				strings.Contains(lowRaw, `id="__next"`) ||
 				strings.Contains(lowRaw, `id='__next'`) ||
 				strings.Contains(lowRaw, `id="__nuxt"`) ||
 				strings.Contains(lowRaw, `id='__nuxt'`) ||
 				strings.Contains(lowRaw, `<app-root`) ||
+				strings.Contains(lowRaw, `<div class="layout"></div>`) ||
+				strings.Contains(lowRaw, `<div class='layout'></div>`) ||
+				((strings.Contains(lowRaw, `class="layout"`) || strings.Contains(lowRaw, `class='layout'`)) && strings.Contains(lowRaw, `<script`)) ||
 				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`))
 			if hasSpaMarker {
 				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {

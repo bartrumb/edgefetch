@@ -1,0 +1,38 @@
+{
+  "adapterId": "copyright-office",
+  "mode": "twin",
+  "inputUrl": "https://publicrecords.copyright.gov/detailed-record/voyager_32941460",
+  "expectedFetchUrl": "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=voyager_32941460&page_number=1&records_per_page=5",
+  "mockPayload": "{\"metadata\":{\"took_ms\":27,\"hit_count\":1},\"data\":[{\"score\":1256.6271,\"hit\":{\"public_records_id\":\"voyager_32941460\",\"record_schema_type\":\"registration\",\"type_of_record\":\"registration\",\"registration_number\":\"TX0009000001\",\"copyright_number_for_display\":\"TX0009000001\",\"title_concatenated\":\"Firefighter Kayla.\",\"primary_titles_list\":[{\"title_primary_title_title_proper\":\"Firefighter Kayla.\"}],\"registration_date\":\"2021-06-18\",\"first_published_date\":\"2021-01-01\",\"representative_date\":\"2021-06-18\",\"registration_class\":\"TX\",\"type_of_work_to_english\":\"Text\",\"claimants_list\":[{\"claimant_full_name\":\"Fran Manushkin.\"}],\"author_statement_list\":[{\"author_full_name\":\"Fran Manushkin;\"}],\"isbn_list\":[{\"isbn\":\"9781515882404\"}]}}]}",
+  "expectTitleIncludes": "Firefighter Kayla",
+  "expectMarkdownIncludes": [
+    "TX0009000001",
+    "Firefighter Kayla.",
+    "2021-06-18",
+    "Fran Manushkin"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Record not found\"}"
+    },
+    {
+      "name": "zero-hits-empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://publicrecords.copyright.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-angular-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Copyright Public Records System</title></head><body><app-root></app-root><script src=\"main.js\"></script></body></html>"
+    }
+  ]
+}

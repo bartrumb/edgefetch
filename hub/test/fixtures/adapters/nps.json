@@ -1,0 +1,37 @@
+{
+  "adapterId": "nps",
+  "mode": "twin",
+  "inputUrl": "https://www.nps.gov/yell/index.htm",
+  "expectedFetchUrl": "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=5",
+  "mockPayload": "{\"total\":\"1\",\"limit\":\"5\",\"start\":\"0\",\"data\":[{\"id\":\"F58C6D24-8D10-4573-9826-65D42B8B83D2\",\"url\":\"https://www.nps.gov/yell/index.htm\",\"fullName\":\"Yellowstone National Park\",\"parkCode\":\"yell\",\"description\":\"Visit Yellowstone and experience the world's first national park.\",\"latitude\":\"44.59824417\",\"longitude\":\"-110.5471695\",\"states\":\"ID,MT,WY\",\"designation\":\"National Park\"}]}",
+  "expectTitleIncludes": "Yellowstone National Park",
+  "expectMarkdownIncludes": [
+    "yell",
+    "ID,MT,WY",
+    "National Park"
+  ],
+  "negativeCases": [
+    {
+      "name": "api-key-missing-403",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied.\"}}"
+    },
+    {
+      "name": "empty-data-array",
+      "status": 200,
+      "payload": "{\"total\":\"0\",\"data\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://developer.nps.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>NPS</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

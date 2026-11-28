@@ -2120,18 +2120,23 @@ export async function executeExtractCall(params: {
           pauseMs: isEphemeral ? 500 : 800,
           pauseJitterMs: isEphemeral ? 150 : 200,
         },
-        requests: itemsRequiringRetryFetch.map((item) => ({
-          id: `ext-${item.idx + 1}`,
-          url: item.url,
-          kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
-          ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
-          ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
-          ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
-          formats: ['markdown'],
-          onlyMainContent: true,
-          discoverLlms: false,
-          redactPii,
-        })),
+        requests: itemsRequiringRetryFetch.map((item) => {
+          const itemPolicy = resolveAdapterPolicyForUrl(item.url);
+          return {
+            id: `ext-${item.idx + 1}`,
+            url: item.url,
+            kind: explicitRenderMode === 'always' ? 'render' : 'scrape',
+            ...(explicitRenderMode ? { renderMode: explicitRenderMode } : {}),
+            ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
+            ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
+            ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
+            ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
+            formats: ['markdown'],
+            onlyMainContent: true,
+            discoverLlms: false,
+            redactPii,
+          };
+        }),
       };
       const retryOut = await executeHubFetch(
         target,
@@ -2892,11 +2897,29 @@ export async function executeExtractCall(params: {
         }
       }
 
+      const rawCtLowerForState = typeof r.contentType === 'string' ? r.contentType.toLowerCase() : '';
+      const trimmedRawPrefixForState = rawBodyStr.replace(/^\ufeff/, '').trimStart().slice(0, 1);
+      const isJsonOrXmlForState =
+        !isHtml &&
+        !isPdf &&
+        rawBodyStr.length > 0 &&
+        (rawCtLowerForState.includes('json') ||
+          rawCtLowerForState.includes('xml') ||
+          trimmedRawPrefixForState === '{' ||
+          trimmedRawPrefixForState === '[' ||
+          trimmedRawPrefixForState === '<');
+      const rawBodyForContentState = isHtml
+        ? rawBodyStr
+        : isJsonOrXmlForState
+          ? rawBodyStr.slice(0, 65_536)
+          : undefined;
       let stateRes = classifyContentState({
         status: typeof r.status === 'number' ? r.status : 200,
+        url: item.url,
+        finalUrl,
         title,
         markdown: md,
-        ...(isHtml ? { rawHtml: rawBodyStr } : {}),
+        ...(rawBodyForContentState !== undefined ? { rawHtml: rawBodyForContentState } : {}),
         ...(jobPosting?.validThrough ? { validThrough: jobPosting.validThrough } : {}),
         nowMs: now,
       });

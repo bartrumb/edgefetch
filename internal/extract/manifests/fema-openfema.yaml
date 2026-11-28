@@ -1,0 +1,27 @@
+# Shared Go + TypeScript Declarative Site Adapter: FEMA OpenFEMA v2 (#110)
+id: fema-openfema
+name: FEMA OpenFEMA API v2
+category: public-records
+description: "FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public datasets) honoring strict robots.txt 15s crawl-delay."
+domains:
+  - www.fema.gov
+  - fema.gov
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 15000
+exampleUrls:
+  - "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2"
+
+routes:
+  - match:
+      hosts:
+        - www.fema.gov
+        - fema.gov
+      pathPrefix: /api/open/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: fema_openfema_json

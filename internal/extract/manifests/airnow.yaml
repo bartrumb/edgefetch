@@ -1,0 +1,42 @@
+# Shared Go + TypeScript Declarative Site Adapter: AirNow Air Quality (#109)
+id: airnow
+name: AirNow Air Quality API
+category: research-health
+description: "US EPA AirNow air quality observation and forecast JSON API (API_KEY query parameter) with airnow.gov HTML fallback."
+domains:
+  - www.airnowapi.org
+  - airnowapi.org
+  - www.airnow.gov
+  - airnow.gov
+  - docs.airnowapi.org
+auth_mode: key
+exampleUrls:
+  - "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25"
+  - "https://www.airnow.gov/?city=Washington&state=DC&country=USA"
+
+routes:
+  - match:
+      hosts:
+        - www.airnowapi.org
+        - airnowapi.org
+      pathPrefix: /aq/
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: application/json
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: airnow_json
+
+htmlRoutes:
+  - id: airnow
+    match:
+      hosts:
+        - www.airnow.gov
+        - airnow.gov
+        - docs.airnowapi.org
+      exactSegments: false
+    mode: airnow_html

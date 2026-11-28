@@ -4282,6 +4282,12 @@ func executeDeclarativeHTMLRouteDeclHTML(
 			out = wave2cMoneyRunHTML(hr.Mode, ctx, extractorID)
 		} else if IsWave2cEconHTMLMode(hr.Mode) {
 			out = wave2cEconRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cHealthTransportHTMLMode(hr.Mode) {
+			out = wave2cHealthTransportRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cScienceHTMLMode(hr.Mode) {
+			out = wave2cScienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2cIpArchivesHTMLMode(hr.Mode) {
+			out = wave2cIpArchivesRunHTML(hr.Mode, ctx, extractorID)
 		} else if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.currentMD, extractorID)
 		} else {

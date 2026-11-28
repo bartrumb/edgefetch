@@ -103,6 +103,62 @@
       ]
     },
     {
+      "id": "airnow",
+      "name": "AirNow Air Quality API",
+      "category": "research-health",
+      "description": "US EPA AirNow air quality observation and forecast JSON API (API_KEY query parameter) with airnow.gov HTML fallback.",
+      "domains": [
+        "www.airnowapi.org",
+        "airnowapi.org",
+        "www.airnow.gov",
+        "airnow.gov",
+        "docs.airnowapi.org"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25",
+        "https://www.airnow.gov/?city=Washington&state=DC&country=USA"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.airnowapi.org",
+              "airnowapi.org"
+            ],
+            "pathPrefix": "/aq/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "application/json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "airnow_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "airnow",
+          "match": {
+            "hosts": [
+              "www.airnow.gov",
+              "airnow.gov",
+              "docs.airnowapi.org"
+            ],
+            "exactSegments": false
+          },
+          "mode": "airnow_html"
+        }
+      ]
+    },
+    {
       "id": "algolia",
       "name": "Algolia On-Site Search",
       "category": "developer",
@@ -788,6 +844,71 @@
             "exactSegments": false
           },
           "mode": "statuspage_html"
+        }
+      ]
+    },
+    {
+      "id": "auto-dealer-inventory",
+      "name": "Auto Dealer Inventory (Universal)",
+      "category": "commerce-social",
+      "description": "Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extractor for Dealer.com, Dealer Inspire, and DealerOn storefronts.",
+      "domains": [
+        "www.johneaglehonda.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.johneaglehonda.com/used-inventory/index.htm",
+        "https://www.johneaglehonda.com/used/Honda/2025-Honda-CR-V-Hybrid--for-sale-houston-texas-8e0c5706ac1813b262e6ac10394f14b7.htm"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "auto-dealer-inventory",
+          "match": {
+            "anyOf": [
+              {
+                "pathPrefix": "/used-inventory/"
+              },
+              {
+                "pathPrefix": "/new-inventory/"
+              },
+              {
+                "pathPrefix": "/all-inventory/"
+              },
+              {
+                "pathPrefix": "/certified-inventory/"
+              },
+              {
+                "pathPrefix": "/inventory/"
+              },
+              {
+                "pathPrefix": "/used/"
+              },
+              {
+                "pathPrefix": "/new/"
+              },
+              {
+                "pathPrefix": "/vehicles/"
+              },
+              {
+                "pathPrefix": "/vehicle/"
+              },
+              {
+                "pathPrefix": "/vdp/"
+              },
+              {
+                "pathPrefix": "/srp/"
+              },
+              {
+                "pathEquals": [
+                  "/searchused.aspx",
+                  "/searchnew.aspx",
+                  "/searchall.aspx"
+                ]
+              }
+            ]
+          },
+          "mode": "auto_dealer_html"
         }
       ]
     },
@@ -2169,6 +2290,108 @@
       ]
     },
     {
+      "id": "bts-transtats",
+      "name": "BTS TranStats & Open Data",
+      "category": "public-records",
+      "description": "Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog JSON + www.transtats.bts.gov HTML tables with TranStats error page rejection).",
+      "domains": [
+        "data.bts.gov",
+        "transtats.bts.gov",
+        "www.transtats.bts.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://data.bts.gov/api/views/crem-w557.json",
+        "https://data.bts.gov/resource/crem-w557.json?$limit=2",
+        "https://www.transtats.bts.gov/Tables.asp?QO_VQ=EFD&QO_anzr=Nv4"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "data.bts.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/api/views/",
+                "pathSuffix": ".json"
+              },
+              {
+                "pathPrefix": "/resource/",
+                "pathSuffix": ".json"
+              },
+              {
+                "pathEquals": [
+                  "/api/catalog/v1"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "bts_transtats_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "data.bts.gov"
+            ],
+            "minSegments": 2,
+            "anyOf": [
+              {
+                "exactSegments": false,
+                "pathSegments": [
+                  "d",
+                  {
+                    "param": "viewId",
+                    "charset": "socrata_4x4",
+                    "transform": "lower"
+                  }
+                ]
+              },
+              {
+                "scanSegment": {
+                  "lastOrBeforeLiteral": "about_data",
+                  "param": "viewId",
+                  "charset": "socrata_4x4",
+                  "transform": "lower"
+                }
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://data.bts.gov/api/views/{viewId}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "bts_transtats_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "bts-transtats",
+          "match": {
+            "hosts": [
+              "transtats.bts.gov",
+              "www.transtats.bts.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "bts_transtats_html"
+        }
+      ]
+    },
+    {
       "id": "bumm-de",
       "name": "Busch & Mueller (bumm.de)",
       "category": "commerce-social",
@@ -2292,6 +2515,113 @@
           ],
           "bodyVar": "body",
           "preserveBodyLinksFromVar": "body"
+        }
+      ]
+    },
+    {
+      "id": "cdc-wonder-healthdata",
+      "name": "CDC WONDER & HealthData.gov",
+      "category": "research-health",
+      "description": "HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coexisting cleanly with socrata.yaml) plus CDC WONDER HTML.",
+      "domains": [
+        "healthdata.gov",
+        "www.healthdata.gov",
+        "wonder.cdc.gov"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://healthdata.gov/api/views/j8mb-icvb.json",
+        "https://data.cdc.gov/api/views/9bhg-hcku.json",
+        "https://wonder.cdc.gov/ucd-icd10.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "healthdata.gov",
+              "www.healthdata.gov",
+              "data.cdc.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/api/views/",
+                "pathSuffix": ".json"
+              },
+              {
+                "pathPrefix": "/resource/",
+                "pathSuffix": ".json"
+              },
+              {
+                "pathEquals": [
+                  "/api/catalog/v1"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "cdc_healthdata_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "healthdata.gov",
+              "www.healthdata.gov"
+            ],
+            "minSegments": 2,
+            "anyOf": [
+              {
+                "exactSegments": false,
+                "pathSegments": [
+                  "d",
+                  {
+                    "param": "viewId",
+                    "charset": "socrata_4x4",
+                    "transform": "lower"
+                  }
+                ]
+              },
+              {
+                "scanSegment": {
+                  "lastOrBeforeLiteral": "about_data",
+                  "param": "viewId",
+                  "charset": "socrata_4x4",
+                  "transform": "lower"
+                }
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/views/{viewId}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "cdc_healthdata_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "cdc-wonder-healthdata",
+          "match": {
+            "hosts": [
+              "wonder.cdc.gov",
+              "healthdata.gov",
+              "www.healthdata.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "cdc_wonder_html"
         }
       ]
     },
@@ -2501,6 +2831,168 @@
             "exactSegments": false
           },
           "mode": "changelog_roadmap_html"
+        }
+      ]
+    },
+    {
+      "id": "chronicling-america",
+      "name": "Chronicling America (Historic American Newspapers)",
+      "category": "public-records",
+      "description": "Library of Congress Chronicling America historic newspapers adapter rewriting legacy chroniclingamerica.loc.gov and collection URLs directly to www.loc.gov ?fo=json.",
+      "domains": [
+        "chroniclingamerica.loc.gov"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "min_interval_ms": 5000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.loc.gov/collections/chronicling-america/?fo=json",
+        "https://chroniclingamerica.loc.gov/lccn/sn83030214.json",
+        "https://www.loc.gov/collections/chronicling-america/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "chroniclingamerica.loc.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "lccn",
+              {
+                "param": "lccn",
+                "charset": "url_seg",
+                "stripSuffix": ".json",
+                "minLen": 4,
+                "maxLen": 32
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/item/{lccn}/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "chronicling_america_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "chroniclingamerica.loc.gov"
+            ],
+            "anyOf": [
+              {
+                "pathEquals": [
+                  "/",
+                  "/newspapers.json"
+                ]
+              },
+              {
+                "pathPrefix": "/search/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/collections/chronicling-america/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "chronicling_america_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.loc.gov",
+              "loc.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "chroniclingamerica",
+              "lccn",
+              {
+                "param": "lccn",
+                "charset": "url_seg",
+                "stripSuffix": ".json",
+                "minLen": 4,
+                "maxLen": 32
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/item/{lccn}/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "chronicling_america_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.loc.gov",
+              "loc.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/collections/chronicling-america"
+              },
+              {
+                "pathPrefix": "/chroniclingamerica"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/collections/chronicling-america/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "chronicling_america_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "chronicling-america",
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "chroniclingamerica.loc.gov"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "www.loc.gov",
+                  "loc.gov"
+                ],
+                "pathPrefix": "/collections/chronicling-america"
+              },
+              {
+                "hosts": [
+                  "www.loc.gov",
+                  "loc.gov"
+                ],
+                "pathPrefix": "/chroniclingamerica"
+              }
+            ]
+          },
+          "mode": "chronicling_america_html"
         }
       ]
     },
@@ -3393,6 +3885,79 @@
       ]
     },
     {
+      "id": "cms-data",
+      "name": "CMS Data & Provider Data Catalog",
+      "category": "research-health",
+      "description": "Centers for Medicare & Medicaid Services (CMS) DKAN metastore, datastore query, and data-api v1 adapter enforcing 10s crawl-delay.",
+      "domains": [
+        "data.cms.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 10000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+        "https://data.cms.gov/provider-data/api/1/datastore/query/mj5m-pzi6/0?limit=2",
+        "https://data.cms.gov/data-api/v1/dataset/9767cb68-8ea9-4f0b-8179-9431abc89f11/data?size=2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "pathPrefix": "/provider-data/api/"
+              },
+              {
+                "pathPrefix": "/data-api/v1/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "cms_data_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "provider-data",
+              "dataset",
+              {
+                "param": "datasetId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/{datasetId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "cms_data_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "cms-data",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "cms_data_html"
+        }
+      ]
+    },
+    {
       "id": "college-scorecard",
       "name": "College Scorecard (U.S. Department of Education)",
       "category": "public-records",
@@ -3973,6 +4538,83 @@
             "exactSegments": false
           },
           "mode": "constructor_io_html"
+        }
+      ]
+    },
+    {
+      "id": "copyright-office",
+      "name": "U.S. Copyright Office Public Records",
+      "category": "public-records",
+      "description": "U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyless JSON API adapter with HTML fallback.",
+      "domains": [
+        "publicrecords.copyright.gov",
+        "api.publicrecords.copyright.gov",
+        "cocatalog.loc.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001&page_number=1&records_per_page=5",
+        "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.publicrecords.copyright.gov"
+            ],
+            "pathPrefix": "/search_service_external/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "copyright_office_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "publicrecords.copyright.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "detailed-record",
+              {
+                "param": "recordId",
+                "charset": "alnum_dash",
+                "minLen": 3,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query={recordId}&page_number=1&records_per_page=5",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "copyright_office_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "copyright-office",
+          "match": {
+            "hosts": [
+              "publicrecords.copyright.gov",
+              "cocatalog.loc.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "copyright_office_html"
         }
       ]
     },
@@ -4804,6 +5446,94 @@
           "repo"
         ]
       }
+    },
+    {
+      "id": "dailymed",
+      "name": "NLM DailyMed Drug Labels",
+      "category": "research-health",
+      "description": "National Library of Medicine DailyMed v2 REST API adapter for JSON catalog endpoints and HL7 SPL XML documents with drugInfo HTML fallback.",
+      "domains": [
+        "dailymed.nlm.nih.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?pagesize=2",
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml",
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/drugnames.json?drug_name=lipitor&pagesize=2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/dailymed/services/v2/spls/",
+            "pathSuffix": ".xml"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/xml",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "dailymed_spl_xml"
+          }
+        },
+        {
+          "match": {
+            "pathEquals": [
+              "/dailymed/services/v2/spls.json",
+              "/dailymed/services/v2/drugnames.json",
+              "/dailymed/services/v2/drugclasses.json",
+              "/dailymed/services/v2/ndcs.json",
+              "/dailymed/services/v2/rxcuis.json",
+              "/dailymed/services/v2/uniis.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "dailymed_list_json"
+          }
+        },
+        {
+          "match": {
+            "pathEquals": [
+              "/dailymed/drugInfo.cfm"
+            ],
+            "queryParams": [
+              {
+                "name": "setid",
+                "param": "setid",
+                "charset": "alnum_dash",
+                "minLen": 32,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{setid}.xml",
+            "kind": "text",
+            "accept": "application/xml",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "dailymed_spl_xml"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "dailymed",
+          "match": {
+            "pathPrefix": "/dailymed/",
+            "exactSegments": false
+          },
+          "mode": "dailymed_html"
+        }
+      ]
     },
     {
       "id": "dealer-locator-pack",
@@ -5761,6 +6491,88 @@
       }
     },
     {
+      "id": "dpla",
+      "name": "Digital Public Library of America (DPLA)",
+      "category": "public-records",
+      "description": "Digital Public Library of America (DPLA) API v2 adapter with HTML fallback and 2000ms Crawl-delay politeness.",
+      "domains": [
+        "dp.la",
+        "www.dp.la",
+        "api.dp.la"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 2000,
+      "exampleUrls": [
+        "https://api.dp.la/v2/items?q=kittens",
+        "https://dp.la/item/c3e08f4945e5b7d26386942a4a7f24a2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.dp.la"
+            ],
+            "pathPrefix": "/v2/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "dpla_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "dp.la",
+              "www.dp.la"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "item",
+              {
+                "param": "itemId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.dp.la/v2/items/{itemId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "dpla_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "dpla",
+          "match": {
+            "hosts": [
+              "dp.la",
+              "www.dp.la"
+            ],
+            "exactSegments": false,
+            "reservedFirstSegment": [
+              "search",
+              "qa"
+            ]
+          },
+          "mode": "dpla_html"
+        }
+      ]
+    },
+    {
       "id": "ebike-state-laws",
       "name": "US E-Bike & Bicycle State Laws",
       "category": "public-records",
@@ -6537,6 +7349,121 @@
       ]
     },
     {
+      "id": "epa-envirofacts-echo",
+      "name": "EPA Envirofacts & ECHO",
+      "category": "research-health",
+      "description": "US EPA Envirofacts REST API (data.epa.gov/efservice), ECHO REST services, and echo.epa.gov HTML facility fallback with strict robots.txt politeness.",
+      "domains": [
+        "data.epa.gov",
+        "enviro.epa.gov",
+        "echo.epa.gov",
+        "echodata.epa.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "min_interval_ms": 10000,
+      "exampleUrls": [
+        "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON",
+        "https://echo.epa.gov/detailed-facility-report?fid=110000350174"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "data.epa.gov"
+            ],
+            "pathPrefix": "/efservice/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "epa_envirofacts_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "enviro.epa.gov"
+            ],
+            "pathPrefix": "/enviro/efservice/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "epa_envirofacts_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "echodata.epa.gov"
+            ],
+            "pathPrefix": "/echo/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "epa_envirofacts_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "epa-envirofacts-echo",
+          "match": {
+            "hosts": [
+              "echo.epa.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "epa_echo_html"
+        }
+      ]
+    },
+    {
+      "id": "epa-fueleconomy",
+      "name": "EPA FuelEconomy.gov",
+      "category": "public-records",
+      "description": "U.S. DOE/EPA FuelEconomy.gov /ws/rest/ JSON API adapter for vehicle MPG, range, CO2, and make/model/year menus.",
+      "domains": [
+        "fueleconomy.gov",
+        "www.fueleconomy.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.fueleconomy.gov/ws/rest/vehicle/41276",
+        "https://www.fueleconomy.gov/ws/rest/vehicle/menu/make?year=2024"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/ws/rest/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fueleconomy_json"
+          }
+        }
+      ]
+    },
+    {
       "id": "eur-lex",
       "name": "EUR-Lex",
       "category": "public-records",
@@ -6580,6 +7507,36 @@
         "textMode": "html_document",
         "titleTemplate": "EUR-Lex {uri} ({lang})"
       }
+    },
+    {
+      "id": "faa-registry",
+      "name": "FAA Aircraft Registry",
+      "category": "public-records",
+      "description": "FAA Civil Aviation Registry HTML extractor for N-Number lookups (/aircraftinquiry/Search/NNumberResult); note origin Akamai may return 403 to non-browser bot UAs.",
+      "domains": [
+        "registry.faa.gov"
+      ],
+      "auth_mode": "html",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "faa-registry",
+          "match": {
+            "hosts": [
+              "registry.faa.gov"
+            ],
+            "pathPrefix": "/aircraftinquiry/search/",
+            "excludeSegmentSuffixes": [
+              ".asp"
+            ],
+            "exactSegments": false
+          },
+          "mode": "faa_registry_html"
+        }
+      ]
     },
     {
       "id": "fcc-id",
@@ -7154,6 +8111,42 @@
       }
     },
     {
+      "id": "fema-openfema",
+      "name": "FEMA OpenFEMA API v2",
+      "category": "public-records",
+      "description": "FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public datasets) honoring strict robots.txt 15s crawl-delay.",
+      "domains": [
+        "www.fema.gov",
+        "fema.gov"
+      ],
+      "auth_mode": "pub",
+      "strict_robots": true,
+      "min_interval_ms": 15000,
+      "exampleUrls": [
+        "https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?%24top=2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.fema.gov",
+              "fema.gov"
+            ],
+            "pathPrefix": "/api/open/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "fema_openfema_json"
+          }
+        }
+      ]
+    },
+    {
       "id": "finra-brokercheck",
       "name": "FINRA BrokerCheck",
       "category": "finance",
@@ -7172,6 +8165,89 @@
         "reason": "FINRA BrokerCheck restricts automated scraping.",
         "guidance": "FINRA BrokerCheck restricts automated scraping; use the official API or user-authorized MCP."
       }
+    },
+    {
+      "id": "fmcsa-safer",
+      "name": "FMCSA SAFER Carrier Registry",
+      "category": "public-records",
+      "description": "FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer.fmcsa.dot.gov Company Snapshot HTML fallback.",
+      "domains": [
+        "safer.fmcsa.dot.gov",
+        "mobile.fmcsa.dot.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://mobile.fmcsa.dot.gov/qc/services/carriers/44110",
+        "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=44110"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "mobile.fmcsa.dot.gov"
+            ],
+            "pathPrefix": "/qc/services/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fmcsa_safer_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "safer.fmcsa.dot.gov"
+            ],
+            "pathEquals": [
+              "/query.asp"
+            ],
+            "queryParams": [
+              {
+                "name": "query_param",
+                "param": "queryParam",
+                "allowValues": [
+                  "USDOT"
+                ]
+              },
+              {
+                "name": "query_string",
+                "param": "dotNumber",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/{dotNumber}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "fmcsa_safer_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "fmcsa-safer",
+          "match": {
+            "hosts": [
+              "safer.fmcsa.dot.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "fmcsa_safer_html"
+        }
+      ]
     },
     {
       "id": "fpds-sam-contract-awards",
@@ -8985,6 +10061,71 @@
       }
     },
     {
+      "id": "hathitrust",
+      "name": "HathiTrust Digital Library",
+      "category": "public-records",
+      "description": "HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OCLC, ISBN, LCCN, ISSN, and Record IDs.",
+      "domains": [
+        "catalog.hathitrust.org",
+        "babel.hathitrust.org"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 1000,
+      "strict_robots": false,
+      "exampleUrls": [
+        "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json",
+        "https://catalog.hathitrust.org/api/volumes/brief/isbn/9780030110405.json",
+        "https://catalog.hathitrust.org/Record/000578050"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "catalog.hathitrust.org"
+            ],
+            "pathPrefix": "/api/volumes/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "hathitrust_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "catalog.hathitrust.org"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "Record",
+              {
+                "param": "recordId",
+                "charset": "digits",
+                "minLen": 5,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://catalog.hathitrust.org/api/volumes/brief/recordnumber/{recordId}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "hathitrust_json"
+          }
+        }
+      ]
+    },
+    {
       "id": "hcl-websphere-commerce",
       "name": "HCL / WebSphere Commerce (WCS)",
       "category": "commerce-social",
@@ -9952,6 +11093,58 @@
               "downloadUrl"
             ]
           }
+        }
+      ]
+    },
+    {
+      "id": "hrsa-samhsa-locator",
+      "name": "HRSA & SAMHSA Treatment Locator",
+      "category": "research-health",
+      "description": "SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal HTML fallback.",
+      "domains": [
+        "data.hrsa.gov",
+        "findahealthcenter.hrsa.gov",
+        "findtreatment.gov",
+        "www.findtreatment.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1",
+        "https://data.hrsa.gov/tools/web-services"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "findtreatment.gov",
+              "www.findtreatment.gov"
+            ],
+            "pathPrefix": "/locator/exportsAsJson/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "samhsa_locator_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "hrsa-samhsa-locator",
+          "match": {
+            "hosts": [
+              "data.hrsa.gov",
+              "findahealthcenter.hrsa.gov",
+              "findtreatment.gov",
+              "www.findtreatment.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "hrsa_samhsa_html"
         }
       ]
     },
@@ -11558,6 +12751,183 @@
       }
     },
     {
+      "id": "loc-gov",
+      "name": "Library of Congress (loc.gov)",
+      "category": "public-records",
+      "description": "Library of Congress JSON (?fo=json) adapter for items, resources, and collections (excluding Chronicling America and disallowed search paths).",
+      "domains": [
+        "loc.gov",
+        "www.loc.gov"
+      ],
+      "auth_mode": "pub",
+      "min_interval_ms": 5000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.loc.gov/item/2014645520/",
+        "https://www.loc.gov/item/2014645520/?fo=json",
+        "https://www.loc.gov/resource/ds.05251/?fo=json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "loc.gov",
+              "www.loc.gov"
+            ],
+            "exactSegments": false,
+            "reservedFirstSegment": [
+              "chroniclingamerica",
+              "search",
+              "fedsearch",
+              "cgi-bin",
+              "web_arch",
+              "myloc",
+              "nationalfilmregistry"
+            ],
+            "pathSegments": [
+              "item",
+              {
+                "param": "itemId",
+                "charset": "url_seg",
+                "minLen": 2,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/item/{itemId}/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "loc_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "loc.gov",
+              "www.loc.gov"
+            ],
+            "exactSegments": false,
+            "reservedFirstSegment": [
+              "chroniclingamerica",
+              "search",
+              "fedsearch",
+              "cgi-bin",
+              "web_arch",
+              "myloc",
+              "nationalfilmregistry"
+            ],
+            "pathSegments": [
+              "resource",
+              {
+                "param": "resourceId",
+                "charset": "url_seg",
+                "minLen": 2,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/resource/{resourceId}/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "loc_gov_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "loc.gov",
+              "www.loc.gov"
+            ],
+            "exactSegments": false,
+            "reservedFirstSegment": [
+              "chroniclingamerica",
+              "search",
+              "fedsearch",
+              "cgi-bin",
+              "web_arch",
+              "myloc",
+              "nationalfilmregistry"
+            ],
+            "pathSegments": [
+              "collections",
+              {
+                "param": "collectionId",
+                "charset": "alnum_dash",
+                "reserved": [
+                  "chronicling-america"
+                ],
+                "minLen": 2,
+                "maxLen": 100
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://www.loc.gov/collections/{collectionId}/?fo=json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "loc_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "loc-gov",
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "loc.gov",
+                  "www.loc.gov"
+                ],
+                "pathPrefix": "/item/"
+              },
+              {
+                "hosts": [
+                  "loc.gov",
+                  "www.loc.gov"
+                ],
+                "pathPrefix": "/resource/"
+              },
+              {
+                "hosts": [
+                  "loc.gov",
+                  "www.loc.gov"
+                ],
+                "exactSegments": false,
+                "pathSegments": [
+                  "collections",
+                  {
+                    "param": "collectionId",
+                    "charset": "alnum_dash",
+                    "reserved": [
+                      "chronicling-america"
+                    ],
+                    "minLen": 2,
+                    "maxLen": 100
+                  }
+                ]
+              }
+            ]
+          },
+          "mode": "loc_gov_html"
+        }
+      ]
+    },
+    {
       "id": "mastodon-status",
       "name": "Mastodon & Fediverse Statuses (Universal Engine)",
       "category": "commerce-social",
@@ -11938,6 +13308,79 @@
       ]
     },
     {
+      "id": "medlineplus",
+      "name": "NLM MedlinePlus",
+      "category": "research-health",
+      "description": "MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and medlineplus.gov topic HTML extractor.",
+      "domains": [
+        "medlineplus.gov",
+        "www.medlineplus.gov",
+        "wsearch.nlm.nih.gov",
+        "connect.medlineplus.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2",
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "wsearch.nlm.nih.gov"
+            ],
+            "pathEquals": [
+              "/ws/query"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "text/xml",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "textMode": "medlineplus_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "connect.medlineplus.gov"
+            ],
+            "pathEquals": [
+              "/service"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "knowledgeResponseType": "application/json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "medlineplus_connect_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "medlineplus",
+          "match": {
+            "hosts": [
+              "medlineplus.gov",
+              "www.medlineplus.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "medlineplus_html"
+        }
+      ]
+    },
+    {
       "id": "medusa",
       "name": "Medusa Storefront & Store API",
       "category": "commerce-social",
@@ -12080,6 +13523,154 @@
             "exactSegments": false
           },
           "mode": "municode_html"
+        }
+      ]
+    },
+    {
+      "id": "nasa-apis",
+      "name": "NASA Open APIs & Image Library",
+      "category": "research-health",
+      "description": "NASA api.nasa.gov (APOD, NeoWs, EPIC with DEMO_KEY fallback or configured NASA_API_KEY) and keyless images-api.nasa.gov search.",
+      "domains": [
+        "api.nasa.gov",
+        "images-api.nasa.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.nasa.gov/neo/rest/v1/feed/today?detailed=false",
+        "https://api.nasa.gov/planetary/apod?date=2024-07-04",
+        "https://images-api.nasa.gov/search?q=apollo+11&page_size=2"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.nasa.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/planetary/apod"
+              },
+              {
+                "pathPrefix": "/neo/"
+              },
+              {
+                "pathPrefix": "/EPIC/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "nasa_apis_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "images-api.nasa.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/search"
+              },
+              {
+                "pathPrefix": "/asset/"
+              },
+              {
+                "pathPrefix": "/metadata/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "nasa_apis_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "national-archives",
+      "name": "U.S. National Archives (NARA Catalog)",
+      "category": "public-records",
+      "description": "National Archives and Records Administration (NARA) Catalog API v2 adapter (catalog.archives.gov/api/v2) with HTML fallback.",
+      "domains": [
+        "catalog.archives.gov"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://catalog.archives.gov/api/v2/records/search?q=constitution",
+        "https://catalog.archives.gov/id/1667751"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "catalog.archives.gov"
+            ],
+            "pathPrefix": "/api/v2/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "national_archives_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "catalog.archives.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "id",
+              {
+                "param": "naId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId={naId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "national_archives_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "national-archives",
+          "match": {
+            "hosts": [
+              "catalog.archives.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "national_archives_html"
         }
       ]
     },
@@ -12864,6 +14455,154 @@
       }
     },
     {
+      "id": "noaa-ncei-cdo",
+      "name": "NOAA NCEI Climate Data Online (CDO)",
+      "category": "research-health",
+      "description": "NOAA National Centers for Environmental Information CDO API v2 (token header) on www.ncei.noaa.gov with HTML fallback.",
+      "domains": [
+        "www.ncei.noaa.gov",
+        "ncei.noaa.gov",
+        "www.ncdc.noaa.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2",
+        "https://www.ncei.noaa.gov/cdo-web/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "www.ncei.noaa.gov",
+              "ncei.noaa.gov"
+            ],
+            "pathPrefix": "/cdo-web/api/v2/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "noaa_ncei_cdo_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "noaa-ncei-cdo",
+          "match": {
+            "hosts": [
+              "www.ncei.noaa.gov",
+              "ncei.noaa.gov",
+              "www.ncdc.noaa.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "noaa_ncei_html"
+        }
+      ]
+    },
+    {
+      "id": "noaa-tides-currents",
+      "name": "NOAA Tides & Currents (CO-OPS)",
+      "category": "research-health",
+      "description": "NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGetter and station metadata JSON APIs with stationhome HTML fallback.",
+      "domains": [
+        "tidesandcurrents.noaa.gov",
+        "api.tidesandcurrents.noaa.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8518750&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json",
+        "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json",
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.tidesandcurrents.noaa.gov"
+            ],
+            "pathEquals": [
+              "/api/prod/datagetter"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "noaa_tides_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.tidesandcurrents.noaa.gov"
+            ],
+            "pathPrefix": "/mdapi/prod/webapi/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "noaa_tides_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "tidesandcurrents.noaa.gov"
+            ],
+            "pathEquals": [
+              "/stationhome.html"
+            ],
+            "queryParams": [
+              {
+                "name": "id",
+                "param": "stationId",
+                "charset": "digits",
+                "minLen": 5,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/{stationId}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "noaa_tides_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "noaa-tides-currents",
+          "match": {
+            "hosts": [
+              "tidesandcurrents.noaa.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "noaa_tides_html"
+        }
+      ]
+    },
+    {
       "id": "notion-public-site",
       "name": "Notion Public Sites",
       "category": "developer",
@@ -13442,6 +15181,173 @@
             ],
             "bodyVar": "readme"
           }
+        }
+      ]
+    },
+    {
+      "id": "nppes-npi",
+      "name": "NPPES NPI Registry",
+      "category": "research-health",
+      "description": "CMS National Plan and Provider Enumeration System (NPPES) NPI Registry v2.1 JSON API adapter with Angular SPA shell rejection.",
+      "domains": [
+        "npiregistry.cms.hhs.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126",
+        "https://npiregistry.cms.hhs.gov/provider-view/1003000126"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathEquals": [
+              "/api",
+              "/api/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "defaultQueryParams": {
+              "version": "2.1"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "nppes_npi_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "provider-view",
+              {
+                "param": "npi",
+                "charset": "digits",
+                "minLen": 10,
+                "maxLen": 10
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://npiregistry.cms.hhs.gov/api/?version=2.1&number={npi}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "nppes_npi_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "nppes-npi",
+          "match": {
+            "pathPrefix": "/provider-view/",
+            "exactSegments": false
+          },
+          "mode": "nppes_npi_html"
+        }
+      ]
+    },
+    {
+      "id": "nps",
+      "name": "National Park Service (NPS)",
+      "category": "public-records",
+      "description": "National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with www.nps.gov HTML fallback.",
+      "domains": [
+        "developer.nps.gov",
+        "www.nps.gov",
+        "nps.gov"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.nps.gov/yell/index.htm",
+        "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "developer.nps.gov"
+            ],
+            "pathPrefix": "/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "nps_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.nps.gov",
+              "nps.gov"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "parkCode",
+                "charset": "alnum",
+                "minLen": 4,
+                "maxLen": 4,
+                "reserved": [
+                  "news",
+                  "plan",
+                  "maps",
+                  "fees",
+                  "find",
+                  "jobs",
+                  "kids",
+                  "faqs",
+                  "more",
+                  "docs",
+                  "help",
+                  "info",
+                  "blog",
+                  "home",
+                  "data",
+                  "form",
+                  "apps",
+                  "page"
+                ],
+                "transform": "lower"
+              },
+              "index.htm"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://developer.nps.gov/api/v1/parks?parkCode={parkCode}&limit=5",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "nps_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "nps",
+          "match": {
+            "hosts": [
+              "www.nps.gov",
+              "nps.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "nps_html"
         }
       ]
     },
@@ -14298,6 +16204,89 @@
           }
         ]
       }
+    },
+    {
+      "id": "openstreetmap",
+      "name": "OpenStreetMap (Nominatim & Overpass)",
+      "category": "public-records",
+      "description": "OpenStreetMap Nominatim geocoding and Overpass API JSON adapter enforcing strict 1 req/s pacing, identifying User-Agent, and strict robots.txt politeness.",
+      "domains": [
+        "www.openstreetmap.org",
+        "openstreetmap.org",
+        "nominatim.openstreetmap.org",
+        "overpass-api.de"
+      ],
+      "auth_mode": "pub",
+      "user_agent_profile": "openstreetmap",
+      "min_interval_ms": 1000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://nominatim.openstreetmap.org/search?q=Yosemite+Valley&format=jsonv2&limit=2",
+        "https://nominatim.openstreetmap.org/reverse?lat=37.7456&lon=-119.5936&format=jsonv2",
+        "https://overpass-api.de/api/interpreter?data=[out:json];node(358777768);out;"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "nominatim.openstreetmap.org"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/search"
+              },
+              {
+                "pathPrefix": "/reverse"
+              },
+              {
+                "pathPrefix": "/lookup"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "jsonv2"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "openstreetmap_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "overpass-api.de"
+            ],
+            "pathPrefix": "/api/interpreter"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "openstreetmap_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "openstreetmap",
+          "match": {
+            "hosts": [
+              "www.openstreetmap.org",
+              "openstreetmap.org"
+            ],
+            "exactSegments": false
+          },
+          "mode": "openstreetmap_html"
+        }
+      ]
     },
     {
       "id": "oracle-commerce",
@@ -18080,6 +20069,86 @@
       ]
     },
     {
+      "id": "recreation-gov-ridb",
+      "name": "Recreation.gov & RIDB API",
+      "category": "public-records",
+      "description": "Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.gov Campground JSON-LD / SSR HTML fallback and strict robots politeness.",
+      "domains": [
+        "ridb.recreation.gov",
+        "www.recreation.gov",
+        "recreation.gov"
+      ],
+      "auth_mode": "key",
+      "strict_robots": true,
+      "min_interval_ms": 10000,
+      "exampleUrls": [
+        "https://www.recreation.gov/camping/campgrounds/232447",
+        "https://ridb.recreation.gov/api/v1/facilities/232447"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "ridb.recreation.gov"
+            ],
+            "pathPrefix": "/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "ridb_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.recreation.gov",
+              "recreation.gov"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "camping",
+              "campgrounds",
+              {
+                "param": "facilityId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://ridb.recreation.gov/api/v1/facilities/{facilityId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "ridb_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "recreation-gov-ridb",
+          "match": {
+            "hosts": [
+              "www.recreation.gov",
+              "recreation.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "recreation_gov_html"
+        }
+      ]
+    },
+    {
       "id": "reddit-thread",
       "name": "Reddit Threads & Comments",
       "category": "commerce-social",
@@ -18598,6 +20667,38 @@
           }
         ]
       }
+    },
+    {
+      "id": "rxnorm-rxnav",
+      "name": "NLM RxNorm / RxNav",
+      "category": "research-health",
+      "description": "National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, concept properties, drug groups, and approximate term matches.",
+      "domains": [
+        "rxnav.nlm.nih.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor",
+        "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json",
+        "https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/REST/",
+            "pathSuffix": ".json"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "rxnorm_json"
+          }
+        }
+      ]
     },
     {
       "id": "saleor",
@@ -20111,6 +22212,90 @@
             "exactSegments": false
           },
           "mode": "smartetailing_html"
+        }
+      ]
+    },
+    {
+      "id": "smithsonian-open-access",
+      "name": "Smithsonian Open Access",
+      "category": "public-records",
+      "description": "Smithsonian Open Access API v1.0 adapter (api.si.edu/openaccess) via api.data.gov key helper with HTML fallback.",
+      "domains": [
+        "si.edu",
+        "www.si.edu",
+        "api.si.edu"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://api.si.edu/openaccess/api/v1.0/search?q=apollo",
+        "https://api.si.edu/openaccess/api/v1.0/content/edanmdm:nasm_A19700102000",
+        "https://www.si.edu/object/apollo-11-command-module-columbia:nasm_A19700102000"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.si.edu"
+            ],
+            "pathPrefix": "/openaccess/api/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "smithsonian_open_access_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "si.edu",
+              "www.si.edu"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "object",
+              {
+                "param": "objectSlug",
+                "charset": "url_seg",
+                "minLen": 4,
+                "maxLen": 160
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.si.edu/openaccess/api/v1.0/search?q={objectSlug}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "smithsonian_open_access_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "smithsonian-open-access",
+          "match": {
+            "hosts": [
+              "si.edu",
+              "www.si.edu"
+            ],
+            "exactSegments": false,
+            "reservedFirstSegment": [
+              "search",
+              "admin",
+              "core"
+            ]
+          },
+          "mode": "smithsonian_open_access_html"
         }
       ]
     },
@@ -22990,6 +25175,83 @@
       ]
     },
     {
+      "id": "transitland-gtfs",
+      "name": "Transitland GTFS Registry",
+      "category": "public-records",
+      "description": "Transitland v2 REST API (apikey header on apex transit.land) for GTFS feeds/operators/routes/stops with www.transit.land/data/feeds HTML fallback.",
+      "domains": [
+        "transit.land",
+        "www.transit.land"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://transit.land/api/v2/rest/feeds?limit=1",
+        "https://www.transit.land/data/feeds/f-9q9-bart"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "transit.land"
+            ],
+            "pathPrefix": "/api/v2/rest/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "transitland_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.transit.land",
+              "transit.land"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "data",
+              "feeds",
+              {
+                "param": "feedId",
+                "charset": "alnum_dash",
+                "minLen": 2,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://transit.land/api/v2/rest/feeds/{feedId}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "transitland_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "transitland-gtfs",
+          "match": {
+            "hosts": [
+              "www.transit.land",
+              "transit.land"
+            ],
+            "exactSegments": false
+          },
+          "mode": "transitland_html"
+        }
+      ]
+    },
+    {
       "id": "treasury-fiscal-data",
       "name": "U.S. Treasury Fiscal Data",
       "category": "finance",
@@ -23777,6 +26039,510 @@
       ]
     },
     {
+      "id": "usfs-blm-trails",
+      "name": "USFS & BLM Trails ArcGIS Services",
+      "category": "public-records",
+      "description": "US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/FeatureServer layer metadata and /query feature adapter, scoped off *.arcgis.com.",
+      "domains": [
+        "apps.fs.usda.gov",
+        "gis.blm.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0?f=json",
+        "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?where=1%3D1&outFields=trail_name,trail_no,trail_type,trail_class,trail_surface,segment_length,admin_org,managing_org,national_trail_designation,accessibility_status&returnGeometry=false&resultRecordCount=2&f=json",
+        "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json",
+        "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recs_pts/MapServer/0?f=json",
+        "https://gis.blm.gov/arcgis/rest/services/transportation/BLM_Natl_GTLF_Public_Display/MapServer?f=json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "apps.fs.usda.gov"
+                ],
+                "pathPrefix": "/arcx/rest/services/",
+                "pathSuffix": "/query"
+              },
+              {
+                "hosts": [
+                  "gis.blm.gov"
+                ],
+                "pathPrefix": "/arcgis/rest/services/",
+                "pathSuffix": "/query"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "f": "json"
+            },
+            "defaultQueryParams": {
+              "where": "1=1",
+              "outFields": "*",
+              "returnGeometry": "false",
+              "resultRecordCount": "25"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "usfs_blm_trails_json"
+          }
+        },
+        {
+          "match": {
+            "anyOf": [
+              {
+                "hosts": [
+                  "apps.fs.usda.gov"
+                ],
+                "pathPrefix": "/arcx/rest/services/",
+                "arcgisRestLayer": true
+              },
+              {
+                "hosts": [
+                  "gis.blm.gov"
+                ],
+                "pathPrefix": "/arcgis/rest/services/",
+                "arcgisRestLayer": true
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "f": "json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "usfs_blm_trails_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "usgs-earthquakes",
+      "name": "USGS Earthquake Hazards Program",
+      "category": "research-health",
+      "description": "USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSON twins.",
+      "domains": [
+        "earthquake.usgs.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+        "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=5&minmagnitude=4.5",
+        "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k/executive"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "earthquake.usgs.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/earthquakes/feed/"
+              },
+              {
+                "pathPrefix": "/fdsnws/event/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "usgs_earthquakes_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "earthquake.usgs.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "earthquakes",
+              "eventpage",
+              {
+                "param": "eventId",
+                "charset": "alnum_dash",
+                "minLen": 4,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid={eventId}&format=geojson",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "usgs_earthquakes_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "usgs-water",
+      "name": "USGS Water Services & OGC API",
+      "category": "research-health",
+      "description": "USGS NWIS Water Services (WaterML JSON and tab-delimited RDB) and api.waterdata.usgs.gov OGC API GeoJSON adapter.",
+      "domains": [
+        "waterservices.usgs.gov",
+        "api.waterdata.usgs.gov",
+        "waterdata.usgs.gov"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01646500&parameterCd=00060,00065",
+        "https://waterservices.usgs.gov/nwis/site/?format=rdb&sites=01646500",
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?limit=1"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "waterservices.usgs.gov"
+            ],
+            "pathPrefix": "/nwis/",
+            "queryParams": [
+              {
+                "name": "format",
+                "param": "fmt",
+                "allowValues": [
+                  "rdb",
+                  "rdb,1.0"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "text/plain",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "textMode": "usgs_water_rdb"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "waterservices.usgs.gov"
+            ],
+            "pathPrefix": "/nwis/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "json"
+            },
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "usgs_water_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.waterdata.usgs.gov"
+            ],
+            "pathPrefix": "/ogcapi/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "usgs_water_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "waterdata.usgs.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "monitoring-location",
+              {
+                "param": "siteNo",
+                "charset": "digits",
+                "minLen": 5,
+                "maxLen": 15
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites={siteNo}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "usgs_water_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "uspto-patentsview",
+      "name": "USPTO PatentsView & Open Data Portal",
+      "category": "public-records",
+      "description": "USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JSON adapter with HTML fallback.",
+      "domains": [
+        "patentsview.org",
+        "www.patentsview.org",
+        "search.patentsview.org",
+        "api.patentsview.org",
+        "api.uspto.gov",
+        "data.uspto.gov"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://api.uspto.gov/api/v1/patent/applications/16330077",
+        "https://api.uspto.gov/api/v1/patent/applications/search?q=16330077",
+        "https://data.uspto.gov/support/transition-guide/patentsview"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.uspto.gov"
+            ],
+            "pathPrefix": "/api/v1/patent/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_patentsview_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.patentsview.org"
+            ],
+            "pathPrefix": "/api/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_patentsview_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "patentsview.org",
+              "www.patentsview.org",
+              "search.patentsview.org",
+              "data.uspto.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "patent",
+              {
+                "param": "patentId",
+                "charset": "alnum_dash",
+                "minLen": 5,
+                "maxLen": 24
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.uspto.gov/api/v1/patent/applications/search?q={patentId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_patentsview_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "patentsview.org",
+              "www.patentsview.org",
+              "search.patentsview.org",
+              "data.uspto.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "patents",
+              {
+                "param": "patentId",
+                "charset": "alnum_dash",
+                "minLen": 5,
+                "maxLen": 24
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.uspto.gov/api/v1/patent/applications/search?q={patentId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_patentsview_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "uspto-patentsview",
+          "match": {
+            "hosts": [
+              "patentsview.org",
+              "www.patentsview.org",
+              "search.patentsview.org",
+              "data.uspto.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "uspto_patentsview_html"
+        }
+      ]
+    },
+    {
+      "id": "uspto-ppubs",
+      "name": "USPTO Patent Public Search (PPUBS)",
+      "category": "public-records",
+      "description": "USPTO Patent Public Search (ppubs.uspto.gov) HTML adapter rejecting empty SPA shells.",
+      "domains": [
+        "ppubs.uspto.gov",
+        "patft.uspto.gov"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://ppubs.uspto.gov/basic/"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "uspto-ppubs",
+          "match": {
+            "hosts": [
+              "ppubs.uspto.gov",
+              "patft.uspto.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "uspto_ppubs_html"
+        }
+      ]
+    },
+    {
+      "id": "uspto-tsdr",
+      "name": "USPTO TSDR Trademark Status",
+      "category": "public-records",
+      "description": "USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless tsdr.uspto.gov/statusview HTML fallback.",
+      "domains": [
+        "tsdr.uspto.gov",
+        "tsdrapi.uspto.gov"
+      ],
+      "auth_mode": "key",
+      "min_interval_ms": 1000,
+      "exampleUrls": [
+        "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json",
+        "https://tsdr.uspto.gov/statusview/sn78787878"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "tsdrapi.uspto.gov"
+            ],
+            "pathPrefix": "/ts/cd/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_tsdr_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "tsdr.uspto.gov"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "statusview",
+              {
+                "param": "caseNum",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/{caseNum}/info.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "uspto_tsdr_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "uspto-tsdr",
+          "match": {
+            "hosts": [
+              "tsdr.uspto.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "uspto_tsdr_html"
+        }
+      ]
+    },
+    {
       "id": "vanilla-forums",
       "name": "Vanilla Forums",
       "category": "commerce-social",
@@ -23951,6 +26717,75 @@
             "exactSegments": false
           },
           "mode": "vtex_html"
+        }
+      ]
+    },
+    {
+      "id": "weather-gov",
+      "name": "National Weather Service (weather.gov)",
+      "category": "research-health",
+      "description": "NOAA National Weather Service GeoJSON API (points, gridpoint forecasts, active alerts, observations) and forecast.weather.gov HTML extractor with identifying User-Agent.",
+      "domains": [
+        "weather.gov",
+        "www.weather.gov",
+        "api.weather.gov",
+        "forecast.weather.gov"
+      ],
+      "auth_mode": "pub",
+      "user_agent_profile": "weather-gov",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892",
+        "https://api.weather.gov/points/39.7456,-97.0892",
+        "https://api.weather.gov/alerts/active?area=KS"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.weather.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/points/"
+              },
+              {
+                "pathPrefix": "/gridpoints/"
+              },
+              {
+                "pathPrefix": "/alerts"
+              },
+              {
+                "pathPrefix": "/stations/"
+              },
+              {
+                "pathPrefix": "/zones/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/geo+json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "weather_gov_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "weather-gov",
+          "match": {
+            "hosts": [
+              "weather.gov",
+              "www.weather.gov",
+              "forecast.weather.gov"
+            ],
+            "exactSegments": false
+          },
+          "mode": "weather_gov_html"
         }
       ]
     },

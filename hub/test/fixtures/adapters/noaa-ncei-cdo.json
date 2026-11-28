@@ -1,0 +1,37 @@
+{
+  "adapterId": "noaa-ncei-cdo",
+  "mode": "twin",
+  "inputUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2",
+  "expectedFetchUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2",
+  "mockPayload": "{\"metadata\":{\"resultset\":{\"offset\":1,\"count\":11,\"limit\":2}},\"results\":[{\"uid\":\"gov.noaa.ncdc:C00861\",\"mindate\":\"1763-01-01\",\"maxdate\":\"2026-11-25\",\"name\":\"Daily Summaries\",\"datacoverage\":1,\"id\":\"GHCND\"},{\"uid\":\"gov.noaa.ncdc:C00946\",\"mindate\":\"1763-01-01\",\"maxdate\":\"2026-10-01\",\"name\":\"Global Summary of the Month\",\"datacoverage\":1,\"id\":\"GSOM\"}]}",
+  "expectTitleIncludes": "NOAA NCEI",
+  "expectMarkdownIncludes": [
+    "GHCND",
+    "Daily Summaries",
+    "1763-01-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "missing-token-400",
+      "status": 400,
+      "payload": "{\"status\":\"400\",\"message\":\"Token parameter is required.\"}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"404\",\"message\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ncei.noaa.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Request Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>NCEI CDO</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

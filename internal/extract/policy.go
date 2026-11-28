@@ -198,8 +198,8 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 	}
 	var cands []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
-	push := func(a *DeclarativeAdapterManifest) {
-		if a == nil || a.UniversalEngine || seen[a] {
+	push := func(a *DeclarativeAdapterManifest, allowUniversal bool) {
+		if a == nil || (!allowUniversal && a.UniversalEngine) || seen[a] {
 			return
 		}
 		if a.UserAgentProfile != "" || a.MinIntervalMs > 0 || a.MaxCacheTtlMs > 0 || a.MaxConcurrent > 0 || a.StrictRobots {
@@ -208,21 +208,21 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 		}
 	}
 	for _, a := range reg.byHost[host] {
-		push(a)
+		push(a, true)
 	}
 	for _, w := range reg.wildcards {
 		switch w.kind {
 		case "suffix":
 			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter)
+				push(w.adapter, false)
 			}
 		case "prefix":
 			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter)
+				push(w.adapter, false)
 			}
 		case "infix":
 			if matchesHostPatternLinearGo(host, w.pattern) {
-				push(w.adapter)
+				push(w.adapter, false)
 			}
 		}
 	}

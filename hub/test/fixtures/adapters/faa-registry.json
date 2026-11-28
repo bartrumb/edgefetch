@@ -1,0 +1,36 @@
+{
+  "adapterId": "faa-registry",
+  "mode": "html",
+  "inputUrl": "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101",
+  "mockPayload": "<!doctype html><html><head><title>FAA Registry - Aircraft - N-Number Inquiry</title></head><body><h1>FAA REGISTRY</h1><table><caption class=\"devkit-table-title\">Aircraft Description</caption><tbody><tr><td data-label=\"Serial Number\">208B0101</td><td data-label=\"Status\">Valid</td><td data-label=\"Manufacturer Name\">CESSNA</td><td data-label=\"Model\">208B</td><td data-label=\"Mfr Year\">1989</td><td data-label=\"Aircraft Type\">Fixed Wing Single-Engine</td><td data-label=\"Engine Type\">Turbo-Prop</td><td data-label=\"Mode S Code (Base 16 / Hex)\">A0041C</td></tr></tbody></table></body></html>",
+  "expectTitleIncludes": "N101",
+  "expectMarkdownIncludes": [
+    "208B0101",
+    "CESSNA",
+    "208B",
+    "A0041C"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-403-akamai-access-denied",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server.</p></body></html>"
+    },
+    {
+      "name": "http-404-no-aircraft-found",
+      "status": 404,
+      "payload": "<html><head><title>FAA Registry - No Aircraft Found</title></head><body><h1>No Aircraft Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://registry.faa.gov/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FAA Registry</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

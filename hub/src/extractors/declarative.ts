@@ -485,7 +485,40 @@ export type DeclarativeJsonMode =
   | 'usda_fdc_json'
   | 'usda_nass_json'
   | 'college_scorecard_json'
-  | 'nces_ipeds_json';
+  | 'nces_ipeds_json'
+  | 'nppes_npi_json'
+  | 'cms_data_json'
+  | 'dailymed_list_json'
+  | 'rxnorm_json'
+  | 'medlineplus_connect_json'
+  | 'cdc_healthdata_json'
+  | 'samhsa_locator_json'
+  | 'fmcsa_safer_json'
+  | 'bts_transtats_json'
+  | 'transitland_json'
+  | 'fueleconomy_json'
+  | 'weather_gov_json'
+  | 'noaa_ncei_cdo_json'
+  | 'noaa_tides_json'
+  | 'usgs_water_json'
+  | 'usgs_earthquakes_json'
+  | 'nasa_apis_json'
+  | 'epa_envirofacts_json'
+  | 'airnow_json'
+  | 'fema_openfema_json'
+  | 'nps_json'
+  | 'ridb_json'
+  | 'usfs_blm_trails_json'
+  | 'openstreetmap_json'
+  | 'uspto_patentsview_json'
+  | 'uspto_tsdr_json'
+  | 'copyright_office_json'
+  | 'loc_gov_json'
+  | 'chronicling_america_json'
+  | 'national_archives_json'
+  | 'dpla_json'
+  | 'smithsonian_open_access_json'
+  | 'hathitrust_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -499,7 +532,11 @@ export interface DeclarativeExtractSpec {
     | 'plain_markdown'
     | 'html_document'
     | 'kml_placemarks'
-    | 'fpds_atom_xml';
+    | 'fpds_atom_xml'
+    | 'dailymed_spl_xml'
+    | 'medlineplus_xml'
+    | 'fueleconomy_xml'
+    | 'usgs_water_rdb';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -670,7 +707,35 @@ export type DeclarativeHtmlMode =
   | 'eia_html'
   | 'usda_fdc_html'
   | 'college_scorecard_html'
-  | 'nces_ipeds_html';
+  | 'nces_ipeds_html'
+  | 'nppes_npi_html'
+  | 'cms_data_html'
+  | 'dailymed_html'
+  | 'medlineplus_html'
+  | 'cdc_wonder_html'
+  | 'hrsa_samhsa_html'
+  | 'fmcsa_safer_html'
+  | 'faa_registry_html'
+  | 'bts_transtats_html'
+  | 'transitland_html'
+  | 'auto_dealer_html'
+  | 'weather_gov_html'
+  | 'noaa_ncei_html'
+  | 'noaa_tides_html'
+  | 'epa_echo_html'
+  | 'airnow_html'
+  | 'nps_html'
+  | 'recreation_gov_html'
+  | 'openstreetmap_html'
+  | 'uspto_patentsview_html'
+  | 'uspto_tsdr_html'
+  | 'uspto_ppubs_html'
+  | 'copyright_office_html'
+  | 'loc_gov_html'
+  | 'chronicling_america_html'
+  | 'national_archives_html'
+  | 'dpla_html'
+  | 'smithsonian_open_access_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

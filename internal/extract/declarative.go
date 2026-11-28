@@ -4476,6 +4476,12 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave2cMoneyTextMode(ext.TextMode) {
 		return FormatWave2cMoneyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave2cHealthTransportTextMode(ext.TextMode) {
+		return FormatWave2cHealthTransportTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2cScienceTextMode(ext.TextMode) {
+		return FormatWave2cScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5239,6 +5245,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2cEconJSONMode(ext.JSONMode) {
 		return wave2cEconFormatJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cHealthTransportJSONMode(ext.JSONMode) {
+		return FormatWave2cHealthTransportJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cScienceJSONMode(ext.JSONMode) {
+		return FormatWave2cScienceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2cIpArchivesJSONMode(ext.JSONMode) {
+		return FormatWave2cIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {

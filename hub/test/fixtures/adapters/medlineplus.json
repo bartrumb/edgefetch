@@ -1,0 +1,37 @@
+{
+  "adapterId": "medlineplus",
+  "mode": "twin",
+  "inputUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2",
+  "expectedFetchUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><nlmSearchResult><term>diabetes</term><file>viv_abc123</file><server>pvlbsrch16</server><count>295</count><retstart>0</retstart><retmax>2</retmax><list num=\"295\" start=\"0\" per=\"2\"><document rank=\"0\" url=\"https://medlineplus.gov/diabetes.html\"><content name=\"title\">&lt;span class=\"qt0\"&gt;Diabetes&lt;/span&gt;</content><content name=\"organizationName\">National Library of Medicine</content><content name=\"FullSummary\">&lt;p&gt;Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.&lt;/p&gt;</content></document></list></nlmSearchResult>",
+  "expectTitleIncludes": "diabetes",
+  "expectMarkdownIncludes": [
+    "Diabetes",
+    "National Library of Medicine",
+    "blood glucose"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>404</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-sorrypages",
+      "status": 200,
+      "finalUrl": "https://medlineplus.gov/sorrypages/generic.html",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>Sorry</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-search-result",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><nlmSearchResult><term>zzzzz</term><count>0</count><list num=\"0\" start=\"0\" per=\"2\"></list></nlmSearchResult>"
+    }
+  ]
+}

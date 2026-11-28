@@ -2975,7 +2975,7 @@ const NON_DECLARATIVE_ATS_TRUSTED_HOSTS: Record<string, readonly string[]> = {
 
 const WORKDAY_HOST_TENANT_RE = /^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$/;
 const TWIN_REDIRECT_ERROR_PATH_RE =
-  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:error|errors|404(?:-page)?|not-found)(?:\/.*|\.html?)?\/?$/i;
+  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:error|errors|404(?:-page)?|not-found|sorrypages?)(?:\/.*|\.html?)?\/?$/i;
 
 function computeMarkdownBudgetWithRecords<T>(
   maxChars: number | undefined,
@@ -3086,6 +3086,18 @@ export function isTrustedTwinRedirectUrl(
     if (
       TWIN_REDIRECT_ERROR_PATH_RE.test(checked.url.pathname) &&
       !TWIN_REDIRECT_ERROR_PATH_RE.test(initParsed.pathname)
+    ) {
+      return false;
+    }
+    const finalHostCheck = checked.url.hostname.toLowerCase().replace(/\.$/, '');
+    const initHostCheck = initParsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (
+      (finalHostCheck === 'transtats.bts.gov' ||
+        finalHostCheck === 'www.transtats.bts.gov' ||
+        initHostCheck === 'transtats.bts.gov' ||
+        initHostCheck === 'www.transtats.bts.gov') &&
+      /^\/homepage\.asp\/?$/i.test(checked.url.pathname) &&
+      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
     ) {
       return false;
     }
@@ -5190,6 +5202,22 @@ export async function executeScrapeCall(params: {
             'govinfo.gov full HTML document exceeded the 4 MiB WASM input budget; returned truncated primary HTML.',
           );
         }
+      }
+
+      if (
+        !formatted &&
+        !reusedTwinFetchRes &&
+        isKeyAuthTwin &&
+        activeKeyRes?.ok &&
+        twinItem &&
+        twinItem.outcome === 'ok' &&
+        isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)
+      ) {
+        reusedTwinFetchRes = {
+          status: 200,
+          via: twinVia,
+          bodyText: JSON.stringify({ results: [{ id: `twin-${registryTwin.id}`, ...twinItem }] }),
+        };
       }
 
       if (formatted && twinItem && formatted.markdown.trim().length > 0) {
@@ -8427,13 +8455,30 @@ export async function executeScrapeCall(params: {
   );
 
   // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
+  const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
+  const trimmedRawPrefixForState = rawBodyStr.replace(/^\ufeff/, '').trimStart().slice(0, 1);
+  const isJsonOrXmlForState =
+    !isHtmlBody &&
+    !isPdfResponse &&
+    !isOriginMarkdown &&
+    rawBodyStr.length > 0 &&
+    (rawCtLowerForState.includes('json') ||
+      rawCtLowerForState.includes('xml') ||
+      trimmedRawPrefixForState === '{' ||
+      trimmedRawPrefixForState === '[' ||
+      trimmedRawPrefixForState === '<');
+  const rawBodyForContentState = isHtmlBody
+    ? rawBodyStr
+    : isJsonOrXmlForState
+      ? rawBodyStr.slice(0, 65_536)
+      : undefined;
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: typeof item.status === 'number' ? item.status : 200,
     url: normalizedUrl,
     finalUrl,
     title: resolvedTitle,
     markdown: rawCleanMarkdown,
-    ...(isHtmlBody ? { rawHtml: rawBodyStr } : {}),
+    ...(rawBodyForContentState !== undefined ? { rawHtml: rawBodyForContentState } : {}),
     rendered: Boolean(item.rendered === true || renderedViaOut !== undefined),
     ...(htmlJobPosting?.validThrough ? { validThrough: htmlJobPosting.validThrough } : {}),
     nowMs: now,
@@ -9223,8 +9268,22 @@ export function isTwinRedirectedToErrorPage(fetchUrl: string, item: Record<strin
   const finalUrl = typeof item?.finalUrl === 'string' ? item.finalUrl : '';
   if (!finalUrl || finalUrl === fetchUrl) return false;
   try {
-    const finalPath = new URL(finalUrl).pathname;
-    if (finalPath === new URL(fetchUrl).pathname) return false;
+    const finParsed = new URL(finalUrl);
+    const initParsed = new URL(fetchUrl);
+    const finalPath = finParsed.pathname;
+    if (finalPath === initParsed.pathname) return false;
+    const finHost = finParsed.hostname.toLowerCase().replace(/\.$/, '');
+    const initHost = initParsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (
+      (finHost === 'transtats.bts.gov' ||
+        finHost === 'www.transtats.bts.gov' ||
+        initHost === 'transtats.bts.gov' ||
+        initHost === 'www.transtats.bts.gov') &&
+      /^\/homepage\.asp\/?$/i.test(finalPath) &&
+      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
+    ) {
+      return true;
+    }
     return /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/)?(?:errors?|40[34]|not-?found|page-?not-?found|notfound)(?:[/.]|$)/i.test(finalPath);
   } catch {
     return false;

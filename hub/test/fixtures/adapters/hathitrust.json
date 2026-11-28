@@ -1,0 +1,44 @@
+{
+  "adapterId": "hathitrust",
+  "mode": "twin",
+  "inputUrl": "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json",
+  "expectedFetchUrl": "https://catalog.hathitrust.org/api/volumes/brief/oclc/424023.json",
+  "mockPayload": "{\"records\":{\"000578050\":{\"recordURL\":\"https://catalog.hathitrust.org/Record/000578050\",\"titles\":[\"Infinite series\"],\"isbns\":[\"9780030110405\"],\"issns\":[],\"oclcs\":[\"424023\"],\"lccns\":[\"62009520\"],\"publishDates\":[\"1962\"]}},\"items\":[{\"orig\":\"University of Michigan\",\"fromRecord\":\"000578050\",\"htid\":\"mdp.39015025315527\",\"itemURL\":\"https://babel.hathitrust.org/cgi/pt?id=mdp.39015025315527\",\"rightsCode\":\"ic\",\"lastUpdate\":\"20260305\",\"usRightsString\":\"Limited (search-only)\"}]}",
+  "expectTitleIncludes": "Infinite series",
+  "expectMarkdownIncludes": [
+    "Infinite series",
+    "000578050",
+    "9780030110405",
+    "mdp.39015025315527",
+    "2026-03-05"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-records-200",
+      "status": 200,
+      "payload": "{\"records\":{},\"items\":[]}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://catalog.hathitrust.org/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Checking your browser before accessing catalog.hathitrust.org</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>HathiTrust</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

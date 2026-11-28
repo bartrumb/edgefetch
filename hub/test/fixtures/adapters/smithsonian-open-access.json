@@ -1,0 +1,43 @@
+{
+  "adapterId": "smithsonian-open-access",
+  "mode": "twin",
+  "inputUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=apollo",
+  "expectedFetchUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=apollo",
+  "mockPayload": "{\"status\":200,\"responseCode\":1,\"response\":{\"rowCount\":1,\"rows\":[{\"id\":\"edanmdm-nasm_A19700102000\",\"title\":\"Command Module, Apollo 11\",\"unitCode\":\"NASM\",\"type\":\"edanmdm\",\"url\":\"apollo-11-command-module-columbia:nasm_A19700102000\",\"content\":{\"descriptiveNonRepeating\":{\"title\":{\"content\":\"Command Module, Apollo 11\"},\"data_source\":\"National Air and Space Museum\",\"record_link\":\"https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000\"},\"freetext\":{\"date\":[{\"content\":\"1969\"}],\"topic\":[{\"content\":\"Spaceflight\"}]}}}]}}",
+  "expectTitleIncludes": "Command Module, Apollo 11",
+  "expectMarkdownIncludes": [
+    "Command Module, Apollo 11",
+    "National Air and Space Museum",
+    "1969",
+    "Spaceflight"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Object not found\"}}"
+    },
+    {
+      "name": "api-key-missing-403",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied. Get one at https://api.si.edu:443\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.si.edu/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>404</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Smithsonian request verification</title></head><body><div class=\"cf-browser-verification\">Just a moment...</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Smithsonian</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "adapterId": "uspto-patentsview",
+  "mode": "twin",
+  "inputUrl": "https://api.uspto.gov/api/v1/patent/applications/16330077",
+  "expectedFetchUrl": "https://api.uspto.gov/api/v1/patent/applications/16330077",
+  "mockPayload": "{\"count\":1,\"patentFileWrapperDataBag\":[{\"applicationNumberText\":\"16330077\",\"docketNumber\":\"PAT-16330077\",\"applicationMetaData\":{\"inventionTitle\":\"Thermal Management System for Battery Pack\",\"applicationTypeLabelName\":\"Utility\",\"applicationStatusCode\":150,\"applicationStatusDescriptionText\":\"Patented Case\",\"filingDate\":\"2019-03-14\",\"patentNumber\":\"11223344\",\"grantDate\":\"2022-01-18\",\"firstInventorName\":\"Jordan Taylor\",\"firstApplicantName\":\"Example Energy Systems Inc.\"}}]}",
+  "expectTitleIncludes": "Thermal Management System",
+  "expectMarkdownIncludes": [
+    "11223344",
+    "Thermal Management System for Battery Pack",
+    "Example Energy Systems Inc.",
+    "Patented Case"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":404,\"message\":\"Patent application not found\"}"
+    },
+    {
+      "name": "odp-unauthorized-401",
+      "status": 401,
+      "payload": "{\"message\":\"Unauthorized\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.uspto.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>USPTO Open Data Portal is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>USPTO Open Data Portal</title></head><body><app-root></app-root><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

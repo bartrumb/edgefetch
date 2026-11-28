@@ -55,6 +55,7 @@ export interface OfficialApiKeyProviderSpec {
   envKeyName: string;
   vaultProvider: string;
   aliases?: readonly string[];
+  fallbackDemoKey?: string;
   defaultInjection?: {
     kind: 'header' | 'query';
     name: string;
@@ -165,63 +166,64 @@ const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpe
     provider: 'noaa-ncei-cdo',
     envKeyName: 'NOAA_NCEI_TOKEN',
     vaultProvider: 'noaa-ncei-cdo',
-    aliases: ['NOAA_NCEI_TOKEN'],
+    aliases: ['ncei', 'ncei-cdo', 'noaa-cdo', 'NOAA_NCEI_TOKEN'],
     defaultInjection: { kind: 'header', name: 'token' },
   },
   'nasa-apis': {
     provider: 'nasa-apis',
     envKeyName: 'NASA_API_KEY',
     vaultProvider: 'nasa-apis',
-    aliases: ['NASA_API_KEY'],
+    aliases: ['nasa', 'api.nasa.gov', 'NASA_API_KEY'],
+    fallbackDemoKey: 'DEMO_KEY',
     defaultInjection: { kind: 'query', name: 'api_key' },
   },
   airnow: {
     provider: 'airnow',
     envKeyName: 'AIRNOW_API_KEY',
     vaultProvider: 'airnow',
-    aliases: ['AIRNOW_API_KEY'],
+    aliases: ['airnowapi', 'airnow.gov', 'airnowapi.org', 'AIRNOW_API_KEY'],
     defaultInjection: { kind: 'query', name: 'API_KEY' },
   },
   'recreation-gov-ridb': {
     provider: 'recreation-gov-ridb',
     envKeyName: 'RECREATION_GOV_API_KEY',
     vaultProvider: 'recreation-gov-ridb',
-    aliases: ['RECREATION_GOV_API_KEY'],
+    aliases: ['ridb', 'recreation-gov', 'ridb.recreation.gov', 'RECREATION_GOV_API_KEY'],
     defaultInjection: { kind: 'header', name: 'apikey' },
   },
   'fmcsa-safer': {
     provider: 'fmcsa-safer',
     envKeyName: 'FMCSA_WEB_KEY',
     vaultProvider: 'fmcsa-safer',
-    aliases: ['FMCSA_WEB_KEY'],
+    aliases: ['fmcsa', 'qcmobile', 'safer', 'FMCSA_WEB_KEY'],
     defaultInjection: { kind: 'query', name: 'webKey' },
   },
   'transitland-gtfs': {
     provider: 'transitland-gtfs',
     envKeyName: 'TRANSITLAND_API_KEY',
     vaultProvider: 'transitland-gtfs',
-    aliases: ['TRANSITLAND_API_KEY'],
+    aliases: ['transitland', 'TRANSITLAND_API_KEY'],
     defaultInjection: { kind: 'header', name: 'apikey' },
   },
   'uspto-patentsview': {
     provider: 'uspto-patentsview',
     envKeyName: 'USPTO_API_KEY',
     vaultProvider: 'uspto-patentsview',
-    aliases: ['USPTO_API_KEY'],
+    aliases: ['patentsview', 'PATENTSVIEW_API_KEY', 'uspto-odp', 'USPTO_ODP_API_KEY', 'USPTO_API_KEY'],
     defaultInjection: { kind: 'header', name: 'X-Api-Key' },
   },
   'uspto-tsdr': {
     provider: 'uspto-tsdr',
     envKeyName: 'USPTO_API_KEY',
     vaultProvider: 'uspto-tsdr',
-    aliases: ['USPTO_API_KEY'],
+    aliases: ['tsdr', 'USPTO_TSDR_API_KEY', 'USPTO_API_KEY'],
     defaultInjection: { kind: 'header', name: 'USPTO-API-KEY' },
   },
   'national-archives': {
     provider: 'national-archives',
     envKeyName: 'NARA_API_KEY',
     vaultProvider: 'national-archives',
-    aliases: ['NARA_API_KEY'],
+    aliases: ['nara', 'NARA_CATALOG_API_KEY', 'NARA_API_KEY'],
     defaultInjection: { kind: 'header', name: 'X-Api-Key' },
   },
   dpla: {
@@ -844,7 +846,7 @@ export function createInMemoryApiKeyVaultStore(): ApiKeyVaultStore {
   });
 }
 
-export type OfficialApiKeySource = 'vault' | 'caller' | 'env';
+export type OfficialApiKeySource = 'vault' | 'caller' | 'env' | 'demo';
 
 export type ResolveOfficialApiKeyResult =
   | {
@@ -1149,6 +1151,21 @@ export async function resolveOfficialApiKey(params: {
       vaultProvider: spec.vaultProvider,
       requiresPrivateVisibility: false,
       keyScope,
+    };
+  }
+
+  // (3b) Official demo fallback key (e.g. NASA DEMO_KEY) — never requires private visibility
+  if (typeof spec.fallbackDemoKey === 'string' && spec.fallbackDemoKey.trim().length > 0) {
+    const demoKey = spec.fallbackDemoKey.trim();
+    return {
+      ok: true,
+      apiKey: demoKey,
+      source: 'demo',
+      provider: spec.provider,
+      envKeyName: spec.envKeyName,
+      vaultProvider: spec.vaultProvider,
+      requiresPrivateVisibility: false,
+      keyScope: `demo:${spec.provider}`,
     };
   }
 

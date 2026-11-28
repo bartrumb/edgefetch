@@ -61,7 +61,7 @@ EdgeFetch uses a **two-tier tuning model** so upstream callers can tune crawls p
 | Option / Env | Default | Behavior |
 |---|---|---|
 | `pause_ms` (`EDGEFETCH_PAUSE_MS`) | `1000` (add-on and env default; also the minimum) | **Hard minimum** per-host delay in ms. Upstream calls requesting a smaller `pauseMs` are clamped up to this floor. |
-| `pause_jitter_ms` (`EDGEFETCH_PAUSE_JITTER_MS`) | `1500` (add-on and env default) | **Hard minimum** random positive jitter (`[0, jitter)`) added to `pause_ms` on every fetch. |
+| `pause_jitter_ms` (`EDGEFETCH_PAUSE_JITTER_MS`) | `400` (add-on and env default) | **Hard minimum** random positive jitter (`[0, jitter)`) added to `pause_ms` on every fetch. |
 | `allowed_hosts` (`EDGEFETCH_ALLOWED_HOSTS`) | `[]` (all public HTTPS) | Optional domain suffix allowlist (e.g. `example.com` permits `example.com` and `*.example.com`). Regardless of this list, `RejectNonPublicPeer` **always** blocks RFC 1918 LANs, loopback, Tailscale `100.64/10`, cloud metadata, and NAT64/6to4/Teredo IPv6 ranges at dial time. |
 | `robots_bypass_hosts` (`EDGEFETCH_ROBOTS_BYPASS_HOSTS`) | `[]` (strict RFC 9309 on all hosts) | Owner-explicit domain suffix allowlist (paired with `ROBOTS_BYPASS_HOSTS` on the Hub) permitting `respectRobots: false` **only** on domains you own or hold explicit partner authorization to crawl. Audited in `hub_events`. |
 | `Concurrency` | Fixed `1` on agents | Edge nodes always serialize outbound jobs (`Concurrency = 1`) to protect residential upload bandwidth. |

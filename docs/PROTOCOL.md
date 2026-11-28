@@ -112,7 +112,7 @@ When `AgentHubDO` selects an idle, non-cooled-down node matching the job's requi
     "options": {
       "concurrency": 1,
       "pauseMs": 1000,
-      "pauseJitterMs": 1500,
+      "pauseJitterMs": 400,
       "timeoutMs": 30000,
       "includeBody": true,
       "respectRobots": true

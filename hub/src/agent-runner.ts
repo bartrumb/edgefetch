@@ -343,10 +343,28 @@ export function buildAgentFocusQuery(modelQuery: string | undefined, request: st
   return terms.slice(0, 12).join(' ');
 }
 
+/** Fewest distinct focus terms a section heading must contain to be taken first. */
+const AGENT_HEADING_MIN_TERMS = 2;
+
+/** Cuts `text` to at most `max` characters, preferring a paragraph (or line) boundary in the last 40%. */
+function clipAtParagraph(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const slice = text.slice(0, max);
+  const para = slice.lastIndexOf('\n\n');
+  if (para > max * 0.6) return slice.slice(0, para).trimEnd();
+  const line = slice.lastIndexOf('\n');
+  if (line > max * 0.6) return slice.slice(0, line).trimEnd();
+  return `${slice.trimEnd()}…`;
+}
+
 /**
  * Builds the agent's view of a page. A page that fits in `budget` is returned whole. A longer page is the opening
- * `AGENT_PAGE_HEAD_CHARS` plus the passages most relevant to `focus` (BM25-ranked with the hub's search chunker), in
- * page order, so facts deep in a long page (e.g. later sections of release notes) are not cut off.
+ * `AGENT_PAGE_HEAD_CHARS` plus, in page order:
+ *  1. the opening passage of every section whose heading names at least `AGENT_HEADING_MIN_TERMS` focus terms
+ *     (e.g. "New crypto/mldsa package" for "new packages"), each clipped to a fair share of the budget so one long
+ *     section cannot crowd out short ones. Score ranking alone can miss these: a short, link-dense section is
+ *     down-weighted as boilerplate and may share no other term with the request;
+ *  2. then the passages BM25-ranked most relevant to `focus` (the hub's search chunker/ranker), while they fit.
  */
 export function focusPageForAgent(markdown: string, focus: string, budget: number): { text: string; focused: boolean } {
   if (markdown.length <= budget || !focus.trim()) {
@@ -355,27 +373,44 @@ export function focusPageForAgent(markdown: string, focus: string, budget: numbe
   let head = markdown.slice(0, AGENT_PAGE_HEAD_CHARS);
   const paraEnd = head.lastIndexOf('\n\n');
   if (paraEnd > AGENT_PAGE_HEAD_CHARS / 2) head = head.slice(0, paraEnd);
-  const ranked = rankChunksInMemory(chunkMarkdownForSearch(markdown), focus, 12).filter((c) => c.score > 0);
-  if (ranked.length === 0) return { text: markdown.slice(0, budget), focused: false };
+  const chunks = chunkMarkdownForSearch(markdown);
+  const ranked = rankChunksInMemory(chunks, focus, 20).filter((c) => c.score > 0);
+  const focusTerms = [...new Set(focus.toLowerCase().split(/\s+/).filter(Boolean))];
+
+  // Sections whose heading names the request: first chunk of each, most matched terms first.
+  const sectionFirst = new Map<string, (typeof chunks)[number]>();
+  for (const c of chunks) {
+    if (c.heading && !sectionFirst.has(c.heading)) sectionFirst.set(c.heading, c);
+  }
+  const headingHits = [...sectionFirst.values()]
+    .map((c) => {
+      const headingTerms = new Set(c.heading.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []);
+      return { chunk: c, matched: focusTerms.filter((t) => headingTerms.has(t)).length };
+    })
+    .filter((h) => h.matched >= AGENT_HEADING_MIN_TERMS)
+    .sort((a, b) => b.matched - a.matched || a.chunk.ordinal - b.chunk.ordinal);
+  if (ranked.length === 0 && headingHits.length === 0) return { text: markdown.slice(0, budget), focused: false };
+
   const note = '\n\n[Long page: showing its opening and the passages most relevant to the request.]';
   const remaining = budget - head.length - note.length;
-  const picked: typeof ranked = [];
+  const share = Math.max(600, Math.floor(budget / 8));
+  const picked = new Map<number, { ordinal: number; heading: string; text: string }>();
   let used = 0;
-  for (const c of ranked) {
-    const t = c.text.trim();
-    if (!t || head.includes(t.slice(0, 120))) continue;
+  const take = (c: { ordinal: number; heading: string; text: string }, maxChars: number): void => {
+    if (picked.has(c.ordinal)) return;
+    const t = clipAtParagraph(c.text.trim(), maxChars);
+    if (!t || head.includes(t.slice(0, 120))) return;
     const cost = t.length + 8 + (c.heading ? c.heading.length + 4 : 0);
-    if (used + cost > remaining) continue;
-    picked.push(c);
+    if (used + cost > remaining) return;
+    picked.set(c.ordinal, { ordinal: c.ordinal, heading: c.heading, text: t });
     used += cost;
-  }
-  if (picked.length === 0) return { text: markdown.slice(0, budget), focused: false };
-  const body = picked
+  };
+  for (const h of headingHits) take(h.chunk, share);
+  for (const c of ranked) take(c, remaining);
+  if (picked.size === 0) return { text: markdown.slice(0, budget), focused: false };
+  const body = [...picked.values()]
     .sort((a, b) => a.ordinal - b.ordinal)
-    .map((c) => {
-      const t = c.text.trim();
-      return !c.heading || /^#{1,6}\s+/.test(t) ? t : `## ${c.heading}\n${t}`;
-    })
+    .map((c) => (!c.heading || /^#{1,6}\s+/.test(c.text) ? c.text : `## ${c.heading}\n${c.text}`))
     .join('\n\n...\n\n');
   return { text: `${head.trim()}\n\n...\n\n${body}${note}`, focused: true };
 }

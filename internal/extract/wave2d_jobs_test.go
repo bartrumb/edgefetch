@@ -523,3 +523,24 @@ func TestWave2dJobsCornerstonePascalCaseAndStateJobsNYRows(t *testing.T) {
 		t.Fatalf("expected invalid NY StateJobs vacancy to be rejected")
 	}
 }
+
+func TestWave2dJobsNormalizeTimestampUnixHandles64BitValues(t *testing.T) {
+	cases := []struct {
+		in   any
+		want string
+	}{
+		{json.Number("1735689600"), "2025-01-01"},    // seconds
+		{json.Number("1735689600000"), "2025-01-01"}, // milliseconds (> 32 bits)
+		{float64(1735689600000), "2025-01-01"},
+		{"1735689600000", "2025-01-01"},
+		{json.Number("4102444801"), ""}, // past the 2100 ceiling
+		{json.Number("946684799"), ""},  // before 2000
+		{json.Number("0"), ""},
+		{"not-a-number", ""},
+	}
+	for _, c := range cases {
+		if got := wave2dJobsNormalizeTimestampUnix(c.in); got != c.want {
+			t.Errorf("wave2dJobsNormalizeTimestampUnix(%#v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

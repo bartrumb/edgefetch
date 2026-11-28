@@ -396,8 +396,33 @@ func wave2dJobsNormalizeDate(raw string) string {
 	return ""
 }
 
+// wave2dJobsInt64FromAny is wave2dJobsIntFromAny for values that may exceed 32 bits (Unix seconds past 2038, and
+// millisecond timestamps), so they neither overflow constants nor wrap on the 32-bit arm and mipsle release builds.
+func wave2dJobsInt64FromAny(v any) (int64, bool) {
+	switch tv := v.(type) {
+	case json.Number:
+		if i, err := tv.Int64(); err == nil {
+			return i, true
+		}
+		if f, err := tv.Float64(); err == nil {
+			return int64(f), true
+		}
+	case float64:
+		return int64(tv), true
+	case int:
+		return int64(tv), true
+	case int64:
+		return tv, true
+	case string:
+		if i, err := strconv.ParseInt(strings.TrimSpace(tv), 10, 64); err == nil {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
 func wave2dJobsNormalizeTimestampUnix(v any) string {
-	sec, ok := wave2dJobsIntFromAny(v)
+	sec, ok := wave2dJobsInt64FromAny(v)
 	if !ok || sec <= 0 {
 		return ""
 	}
@@ -407,7 +432,7 @@ func wave2dJobsNormalizeTimestampUnix(v any) string {
 	if sec < 946_684_800 || sec > 4_102_444_800 {
 		return ""
 	}
-	return time.Unix(int64(sec), 0).UTC().Format("2006-01-02")
+	return time.Unix(sec, 0).UTC().Format("2006-01-02")
 }
 
 func wave2dJobsEscapeMDCell(s string) string {

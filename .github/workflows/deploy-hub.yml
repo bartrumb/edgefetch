@@ -34,6 +34,10 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run adapter:compile
       - run: npm run psl:check
+      - name: Prebuild the Go packages the Hub suite shells out to
+        # Round 8/9 Go/TS parity tests run `go test ./internal/extract` mid-suite; on a build-cache miss that compile starves the wall-clock perf budgets (see ci.yml).
+        working-directory: .
+        run: go test -count=1 -run '^$' ./internal/extract
       - run: npm test
       - run: npm run type-check
       - run: npm run deploy:dry

@@ -536,7 +536,7 @@ describe('Tier 1 Part 1 Wave 2D — Category T: Developer Ecosystem (#169-#182)'
     registerAdapterCatalog(router, catT);
     mountMcpDirectories(router);
     router.json({ host: 'api.pulsemcp.com', prefix: '/v0beta/servers' }, MCP_REGISTRY_FIXTURES.pulsemcp);
-    hub = await createHubInstance({ router });
+    hub = await createHubInstance({ router, glamaApiKey: 'glama_e2e_test_key' });
   });
 
   after(async () => {

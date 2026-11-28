@@ -1186,6 +1186,8 @@ export async function createHubInstance(options = {}) {
     ...(sessionSecret ? { SESSION_SECRET: sessionSecret } : {}),
     ...(vaultMasterKey ? { VAULT_MASTER_KEY: vaultMasterKey } : {}),
     ...(options.dataGovApiKey ? { DATA_GOV_API_KEY: options.dataGovApiKey } : {}),
+    // Glama's directory API needs a key (v2.8.27+); without it the hub skips Glama entirely.
+    ...(options.glamaApiKey ? { GLAMA_API_KEY: options.glamaApiKey } : {}),
     // Default EDGEFETCH_ALLOW_PAGE_KEY_TWINS unset/OFF unless test explicitly enables it!
     ...(options.allowPageKeyTwins === true ? { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '1' } : {}),
     ...(options.allowPageKeyTwins === false ? { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' } : {}),

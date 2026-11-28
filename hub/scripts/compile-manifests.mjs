@@ -240,6 +240,7 @@ export const VALID_HTML_MODES = new Set([
   'schema_event_html',
   'schema_localbusiness_html',
   'job_boards_jsonld_html',
+  'laserfiche_missing_repo_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');

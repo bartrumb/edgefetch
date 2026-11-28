@@ -1,0 +1,81 @@
+# Shared Go + TypeScript Declarative Site Adapter: Laserfiche WebLink Public Portals (#208)
+id: laserfiche-weblink
+name: Laserfiche WebLink Public Document Portals
+category: public-records
+description: "Universal Laserfiche WebLink adapter for city and county records portals. DocView.aspx and Browse.aspx links that carry id and repo (as WebLink share links do) upgrade to the anonymous JSON services the viewer itself calls: document name, folder path, template, created/modified dates, page count and metadata fields, or a folder listing with links. No cookies or login are used; the CookieCheck redirect only guards the HTML shell."
+domains:
+  - cc-publicdocs.santa-ana.org
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 3000
+strict_robots: true
+exampleUrls:
+  - "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1&repo=Clerk"
+  - "https://cc-publicdocs.santa-ana.org/WebLink/Browse.aspx?id=82479&dbid=1&repo=Clerk"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - param: vdir
+          charset: slug
+          minLen: 2
+          maxLen: 40
+        - DocView.aspx
+      queryParams:
+        - name: id
+          param: id
+          charset: digits
+          minLen: 1
+          maxLen: 12
+        - name: repo
+          param: repo
+          charset: slug
+          minLen: 1
+          maxLen: 80
+    twin:
+      fetchUrl: "https://{host}/{vdir}/DocumentService.aspx/GetBasicDocumentInfo"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"repoName":"{repo}","entryId":{id}}'
+      maxBytes: 2097152
+    extract:
+      jsonMode: laserfiche_doc_json
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - param: vdir
+          charset: slug
+          minLen: 2
+          maxLen: 40
+        - Browse.aspx
+      queryParams:
+        - name: id
+          param: id
+          charset: digits
+          minLen: 1
+          maxLen: 12
+        - name: repo
+          param: repo
+          charset: slug
+          minLen: 1
+          maxLen: 80
+    twin:
+      fetchUrl: "https://{host}/{vdir}/FolderListingService.aspx/GetFolderListing2"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"repoName":"{repo}","folderId":{id},"getNewListing":true,"start":0,"end":50,"sortColumn":"","sortAscending":true}'
+      maxBytes: 4194304
+    extract:
+      jsonMode: laserfiche_folder_json
+
+htmlRoutes:
+  - id: laserfiche-weblink
+    match:
+      exactSegments: false
+    mode: laserfiche_missing_repo_html

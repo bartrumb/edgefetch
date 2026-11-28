@@ -29,7 +29,9 @@ func IsRound2JSONMode(mode string) bool {
 		"opendatasoft_dataset_json",
 		"opendatasoft_records_json",
 		"taleo_searchjobs_json",
-		"shopify_storefront_graphql_json":
+		"shopify_storefront_graphql_json",
+		"laserfiche_doc_json",
+		"laserfiche_folder_json":
 		return true
 	default:
 		return false
@@ -64,6 +66,10 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		doc = round2FormatTaleo(parsed, host, params)
 	case "shopify_storefront_graphql_json":
 		doc = round2FormatShopifyStorefront(parsed, host)
+	case "laserfiche_doc_json":
+		doc = round2FormatLaserficheDoc(parsed, host, params)
+	case "laserfiche_folder_json":
+		doc = round2FormatLaserficheFolder(parsed, host, params)
 	}
 	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -80,7 +86,8 @@ func IsRound2HTMLMode(mode string) bool {
 		"schema_recipe_html",
 		"schema_event_html",
 		"schema_localbusiness_html",
-		"job_boards_jsonld_html":
+		"job_boards_jsonld_html",
+		"laserfiche_missing_repo_html":
 		return true
 	default:
 		return false
@@ -104,7 +111,8 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
-	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+	// The missing-repo mode reads WebLink's own error page, so it must not be filtered as an error shell.
+	if mode != "laserfiche_missing_repo_html" && wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
 		return nil
 	}
 	if extractorID == "" {
@@ -126,6 +134,8 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 		out = round2RunSchemaLocalBusiness(rawHTML, u, extractorID)
 	case "job_boards_jsonld_html":
 		out = round2RunJobBoards(rawHTML, u, extractorID)
+	case "laserfiche_missing_repo_html":
+		out = round2RunLaserficheMissingRepo(rawHTML, u, extractorID)
 	}
 	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
@@ -149,6 +159,8 @@ func round2DefaultExtractorID(mode string) string {
 		return "schema-localbusiness"
 	case "job_boards_jsonld_html":
 		return "job-boards-jsonld-pack"
+	case "laserfiche_missing_repo_html":
+		return "laserfiche-weblink"
 	default:
 		return ""
 	}

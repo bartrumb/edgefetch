@@ -564,6 +564,8 @@ export type DeclarativeJsonMode =
   | 'opendatasoft_records_json'
   | 'taleo_searchjobs_json'
   | 'shopify_storefront_graphql_json'
+  | 'laserfiche_doc_json'
+  | 'laserfiche_folder_json'
   | 'hud_user_json'
   | 'fhfa_hpi_json'
   | 'mlb_statsapi_json'
@@ -864,7 +866,8 @@ export type DeclarativeHtmlMode =
   | 'schema_recipe_html'
   | 'schema_event_html'
   | 'schema_localbusiness_html'
-  | 'job_boards_jsonld_html';
+  | 'job_boards_jsonld_html'
+  | 'laserfiche_missing_repo_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

@@ -623,6 +623,7 @@ export const KNOWN_TELEMETRY_ADAPTER_IDS: ReadonlySet<string> = new Set([
   'chambermaster-growthzone',
   'shopify-storefront-graphql',
   'job-boards-jsonld-pack',
+  'laserfiche-weblink',
 ]);
 
 const SAFE_SEMVER_RE = /^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev|unknown)$/;

@@ -341,3 +341,69 @@ func TestRound2BOMPrefixedBodies(t *testing.T) {
 		t.Fatalf("round2BOM must be the UTF-8 BOM, got %q", round2BOM)
 	}
 }
+
+func TestRound2LaserficheWebLink(t *testing.T) {
+	doc, ok := ResolveDeclarativeTwin("https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1&repo=Clerk")
+	if !ok || doc.AdapterID != "laserfiche-weblink" {
+		t.Fatalf("expected laserfiche twin, got %+v", doc)
+	}
+	if doc.FetchURL != "https://cc-publicdocs.santa-ana.org/WebLink/DocumentService.aspx/GetBasicDocumentInfo" || doc.Method != "POST" {
+		t.Fatalf("unexpected fetch %s %s", doc.Method, doc.FetchURL)
+	}
+	if doc.RequestBody != `{"repoName":"Clerk","entryId":82504}` {
+		t.Fatalf("unexpected body %s", doc.RequestBody)
+	}
+	for k := range doc.Headers {
+		if strings.EqualFold(k, "cookie") {
+			t.Fatal("laserfiche twin must never send cookies")
+		}
+	}
+	out, ok := doc.Format(round2Fixture(t, "laserfiche_docinfo.json"))
+	if !ok || out == nil || len(out.Records) != 1 || out.Title != "PUBLIC RECORDS - DRAFT ONLY" {
+		t.Fatalf("doc format failed: %+v", out)
+	}
+	round2MustContain(t, "laserfiche-doc", out.Markdown, "**Folder Path**: Policies / PUBLIC RECORDS - DRAFT ONLY", "**Template**: City Clerk",
+		"**Pages**: 5", "https://cc-publicdocs.santa-ana.org/WebLink/Browse.aspx?id=82479&repo=Clerk")
+	// Wrong repository or unknown id: WebLink returns an all-null shell, which must fall back.
+	if o, ok := doc.Format(`{"data":{"name":null,"id":82504,"metadata":null,"pageCount":0}}`); ok && o != nil {
+		t.Fatal("null WebLink shell must not render")
+	}
+
+	folder, ok := ResolveDeclarativeTwin("https://cc-publicdocs.santa-ana.org/WebLink/Browse.aspx?id=82479&dbid=1&repo=Clerk")
+	if !ok || folder.FetchURL != "https://cc-publicdocs.santa-ana.org/WebLink/FolderListingService.aspx/GetFolderListing2" {
+		t.Fatalf("expected folder twin, got %+v", folder)
+	}
+	fout, ok := folder.Format(round2Fixture(t, "laserfiche_folder.json"))
+	if !ok || fout == nil || len(fout.Records) != 4 || fout.Title != "Policies" {
+		t.Fatalf("folder format failed: %+v", fout)
+	}
+	round2MustContain(t, "laserfiche-folder", fout.Markdown, "16 (showing 4)",
+		"[Budget and Financial Policies_rev June 2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570&repo=Clerk)",
+		"| Document | 5 | 8/3/2017 12:32:54 AM |", "City Clerk")
+
+	// repo is required: without it the services answer with empty shells.
+	if _, ok := ResolveDeclarativeTwin("https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1"); ok {
+		t.Fatal("DocView without repo must not resolve a twin")
+	}
+}
+
+func TestRound2LaserficheMissingRepoError(t *testing.T) {
+	page := round2Fixture(t, "laserfiche_cookie_error.html")
+	out, ok := ApplyDeclarativeHTMLExtractor(page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&dbid=1", "", nil)
+	if !ok || out == nil || out.ExtractorID != "laserfiche-weblink" {
+		t.Fatalf("expected laserfiche missing-repo error, got %+v", out)
+	}
+	round2MustContain(t, "missing-repo", out.Markdown, "missing `repo` parameter", "&repo=REPOSITORY_NAME", "`82504`")
+	if len(out.Records) != 1 || out.Records[0]["error"] != "missing_repo_parameter" {
+		t.Fatalf("expected a machine-readable error record, got %+v", out.Records)
+	}
+	// A URL that already has repo must not be answered with the error.
+	if o := Round2RunHTML("laserfiche_missing_repo_html", page, "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82504&repo=Clerk", ""); o != nil {
+		t.Fatal("repo present: no missing-repo error")
+	}
+	// Other sites' cookie errors are not WebLink.
+	other := `<html><head><title>Error</title></head><body><p>Cookies are not enabled.</p></body></html>`
+	if o := Round2RunHTML("laserfiche_missing_repo_html", other, "https://example.com/x?id=1", ""); o != nil {
+		t.Fatal("non-WebLink cookie page must not match")
+	}
+}

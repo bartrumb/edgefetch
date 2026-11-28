@@ -323,3 +323,21 @@ func TestRound2Duration(t *testing.T) {
 		}
 	}
 }
+
+func TestRound2BOMPrefixedBodies(t *testing.T) {
+	m, ok := ResolveDeclarativeTwin("https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3")
+	if !ok {
+		t.Fatal("expected twin")
+	}
+	body := round2BOM + round2Fixture(t, "opendatasoft_records.json")
+	if doc, ok := m.Format(body); !ok || doc == nil || len(doc.Records) != 3 {
+		t.Fatalf("BOM-prefixed JSON must still format")
+	}
+	html := round2BOM + round2Fixture(t, "schema_recipe.html")
+	if out := Round2RunHTML("schema_recipe_html", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", ""); out == nil {
+		t.Fatal("BOM-prefixed HTML must still extract")
+	}
+	if round2BOM != "\xef\xbb\xbf" {
+		t.Fatalf("round2BOM must be the UTF-8 BOM, got %q", round2BOM)
+	}
+}

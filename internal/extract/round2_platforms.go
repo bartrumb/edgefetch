@@ -1,10 +1,8 @@
 package extract
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -19,6 +17,9 @@ const (
 	round2MaxHTMLBytes = 2 * 1024 * 1024
 	round2MaxColumns   = 8
 )
+
+// round2BOM is the UTF-8 byte order mark (U+FEFF) some portals prepend to JSON and HTML bodies.
+var round2BOM = string(rune(0xFEFF))
 
 // IsRound2JSONMode reports whether mode is handled by the round-2 JSON formatters.
 func IsRound2JSONMode(mode string) bool {
@@ -40,7 +41,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 	if !IsRound2JSONMode(mode) || len(raw) == 0 || len(raw) > round2MaxJSONBytes {
 		return nil, false
 	}
-	payload := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), "FEFF")))
+	payload := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), round2BOM)))
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
@@ -92,7 +93,7 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	if !IsRound2HTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 {
 		return nil
 	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\nFEFF")
+	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n"+round2BOM)
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
@@ -278,8 +279,6 @@ func round2TableRow(sb *strings.Builder, cells []string) {
 	sb.WriteString("| " + strings.Join(cells, " | ") + " |\n")
 }
 
-func round2ItoA(n int) string { return strconv.Itoa(n) }
-
 func round2Countf(format string, args ...any) string { return fmt.Sprintf(format, args...) }
 
 func round2IsGenericError(obj map[string]any) bool {
@@ -296,12 +295,4 @@ func round2IsGenericError(obj map[string]any) bool {
 		return true
 	}
 	return false
-}
-
-func round2JSONString(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return ""
-	}
-	return string(b)
 }

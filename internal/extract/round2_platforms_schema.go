@@ -501,9 +501,7 @@ func round2Hours(lb map[string]any) []string {
 		}
 	}
 	if len(out) == 0 {
-		for _, h := range round2StringList(lb["openingHours"], 14) {
-			out = append(out, h)
-		}
+		out = append(out, round2StringList(lb["openingHours"], 14)...)
 	}
 	return out
 }
@@ -739,4 +737,3 @@ func round2RunJobBoards(rawHTML string, base *url.URL, extractorID string) *Decl
 		Author: get(recs[0], "company"), PublishedTime: get(recs[0], "datePosted"), Markdown: sb.String(), Links: links, Records: recs,
 		Total: round2Total(len(jobs)), Returned: round2Total(len(recs)), Truncated: wave2dDevBoolPtr(len(jobs) > len(recs))}
 }
-

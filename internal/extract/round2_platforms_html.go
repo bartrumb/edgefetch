@@ -5,13 +5,6 @@ import (
 	"strings"
 )
 
-func round2Probe(rawHTML string, n int) string {
-	if len(rawHTML) > n {
-		rawHTML = rawHTML[:n]
-	}
-	return strings.ToLower(rawHTML)
-}
-
 // round2CleanTitleSuffix trims a trailing '.' that CourseLeaf/Acalog-style catalogs append to labels.
 func round2CleanTitleSuffix(s string) string {
 	return strings.TrimSpace(strings.TrimRight(strings.TrimSpace(s), "."))

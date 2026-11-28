@@ -14,7 +14,9 @@ const (
 	GlamaMCPRegistryURL = "https://glama.ai/api/mcp/v1/servers"
 	// SmitheryMCPRegistryURL is the upstream Smithery MCP Registry servers endpoint.
 	SmitheryMCPRegistryURL = "https://registry.smithery.ai/servers"
-	// PulseMCPWebDirectoryURL is the upstream PulseMCP public directory endpoint.
+	// PulseMCPAPIRegistryURL is the upstream PulseMCP v0 JSON API servers endpoint.
+	PulseMCPAPIRegistryURL = "https://api.pulsemcp.com/v0/servers"
+	// PulseMCPWebDirectoryURL is the upstream PulseMCP public HTML directory endpoint.
 	PulseMCPWebDirectoryURL = "https://www.pulsemcp.com/servers"
 )
 
@@ -685,7 +687,7 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 			if title == "" {
 				title = name
 			}
-			description := SanitizeManifestString(firstStringField(srv, "short_description", "description"), 600)
+			description := SanitizeManifestString(firstStringField(srv, "short_description", "description", "EXPERIMENTAL_ai_generated_description"), 600)
 			version := SanitizeManifestString(firstStringField(srv, "version"), 48)
 			var websiteURL string
 			if webRaw := firstStringField(srv, "external_url", "websiteUrl", "homepage", "url"); webRaw != "" {
@@ -704,6 +706,23 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 			}
 			rawRemotes, _ := srv.Get("remotes")
 			remotes := parseRemotesArray(rawRemotes, selfHost)
+			for _, pair := range [][2]string{
+				{"remoteUrl", "streamable-http"},
+				{"remote_url", "streamable-http"},
+				{"httpUrl", "streamable-http"},
+				{"streamableHttpUrl", "streamable-http"},
+				{"sseUrl", "sse"},
+			} {
+				if rawF, ok := srv.GetString(pair[0]); ok && rawF != "" {
+					if c := IsSafePublicHTTPSURL(rawF, selfHost); c.OK && !hasRemoteURL(remotes, c.Normalized) {
+						remotes = append(remotes, MCPRemoteEndpointSpec{
+							Type:    pair[1],
+							URL:     c.Normalized,
+							Headers: []MCPRemoteHeaderSpec{},
+						})
+					}
+				}
+			}
 			rawPkgs, _ := srv.Get("packages")
 			packages := parsePackagesArray(rawPkgs)
 			if len(packages) == 0 {
@@ -839,7 +858,7 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 			cloned.Remotes = append([]MCPRemoteEndpointSpec{}, entry.Remotes...)
 			cloned.Packages = append([]MCPPackageSpec{}, entry.Packages...)
 			cloned.Domains = append([]string{}, entry.Domains...)
-			if containsString(cloned.Sources, "official-registry") {
+			if registryContainsString(cloned.Sources, "official-registry") {
 				cloned.TrustTier = "official"
 				cloned.Untrusted = false
 			} else {
@@ -855,11 +874,11 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 
 		target := &merged[existingIdx]
 		for _, src := range entry.Sources {
-			if !containsString(target.Sources, src) {
+			if !registryContainsString(target.Sources, src) {
 				target.Sources = append(target.Sources, src)
 			}
 		}
-		if containsString(target.Sources, "official-registry") {
+		if registryContainsString(target.Sources, "official-registry") {
 			target.TrustTier = "official"
 			target.Untrusted = false
 		} else {
@@ -897,7 +916,7 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 			target.Packages = append(target.Packages, entry.Packages...)
 		}
 		for _, d := range entry.Domains {
-			if !containsString(target.Domains, d) {
+			if !registryContainsString(target.Domains, d) {
 				target.Domains = append(target.Domains, d)
 			}
 		}
@@ -945,7 +964,7 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 	return merged
 }
 
-func containsString(slice []string, target string) bool {
+func registryContainsString(slice []string, target string) bool {
 	for _, s := range slice {
 		if s == target {
 			return true

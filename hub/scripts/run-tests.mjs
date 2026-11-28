@@ -97,6 +97,7 @@ const suiteSpecs = [
   ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
   ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
   ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],
+  ['test/mcp-part2-wave2e.test.ts', 'mcp-part2-wave2e.test.mjs'],
 ];
 
 try {

@@ -1437,7 +1437,7 @@ export async function fetchWithOfficialApiKey(params: {
   url: string;
   apiKey: string;
   injection: OfficialApiKeyInjection;
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   body?: string;
   contentType?: string;
   accept?: string;
@@ -1545,7 +1545,7 @@ export async function fetchWithOfficialApiKey(params: {
     } else {
       headers.set(params.injection.name, `${params.injection.prefix ?? ''}${params.apiKey}`);
     }
-    if (params.method === 'POST') {
+    if (params.method === 'POST' || params.method === 'PUT') {
       headers.set('content-type', params.contentType ?? 'application/json');
     }
 
@@ -1560,7 +1560,7 @@ export async function fetchWithOfficialApiKey(params: {
       resp = await fetchFn(outboundUrl.toString(), {
         method: params.method ?? 'GET',
         headers,
-        ...(params.method === 'POST' && params.body !== undefined ? { body: params.body } : {}),
+        ...((params.method === 'POST' || params.method === 'PUT') && params.body !== undefined ? { body: params.body } : {}),
         redirect: 'manual',
         signal,
       });

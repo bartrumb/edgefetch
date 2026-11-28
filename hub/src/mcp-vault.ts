@@ -5,6 +5,7 @@
  * v2 5-field AAD binding, P6/M8 downgrade prevention, PKCE state sealing, and RFC 9728/8414 validation to Go WASM (`internal/mcpfed`).
  */
 
+import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from './mcp-catalog';
 import {
   isCommunityMcpBlocked,
   isJsonDepthWithinLimit,
@@ -13,6 +14,7 @@ import {
   validateConnectorDomains,
 } from './mcp-registry';
 import type { SqlStorageLike } from './oauth';
+import { getActiveRequestTracer, sanitizeUrlForSpan, type RequestTracer } from './otel';
 import { callCoreWasm } from './wasm-bridge';
 
 export type { SqlStorageLike };
@@ -76,11 +78,15 @@ export function isCachedMcpToolPermitted(
   serverSlug: string,
   tool: CachedMcpToolSchema,
   allowedMcpTools?: ReadonlySet<string>,
+  remoteOrigin?: string,
+  writeConsent?: boolean,
 ): boolean {
   return callCoreWasm<{ permitted: boolean }>('mcp_vault_is_tool_permitted', {
     serverSlug: String(serverSlug ?? ''),
+    ...(remoteOrigin ? { remoteOrigin } : {}),
     tool,
     allowed: allowedMcpTools ? [...allowedMcpTools] : [],
+    ...(writeConsent !== undefined ? { writeConsent } : {}),
   }).permitted;
 }
 
@@ -147,6 +153,9 @@ export interface StoredMcpServerRow {
   authSummary: MaskedAuthSummary;
   domains: string[];
   autoRouteScrape?: boolean;
+  trustTier?: string;
+  untrusted?: boolean;
+  source?: string;
   cachedTools: CachedMcpToolSchema[];
   toolCount: number;
   enabled: boolean;
@@ -568,6 +577,15 @@ export function sanitizeSecretHeadersInput(params: {
       if (v !== undefined && v !== null && typeof v !== 'string') {
         return { ok: false, error: `Header "${k}" value must be a string` };
       }
+      const lowerKey = k.trim().toLowerCase();
+      if (
+        (lowerKey === 'cookie' || lowerKey === 'cookie2' || lowerKey === 'set-cookie') &&
+        v !== undefined &&
+        v !== null &&
+        String(v).trim() !== ''
+      ) {
+        return { ok: false, error: `Disallowed reserved HTTP header "${k.trim()}"` };
+      }
     }
   }
   const res = callCoreWasm<{ ok: boolean; headers?: Record<string, string>; error?: string }>(
@@ -638,6 +656,9 @@ function parseStoredRow(r: Record<string, unknown>): StoredMcpServerRow {
     authSummary,
     domains,
     autoRouteScrape: Number(r.auto_route_scrape ?? 0) !== 0,
+    ...(typeof r.trust_tier === 'string' && r.trust_tier ? { trustTier: r.trust_tier } : {}),
+    ...(Number(r.untrusted ?? 0) !== 0 ? { untrusted: true } : {}),
+    ...(typeof r.source === 'string' && r.source ? { source: r.source } : {}),
     cachedTools,
     toolCount: Number(r.tool_count ?? cachedTools.length),
     enabled: Number(r.enabled ?? 1) !== 0,
@@ -685,6 +706,21 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
     }
     try {
       sql.exec('ALTER TABLE user_mcp_servers ADD COLUMN secret_version INTEGER NOT NULL DEFAULT 1');
+    } catch {
+      // Column already exists
+    }
+    try {
+      sql.exec('ALTER TABLE user_mcp_servers ADD COLUMN trust_tier TEXT');
+    } catch {
+      // Column already exists
+    }
+    try {
+      sql.exec('ALTER TABLE user_mcp_servers ADD COLUMN untrusted INTEGER NOT NULL DEFAULT 0');
+    } catch {
+      // Column already exists
+    }
+    try {
+      sql.exec('ALTER TABLE user_mcp_servers ADD COLUMN source TEXT');
     } catch {
       // Column already exists
     }
@@ -767,9 +803,10 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
       sql.exec(
         `INSERT INTO user_mcp_servers (
            id, user_id, slug, name, remote_url, remote_origin, transport, auth_type,
-           encrypted_credentials, secret_version, auth_summary_json, domains_json, auto_route_scrape, cached_tools_json,
+           encrypted_credentials, secret_version, auth_summary_json, domains_json, auto_route_scrape,
+           trust_tier, untrusted, source, cached_tools_json,
            tool_count, enabled, last_verified_at, last_error, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(user_id, slug) DO UPDATE SET
            name = excluded.name,
            remote_url = excluded.remote_url,
@@ -781,6 +818,9 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
            auth_summary_json = excluded.auth_summary_json,
            domains_json = excluded.domains_json,
            auto_route_scrape = excluded.auto_route_scrape,
+           trust_tier = excluded.trust_tier,
+           untrusted = excluded.untrusted,
+           source = excluded.source,
            cached_tools_json = excluded.cached_tools_json,
            tool_count = excluded.tool_count,
            enabled = excluded.enabled,
@@ -800,6 +840,9 @@ export function createSqliteMcpVaultStore(sql: SqlStorageLike): McpVaultStore {
         JSON.stringify(row.authSummary),
         JSON.stringify(row.domains),
         row.autoRouteScrape ? 1 : 0,
+        row.trustTier ?? null,
+        row.untrusted ? 1 : 0,
+        row.source ?? null,
         JSON.stringify(safeTools),
         safeToolCount,
         row.enabled ? 1 : 0,
@@ -1088,7 +1131,7 @@ async function fetchJsonSafeBounded(
 export interface DiscoveredRemoteOAuthMetadata {
   supported: boolean;
   requiresAuthOriginConfirmation?: boolean;
-  error?: 'cross_origin_auth_confirmation_required';
+  error?: 'cross_origin_auth_confirmation_required' | 'community_mcp_vault_blocked';
   authOrigin?: string;
   connectorOrigin?: string;
   resource?: string;
@@ -1100,116 +1143,215 @@ export interface DiscoveredRemoteOAuthMetadata {
   codeChallengeMethods?: string[];
 }
 
+function extractWwwAuthResourceMetadataUrl(wwwAuthHeader: string | null): string | null {
+  if (!wwwAuthHeader || !wwwAuthHeader.trim()) return null;
+  const quoted = /\bresource_metadata\s*=\s*"([^"]+)"/i.exec(wwwAuthHeader);
+  if (quoted?.[1]) return quoted[1].trim();
+  const unquoted = /\bresource_metadata\s*=\s*([^\s,;]+)/i.exec(wwwAuthHeader);
+  if (unquoted?.[1]) return unquoted[1].trim();
+  return null;
+}
+
 export async function probeRemoteMcpOAuthMetadata(params: {
   remoteUrl: string;
   confirmedAuthOrigin?: string;
   fetchFn?: typeof fetch;
   selfHost?: string;
+  tracer?: RequestTracer;
 }): Promise<DiscoveredRemoteOAuthMetadata> {
-  const { plan } = callCoreWasm<{
-    plan: {
-      ok: boolean;
-      normalizedRemote?: string;
-      connectorOrigin?: string;
-      confirmedOrigin?: string;
-      prCandidates?: string[];
-      fallbackCandidates?: string[];
-    };
-  }>('mcp_vault_oauth_prepare_probe', {
-    remoteUrl: params.remoteUrl,
-    confirmedAuthOrigin: params.confirmedAuthOrigin ?? '',
-    selfHost: params.selfHost ?? '',
-  });
-  if (!plan.ok || !plan.normalizedRemote || !plan.connectorOrigin) {
-    return { supported: false };
-  }
+  const activeTracer = getActiveRequestTracer(params.tracer);
+  const runProbe = async (): Promise<DiscoveredRemoteOAuthMetadata> => {
+    const { plan } = callCoreWasm<{
+      plan: {
+        ok: boolean;
+        normalizedRemote?: string;
+        connectorOrigin?: string;
+        confirmedOrigin?: string;
+        prCandidates?: string[];
+        fallbackCandidates?: string[];
+      };
+    }>('mcp_vault_oauth_prepare_probe', {
+      remoteUrl: params.remoteUrl,
+      confirmedAuthOrigin: params.confirmedAuthOrigin ?? '',
+      selfHost: params.selfHost ?? '',
+    });
+    if (!plan.ok || !plan.normalizedRemote || !plan.connectorOrigin) {
+      return { supported: false };
+    }
+    if (
+      (params.confirmedAuthOrigin &&
+        isCommunityMcpBlocked({ remoteUrl: params.confirmedAuthOrigin, remoteOrigin: params.confirmedAuthOrigin })) ||
+      (plan.confirmedOrigin && isCommunityMcpBlocked({ remoteUrl: plan.confirmedOrigin, remoteOrigin: plan.confirmedOrigin }))
+    ) {
+      return { supported: false, error: 'community_mcp_vault_blocked' };
+    }
 
-  const fetchFn = params.fetchFn ?? fetch;
-  let resourceUri = plan.normalizedRemote;
-  let authIssuerUrl = plan.connectorOrigin;
-  let allowedAuthOrigin = plan.connectorOrigin;
-  let asCandidates = plan.fallbackCandidates ?? [];
-  let prScopes: string[] = [];
+    const fetchFn = params.fetchFn ?? fetch;
+    let resourceUri = plan.normalizedRemote;
+    let authIssuerUrl = plan.connectorOrigin;
+    let allowedAuthOrigin = plan.connectorOrigin;
+    let asCandidates = plan.fallbackCandidates ?? [];
+    let prScopes: string[] = [];
 
-  for (const cand of plan.prCandidates ?? []) {
+    // RFC 9728 §3.1: check 401 WWW-Authenticate: Bearer resource_metadata="..." as primary PRM hint
+    let prmHintUrl: string | null = null;
     try {
-      const pr = await fetchJsonSafeBounded(cand, fetchFn, params.selfHost, {
-        method: 'GET',
-        headers: { accept: 'application/json' },
-      });
-      if (pr.status === 200) {
-        if (!pr.json) return { supported: false };
-        const { result } = callCoreWasm<{
-          result: {
-            valid: boolean;
-            requiresAuthOriginConfirmation?: boolean;
-            error?: 'cross_origin_auth_confirmation_required';
-            authOrigin?: string;
-            connectorOrigin?: string;
-            resourceUri?: string;
-            authIssuerUrl?: string;
-            allowedAuthOrigin?: string;
-            asCandidates?: string[];
-            scopesSupported?: string[];
-          };
-        }>('mcp_vault_oauth_validate_prm', {
-          prm: pr.json,
-          remoteUrl: plan.normalizedRemote,
-          confirmedAuthOrigin: params.confirmedAuthOrigin ?? '',
-          selfHost: params.selfHost ?? '',
+      const challengeCheck = isSafePublicHttpsUrl(plan.normalizedRemote, params.selfHost);
+      if (challengeCheck.ok) {
+        let probeResp = await fetchFn(challengeCheck.normalized, {
+          method: 'GET',
+          headers: { accept: 'application/json, text/event-stream' },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(OAUTH_META_TIMEOUT_MS),
         });
-        if (!result.valid) {
-          if (result.requiresAuthOriginConfirmation && result.error) {
-            return {
-              supported: false,
-              requiresAuthOriginConfirmation: true,
-              error: result.error,
-              ...(result.authOrigin ? { authOrigin: result.authOrigin } : {}),
-              ...(result.connectorOrigin ? { connectorOrigin: result.connectorOrigin } : {}),
-            };
-          }
-          return { supported: false };
+        if (probeResp.status === 405) {
+          await probeResp.body?.cancel().catch(() => undefined);
+          probeResp = await fetchFn(challengeCheck.normalized, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 'ef-oauth-probe-1',
+              method: 'initialize',
+              params: {
+                protocolVersion: '2025-03-26',
+                capabilities: {},
+                clientInfo: { name: 'edgefetch-hub', version: '2.8.16' },
+              },
+            }),
+            redirect: 'manual',
+            signal: AbortSignal.timeout(OAUTH_META_TIMEOUT_MS),
+          });
         }
-        resourceUri = result.resourceUri ?? resourceUri;
-        authIssuerUrl = result.authIssuerUrl ?? authIssuerUrl;
-        allowedAuthOrigin = result.allowedAuthOrigin ?? allowedAuthOrigin;
-        asCandidates = result.asCandidates ?? asCandidates;
-        prScopes = result.scopesSupported ?? [];
-        break;
+        if (probeResp.status === 401) {
+          const rawHint = extractWwwAuthResourceMetadataUrl(probeResp.headers.get('www-authenticate'));
+          if (rawHint) {
+            const hintCheck = isSafePublicHttpsUrl(rawHint, params.selfHost);
+            if (hintCheck.ok) {
+              prmHintUrl = hintCheck.normalized;
+            }
+          }
+        }
+        await probeResp.body?.cancel().catch(() => undefined);
       }
     } catch {
-      // continue to fallback on 404/network error before 200 PRM
+      // Ignore network/405 probe errors and proceed with well-known PRM candidates
     }
-  }
 
-  for (const asUrl of asCandidates) {
-    try {
-      const asRes = await fetchJsonSafeBounded(asUrl, fetchFn, params.selfHost, {
-        method: 'GET',
-        headers: { accept: 'application/json' },
-      });
-      if (asRes.status === 200 && asRes.json) {
-        const { meta, abort } = callCoreWasm<{ meta: DiscoveredRemoteOAuthMetadata; abort: boolean }>(
-          'mcp_vault_oauth_validate_asm',
-          {
-            asm: asRes.json,
-            expectedIssuerUrl: authIssuerUrl,
-            allowedAuthOrigin,
-            connectorOrigin: plan.connectorOrigin,
-            resourceUri,
-            prScopes,
+    const prCandidates = [
+      ...(prmHintUrl ? [prmHintUrl] : []),
+      ...(plan.prCandidates ?? []).filter((c) => c !== prmHintUrl),
+    ];
+
+    for (const cand of prCandidates) {
+      try {
+        const pr = await fetchJsonSafeBounded(cand, fetchFn, params.selfHost, {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+        });
+        if (pr.status === 200) {
+          if (!pr.json) return { supported: false };
+          const { result } = callCoreWasm<{
+            result: {
+              valid: boolean;
+              requiresAuthOriginConfirmation?: boolean;
+              error?: 'cross_origin_auth_confirmation_required';
+              authOrigin?: string;
+              connectorOrigin?: string;
+              resourceUri?: string;
+              authIssuerUrl?: string;
+              allowedAuthOrigin?: string;
+              asCandidates?: string[];
+              scopesSupported?: string[];
+            };
+          }>('mcp_vault_oauth_validate_prm', {
+            prm: pr.json,
+            remoteUrl: plan.normalizedRemote,
+            confirmedAuthOrigin: params.confirmedAuthOrigin ?? '',
             selfHost: params.selfHost ?? '',
-          },
-        );
-        if (meta.supported) return meta;
-        if (abort) return { supported: false };
+          });
+          if (
+            [result.authOrigin, result.authIssuerUrl, result.allowedAuthOrigin, ...(result.asCandidates ?? [])].some(
+              (u) => typeof u === 'string' && u && isCommunityMcpBlocked({ remoteUrl: u, remoteOrigin: u }),
+            )
+          ) {
+            return { supported: false, error: 'community_mcp_vault_blocked' };
+          }
+          if (!result.valid) {
+            if (result.requiresAuthOriginConfirmation && result.error) {
+              return {
+                supported: false,
+                requiresAuthOriginConfirmation: true,
+                error: result.error,
+                ...(result.authOrigin ? { authOrigin: result.authOrigin } : {}),
+                ...(result.connectorOrigin ? { connectorOrigin: result.connectorOrigin } : {}),
+              };
+            }
+            return { supported: false };
+          }
+          resourceUri = result.resourceUri ?? resourceUri;
+          authIssuerUrl = result.authIssuerUrl ?? authIssuerUrl;
+          allowedAuthOrigin = result.allowedAuthOrigin ?? allowedAuthOrigin;
+          asCandidates = result.asCandidates ?? asCandidates;
+          prScopes = result.scopesSupported ?? [];
+          break;
+        }
+      } catch {
+        // continue to fallback on 404/network error before 200 PRM
       }
-    } catch {
-      // try next candidate
     }
-  }
 
-  return { supported: false };
+    for (const asUrl of asCandidates) {
+      try {
+        const asRes = await fetchJsonSafeBounded(asUrl, fetchFn, params.selfHost, {
+          method: 'GET',
+          headers: { accept: 'application/json' },
+        });
+        if (asRes.status === 200 && asRes.json) {
+          const { meta, abort } = callCoreWasm<{ meta: DiscoveredRemoteOAuthMetadata; abort: boolean }>(
+            'mcp_vault_oauth_validate_asm',
+            {
+              asm: asRes.json,
+              expectedIssuerUrl: authIssuerUrl,
+              allowedAuthOrigin,
+              connectorOrigin: plan.connectorOrigin,
+              resourceUri,
+              prScopes,
+              selfHost: params.selfHost ?? '',
+            },
+          );
+          if (
+            [
+              meta.authOrigin,
+              meta.issuer,
+              meta.authorizationEndpoint,
+              meta.tokenEndpoint,
+              meta.registrationEndpoint,
+            ].some((u) => typeof u === 'string' && u && isCommunityMcpBlocked({ remoteUrl: u, remoteOrigin: u }))
+          ) {
+            return { supported: false, error: 'community_mcp_vault_blocked' };
+          }
+          if (meta.supported) return meta;
+          if (abort) return { supported: false };
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+
+    return { supported: false };
+  };
+  if (!activeTracer) return runProbe();
+  return activeTracer.withSpan(
+    'edgefetch.mcp.oauth_probe',
+    { kind: 3, attributes: { 'url.full': sanitizeUrlForSpan(params.remoteUrl) } },
+    async (span) => {
+      const res = await runProbe();
+      span.setAttribute('mcp.oauth.supported', Boolean(res.supported));
+      if (res.error) span.setAttribute('edgefetch.outcome', res.error);
+      return res;
+    },
+  );
 }
 
 export async function startDownstreamMcpOAuth(params: {
@@ -1226,11 +1368,15 @@ export async function startDownstreamMcpOAuth(params: {
   clientId?: string;
   clientSecret?: string;
   scope?: string;
+  trustTier?: unknown;
+  untrusted?: unknown;
+  source?: unknown;
   vaultMasterKey: string | undefined;
   vaultStore: McpVaultStore;
   fetchFn?: typeof fetch;
   selfHost?: string;
   now?: number;
+  tracer?: RequestTracer;
 }): Promise<
   | {
       ok: true;
@@ -1247,6 +1393,68 @@ export async function startDownstreamMcpOAuth(params: {
       connectorOrigin?: string;
     }
 > {
+  const activeTracer = getActiveRequestTracer(params.tracer);
+  const runStart = async (): Promise<
+    | {
+        ok: true;
+        authorizationUrl: string;
+        bindCookieValue: string;
+        slug: string;
+      }
+    | {
+        ok: false;
+        status: number;
+        error: string;
+        message: string;
+        authOrigin?: string;
+        connectorOrigin?: string;
+      }
+  > => {
+  const closedPre = classifyClosedApiMcpTarget({
+    slug: params.slug,
+    name: params.name,
+    remoteUrl: params.remoteUrl,
+  });
+  if (closedPre.refused) {
+    return {
+      ok: false,
+      status: closedPre.status,
+      error: closedPre.error,
+      message: closedPre.guidance,
+    };
+  }
+  if (
+    isInternalOnlyDealerPortalTarget({
+      slug: params.slug,
+      name: params.name,
+      remoteUrl: params.remoteUrl,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'internal_dealer_portal_forbidden',
+      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
+    };
+  }
+  if (
+    isCommunityMcpBlocked({
+      slug: params.slug,
+      name: params.name,
+      remoteUrl: params.remoteUrl,
+      trustTier: params.trustTier,
+      untrusted: params.untrusted,
+      source: params.source,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+    };
+  }
+
   const keyCheck = validateVaultMasterKey(params.vaultMasterKey);
   if (!keyCheck.ok) return keyCheck;
 
@@ -1254,7 +1462,41 @@ export async function startDownstreamMcpOAuth(params: {
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_remote_url', message: urlCheck.reason };
   }
-  if (isCommunityMcpBlocked({ slug: params.slug ?? params.name, remoteUrl: urlCheck.normalized })) {
+  const closedNorm = classifyClosedApiMcpTarget({
+    slug: params.slug,
+    name: params.name,
+    remoteUrl: urlCheck.normalized,
+    remoteOrigin: urlCheck.origin,
+  });
+  if (closedNorm.refused) {
+    return { ok: false, status: closedNorm.status, error: closedNorm.error, message: closedNorm.guidance };
+  }
+  if (
+    isInternalOnlyDealerPortalTarget({
+      slug: params.slug,
+      name: params.name,
+      remoteUrl: urlCheck.normalized,
+      remoteOrigin: urlCheck.origin,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'internal_dealer_portal_forbidden',
+      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
+    };
+  }
+  if (
+    isCommunityMcpBlocked({
+      slug: params.slug,
+      name: params.name,
+      remoteUrl: urlCheck.normalized,
+      remoteOrigin: urlCheck.origin,
+      trustTier: params.trustTier,
+      untrusted: params.untrusted,
+      source: params.source,
+    })
+  ) {
     return {
       ok: false,
       status: 403,
@@ -1277,6 +1519,19 @@ export async function startDownstreamMcpOAuth(params: {
       status: 400,
       error: 'invalid_confirmed_auth_origin',
       message: probePlan.reason ?? 'Invalid confirmedAuthOrigin',
+    };
+  }
+  if (
+    (params.confirmedAuthOrigin &&
+      isCommunityMcpBlocked({ remoteUrl: params.confirmedAuthOrigin, remoteOrigin: params.confirmedAuthOrigin })) ||
+    (probePlan.confirmedOrigin &&
+      isCommunityMcpBlocked({ remoteUrl: probePlan.confirmedOrigin, remoteOrigin: probePlan.confirmedOrigin }))
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
     };
   }
 
@@ -1310,6 +1565,23 @@ export async function startDownstreamMcpOAuth(params: {
     fetchFn,
     selfHost: params.selfHost,
   });
+  if (
+    meta.error === 'community_mcp_vault_blocked' ||
+    [
+      meta.authOrigin,
+      meta.issuer,
+      meta.authorizationEndpoint,
+      meta.tokenEndpoint,
+      meta.registrationEndpoint,
+    ].some((u) => typeof u === 'string' && u && isCommunityMcpBlocked({ remoteUrl: u, remoteOrigin: u }))
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+    };
+  }
   if (meta.error === 'cross_origin_auth_confirmation_required' && meta.authOrigin) {
     return {
       ok: false,
@@ -1425,6 +1697,28 @@ export async function startDownstreamMcpOAuth(params: {
     bindCookieValue,
     slug,
   };
+  };
+  if (!activeTracer) return runStart();
+  return activeTracer.withSpan(
+    'edgefetch.mcp.oauth',
+    {
+      kind: 1,
+      attributes: {
+        'mcp.oauth.phase': 'start',
+        ...(typeof params.slug === 'string' && params.slug ? { 'mcp.server.slug': params.slug } : {}),
+      },
+    },
+    async (span) => {
+      const res = await runStart();
+      span.setAttribute('http.response.status_code', res.ok ? 200 : res.status);
+      if (res.ok) span.setAttribute('mcp.server.slug', res.slug);
+      else {
+        span.setAttribute('edgefetch.outcome', res.error);
+        span.setStatus(false, res.error);
+      }
+      return res;
+    },
+  );
 }
 
 export const startMcpOAuthConnect = startDownstreamMcpOAuth;
@@ -1441,10 +1735,16 @@ export async function completeDownstreamMcpOAuthCallback(params: {
   fetchFn?: typeof fetch;
   selfHost?: string;
   now?: number;
+  tracer?: RequestTracer;
 }): Promise<
   | { ok: true; server: StoredMcpServerRow }
   | { ok: false; status: number; error: string; message: string }
 > {
+  const activeTracer = getActiveRequestTracer(params.tracer);
+  const runCallback = async (): Promise<
+    | { ok: true; server: StoredMcpServerRow }
+    | { ok: false; status: number; error: string; message: string }
+  > => {
   const keyCheck = validateVaultMasterKey(params.vaultMasterKey);
   if (!keyCheck.ok) return keyCheck;
 
@@ -1464,6 +1764,45 @@ export async function completeDownstreamMcpOAuthCallback(params: {
   const pending = await params.vaultStore.consumeOAuthState(stateHash, params.userId, now);
   if (!pending) {
     return { ok: false, status: 400, error: 'expired_or_unknown_state', message: 'OAuth state expired, replayed, or belongs to another user.' };
+  }
+  const closedPending = classifyClosedApiMcpTarget({
+    slug: pending.slug,
+    name: pending.name,
+    remoteUrl: pending.remoteUrl,
+    remoteOrigin: pending.remoteOrigin,
+  });
+  if (closedPending.refused) {
+    return { ok: false, status: closedPending.status, error: closedPending.error, message: closedPending.guidance };
+  }
+  if (
+    isInternalOnlyDealerPortalTarget({
+      slug: pending.slug,
+      name: pending.name,
+      remoteUrl: pending.remoteUrl,
+      remoteOrigin: pending.remoteOrigin,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'internal_dealer_portal_forbidden',
+      message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.',
+    };
+  }
+  if (
+    isCommunityMcpBlocked({
+      slug: pending.slug,
+      name: pending.name,
+      remoteUrl: pending.remoteUrl,
+      remoteOrigin: pending.remoteOrigin,
+    })
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+    };
   }
 
   const pkceUnsealPrep = callCoreWasm<{
@@ -1545,6 +1884,23 @@ export async function completeDownstreamMcpOAuthCallback(params: {
       status: epCheck.status ?? 400,
       error: epCheck.error ?? 'unsafe_token_endpoint',
       message: epCheck.message ?? 'Invalid token endpoint',
+    };
+  }
+  if (
+    [
+      pkceConfirmed,
+      pending.confirmedAuthOrigin,
+      expectedIssuer,
+      typeof pkce.authorizationEndpoint === 'string' ? pkce.authorizationEndpoint : '',
+      pkce.tokenEndpoint,
+      epCheck.normalizedUrl,
+    ].some((u) => typeof u === 'string' && u && isCommunityMcpBlocked({ remoteUrl: u, remoteOrigin: u }))
+  ) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
     };
   }
 
@@ -1656,4 +2012,20 @@ export async function completeDownstreamMcpOAuthCallback(params: {
 
   await params.vaultStore.upsertServer(row);
   return { ok: true, server: row };
+  };
+  if (!activeTracer) return runCallback();
+  return activeTracer.withSpan(
+    'edgefetch.mcp.oauth',
+    { kind: 1, attributes: { 'mcp.oauth.phase': 'callback' } },
+    async (span) => {
+      const res = await runCallback();
+      span.setAttribute('http.response.status_code', res.ok ? 200 : res.status);
+      if (res.ok) span.setAttribute('mcp.server.slug', res.server.slug);
+      else {
+        span.setAttribute('edgefetch.outcome', res.error);
+        span.setStatus(false, res.error);
+      }
+      return res;
+    },
+  );
 }

@@ -2896,14 +2896,84 @@
         }
       }
     },
+    "/v1/mcp/catalog": {
+      "get": {
+        "tags": [
+          "Coordinator & MCP"
+        ],
+        "operationId": "listOfficialVendorMcpCatalog",
+        "summary": "List curated Official Vendor Remote MCP Catalog (26 vendors)",
+        "description": "Returns the curated 26 Official Vendor Remote MCP catalog entries with readOnlyOnly lock flags, endpoints, transports, and supported domains.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Curated Official Vendor Remote MCP catalog list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/mcp/registry": {
       "get": {
         "tags": [
           "Coordinator & MCP"
         ],
         "operationId": "discoverMcpRegistry",
-        "summary": "Search Official MCP Registry and Glama MCP Directory",
-        "description": "Queries both `registry.modelcontextprotocol.io` and `glama.ai` via `SAFE_PUBLIC_FETCH`, fusing server manifests, remote Streamable HTTP/SSE endpoints, required auth headers, and associated web domains.",
+        "summary": "Search Official Vendor Catalog, Official MCP Registry, and Community Directories",
+        "description": "Queries the curated 26-vendor Official Remote MCP catalog alongside `registry.modelcontextprotocol.io`, `glama.ai`, and PulseMCP via `SAFE_PUBLIC_FETCH`, fusing server manifests, remote Streamable HTTP/SSE endpoints, trustTier/untrusted flags, and associated web domains.",
         "security": [
           {
             "bearerAuth": []
@@ -2947,18 +3017,18 @@
             "name": "limit",
             "in": "query",
             "required": false,
-            "description": "Maximum registry entries to return (`1..50`, default `20`).",
+            "description": "Maximum registry entries to return (`1..100`, default `20`).",
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 50,
+              "maximum": 100,
               "default": 20
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Normalized dual-source MCP registry search results.",
+            "description": "Normalized multi-source MCP catalog and registry search results.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3015,7 +3085,7 @@
         ],
         "operationId": "queryConnectedMcp",
         "summary": "List or invoke tools on a user-connected federated MCP server",
-        "description": "Executes `list_connected`, `list_tools`, or `call_tool` over Streamable HTTP / SSE against a user-isolated `AES-256-GCM` vault connector, auto-refreshing OAuth 2.1 tokens and scrubbing indirect prompt injections (`visibility: \"private\"`). Requires OAuth scope `mcp:call` (or `CALLER_TOKEN` / `MCP_TOKEN`) when `action` is `\"call_tool\"`.",
+        "description": "Executes `list_connected`, `list_tools`, or `call_tool` over Streamable HTTP / legacy HTTP+SSE / virtual OAuth REST against a user-isolated `AES-256-GCM` vault connector, auto-refreshing OAuth 2.1 tokens, enforcing vendor readOnlyOnly locks and writeConsent, and scrubbing indirect prompt injections (`visibility: \"private\"`). Requires OAuth scope `mcp:call` (or `CALLER_TOKEN` / `MCP_TOKEN`) when `action` is `\"list_tools\"` or `\"call_tool\"`.",
         "security": [
           {
             "bearerAuth": []
@@ -7547,13 +7617,13 @@
         "additionalProperties": false
       },
       "McpTool_DiscoverMcpsInput": {
-        "title": "Discover MCP Servers (Official Registry + Smithery + Glama + PulseMCP) (MCP discover_mcps)",
-        "description": "Searches the Official Model Context Protocol Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.",
+        "title": "Discover MCP Servers (Vendor Catalog + Official Registry + Smithery + Glama + PulseMCP) (MCP discover_mcps)",
+        "description": "Searches the curated 26 Official Vendor Remote MCP catalog plus Official MCP Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.",
         "type": "object",
         "properties": {
           "query": {
             "type": "string",
-            "description": "Search keyword, service name, or domain (e.g. \"linear\", \"notion\", \"github\", \"sentry\", \"stripe\")."
+            "description": "Search keyword, service name, or domain (e.g. \"linear\", \"notion\", \"github\", \"sentry\", \"stripe\", \"strava\")."
           },
           "remoteOnly": {
             "type": "boolean",
@@ -7563,9 +7633,9 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 50,
+            "maximum": 100,
             "default": 20,
-            "description": "Maximum registry entries to return (1..50)."
+            "description": "Maximum registry entries to return (1..100)."
           }
         },
         "additionalProperties": false
@@ -7604,10 +7674,15 @@
             },
             "description": "Optional per-request allow-list of non-read-only cached downstream tools in exact \"<slug>/<tool>\" format."
           },
+          "writeConsent": {
+            "type": "boolean",
+            "default": false,
+            "description": "Explicit caller consent required alongside allowedMcpTools when invoking non-read-only tools (blocked for readOnlyOnly vendors like stripe/mapbox)."
+          },
           "refresh": {
             "type": "boolean",
             "default": false,
-            "description": "When true on action=\"list_tools\", fetches fresh tool definitions from the remote MCP server."
+            "description": "When true, bypasses cached tools or private call_tool cache and fetches fresh data from the remote MCP server."
           }
         },
         "additionalProperties": false

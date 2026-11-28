@@ -296,6 +296,14 @@ export function findCallerCookieRejection(payload: unknown): { rejected: boolean
   return { rejected: false };
 }
 
+export function hasInboundHttpCookieHeader(request: Request): boolean {
+  const c1 = request.headers?.get?.('cookie');
+  if (typeof c1 === 'string' && c1.trim().length > 0) return true;
+  const c2 = request.headers?.get?.('cookie2');
+  if (typeof c2 === 'string' && c2.trim().length > 0) return true;
+  return false;
+}
+
 export function buildSessionCookieRejectedBody(isPrivate = false): Record<string, unknown> {
   return {
     ok: false,

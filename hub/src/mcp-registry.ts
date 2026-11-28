@@ -1,13 +1,22 @@
 /**
  * Multi-Source Model Context Protocol (MCP) Server Discovery (`hub/src/mcp-registry.ts`).
  *
- * Thin Cloudflare fetch/TTL-cache wrapper over Go `internal/mcpfed` (`edgefetch-core.wasm`):
+ * Thin Cloudflare fetch/TTL-cache wrapper over Go `internal/mcpfed` (`edgefetch-core.wasm`)
+ * + curated 26-row Official Vendor Remote MCP catalog & public Virtual OAuth MCP descriptors:
  *  1. Official Model Context Protocol Registry (`https://registry.modelcontextprotocol.io/v0/servers`, trustTier: "official")
  *  2. Glama MCP Directory (`https://glama.ai/api/mcp/v1/servers`, trustTier: "community", untrusted: true)
  *  3. Smithery MCP Registry (`https://registry.smithery.ai/servers`, trustTier: "community", untrusted: true)
- *  4. PulseMCP Directory (`https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
+ *  4. PulseMCP Directory (`https://api.pulsemcp.com/v0/servers` with fallback to `https://www.pulsemcp.com/servers`, trustTier: "community", untrusted: true)
  */
 
+import {
+  isInternalOnlyDealerPortalTarget,
+  listPublicVirtualMcpCatalogEntries,
+  OFFICIAL_VENDOR_REMOTE_MCPS,
+  toOfficialVendorCatalogDiscoveryEntry,
+  type OfficialVendorDiscoveryEntry,
+} from './mcp-catalog';
+import { getActiveRequestTracer, type RequestTracer } from './otel';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 /**
@@ -22,6 +31,7 @@ export function stripMcpSmugglingChars(s: string): string {
 export const OFFICIAL_MCP_REGISTRY_URL = 'https://registry.modelcontextprotocol.io/v0/servers';
 export const GLAMA_MCP_REGISTRY_URL = 'https://glama.ai/api/mcp/v1/servers';
 export const SMITHERY_MCP_REGISTRY_URL = 'https://registry.smithery.ai/servers';
+export const PULSEMCP_API_DIRECTORY_URL = 'https://api.pulsemcp.com/v0/servers';
 export const PULSEMCP_WEB_DIRECTORY_URL = 'https://www.pulsemcp.com/servers';
 
 const REGISTRY_TIMEOUT_MS = 10_000;
@@ -88,6 +98,9 @@ export interface DiscoverMcpsResult {
   cached: boolean;
   count: number;
   servers: NormalizedMcpRegistryEntry[];
+  vendorCatalog?: OfficialVendorDiscoveryEntry[];
+  catalog?: OfficialVendorDiscoveryEntry[];
+  catalogCount?: number;
   sourceStatus: {
     officialRegistry: 'ok' | 'error';
     glama: 'ok' | 'error';
@@ -227,18 +240,45 @@ export function parsePulsemcpRegistryPayload(payloadOrHtml: unknown, selfHost?: 
   ).entries;
 }
 
+const COMMUNITY_DIRECTORY_SOURCES = new Set([
+  'smithery',
+  'glama',
+  'pulsemcp',
+  'community',
+  'mcp.run',
+  'mcp-run',
+  'mcp_run',
+  'mcprun',
+  'run.tools',
+  'run-tools',
+  'run_tools',
+]);
+
 export function isCommunityMcpBlocked(params: {
   slug?: string;
+  name?: string;
   remoteUrl?: string;
+  remoteOrigin?: string;
   trustTier?: unknown;
   untrusted?: unknown;
+  source?: unknown;
 }): boolean {
-  return callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
+  const trustTier = typeof params.trustTier === 'string' ? params.trustTier.trim().toLowerCase() : '';
+  const source = typeof params.source === 'string' ? params.source.trim().toLowerCase() : '';
+  const untrusted = params.untrusted === true || params.untrusted === 'true' || params.untrusted === '1';
+  if (trustTier === 'community' || untrusted || COMMUNITY_DIRECTORY_SOURCES.has(source)) {
+    return true;
+  }
+  const primaryBlocked = callCoreWasm<{ blocked: boolean }>('mcp_reg_is_community_blocked', {
     slug: typeof params.slug === 'string' ? params.slug : '',
+    name: typeof params.name === 'string' ? params.name : '',
     remoteUrl: typeof params.remoteUrl === 'string' ? params.remoteUrl : '',
-    trustTier: typeof params.trustTier === 'string' ? params.trustTier : '',
-    untrusted: params.untrusted === true || params.untrusted === 'true' || params.untrusted === '1',
+    remoteOrigin: typeof params.remoteOrigin === 'string' ? params.remoteOrigin : '',
+    trustTier,
+    untrusted,
+    source,
   }).blocked;
+  return primaryBlocked;
 }
 
 export function fuseRegistryEntries(
@@ -301,6 +341,100 @@ async function readRegistryTextBounded(resp: Response, maxBytes: number, allowHt
   return trimmed;
 }
 
+function scrubDiscoveredDirectoryText(raw: string, maxChars: number): string {
+  if (!raw) return '';
+  const stripped = stripMcpSmugglingChars(raw);
+  const san = callCoreWasmRaw<{ text: string }>('mcp_fed_sanitize_remote_text', { maxChars }, stripped).text;
+  if (!san || !/untrusted_/i.test(san)) return san;
+  return callCoreWasm<{ out: string }>('mcp_fed_neutralize_boundary_tags', { input: san }).out;
+}
+
+function sanitizeDiscoveredRegistryEntry(
+  entry: NormalizedMcpRegistryEntry,
+  selfHost?: string,
+): NormalizedMcpRegistryEntry {
+  const safeRemotes: McpRemoteEndpointSpec[] = [];
+  for (const r of entry.remotes ?? []) {
+    if (!r || typeof r.url !== 'string') continue;
+    const check = isSafePublicHttpsUrl(r.url, selfHost);
+    if (!check.ok) continue;
+    safeRemotes.push({
+      type: r.type === 'sse' ? 'sse' : 'streamable-http',
+      url: check.normalized,
+      headers: Array.isArray(r.headers) ? r.headers : [],
+    });
+  }
+  const websiteCheck = entry.websiteUrl ? isSafePublicHttpsUrl(entry.websiteUrl, selfHost) : null;
+  const repoCheck = entry.repositoryUrl ? isSafePublicHttpsUrl(entry.repositoryUrl, selfHost) : null;
+  const safeName = scrubDiscoveredDirectoryText(entry.name, 160);
+  const safeTitle = scrubDiscoveredDirectoryText(entry.title, 140) || safeName;
+  const safeDesc = scrubDiscoveredDirectoryText(entry.description, 600);
+  return {
+    ...entry,
+    name: safeName,
+    title: safeTitle,
+    description: safeDesc,
+    ...(websiteCheck?.ok ? { websiteUrl: websiteCheck.normalized } : { websiteUrl: undefined }),
+    ...(repoCheck?.ok ? { repositoryUrl: repoCheck.normalized } : { repositoryUrl: undefined }),
+    hasRemote: safeRemotes.length > 0,
+    remotes: safeRemotes,
+  };
+}
+
+function matchesVendorCatalogQuery(entry: OfficialVendorDiscoveryEntry, q: string): boolean {
+  if (!q) return true;
+  const needle = q.toLowerCase();
+  return (
+    entry.serverId.toLowerCase().includes(needle) ||
+    entry.slug.toLowerCase().includes(needle) ||
+    entry.name.toLowerCase().includes(needle) ||
+    entry.title.toLowerCase().includes(needle) ||
+    entry.description.toLowerCase().includes(needle) ||
+    entry.category.toLowerCase().includes(needle) ||
+    (entry.aliases ?? []).some((a) => a.toLowerCase().includes(needle)) ||
+    entry.domains.some((d) => d.toLowerCase().includes(needle)) ||
+    entry.remotes.some((r) => r.url.toLowerCase().includes(needle))
+  );
+}
+
+function buildFilteredVendorCatalogEntries(
+  q: string,
+  remoteOnly: boolean,
+  limit: number,
+  selfHost?: string,
+): OfficialVendorDiscoveryEntry[] {
+  const combined: OfficialVendorDiscoveryEntry[] = [
+    ...OFFICIAL_VENDOR_REMOTE_MCPS.map(toOfficialVendorCatalogDiscoveryEntry),
+    ...listPublicVirtualMcpCatalogEntries(),
+  ];
+  const filtered: OfficialVendorDiscoveryEntry[] = [];
+  for (const item of combined) {
+    if (
+      isInternalOnlyDealerPortalTarget({
+        slug: item.slug,
+        name: item.name,
+        remoteUrl: item.remotes[0]?.url,
+      })
+    ) {
+      continue;
+    }
+    if (remoteOnly && !item.hasRemote) continue;
+    if (!matchesVendorCatalogQuery(item, q)) continue;
+    const safeRemotes = item.remotes.filter((r) => isSafePublicHttpsUrl(r.url, selfHost).ok);
+    if (remoteOnly && safeRemotes.length === 0) continue;
+    filtered.push({
+      ...item,
+      name: scrubDiscoveredDirectoryText(item.name, 160),
+      title: scrubDiscoveredDirectoryText(item.title, 140),
+      description: scrubDiscoveredDirectoryText(item.description, 600),
+      hasRemote: safeRemotes.length > 0,
+      remotes: safeRemotes,
+    });
+    if (filtered.length >= limit) break;
+  }
+  return filtered;
+}
+
 const registryCache = new Map<string, { expiresAt: number; result: DiscoverMcpsResult }>();
 
 export function resetMcpRegistryCacheForTests(): void {
@@ -315,7 +449,10 @@ export async function discoverMcps(params: {
   selfHost?: string;
   bypassCache?: boolean;
   now?: number;
+  tracer?: RequestTracer;
 }): Promise<DiscoverMcpsResult> {
+  const activeTracer = getActiveRequestTracer(params.tracer);
+  const runDiscover = async (): Promise<DiscoverMcpsResult> => {
   const q = callCoreWasm<{ out: string }>('mcp_reg_sanitize_manifest_str', {
     raw: typeof params.query === 'string' ? params.query : '',
     maxLen: 120,
@@ -323,7 +460,7 @@ export async function discoverMcps(params: {
   const remoteOnly = Boolean(params.remoteOnly);
   const limit =
     typeof params.limit === 'number' && Number.isFinite(params.limit)
-      ? Math.max(1, Math.min(50, Math.floor(params.limit)))
+      ? Math.max(1, Math.min(100, Math.floor(params.limit)))
       : 20;
   const now = params.now ?? Date.now();
   const selfHostKey = (params.selfHost ?? '').trim().toLowerCase();
@@ -338,7 +475,7 @@ export async function discoverMcps(params: {
   }
 
   const fetchFn = params.fetchFn ?? fetch;
-  const upstreamLimit = Math.min(50, Math.max(limit, remoteOnly ? limit * 2 : limit));
+  const upstreamLimit = Math.min(100, Math.max(limit, remoteOnly ? limit * 2 : limit));
 
   const officialUrl = new URL(OFFICIAL_MCP_REGISTRY_URL);
   if (q) officialUrl.searchParams.set('search', q);
@@ -353,8 +490,12 @@ export async function discoverMcps(params: {
   if (q) smitheryUrl.searchParams.set('search', q);
   smitheryUrl.searchParams.set('pageSize', String(upstreamLimit));
 
-  const pulsemcpUrl = new URL(PULSEMCP_WEB_DIRECTORY_URL);
-  if (q) pulsemcpUrl.searchParams.set('q', q);
+  const pulsemcpApiUrl = new URL(PULSEMCP_API_DIRECTORY_URL);
+  if (q) pulsemcpApiUrl.searchParams.set('query', q);
+  pulsemcpApiUrl.searchParams.set('count_per_page', String(upstreamLimit));
+
+  const pulsemcpWebUrl = new URL(PULSEMCP_WEB_DIRECTORY_URL);
+  if (q) pulsemcpWebUrl.searchParams.set('q', q);
 
   const fetchSource = async (targetUrl: string, allowHtml = false): Promise<string> => {
     const check = isSafePublicHttpsUrl(targetUrl, params.selfHost);
@@ -379,11 +520,19 @@ export async function discoverMcps(params: {
     return await readRegistryTextBounded(resp, MAX_REGISTRY_RESPONSE_BYTES, allowHtml);
   };
 
+  const fetchPulsemcpWithFallback = async (): Promise<string> => {
+    try {
+      return await fetchSource(pulsemcpApiUrl.toString(), true);
+    } catch {
+      return await fetchSource(pulsemcpWebUrl.toString(), true);
+    }
+  };
+
   const [officialOutcome, glamaOutcome, smitheryOutcome, pulsemcpOutcome] = await Promise.allSettled([
     fetchSource(officialUrl.toString(), false),
     fetchSource(glamaUrl.toString(), false),
     fetchSource(smitheryUrl.toString(), false),
-    fetchSource(pulsemcpUrl.toString(), true),
+    fetchPulsemcpWithFallback(),
   ]);
 
   const warnings: string[] = [];
@@ -489,11 +638,21 @@ export async function discoverMcps(params: {
     };
   }
 
-  let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries);
+  let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries)
+    .filter(
+      (s) =>
+        !isInternalOnlyDealerPortalTarget({
+          slug: s.slug,
+          name: s.name,
+          remoteUrl: s.remotes[0]?.url,
+        }),
+    )
+    .map((s) => sanitizeDiscoveredRegistryEntry(s, params.selfHost));
   if (remoteOnly) {
     fused = fused.filter((s) => s.hasRemote);
   }
   const sliced = fused.slice(0, limit);
+  const vendorCatalog = buildFilteredVendorCatalogEntries(q, remoteOnly, limit, params.selfHost);
   const partial = !officialOk || !glamaOk || !smitheryOk || !pulsemcpOk;
 
   const result: DiscoverMcpsResult = {
@@ -505,6 +664,9 @@ export async function discoverMcps(params: {
     cached: false,
     count: sliced.length,
     servers: sliced,
+    vendorCatalog,
+    catalog: vendorCatalog,
+    catalogCount: vendorCatalog.length,
     sourceStatus: {
       officialRegistry: officialOk ? 'ok' : 'error',
       glama: glamaOk ? 'ok' : 'error',
@@ -524,4 +686,24 @@ export async function discoverMcps(params: {
   }
 
   return result;
+  };
+  if (!activeTracer) return runDiscover();
+  return activeTracer.withSpan(
+    'edgefetch.mcp.discover',
+    {
+      kind: 1,
+      attributes: {
+        'mcp.remote_only': Boolean(params.remoteOnly),
+        'mcp.query_present': Boolean(typeof params.query === 'string' && params.query.trim()),
+      },
+    },
+    async (span) => {
+      const res = await runDiscover();
+      span.setAttribute('mcp.cache', res.cached ? 'hit' : 'miss');
+      span.setAttribute('mcp.result_count', res.count);
+      span.setAttribute('http.response.status_code', res.status);
+      if (!res.ok) span.setStatus(false, res.error ?? 'registry_unavailable');
+      return res;
+    },
+  );
 }

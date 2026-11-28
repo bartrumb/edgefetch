@@ -26,6 +26,7 @@ import {
   USERS_PROMOTED_BY_MIGRATION,
 } from './github-auth';
 import { testAndListRemoteMcpTools } from './mcp-federation';
+import { classifyClosedApiMcpTarget, isInternalOnlyDealerPortalTarget } from './mcp-catalog';
 import { discoverMcps, isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from './mcp-registry';
 import {
   buildMaskedAuthSummary,
@@ -1951,12 +1952,33 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         return adminJson({ error: 'invalid_csrf' }, 403);
       }
       if (!deps.vaultStore) return adminJson({ error: 'vault_not_configured' }, 503);
+      const qSlug = url.searchParams.get('slug') ?? undefined;
+      const qName = url.searchParams.get('name') ?? undefined;
+      const qRemoteUrl = url.searchParams.get('remoteUrl') ?? '';
+      const qTrustTier = url.searchParams.get('trustTier') ?? undefined;
+      const qUntrusted = url.searchParams.get('untrusted') ?? undefined;
+      const qSource = url.searchParams.get('source') ?? undefined;
+      const closedGet = classifyClosedApiMcpTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl });
+      if (closedGet.refused) {
+        return adminJson(
+          { ok: false, status: 'closed_api_refusal', error: closedGet.error, target: closedGet.target, guidance: closedGet.guidance, message: closedGet.guidance },
+          closedGet.status,
+        );
+      }
+      if (isInternalOnlyDealerPortalTarget({ slug: qSlug, name: qName, remoteUrl: qRemoteUrl })) {
+        return adminJson(
+          { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+          403,
+        );
+      }
       if (
         isCommunityMcpBlocked({
-          slug: url.searchParams.get('slug') ?? url.searchParams.get('name') ?? '',
-          remoteUrl: url.searchParams.get('remoteUrl') ?? '',
-          trustTier: url.searchParams.get('trustTier') ?? undefined,
-          untrusted: url.searchParams.get('untrusted') ?? undefined,
+          slug: qSlug,
+          name: qName,
+          remoteUrl: qRemoteUrl,
+          trustTier: qTrustTier,
+          untrusted: qUntrusted,
+          source: qSource,
         })
       ) {
         return adminJson(
@@ -1979,14 +2001,17 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         userId,
         sessionCsrf: session.csrf,
         hubOrigin: deps.publicOrigin ?? url.origin,
-        remoteUrl: url.searchParams.get('remoteUrl') ?? '',
-        slug: url.searchParams.get('slug') ?? undefined,
-        name: url.searchParams.get('name') ?? undefined,
+        remoteUrl: qRemoteUrl,
+        slug: qSlug,
+        name: qName,
         ...(parsedDomains && parsedDomains.length > 0 ? { domains: parsedDomains } : {}),
         autoRouteScrape: url.searchParams.get('autoRouteScrape') === 'true',
         clientId: url.searchParams.get('clientId') ?? undefined,
         scope: url.searchParams.get('scope') ?? undefined,
         confirmedAuthOrigin: url.searchParams.get('confirmedAuthOrigin') ?? undefined,
+        trustTier: qTrustTier,
+        untrusted: qUntrusted,
+        source: qSource,
         vaultMasterKey: deps.vaultMasterKey,
         vaultStore: deps.vaultStore,
         fetchFn: safeFetch,
@@ -2050,6 +2075,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         }
         const listed = await testAndListRemoteMcpTools({
           remoteUrl: completed.server.remoteUrl,
+          transport: completed.server.transport,
           secret: unsealed.payload,
           fetchFn: safeFetch,
           selfHost,
@@ -2141,28 +2167,99 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     if (path === '/admin/api/mcp/probe') {
       const capped = await readBodyTextCapped(request, 16_384);
       if (!capped.ok) return adminJson({ error: 'payload_too_large' }, capped.error === 'too_large' ? 413 : 400);
-      let body: { remoteUrl?: unknown; confirmedAuthOrigin?: unknown } = {};
+      let body: Record<string, unknown> = {};
       try {
         const parsed = JSON.parse(capped.text || '{}') as unknown;
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
           return adminJson({ ok: false, error: 'bad_json' }, 400);
         }
-        body = parsed as { remoteUrl?: unknown; confirmedAuthOrigin?: unknown };
+        body = parsed as Record<string, unknown>;
       } catch {
         return adminJson({ error: 'invalid_json' }, 400);
       }
       const check = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
       if (!check.ok) return adminJson({ ok: false, supported: false, error: 'invalid_remote_url', message: check.reason }, 400);
+      const closedProbe = classifyClosedApiMcpTarget({
+        slug: body.slug,
+        name: body.name,
+        remoteUrl: check.normalized,
+        remoteOrigin: check.origin,
+      });
+      if (closedProbe.refused) {
+        return adminJson(
+          { ok: false, supported: false, status: 'closed_api_refusal', error: closedProbe.error, target: closedProbe.target, guidance: closedProbe.guidance, message: closedProbe.guidance },
+          closedProbe.status,
+        );
+      }
+      if (
+        isInternalOnlyDealerPortalTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: check.normalized,
+          remoteOrigin: check.origin,
+        })
+      ) {
+        return adminJson(
+          { ok: false, supported: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+          403,
+        );
+      }
+      if (
+        isCommunityMcpBlocked({
+          slug: typeof body.slug === 'string' ? body.slug : undefined,
+          name: typeof body.name === 'string' ? body.name : undefined,
+          remoteUrl: check.normalized,
+          remoteOrigin: check.origin,
+          trustTier: body.trustTier,
+          untrusted: body.untrusted,
+          source: body.source,
+        })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const confirmedAuthOrigin =
         typeof body.confirmedAuthOrigin === 'string' && body.confirmedAuthOrigin.trim()
           ? body.confirmedAuthOrigin.trim()
           : undefined;
+      if (
+        confirmedAuthOrigin &&
+        isCommunityMcpBlocked({ remoteUrl: confirmedAuthOrigin, remoteOrigin: confirmedAuthOrigin })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const probe = await probeRemoteMcpOAuthMetadata({
         remoteUrl: check.normalized,
         confirmedAuthOrigin,
         fetchFn: safeFetch,
         selfHost,
       });
+      if (probe.error === 'community_mcp_vault_blocked') {
+        return adminJson(
+          {
+            ok: false,
+            supported: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       return adminJson({ ok: true, ...probe }, 200);
     }
 
@@ -2191,12 +2288,37 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             400,
           );
         }
+        const closedStart = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: body.remoteUrl,
+        });
+        if (closedStart.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedStart.error, target: closedStart.target, guidance: closedStart.guidance, message: closedStart.guidance },
+            closedStart.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: body.remoteUrl,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
         if (
           isCommunityMcpBlocked({
-            slug: typeof body.slug === 'string' ? body.slug : typeof body.name === 'string' ? body.name : '',
+            slug: typeof body.slug === 'string' ? body.slug : undefined,
+            name: typeof body.name === 'string' ? body.name : undefined,
             remoteUrl: typeof body.remoteUrl === 'string' ? body.remoteUrl : '',
             trustTier: body.trustTier,
             untrusted: body.untrusted,
+            source: body.source,
           })
         ) {
           return adminJson(
@@ -2225,6 +2347,9 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             typeof body.confirmedAuthOrigin === 'string' && body.confirmedAuthOrigin.trim()
               ? body.confirmedAuthOrigin.trim()
               : undefined,
+          trustTier: body.trustTier,
+          untrusted: body.untrusted,
+          source: body.source,
           vaultMasterKey: deps.vaultMasterKey,
           vaultStore: deps.vaultStore,
           fetchFn: safeFetch,
@@ -2263,24 +2388,59 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           return adminJson({ ok: false, error: 'invalid_json' }, 400);
         }
 
-        // Case 1: Re-test an already stored connector by `slug` using server-side decrypted credentials
-        if (typeof body.slug === 'string' && body.slug.trim() && !body.remoteUrl) {
+        // Case 1: Re-test an already stored connector by `slug` (or `id`) using server-side decrypted credentials
+        const existingRef =
+          typeof body.slug === 'string' && body.slug.trim()
+            ? body.slug.trim()
+            : typeof body.id === 'string' && body.id.trim()
+              ? body.id.trim()
+              : '';
+        if (existingRef && !body.remoteUrl) {
           if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
-          const existing = await deps.vaultStore.getServer(userId, body.slug.trim());
+          const existing = await deps.vaultStore.getServer(userId, existingRef);
           if (!existing) return adminJson({ ok: false, error: 'mcp_server_not_found' }, 404);
-          const existingMeta = existing as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown };
+          const existingMeta = existing as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
+          const closedExisting = classifyClosedApiMcpTarget({
+            slug: existing.slug,
+            name: existing.name,
+            remoteUrl: existing.remoteUrl,
+            remoteOrigin: existing.remoteOrigin,
+          });
+          if (closedExisting.refused) {
+            return adminJson(
+              { ok: false, status: 'closed_api_refusal', error: closedExisting.error, target: closedExisting.target, guidance: closedExisting.guidance, message: closedExisting.guidance },
+              closedExisting.status,
+            );
+          }
+          if (
+            isInternalOnlyDealerPortalTarget({
+              slug: existing.slug,
+              name: existing.name,
+              remoteUrl: existing.remoteUrl,
+              remoteOrigin: existing.remoteOrigin,
+            })
+          ) {
+            return adminJson(
+              { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+              403,
+            );
+          }
           if (
             isCommunityMcpBlocked({
               slug: existing.slug,
-              remoteUrl: existing.remoteUrl || existing.remoteOrigin,
+              name: existing.name,
+              remoteUrl: existing.remoteUrl,
+              remoteOrigin: existing.remoteOrigin,
               trustTier: existingMeta.trustTier,
               untrusted: existingMeta.untrusted,
+              source: existingMeta.source,
             }) ||
             isCommunityMcpBlocked({
               slug: existing.name,
-              remoteUrl: existing.remoteUrl,
+              remoteUrl: existing.remoteOrigin,
               trustTier: body.trustTier,
               untrusted: body.untrusted,
+              source: body.source,
             })
           ) {
             return adminJson(
@@ -2314,6 +2474,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           }
           const tested = await testAndListRemoteMcpTools({
             remoteUrl: existing.remoteUrl,
+            transport: existing.transport,
             secret,
             fetchFn: safeFetch,
             selfHost,
@@ -2359,17 +2520,40 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
         }
+        const closedTest = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: urlCheck.normalized,
+          remoteOrigin: urlCheck.origin,
+        });
+        if (closedTest.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedTest.error, target: closedTest.target, guidance: closedTest.guidance, message: closedTest.guidance },
+            closedTest.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
         if (
           isCommunityMcpBlocked({
-            slug:
-              typeof body.slug === 'string' && body.slug.trim()
-                ? body.slug.trim()
-                : typeof body.name === 'string'
-                  ? body.name.trim()
-                  : '',
+            slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
+            name: typeof body.name === 'string' ? body.name.trim() : undefined,
             remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
             trustTier: body.trustTier,
             untrusted: body.untrusted,
+            source: body.source,
           })
         ) {
           return adminJson(
@@ -2392,6 +2576,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
 
         const tested = await testAndListRemoteMcpTools({
           remoteUrl: urlCheck.normalized,
+          transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
           secret,
           fetchFn: safeFetch,
           selfHost,
@@ -2432,17 +2617,40 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
         }
+        const closedConnect = classifyClosedApiMcpTarget({
+          slug: body.slug,
+          name: body.name,
+          remoteUrl: urlCheck.normalized,
+          remoteOrigin: urlCheck.origin,
+        });
+        if (closedConnect.refused) {
+          return adminJson(
+            { ok: false, status: 'closed_api_refusal', error: closedConnect.error, target: closedConnect.target, guidance: closedConnect.guidance, message: closedConnect.guidance },
+            closedConnect.status,
+          );
+        }
+        if (
+          isInternalOnlyDealerPortalTarget({
+            slug: body.slug,
+            name: body.name,
+            remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
+          })
+        ) {
+          return adminJson(
+            { ok: false, error: 'internal_dealer_portal_forbidden', message: 'Internal dealer portal connectors are not exposed on public MCP endpoints.' },
+            403,
+          );
+        }
         if (
           isCommunityMcpBlocked({
-            slug:
-              typeof body.slug === 'string' && body.slug.trim()
-                ? body.slug.trim()
-                : typeof body.name === 'string'
-                  ? body.name.trim()
-                  : '',
+            slug: typeof body.slug === 'string' ? body.slug.trim() : undefined,
+            name: typeof body.name === 'string' ? body.name.trim() : undefined,
             remoteUrl: urlCheck.normalized,
+            remoteOrigin: urlCheck.origin,
             trustTier: body.trustTier,
             untrusted: body.untrusted,
+            source: body.source,
           })
         ) {
           return adminJson(
@@ -2527,6 +2735,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (body.skipVerify !== true) {
           const tested = await testAndListRemoteMcpTools({
             remoteUrl: urlCheck.normalized,
+            transport: body.transport === 'sse' ? 'sse' : 'streamable-http',
             secret: secretPayload,
             fetchFn: safeFetch,
             selfHost,

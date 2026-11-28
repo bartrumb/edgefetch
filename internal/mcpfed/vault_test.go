@@ -289,10 +289,80 @@ func TestPKCEBlobHMACAndValidationHelpers(t *testing.T) {
 			t.Fatalf("expected invalid allowedMcpTools %s to fail", bad)
 		}
 	}
-	for _, badHdr := range []string{`{"Cookie":"sid=1"}`, `{"X-Forwarded-For":"127.0.0.1"}`, `{"a":"1","A":"2"}`, `{"X":"a\u000bb"}`} {
+	for _, badHdr := range []string{`{"Cookie":"sid=1"}`, `{"Cookie2":"sid=1"}`, `{"Set-Cookie":"sid=1"}`, `{"X-Forwarded-For":"127.0.0.1"}`, `{"a":"1","A":"2"}`, `{"X":"a\u000bb"}`} {
 		if _, ok, _ := SanitizeSecretHeadersInput(nil, json.RawMessage(badHdr), true); ok {
 			t.Fatalf("expected bad secret header %s to fail", badHdr)
 		}
+	}
+
+	// Community directory hardening (mcp.run, smithery, glama, pulsemcp, run.tools)
+	for _, comm := range [][2]string{
+		{"smithery-foo", "https://example.com/mcp"},
+		{"glama_bar", "https://example.com/mcp"},
+		{"pulsemcp-baz", "https://example.com/mcp"},
+		{"mcp-run-server", "https://example.com/mcp"},
+		{"custom", "https://mcp.run/server/mcp"},
+		{"custom", "https://abc.run.tools/mcp"},
+		{"custom", "https://server.smithery.ai/mcp"},
+		{"custom", "https://glama.ai/mcp/servers/x"},
+		{"custom", "https://api.pulsemcp.com/v0/servers"},
+	} {
+		if !IsCommunityDirectoryMcpOriginOrSlug(comm[0], comm[1]) {
+			t.Fatalf("expected community MCP %v to be blocked", comm)
+		}
+	}
+	if IsCommunityDirectoryMcpOriginOrSlug("linear", "https://mcp.linear.app/mcp") {
+		t.Fatal("expected official linear MCP not to be treated as community")
+	}
+	for _, src := range []string{"run.tools", "run-tools", "mcp-run", "mcp.run", "smithery", "glama", "pulsemcp", "community"} {
+		if !IsCommunityDirectoryMcpBlocked("custom", "Custom", "https://clean.example.com/mcp", "https://clean.example.com", "", false, src) {
+			t.Fatalf("expected source=%q to be blocked by IsCommunityDirectoryMcpBlocked", src)
+		}
+	}
+	if !IsCommunityDirectoryMcpBlocked("clean", "Clean", "https://clean.example.com/mcp", "https://clean.example.com", "community", false, "") {
+		t.Fatal("expected trustTier=community to be blocked")
+	}
+	if !IsCommunityDirectoryMcpBlocked("clean", "Clean", "https://clean.example.com/mcp", "https://clean.example.com", "", true, "") {
+		t.Fatal("expected untrusted=true to be blocked")
+	}
+	if IsCommunityDirectoryMcpBlocked("linear", "Linear", "https://mcp.linear.app/mcp", "https://mcp.linear.app", "official", false, "official-registry") {
+		t.Fatal("expected official linear MCP not to be blocked by IsCommunityDirectoryMcpBlocked")
+	}
+
+	// EvaluateMCPToolPermission & IsCachedMCPToolPermitted combined coverage
+	stripeWrite := EvaluateMCPToolPermission(
+		"stripe",
+		"https://mcp.stripe.com",
+		CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)},
+		map[string]bool{"stripe/create_refund": true},
+		true,
+		false,
+	)
+	if stripeWrite.Permitted || !stripeWrite.ReadOnlyOnlyBlocked || stripeWrite.ErrorCode != "mcp_tool_not_permitted" {
+		t.Fatalf("expected stripe write to be unconditionally blocked, got %+v", stripeWrite)
+	}
+	if IsCachedMCPToolPermitted("stripe", CachedMCPToolSchema{Name: "create_refund", ReadOnlyHint: boolPtr(true)}, map[string]bool{"stripe/create_refund": true}) {
+		t.Fatal("IsCachedMCPToolPermitted must block stripe write tools even with readOnlyHint=true and allowlist")
+	}
+	stravaRO := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "list_activities", ReadOnlyHint: boolPtr(true)}, nil, false, false)
+	if !stravaRO.Permitted {
+		t.Fatalf("expected strava/list_activities to be permitted, got %+v", stravaRO)
+	}
+	stravaWriteDenied := EvaluateMCPToolPermission("strava", "https://www.strava.com/mcp", CachedMCPToolSchema{Name: "create_activity", ReadOnlyHint: boolPtr(false)}, nil, false, false)
+	if stravaWriteDenied.Permitted || !stravaWriteDenied.RequiresWriteConsent {
+		t.Fatalf("expected strava/create_activity without consent to be denied, got %+v", stravaWriteDenied)
+	}
+	linkedinRefused := EvaluateMCPToolPermission("linkedin", "https://www.linkedin.com/mcp", CachedMCPToolSchema{Name: "get_profile", ReadOnlyHint: boolPtr(true)}, nil, false, false)
+	if linkedinRefused.Permitted || linkedinRefused.ErrorCode != "closed_api_refusal" {
+		t.Fatalf("expected linkedin closed_api_refusal, got %+v", linkedinRefused)
+	}
+	dealerBlocked := EvaluateMCPToolPermission("dealer-portal-internal", "https://b2b.qbp.com/mcp", CachedMCPToolSchema{Name: "lookup_sku", ReadOnlyHint: boolPtr(true)}, nil, false, false)
+	if dealerBlocked.Permitted || dealerBlocked.ErrorCode != "internal_dealer_portal_forbidden" {
+		t.Fatalf("expected dealer-portal-internal to be blocked publicly, got %+v", dealerBlocked)
+	}
+	linearFED5 := IsCachedMCPToolPermitted("linear", CachedMCPToolSchema{Name: "list_my_issues", ReadOnlyHint: boolPtr(true)}, nil)
+	if !linearFED5 {
+		t.Fatal("expected MCP-FED-5 linear/list_my_issues to remain permitted")
 	}
 }
 

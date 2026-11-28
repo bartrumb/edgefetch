@@ -13,6 +13,11 @@ import type { AdapterCategory } from './extractors/types';
 import type { ApiKeyVaultStore } from './api-keys';
 import { executeJobsCall, type JobsToolPayload } from './jobs';
 import {
+  classifyClosedApiMcpTarget,
+  filterVendorListedTools,
+  isInternalOnlyDealerPortalTarget,
+} from './mcp-catalog';
+import {
   executeFederatedMcpQuery,
   extractMarkdownFromQueryMcpBody,
   formatFenceSafeUntrustedMcpEnvelope,
@@ -22,6 +27,7 @@ import {
   tryScrapeViaConnectedMcp,
   type QueryMcpCallInput,
 } from './mcp-federation';
+import { isCommunityMcpBlocked } from './mcp-registry';
 import {
   filterSafeCachedMcpTools,
   isCachedMcpToolPermitted,
@@ -566,22 +572,48 @@ export async function startOrExecuteAgentCall(params: {
 
   try {
     const allowedMcpToolSet = parsedAllowedMcpTools.allowed;
-    const isCachedToolPermittedForAgentRun = (srvSlug: string, tool: CachedMcpToolSchema): boolean =>
-      canInvokeFederatedMcp && isCachedMcpToolPermitted(srvSlug, tool, allowedMcpToolSet);
+    const isCachedToolPermittedForAgentRun = (srv: StoredMcpServerRow, tool: CachedMcpToolSchema): boolean =>
+      canInvokeFederatedMcp &&
+      isCachedMcpToolPermitted(srv.slug, tool, allowedMcpToolSet, srv.remoteOrigin, allowedMcpToolSet.size > 0);
 
     const routerStart = Date.now();
     const userConnectedMcps =
       vaultStore && wantsConnectedMcps && canInvokeFederatedMcp
         ? (await vaultStore.listServers(effectiveUserId))
             .filter(
-              (s) =>
-                s.enabled &&
-                isValidMcpConnectorSlug(s.slug) &&
-                requestedMcpServerSelectors.some((sel) => doesMcpServerSelectorMatchRow(sel, s)),
+              (s) => {
+                const sMeta = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
+                return (
+                  s.enabled &&
+                  isValidMcpConnectorSlug(s.slug) &&
+                  !isCommunityMcpBlocked({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                    trustTier: sMeta.trustTier,
+                    untrusted: sMeta.untrusted,
+                    source: sMeta.source,
+                  }) &&
+                  !classifyClosedApiMcpTarget({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                  }).refused &&
+                  !isInternalOnlyDealerPortalTarget({
+                    slug: s.slug,
+                    name: s.name,
+                    remoteUrl: s.remoteUrl,
+                    remoteOrigin: s.remoteOrigin,
+                  }) &&
+                  requestedMcpServerSelectors.some((sel) => doesMcpServerSelectorMatchRow(sel, s))
+                );
+              },
             )
             .map((s) => {
-              const safeTools = filterSafeCachedMcpTools(s.cachedTools).filter((t) =>
-                isCachedToolPermittedForAgentRun(s.slug, t),
+              const safeTools = filterVendorListedTools(s, filterSafeCachedMcpTools(s.cachedTools)).filter((t) =>
+                isCachedToolPermittedForAgentRun(s, t),
               );
               return { ...s, cachedTools: safeTools, toolCount: safeTools.length };
             })
@@ -1166,6 +1198,7 @@ export async function startOrExecuteAgentCall(params: {
               vaultMasterKey: env.VAULT_MASTER_KEY,
               fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch,
               selfHost,
+              ...(agentTracer ? { tracer: agentTracer } : {}),
             });
             touchedConnectedMcp = true;
             record.visibility = 'private';

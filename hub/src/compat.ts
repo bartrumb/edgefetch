@@ -43,6 +43,7 @@ import { executeExtractCall, resolveUserCollectionId } from './search-index';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
+  hasInboundHttpCookieHeader,
   isPrivateRequestPayload,
   sanitizeStorageUserId,
   type OptionalStorageBindings,
@@ -181,6 +182,13 @@ export async function handleCompatRoutes(params: {
 
   // ── Firecrawl v2 Compatibility Surface (`/v2/*` & `/compat/firecrawl/v2/*`) ──
   if (fcSubpath === '/scrape' && request.method === 'POST') {
+    const isPrivateScrapeReq = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateScrapeReq) },
+        { status: 400, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
+      );
+    }
     const out = await executeScrapeCall({
       payload: {
         ...bodyObj,
@@ -543,6 +551,12 @@ export async function handleCompatRoutes(params: {
 
   if (fcSubpath === '/extract' && request.method === 'POST') {
     const isPrivateExtractReq = isPrivateRequestPayload(bodyObj, callerUserId);
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateExtractReq) },
+        { status: 400, headers: { 'cache-control': isPrivateExtractReq ? 'private, no-store' : 'no-store' } },
+      );
+    }
     const hasInvalidUrls =
       !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
     const releaseExtractSlots = hasInvalidUrls
@@ -753,6 +767,12 @@ export async function handleCompatRoutes(params: {
   if (p === '/compat/tavily/extract' && request.method === 'POST') {
     const isPrivateTavily = isPrivateRequestPayload(bodyObj, callerUserId);
     const tavilyHeaders = { 'cache-control': isPrivateTavily ? 'private, no-store' : 'no-store' };
+    if (hasInboundHttpCookieHeader(request)) {
+      return Response.json(
+        { success: false, ...buildSessionCookieRejectedBody(isPrivateTavily) },
+        { status: 400, headers: tavilyHeaders },
+      );
+    }
     const hasInvalidUrls =
       !Array.isArray(bodyObj.urls) || bodyObj.urls.length === 0 || bodyObj.urls.length > 20;
     const releaseExtractSlots = hasInvalidUrls

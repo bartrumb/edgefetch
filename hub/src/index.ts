@@ -112,6 +112,7 @@ import {
   type MapRequestPayload,
 } from './map-crawl';
 import { handleMcpRequest, isMcpRootRequest } from './mcp';
+import { OFFICIAL_VENDOR_REMOTE_MCPS, toOfficialVendorCatalogDiscoveryEntry } from './mcp-catalog';
 import {
   executeFederatedMcpQuery,
   tryScrapeViaConnectedMcp,
@@ -197,6 +198,7 @@ import {
   findCallerCookieRejection,
   handleAgentArtifactUpload,
   handleArtifactGetRequest,
+  hasInboundHttpCookieHeader,
   hydrateReplyBodiesFromR2,
   isPrivateRequestPayload,
   MAX_ARTIFACT_CONTENT_BYTES,
@@ -2449,6 +2451,7 @@ export default {
                 status: 403,
                 body: {
                   ok: false,
+                  visibility: 'private',
                   error: 'insufficient_scope',
                   message: `OAuth scope mcp:call is required for action="${action}"`,
                 },
@@ -2460,6 +2463,7 @@ export default {
               input: args as QueryMcpCallInput,
               vaultStore,
               vaultMasterKey: env.VAULT_MASTER_KEY,
+              apiKeyVaultStore,
               fetchFn: safePublicFetch,
               selfHost: url.hostname,
             });
@@ -2967,6 +2971,40 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && url.pathname === '/v1/mcp/catalog') {
+        return withRouteSpan('edgefetch.mcp_catalog', {}, async () => {
+          const auth = await authorizeMcpRequest({
+            request,
+            origin: url.origin,
+            ownerSecret: env.CALLER_TOKEN,
+            mcpToken: env.MCP_TOKEN,
+            store: oauthStore,
+          });
+          if (!auth.ok) {
+            return Response.json(
+              { error: 'unauthorized' },
+              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
+            );
+          }
+          const isPriv = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
+          if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
+            return Response.json(
+              { error: 'insufficient_scope', ...(isPriv ? { visibility: 'private' as const } : {}) },
+              { status: 403, headers: { 'cache-control': isPriv ? 'private, no-store' : 'no-store' } },
+            );
+          }
+          const catalog = OFFICIAL_VENDOR_REMOTE_MCPS.map(toOfficialVendorCatalogDiscoveryEntry);
+          return Response.json(
+            {
+              ok: true,
+              count: catalog.length,
+              catalog,
+            },
+            { status: 200, headers: { 'cache-control': isPriv ? 'private, no-store' : 'no-store' } },
+          );
+        });
+      }
+
       if (request.method === 'GET' && url.pathname === '/v1/mcp/registry') {
         return withRouteSpan('edgefetch.mcp_registry', {}, async () => {
           const auth = await authorizeMcpRequest({
@@ -2982,11 +3020,11 @@ export default {
               { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
             );
           }
+          const isPrivReg = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
-            const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
-              { error: 'insufficient_scope', ...(isPriv403 ? { visibility: 'private' as const } : {}) },
-              { status: 403, headers: { 'cache-control': isPriv403 ? 'private, no-store' : 'no-store' } },
+              { error: 'insufficient_scope', ...(isPrivReg ? { visibility: 'private' as const } : {}) },
+              { status: 403, headers: { 'cache-control': isPrivReg ? 'private, no-store' : 'no-store' } },
             );
           }
           const q = url.searchParams.get('q') ?? url.searchParams.get('query') ?? '';
@@ -2999,7 +3037,7 @@ export default {
             fetchFn: safePublicFetch,
             selfHost: url.hostname,
           });
-          return Response.json(out, { status: out.status, headers: { 'cache-control': 'no-store' } });
+          return Response.json(out, { status: out.status, headers: { 'cache-control': isPrivReg ? 'private, no-store' : 'no-store' } });
         });
       }
 
@@ -3070,11 +3108,12 @@ export default {
             input: payload,
             vaultStore,
             vaultMasterKey: env.VAULT_MASTER_KEY,
+            apiKeyVaultStore,
             fetchFn: safePublicFetch,
             selfHost: url.hostname,
           });
           return Response.json(
-            { ...out.body, ...(isCallerPrivate ? { visibility: 'private' as const } : {}) },
+            { ...out.body, visibility: 'private' as const },
             {
               status: out.status,
               headers: { 'cache-control': 'private, no-store' },
@@ -3107,6 +3146,12 @@ export default {
               },
               { status: 403, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
             );
+          }
+          if (hasInboundHttpCookieHeader(request)) {
+            return Response.json(buildSessionCookieRejectedBody(isCallerPrivate), {
+              status: 400,
+              headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' },
+            });
           }
           const cappedScrape = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
           if (!cappedScrape.ok) {
@@ -3471,6 +3516,12 @@ export default {
               },
               { status: 403, headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' } },
             );
+          }
+          if (hasInboundHttpCookieHeader(request)) {
+            return Response.json(buildSessionCookieRejectedBody(isCallerPrivate), {
+              status: 400,
+              headers: { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' },
+            });
           }
           const cappedExtract = await readBodyTextCapped(request, MAX_CALL_UTF8_BYTES);
           if (!cappedExtract.ok) {

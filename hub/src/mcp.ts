@@ -34,11 +34,25 @@ import { readBodyTextCapped } from './safe-input';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
+  hasInboundHttpCookieHeader,
   isPrivateRequestPayload,
   sanitizeStorageUserId,
 } from './storage';
 import { classifyWafAndChallenge, refineBlockedInfo } from './waf';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
+
+const MCP_CRAWLER_COOKIE_BLOCKED_TOOLS = new Set([
+  'scrape',
+  'extract',
+  'crawl',
+  'map',
+  'fetch_url',
+  'fetch_batch',
+  'interact',
+  'jobs',
+  'catalog',
+  'agent',
+]);
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
 const LEGACY_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -1359,9 +1373,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'discover_mcps',
       description:
-        'Searches the Official Model Context Protocol Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.',
+        'Searches the curated 26 Official Vendor Remote MCP catalog plus Official MCP Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.',
       annotations: {
-        title: 'Discover MCP Servers (Official Registry + Smithery + Glama + PulseMCP)',
+        title: 'Discover MCP Servers (Vendor Catalog + Official Registry + Smithery + Glama + PulseMCP)',
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
@@ -1372,7 +1386,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
         properties: {
           query: {
             type: 'string',
-            description: 'Search keyword, service name, or domain (e.g. "linear", "notion", "github", "sentry", "stripe").',
+            description: 'Search keyword, service name, or domain (e.g. "linear", "notion", "github", "sentry", "stripe", "strava").',
           },
           remoteOnly: {
             type: 'boolean',
@@ -1382,9 +1396,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
           limit: {
             type: 'integer',
             minimum: 1,
-            maximum: 50,
+            maximum: 100,
             default: 20,
-            description: 'Maximum registry entries to return (1..50).',
+            description: 'Maximum registry entries to return (1..100).',
           },
         },
         additionalProperties: false,
@@ -1429,10 +1443,15 @@ export function buildCanonicalMcpToolSchemas(options?: {
             description:
               'Optional per-request allow-list of non-read-only cached downstream tools in exact "<slug>/<tool>" format.',
           },
+          writeConsent: {
+            type: 'boolean',
+            default: false,
+            description: 'Explicit caller consent required alongside allowedMcpTools when invoking non-read-only tools (blocked for readOnlyOnly vendors like stripe/mapbox).',
+          },
           refresh: {
             type: 'boolean',
             default: false,
-            description: 'When true on action="list_tools", fetches fresh tool definitions from the remote MCP server.',
+            description: 'When true, bypasses cached tools or private call_tool cache and fetches fresh data from the remote MCP server.',
           },
         },
         additionalProperties: false,
@@ -2618,7 +2637,7 @@ async function handleToolCallInner(
     return {
       content: [{ type: 'text', text: wrappedText }],
       structuredContent: payloadOut,
-      ...(res.status >= 400 || payloadOut.isError === true ? { isError: true } : {}),
+      ...(res.status >= 400 || payloadOut.ok === false || payloadOut.isError === true ? { isError: true } : {}),
     };
   }
 
@@ -3123,6 +3142,20 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
 
   const userAgent = request.headers.get('user-agent') ?? 'mcp-client';
 
+  const inboundHasHttpCookie = hasInboundHttpCookieHeader(request);
+  const buildMcpInboundCookieRejection = (id: unknown, isPriv: boolean) => {
+    const rej = buildSessionCookieRejectedBody(isPriv);
+    return {
+      jsonrpc: '2.0',
+      id: (id as string | number | null | undefined) ?? null,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify(rej, null, 2) }],
+        structuredContent: rej,
+        isError: true,
+      },
+    };
+  };
+
   if (Array.isArray(parsed)) {
     if (parsed.length === 0 || parsed.length > 20) {
       return Response.json(jsonRpcError(null, -32600, 'Invalid batch length'), {
@@ -3134,8 +3167,18 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
     const replies: Array<Record<string, unknown>> = [];
     for (const item of parsed) {
       if (isMcpRpcRequestPrivate(item, callerUserId)) isPrivateBatchHttp = true;
+      const itemObj = (item ?? {}) as JsonRpcRequest;
+      if (
+        inboundHasHttpCookie &&
+        itemObj.method === 'tools/call' &&
+        typeof itemObj.params?.name === 'string' &&
+        MCP_CRAWLER_COOKIE_BLOCKED_TOOLS.has(itemObj.params.name)
+      ) {
+        replies.push(buildMcpInboundCookieRejection(itemObj.id, isPrivateBatchHttp));
+        continue;
+      }
       const out = await dispatchRpcMessage(
-        (item ?? {}) as JsonRpcRequest,
+        itemObj,
         auth.scopes,
         auth.principal,
         userAgent,
@@ -3179,6 +3222,16 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
         headers: {
           'cache-control': isPrivateMcpHttp ? 'private, no-store' : 'no-store',
           'www-authenticate': wwwAuth,
+          ...cors,
+        },
+      });
+    }
+    if (inboundHasHttpCookie && MCP_CRAWLER_COOKIE_BLOCKED_TOOLS.has(msg.params.name)) {
+      return Response.json(buildMcpInboundCookieRejection(msg.id, isPrivateMcpHttp), {
+        status: 200,
+        headers: {
+          'cache-control': isPrivateMcpHttp ? 'private, no-store' : 'no-store',
+          'mcp-protocol-version': era.negotiatedVersion,
           ...cors,
         },
       });

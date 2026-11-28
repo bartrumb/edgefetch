@@ -200,11 +200,11 @@ function isNonSuppressibleAuditRequest(request: Request): boolean {
   return false;
 }
 
-function isNonSuppressibleAuditSpanName(name: string): boolean {
+export function isNonSuppressibleAuditSpanName(name: string): boolean {
   return (
     name.startsWith('edgefetch.admin.') ||
     name.startsWith('edgefetch.oauth.') ||
-    name === 'edgefetch.mcp.tool' ||
+    name.startsWith('edgefetch.mcp.') ||
     name === 'edgefetch.mcp_query' ||
     name === 'edgefetch.mcp_registry' ||
     name.startsWith('edgefetch.agent.')
@@ -639,7 +639,7 @@ function classifyBatchAuthStatus(
       s.kind === 3 ||
       s.name === 'edgefetch.dispatch' ||
       s.name.startsWith('edgefetch.fetch.') ||
-      s.name === 'edgefetch.mcp.tool' ||
+      s.name.startsWith('edgefetch.mcp.') ||
       s.name.startsWith('edgefetch.agent.') ||
       s.attributes?.['admin.outcome'] === 'authenticated' ||
       s.attributes?.['admin.outcome'] === 'logged_out' ||

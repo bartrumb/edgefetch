@@ -2,6 +2,25 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.29] - 2026-11-28
+
+### Added
+- 200 new site and API adapters, covering platform multipliers, commerce, search, reviews, store locators, help centers, community and status pages, CMSs, law, money and the economy, health, science, transport, IP and archives, retail, news, video, US jobs, developer tools, local services and sports (#138).
+- `discover_mcps` now also searches the Smithery and PulseMCP registries alongside the official MCP registry (and Glama when `GLAMA_API_KEY` is set) (#138).
+- Auth-site MCP federation with a curated catalog of 26 official vendor remote MCPs, and virtual OAuth MCPs for Strava, Trailforks and Garmin that call each vendor's REST API with the user's vaulted token (#138).
+- Closed-API and community-blocked MCP targets are refused up front with a clear error (#138).
+
+### Changed
+- `SCRAPE_PIPELINE_VERSION` is now 38, so derived Markdown and scrape caches are rebuilt on first use (#138).
+
+### Fixed
+- `agent` no longer misses a relevant section of a long page. A section whose heading names what the user asked about (for example "New crypto/mldsa package" for a question about new Go 1.27 packages) is now included before the score ranking fills the rest of the view (#137).
+
+### Security
+- API keys injected into official-API requests are redacted from the upstream response body (raw, URL-encoded and form-encoded) before it reaches the caller or the cache (#138).
+- Virtual OAuth MCP REST calls are always sent to the vendor's own API base, never to the server row's user-supplied URL, so a vaulted token can only reach the vendor (#138).
+- Stored API key hints no longer reveal the last 4 characters of keys shorter than 16 characters (#138).
+
 ## [2.8.28] - 2026-11-28
 
 ### Fixed

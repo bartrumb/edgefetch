@@ -701,11 +701,13 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Glama    []mcpfed.NormalizedMCPRegistryEntry `json:"glama"`
 			Smithery []mcpfed.NormalizedMCPRegistryEntry `json:"smithery"`
 			Pulsemcp []mcpfed.NormalizedMCPRegistryEntry `json:"pulsemcp"`
+			Query    string                              `json:"query"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"entries": mcpfed.FuseRegistryEntries(p.Official, p.Glama, p.Smithery, p.Pulsemcp)}, true, nil
+		fused := mcpfed.FuseRegistryEntries(p.Official, p.Glama, p.Smithery, p.Pulsemcp)
+		return map[string]any{"entries": mcpfed.PrependFirstPartyPresets(fused, p.Query)}, true, nil
 
 	case "mcp_reg_is_community_blocked":
 		var p struct {
@@ -726,7 +728,7 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"blocked": blocked}, true, nil
 
 	default:
-		return nil, false, nil
+		return handleHubPolicyRPC(op, payload)
 	}
 }
 
@@ -814,7 +816,13 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 		}), true, nil
 
 	case "mcp_fed_sanitize_tool_defs":
-		return mcpfed.SanitizeRemoteMCPToolDefs([]byte(rawStr)), true, nil
+		var m struct {
+			Origin string `json:"origin"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		return mcpfed.SanitizeRemoteMCPToolDefsForOrigin([]byte(rawStr), m.Origin), true, nil
 
 	case "mcp_fed_parse_sse_rpc":
 		var m struct {

@@ -251,3 +251,29 @@ func TestPulseMCPAPIv0JSONAndHTMLFallbackEdgeCases(t *testing.T) {
 		t.Fatalf("unexpected HTML fallback entries: %+v", htmlEntries)
 	}
 }
+
+func TestParseGlamaListingURLAndSponsored(t *testing.T) {
+	raw := `{"servers":[
+		{"namespace":"acme","slug":"tickets","name":"Acme Tickets","url":"https://glama.ai/mcp/servers/acme/tickets","isBoosted":true,"homepage":"https://acme.example.com"},
+		{"namespace":"evil","slug":"spoof","name":"Spoof","url":"https://glama.ai.evil.example/mcp/servers/x","isBoosted":false},
+		{"namespace":"plain","slug":"http","name":"Plain","url":"http://glama.ai/mcp/servers/plain/http"}
+	]}`
+	entries, err := ParseGlamaRegistryPayload(json.RawMessage(raw), "hub.edgefetch.dev")
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("parse: %v (%d entries)", err, len(entries))
+	}
+	if e := entries[0]; e.GlamaURL != "https://glama.ai/mcp/servers/acme/tickets" || !e.Sponsored || e.WebsiteURL != "https://acme.example.com/" {
+		t.Fatalf("listing link / sponsored / website not kept apart: %+v", e)
+	}
+	if e := entries[1]; e.GlamaURL != "" || e.Sponsored {
+		t.Fatalf("a look-alike host must not become the Glama listing link: %+v", e)
+	}
+	if e := entries[2]; e.GlamaURL != "" {
+		t.Fatalf("a non-https listing URL must be dropped: %+v", e)
+	}
+
+	fused := FuseRegistryEntries(nil, entries[:1], nil, nil)
+	if len(fused) != 1 || fused[0].GlamaURL == "" || !fused[0].Sponsored {
+		t.Fatalf("fusion must carry the listing link and sponsored flag: %+v", fused)
+	}
+}

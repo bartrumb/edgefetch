@@ -53,7 +53,8 @@ function makeInMemoryOAuthStore() {
 test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest header/domain parsing, SSRF filtering, and partial-source fallback', async () => {
   resetMcpRegistryCacheForTests();
 
-  const mockFetch: typeof fetch = async (input) => {
+  const glamaAuthSeen: string[] = [];
+  const mockFetch: typeof fetch = async (input, init) => {
     const u = String(input);
     if (u.startsWith('https://registry.modelcontextprotocol.io/v0/servers')) {
       return Response.json({
@@ -107,6 +108,10 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
       });
     }
     if (u.startsWith('https://glama.ai/api/mcp/v1/servers')) {
+      // Glama's API now requires a Bearer API key (anonymous calls get 401).
+      const auth = new Headers(init?.headers).get('authorization') ?? '';
+      glamaAuthSeen.push(auth);
+      if (auth !== 'Bearer test-glama-key') return Response.json({ error: { code: 'unauthorized' } }, { status: 401 });
       return Response.json({
         servers: [
           {
@@ -116,6 +121,8 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
             description: 'Glama listing for Linear MCP.',
             repository: { url: 'https://github.com/linear/linear-mcp.git' },
             remoteUrl: 'https://mcp.linear.app/mcp',
+            url: 'https://glama.ai/mcp/servers/linear/linear-mcp',
+            isBoosted: false,
           },
           {
             namespace: 'notion',
@@ -123,6 +130,8 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
             name: 'Notion Workspace MCP',
             description: 'Search and read Notion pages and databases.',
             homepage: 'https://www.notion.so',
+            url: 'https://glama.ai/mcp/servers/notion/notion-mcp',
+            isBoosted: true,
             remotes: [{ type: 'sse', url: 'https://mcp.notion.com/sse', headers: [{ name: 'X-Notion-Token', required: true }] }],
             environmentVariablesJsonSchema: {
               properties: { NOTION_API_TOKEN: { description: 'Internal integration secret' } },
@@ -144,13 +153,16 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
     return new Response('not found', { status: 404 });
   };
 
-  const full = await discoverMcps({ query: 'workspace', fetchFn: mockFetch });
+  const full = await discoverMcps({ query: 'workspace', fetchFn: mockFetch, glamaApiKey: ' test-glama-key ' });
   assert.equal(full.ok, true);
   assert.equal(full.partial, false);
   assert.equal(full.cached, false);
   assert.equal(full.sourceStatus.officialRegistry, 'ok');
   assert.equal(full.sourceStatus.glama, 'ok');
   assert.equal(full.count, 3);
+  assert.deepEqual(glamaAuthSeen, ['Bearer test-glama-key'], 'the trimmed key is sent as a Bearer token');
+  // API Data License: attribution plus a link to each Glama record's listing; boosted listings are flagged.
+  assert.match(full.attribution ?? '', /Glama \(https:\/\/glama\.ai\/mcp\/servers\)/);
 
   // Verify Linear entry fused both Official Registry and Glama without duplicating, stripped SSRF remote, and never heuristically claims third-party domains (H1)
   const linear = full.servers.find((s) => s.slug === 'app-linear-linear-mcp');
@@ -162,12 +174,17 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
   assert.equal(linear.remotes[0]!.headers[0]!.isSecret, true);
   assert.deepEqual(linear.domains, []);
   assert.equal(linear.packages[0]!.environmentVariables[0]!.name, 'LINEAR_API_KEY');
+  assert.equal(linear.glamaUrl, 'https://glama.ai/mcp/servers/linear/linear-mcp', 'fused entry keeps the Glama listing link');
+  assert.equal(linear.sponsored, undefined);
+  assert.equal(linear.websiteUrl, 'https://linear.app/', 'a glama.ai listing URL never becomes the website URL');
 
   // Verify Notion never claims notion.so/notion.com from untrusted manifest strings (H1)
   const notion = full.servers.find((s) => s.name.includes('notion'));
   assert.ok(notion);
   assert.deepEqual(notion.domains, []);
   assert.equal(notion.packages[0]!.environmentVariables[0]!.name, 'NOTION_API_TOKEN');
+  assert.equal(notion.glamaUrl, 'https://glama.ai/mcp/servers/notion/notion-mcp');
+  assert.equal(notion.sponsored, true);
 
   // Verify poisoned manifest description was scrubbed by detectPromptInjection
   const localOnly = full.servers.find((s) => s.name.includes('stdio-only'));
@@ -176,22 +193,38 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
   assert.match(localOnly.description, /\[redacted:/);
 
   // Verify TTL cache hit on identical query
-  const cachedHit = await discoverMcps({ query: 'workspace', fetchFn: async () => new Response('boom', { status: 500 }) });
+  const cachedHit = await discoverMcps({
+    query: 'workspace',
+    fetchFn: async () => new Response('boom', { status: 500 }),
+    glamaApiKey: 'test-glama-key',
+  });
   assert.equal(cachedHit.ok, true);
   assert.equal(cachedHit.cached, true);
   assert.equal(cachedHit.count, 3);
 
   // Verify remoteOnly filter
-  const remOnly = await discoverMcps({ query: 'workspace', remoteOnly: true, fetchFn: mockFetch, bypassCache: true });
+  const remOnly = await discoverMcps({
+    query: 'workspace',
+    remoteOnly: true,
+    fetchFn: mockFetch,
+    bypassCache: true,
+    glamaApiKey: 'test-glama-key',
+  });
   assert.equal(remOnly.count, 2);
   assert.ok(remOnly.servers.every((s) => s.hasRemote));
 
   // Verify graceful partial-source fallback when Glama is 503 rate-limited/down
-  const glamaDownFetch: typeof fetch = async (input) => {
+  const glamaDownFetch: typeof fetch = async (input, init) => {
     if (String(input).includes('glama.ai')) return new Response('Service Unavailable', { status: 503 });
-    return mockFetch(input);
+    return mockFetch(input, init);
   };
-  const partialRes = await discoverMcps({ query: 'linear-partial', remoteOnly: true, fetchFn: glamaDownFetch, bypassCache: true });
+  const partialRes = await discoverMcps({
+    query: 'linear-partial',
+    remoteOnly: true,
+    fetchFn: glamaDownFetch,
+    bypassCache: true,
+    glamaApiKey: 'test-glama-key',
+  });
   assert.equal(partialRes.ok, true);
   assert.equal(partialRes.status, 200);
   assert.equal(partialRes.partial, true);
@@ -204,6 +237,7 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
     query: 'both-down',
     fetchFn: async () => new Response('Bad Gateway', { status: 502 }),
     bypassCache: true,
+    glamaApiKey: 'test-glama-key',
   });
   assert.equal(bothDown.ok, false);
   assert.equal(bothDown.status, 502);
@@ -1725,4 +1759,55 @@ test('MCP-FED-VAULT-KAT: Native Go <-> WebCrypto Known-Answer Tests (v2 5-field,
   } finally {
     crypto.subtle.verify = origSubtleVerify;
   }
+});
+
+test('MCP-FED-GLAMA: Glama is skipped without GLAMA_API_KEY and a rejected key is reported clearly', async () => {
+  resetMcpRegistryCacheForTests();
+  const requested: string[] = [];
+  const official = {
+    servers: [
+      {
+        server: {
+          name: 'io.github.example/remote',
+          title: 'Remote',
+          description: 'x',
+          remotes: [{ type: 'streamable-http', url: 'https://mcp.example.com/mcp' }],
+        },
+      },
+    ],
+  };
+  const fetchFn: typeof fetch = async (input) => {
+    const u = String(input);
+    requested.push(new URL(u).hostname);
+    if (u.startsWith('https://glama.ai/')) return Response.json({ error: { code: 'unauthorized' } }, { status: 401 });
+    return Response.json(official);
+  };
+
+  // No key: Glama is never called, the result is complete (not partial), with no outage warning or attribution.
+  const noKey = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true });
+  assert.equal(noKey.ok, true);
+  assert.equal(noKey.sourceStatus.glama, 'disabled');
+  assert.equal(noKey.partial, false);
+  assert.equal(noKey.warnings, undefined);
+  assert.equal(noKey.attribution, undefined);
+  // Glama is never contacted without a key; the keyless registries (official, Smithery, PulseMCP) still are.
+  assert.equal(requested.includes('glama.ai'), false);
+  assert.ok(requested.includes('registry.modelcontextprotocol.io'));
+  for (const blank of ['', '   ']) {
+    const r = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true, glamaApiKey: blank });
+    assert.equal(r.sourceStatus.glama, 'disabled', 'a blank key counts as no key');
+  }
+
+  // A configured key that Glama rejects: partial result, and the warning names the key.
+  const rejected = await discoverMcps({ query: 'remote', fetchFn, bypassCache: true, glamaApiKey: 'bad-key' });
+  assert.equal(rejected.ok, true);
+  assert.equal(rejected.sourceStatus.glama, 'error');
+  assert.equal(rejected.partial, true);
+  assert.ok(rejected.warnings?.some((w) => /Glama MCP Directory unavailable: HTTP 401 \(GLAMA_API_KEY was rejected/.test(w)));
+
+  // Keyed and unkeyed results never share a cache entry.
+  resetMcpRegistryCacheForTests();
+  await discoverMcps({ query: 'remote', fetchFn });
+  const keyedAfter = await discoverMcps({ query: 'remote', fetchFn, glamaApiKey: 'bad-key' });
+  assert.equal(keyedAfter.cached, false);
 });

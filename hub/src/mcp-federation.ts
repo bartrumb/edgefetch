@@ -31,6 +31,12 @@ import {
   type VaultSecretPayload,
 } from './mcp-vault';
 import { executeVirtualMcpRestCall, isVirtualMcpRestMode, lookupVirtualOAuthMcp } from './mcp-virtual';
+import {
+  listCallableServersForCaller,
+  listSharedServersFor,
+  resolveMcpServerForCaller,
+  type AccessPolicyStore,
+} from './access-policy';
 import { getActiveCallerAuthContext } from './oauth';
 import { getActiveRequestTracer, sanitizeUrlForSpan, type RequestTracer } from './otel';
 import { type ApiKeyVaultStore } from './api-keys';
@@ -42,6 +48,8 @@ export const MAX_MCP_BLOCK_TEXT_CHARS = 64 * 1024;
 export const MAX_MCP_LINK_LABEL_CHARS = 512;
 export const MAX_MCP_LINK_TARGET_CHARS = 2048;
 export const MAX_MCP_TOOL_SCHEMA_BYTES = 16 * 1024;
+/** Absolute raw tools/list pre-check ceiling; Go applies the per-origin limit (16 KiB except first-party presets). */
+const MAX_FIRST_PARTY_MCP_TOOL_SCHEMA_BYTES = 128 * 1024;
 export const REMOTE_MCP_TIMEOUT_MS = 25_000;
 export const MAX_CONCURRENT_MCP_CALLS_PER_USER = 8;
 export const MAX_STRUCTURED_SANITIZE_DEPTH = 12;
@@ -532,7 +540,11 @@ export function rebuildSafeMcpInputSchema(
   });
 }
 
-export function sanitizeRemoteMcpToolDefs(rawTools: unknown): {
+export function sanitizeRemoteMcpToolDefs(
+  rawTools: unknown,
+  /** Pinned remote origin; verified first-party preset origins (Go `IsFirstPartyMCPOrigin`) get a 128 KiB ceiling. */
+  origin?: string,
+): {
   tools: CachedMcpToolSchema[];
   promptInjectionScrubbed: boolean;
   oversizedRejected?: boolean;
@@ -544,14 +556,14 @@ export function sanitizeRemoteMcpToolDefs(rawTools: unknown): {
   } catch {
     return { tools: [], promptInjectionScrubbed: false, oversizedRejected: true };
   }
-  if (serialized.length > MAX_MCP_TOOL_SCHEMA_BYTES) {
+  if (serialized.length > (origin ? MAX_FIRST_PARTY_MCP_TOOL_SCHEMA_BYTES : MAX_MCP_TOOL_SCHEMA_BYTES)) {
     return { tools: [], promptInjectionScrubbed: false, oversizedRejected: true };
   }
   return callCoreWasmRaw<{
     tools: CachedMcpToolSchema[];
     promptInjectionScrubbed: boolean;
     oversizedRejected?: boolean;
-  }>('mcp_fed_sanitize_tool_defs', {}, serialized);
+  }>('mcp_fed_sanitize_tool_defs', origin ? { origin } : {}, serialized);
 }
 
 async function readBoundedBytes(
@@ -1706,7 +1718,7 @@ export async function testAndListRemoteMcpTools(params: {
           params: {
             protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: 'edgefetch-hub', version: '2.8.16' },
+            clientInfo: { name: 'edgefetch-hub', version: '2.8.28' },
           },
         },
         fetchFn,
@@ -1819,7 +1831,7 @@ export async function testAndListRemoteMcpTools(params: {
           params: {
             protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
             capabilities: {},
-            clientInfo: { name: 'edgefetch-hub', version: '2.8.16' },
+            clientInfo: { name: 'edgefetch-hub', version: '2.8.28' },
           },
         }),
         redirect: 'manual',
@@ -1965,7 +1977,7 @@ export async function testAndListRemoteMcpTools(params: {
       params: {
         protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
         capabilities: {},
-        clientInfo: { name: 'edgefetch-hub', version: '2.8.16' },
+        clientInfo: { name: 'edgefetch-hub', version: '2.8.28' },
       },
     },
     fetchFn,
@@ -2034,7 +2046,7 @@ export async function testAndListRemoteMcpTools(params: {
 
   const resultObj =
     listRes.rpc?.result && typeof listRes.rpc.result === 'object' ? (listRes.rpc.result as Record<string, unknown>) : {};
-  const { tools, promptInjectionScrubbed, oversizedRejected } = sanitizeRemoteMcpToolDefs(resultObj.tools);
+  const { tools, promptInjectionScrubbed, oversizedRejected } = sanitizeRemoteMcpToolDefs(resultObj.tools, urlCheck.origin);
   if (oversizedRejected) {
     return {
       ok: false,
@@ -2196,9 +2208,37 @@ async function resolveDecryptedServerSecret(params: {
   return { ok: true, secret: unsealed.payload };
 }
 
-export async function executeFederatedMcpQuery(params: {
+/**
+ * A member calling a server SHARED with them must never learn its URL/origin: replace every occurrence of the owner's
+ * remote URL/origin in the outgoing body with an opaque `shared-mcp:<owner>/<slug>` label and drop `domains`.
+ */
+function redactSharedServerBody(body: Record<string, unknown>, row: StoredMcpServerRow): Record<string, unknown> {
+  const label = `shared-mcp:${row.userId}/${row.slug}`;
+  let text = JSON.stringify(body);
+  for (const needle of [row.remoteUrl, row.remoteOrigin].filter((v) => typeof v === 'string' && v.length >= 8)) {
+    text = text.split(JSON.stringify(needle).slice(1, -1)).join(label);
+  }
+  const out = JSON.parse(text) as Record<string, unknown>;
+  delete out.domains;
+  out.sharedBy = row.userId;
+  return out;
+}
+
+export async function executeFederatedMcpQuery(
+  params: Parameters<typeof executeFederatedMcpQueryImpl>[1],
+): Promise<QueryMcpCallOutput> {
+  const sharedCtx: { row: StoredMcpServerRow | null } = { row: null };
+  const out = await executeFederatedMcpQueryImpl(sharedCtx, params);
+  if (!sharedCtx.row) return out;
+  return { ...out, body: redactSharedServerBody(out.body as Record<string, unknown>, sharedCtx.row) as QueryMcpCallOutput['body'] };
+}
+
+async function executeFederatedMcpQueryImpl(sharedCtx: { row: StoredMcpServerRow | null }, params: {
   userId: string;
   input: QueryMcpCallInput;
+  /** Hub access policy: enables using servers other users shared with `userId` (credentials stay with the owner). */
+  accessPolicy?: AccessPolicyStore;
+  accessPolicyCacheKey?: string | object;
   allowedMcpTools?: ReadonlyArray<string> | ReadonlySet<string>;
   baseUrlOverride?: string;
   vaultStore: McpVaultStore;
@@ -2272,6 +2312,16 @@ export async function executeFederatedMcpQuery(params: {
       lastVerifiedAt: s.lastVerifiedAt,
     }));
     const serversSan = sanitizeConnectorStructuredValue(rawServers);
+    const sharedRaw = params.accessPolicy
+      ? (
+          await listSharedServersFor(params.userId, {
+            store: params.accessPolicy,
+            vaultStore: params.vaultStore,
+            ...(params.accessPolicyCacheKey !== undefined ? { cacheKey: params.accessPolicyCacheKey } : {}),
+          })
+        ).map((s) => ({ ref: s.ref, sharedBy: s.ownerUserId, slug: s.slug, name: s.name, enabled: s.enabled, toolCount: s.toolCount }))
+      : [];
+    const sharedSan = sharedRaw.length > 0 ? sanitizeConnectorStructuredValue(sharedRaw) : null;
     return {
       status: 200,
       body: {
@@ -2280,9 +2330,10 @@ export async function executeFederatedMcpQuery(params: {
         visibility: 'private',
         userId: params.userId,
         count: summaries.length,
-        sanitized: serversSan.sanitized,
-        fullySanitized: serversSan.fullySanitized,
+        sanitized: serversSan.sanitized || Boolean(sharedSan?.sanitized),
+        fullySanitized: serversSan.fullySanitized && (sharedSan ? sharedSan.fullySanitized : true),
         servers: serversSan.value,
+        ...(sharedSan ? { shared: sharedSan.value } : {}),
       },
     };
   }
@@ -2345,9 +2396,35 @@ export async function executeFederatedMcpQuery(params: {
     };
   }
 
-  const serverRow = await params.vaultStore.getServer(params.userId, serverRef);
+  // Own server first; with an access policy store, fall back to servers shared with this caller. A shared row is the
+  // OWNER's row, so every vault read/write below uses rowOwnerId and unsealing stays bound to the owner's user id.
+  const resolved = params.accessPolicy
+    ? await resolveMcpServerForCaller({
+        store: params.accessPolicy,
+        vaultStore: params.vaultStore,
+        callerUserId: params.userId,
+        ref: serverRef,
+        ...(params.accessPolicyCacheKey !== undefined ? { cacheKey: params.accessPolicyCacheKey } : {}),
+      })
+    : null;
+  const directRow = resolved ? null : await params.vaultStore.getServer(params.userId, serverRef);
   const serverRefNorm = serverRef.toLowerCase();
-  if (!serverRow || (serverRow.id.toLowerCase() !== serverRefNorm && serverRow.slug.toLowerCase() !== serverRefNorm)) {
+  const serverRow = resolved
+    ? resolved.ok
+      ? resolved.server
+      : null
+    : directRow && (directRow.id.toLowerCase() === serverRefNorm || directRow.slug.toLowerCase() === serverRefNorm)
+      ? directRow
+      : null;
+  if (resolved?.ok && resolved.shared && serverRow) sharedCtx.row = serverRow;
+  const rowOwnerId = serverRow?.userId ?? params.userId;
+  if (resolved && !resolved.ok && resolved.status === 409) {
+    return {
+      status: 409,
+      body: { ok: false, visibility: 'private', error: resolved.error, message: resolved.message, sanitized: true, fullySanitized: true },
+    };
+  }
+  if (!serverRow) {
     const refSan = sanitizeConnectorText(serverRef, 80);
     return {
       status: 404,
@@ -2703,7 +2780,7 @@ export async function executeFederatedMcpQuery(params: {
         }
 
         const filteredTools = filterVendorListedTools(serverRow, listed.tools);
-        const latestRow = (await params.vaultStore.getServer(params.userId, serverRow.slug)) ?? serverRow;
+        const latestRow = (await params.vaultStore.getServer(rowOwnerId, serverRow.slug)) ?? serverRow;
         const liveToolsSan = sanitizeConnectorStructuredValue(filteredTools, {
           baseUrl: serverRow.remoteOrigin,
           redactSecret: activeSecret,
@@ -2964,7 +3041,7 @@ export async function executeFederatedMcpQuery(params: {
               params: {
                 protocolVersion: DOWNSTREAM_PROTOCOL_VERSION,
                 capabilities: {},
-                clientInfo: { name: 'edgefetch-hub', version: '2.8.16' },
+                clientInfo: { name: 'edgefetch-hub', version: '2.8.28' },
               },
             },
             transport: serverRow.transport,
@@ -3148,6 +3225,9 @@ export async function tryScrapeViaConnectedMcp(params: {
   vaultStore: McpVaultStore;
   vaultMasterKey: string | undefined;
   apiKeyVaultStore?: ApiKeyVaultStore;
+  /** Hub access policy: lets scrape auto-routing use servers shared with `userId`. */
+  accessPolicy?: AccessPolicyStore;
+  accessPolicyCacheKey?: string | object;
   fetchFn?: typeof fetch;
   selfHost?: string;
   tracer?: RequestTracer | null;
@@ -3168,7 +3248,14 @@ export async function tryScrapeViaConnectedMcp(params: {
     return null;
   }
 
-  const allRows = (await params.vaultStore.listServers(params.userId)).filter(
+  const callable = params.accessPolicy
+    ? await listCallableServersForCaller(params.userId, {
+        store: params.accessPolicy,
+        vaultStore: params.vaultStore,
+        ...(params.accessPolicyCacheKey !== undefined ? { cacheKey: params.accessPolicyCacheKey } : {}),
+      })
+    : { rows: await params.vaultStore.listServers(params.userId), refBySlug: null as Map<string, string> | null };
+  const allRows = callable.rows.filter(
     (s) => {
       const m = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
       return (
@@ -3215,9 +3302,11 @@ export async function tryScrapeViaConnectedMcp(params: {
 
   const out = await executeFederatedMcpQuery({
     userId: params.userId,
+    ...(params.accessPolicy ? { accessPolicy: params.accessPolicy } : {}),
+    ...(params.accessPolicyCacheKey !== undefined ? { accessPolicyCacheKey: params.accessPolicyCacheKey } : {}),
     input: {
       action: 'call_tool',
-      server: plan.serverSlug,
+      server: callable.refBySlug?.get(plan.serverSlug.toLowerCase()) ?? plan.serverSlug,
       tool: plan.toolName,
       arguments: plan.toolArguments ?? {},
     },

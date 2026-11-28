@@ -556,7 +556,8 @@ function sanitizeApiKeySecretValue(rawKey: string): string | null {
 }
 
 function makeKeyHint(apiKey: string): string {
-  if (apiKey.length <= 4) return '****';
+  // Short keys would be mostly revealed by a 4-char tail; only hint keys long enough that the tail is not a secret.
+  if (apiKey.length < 16) return '****';
   return `...${apiKey.slice(-4)}`;
 }
 
@@ -1327,6 +1328,23 @@ export async function resolveOfficialApiOrFallback<T>(params: {
   };
 }
 
+/**
+ * Replaces every injected secret in an upstream response body with `[redacted]`, in raw, URL-encoded and
+ * form-encoded (`+` for spaces) form. Unlike `scrubSecretFromText` this never truncates or rewrites the rest of the
+ * body: it is applied to whole API payloads, which some upstreams echo the key into (e.g. `next` page URLs).
+ */
+export function redactSecretsInBody(body: string, secrets: readonly string[]): string {
+  let out = body;
+  for (const s of secrets) {
+    if (!s || s.length < 4) continue;
+    const forms = new Set([s, encodeURIComponent(s), encodeURIComponent(s).replace(/%20/g, '+')]);
+    for (const f of forms) {
+      if (out.includes(f)) out = out.split(f).join('[redacted]');
+    }
+  }
+  return out;
+}
+
 export function scrubSecretFromText(rawText: string, secrets: readonly string[]): string {
   let out = sanitizeErrorMessageForSpan(rawText);
   for (const s of secrets) {
@@ -1613,7 +1631,8 @@ export async function fetchWithOfficialApiKey(params: {
       ok: true,
       status: resp.status,
       contentType,
-      body: text,
+      // Never hand the key back: some APIs echo it into the payload (pagination URLs, debug fields).
+      body: redactSecretsInBody(text, secretsToScrub),
       finalUrl: scrubbedUrl,
       truncated,
     };

@@ -751,7 +751,9 @@ export async function executeVirtualMcpRestCall(
     params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
       ? params.arguments
       : {};
-  const restPlanRes = buildVirtualRestPlan(spec, urlCheck.normalized, toolName, args);
+  // Always build REST calls on the vendor's own API base: the row's remoteUrl is user-supplied, and the vault
+  // token must only ever be sent to the vendor API (never to whatever host a row with a matching slug points at).
+  const restPlanRes = buildVirtualRestPlan(spec, spec.apiBaseUrl, toolName, args);
   if (!restPlanRes.ok) {
     return {
       status: 400,

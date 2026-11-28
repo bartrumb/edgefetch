@@ -15,7 +15,8 @@ import { SITE_ID_PATTERN } from './auth';
 import { buildDetectOnlyResponseBody, classifyDetectOnly } from './detect-only';
 import { filterSafeResponseHeaders } from './framework-detect';
 import { analyzeUrlRedirect, buildBlockedInfo } from './jobs';
-import { authorizeMcpRequest, isTrustedMcpBrowserOrigin, type OAuthStore } from './oauth';
+import { evaluateToolAccess, filterToolDefinitions, type AccessCallerContext, type AccessPolicyStore } from './access-policy';
+import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOrigin, type OAuthStore } from './oauth';
 import { formatFenceSafeUntrustedMcpEnvelope, sanitizeConnectorStructuredValue } from './mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from './mcp-vault';
 import { getActiveRequestTracer, type RequestTracer } from './otel';
@@ -187,6 +188,10 @@ export interface McpExecuteFetchResult {
 }
 
 export interface McpServerDeps {
+  /** Hub access policy (tools/list filter + tools/call gate). Absent = no policy (default allow). */
+  accessPolicy?: AccessPolicyStore;
+  /** Snapshot cache key for `accessPolicy` (the AGENT_HUB binding object in production). */
+  accessPolicyCacheKey?: string | object;
   serverName: string;
   serverVersion: string;
   ownerSecret?: string;
@@ -246,6 +251,8 @@ export interface McpServerDeps {
     args: Record<string, unknown>;
     principal?: string;
     userId?: string;
+    /** The caller's OAuth scopes: search fetches caller-chosen sites only with crawl:fetch (executeSearchCall allowLiveFetch). */
+    scopes?: readonly string[];
   }) => Promise<{ status: number; body: Record<string, unknown> }>;
   executeJobs?: (params: {
     args: Record<string, unknown>;
@@ -253,6 +260,16 @@ export interface McpServerDeps {
     userId?: string;
   }) => Promise<{ status: number; body: Record<string, unknown> }>;
   executeCatalog?: (params: {
+    args: Record<string, unknown>;
+    principal?: string;
+    userId?: string;
+  }) => Promise<{ status: number; body: Record<string, unknown> }>;
+  executeCompany?: (params: {
+    args: Record<string, unknown>;
+    principal?: string;
+    userId?: string;
+  }) => Promise<{ status: number; body: Record<string, unknown> }>;
+  executeSalaries?: (params: {
     args: Record<string, unknown>;
     principal?: string;
     userId?: string;
@@ -371,6 +388,8 @@ function requiredScopeForTool(toolName: string): 'crawl:read' | 'crawl:fetch' | 
     toolName === 'crawl' ||
     toolName === 'jobs' ||
     toolName === 'catalog' ||
+    toolName === 'company' ||
+    toolName === 'salaries' ||
     toolName === 'agent'
   ) {
     return 'crawl:fetch';
@@ -986,13 +1005,12 @@ export function buildCanonicalMcpToolSchemas(options?: {
           mode: {
             type: 'string',
             enum: ['waterfall', 'rrf', 'serper'],
-            default: 'waterfall',
             description:
-              'Provider strategy: "waterfall" (default) queries the primary search provider first and falls back only when results are sparse; "rrf" queries configured providers in parallel; "serper" uses only Serper.',
+              'Provider strategy. Default: "rrf" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise "waterfall". "waterfall" queries Serper first and falls back to Brave and others only when results are sparse; "serper" uses only Serper.',
           },
           providers: {
             type: 'array',
-            items: { type: 'string', enum: ['serper', 'brave', 'searxng', 'tavily'] },
+            items: { type: 'string', enum: ['serper', 'brave', 'searxng', 'tavily', 'cloudflare', 'ceramic'] },
             description: 'Optional allowlist of search providers to use.',
           },
           collectionId: { type: 'string', description: 'Optional indexed collection ID to merge into search results.' },
@@ -1267,6 +1285,55 @@ export function buildCanonicalMcpToolSchemas(options?: {
       },
     },
     {
+      name: 'company',
+      description:
+        'Builds a sourced company profile from official and public sources: the company website (schema.org Organization, socials), Wikidata (founded, HQ, industry, employees, ticker), SEC EDGAR (legal name, SIC, latest annual revenue), GitHub, its official ATS job board (open roles, locations), and Google Maps place details when a Google Maps MCP is connected. Every field carries its source.',
+      annotations: {
+        title: 'Company Profile (Sourced)',
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Company name (e.g. "Cloudflare"). Provide name and/or domain.' },
+          domain: { type: 'string', description: 'Company website domain (e.g. "cloudflare.com"); strongly recommended for accurate matching.' },
+          includeHiring: { type: 'boolean', default: true, description: 'Include the official ATS hiring summary (open roles, locations, sample titles).' },
+          includePlaces: { type: 'boolean', default: true, description: 'Include Google Maps place details when a Google Maps MCP server is connected.' },
+        },
+        additionalProperties: false,
+      },
+    },
+    {
+      name: 'salaries',
+      description:
+        'Aggregates employer-posted pay ranges for a job title from official ATS job postings EdgeFetch has seen (p10/p25/median/p75/p90, by seniority, location, and company, with sample postings). Runs a fresh jobs search when data is thin or refresh=true. Ranges are posted by employers, not self-reported estimates.',
+      annotations: {
+        title: 'Salary Ranges from Employer Postings',
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Job title (e.g. "Senior Software Engineer", "Solutions Engineer").' },
+          location: { type: 'string', description: 'Optional location ("Remote", "United States", "New York, NY", "London").' },
+          seniority: { type: 'string', description: 'Optional seniority filter (junior, mid, senior, staff, principal, manager, director, ...).' },
+          company: { type: 'string', description: 'Optional company filter.' },
+          currency: { type: 'string', description: 'Optional ISO 4217 currency (defaults to the most common in the matches).' },
+          basis: { type: 'string', enum: ['base', 'total', 'ote', 'all'], description: 'Pay basis filter (default: base when enough base ranges exist).' },
+          maxAgeDays: { type: 'integer', minimum: 1, maximum: 730, description: 'Only use postings seen within this many days (default 180).' },
+          refresh: { type: 'boolean', default: false, description: 'Run a fresh jobs search first to collect new observations.' },
+        },
+        required: ['title'],
+        additionalProperties: false,
+      },
+    },
+    {
       name: 'catalog',
       description:
         'Extracts normalized product, variant, pricing, SKU, and availability records from a public Shopify or WooCommerce storefront (respecting robots.txt and rate limits), or pages and filters an existing catalog snapshot by catalogId.',
@@ -1481,6 +1548,8 @@ function buildToolDefinitions(deps: McpServerDeps) {
       if (t.name === 'read_artifact') return Boolean(deps.readArtifact);
       if (t.name === 'jobs') return Boolean(deps.executeJobs);
       if (t.name === 'catalog') return Boolean(deps.executeCatalog);
+      if (t.name === 'company') return Boolean(deps.executeCompany);
+      if (t.name === 'salaries') return Boolean(deps.executeSalaries);
       if (t.name === 'find_extractors') return Boolean(deps.findExtractors);
       if (t.name === 'agent') return Boolean(deps.executeAgent);
       if (t.name === 'discover_mcps') return Boolean(deps.discoverMcps);
@@ -1488,6 +1557,52 @@ function buildToolDefinitions(deps: McpServerDeps) {
       return true;
     })
     .map((t) => ({ ...t, title: t.annotations.title }));
+}
+
+function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = prev[j]!;
+      prev[j] = Math.min(up + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Lists `tools/call` argument keys a closed (`additionalProperties: false`) tool schema does not declare, each with
+ * the closest declared name when one is near (case-insensitive edit distance <= max(2, len/3)). The call still runs:
+ * the result gains a warning so a misspelled option (`companies` for `company`) is not silently ignored.
+ */
+export function findUnknownToolArguments(
+  schema: CanonicalMcpToolSchema | undefined,
+  args: Record<string, unknown>,
+): Array<{ name: string; suggestion?: string }> {
+  if (!schema || schema.additionalProperties !== false) return [];
+  const known = Object.keys(schema.properties ?? {});
+  const out: Array<{ name: string; suggestion?: string }> = [];
+  for (const name of Object.keys(args)) {
+    if (Object.prototype.hasOwnProperty.call(schema.properties, name)) continue;
+    const lower = name.toLowerCase();
+    let best: { key: string; d: number } | undefined;
+    for (const key of known) {
+      const d = editDistance(lower, key.toLowerCase());
+      if (!best || d < best.d) best = { key, d };
+    }
+    const limit = Math.max(2, Math.floor(name.length / 3));
+    out.push(best && best.d <= limit ? { name, suggestion: best.key } : { name });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+export function unknownToolArgumentsWarning(toolName: string, unknown: Array<{ name: string; suggestion?: string }>): string {
+  const parts = unknown.map((u) => (u.suggestion ? `"${u.name}" (did you mean "${u.suggestion}"?)` : `"${u.name}"`));
+  return `Warning: ${toolName} ignored unknown argument${unknown.length === 1 ? '' : 's'} ${parts.join(', ')}. See the tool's inputSchema for supported arguments.`;
 }
 
 /** Removes inline body fields from a fetch result (for `includeBody: false`), keeping `artifactId` and metadata. */
@@ -2374,7 +2489,7 @@ async function handleToolCallInner(
     if (!deps.executeSearch) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'search_not_configured' }) }], isError: true };
     }
-    const res = await deps.executeSearch({ args, principal, userId });
+    const res = await deps.executeSearch({ args, principal, userId, scopes });
     return {
       content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
       ...(res.status !== 200 ? { isError: true } : {}),
@@ -2434,6 +2549,21 @@ async function handleToolCallInner(
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'catalog_not_configured' }) }], isError: true };
     }
     const res = await deps.executeCatalog({ args, principal, userId });
+    return {
+      content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
+      ...(res.status >= 400 ? { isError: true } : {}),
+    };
+  }
+
+  if (name === 'company' || name === 'salaries') {
+    if (!scopes.includes('crawl:fetch')) {
+      return { content: [{ type: 'text', text: 'Insufficient OAuth scope: crawl:fetch is required.' }], isError: true };
+    }
+    const exec = name === 'company' ? deps.executeCompany : deps.executeSalaries;
+    if (!exec) {
+      return { content: [{ type: 'text', text: JSON.stringify({ error: `${name}_not_configured` }) }], isError: true };
+    }
+    const res = await exec({ args, principal, userId });
     return {
       content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
       ...(res.status >= 400 ? { isError: true } : {}),
@@ -2671,6 +2801,13 @@ async function handleToolCall(
   }
 }
 
+/** Caller identity for tool policy: the request's auth context, else derived from the dispatch userId. */
+function toolPolicyCaller(userId: string): AccessCallerContext {
+  const active = getActiveCallerAuthContext();
+  if (active && active.userId === userId) return { userId: active.userId, role: active.role };
+  return { userId, role: userId === 'owner' ? 'owner' : 'member' };
+}
+
 async function dispatchRpcMessage(
   msg: JsonRpcRequest,
   scopes: string[],
@@ -2828,7 +2965,12 @@ async function dispatchRpcMessage(
       return {
         body: jsonRpcResult(id, {
           ...modernMeta,
-          tools: buildToolDefinitions(deps),
+          tools: deps.accessPolicy
+            ? await filterToolDefinitions(toolPolicyCaller(userId), buildToolDefinitions(deps), {
+                store: deps.accessPolicy,
+                ...(deps.accessPolicyCacheKey !== undefined ? { cacheKey: deps.accessPolicyCacheKey } : {}),
+              })
+            : buildToolDefinitions(deps),
           ...(isModern ? { ttlMs: 300_000, cacheScope: 'private' as const } : {}),
         }),
       };
@@ -2842,8 +2984,53 @@ async function dispatchRpcMessage(
         await finishMcpTurn();
         return { body: jsonRpcError(id, -32602, 'Missing tool name') };
       }
+      // Access policy gate. Unknown tool names fall through to the normal "Unknown tool" result.
+      if (deps.accessPolicy && buildToolDefinitions(deps).some((t) => t.name === toolName)) {
+        const policyCaller = toolPolicyCaller(userId);
+        let decision: { allowed: boolean; reason: string };
+        try {
+          decision = await evaluateToolAccess(policyCaller, toolName, {
+            store: deps.accessPolicy,
+            ...(deps.accessPolicyCacheKey !== undefined ? { cacheKey: deps.accessPolicyCacheKey } : {}),
+          });
+        } catch {
+          decision = policyCaller.role === 'owner' ? { allowed: true, reason: 'owner_bypass' } : { allowed: false, reason: 'policy_unavailable' };
+        }
+        if (!decision.allowed) {
+          await finishMcpTurn({
+            level: 'warn',
+            category: 'admin',
+            event: 'access_denied_tool',
+            summary: `Tool ${toolName} denied by access policy for ${policyCaller.userId}`,
+            details: { userId: policyCaller.userId, tool: toolName, reason: decision.reason, principal },
+          });
+          return {
+            status: 403,
+            body: jsonRpcError(id, -32003, `Tool ${toolName} is not permitted by the hub access policy.`, {
+              error: 'forbidden_by_policy',
+              status: 403,
+              tool: toolName,
+              reason: decision.reason,
+            }),
+          };
+        }
+      }
       const activeTracer = deps.tracer ?? getActiveRequestTracer();
-      const invokeTool = () => handleToolCall(toolName, rawArgs, scopes, principal, deps, userId);
+      const unknownArgs = findUnknownToolArguments(
+        buildToolDefinitions(deps).find((t) => t.name === toolName)?.inputSchema,
+        rawArgs,
+      );
+      const invokeTool = async () => {
+        const res = await handleToolCall(toolName, rawArgs, scopes, principal, deps, userId);
+        if (unknownArgs.length === 0) return res;
+        return {
+          ...res,
+          content: [
+            ...(Array.isArray(res.content) ? res.content : []),
+            { type: 'text' as const, text: unknownToolArgumentsWarning(toolName, unknownArgs) },
+          ],
+        };
+      };
       const out = activeTracer
         ? await activeTracer.withSpan(
             'edgefetch.mcp.tool',
@@ -2862,6 +3049,9 @@ async function dispatchRpcMessage(
               const res = await invokeTool();
               const isErr = Boolean(res.isError);
               span.setAttribute('mcp.is_error', isErr);
+              if (unknownArgs.length > 0) {
+                span.setAttribute('mcp.unknown_arguments', unknownArgs.map((u) => u.name).join(',').slice(0, 256));
+              }
               const firstTxt = Array.isArray(res.content) && typeof res.content[0]?.text === 'string' ? res.content[0].text : '';
               if (firstTxt.startsWith('{') && firstTxt.length <= 65_536) {
                 try {
@@ -2899,7 +3089,15 @@ async function dispatchRpcMessage(
         category: 'mcp',
         event: 'mcp_tool_call',
         summary: `MCP ${toolName} called by ${principal} (${Date.now() - startedAt}ms)`,
-        details: sanitizeDetails({ principal, authType, toolName, args: safeLogArgs, durationMs: Date.now() - startedAt, isError: Boolean(out.isError) }),
+        details: sanitizeDetails({
+          principal,
+          authType,
+          toolName,
+          args: safeLogArgs,
+          durationMs: Date.now() - startedAt,
+          isError: Boolean(out.isError),
+          ...(unknownArgs.length > 0 ? { unknownArguments: unknownArgs.map((u) => u.name).join(',').slice(0, 256) } : {}),
+        }),
       });
       return { body: jsonRpcResult(id, { ...modernMeta, ...out }) };
     }

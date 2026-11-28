@@ -36,6 +36,37 @@ export interface OtlpSpanInput {
 }
 
 export type OtlpSpanRecord = OtlpSpanInput;
+
+/**
+ * Receives each finished span at flush time so the host can re-emit it into the platform's native tracing (on
+ * Cloudflare: `tracing.enterSpan`, see `cf-native-spans.ts`). Native spans cannot be backdated, so the sink gets the
+ * real start/end in `OtlpSpanInput` and carries them as attributes.
+ */
+export type NativeSpanSink = (span: OtlpSpanInput) => void;
+
+/** Upper bound on native spans emitted per flush (one request), so a pathological request cannot flood tracing. */
+export const MAX_NATIVE_SPANS_PER_FLUSH = 128;
+
+/**
+ * Span names the hub already opens as Cloudflare native spans (`tracing.enterSpan`) with real timing and the
+ * `edgefetch.trace_id` / `edgefetch.span_id` link attributes. The native sink skips them so each appears once.
+ */
+export const NATIVELY_EMITTED_SPAN_NAMES: ReadonlySet<string> = new Set(['edgefetch.dispatch']);
+
+function emitNativeSpans(sink: NativeSpanSink | undefined, batch: OtlpSpanInput[]): void {
+  if (!sink) return;
+  let emitted = 0;
+  for (const span of batch) {
+    if (emitted >= MAX_NATIVE_SPANS_PER_FLUSH) break;
+    if (NATIVELY_EMITTED_SPAN_NAMES.has(span.name)) continue;
+    emitted++;
+    try {
+      sink(span);
+    } catch {
+      // Native tracing is best-effort; never let it break the request or the OTLP flush.
+    }
+  }
+}
 export type SpanAttributes = Record<string, string | number | boolean | undefined>;
 
 export interface OtelEnvConfig extends DevTelemetryEnvConfig {
@@ -307,7 +338,7 @@ export function buildOtlpTracePayload(params: {
   spans: OtlpSpanInput[];
 }): Record<string, unknown> {
   const serviceName = params.serviceName?.trim() || 'edgefetch-hub';
-  const serviceVersion = params.serviceVersion?.trim() || '2.8.16';
+  const serviceVersion = params.serviceVersion?.trim() || '2.8.28';
   return {
     resourceSpans: [
       {
@@ -1018,6 +1049,8 @@ export class RequestTracer {
     fetchFn?: typeof fetch;
     devTelemetrySetting?: string | boolean | null;
     ctx?: { waitUntil?: (p: Promise<unknown>) => void };
+    /** Also re-emit every flushed span into native platform tracing (same sampling/auth gates as OTLP). */
+    nativeSpanSink?: NativeSpanSink;
   }): Promise<boolean> {
     const batch = this.state.spans.splice(0, this.state.spans.length);
     if (batch.length === 0 || this.state.suppressed || !this.sampled) {
@@ -1029,6 +1062,8 @@ export class RequestTracer {
     if (authClass === 'unauth_rejected') {
       return false;
     }
+    // Native spans stay inside the platform (no outbound request), so they are not rate-budgeted like OTLP.
+    emitNativeSpans(params.nativeSpanSink, batch);
     const allowOtlp =
       authClass === 'authenticated'
         ? true

@@ -40,6 +40,7 @@ import {
   type McpVaultStore,
   type StoredMcpServerRow,
 } from './mcp-vault';
+import { listCallableServersForCaller, type AccessPolicyStore } from './access-policy';
 import { getActiveCallerAuthContext } from './oauth';
 import {
   completeLlmTurn,
@@ -65,7 +66,12 @@ import {
   type TraceContext,
 } from './otel';
 import { executeInteractCall, executeScrapeCall, extractStructuredJsonFromPage, type ScrapeRequestPayload } from './scrape';
-import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
+import {
+  chunkMarkdownForSearch,
+  D1FtsSearchIndex,
+  rankChunksInMemory,
+  resolveUserCollectionId,
+} from './search-index';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -312,6 +318,80 @@ export function sanitizeRemoteToolSchemaForLlm(rawNode: unknown, depth = 0): Rec
   }).schema;
 }
 
+/** Characters of one scraped page the agent model sees in its tool result. */
+const AGENT_PAGE_VIEW_CHARS = 6_500;
+/** Characters of one page kept as evidence for synthesis. */
+const AGENT_PAGE_EVIDENCE_CHARS = 14_000;
+/** Opening of a long page always shown before the ranked passages (title, intro, table of contents). */
+const AGENT_PAGE_HEAD_CHARS = 1_500;
+
+/** Question and filler words that never identify the relevant part of a page. */
+const AGENT_FOCUS_STOPWORDS = new Set(
+  (
+    'a an and are as at be but by can could did do does for from had has have how i in into is it its me my of on or ' +
+    'our please should so tell than that the their them then there these they this those to us was we were what when ' +
+    'where which who whom why will with would you your answer answers sentence sentences source sources cite briefly ' +
+    'short list give find show explain describe summarize about any all also add adds added one two three few ' +
+    'several some many most more'
+  ).split(' '),
+);
+
+/**
+ * Turns the model's own page query plus the user's request into ranking terms: question and filler words are
+ * dropped, and a singular form is added for simple plurals (`packages` -> `package`), because the ranker keeps only
+ * its first 12 distinct terms and does no stemming. The model's query terms come first.
+ */
+export function buildAgentFocusQuery(modelQuery: string | undefined, request: string): string {
+  const terms: string[] = [];
+  const add = (t: string) => {
+    if (t.length >= 2 && !AGENT_FOCUS_STOPWORDS.has(t) && !terms.includes(t)) terms.push(t);
+  };
+  for (const raw of `${modelQuery ?? ''} ${request}`.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []) {
+    if (AGENT_FOCUS_STOPWORDS.has(raw)) continue;
+    add(raw);
+    if (raw.length > 4 && raw.endsWith('ies')) add(`${raw.slice(0, -3)}y`);
+    else if (raw.length > 3 && raw.endsWith('s') && !raw.endsWith('ss')) add(raw.slice(0, -1));
+  }
+  return terms.slice(0, 12).join(' ');
+}
+
+/**
+ * Builds the agent's view of a page. A page that fits in `budget` is returned whole. A longer page is the opening
+ * `AGENT_PAGE_HEAD_CHARS` plus the passages most relevant to `focus` (BM25-ranked with the hub's search chunker), in
+ * page order, so facts deep in a long page (e.g. later sections of release notes) are not cut off.
+ */
+export function focusPageForAgent(markdown: string, focus: string, budget: number): { text: string; focused: boolean } {
+  if (markdown.length <= budget || !focus.trim()) {
+    return { text: markdown.slice(0, budget), focused: false };
+  }
+  let head = markdown.slice(0, AGENT_PAGE_HEAD_CHARS);
+  const paraEnd = head.lastIndexOf('\n\n');
+  if (paraEnd > AGENT_PAGE_HEAD_CHARS / 2) head = head.slice(0, paraEnd);
+  const ranked = rankChunksInMemory(chunkMarkdownForSearch(markdown), focus, 12).filter((c) => c.score > 0);
+  if (ranked.length === 0) return { text: markdown.slice(0, budget), focused: false };
+  const note = '\n\n[Long page: showing its opening and the passages most relevant to the request.]';
+  const remaining = budget - head.length - note.length;
+  const picked: typeof ranked = [];
+  let used = 0;
+  for (const c of ranked) {
+    const t = c.text.trim();
+    if (!t || head.includes(t.slice(0, 120))) continue;
+    const cost = t.length + 8 + (c.heading ? c.heading.length + 4 : 0);
+    if (used + cost > remaining) continue;
+    picked.push(c);
+    used += cost;
+  }
+  if (picked.length === 0) return { text: markdown.slice(0, budget), focused: false };
+  const body = picked
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .map((c) => {
+      const t = c.text.trim();
+      return !c.heading || /^#{1,6}\s+/.test(t) ? t : `## ${c.heading}\n${t}`;
+    })
+    .join('\n\n...\n\n');
+  return { text: `${head.trim()}\n\n...\n\n${body}${note}`, focused: true };
+}
+
 function wrapConnectorTextForAgentContext(
   rawText: string,
   maxChars: number,
@@ -364,6 +444,9 @@ export async function startOrExecuteAgentCall(params: {
   sessionSigningSecret?: string;
   vaultStore?: McpVaultStore;
   apiKeyVaultStore?: ApiKeyVaultStore;
+  /** Hub access policy: lets the run use MCP servers other users shared with the caller (owner keeps credentials). */
+  accessPolicy?: AccessPolicyStore;
+  accessPolicyCacheKey?: string | object;
   waitUntil?: (p: Promise<unknown>) => void;
   wantSseStream?: boolean;
   llmFetchFn?: typeof fetch;
@@ -387,6 +470,24 @@ export async function startOrExecuteAgentCall(params: {
   } = params;
   const effectiveUserId = params.userId ?? resolveCallerUserId({ principal });
   const userId = effectiveUserId;
+  const federationPolicyOpts = params.accessPolicy
+    ? {
+        accessPolicy: params.accessPolicy,
+        ...(params.accessPolicyCacheKey !== undefined ? { accessPolicyCacheKey: params.accessPolicyCacheKey } : {}),
+      }
+    : {};
+  /** Own rows plus rows shared with the caller; shared rows carry an opaque remote URL so the run never sees it. */
+  const listRunnableMcpServers = async (store: McpVaultStore): Promise<StoredMcpServerRow[]> => {
+    if (!params.accessPolicy) return await store.listServers(effectiveUserId);
+    const { rows } = await listCallableServersForCaller(effectiveUserId, { store: params.accessPolicy, vaultStore: store, ...(params.accessPolicyCacheKey !== undefined ? { cacheKey: params.accessPolicyCacheKey } : {}) });
+    return rows.map((r) =>
+      r.userId === effectiveUserId
+        ? r
+        : { ...r, remoteUrl: `shared-mcp:${r.userId}/${r.slug}`, remoteOrigin: `shared-mcp:${r.userId}/${r.slug}`, encryptedCredentials: null },
+    );
+  };
+  const federatedServerRef = (row: { userId: string; slug: string }): string =>
+    row.userId === effectiveUserId ? row.slug : `${row.userId}/${row.slug}`;
   const agentTracer = getActiveRequestTracer(params.tracer);
   if (findCallerCookieRejection(payload).rejected) {
     return {
@@ -579,7 +680,7 @@ export async function startOrExecuteAgentCall(params: {
     const routerStart = Date.now();
     const userConnectedMcps =
       vaultStore && wantsConnectedMcps && canInvokeFederatedMcp
-        ? (await vaultStore.listServers(effectiveUserId))
+        ? (await listRunnableMcpServers(vaultStore))
             .filter(
               (s) => {
                 const sMeta = s as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown; source?: unknown };
@@ -1131,7 +1232,7 @@ export async function startOrExecuteAgentCall(params: {
                 }),
               };
             }
-            const resolvedVaultRow = await vaultStore.getServer(effectiveUserId, matchedAllowedServer.slug);
+            const resolvedVaultRow = await vaultStore.getServer(matchedAllowedServer.userId, matchedAllowedServer.slug);
             if (
               !resolvedVaultRow ||
               !resolvedVaultRow.enabled ||
@@ -1184,7 +1285,7 @@ export async function startOrExecuteAgentCall(params: {
 
             const qInput: QueryMcpCallInput = {
               action: 'call_tool',
-              server: canonicalAllowedServer.slug,
+              server: federatedServerRef(canonicalAllowedServer),
               tool: permittedCachedTool.name,
               ...(args.arguments && typeof args.arguments === 'object' && !Array.isArray(args.arguments)
                 ? { arguments: args.arguments as Record<string, unknown> }
@@ -1195,6 +1296,7 @@ export async function startOrExecuteAgentCall(params: {
               input: qInput,
               allowedMcpTools: allowedMcpToolSet,
               vaultStore,
+              ...federationPolicyOpts,
               vaultMasterKey: env.VAULT_MASTER_KEY,
               fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch,
               selfHost,
@@ -1276,6 +1378,7 @@ export async function startOrExecuteAgentCall(params: {
               allowedMcpTools: allowedMcpToolSet,
               requireExplicitReadOnlyHint: true,
               vaultStore,
+              ...federationPolicyOpts,
               vaultMasterKey: env.VAULT_MASTER_KEY,
               fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH ?? fetch,
               selfHost,
@@ -1323,11 +1426,13 @@ export async function startOrExecuteAgentCall(params: {
             payload: {
               url: targetUrl,
               formats: schema ? ['markdown', { type: 'json', schema }] : ['markdown'],
-              ...(typeof args.query === 'string' && args.query.trim() ? { query: args.query.trim() } : {}),
               ...(typeof args.renderMode === 'string' ? { renderMode: args.renderMode } : {}),
               ...(acceptLanguageHeader ? { headers: { 'Accept-Language': acceptLanguageHeader } } : {}),
               ...(isPrivateRun ? { ephemeral: true } : {}),
-              maxChars: 14_000,
+              // Fetch the whole page once and focus it below with the model's query AND the user's request. Passing
+              // the model's query to scrape instead kept only scrape's top 5 passages for that narrow query, so
+              // each run saw a different slice of a long page (e.g. one release-notes section but not another).
+              maxChars: 200_000,
             },
             env: isPrivateRun ? {} : env,
             executeHubFetch,
@@ -1338,7 +1443,11 @@ export async function startOrExecuteAgentCall(params: {
             ...(!zeroDataRetention && vaultStore ? { mcpVaultStore: vaultStore } : {}),
             ...(scTracer ? { tracer: scTracer } : {}),
           });
-          const md = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
+          const fullMd = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
+          const modelPageQuery = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : undefined;
+          const pageFocus = buildAgentFocusQuery(modelPageQuery, prompt);
+          const md = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_EVIDENCE_CHARS).text;
+          const pageView = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_VIEW_CHARS);
           const meta = (scOut.body.metadata as Record<string, unknown> | undefined) ?? {};
           const title = typeof meta.title === 'string' ? meta.title : undefined;
           const extractorId = typeof scOut.body.extractorId === 'string' ? scOut.body.extractorId : undefined;
@@ -1370,14 +1479,24 @@ export async function startOrExecuteAgentCall(params: {
             status: scOut.status === 200 ? 'ok' : 'error',
             startedAt: t0,
             durationMs: Date.now() - t0,
-            input: { url: targetUrl, ...(extractorId ? { extractorId } : {}) },
-            outputPreview: { status: scOut.status, title, chars: md.length, ...(scOut.body.problem ? { problem: scOut.body.problem } : {}) },
+            input: {
+              url: targetUrl,
+              ...(modelPageQuery ? { query: modelPageQuery } : {}),
+              ...(extractorId ? { extractorId } : {}),
+            },
+            outputPreview: {
+              status: scOut.status,
+              title,
+              chars: fullMd.length,
+              ...(pageView.focused ? { focused: true } : {}),
+              ...(scOut.body.problem ? { problem: scOut.body.problem } : {}),
+            },
           });
           return {
             ok: scOut.status === 200,
             summaryForLlm:
               scOut.status === 200
-                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${md.slice(0, 6_500)}`
+                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${pageView.text}`
                 : JSON.stringify({ ok: false, status: scOut.status, problem: scOut.body.problem, blocked: scOut.body.blocked }),
           };
         });
@@ -1530,6 +1649,24 @@ export async function startOrExecuteAgentCall(params: {
                   record.partialSchemaValid = val.partialValid;
                 }
               } else {
+                if (!finalAssistantText && hitBudget && gatheredEvidence.length > 0) {
+                  // Budget ran out before the model answered: ask it once more, with the whole conversation (the
+                  // question plus every tool result) and no new tool calls, to answer from what it already read.
+                  const { message: finalAsk } = callCoreWasm<{ message: LlmMessage }>('agent_budget_final_message', {});
+                  const finalTurn = await completeLlmTurn({
+                    config: llmConfig,
+                    messages: [...messages, finalAsk],
+                    tools,
+                    temperature: 0.1,
+                    maxTokens: 2_048,
+                    ...(llmFetchFn ? { fetchFn: llmFetchFn } : {}),
+                    ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
+                    traceAttributes: { 'agent.id': record.id, 'agent.final_answer_turn': true },
+                  });
+                  if (finalTurn.ok && finalTurn.content.trim().length >= 20) {
+                    finalAssistantText = finalTurn.content.trim();
+                  }
+                }
                 if (!finalAssistantText && gatheredEvidence.length > 0) {
                   const sum = await summarizeMarkdownWithOptionalLlm({
                     markdown: formatEvidenceBlock(4_000, false),

@@ -77,6 +77,17 @@ export interface SearchBindings extends OptionalStorageBindings {
   TAVILY_API_KEY?: string;
   SEARXNG_URL?: string;
   SEARCH_DISABLE_BRAVE?: string;
+  /** `waterfall` overrides callers' `defaultMode: 'rrf'` (Serper-first everywhere). */
+  SEARCH_DEFAULT_MODE?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  /** API token with Account > Workers AI > Read and Account > AI Gateway > Read (REST path). */
+  CLOUDFLARE_WEBSEARCH_API_TOKEN?: string;
+  CLOUDFLARE_AI_GATEWAY_ID?: string;
+  /** `ceramic` (default) | `exa` | `linkup`. */
+  CLOUDFLARE_WEBSEARCH_PROVIDER?: string;
+  CLOUDFLARE_WEBSEARCH_BYOK_ALIAS?: string;
+  /** Ceramic.ai Search API key (direct; https://api.ceramic.ai/search). */
+  CERAMIC_API_KEY?: string;
 }
 
 export interface SearchResultEntry {
@@ -296,7 +307,7 @@ async function runWithProviderPoliteness<T>(
 
 async function runWithProviderSpan<T>(params: {
   tracer?: RequestTracer | null;
-  provider: 'serper' | 'brave' | 'tavily' | 'searxng';
+  provider: 'serper' | 'brave' | 'tavily' | 'searxng' | 'cloudflare' | 'ceramic';
   method: 'GET' | 'POST';
   requestUrl: string;
   fn: (span?: ActiveSpanHandle) => Promise<T>;
@@ -689,6 +700,176 @@ async function queryTavilyWebSearch(params: {
   });
 }
 
+const CF_WEBSEARCH_PROVIDERS = new Set(['ceramic', 'exa', 'linkup']);
+
+/** True when the Cloudflare Web Search API is configured (Workers AI binding, or account id + API token for REST). */
+export function hasCloudflareWebSearch(env: SearchBindings): boolean {
+  return (
+    typeof env.AI?.websearch === 'function' ||
+    Boolean(env.CLOUDFLARE_ACCOUNT_ID?.trim() && env.CLOUDFLARE_WEBSEARCH_API_TOKEN?.trim())
+  );
+}
+
+/**
+ * Cloudflare Web Search API (AI Gateway; Ceramic.ai by default, or Exa / Linkup). Returns at most 10 results with
+ * `{url, title, description}`; it documents no domain filter, date filter or `site:` operator support, so callers only
+ * use it for unscoped queries. Billed via AI Gateway credits unless a BYOK alias is configured on the gateway.
+ */
+export async function queryCloudflareWebSearch(params: {
+  env: SearchBindings;
+  query: string;
+  count: number;
+  fetchFn: typeof fetch;
+  tracer?: RequestTracer | null;
+}): Promise<RawSearchHit[]> {
+  const { env, query, count, fetchFn, tracer } = params;
+  const rawProvider = (env.CLOUDFLARE_WEBSEARCH_PROVIDER ?? '').trim().toLowerCase();
+  const provider = CF_WEBSEARCH_PROVIDERS.has(rawProvider) ? rawProvider : 'ceramic';
+  const gatewayId = (env.CLOUDFLARE_AI_GATEWAY_ID ?? '').trim() || 'default';
+  const byokAlias = (env.CLOUDFLARE_WEBSEARCH_BYOK_ALIAS ?? '').trim();
+  const body: Record<string, unknown> = {
+    query: query.slice(0, 1024),
+    provider,
+    limit: Math.min(10, Math.max(1, count)),
+    ...(byokAlias && /^[A-Za-z0-9_-]{1,64}$/.test(byokAlias) ? { byokAlias } : {}),
+  };
+  const accountId = (env.CLOUDFLARE_ACCOUNT_ID ?? '').trim();
+  const useBinding = typeof env.AI?.websearch === 'function';
+  if (!useBinding && !/^[0-9a-f]{32}$/i.test(accountId)) throw new Error('cloudflare_websearch_invalid_account_id');
+  const endpoint = useBinding
+    ? 'binding:AI.websearch'
+    : `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/websearch/`;
+
+  return runWithProviderSpan({
+    tracer,
+    provider: 'cloudflare',
+    method: 'POST',
+    requestUrl: endpoint,
+    fn: async (span) => {
+      const resp = useBinding
+        ? await env.AI!.websearch!({ ...body, gatewayId })
+        : await fetchFn(endpoint, {
+            method: 'POST',
+            headers: {
+              accept: 'application/json',
+              authorization: `Bearer ${env.CLOUDFLARE_WEBSEARCH_API_TOKEN!.trim()}`,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ ...body, options: { gateway: { id: gatewayId } } }),
+            signal: AbortSignal.timeout(15_000),
+          });
+      span?.setAttribute('http.response.status_code', resp.status);
+      span?.setAttribute('search.cloudflare.provider', provider);
+      if (resp.status === 429) {
+        const retryMs = parseRetryAfterHeaderMs(resp.headers.get('retry-after'));
+        await resp.body?.cancel().catch(() => undefined);
+        throw new SearchProviderRateLimitError('cloudflare', retryMs);
+      }
+      if (!resp.ok) {
+        await resp.body?.cancel().catch(() => undefined);
+        throw new Error(`cloudflare_websearch_http_${resp.status}`);
+      }
+      const json = (await resp.json()) as {
+        items?: Array<{ url?: string; title?: string; description?: string }>;
+        result?: { items?: Array<{ url?: string; title?: string; description?: string }> };
+      };
+      const items = json.items ?? json.result?.items ?? [];
+      const out: RawSearchHit[] = [];
+      for (const r of items) {
+        if (typeof r.url !== 'string') continue;
+        const canon = canonicalizeSearchResultUrl(r.url);
+        if (!canon) continue;
+        const fetchUrl = searchResultFetchUrl(r.url, canon);
+        out.push({
+          url: canon,
+          ...(fetchUrl ? { fetchUrl } : {}),
+          title: cleanProviderText(r.title) || humanizeUrlTitle(canon),
+          // Ceramic descriptions run to ~8,000 chars; keep snippets bounded like other providers.
+          snippet: cleanProviderText(typeof r.description === 'string' ? r.description.slice(0, 2_000) : undefined),
+        });
+      }
+      span?.setAttribute('search.result_count', out.length);
+      return out;
+    },
+  });
+}
+
+/** Ceramic accepts 1–50 words per query (whitespace-separated). */
+export function clampCeramicQueryWords(query: string): string {
+  return query.trim().split(/\s+/).filter(Boolean).slice(0, 50).join(' ');
+}
+
+/**
+ * Ceramic.ai Search API (direct). Own index of 40B+ pages built for agents; up to 20 results with long descriptions.
+ * Documents no domain/date filters or `site:` support (request schema rejects unknown fields), so callers only use it
+ * for unscoped queries. Billed per query on the caller's Ceramic account.
+ */
+export async function queryCeramicSearch(params: {
+  apiKey: string;
+  query: string;
+  count: number;
+  fetchFn: typeof fetch;
+  tracer?: RequestTracer | null;
+}): Promise<RawSearchHit[]> {
+  const { apiKey, query, count, fetchFn, tracer } = params;
+  const endpoint = 'https://api.ceramic.ai/search';
+  const q = clampCeramicQueryWords(query);
+  if (!q) return [];
+  return runWithProviderSpan({
+    tracer,
+    provider: 'ceramic',
+    method: 'POST',
+    requestUrl: endpoint,
+    fn: async (span) => {
+      const resp = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${apiKey}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ query: q, maxResults: Math.min(20, Math.max(1, count)), maxDescriptionLength: 2000 }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      span?.setAttribute('http.response.status_code', resp.status);
+      if (resp.status === 429) {
+        let retryMs = parseRetryAfterHeaderMs(resp.headers.get('retry-after'));
+        try {
+          const errBody = (await resp.json()) as { retry_after_seconds?: unknown };
+          if (typeof errBody.retry_after_seconds === 'number' && errBody.retry_after_seconds > 0) {
+            retryMs = Math.min(300_000, Math.round(errBody.retry_after_seconds * 1000));
+          }
+        } catch {
+          // keep header-derived value
+        }
+        throw new SearchProviderRateLimitError('ceramic', retryMs);
+      }
+      if (!resp.ok) {
+        await resp.body?.cancel().catch(() => undefined);
+        throw new Error(`ceramic_http_${resp.status}`);
+      }
+      const json = (await resp.json()) as {
+        result?: { results?: Array<{ url?: string; title?: string; description?: string }> };
+      };
+      const out: RawSearchHit[] = [];
+      for (const r of json.result?.results ?? []) {
+        if (typeof r.url !== 'string') continue;
+        const canon = canonicalizeSearchResultUrl(r.url);
+        if (!canon) continue;
+        const fetchUrl = searchResultFetchUrl(r.url, canon);
+        out.push({
+          url: canon,
+          ...(fetchUrl ? { fetchUrl } : {}),
+          title: cleanProviderText(r.title) || humanizeUrlTitle(canon),
+          snippet: cleanProviderText(typeof r.description === 'string' ? r.description.slice(0, 2_000) : undefined),
+        });
+      }
+      span?.setAttribute('search.result_count', out.length);
+      return out;
+    },
+  });
+}
+
 async function querySearxngSearch(params: {
   searxngBaseUrl: string;
   query: string;
@@ -866,6 +1047,21 @@ export async function executeSearchCall(params: {
   source?: string;
   userId?: string;
   tracer?: RequestTracer | TraceContext;
+  /**
+   * Whether this caller may make the hub fetch caller-chosen sites: the `site:`/include_domains edge-map crawl, the
+   * Wikipedia direct-title guess and include_raw_content extraction. Pass false for a token holding crawl:read but
+   * not crawl:fetch; search then answers from stored collections and external SERP providers only, and names the
+   * skipped options in `unhonoredOptions`. Default true (callers already behind crawl:fetch). Without this, a
+   * crawl:read token reached the same fetches /v1/map refuses without crawl:fetch.
+   */
+  allowLiveFetch?: boolean;
+  /**
+   * Strategy when the payload names no `mode`, `federate` or `providers`. Direct search surfaces (MCP `search`,
+   * `/v1/search`, compat search) pass `'rrf'`: Serper and Brave in parallel, fused, which scored best in a live
+   * head-to-head. Internal fan-out (agent loop, jobs) keeps the Serper-first waterfall so it never queues behind
+   * Brave's 1 req/s pacing. `SEARCH_DEFAULT_MODE=waterfall` forces the waterfall everywhere.
+   */
+  defaultMode?: 'waterfall' | 'rrf';
 }): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runSearchCall = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
@@ -874,6 +1070,7 @@ export async function executeSearchCall(params: {
   if (findCallerCookieRejection(payload).rejected) {
     return { status: 400, via: 'hub', body: buildSessionCookieRejectedBody(isPrivateSearch) };
   }
+  const allowLiveFetch = params.allowLiveFetch !== false;
   const providerFetchFn = params.providerFetchFn ?? fetch;
   const enforcePacing = params.providerFetchFn === undefined;
 
@@ -904,7 +1101,7 @@ export async function executeSearchCall(params: {
     typeof rawChunksPer === 'number' && Number.isFinite(rawChunksPer) ? Math.min(10, Math.max(1, Math.floor(rawChunksPer))) : 3;
   const wantsAnswer = Boolean(payload.include_answer ?? payload.includeAnswer);
 
-  const rawMode = typeof payload.mode === 'string' ? payload.mode.trim().toLowerCase() : '';
+  const requestedMode = typeof payload.mode === 'string' ? payload.mode.trim().toLowerCase() : '';
   const explicitProviders: Set<string> | null = Array.isArray(payload.providers)
     ? new Set(
         payload.providers
@@ -913,8 +1110,20 @@ export async function executeSearchCall(params: {
           .filter(Boolean),
       )
     : null;
-  // Default to `'waterfall'` (Serper runs alone first; Brave only runs as fallback if Serper returns <3 hits).
+  // Without an explicit strategy, direct search surfaces fuse Serper + Brave (`defaultMode: 'rrf'`) when both are
+  // configured; everything else uses `'waterfall'` (Serper alone first; Brave only when Serper returns <3 hits).
   // Pass `mode: "rrf"` (or `federate: true`) to fuse providers in parallel, or `mode: "serper"` / `providers: ["serper"]` to skip Brave completely.
+  const rrfDefaultApplies =
+    requestedMode === '' &&
+    payload.federate === undefined &&
+    explicitProviders === null &&
+    params.defaultMode === 'rrf' &&
+    (env.SEARCH_DEFAULT_MODE ?? '').trim().toLowerCase() !== 'waterfall' &&
+    Boolean(env.SERPER_API_KEY?.trim()) &&
+    Boolean(env.BRAVE_API_KEY?.trim()) &&
+    env.SEARCH_DISABLE_BRAVE !== 'true' &&
+    env.SEARCH_DISABLE_BRAVE !== '1';
+  const rawMode = rrfDefaultApplies ? 'rrf' : requestedMode;
   const waterfallMode = payload.federate !== true && rawMode !== 'rrf';
   const braveDisabled =
     env.SEARCH_DISABLE_BRAVE === 'true' ||
@@ -984,7 +1193,32 @@ export async function executeSearchCall(params: {
     rawMode !== 'serper' &&
     (explicitProviders === null || explicitProviders.has('tavily'));
   const hasSearxng = Boolean(env.SEARXNG_URL?.trim()) && (explicitProviders === null || explicitProviders.has('searxng'));
-  const hasExternalProvider = hasSerper || hasBrave || hasTavily || hasSearxng;
+  // Cloudflare Web Search documents no domain/date filters or `site:` support: only offer it for unscoped queries.
+  // With its default Ceramic engine it is opt-in only (`providers: ["cloudflare"]`), like direct Ceramic below. An
+  // operator-chosen engine (CLOUDFLARE_WEBSEARCH_PROVIDER=exa / linkup) stays in the default fallback chain.
+  const cloudflareEngine = (env.CLOUDFLARE_WEBSEARCH_PROVIDER ?? '').trim().toLowerCase() || 'ceramic';
+  const hasCloudflare =
+    hasCloudflareWebSearch(env) &&
+    (explicitProviders === null ? cloudflareEngine !== 'ceramic' : explicitProviders.has('cloudflare')) &&
+    rawMode !== 'serper' &&
+    includeDomains.length === 0 &&
+    !/\bsite:/i.test(query) &&
+    !timeRange;
+  // Ceramic.ai direct: opt-in only (`providers: ["ceramic"]`). In a head-to-head on recent, how-to, local and news
+  // queries its index was stale and it returned confident off-topic hits, which the sparse-results waterfall never
+  // falls back from. Same unscoped-only rule as Cloudflare Web Search (no documented domain/date filters).
+  const hasCeramic =
+    Boolean(env.CERAMIC_API_KEY?.trim()) &&
+    explicitProviders !== null &&
+    explicitProviders.has('ceramic') &&
+    rawMode !== 'serper' &&
+    includeDomains.length === 0 &&
+    !/\bsite:/i.test(query) &&
+    !timeRange;
+  // Cloudflare Web Search defaults to the Ceramic engine; skip it when Ceramic is called directly unless it is set to
+  // a different engine (Exa / Linkup) or the direct call fails.
+  const cloudflareDuplicatesCeramic = hasCeramic && cloudflareEngine === 'ceramic';
+  const hasExternalProvider = hasSerper || hasBrave || hasTavily || hasSearxng || hasCloudflare || hasCeramic;
   const hasD1Search = Boolean(env.SEARCH);
 
   // Always consult the Edge-crawled default D1 FTS5 collection at $0 when SEARCH D1 is bound unless disabled/overridden.
@@ -1008,7 +1242,8 @@ export async function executeSearchCall(params: {
   );
   const resolvedWikiHost = `${resolvedWikiLang}.wikipedia.org`;
   // Never run `edge-map` on Wikipedia during `search` (never fetch sitemap, `/llms.txt`, `Special:`, `/w/`, or `/api/` on article discovery).
-  const canEdgeMap = edgeMapSpec.domains.length > 0 && !isWikipediaResolver && !edgeMapSpec.domains.some((d) => isWikipediaHost(d));
+  const canEdgeMap =
+    allowLiveFetch && edgeMapSpec.domains.length > 0 && !isWikipediaResolver && !edgeMapSpec.domains.some((d) => isWikipediaHost(d));
   const effectiveIncludeDomains = isWikipediaResolver
     ? explicitWikipediaMode && includeDomains.length === 0 && edgeMapSpec.siteDomains.length === 0
       ? [resolvedWikiHost]
@@ -1026,6 +1261,11 @@ export async function executeSearchCall(params: {
   const unhonoredOptions: string[] = [];
   if (wantsAnswer) {
     unhonoredOptions.push('include_answer');
+  }
+  if (!allowLiveFetch) {
+    // crawl:read only: no hub fetch of caller-chosen sites. Say which requested behaviours were skipped.
+    if (includeRawContent) unhonoredOptions.push('include_raw_content');
+    if (edgeMapSpec.domains.length > 0 && !isWikipediaResolver) unhonoredOptions.push('site_crawl');
   }
   if (timeRange && requestedCollections.length > 0 && !hasExternalProvider) {
     unhonoredOptions.push('time_range');
@@ -1192,6 +1432,8 @@ export async function executeSearchCall(params: {
     if (!hasExternalProvider) return;
     const now = Date.now();
     const activeProviderSig = [
+      hasCeramic ? 'ceramic' : '',
+      hasCloudflare ? 'cloudflare' : '',
       hasSerper ? 'serper' : '',
       hasBrave ? 'brave' : '',
       hasSearxng ? 'searxng' : '',
@@ -1243,6 +1485,45 @@ export async function executeSearchCall(params: {
     const freshExternal: Array<{ provider: string; items: RawSearchHit[] }> = [];
     const minSatisfiedHits = Math.min(3, maxResults);
     const providerTracer = getActiveRequestTracer() ?? activeTracer;
+
+    let ceramicFailed = false;
+    const callCeramic = async () => {
+      if (!hasCeramic || isWikipediaResolver) return;
+      try {
+        const items = await runWithProviderPoliteness('ceramic', DEFAULT_PROVIDER_GAP_MS, enforcePacing, () =>
+          queryCeramicSearch({
+            apiKey: env.CERAMIC_API_KEY!.trim(),
+            query: effectiveSerpQuery,
+            count: maxResults * 2,
+            fetchFn: providerFetchFn,
+            tracer: providerTracer,
+          }),
+        );
+        freshExternal.push({ provider: 'ceramic', items });
+      } catch (e) {
+        ceramicFailed = true;
+        providerErrors.push({ provider: 'ceramic', error: e instanceof Error ? e.message : String(e) });
+      }
+    };
+
+    const callCloudflare = async () => {
+      if (!hasCloudflare || isWikipediaResolver) return;
+      if (cloudflareDuplicatesCeramic && !ceramicFailed) return;
+      try {
+        const items = await runWithProviderPoliteness('cloudflare', DEFAULT_PROVIDER_GAP_MS, enforcePacing, () =>
+          queryCloudflareWebSearch({
+            env,
+            query: effectiveSerpQuery,
+            count: maxResults * 2,
+            fetchFn: providerFetchFn,
+            tracer: providerTracer,
+          }),
+        );
+        freshExternal.push({ provider: 'cloudflare', items });
+      } catch (e) {
+        providerErrors.push({ provider: 'cloudflare', error: e instanceof Error ? e.message : String(e) });
+      }
+    };
 
     const callSerper = async () => {
       if (!hasSerper) return;
@@ -1302,15 +1583,18 @@ export async function executeSearchCall(params: {
     };
 
     if (waterfallMode) {
+      // Quality first: Serper (freshest, best on news), then Brave (close second, richer snippets), then the opt-in
+      // Ceramic / Cloudflare engines and SearXNG, each only when results are still thin.
+      const thin = () =>
+        countDomainFilteredHits(freshExternal, effectiveIncludeDomains, excludeDomains, edgeMapSpec.sitePrefixes) < minSatisfiedHits;
       await callSerper();
-      if (countDomainFilteredHits(freshExternal, effectiveIncludeDomains, excludeDomains, edgeMapSpec.sitePrefixes) < minSatisfiedHits) {
-        await callSearxng();
-      }
-      if (countDomainFilteredHits(freshExternal, effectiveIncludeDomains, excludeDomains, edgeMapSpec.sitePrefixes) < minSatisfiedHits) {
-        await callBrave();
-      }
+      if (thin()) await callBrave();
+      if (thin()) await callCeramic();
+      if (thin()) await callCloudflare();
+      if (thin()) await callSearxng();
     } else {
-      await Promise.all([callSerper(), callBrave(), callSearxng()]);
+      await Promise.all([callCeramic(), callSerper(), callBrave(), callSearxng()]);
+      await callCloudflare();
     }
 
     // Tavily (`basic` = 1 credit) acts as automatic fallback when primary APIs are unconfigured or return thin/failed hits!
@@ -1429,7 +1713,7 @@ export async function executeSearchCall(params: {
   // Reciprocal Rank Fusion (RRF, k = 60) across all active providers + domain allow/block filtering.
   // Tier 2 Wikipedia Direct-Title Guess fallback: if targeting Wikipedia and SERP/collections returned 0 valid `/wiki/<Title>`
   // article hits (e.g. keyless self-hosted Hub), try at most ONE `/wiki/<Title_Cased_Query>` fetch (never touching Special:, /w/, or /api/).
-  if (isWikipediaResolver) {
+  if (isWikipediaResolver && allowLiveFetch) {
     const preWikiArticles = [...externalLists, ...collectionLists].reduce(
       (acc, l) => acc + l.items.filter((it) => parseWikipediaArticleUrl(it.url) !== null).length,
       0,
@@ -1594,7 +1878,7 @@ export async function executeSearchCall(params: {
   let via = viaParts.join('+') || providerLists.map((p) => p.provider).join('+') || 'search';
 
   // Optional live page fetch + BM25 chunk reranking — ALWAYS prioritizing HAOS EdgeFetch nodes (`target: "auto"` -> `agent:site-*` first!).
-  if (includeRawContent && results.length > 0) {
+  if (includeRawContent && allowLiveFetch && results.length > 0) {
     const extractOut = await executeExtractCall({
       payload: {
         urls: results.map((r) => r.url),

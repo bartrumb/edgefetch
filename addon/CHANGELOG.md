@@ -2,6 +2,120 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.28] - 2026-11-28
+
+### Fixed
+- `agent` now sees every relevant part of a long page. When the model passed its own `query` to `scrape_url`, the page was cut down to `scrape`'s top 5 passages for that narrow query, so each run saw a different slice of a long page. Asked "What new packages does Go 1.27 add?", one run saw only `encoding/json/v2`, and another only `uuid` and `simd`. The agent now always fetches the whole page and focuses it on the model's query together with the user's request, within the same 6,500-character view. The ranking terms are cleaned first: question and filler words are dropped, and plurals also match their singular (`packages` → `package`) (#135).
+- An `agent` run's trace now records the query the model passed to `scrape_url` (#135).
+
+## [2.8.27] - 2026-11-28
+
+### Changed
+- `crawl` now runs on the worker nodes, through the same router as every other tool (per-origin pacing, the nodes' robots cache and IPs). Cloudflare egress is used only as the documented fallback, for 429 failover or when no node is connected. Before this change, the crawl Workflow sent every request over Cloudflare egress and bypassed the hub's per-origin pacing. Crawl pages are now about 1 s apart instead of 0.3–0.8 s (#133).
+- `map` (and `crawl`, which seeds from it) remembers, per origin, discovery probes that answered a definitive 404 or 410: `/llms.txt`, a subpath `llms.txt`, `/sitemap.xml` and `/sitemap-index.xml`. For 6 hours it skips them, saving one paced request each on repeat runs. A skipped probe is still listed in `sources`, with `cached: true` (#132).
+- `agent`: on a long page the model now sees the opening plus the passages most relevant to the request, rather than only the first 6,500 characters, so facts further down a page are no longer missed (#132).
+- Shopify `catalog` waits 1 s between pages instead of 2 s, matching the hub's per-origin spacing and the nodes' default. `Retry-After` and 429 cooldowns still apply (#132).
+
+### Fixed
+- `discover_mcps` and the admin MCP registry search no longer report `Glama MCP Directory unavailable: HTTP 401`. Glama's API now requires a key. Set the new `GLAMA_API_KEY` hub secret to include Glama; without it Glama is skipped (`sourceStatus.glama: "disabled"`). As Glama's API Data License requires, Glama results carry their listing link (`glamaUrl`), a `sponsored` flag for boosted listings, and an `attribution` line (#131).
+- Home Assistant no longer offers an add-on update before its image exists. The step that publishes `:X.Y.Z` from the release commit had failed on every release, because Actions runs step scripts with `bash -e` (#133).
+- Cloudflare egress answers an explicit `/robots.txt` request from the robots check it already made, instead of downloading the file twice (#133).
+- `compose.agent.yaml` passes `EDGEFETCH_PAUSE_JITTER_MS` to the agent (#133).
+
+## [2.8.26] - 2026-11-28
+
+### Fixed
+- A call waiting for a busy worker node no longer blocks other calls to the same origin. Previously, the waiting call held the origin's 1 s pacing lock until its request was sent, which only happened after the node freed up. In a live sweep, three concurrent go.dev calls queued behind one busy node, and two of them waited 7–8 s for an idle node's turn. Calls now wait for their node without holding the lock, and take the lock only to wait out the pause and send. Dispatch starts to one origin still stay at least `pauseMs` apart (#129).
+- When every eligible node is busy, a call now queues on the node with the fewest pending jobs instead of always stacking on the origin's pinned node. The pinned node still wins ties, and the pin does not move (#129).
+- `agent` no longer returns answers cut off mid-sentence when it hits its step or page budget. The answer used to come from a generic page summary capped at 380 output tokens, which current models used up before finishing. A budget stop now makes one final turn over the whole conversation (the question and everything read) that asks for an answer with sources. The page-summary fallback cap rises to 1024 tokens (#129).
+
+## [2.8.25] - 2026-11-28
+
+### Changed
+- Worker nodes now wait 1 s by default between requests to the same site (`pause_ms`), down from 3 s, matching the hub's 1 s gap between dispatches. The default random extra wait (`pause_jitter_ms`) drops from 1.5 s to 0.4 s. `Crawl-delay`, `Retry-After`, 429 cooldowns and adaptive pacing still apply. Existing installs keep the values saved in their options, so change `pause_ms` and `pause_jitter_ms` on each node to pick up the new defaults (#127).
+
+### Fixed
+- A request for a site's `/robots.txt` is now answered from the copy the node already fetched for its own robots check, instead of downloading it a second time and waiting its turn. `map`, which reads `robots.txt` to find sitemaps, makes one fewer paced request per site. These answers are marked `contentSource: "robots-cache"`. Conditional requests, requests with custom headers and any other path still go to the site (#127).
+
+## [2.8.24] - 2026-11-28
+
+### Changed
+- Calls to the same origin no longer run strictly one at a time. Up to 5 calls per origin can now be in flight at once across all worker nodes (`DEFAULT_MAX_HOST_CONCURRENCY`). Dispatch starts to that origin stay at least `pauseMs` apart, and `Retry-After` is still honoured. When the node an origin is pinned to is busy, an overlapping call goes to an idle node and the pin stays where it is. Each node still runs one job at a time, so the real parallelism per origin is the smaller of 5 and the number of connected nodes. Before this change, four concurrent calls to one docs site queued behind each other for 17–32 s on one node while the other nodes sat idle (#125).
+- The hub's default gap between dispatch starts to one origin is now 1 s, down from 2 s. A caller's `pauseMs` and each node's own `pause_ms` floor still apply (#125).
+
+### Added
+- Fetch-backed tool results now report queueing in `stageTimingsMs.hostQueueMs` (time spent waiting behind other calls to the same origin) and `stageTimingsMs.nodeQueueMs` (time spent waiting for the chosen worker node). The `edgefetch.dispatch` span carries the same values as `edgefetch.queue.host_ms` and `edgefetch.queue.node_ms`, so a call that queued can be told apart from a slow fetch (#125).
+- MCP `tools/call` now warns about arguments that the tool's schema does not declare, instead of ignoring them silently. The call still runs, and the result gains a warning that suggests the closest valid name, for example `companies` → `company`. The `edgefetch.mcp.tool` span records these arguments as `mcp.unknown_arguments` (#125).
+
+### Fixed
+- `edgefetch.dispatch` appeared twice in Cloudflare tracing: once as the hub's own native span and once more from the v2.8.23 span bridge. The bridge now skips span names the hub already opens natively. The native span gains `edgefetch.trace_id`, `edgefetch.span_id` and `edgefetch.span.duration_ms`, so it still joins the rest of the trace (#125).
+
+## [2.8.23] - 2026-11-27
+
+### Added
+- EdgeFetch's own tracer spans now reach Cloudflare Workers native tracing. That covers search providers, the search cache, the agent router, MCP federation and the rest. Until now only `edgefetch.dispatch` used `tracing.enterSpan`, so every other span was exported only over OTLP and was dropped when no endpoint was configured. Each flushed span is re-emitted under the same sampling and unauthenticated-rejection gates as OTLP, capped at 128 per request. Native spans start when they are emitted, so the real timing is in the `edgefetch.span.start_ms` and `edgefetch.span.duration_ms` attributes. Set `EDGEFETCH_CF_NATIVE_SPANS=off` to disable (#123).
+
+### Changed
+- Direct searches now default to `rrf` when both Serper and Brave are configured: the MCP `search` tool, `/v1/search`, and the Firecrawl and Tavily compat search endpoints. Both providers run in parallel and the rankings are fused. In live tests this beat either provider alone and recovered official pages that one provider had dropped. The agent loop and `jobs` keep the Serper-first waterfall, so they never queue behind Brave's 1 request per second pacing. An explicit `mode`, `providers` or `federate` still wins, and `SEARCH_DEFAULT_MODE=waterfall` restores the waterfall everywhere (#123).
+
+## [2.8.22] - 2026-11-27
+
+### Changed
+- `search` waterfall order is now Serper, then Brave, and each later provider runs only when results are still thin. We compared providers head to head on recent, how-to, local and news queries. Ceramic's index was stale, and it returned confident off-topic results that the sparse-results waterfall never fell back from, so default search got worse after v2.8.18. Ceramic, and Cloudflare Web Search on its default Ceramic engine, now run only when named in `providers`. A Cloudflare engine an operator picked (`CLOUDFLARE_WEBSEARCH_PROVIDER=exa` or `linkup`) stays in the default chain after Brave (#121).
+
+## [2.8.21] - 2026-11-27
+
+### Fixed
+- `agent` failed on every call with Claude Haiku 5.5 ("`temperature` is deprecated for this model."). Anthropic requests no longer send `temperature`, and neither do OpenAI-compatible requests for Claude model ids such as OpenRouter `anthropic/*`. Other models still send it (#119).
+- The Google Maps MCP preset can now connect. Its `tools/list` exceeded the 16 KiB schema ceiling, so first-party preset origins (an exact `https://` origin match) now get 128 KiB. Every other remote MCP server keeps the 16 KiB limit, and descriptions and schemas are still sanitized (#119).
+
+### Changed
+- The `search` tool's `providers` enum now lists `cloudflare` and `ceramic` (#119).
+
+## [2.8.20] - 2026-11-27
+
+### Fixed
+- LLM default models: the Anthropic default was the retired `claude-3-5-haiku-latest`, so every `agent` call failed when only `ANTHROPIC_API_KEY` was set. Anthropic now defaults to `claude-haiku-5-5`, and OpenRouter to `anthropic/claude-haiku-5.5`. Set `EDGEFETCH_LLM_MODEL` to override either (#117).
+- `GOOGLE_MAPS_API_KEY` (admin-managed secret) now works. When the caller has no Google Maps MCP connected, `company` uses it to call Google Places API (New) Text Search for headquarters details. A connected Maps MCP still takes precedence (#117).
+
+## [2.8.19] - 2026-11-27
+
+### Added
+- **`company` tool** and `POST /v1/company` (#114).
+  - Builds a sourced company profile from: the company website (schema.org Organization, socials); Wikidata, accepted only when its official website matches the company domain; SEC EDGAR (legal name, SIC code, latest annual revenue); GitHub; the official ATS hiring board; and, when a Google Maps MCP is connected, Google Maps place details.
+  - Every field carries its source.
+- **`salaries` tool** and `POST /v1/salaries` (#114).
+  - Every `jobs` search records the employer-posted pay ranges it returns.
+  - Ranges are aggregated by title family, seniority, location and company: p10, p25, median, p75 and p90, with sample postings.
+  - When data is thin, it tops up with a live jobs search.
+- **Google Maps (official MCP):** Google's hosted Maps MCP (`mapstools.googleapis.com/mcp`, `X-Goog-Api-Key`) is a first-party preset in MCP discovery (#114).
+- **New search providers** (#114):
+  - **Cloudflare Web Search API:** Workers AI binding or REST; Ceramic by default, or Exa or Linkup.
+  - **Ceramic.ai direct:** `CERAMIC_API_KEY`.
+  - In waterfall mode both run before Serper, the cheapest first. Neither is used for `site:`-scoped or time-range queries.
+- **Admin-managed secrets** (#114):
+  - Provider keys can be set, rotated and cleared in the admin UI as vault-encrypted overrides on top of the deployed env.
+  - Secret values are shown only as fingerprints. Bootstrap secrets stay deploy-only.
+  - Overrides apply to requests and to the crawl and ingest workflows.
+- **Access policy** (#114):
+  - Global and per-user allow/deny rules for MCP tools and `/v1` routes, including the `/v2` and compat aliases.
+  - Owners bypass tool and route policy, so the hub can't be locked out. Members fail closed if the policy store is unavailable.
+- **MCP server sharing:** connected MCP servers can be shared with everyone or with named users. Credentials stay in the owner's vault, and members never see the URL or keys. New route: `GET /v1/mcp/shared` (#114).
+- **Admin UI:** new cards for secrets and provider keys, access policy, and MCP server sharing (#114).
+
+### Security
+- `search` is a `crawl:read` tool, but its `site:` crawl, Wikipedia title guess and `include_raw_content` extraction fetched sites chosen by the caller. Those live fetches now require `crawl:fetch`, the same as `/v1/map`. A `crawl:read` token gets results from stored collections and search providers only, and the skipped options are listed in `unhonoredOptions` (#103).
+
+## [2.8.18] - 2026-11-27
+
+### Fixed
+- Re-release of the 2.8.17 changes. The `v2.8.17` tag was pushed at the wrong commit, its release jobs were cancelled, and it has no binaries or images, so use 2.8.18 instead. Includes: `jobs` Lever boards are fetched in server-side pages (`skip`/`limit=100`), so large boards (one live board: 305 postings, 5.9 MB) return jobs instead of degrading to an HTML scrape (#112).
+
+## [2.8.17] - 2026-11-27 (not released — superseded by 2.8.18)
+
+### Fixed
+- `jobs`: Lever boards are fetched in server-side pages (`skip`/`limit=100`). A large company's full postings list (one live board: 305 postings, 5.9 MB) exceeded the fetch body cap and silently degraded to an HTML scrape with no `jobs[]`, so direct-first company searches fell back to web search. Large boards now return jobs, with `N+` counts and a next cursor. The `scrape` twin requests the first 100 postings (#112).
+
 ## [2.8.16] - 2026-11-27
 
 ### Added

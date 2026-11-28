@@ -2,7 +2,7 @@
 # Joins any Linux, macOS, Windows, NAS, Raspberry Pi, or VPS to your EdgeFetch Hub with zero inbound ports.
 services:
   edgefetch-agent:
-    image: ghcr.io/bartrumb/edgefetch-agent:2.8.16
+    image: ghcr.io/bartrumb/edgefetch-agent:2.8.28
     container_name: edgefetch-agent
     restart: unless-stopped
     security_opt:
@@ -13,6 +13,7 @@ services:
       EDGEFETCH_HUB_URLS: ${EDGEFETCH_HUB_URLS:-}
       EDGEFETCH_AGENT_TOKEN: ${EDGEFETCH_AGENT_TOKEN:?Set EDGEFETCH_AGENT_TOKEN (>= 24 characters)}
       EDGEFETCH_SITE_ID: ${EDGEFETCH_SITE_ID:-node-1}
-      EDGEFETCH_PAUSE_MS: ${EDGEFETCH_PAUSE_MS:-3000}
+      EDGEFETCH_PAUSE_MS: ${EDGEFETCH_PAUSE_MS:-1000}
+      EDGEFETCH_PAUSE_JITTER_MS: ${EDGEFETCH_PAUSE_JITTER_MS:-400}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}

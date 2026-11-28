@@ -33,6 +33,8 @@ export const GLAMA_MCP_REGISTRY_URL = 'https://glama.ai/api/mcp/v1/servers';
 export const SMITHERY_MCP_REGISTRY_URL = 'https://registry.smithery.ai/servers';
 export const PULSEMCP_API_DIRECTORY_URL = 'https://api.pulsemcp.com/v0/servers';
 export const PULSEMCP_WEB_DIRECTORY_URL = 'https://www.pulsemcp.com/servers';
+/** Attribution the Glama API Data License requires wherever Glama records are displayed (each record links via `glamaUrl`). */
+export const GLAMA_ATTRIBUTION = 'MCP server data from Glama (https://glama.ai/mcp/servers). Each Glama record links to its Glama listing.';
 
 const REGISTRY_TIMEOUT_MS = 10_000;
 const MAX_REGISTRY_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MiB cap per upstream registry JSON payload
@@ -80,7 +82,11 @@ export interface NormalizedMcpRegistryEntry {
   version?: string;
   websiteUrl?: string;
   repositoryUrl?: string;
-  sources: Array<'official-registry' | 'glama' | 'smithery' | 'pulsemcp'>;
+  /** The record's Glama listing; the Glama API Data License requires linking to it wherever the record is shown. */
+  glamaUrl?: string;
+  /** Glama listing with an active Boost: label it as a sponsored placement when presenting it. */
+  sponsored?: boolean;
+  sources: Array<'official-registry' | 'glama' | 'smithery' | 'pulsemcp' | 'first-party'>;
   trustTier?: 'official' | 'community';
   untrusted?: boolean;
   hasRemote: boolean;
@@ -103,10 +109,13 @@ export interface DiscoverMcpsResult {
   catalogCount?: number;
   sourceStatus: {
     officialRegistry: 'ok' | 'error';
-    glama: 'ok' | 'error';
+    /** `disabled` when no `GLAMA_API_KEY` is configured (Glama's API requires a key), so it is not queried. */
+    glama: 'ok' | 'error' | 'disabled';
     smithery: 'ok' | 'error';
     pulsemcp: 'ok' | 'error';
   };
+  /** Present when any returned server came from Glama, as its API Data License requires. */
+  attribution?: string;
   warnings?: string[];
   error?: string;
 }
@@ -286,12 +295,15 @@ export function fuseRegistryEntries(
   glamaEntries: readonly NormalizedMcpRegistryEntry[],
   smitheryEntries: readonly NormalizedMcpRegistryEntry[] = [],
   pulsemcpEntries: readonly NormalizedMcpRegistryEntry[] = [],
+  /** When set, matching first-party presets (e.g. Google's hosted Maps MCP) are prepended (Go `internal/mcpfed`). */
+  query?: string,
 ): NormalizedMcpRegistryEntry[] {
   return callCoreWasm<{ entries: NormalizedMcpRegistryEntry[] }>('mcp_reg_fuse', {
     official: officialEntries,
     glama: glamaEntries,
     smithery: smitheryEntries,
     pulsemcp: pulsemcpEntries,
+    ...(query ? { query } : {}),
   }).entries;
 }
 
@@ -450,6 +462,8 @@ export async function discoverMcps(params: {
   bypassCache?: boolean;
   now?: number;
   tracer?: RequestTracer;
+  /** Glama API key (`GLAMA_API_KEY`). Without one Glama is skipped: its API answers 401 to anonymous calls. */
+  glamaApiKey?: string;
 }): Promise<DiscoverMcpsResult> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runDiscover = async (): Promise<DiscoverMcpsResult> => {
@@ -464,7 +478,9 @@ export async function discoverMcps(params: {
       : 20;
   const now = params.now ?? Date.now();
   const selfHostKey = (params.selfHost ?? '').trim().toLowerCase();
-  const cacheKey = `${selfHostKey}|${q.toLowerCase()}|${remoteOnly ? '1' : '0'}|${limit}`;
+  const glamaApiKey = typeof params.glamaApiKey === 'string' ? params.glamaApiKey.trim() : '';
+  const glamaEnabled = glamaApiKey.length > 0;
+  const cacheKey = `${selfHostKey}|${q.toLowerCase()}|${remoteOnly ? '1' : '0'}|${limit}|${glamaEnabled ? 'g' : '-'}`;
 
   if (!params.bypassCache) {
     const hit = registryCache.get(cacheKey);
@@ -497,7 +513,7 @@ export async function discoverMcps(params: {
   const pulsemcpWebUrl = new URL(PULSEMCP_WEB_DIRECTORY_URL);
   if (q) pulsemcpWebUrl.searchParams.set('q', q);
 
-  const fetchSource = async (targetUrl: string, allowHtml = false): Promise<string> => {
+  const fetchSource = async (targetUrl: string, allowHtml = false, bearerToken?: string): Promise<string> => {
     const check = isSafePublicHttpsUrl(targetUrl, params.selfHost);
     if (!check.ok) throw new Error(check.reason);
     const resp = await fetchFn(check.normalized, {
@@ -505,6 +521,7 @@ export async function discoverMcps(params: {
       headers: {
         accept: allowHtml ? 'text/html, application/json;q=0.9' : 'application/json',
         'user-agent': 'EdgeFetch-MCP-Registry/2.7 (+https://edgefetch.dev)',
+        ...(bearerToken ? { authorization: `Bearer ${bearerToken}` } : {}),
       },
       redirect: 'manual',
       signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS),
@@ -515,6 +532,9 @@ export async function discoverMcps(params: {
     }
     if (!resp.ok) {
       await resp.body?.cancel().catch(() => undefined);
+      if (bearerToken && (resp.status === 401 || resp.status === 403)) {
+        throw new Error(`HTTP ${resp.status} (GLAMA_API_KEY was rejected; check or rotate it)`);
+      }
       throw new Error(`HTTP ${resp.status}`);
     }
     return await readRegistryTextBounded(resp, MAX_REGISTRY_RESPONSE_BYTES, allowHtml);
@@ -530,7 +550,7 @@ export async function discoverMcps(params: {
 
   const [officialOutcome, glamaOutcome, smitheryOutcome, pulsemcpOutcome] = await Promise.allSettled([
     fetchSource(officialUrl.toString(), false),
-    fetchSource(glamaUrl.toString(), false),
+    glamaEnabled ? fetchSource(glamaUrl.toString(), false, glamaApiKey) : Promise.resolve(null),
     fetchSource(smitheryUrl.toString(), false),
     fetchPulsemcpWithFallback(),
   ]);
@@ -557,12 +577,14 @@ export async function discoverMcps(params: {
     );
   }
 
-  if (glamaOutcome.status === 'fulfilled') {
+  if (glamaOutcome.status === 'fulfilled' && glamaOutcome.value === null) {
+    // Glama not configured: skipped on purpose, not an outage.
+  } else if (glamaOutcome.status === 'fulfilled') {
     try {
       glamaEntries = callCoreWasmRaw<{ entries: NormalizedMcpRegistryEntry[] }>(
         'mcp_reg_parse_glama',
         { selfHost: params.selfHost ?? '' },
-        glamaOutcome.value,
+        glamaOutcome.value!,
       ).entries;
     } catch (err) {
       warnings.push(`Glama MCP Directory parse error: ${err instanceof Error ? err.message : String(err)}`);
@@ -618,7 +640,8 @@ export async function discoverMcps(params: {
   }
 
   const officialOk = officialOutcome.status === 'fulfilled';
-  const glamaOk = glamaOutcome.status === 'fulfilled';
+  const glamaOk = glamaEnabled && glamaOutcome.status === 'fulfilled';
+  const glamaStatus: 'ok' | 'error' | 'disabled' = !glamaEnabled ? 'disabled' : glamaOk ? 'ok' : 'error';
   const smitheryOk = smitheryOutcome.status === 'fulfilled';
   const pulsemcpOk = pulsemcpOutcome.status === 'fulfilled';
 
@@ -632,13 +655,13 @@ export async function discoverMcps(params: {
       cached: false,
       count: 0,
       servers: [],
-      sourceStatus: { officialRegistry: 'error', glama: 'error', smithery: 'error', pulsemcp: 'error' },
+      sourceStatus: { officialRegistry: 'error', glama: glamaStatus, smithery: 'error', pulsemcp: 'error' },
       warnings,
       error: 'registry_unavailable',
     };
   }
 
-  let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries)
+  let fused = fuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemcpEntries, q)
     .filter(
       (s) =>
         !isInternalOnlyDealerPortalTarget({
@@ -653,7 +676,8 @@ export async function discoverMcps(params: {
   }
   const sliced = fused.slice(0, limit);
   const vendorCatalog = buildFilteredVendorCatalogEntries(q, remoteOnly, limit, params.selfHost);
-  const partial = !officialOk || !glamaOk || !smitheryOk || !pulsemcpOk;
+  const partial = !officialOk || (glamaEnabled && !glamaOk) || !smitheryOk || !pulsemcpOk;
+  const showsGlamaData = sliced.some((s) => s.sources.includes('glama'));
 
   const result: DiscoverMcpsResult = {
     ok: true,
@@ -669,10 +693,11 @@ export async function discoverMcps(params: {
     catalogCount: vendorCatalog.length,
     sourceStatus: {
       officialRegistry: officialOk ? 'ok' : 'error',
-      glama: glamaOk ? 'ok' : 'error',
+      glama: glamaStatus,
       smithery: smitheryOk ? 'ok' : 'error',
       pulsemcp: pulsemcpOk ? 'ok' : 'error',
     },
+    ...(showsGlamaData ? { attribution: GLAMA_ATTRIBUTION } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
   };
 

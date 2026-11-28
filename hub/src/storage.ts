@@ -98,7 +98,7 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
   PDF_OCR_TOKEN?: string;
 }
 
-export const SCRAPE_PIPELINE_VERSION = 37;
+export const SCRAPE_PIPELINE_VERSION = 38;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)
 export const STORED_RETENTION_MS = 30 * 24 * 60 * 60_000; // 30 days (`raw/` prefix lifecycle)
@@ -517,10 +517,13 @@ export function buildCapabilities(
     BRAVE_API_KEY?: string;
     TAVILY_API_KEY?: string;
     SEARXNG_URL?: string;
+    CLOUDFLARE_ACCOUNT_ID?: string;
+    CLOUDFLARE_WEBSEARCH_API_TOKEN?: string;
+    CERAMIC_API_KEY?: string;
     BOT_SIGNING_PRIVATE_KEY?: string;
     BOT_SIGNING_PUBLIC_KEY?: string;
   },
-  version = '2.8.16',
+  version = '2.8.28',
 ): HubCapabilities {
   const searchProviders: string[] = ['edge-map'];
   if (env.SEARCH) searchProviders.push('d1-fts5');
@@ -528,10 +531,22 @@ export function buildCapabilities(
   if (env.BRAVE_API_KEY?.trim()) searchProviders.push('brave');
   if (env.TAVILY_API_KEY?.trim()) searchProviders.push('tavily');
   if (env.SEARXNG_URL?.trim()) searchProviders.push('searxng');
+  if (
+    typeof env.AI?.websearch === 'function' ||
+    (env.CLOUDFLARE_ACCOUNT_ID?.trim() && env.CLOUDFLARE_WEBSEARCH_API_TOKEN?.trim())
+  ) {
+    searchProviders.push('cloudflare');
+  }
+  if (env.CERAMIC_API_KEY?.trim()) searchProviders.push('ceramic');
   const spaFallbacks = listConfiguredSpaFallbacks(env);
 
   const hasWebProvider = Boolean(
-    env.SERPER_API_KEY?.trim() || env.BRAVE_API_KEY?.trim() || env.TAVILY_API_KEY?.trim() || env.SEARXNG_URL?.trim(),
+    env.SERPER_API_KEY?.trim() ||
+      env.BRAVE_API_KEY?.trim() ||
+      env.TAVILY_API_KEY?.trim() ||
+      env.SEARXNG_URL?.trim() ||
+      searchProviders.includes('cloudflare') ||
+      searchProviders.includes('ceramic'),
   );
   return {
     version,

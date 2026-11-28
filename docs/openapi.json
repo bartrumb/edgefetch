@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.8.16",
+    "version": "2.8.28",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -2289,6 +2289,166 @@
         }
       }
     },
+    "/v1/company": {
+      "post": {
+        "tags": [
+          "Vertical Intelligence"
+        ],
+        "operationId": "getCompanyProfile",
+        "summary": "Build a sourced company profile",
+        "description": "Merges the company website (schema.org Organization), Wikidata, SEC EDGAR, GitHub, the official ATS job board, and (when connected) Google Maps place details into one profile with per-field source attribution.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:fetch"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Company profile with `fieldSources`, `sources`, and a Markdown summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/salaries": {
+      "post": {
+        "tags": [
+          "Vertical Intelligence"
+        ],
+        "operationId": "aggregateSalaries",
+        "summary": "Aggregate employer-posted pay ranges for a job title",
+        "description": "Percentiles and breakdowns (seniority, location, company) over pay ranges employers posted on official ATS boards, with sample postings. Runs a fresh jobs search when data is thin or `refresh` is true.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:fetch"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SalariesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Salary report (stats, breakdowns, sample, notes, Markdown).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/catalog/{catalogId}": {
       "get": {
         "tags": [
@@ -3029,6 +3189,76 @@
         "responses": {
           "200": {
             "description": "Normalized multi-source MCP catalog and registry search results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mcp/shared": {
+      "get": {
+        "tags": [
+          "Coordinator & MCP"
+        ],
+        "operationId": "listSharedMcpServers",
+        "summary": "List MCP servers other hub users shared with the caller",
+        "description": "Returns name, slug, and cached tools of connected MCP servers shared with the caller via the hub access policy. Remote URLs, auth summaries, and credentials are never returned; call tools through `POST /v1/mcp/query` with `server: \"<ownerUserId>/<slug>\"`.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Servers shared with the caller.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4600,8 +4830,7 @@
               "rrf",
               "serper"
             ],
-            "default": "waterfall",
-            "description": "Provider strategy: \"waterfall\" (default) queries the primary search provider first and falls back only when results are sparse; \"rrf\" queries configured providers in parallel; \"serper\" uses only Serper."
+            "description": "Provider strategy. Default: \"rrf\" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise \"waterfall\". \"waterfall\" queries Serper first and falls back to Brave and others only when results are sparse; \"serper\" uses only Serper."
           },
           "providers": {
             "type": "array",
@@ -4611,7 +4840,9 @@
                 "serper",
                 "brave",
                 "searxng",
-                "tavily"
+                "tavily",
+                "cloudflare",
+                "ceramic"
               ]
             },
             "description": "Optional allowlist of search providers to use."
@@ -4893,6 +5124,80 @@
             "description": "Optional worker site ID when target=\"agent\"."
           }
         },
+        "additionalProperties": false
+      },
+      "CompanyRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Company name (e.g. \"Cloudflare\"). Provide name and/or domain."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Company website domain (e.g. \"cloudflare.com\"); strongly recommended for accurate matching."
+          },
+          "includeHiring": {
+            "type": "boolean",
+            "default": true,
+            "description": "Include the official ATS hiring summary (open roles, locations, sample titles)."
+          },
+          "includePlaces": {
+            "type": "boolean",
+            "default": true,
+            "description": "Include Google Maps place details when a Google Maps MCP server is connected."
+          }
+        },
+        "additionalProperties": false
+      },
+      "SalariesRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Job title (e.g. \"Senior Software Engineer\", \"Solutions Engineer\")."
+          },
+          "location": {
+            "type": "string",
+            "description": "Optional location (\"Remote\", \"United States\", \"New York, NY\", \"London\")."
+          },
+          "seniority": {
+            "type": "string",
+            "description": "Optional seniority filter (junior, mid, senior, staff, principal, manager, director, ...)."
+          },
+          "company": {
+            "type": "string",
+            "description": "Optional company filter."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Optional ISO 4217 currency (defaults to the most common in the matches)."
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "base",
+              "total",
+              "ote",
+              "all"
+            ],
+            "description": "Pay basis filter (default: base when enough base ranges exist)."
+          },
+          "maxAgeDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 730,
+            "description": "Only use postings seen within this many days (default 180)."
+          },
+          "refresh": {
+            "type": "boolean",
+            "default": false,
+            "description": "Run a fresh jobs search first to collect new observations."
+          }
+        },
+        "required": [
+          "title"
+        ],
         "additionalProperties": false
       },
       "BatchScrapeRequest": {
@@ -6964,8 +7269,7 @@
               "rrf",
               "serper"
             ],
-            "default": "waterfall",
-            "description": "Provider strategy: \"waterfall\" (default) queries the primary search provider first and falls back only when results are sparse; \"rrf\" queries configured providers in parallel; \"serper\" uses only Serper."
+            "description": "Provider strategy. Default: \"rrf\" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise \"waterfall\". \"waterfall\" queries Serper first and falls back to Brave and others only when results are sparse; \"serper\" uses only Serper."
           },
           "providers": {
             "type": "array",
@@ -6975,7 +7279,9 @@
                 "serper",
                 "brave",
                 "searxng",
-                "tavily"
+                "tavily",
+                "cloudflare",
+                "ceramic"
               ]
             },
             "description": "Optional allowlist of search providers to use."
@@ -7382,6 +7688,84 @@
         },
         "required": [
           "query"
+        ],
+        "additionalProperties": false
+      },
+      "McpTool_CompanyInput": {
+        "title": "Company Profile (Sourced) (MCP company)",
+        "description": "Builds a sourced company profile from official and public sources: the company website (schema.org Organization, socials), Wikidata (founded, HQ, industry, employees, ticker), SEC EDGAR (legal name, SIC, latest annual revenue), GitHub, its official ATS job board (open roles, locations), and Google Maps place details when a Google Maps MCP is connected. Every field carries its source.",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Company name (e.g. \"Cloudflare\"). Provide name and/or domain."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Company website domain (e.g. \"cloudflare.com\"); strongly recommended for accurate matching."
+          },
+          "includeHiring": {
+            "type": "boolean",
+            "default": true,
+            "description": "Include the official ATS hiring summary (open roles, locations, sample titles)."
+          },
+          "includePlaces": {
+            "type": "boolean",
+            "default": true,
+            "description": "Include Google Maps place details when a Google Maps MCP server is connected."
+          }
+        },
+        "additionalProperties": false
+      },
+      "McpTool_SalariesInput": {
+        "title": "Salary Ranges from Employer Postings (MCP salaries)",
+        "description": "Aggregates employer-posted pay ranges for a job title from official ATS job postings EdgeFetch has seen (p10/p25/median/p75/p90, by seniority, location, and company, with sample postings). Runs a fresh jobs search when data is thin or refresh=true. Ranges are posted by employers, not self-reported estimates.",
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Job title (e.g. \"Senior Software Engineer\", \"Solutions Engineer\")."
+          },
+          "location": {
+            "type": "string",
+            "description": "Optional location (\"Remote\", \"United States\", \"New York, NY\", \"London\")."
+          },
+          "seniority": {
+            "type": "string",
+            "description": "Optional seniority filter (junior, mid, senior, staff, principal, manager, director, ...)."
+          },
+          "company": {
+            "type": "string",
+            "description": "Optional company filter."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Optional ISO 4217 currency (defaults to the most common in the matches)."
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "base",
+              "total",
+              "ote",
+              "all"
+            ],
+            "description": "Pay basis filter (default: base when enough base ranges exist)."
+          },
+          "maxAgeDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 730,
+            "description": "Only use postings seen within this many days (default 180)."
+          },
+          "refresh": {
+            "type": "boolean",
+            "default": false,
+            "description": "Run a fresh jobs search first to collect new observations."
+          }
+        },
+        "required": [
+          "title"
         ],
         "additionalProperties": false
       },

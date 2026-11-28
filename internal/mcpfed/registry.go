@@ -91,21 +91,26 @@ type MCPPackageSpec struct {
 
 // NormalizedMCPRegistryEntry is a normalized, sanitized, deduplicated MCP server listing.
 type NormalizedMCPRegistryEntry struct {
-	ID            string                  `json:"id"`
-	Slug          string                  `json:"slug"`
-	Name          string                  `json:"name"`
-	Title         string                  `json:"title"`
-	Description   string                  `json:"description"`
-	Version       string                  `json:"version,omitempty"`
-	WebsiteURL    string                  `json:"websiteUrl,omitempty"`
-	RepositoryURL string                  `json:"repositoryUrl,omitempty"`
-	Sources       []string                `json:"sources"`
-	TrustTier     string                  `json:"trustTier,omitempty"`
-	Untrusted     bool                    `json:"untrusted"`
-	HasRemote     bool                    `json:"hasRemote"`
-	Remotes       []MCPRemoteEndpointSpec `json:"remotes"`
-	Packages      []MCPPackageSpec        `json:"packages"`
-	Domains       []string                `json:"domains"`
+	ID            string `json:"id"`
+	Slug          string `json:"slug"`
+	Name          string `json:"name"`
+	Title         string `json:"title"`
+	Description   string `json:"description"`
+	Version       string `json:"version,omitempty"`
+	WebsiteURL    string `json:"websiteUrl,omitempty"`
+	RepositoryURL string `json:"repositoryUrl,omitempty"`
+	// GlamaURL is the record's Glama listing. The Glama API Data License requires linking to it wherever the
+	// record is presented, so it is kept separately from WebsiteURL (which never points at glama.ai).
+	GlamaURL string `json:"glamaUrl,omitempty"`
+	// Sponsored marks a Glama listing with an active Boost; Glama requires promoted placements to be labelled.
+	Sponsored bool                    `json:"sponsored,omitempty"`
+	Sources   []string                `json:"sources"`
+	TrustTier string                  `json:"trustTier,omitempty"`
+	Untrusted bool                    `json:"untrusted"`
+	HasRemote bool                    `json:"hasRemote"`
+	Remotes   []MCPRemoteEndpointSpec `json:"remotes"`
+	Packages  []MCPPackageSpec        `json:"packages"`
+	Domains   []string                `json:"domains"`
 }
 
 func boolOrDefault(obj OrderedObject, k1, k2 string, def bool) bool {
@@ -460,6 +465,14 @@ func ParseGlamaRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]Norm
 				websiteURL = wc.Normalized
 			}
 		}
+		// The listing link the API Data License requires: only an https URL on glama.ai itself is accepted.
+		var glamaURL string
+		if listingRaw, ok := srv.GetString("url"); ok && listingRaw != "" {
+			if gc := IsSafePublicHTTPSURL(listingRaw, selfHost); gc.OK && (gc.Hostname == "glama.ai" || strings.HasSuffix(gc.Hostname, ".glama.ai")) {
+				glamaURL = gc.Normalized
+			}
+		}
+		sponsored, _ := srv.GetBool("isBoosted")
 
 		rawRemotes, _ := srv.Get("remotes")
 		remotes := parseRemotesArray(rawRemotes, selfHost)
@@ -536,6 +549,8 @@ func ParseGlamaRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]Norm
 			Version:       version,
 			WebsiteURL:    websiteURL,
 			RepositoryURL: repoURL,
+			GlamaURL:      glamaURL,
+			Sponsored:     sponsored,
 			Sources:       []string{"glama"},
 			TrustTier:     "community",
 			Untrusted:     true,
@@ -896,6 +911,12 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 		}
 		if target.RepositoryURL == "" && entry.RepositoryURL != "" {
 			target.RepositoryURL = entry.RepositoryURL
+		}
+		if target.GlamaURL == "" && entry.GlamaURL != "" {
+			target.GlamaURL = entry.GlamaURL
+		}
+		if entry.Sponsored {
+			target.Sponsored = true
 		}
 		for _, rem := range entry.Remotes {
 			foundIdx := -1

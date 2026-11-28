@@ -9,7 +9,9 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 import { r2ArtifactKey } from '../src/storage';
 import {
   cancelAgentRun,
+  buildAgentFocusQuery,
   findRelevantAdapters,
+  focusPageForAgent,
   formatPublicAgentResponse,
   loadAgentRun,
   startOrExecuteAgentCall,
@@ -73,7 +75,9 @@ import {
   encodeJobsContinuation,
   resetJobsCacheForTests,
 } from '../src/jobs';
+import { cloudflareOverflowFetch } from '../src/overflow';
 import {
+  buildCrawlWorkflowFetchExecutor,
   cancelBatchScrape,
   cancelCrawlJob,
   computeMarkdownChanges,
@@ -88,12 +92,23 @@ import {
   matchesSafeCrawlPattern,
   parseSitemapXml,
   previewCrawlParams,
+  resetMapProbeMissCacheForTests,
   signWebhookPayload,
   startOrExecuteBatchScrape,
   validateCrawlPathPatterns,
 } from '../src/map-crawl';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
-import { RequestTracer } from '../src/otel';
+import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
+import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
+import {
+  buildCanonicalMcpToolSchemas,
+  findUnknownToolArguments,
+  handleMcpRequest,
+  unknownToolArgumentsWarning,
+  type McpServerDeps,
+} from '../src/mcp';
+import { createMemoryOAuthStore } from '../src/oauth';
+import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 import { executeScrapeCall } from '../src/scrape';
 import {
   bm25RankToScore,
@@ -392,6 +407,68 @@ test('AGENT-3: Autonomous /v1/agent executes multi-step BYO-LLM loop, SSE stream
     const cRes = await cancelAgentRun(savedId);
     assert.equal(cRes.ok, true);
   }
+
+  // 2b. No-schema budget stop: the answer comes from one more turn over the whole conversation (question + tool
+  // results), not from a generic page summary, and is returned in full.
+  const finalAnswer =
+    'The pricing page lists a Self-Hosted Free plan at $0 per month. Source: https://example.com/pricing';
+  const budgetLlmBodies: Array<{ messages: Array<{ role: string; content: unknown }>; tools?: unknown[] }> = [];
+  const noSchemaBudget = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'What does the free plan cost?',
+      urls: ['https://example.com/pricing'],
+      maxSteps: 1,
+    },
+    env: {
+      EDGEFETCH_LLM_PROVIDER: 'ollama',
+      EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
+      EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
+    },
+    executeHubFetch: mockHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as (typeof budgetLlmBodies)[number];
+      budgetLlmBodies.push(body);
+      if (budgetLlmBodies.length === 1) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_nb1',
+                    type: 'function',
+                    function: { name: 'scrape_url', arguments: JSON.stringify({ url: 'https://example.com/pricing' }) },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return Response.json({ choices: [{ message: { role: 'assistant', content: finalAnswer } }] });
+    },
+  });
+  assert.equal(noSchemaBudget.kind, 'json');
+  if (noSchemaBudget.kind === 'json') {
+    assert.equal(noSchemaBudget.body.stopReason, 'budget_reached');
+    assert.equal(noSchemaBudget.body.partial, true);
+    assert.equal(noSchemaBudget.body.markdown, finalAnswer);
+    assert.equal((noSchemaBudget.body.data as { answer: string }).answer, finalAnswer);
+  }
+  assert.equal(budgetLlmBodies.length, 2, 'one tool step, then exactly one final-answer turn (no page summary call)');
+  const finalReq = budgetLlmBodies[1]!;
+  const lastMsg = finalReq.messages.at(-1)!;
+  assert.equal(lastMsg.role, 'user');
+  assert.match(String(lastMsg.content), /cannot call any more tools/);
+  assert.ok(
+    finalReq.messages.some((m) => m.role === 'user' && String(m.content).includes('What does the free plan cost?')),
+    'the final turn still carries the original question',
+  );
+  assert.ok(finalReq.messages.some((m) => m.role === 'tool'), 'and the tool results read so far');
+  assert.ok(Array.isArray(finalReq.tools) && finalReq.tools.length > 0, 'tool definitions stay attached to the history');
 
   const schemaCheck = validateDataAgainstJsonSchema({ title: 'Only One Field' }, {
     type: 'object',
@@ -6053,4 +6130,801 @@ test('R25: company searches cap individual posting fetches once the company boar
   });
   const postingFetches = scraped.filter((u) => u.includes('/job/')).length;
   assert.ok(postingFetches <= 4, `posting fetches capped at 2x remaining slots, got ${postingFetches}`);
+});
+
+test('R26: Cloudflare Web Search API provider (REST + Workers AI binding), skipped for site:-scoped queries', async () => {
+  resetSearchProviderPacingForTests();
+  const accountId = 'a'.repeat(32);
+  const calls: Array<{ url: string; auth: string | null; body: Record<string, unknown> }> = [];
+  const providerFetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    const headers = new Headers(init?.headers);
+    calls.push({ url: u, auth: headers.get('authorization'), body: JSON.parse(String(init?.body ?? '{}')) });
+    if (u.includes('/ai/websearch/')) {
+      return Response.json({
+        items: [{ url: 'https://example.org/workers-guide', title: 'Workers guide', description: 'How Workers run at the edge.' }],
+        metadata: { query: 'q', requestId: 'r1', latencyMs: 12 },
+      });
+    }
+    return new Response('{}', { status: 404 });
+  }) as unknown as typeof fetch;
+  const executeHubFetch = async () => ({ status: 200, via: 'cf', bodyText: JSON.stringify({ results: [] }) });
+  const restEnv = {
+    CLOUDFLARE_ACCOUNT_ID: accountId,
+    CLOUDFLARE_WEBSEARCH_API_TOKEN: 'cf-test-token',
+    CLOUDFLARE_WEBSEARCH_PROVIDER: 'exa',
+  };
+
+  const rest = await executeSearchCall({ payload: { query: 'what are cloudflare workers' }, env: restEnv as never, executeHubFetch, providerFetchFn });
+  assert.equal(rest.status, 200, JSON.stringify(rest.body).slice(0, 300));
+  const cf = calls.find((c) => c.url.includes('/ai/websearch/'))!;
+  assert.ok(cf, 'REST endpoint called');
+  assert.equal(cf.url, `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/websearch/`);
+  assert.equal(cf.auth, 'Bearer cf-test-token');
+  assert.equal(cf.body.provider, 'exa');
+  assert.deepEqual(cf.body.options, { gateway: { id: 'default' } });
+  assert.ok((cf.body.limit as number) <= 10);
+  assert.ok(((rest.body.results as Array<{ url: string }>) ?? []).some((r) => r.url === 'https://example.org/workers-guide'));
+
+  // site:-scoped queries never go to Cloudflare Web Search (no documented domain filtering).
+  calls.length = 0;
+  resetSearchProviderPacingForTests();
+  await executeSearchCall({ payload: { query: 'site:jobs.lever.co platform engineer' }, env: restEnv as never, executeHubFetch, providerFetchFn });
+  assert.equal(calls.filter((c) => c.url.includes('/ai/websearch/')).length, 0);
+
+  // Workers AI binding is preferred over REST and receives gatewayId.
+  calls.length = 0;
+  resetSearchProviderPacingForTests();
+  const bindingCalls: Array<Record<string, unknown>> = [];
+  const bindingEnv = {
+    AI: {
+      run: async () => ({}),
+      websearch: async (opts: Record<string, unknown>) => {
+        bindingCalls.push(opts);
+        return Response.json({ items: [{ url: 'https://example.net/a', title: 'A', description: 'd' }] });
+      },
+    },
+    CLOUDFLARE_AI_GATEWAY_ID: 'my-gateway',
+  };
+  // With the default (Ceramic) engine, Cloudflare Web Search is opt-in: a plain query never calls it.
+  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: bindingEnv as never, executeHubFetch, providerFetchFn });
+  assert.equal(bindingCalls.length, 0, 'default-engine Cloudflare Web Search is not in the default waterfall');
+  resetSearchProviderPacingForTests();
+  const viaBinding = await executeSearchCall({
+    payload: { query: 'edge compute basics', providers: ['cloudflare'] },
+    env: bindingEnv as never,
+    executeHubFetch,
+    providerFetchFn,
+  });
+  assert.equal(viaBinding.status, 200);
+  assert.equal(bindingCalls.length, 1);
+  assert.equal(bindingCalls[0]!.gatewayId, 'my-gateway');
+  assert.equal(bindingCalls[0]!.provider, 'ceramic', 'defaults to ceramic');
+  assert.equal(calls.filter((c) => c.url.includes('/ai/websearch/')).length, 0, 'binding path issues no REST call');
+});
+
+test('R27: direct Ceramic.ai search provider is opt-in (word-clamped query, result.results), skips site: queries and avoids a duplicate Cloudflare/Ceramic call', async () => {
+  resetSearchProviderPacingForTests();
+  const calls: Array<{ url: string; auth: string | null; body: Record<string, unknown> }> = [];
+  const providerFetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    calls.push({ url: u, auth: new Headers(init?.headers).get('authorization'), body: JSON.parse(String(init?.body ?? '{}')) });
+    if (u === 'https://api.ceramic.ai/search') {
+      return Response.json({
+        requestId: 'req-1',
+        result: {
+          results: [{ title: 'Edge compute primer', url: 'https://example.org/edge-primer', description: 'Edge compute explained.' }],
+          searchMetadata: { executionTime: 0.09 },
+          totalResults: 1,
+        },
+      });
+    }
+    if (u.includes('/ai/websearch/')) return Response.json({ items: [] });
+    return new Response('{}', { status: 404 });
+  }) as unknown as typeof fetch;
+  const executeHubFetch = async () => ({ status: 200, via: 'cf', bodyText: JSON.stringify({ results: [] }) });
+  const env = {
+    CERAMIC_API_KEY: 'ceramic-test-key',
+    CLOUDFLARE_ACCOUNT_ID: 'b'.repeat(32),
+    CLOUDFLARE_WEBSEARCH_API_TOKEN: 'cf-token',
+  };
+  const longQuery = Array.from({ length: 70 }, (_, i) => `w${i}`).join(' ');
+
+  // Not in the default waterfall: a query without `providers` never calls Ceramic (or Cloudflare's Ceramic engine).
+  await executeSearchCall({ payload: { query: 'edge compute basics' }, env: env as never, executeHubFetch, providerFetchFn });
+  assert.equal(calls.length, 0, 'Ceramic and default-engine Cloudflare are opt-in');
+  resetSearchProviderPacingForTests();
+
+  const res = await executeSearchCall({ payload: { query: longQuery, providers: ['ceramic', 'cloudflare'] }, env: env as never, executeHubFetch, providerFetchFn });
+  assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
+  const ceramic = calls.find((c) => c.url === 'https://api.ceramic.ai/search')!;
+  assert.ok(ceramic, 'Ceramic called directly');
+  assert.equal(ceramic.auth, 'Bearer ceramic-test-key');
+  assert.equal(String(ceramic.body.query).split(' ').length, 50, 'query clamped to Ceramic 50-word limit');
+  assert.ok((ceramic.body.maxResults as number) <= 20);
+  assert.ok(((res.body.results as Array<{ url: string }>) ?? []).some((r) => r.url === 'https://example.org/edge-primer'));
+  assert.equal(calls.filter((c) => c.url.includes('/ai/websearch/')).length, 0, 'Cloudflare (default Ceramic engine) not called twice for the same engine');
+
+  calls.length = 0;
+  resetSearchProviderPacingForTests();
+  await executeSearchCall({ payload: { query: 'site:jobs.ashbyhq.com engineer', providers: ['ceramic'] }, env: env as never, executeHubFetch, providerFetchFn });
+  assert.equal(calls.filter((c) => c.url === 'https://api.ceramic.ai/search').length, 0, 'site: queries never go to Ceramic');
+});
+
+test('R28: default waterfall is Serper -> Brave (only when Serper is thin); Ceramic never runs without providers', async () => {
+  resetSearchProviderPacingForTests();
+  let serperHits = 4;
+  const calls: string[] = [];
+  const providerFetchFn = (async (input: RequestInfo | URL) => {
+    const u = String(input);
+    calls.push(u);
+    if (u.startsWith('https://google.serper.dev/search')) {
+      return Response.json({
+        organic: Array.from({ length: serperHits }, (_, i) => ({ link: `https://serper.example/r${i}`, title: `S${i}`, snippet: 's' })),
+      });
+    }
+    if (u.startsWith('https://api.search.brave.com/')) {
+      return Response.json({ web: { results: [{ url: 'https://brave.example/r0', title: 'B0', description: 'b' }] } });
+    }
+    if (u === 'https://api.ceramic.ai/search') {
+      return Response.json({ result: { results: [{ url: 'https://ceramic.example/r0', title: 'C0', description: 'c' }] } });
+    }
+    return new Response('{}', { status: 404 });
+  }) as unknown as typeof fetch;
+  const executeHubFetch = async () => ({ status: 200, via: 'cf', bodyText: JSON.stringify({ results: [] }) });
+  const env = { SERPER_API_KEY: 'serper-k', BRAVE_API_KEY: 'brave-k', CERAMIC_API_KEY: 'ceramic-k' };
+  const hit = (prefix: string) => calls.filter((c) => c.startsWith(prefix)).length;
+
+  const full = await executeSearchCall({ payload: { query: 'go release notes' }, env: env as never, executeHubFetch, providerFetchFn });
+  assert.equal(full.status, 200, JSON.stringify(full.body).slice(0, 300));
+  assert.equal(full.via, 'serper');
+  assert.ok(((full.body.results as Array<{ url: string }>) ?? []).every((r) => r.url.startsWith('https://serper.example/')));
+  assert.equal(hit('https://google.serper.dev/'), 1, 'Serper is primary');
+  assert.equal(hit('https://api.search.brave.com/'), 0, 'Brave not called when Serper satisfies');
+  assert.equal(hit('https://api.ceramic.ai/'), 0, 'Ceramic not in the default waterfall');
+
+  calls.length = 0;
+  serperHits = 0;
+  resetSearchProviderPacingForTests();
+  await executeSearchCall({ payload: { query: 'rare long tail query', noCache: true }, env: env as never, executeHubFetch, providerFetchFn });
+  assert.equal(hit('https://google.serper.dev/'), 1);
+  assert.equal(hit('https://api.search.brave.com/'), 1, 'Brave fills in when Serper is thin');
+  assert.equal(hit('https://api.ceramic.ai/'), 0, 'still no Ceramic without providers');
+});
+
+test('R29: direct-search defaultMode rrf fuses Serper + Brave; explicit mode, providers, env override and missing Brave keep the waterfall', async () => {
+  const calls: string[] = [];
+  const providerFetchFn = (async (input: RequestInfo | URL) => {
+    const u = String(input);
+    calls.push(u);
+    if (u.startsWith('https://google.serper.dev/search')) {
+      return Response.json({ organic: Array.from({ length: 4 }, (_, i) => ({ link: `https://serper.example/r${i}`, title: `S${i}`, snippet: 's' })) });
+    }
+    if (u.startsWith('https://api.search.brave.com/')) {
+      return Response.json({ web: { results: [{ url: 'https://brave.example/r0', title: 'B0', description: 'b' }] } });
+    }
+    return new Response('{}', { status: 404 });
+  }) as unknown as typeof fetch;
+  const executeHubFetch = async () => ({ status: 200, via: 'cf', bodyText: JSON.stringify({ results: [] }) });
+  const both = { SERPER_API_KEY: 'serper-k', BRAVE_API_KEY: 'brave-k' };
+  const hit = (prefix: string) => calls.filter((c) => c.startsWith(prefix)).length;
+  const run = async (payload: Record<string, unknown>, env: Record<string, string>, defaultMode?: 'rrf' | 'waterfall') => {
+    calls.length = 0;
+    resetSearchProviderPacingForTests();
+    return await executeSearchCall({
+      payload: { noCache: true, ...payload } as never,
+      env: env as never,
+      executeHubFetch,
+      providerFetchFn,
+      ...(defaultMode ? { defaultMode } : {}),
+    });
+  };
+
+  const fused = await run({ query: 'q one' }, both, 'rrf');
+  assert.equal(fused.status, 200, JSON.stringify(fused.body).slice(0, 300));
+  assert.equal(hit('https://google.serper.dev/'), 1);
+  assert.equal(hit('https://api.search.brave.com/'), 1, 'rrf default queries Brave in parallel even when Serper satisfies');
+  assert.ok(((fused.body.results as Array<{ url: string }>) ?? []).some((r) => r.url === 'https://brave.example/r0'), 'Brave hit fused in');
+
+  await run({ query: 'q two', mode: 'waterfall' }, both, 'rrf');
+  assert.equal(hit('https://api.search.brave.com/'), 0, 'explicit mode wins over defaultMode');
+  await run({ query: 'q three', providers: ['serper'] }, both, 'rrf');
+  assert.equal(hit('https://api.search.brave.com/'), 0, 'explicit providers win over defaultMode');
+  await run({ query: 'q four' }, { ...both, SEARCH_DEFAULT_MODE: 'waterfall' }, 'rrf');
+  assert.equal(hit('https://api.search.brave.com/'), 0, 'SEARCH_DEFAULT_MODE=waterfall forces the waterfall');
+  await run({ query: 'q five' }, { SERPER_API_KEY: 'serper-k' }, 'rrf');
+  assert.equal(hit('https://google.serper.dev/'), 1, 'Serper-only hubs are unaffected');
+  await run({ query: 'q six' }, both);
+  assert.equal(hit('https://api.search.brave.com/'), 0, 'internal callers (no defaultMode) keep the Serper-first waterfall');
+});
+
+test('N1: flushed tracer spans are re-emitted into native tracing with real timing attributes; unauth rejections and the kill switch emit nothing', async () => {
+  const emitted: OtlpSpanInput[] = [];
+  const sink = (s: OtlpSpanInput) => {
+    emitted.push(s);
+  };
+  const tracer = RequestTracer.fromContext({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampled: true });
+  const span = tracer.startSpan('edgefetch.search.provider', { startTimeMs: 1_000, attributes: { 'search.provider': 'serper' } });
+  span.setStatus(false, 'upstream 503');
+  span.end(1_250);
+  await tracer.flush({ env: {}, nativeSpanSink: sink });
+  assert.equal(emitted.length, 1);
+  const attrs = nativeSpanAttributes(emitted[0]!);
+  assert.equal(attrs['edgefetch.span.duration_ms'], 250);
+  assert.equal(attrs['edgefetch.span.start_ms'], 1_000);
+  assert.equal(attrs['edgefetch.span.status'], 'error');
+  assert.equal(attrs['edgefetch.trace_id'], 'a'.repeat(32));
+  assert.equal(attrs['search.provider'], 'serper');
+  assert.ok(String(attrs['edgefetch.span.error'] ?? '').includes('503'));
+
+  // A throwing sink never breaks the flush, and at most MAX_NATIVE_SPANS_PER_FLUSH spans are emitted per flush.
+  const many = RequestTracer.fromContext({ traceId: 'c'.repeat(32), spanId: 'd'.repeat(16), sampled: true });
+  for (let i = 0; i < MAX_NATIVE_SPANS_PER_FLUSH + 20; i++) many.startSpan(`s${i}`).end();
+  let n = 0;
+  await many.flush({ env: {}, nativeSpanSink: () => { n++; throw new Error('boom'); } });
+  assert.equal(n, MAX_NATIVE_SPANS_PER_FLUSH);
+
+  // Unauthenticated 401 gate rejections emit no native spans (same gate as OTLP).
+  const rejected = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+  const http = rejected.startSpan('edgefetch.http', { kind: 2, attributes: { 'http.response.status_code': 401 } });
+  http.end();
+  emitted.length = 0;
+  await rejected.flush({ env: {}, nativeSpanSink: sink });
+  assert.equal(emitted.length, 0);
+
+  assert.equal(cloudflareNativeSpanSink({ EDGEFETCH_CF_NATIVE_SPANS: 'off' }), undefined);
+  assert.equal(typeof cloudflareNativeSpanSink({}), 'function');
+});
+
+test('N2: edgefetch.dispatch is opened natively, so the native span sink skips it instead of emitting a second copy', async () => {
+  assert.ok(NATIVELY_EMITTED_SPAN_NAMES.has('edgefetch.dispatch'));
+  const names: string[] = [];
+  const tracer = RequestTracer.fromContext({ traceId: 'e'.repeat(32), spanId: 'f'.repeat(16), sampled: true });
+  tracer.startSpan('edgefetch.dispatch', { kind: 2 }).end();
+  tracer.startSpan('edgefetch.fetch.page').end();
+  await tracer.flush({ env: {}, nativeSpanSink: (s) => names.push(s.name) });
+  assert.deepEqual(names, ['edgefetch.fetch.page']);
+});
+
+test('Q1: dispatch reports per-host politeness queueing and node queueing separately (queueWaitMs + header)', async () => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  let engine!: AgentHubEngine;
+  let attachment: unknown = null;
+  const ws: HubSocketLike & { tags: string[] } = {
+    tags: ['site:site-1'],
+    readyState: 1,
+    send: (raw: string) => {
+      const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+      queueMicrotask(() => {
+        const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+        engine.completeJob(msg.jobId, msg.jobNonce, 'site-1', JSON.stringify({ results }));
+      });
+    },
+    close: () => undefined,
+    serializeAttachment: (v: unknown) => {
+      attachment = structuredClone(v);
+    },
+    deserializeAttachment: () => structuredClone(attachment),
+  };
+  sockets.push(ws);
+  const pins = new Map<string, number>();
+  engine = new AgentHubEngine({
+    getSockets: () => sockets,
+    cooldowns: {
+      isCooledDown: (host, siteId, now) => (pins.get(`${host}|${siteId}`) ?? 0) > now,
+      setCooldown: (host, siteId, expiresAt) => void pins.set(`${host}|${siteId}`, expiresAt),
+      clearSite: () => undefined,
+      listPins: () => [],
+      clearAll: () => pins.clear(),
+    },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  engine.registerAgent(ws, 'site-1', 'amd64', { version: '1.0.5', publicIp: '203.0.113.1' });
+
+  const call = (id: string) =>
+    engine.dispatchFetch(JSON.stringify({ options: { pauseMs: 1500 }, requests: [{ id, url: `https://queue.example.com/${id}`, kind: 'page' }] }));
+  const outs = await Promise.all([call('1'), call('2'), call('3')]);
+  // Same origin: each call waits for the previous call plus the 1.5 s pause; the node itself was never the bottleneck.
+  assert.deepEqual(
+    outs.map((o) => (o.ok ? o.queueWaitMs : undefined)),
+    [
+      { hostMs: 0, nodeMs: 0 },
+      { hostMs: 1_500, nodeMs: 0 },
+      { hostMs: 3_000, nodeMs: 0 },
+    ],
+  );
+
+  assert.deepEqual(parseQueueWaitHeader('host=1500;node=20'), { hostMs: 1_500, nodeMs: 20 });
+  assert.equal(parseQueueWaitHeader('host=-1;node=2'), undefined);
+  assert.equal(parseQueueWaitHeader(null), undefined);
+});
+
+test('M1: tools/call warns about arguments a closed tool schema does not declare, with a closest-name suggestion', async () => {
+  const schemas = new Map(buildCanonicalMcpToolSchemas().map((t) => [t.name, t.inputSchema]));
+  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { companies: ['stripe'], query: 'x' }), [
+    { name: 'companies', suggestion: 'company' },
+  ]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { artifactId: 'a', limit: 5, Offset: 1 }), [
+    { name: 'Offset', suggestion: 'offset' },
+  ]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { zzzzzzzz: 1 }), [{ name: 'zzzzzzzz' }]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { company: 'stripe' }), []);
+  assert.deepEqual(findUnknownToolArguments(undefined, { anything: 1 }), []);
+  assert.deepEqual(findUnknownToolArguments({ type: 'object', properties: {}, additionalProperties: true }, { anything: 1 }), []);
+  assert.match(unknownToolArgumentsWarning('jobs', [{ name: 'companies', suggestion: 'company' }]), /ignored unknown argument "companies" \(did you mean "company"\?\)/);
+
+  const deps: McpServerDeps = {
+    serverName: 'edgefetch',
+    serverVersion: '0.0.0-test',
+    ownerSecret: 'test-owner-secret-token-0123456789',
+    oauthStore: createMemoryOAuthStore(),
+    allowedTargets: ['auto', 'agent', 'container'],
+    defaultTarget: 'auto',
+    listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
+    executeFetch: async () => ({ status: 200, via: 'agent:site-1', bodyText: '{"results":[]}' }),
+  };
+  const callTool = async (args: Record<string, unknown>) => {
+    const resp = await handleMcpRequest(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-owner-secret-token-0123456789', 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_agents', arguments: args } }),
+      }),
+      new URL('https://hub.example.com/mcp'),
+      deps,
+    );
+    return (await resp.json()) as { result: { isError?: boolean; content: Array<{ type: string; text: string }> } };
+  };
+  const warned = await callTool({ verbose: true });
+  assert.notEqual(warned.result.isError, true);
+  assert.equal(warned.result.content.length, 2);
+  assert.match(warned.result.content[1]!.text, /list_agents ignored unknown argument "verbose"/);
+  const clean = await callTool({});
+  assert.equal(clean.result.content.length, 1);
+});
+
+test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with dispatch starts paced 1 s apart', async () => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  let engine!: AgentHubEngine;
+  const sends: Array<{ site: string; at: number; release: () => void }> = [];
+  const attach = (siteId: string) => {
+    let attachment: unknown = null;
+    const ws: HubSocketLike & { tags: string[] } = {
+      tags: [`site:${siteId}`],
+      readyState: 1,
+      send: (raw: string) => {
+        const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+        sends.push({
+          site: siteId,
+          at: clock,
+          release: () => {
+            const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+            engine.completeJob(msg.jobId, msg.jobNonce, siteId, JSON.stringify({ results }));
+          },
+        });
+      },
+      close: () => undefined,
+      serializeAttachment: (v: unknown) => {
+        attachment = structuredClone(v);
+      },
+      deserializeAttachment: () => structuredClone(attachment),
+    };
+    sockets.push(ws);
+    return ws;
+  };
+  engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: {
+      isCooledDown: () => false,
+      setCooldown: () => undefined,
+      clearSite: () => undefined,
+      listPins: () => [],
+      clearAll: () => undefined,
+    },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  for (let i = 1; i <= 6; i++) {
+    const id = `site-${i}`;
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    clock += 1;
+  }
+  const t0 = clock;
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+  };
+
+  const calls = Array.from({ length: 7 }, (_, i) =>
+    engine.dispatchFetch(JSON.stringify({ requests: [{ id: String(i), url: `https://busy.example.com/${i}`, kind: 'page' }] })),
+  );
+  await settle();
+  assert.equal(sends.length, 5, 'only 5 calls to one origin may be in flight');
+  assert.equal(new Set(sends.map((s) => s.site)).size, 5, 'overlapping calls overflow to idle nodes');
+  assert.deepEqual(
+    sends.map((s) => s.at - t0),
+    [0, 1_000, 2_000, 3_000, 4_000],
+    'dispatch starts to one origin stay 1 s apart',
+  );
+
+  sends[0]!.release();
+  await settle();
+  assert.equal(sends.length, 6, 'a freed slot admits the next queued call');
+  for (const s of sends.slice(1)) s.release();
+  await settle();
+  assert.equal(sends.length, 7);
+  sends[6]!.release();
+  const outs = await Promise.all(calls);
+  assert.ok(outs.every((o) => o.ok));
+  const last = outs[6]!;
+  assert.ok(last.ok && last.queueWaitMs!.hostMs >= 5_000, 'the queued call reports its per-host wait');
+
+  // maxHostConcurrency: 1 restores strict per-origin serialization.
+  const strict = new AgentHubEngine({
+    getSockets: () => [],
+    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
+    maxHostConcurrency: 1,
+  });
+  let inFlight = 0;
+  let peak = 0;
+  await Promise.all(
+    [1, 2, 3].map(() =>
+      strict.withHostSlots(['one.example.com'], async () => {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setImmediate(r));
+        inFlight--;
+      }),
+    ),
+  );
+  assert.equal(peak, 1);
+});
+
+const makeFakeHub = (siteCount: number) => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  const sends: Array<{ site: string; host: string; at: number; release: () => void }> = [];
+  let engine!: AgentHubEngine;
+  const attach = (siteId: string) => {
+    let attachment: unknown = null;
+    const ws: HubSocketLike & { tags: string[] } = {
+      tags: [`site:${siteId}`],
+      readyState: 1,
+      send: (raw: string) => {
+        const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+        sends.push({
+          site: siteId,
+          host: new URL(msg.call.requests[0]!.url).hostname,
+          at: clock,
+          release: () => {
+            const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+            engine.completeJob(msg.jobId, msg.jobNonce, siteId, JSON.stringify({ results }));
+          },
+        });
+      },
+      close: () => undefined,
+      serializeAttachment: (v: unknown) => {
+        attachment = structuredClone(v);
+      },
+      deserializeAttachment: () => structuredClone(attachment),
+    };
+    sockets.push(ws);
+    return ws;
+  };
+  engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  for (let i = 1; i <= siteCount; i++) {
+    const id = `site-${i}`;
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    clock += 1;
+  }
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+  };
+  const call = (url: string, preferredSite?: string) =>
+    engine.dispatchFetch(
+      JSON.stringify({ requests: [{ id: url, url, kind: 'page' }] }),
+      {},
+      preferredSite ? { preferredSite } : {},
+    );
+  return { engine, sends, settle, call, now: () => clock };
+};
+
+test('N3: a call queued behind a busy node does not hold the per-host pacing lock', async () => {
+  const hub = makeFakeHub(2);
+  // site-1 is busy with an unrelated long job.
+  const busy = hub.call('https://other.example.com/long', 'site-1');
+  await hub.settle();
+  assert.equal(hub.sends.length, 1);
+
+  // A docs.example.com call that must run on site-1 queues behind that job...
+  const queued = hub.call('https://docs.example.com/a', 'site-1');
+  await hub.settle();
+  // ...and must not block a second docs.example.com call that can run on the free site-2 right away.
+  const free = hub.call('https://docs.example.com/b');
+  await hub.settle();
+  const freeSend = hub.sends.find((s) => s.host === 'docs.example.com');
+  assert.ok(freeSend, 'the call on the free node is dispatched while the other call still waits for its node');
+  assert.equal(freeSend.site, 'site-2');
+
+  // Once site-1 frees up, the queued call is sent, still >= 1 s after the previous dispatch to docs.example.com.
+  hub.sends[0]!.release();
+  await hub.settle();
+  const queuedSend = hub.sends.filter((s) => s.host === 'docs.example.com').find((s) => s.site === 'site-1');
+  assert.ok(queuedSend);
+  assert.ok(queuedSend.at - freeSend.at >= 1_000, `pacing kept: ${queuedSend.at - freeSend.at} ms apart`);
+
+  for (const s of hub.sends.slice(1)) s.release();
+  const outs = await Promise.all([busy, queued, free]);
+  assert.ok(outs.every((o) => o.ok));
+  const freeOut = outs[2]!;
+  assert.ok(freeOut.ok && freeOut.queueWaitMs!.hostMs < 1_000, 'the free-node call barely waited for the host');
+  const queuedOut = outs[1]!;
+  assert.ok(queuedOut.ok && queuedOut.queueWaitMs!.nodeMs >= 0);
+});
+
+test('N4: when every node is busy, a call queues on the least-loaded node instead of its busy pinned node', async () => {
+  const hub = makeFakeHub(3);
+  // Pin docs.example.com to a node with one sequential call.
+  const first = hub.call('https://docs.example.com/pin');
+  await hub.settle();
+  const pinned = hub.sends[0]!.site;
+  hub.sends[0]!.release();
+  assert.ok((await first).ok);
+
+  // Load: pinned node 2 jobs, the other two 1 job each; every node is busy.
+  const others = ['site-1', 'site-2', 'site-3'].filter((s) => s !== pinned);
+  const loadCalls = [
+    hub.call('https://load.example.com/p1', pinned),
+    hub.call('https://load2.example.com/p2', pinned),
+    hub.call('https://load3.example.com/o1', others[0]),
+    hub.call('https://load4.example.com/o2', others[1]),
+  ];
+  await hub.settle();
+
+  const next = hub.call('https://docs.example.com/next');
+  await hub.settle();
+  // Free one of the less-loaded nodes: the docs call should be sent there, not wait for the pinned node's queue.
+  const otherBusy = hub.sends.filter((s) => s.site === others[0] || s.site === others[1]);
+  for (const s of otherBusy) s.release();
+  await hub.settle();
+  const docsSend = hub.sends.filter((s) => s.host === 'docs.example.com').at(-1)!;
+  assert.notEqual(docsSend.site, pinned, 'call went to a less-loaded node');
+  assert.ok(others.includes(docsSend.site));
+
+  docsSend.release();
+  for (let i = 0; i < 4; i++) {
+    for (const s of hub.sends) s.release();
+    await hub.settle();
+  }
+  const outs = await Promise.all([next, ...loadCalls]);
+  assert.ok(outs.every((o) => o.ok));
+});
+
+test('P1: map remembers probe 404s per origin and skips them on the next run, reporting them as cached', async () => {
+  resetMapProbeMissCacheForTests();
+  const requested: string[][] = [];
+  const mapOnce = () =>
+    executeMapCall({
+      payload: { url: 'https://probe.example.com/docs/' },
+      executeHubFetch: async (_target, rawBody) => {
+        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+        requested.push(reqs.map((r) => r.id));
+        return {
+          status: 200,
+          via: 'agent:site-a',
+          bodyText: JSON.stringify({
+            results: reqs.map((rq) => {
+              const path = new URL(rq.url).pathname;
+              if (path === '/docs/') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<a href="/docs/a">A</a>' };
+              if (path === '/robots.txt') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: 'User-agent: *' };
+              if (path === '/sitemap.xml') {
+                return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<urlset><url><loc>https://probe.example.com/docs/b</loc></url></urlset>' };
+              }
+              if (path === '/sitemap-index.xml') return { id: rq.id, url: rq.url, status: 500, outcome: 'error' };
+              return { id: rq.id, url: rq.url, status: 404, outcome: 'skip' }; // /llms.txt and /docs/llms.txt
+            }),
+          }),
+        };
+      },
+    });
+
+  const first = await mapOnce();
+  assert.deepEqual(requested[0]!.sort(), ['home', 'llms', 'llms-sub', 'robots', 'sitemap', 'sitemap-index'].sort());
+  const second = await mapOnce();
+  // Both llms.txt probes 404ed: skipped. sitemap.xml (200) and sitemap-index.xml (500, not definitive) are retried.
+  assert.deepEqual(requested[1]!.sort(), ['home', 'robots', 'sitemap', 'sitemap-index'].sort());
+  assert.deepEqual(second.body.links, first.body.links, 'same URLs either way');
+  const sources = second.body.sources as Array<{ source: string; status: number; outcome: string; cached?: boolean }>;
+  for (const label of ['llms.txt', 'subpath-llms.txt']) {
+    const src = sources.find((x) => x.source === label);
+    assert.deepEqual([src?.status, src?.outcome, src?.cached], [404, 'skip', true], `${label} reported as a cached miss`);
+  }
+  assert.equal(sources.find((x) => x.source === 'sitemap')?.cached, undefined);
+
+  // A cached miss must not mask an outage: when every live request is not_tried, map still answers 503 retryable.
+  const outage = await executeMapCall({
+    payload: { url: 'https://probe.example.com/docs/', target: 'agent' },
+    executeHubFetch: async (_target, rawBody) => {
+      const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+      return {
+        status: 200,
+        via: 'agent:site-a',
+        bodyText: JSON.stringify({ results: reqs.map((r) => ({ id: r.id, url: r.url, status: 0, outcome: 'not_tried' })) }),
+      };
+    },
+  });
+  assert.equal(outage.status, 503);
+  assert.equal(outage.body.error, 'map_sources_not_tried');
+
+  resetMapProbeMissCacheForTests();
+  await mapOnce();
+  assert.equal(requested[2]!.length, 6, 'an expired/cleared cache probes everything again');
+});
+
+test('P2: the agent sees the opening of a long page plus the passages relevant to the request', () => {
+  const short = '# Short\n\nAll of it fits.';
+  assert.deepEqual(focusPageForAgent(short, 'anything', 6_500), { text: short, focused: false });
+
+  const filler = (n: number) =>
+    Array.from({ length: n }, (_, i) => `## Section ${i}\n\nRoutine compiler and runtime notes paragraph ${i}. `.repeat(4)).join('\n\n');
+  const long = [
+    '# Go 1.27 Release Notes\n\nIntroduction to Go 1.27.',
+    filler(40),
+    '## New uuid package\n\nThe new uuid package generates and parses UUIDs.',
+    filler(40),
+  ].join('\n\n');
+  assert.ok(long.length > 20_000);
+  const view = focusPageForAgent(long, 'What new packages does Go 1.27 add, such as uuid?', 6_500);
+  assert.equal(view.focused, true);
+  assert.ok(view.text.length <= 6_500, `within budget (${view.text.length})`);
+  assert.match(view.text, /^# Go 1\.27 Release Notes/, 'the opening is kept');
+  assert.match(view.text, /The new uuid package generates and parses UUIDs\./, 'the deep relevant section is included');
+  assert.match(view.text, /\[Long page: showing its opening and the passages most relevant to the request\.\]$/);
+  // Nothing relevant: plain head truncation, as before.
+  assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
+});
+
+test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare egress only as fallback', async () => {
+  const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
+  const dispatched: Array<{ shard: string; site?: string }> = [];
+  let overflowCalls = 0;
+  const overflowFetch = async () => {
+    overflowCalls++;
+    return Response.json({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] });
+  };
+  const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
+    idFromName: (name: string) => name,
+    get: (id: unknown) => ({
+      dispatchFetch: async (_b: string, _t: Record<string, string>, site?: string) => {
+        dispatched.push({ shard: String(id), ...(site ? { site } : {}) });
+        return answer(String(id));
+      },
+      waitForHostWindow: async () => ({ ok: true as const }),
+    }),
+  });
+  type AgentDispatchResultLike =
+    | { ok: true; siteId: string; bodyText: string }
+    | { ok: false; status: number; error: string; message: string };
+
+  // Nodes connected: the wave runs on a node; Cloudflare egress is untouched.
+  const viaNodes = buildCrawlWorkflowFetchExecutor({
+    agentHub: makeHub(() => ({
+      ok: true,
+      siteId: 'site-a',
+      bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] }),
+    })),
+    selfHost: 'hub.example.com',
+    overflowFetch,
+  });
+  const out = await viaNodes('auto', crawlBody, 'site-a', 'crawl:test');
+  assert.equal(out.status, 200);
+  assert.match(out.via, /site-a/);
+  assert.equal(overflowCalls, 0);
+  assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
+
+  // No node connected: documented fallback to Cloudflare egress.
+  dispatched.length = 0;
+  const noNodes = buildCrawlWorkflowFetchExecutor({
+    agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
+    selfHost: 'hub.example.com',
+    overflowFetch,
+  });
+  const fallback = await noNodes('auto', crawlBody);
+  assert.equal(fallback.status, 200);
+  assert.equal(overflowCalls, 1, 'falls back to Cloudflare egress when no node can take the job');
+
+  // No AGENT_HUB binding (tests / minimal self-host): Cloudflare egress directly, as before.
+  const unbound = buildCrawlWorkflowFetchExecutor({ selfHost: 'hub.example.com', overflowFetch });
+  const direct = await unbound('auto', crawlBody);
+  assert.equal(direct.via, 'cf');
+  assert.equal(overflowCalls, 2);
+});
+
+test('C2: Cloudflare egress answers an explicit /robots.txt request from the robots check it already did', async () => {
+  let robotsHits = 0;
+  const fetchFn: typeof fetch = async (input) => {
+    const u = new URL(String(input));
+    if (u.pathname === '/robots.txt') {
+      robotsHits++;
+      return new Response('User-agent: *\nAllow: /\nSitemap: https://cf.example.com/sitemap.xml\n', { status: 200 });
+    }
+    return new Response('<html><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  const res = await cloudflareOverflowFetch(
+    JSON.stringify({
+      maxSeconds: 10,
+      options: { includeBody: true, pauseMs: 1 },
+      requests: [
+        { id: 'home', url: 'https://cf.example.com/', kind: 'page' },
+        { id: 'robots', url: 'https://cf.example.com/robots.txt', kind: 'text', accept: 'text/plain' },
+        { id: 'cond', url: 'https://cf.example.com/robots.txt', kind: 'text', ifNoneMatch: '"x"' },
+      ],
+    }),
+    'EdgeFetch/1.0',
+    'hub.example.com',
+    { fetchFn, sleepFn: async () => undefined },
+  );
+  const body = (await res.json()) as {
+    results: Array<{ id: string; status: number; outcome: string; contentSource?: string; body?: string }>;
+  };
+  const robots = body.results.find((r) => r.id === 'robots')!;
+  assert.equal(robots.outcome, 'ok');
+  assert.equal(robots.contentSource, 'robots-cache');
+  assert.match(robots.body ?? '', /Sitemap: https:\/\/cf\.example\.com\/sitemap\.xml/);
+  const cond = body.results.find((r) => r.id === 'cond')!;
+  assert.equal(cond.contentSource, undefined, 'a conditional request still goes to the origin');
+  assert.equal(robotsHits, 2, 'one fetch for the robots check plus the conditional request; the plain one was cached');
+});
+
+test('P3: agent page focus uses meaningful terms and surfaces every new-package section of long release notes', () => {
+  const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
+  assert.equal(buildAgentFocusQuery(undefined, request), 'new packages package go 27');
+  // The model's own query comes first; duplicates and filler are dropped; -ies plurals map to -y.
+  assert.equal(buildAgentFocusQuery('Go 1.27 libraries', request), 'go 27 libraries library new packages package');
+
+  const minor = (name: string) =>
+    `#### \`${name}\`\n\nThe new [\`${name}.Thing\`](https://go.dev/pkg/${name}#Thing) function in Go 1.27 ` +
+    `simplifies common uses of the existing API. See the Go 1.27 documentation for the new behaviour and details.`;
+  const longSection = (title: string, n: number) =>
+    `## ${title}\n\n` +
+    Array.from({ length: n }, (_, i) => `Go 1.27 changes paragraph ${i} for ${title.toLowerCase()} with routine details.`).join('\n\n');
+  const page = [
+    '# Go 1.27 Release Notes\n\n## Introduction to Go 1.27\n\nThe latest Go release, version 1.27, arrives six months after Go 1.26.',
+    longSection('Tools', 70),
+    longSection('Runtime', 60),
+    longSection('Compiler', 40),
+    '## Standard library',
+    '### New encoding/json/v2 and encoding/json/jsontext packages\n\nTwo new packages are now available: encoding/json/v2 and encoding/json/jsontext.\n\n' +
+      Array.from({ length: 12 }, (_, i) => `The v2 package detail ${i}: stricter defaults and new options.`).join('\n\n'),
+    '### New crypto/mldsa package\n\nThe new crypto/mldsa package implements the post-quantum ML-DSA signature scheme.',
+    '### New uuid package\n\nThe new uuid package generates and parses UUIDs.',
+    '### New experimental simd package\n\nGo 1.27 introduces a new experimental simd package for portable SIMD.',
+    '### Minor changes to the library',
+    ...['bytes', 'strings', 'crypto', 'database/sql', 'go/constant', 'go/scanner', 'go/token', 'math/big', 'net/url', 'testing/synctest',
+      'hash/maphash', 'net/http', 'net/http/httptest', 'crypto/tls', 'crypto/x509', 'go/types'].map(minor),
+    longSection('Ports', 50),
+  ].join('\n\n');
+  assert.ok(page.length > 15_000, `fixture is a long page (${page.length})`);
+
+  for (const modelQuery of [undefined, 'Go 1.27 new packages']) {
+    const view = focusPageForAgent(page, buildAgentFocusQuery(modelQuery, request), 6_500);
+    assert.equal(view.focused, true);
+    assert.ok(view.text.length <= 6_500);
+    for (const pkg of ['encoding/json/v2', 'crypto/mldsa', 'New uuid package', 'New experimental simd package']) {
+      assert.ok(view.text.includes(pkg), `${pkg} is in the agent's view (model query: ${modelQuery ?? 'none'})`);
+    }
+  }
 });

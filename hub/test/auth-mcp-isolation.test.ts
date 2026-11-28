@@ -8543,9 +8543,10 @@ test('R11-M9: /v1/agent wraps connector-derived text in synthesis prompts and pe
           ],
         });
       }
-      // Turn 2 is `summarizeMarkdownWithOptionalLlm` synthesis!
-      const userMsg = req.messages.find((m) => m.role === 'user')?.content ?? '';
-      synthPromptsSeen.push(userMsg);
+      // Turn 2 is the budget-stop final-answer turn: the whole conversation (task, wrapped MCP tool output) plus the
+      // "no more tools" ask. Every piece of connector text it carries must still sit inside the untrusted envelope.
+      assert.match(String(req.messages.at(-1)?.content ?? ''), /cannot call any more tools/, 'turn 2 is the final-answer turn');
+      synthPromptsSeen.push(req.messages.map((m) => String(m.content ?? '')).join('\n'));
       return Response.json({
         choices: [
           {

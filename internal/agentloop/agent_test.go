@@ -251,3 +251,10 @@ func TestRunAgentLoopAutonomousBudgetAndZDR(t *testing.T) {
 		t.Fatalf("unexpected SSE events: %v", sseEvents)
 	}
 }
+
+func TestBuildBudgetFinalAnswerMessage(t *testing.T) {
+	m := BuildBudgetFinalAnswerMessage()
+	if m.Role != "user" || !strings.Contains(m.Content, "cannot call any more tools") || !strings.Contains(m.Content, "Cite the source URLs") {
+		t.Fatalf("unexpected budget final message: %+v", m)
+	}
+}

@@ -252,6 +252,11 @@ func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error)
 			"messages": agentloop.BuildAgentInitialMessages(p),
 		}, true, nil
 
+	case "agent_budget_final_message":
+		return map[string]any{
+			"message": agentloop.BuildBudgetFinalAnswerMessage(),
+		}, true, nil
+
 	case "agent_format_response":
 		var p struct {
 			Record       agentloop.AgentRunRecord `json:"record"`

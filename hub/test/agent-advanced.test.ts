@@ -403,6 +403,68 @@ test('AGENT-3: Autonomous /v1/agent executes multi-step BYO-LLM loop, SSE stream
     assert.equal(cRes.ok, true);
   }
 
+  // 2b. No-schema budget stop: the answer comes from one more turn over the whole conversation (question + tool
+  // results), not from a generic page summary, and is returned in full.
+  const finalAnswer =
+    'The pricing page lists a Self-Hosted Free plan at $0 per month. Source: https://example.com/pricing';
+  const budgetLlmBodies: Array<{ messages: Array<{ role: string; content: unknown }>; tools?: unknown[] }> = [];
+  const noSchemaBudget = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'What does the free plan cost?',
+      urls: ['https://example.com/pricing'],
+      maxSteps: 1,
+    },
+    env: {
+      EDGEFETCH_LLM_PROVIDER: 'ollama',
+      EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
+      EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
+    },
+    executeHubFetch: mockHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as (typeof budgetLlmBodies)[number];
+      budgetLlmBodies.push(body);
+      if (budgetLlmBodies.length === 1) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_nb1',
+                    type: 'function',
+                    function: { name: 'scrape_url', arguments: JSON.stringify({ url: 'https://example.com/pricing' }) },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return Response.json({ choices: [{ message: { role: 'assistant', content: finalAnswer } }] });
+    },
+  });
+  assert.equal(noSchemaBudget.kind, 'json');
+  if (noSchemaBudget.kind === 'json') {
+    assert.equal(noSchemaBudget.body.stopReason, 'budget_reached');
+    assert.equal(noSchemaBudget.body.partial, true);
+    assert.equal(noSchemaBudget.body.markdown, finalAnswer);
+    assert.equal((noSchemaBudget.body.data as { answer: string }).answer, finalAnswer);
+  }
+  assert.equal(budgetLlmBodies.length, 2, 'one tool step, then exactly one final-answer turn (no page summary call)');
+  const finalReq = budgetLlmBodies[1]!;
+  const lastMsg = finalReq.messages.at(-1)!;
+  assert.equal(lastMsg.role, 'user');
+  assert.match(String(lastMsg.content), /cannot call any more tools/);
+  assert.ok(
+    finalReq.messages.some((m) => m.role === 'user' && String(m.content).includes('What does the free plan cost?')),
+    'the final turn still carries the original question',
+  );
+  assert.ok(finalReq.messages.some((m) => m.role === 'tool'), 'and the tool results read so far');
+  assert.ok(Array.isArray(finalReq.tools) && finalReq.tools.length > 0, 'tool definitions stay attached to the history');
+
   const schemaCheck = validateDataAgainstJsonSchema({ title: 'Only One Field' }, {
     type: 'object',
     required: ['title', 'missingField'],
@@ -6517,4 +6579,131 @@ test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with d
     ),
   );
   assert.equal(peak, 1);
+});
+
+const makeFakeHub = (siteCount: number) => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  const sends: Array<{ site: string; host: string; at: number; release: () => void }> = [];
+  let engine!: AgentHubEngine;
+  const attach = (siteId: string) => {
+    let attachment: unknown = null;
+    const ws: HubSocketLike & { tags: string[] } = {
+      tags: [`site:${siteId}`],
+      readyState: 1,
+      send: (raw: string) => {
+        const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+        sends.push({
+          site: siteId,
+          host: new URL(msg.call.requests[0]!.url).hostname,
+          at: clock,
+          release: () => {
+            const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+            engine.completeJob(msg.jobId, msg.jobNonce, siteId, JSON.stringify({ results }));
+          },
+        });
+      },
+      close: () => undefined,
+      serializeAttachment: (v: unknown) => {
+        attachment = structuredClone(v);
+      },
+      deserializeAttachment: () => structuredClone(attachment),
+    };
+    sockets.push(ws);
+    return ws;
+  };
+  engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  for (let i = 1; i <= siteCount; i++) {
+    const id = `site-${i}`;
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    clock += 1;
+  }
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+  };
+  const call = (url: string, preferredSite?: string) =>
+    engine.dispatchFetch(
+      JSON.stringify({ requests: [{ id: url, url, kind: 'page' }] }),
+      {},
+      preferredSite ? { preferredSite } : {},
+    );
+  return { engine, sends, settle, call, now: () => clock };
+};
+
+test('N3: a call queued behind a busy node does not hold the per-host pacing lock', async () => {
+  const hub = makeFakeHub(2);
+  // site-1 is busy with an unrelated long job.
+  const busy = hub.call('https://other.example.com/long', 'site-1');
+  await hub.settle();
+  assert.equal(hub.sends.length, 1);
+
+  // A docs.example.com call that must run on site-1 queues behind that job...
+  const queued = hub.call('https://docs.example.com/a', 'site-1');
+  await hub.settle();
+  // ...and must not block a second docs.example.com call that can run on the free site-2 right away.
+  const free = hub.call('https://docs.example.com/b');
+  await hub.settle();
+  const freeSend = hub.sends.find((s) => s.host === 'docs.example.com');
+  assert.ok(freeSend, 'the call on the free node is dispatched while the other call still waits for its node');
+  assert.equal(freeSend.site, 'site-2');
+
+  // Once site-1 frees up, the queued call is sent, still >= 1 s after the previous dispatch to docs.example.com.
+  hub.sends[0]!.release();
+  await hub.settle();
+  const queuedSend = hub.sends.filter((s) => s.host === 'docs.example.com').find((s) => s.site === 'site-1');
+  assert.ok(queuedSend);
+  assert.ok(queuedSend.at - freeSend.at >= 1_000, `pacing kept: ${queuedSend.at - freeSend.at} ms apart`);
+
+  for (const s of hub.sends.slice(1)) s.release();
+  const outs = await Promise.all([busy, queued, free]);
+  assert.ok(outs.every((o) => o.ok));
+  const freeOut = outs[2]!;
+  assert.ok(freeOut.ok && freeOut.queueWaitMs!.hostMs < 1_000, 'the free-node call barely waited for the host');
+  const queuedOut = outs[1]!;
+  assert.ok(queuedOut.ok && queuedOut.queueWaitMs!.nodeMs >= 0);
+});
+
+test('N4: when every node is busy, a call queues on the least-loaded node instead of its busy pinned node', async () => {
+  const hub = makeFakeHub(3);
+  // Pin docs.example.com to a node with one sequential call.
+  const first = hub.call('https://docs.example.com/pin');
+  await hub.settle();
+  const pinned = hub.sends[0]!.site;
+  hub.sends[0]!.release();
+  assert.ok((await first).ok);
+
+  // Load: pinned node 2 jobs, the other two 1 job each; every node is busy.
+  const others = ['site-1', 'site-2', 'site-3'].filter((s) => s !== pinned);
+  const loadCalls = [
+    hub.call('https://load.example.com/p1', pinned),
+    hub.call('https://load2.example.com/p2', pinned),
+    hub.call('https://load3.example.com/o1', others[0]),
+    hub.call('https://load4.example.com/o2', others[1]),
+  ];
+  await hub.settle();
+
+  const next = hub.call('https://docs.example.com/next');
+  await hub.settle();
+  // Free one of the less-loaded nodes: the docs call should be sent there, not wait for the pinned node's queue.
+  const otherBusy = hub.sends.filter((s) => s.site === others[0] || s.site === others[1]);
+  for (const s of otherBusy) s.release();
+  await hub.settle();
+  const docsSend = hub.sends.filter((s) => s.host === 'docs.example.com').at(-1)!;
+  assert.notEqual(docsSend.site, pinned, 'call went to a less-loaded node');
+  assert.ok(others.includes(docsSend.site));
+
+  docsSend.release();
+  for (let i = 0; i < 4; i++) {
+    for (const s of hub.sends) s.release();
+    await hub.settle();
+  }
+  const outs = await Promise.all([next, ...loadCalls]);
+  assert.ok(outs.every((o) => o.ok));
 });

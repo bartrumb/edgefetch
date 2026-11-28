@@ -43,6 +43,8 @@ export const MAX_HOST_QUEUE_DEPTH = 16;
  * parallelism per origin is min(this, connected nodes).
  */
 export const DEFAULT_MAX_HOST_CONCURRENCY = 5;
+/** Times a bucket gives its pacing turn back because its node got busy during the pause, before it queues anyway. */
+const MAX_PACE_NODE_RETRIES = 3;
 const utf8Encoder = new TextEncoder();
 
 export class PermanentJobError extends Error {
@@ -812,6 +814,13 @@ export class AgentHubEngine {
     return this.siteLocks.has(key) || (this.siteClaims.get(key) ?? 0) > 0;
   }
 
+  /** Jobs claimed (in flight or queued) on this node's serial slot; a busy slot with no claim still counts as 1. */
+  private siteLoad(siteId: string): number {
+    const key = siteId.toLowerCase();
+    const claims = this.siteClaims.get(key) ?? 0;
+    return claims > 0 ? claims : this.siteLocks.has(key) ? 1 : 0;
+  }
+
   private claimSite(siteId: string): void {
     const key = siteId.toLowerCase();
     this.siteClaims.set(key, (this.siteClaims.get(key) ?? 0) + 1);
@@ -943,9 +952,11 @@ export class AgentHubEngine {
         const match = eligible.find((c) => c.att.siteId === stickySite);
         if (match) {
           this.setStickyHost(host, match.att.siteId, now);
-          // The pinned node keeps the host unless it is busy and another eligible node is idle: then this call
-          // overflows to the idle node (bounded by maxHostConcurrency) while the pin stays on the original node.
-          if (!this.isSiteBusy(match.att.siteId) || !eligible.some((c) => !this.isSiteBusy(c.att.siteId))) {
+          // The pinned node keeps the host unless it is busy and another eligible node is less loaded (idle, or
+          // with a shorter job queue when every node is busy): then this call overflows to that node (bounded by
+          // maxHostConcurrency) while the pin stays on the original node. Ties keep the pinned node.
+          const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
+          if (!this.isSiteBusy(match.att.siteId) || this.siteLoad(match.att.siteId) <= minLoad) {
             return match;
           }
           pinnedBusy = true;
@@ -953,7 +964,13 @@ export class AgentHubEngine {
       }
     }
     const idle = eligible.filter((c) => !this.isSiteBusy(c.att.siteId));
-    if (idle.length > 0) eligible = idle;
+    if (idle.length > 0) {
+      eligible = idle;
+    } else if (eligible.length > 1) {
+      // Every node is busy: queue behind the shortest job queue rather than stacking on one node.
+      const minLoad = Math.min(...eligible.map((c) => this.siteLoad(c.att.siteId)));
+      eligible = eligible.filter((c) => this.siteLoad(c.att.siteId) === minLoad);
+    }
 
     const effectiveStamp = (att: AgentAttachment) => Math.max(att.lastJobAt, virtualLastJobAt.get(att.siteId) ?? 0);
 
@@ -1393,72 +1410,22 @@ export class AgentHubEngine {
         // Claim the chosen nodes synchronously so overlapping calls see them busy and overflow to idle nodes.
         const claimedSites = [...bySiteBatch.keys()];
         for (const siteId of claimedSites) this.claimSite(siteId);
-        const releaseClaims = () => {
-          for (const siteId of claimedSites.splice(0)) this.releaseSiteClaim(siteId);
-        };
 
-        // Pacing: inside a short FIFO mutex per host, wait out pauseMs / Retry-After, then hold the mutex until every
-        // bucket's frame is actually sent and stamp the next allowed start from that send. Concurrent slot holders
-        // therefore start at least pauseMs apart and never burst a host together.
-        const paceHosts = [...chosenByHost.keys()];
-        const paceRequestedAt = this.now();
-        let releasePace: () => void = () => undefined;
-        const paceHeld = new Promise<void>((resolve) => {
-          releasePace = resolve;
-        });
-        let settlePace!: (v: { ok: true } | { ok: false; maxWaitMs: number }) => void;
-        const pacedPromise = new Promise<{ ok: true } | { ok: false; maxWaitMs: number }>((resolve) => {
-          settlePace = resolve;
-        });
-        let paceError: unknown;
-        void this.withHostLocks(
-          paceHosts,
-          async () => {
-            const preDispatchNow = this.now();
-            let maxWaitMs = 0;
-            for (const host of paceHosts) {
-              const nextAt = this.getHostNextAllowed(host, preDispatchNow);
-              if (nextAt > preDispatchNow) {
-                maxWaitMs = Math.max(maxWaitMs, nextAt - preDispatchNow);
-              }
-            }
-            if (maxWaitMs > 0) {
-              if (preDispatchNow + maxWaitMs > budgetDeadlineAt) {
-                settlePace({ ok: false, maxWaitMs });
-                return;
-              }
-              await this.sleep(maxWaitMs);
-            }
-            settlePace({ ok: true });
-            await paceHeld;
-          },
-          hostQueueDeadlineAt,
-        ).catch((e: unknown) => {
-          paceError = e;
-          settlePace({ ok: false, maxWaitMs: 0 });
-        });
-        const paced = await pacedPromise;
-        hostWaitMs += Math.max(0, this.now() - paceRequestedAt);
-        if (paceError !== undefined) {
-          releaseClaims();
-          throw paceError;
+        // Pacing runs per bucket AFTER its node slot is acquired (below): a call queued behind a busy node never holds
+        // the per-host pacing mutex, so other calls to the same host on free nodes are not blocked behind it. Inside
+        // the short FIFO mutex the bucket waits out pauseMs / Retry-After, sends its frame, and stamps the next allowed
+        // start from that send, so dispatch starts to one host stay at least pauseMs apart.
+        const hostsBySite = new Map<string, string[]>();
+        for (const [host, cand] of chosenByHost) {
+          const list = hostsBySite.get(cand.att.siteId) ?? [];
+          list.push(host);
+          hostsBySite.set(cand.att.siteId, list);
         }
-        if (!paced.ok) {
-          releaseClaims();
-          retryAfterBudgetExceeded = true;
-          maxBlockedWaitMs = Math.max(maxBlockedWaitMs, paced.maxWaitMs);
-          break;
-        }
-        let unsentBuckets = bySiteBatch.size;
-        const markBucketSent = () => {
-          if (unsentBuckets <= 0) return;
-          unsentBuckets--;
-          if (unsentBuckets === 0) {
-            const sentAt = this.now();
-            for (const host of paceHosts) this.recordHostPacing(host, sentAt + crossNodePauseMs);
-            releasePace();
-          }
-        };
+        let pacingBudgetExceeded = false;
+        let roundPaceWaitMs = 0;
+        // An unexpected (non-PermanentJobError) failure of the hub's own pacing lock is a hub fault, not a node fault:
+        // it skips node-failure accounting and is rethrown after the round so the caller gets 503 hub_unavailable.
+        let hubLockError: unknown;
 
         const nextPending: number[] = [];
 
@@ -1471,60 +1438,128 @@ export class AgentHubEngine {
 
             const jobId = this.uuid();
             const jobNonce = this.uuid();
-            let bucketSent = false;
-            const sentOnce = () => {
-              if (bucketSent) return;
-              bucketSent = true;
-              markBucketSent();
+            const bucketHosts = hostsBySite.get(att.siteId) ?? [];
+
+            const startJob = () => {
+              const sendNow = this.now();
+              let currentAtt!: AgentAttachment;
+              currentAtt = this.mutateSocketAttachment(ws, att, (cur) => {
+                cur.lastJobAt = sendNow + sitesUsed.length;
+              });
+
+              const remainingBudgetMs = Math.max(1_000, budgetDeadlineAt - sendNow);
+              const remainingSecs = Math.max(1, Math.min(maxSeconds, Math.ceil(remainingBudgetMs / 1_000)));
+              const subRequests =
+                reqIndices.length === total && round === 1
+                  ? call.requests!
+                  : reqIndices.map((idx) => call.requests![idx]!);
+              const subCall = {
+                ...call,
+                maxSeconds: remainingSecs,
+                requests: subRequests,
+              };
+              const remainingTimeoutMs =
+                opts.timeoutMs ??
+                Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, remainingSecs * 1_000 + 10_000));
+
+              const agentSupportsArtifacts = Boolean(currentAtt.capabilities?.includes('artifacts-v1'));
+              const effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
+              const reqIds = new Set(
+                subRequests
+                  .map((r) => (typeof (r as { id?: unknown })?.id === 'string' ? (r as { id: string }).id : ''))
+                  .filter(Boolean),
+              );
+
+              const jobPromise = this.sendAndAwaitJob(
+                ws,
+                att.siteId,
+                jobId,
+                jobNonce,
+                subCall,
+                trace,
+                remainingTimeoutMs,
+                reqIds,
+                effectiveArtifactPolicy,
+              );
+              return jobPromise;
             };
 
+            const siteKey = att.siteId.toLowerCase();
+            let bucketPaceWaitMs = 0;
+            let bucketNodeWaitMs = 0;
+
             try {
-              const slotRequestedAt = this.now();
-              const jobResult = await this.withSiteSlot(att.siteId, async () => {
-                const sendNow = this.now();
-                nodeWaitMs = Math.max(nodeWaitMs, sendNow - slotRequestedAt);
-                let currentAtt!: AgentAttachment;
-                currentAtt = this.mutateSocketAttachment(ws, att, (cur) => {
-                  cur.lastJobAt = sendNow + sitesUsed.length;
+              let jobResult: Awaited<ReturnType<typeof startJob>> | null = null;
+              for (let attempt = 0; ; attempt++) {
+                // 1. Wait for the chosen node to finish anyone else's job WITHOUT holding the per-host pacing mutex, so a
+                //    call stuck behind a busy node never blocks other calls to the same host on free nodes.
+                const idleRequestedAt = this.now();
+                if (this.siteLocks.has(siteKey)) await this.withSiteSlot(att.siteId, async () => undefined, hostQueueDeadlineAt);
+                bucketNodeWaitMs += Math.max(0, this.now() - idleRequestedAt);
+
+                // 2. Inside the short FIFO pacing mutex: wait out pauseMs / Retry-After, then (node still free) enter its
+                //    slot and send before releasing the mutex, stamping the next allowed start from the send.
+                const paceRequestedAt = this.now();
+                const lastAttempt = attempt >= MAX_PACE_NODE_RETRIES;
+                const gate = await this.withHostLocks(
+                  bucketHosts,
+                  async () => {
+                    const preDispatchNow = this.now();
+                    let maxWaitMs = 0;
+                    for (const host of bucketHosts) {
+                      const nextAt = this.getHostNextAllowed(host, preDispatchNow);
+                      if (nextAt > preDispatchNow) maxWaitMs = Math.max(maxWaitMs, nextAt - preDispatchNow);
+                    }
+                    if (maxWaitMs > 0) {
+                      if (preDispatchNow + maxWaitMs > budgetDeadlineAt) {
+                        return { kind: 'budget' as const, maxWaitMs, at: preDispatchNow };
+                      }
+                      await this.sleep(maxWaitMs);
+                    }
+                    // Another job took the node during the pause: give the turn back (unstamped) and wait again.
+                    if (this.siteLocks.has(siteKey) && !lastAttempt) return { kind: 'retry' as const, at: this.now() };
+                    let sentAt = this.now();
+                    let markSent!: () => void;
+                    const sent = new Promise<void>((resolve) => {
+                      markSent = resolve;
+                    });
+                    const slotRequestedAt = this.now();
+                    const job = this.withSiteSlot(
+                      att.siteId,
+                      async () => {
+                        bucketNodeWaitMs += Math.max(0, this.now() - slotRequestedAt);
+                        const pending = startJob();
+                        sentAt = this.now();
+                        for (const host of bucketHosts) this.recordHostPacing(host, sentAt + crossNodePauseMs);
+                        markSent();
+                        return await pending;
+                      },
+                      hostQueueDeadlineAt,
+                    );
+                    await Promise.race([sent, job.then(() => undefined, () => undefined)]);
+                    return { kind: 'sent' as const, job, at: sentAt };
+                  },
+                  hostQueueDeadlineAt,
+                ).catch((e: unknown) => {
+                  if (!(e instanceof PermanentJobError)) hubLockError ??= e;
+                  throw e;
                 });
+                // Measured inside the mutex (decision / send time), not after it returns, so a later holder's pause
+                // never counts as this call's wait.
+                bucketPaceWaitMs += Math.max(0, gate.at - paceRequestedAt);
+                if (gate.kind === 'budget') {
+                  pacingBudgetExceeded = true;
+                  maxBlockedWaitMs = Math.max(maxBlockedWaitMs, gate.maxWaitMs);
+                  break;
+                }
+                if (gate.kind === 'retry') continue;
+                jobResult = await gate.job;
+                break;
+              }
+              nodeWaitMs = Math.max(nodeWaitMs, bucketNodeWaitMs);
+              roundPaceWaitMs = Math.max(roundPaceWaitMs, bucketPaceWaitMs);
+              if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
 
-                const remainingBudgetMs = Math.max(1_000, budgetDeadlineAt - sendNow);
-                const remainingSecs = Math.max(1, Math.min(maxSeconds, Math.ceil(remainingBudgetMs / 1_000)));
-                const subRequests =
-                  reqIndices.length === total && round === 1
-                    ? call.requests!
-                    : reqIndices.map((idx) => call.requests![idx]!);
-                const subCall = {
-                  ...call,
-                  maxSeconds: remainingSecs,
-                  requests: subRequests,
-                };
-                const remainingTimeoutMs =
-                  opts.timeoutMs ??
-                  Math.max(MIN_JOB_TIMEOUT_MS, Math.min(MAX_JOB_TIMEOUT_MS, remainingSecs * 1_000 + 10_000));
-
-                const agentSupportsArtifacts = Boolean(currentAtt.capabilities?.includes('artifacts-v1'));
-                const effectiveArtifactPolicy = agentSupportsArtifacts ? opts.artifactPolicy : undefined;
-                const reqIds = new Set(
-                  subRequests
-                    .map((r) => (typeof (r as { id?: unknown })?.id === 'string' ? (r as { id: string }).id : ''))
-                    .filter(Boolean),
-                );
-
-                const jobPromise = this.sendAndAwaitJob(
-                  ws,
-                  att.siteId,
-                  jobId,
-                  jobNonce,
-                  subCall,
-                  trace,
-                  remainingTimeoutMs,
-                  reqIds,
-                  effectiveArtifactPolicy,
-                );
-                sentOnce(); // the dispatch frame is on the wire: let the next call to this host start its pause
-                return await jobPromise;
-              }, hostQueueDeadlineAt);
               const { bodyText, authorizedBlobs } = jobResult;
               this.mutateSocketAttachment(ws, att, (cur) => {
                 cur.jobsOk++;
@@ -1682,6 +1717,7 @@ export class AgentHubEngine {
                 lastError = e.message;
                 return;
               }
+              if (hubLockError !== undefined && e === hubLockError) return;
               lastError = e instanceof Error ? e.message : String(e);
               this.mutateSocketAttachment(ws, att, (cur) => {
                 cur.jobsErr++;
@@ -1694,13 +1730,17 @@ export class AgentHubEngine {
                 nextPending.push(idx);
               }
             } finally {
-              sentOnce();
               this.releaseSiteClaim(att.siteId);
             }
           }),
         );
         claimedSites.length = 0;
-        releasePace();
+        hostWaitMs += roundPaceWaitMs;
+        if (hubLockError !== undefined) throw hubLockError;
+        if (pacingBudgetExceeded) {
+          retryAfterBudgetExceeded = true;
+          break;
+        }
 
         nextPending.sort((a, b) => a - b);
         pendingIndices = nextPending;

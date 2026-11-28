@@ -49,6 +49,8 @@ import {
   computeNextHostHealth,
   MAX_CALL_UTF8_BYTES,
   parseFetchTarget,
+  parseQueueWaitHeader,
+  QUEUE_WAIT_HEADER,
   readAgentReplyBody,
   routeFetchWithFailover,
   type AffinityPin,
@@ -1435,7 +1437,9 @@ export default {
               via: 'hub',
               bodyText: JSON.stringify({ error: robotsCheck.error, message: robotsCheck.message }),
               retryAfter: undefined as string | undefined,
-              stageTimingsMs: undefined as { dispatchMs: number; hydrateR2Ms: number; totalHubMs: number } | undefined,
+              stageTimingsMs: undefined as
+                | { dispatchMs: number; hydrateR2Ms: number; totalHubMs: number; hostQueueMs?: number; nodeQueueMs?: number }
+                | undefined,
             };
           }
           const activeCaller = getActiveCallerAuthContext();
@@ -1579,6 +1583,7 @@ export default {
                 });
                 const dispatchMs = Date.now() - dispatchStartMs;
                 const via = res.headers.get('x-crawler-via') ?? target;
+                const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
                 const retryAfter = res.headers.get('retry-after');
                 const rawCompletedBody = await res.text();
                 let bodyText = rawCompletedBody;
@@ -1744,7 +1749,24 @@ export default {
                 }
 
                 const totalHubMs = Date.now() - startedAtMs;
-                const stageTimingsMs = { dispatchMs, hydrateR2Ms, totalHubMs };
+                const stageTimingsMs = {
+                  dispatchMs,
+                  hydrateR2Ms,
+                  totalHubMs,
+                  ...(queueWait ? { hostQueueMs: queueWait.hostMs, nodeQueueMs: queueWait.nodeMs } : {}),
+                };
+                if (queueWait) {
+                  for (const s of [span, dispatchSpan]) {
+                    s.setAttribute('edgefetch.queue.host_ms', queueWait.hostMs);
+                    s.setAttribute('edgefetch.queue.node_ms', queueWait.nodeMs);
+                  }
+                }
+                // This native span is the only Cloudflare copy of edgefetch.dispatch (NATIVELY_EMITTED_SPAN_NAMES):
+                // carry the same link and timing attributes the native span sink adds to bridged spans.
+                span.setAttribute('edgefetch.trace_id', localTracer.traceId);
+                span.setAttribute('edgefetch.span_id', dispatchSpan.spanId);
+                span.setAttribute('edgefetch.span.duration_ms', totalHubMs);
+                span.setAttribute('edgefetch.span.status', res.status < 400 ? 'ok' : 'error');
                 span.setAttribute('edgefetch.via', via);
                 span.setAttribute('edgefetch.source', source.slice(0, 64));
                 span.setAttribute('edgefetch.target', target);

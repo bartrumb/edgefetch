@@ -1475,6 +1475,9 @@ export async function writePrivateCachedScrape(params: {
  * `maxAgeMs` has expired (or `maxAgeMs === 0`), enabling `If-None-Match` / `If-Modified-Since` -> `304 Not Modified`
  * millisecond revalidation without re-downloading or re-chunking unchanged pages.
  */
+/** Hub dispatch statuses for a twin fetch that mean "try again", not "this endpoint has no data". */
+const TRANSIENT_TWIN_DISPATCH_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+
 export async function lookupRevalidationCandidate(params: {
   bucket: R2Bucket;
   metaDb: D1Database;
@@ -1561,6 +1564,8 @@ export async function lookupRevalidationCandidate(params: {
   const obj = await bucket.get(docRow.r2_key);
   if (!obj) return null;
   const markdown = await obj.text();
+  // An empty derivation (a shell page) must never be replayed as an active 304 hit; fetch the page fresh instead.
+  if (!markdown.trim()) return null;
 
   return {
     ...(pageRow.etag ? { etag: pageRow.etag } : {}),
@@ -4258,7 +4263,14 @@ export async function executeScrapeCall(params: {
   }
 
   // R5: Look up stored ETag / Last-Modified validators in META D1 (or options-scoped R2 cache on Wikipedia refresh) when a verified derived document already exists.
+  // The stored document is the generic derivation of the raw page, so a URL an explicit adapter claims (a host HTML
+  // adapter or a registry/API twin) never takes this shortcut: a 304 there would serve generic Markdown with no
+  // extractorId in place of the adapter's output. Such pages still use the regular `maxAgeMs` caches.
+  const urlClaimedByAdapter =
+    !detectOnlyJsonLdOnly &&
+    (hasHtmlSiteAdapterForHost(normalizedUrl) || resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins }) !== null);
   const d1RevalCandidate =
+    !urlClaimedByAdapter &&
     !isPrivateScrape &&
     !hasShortCacheTtlCap &&
     !hasCallerHeaders &&
@@ -5257,6 +5269,33 @@ export async function executeScrapeCall(params: {
           collectionId,
         );
         twinVia = twinRes.via;
+
+        // A self-twin (the requested URL is the adapter's API endpoint) that fails at dispatch for a transient reason
+        // (quota, no free node, gateway timeout) must not fall through to the generic HTML path: that re-fetches the
+        // same endpoint and returns an unattributed raw JSON dump that looks like a success. Report it as retryable.
+        if (
+          twinRes.status !== 200 &&
+          TRANSIENT_TWIN_DISPATCH_STATUSES.has(twinRes.status) &&
+          isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)
+        ) {
+          setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+          return {
+            status: twinRes.status === 429 ? 429 : 503,
+            via: twinRes.via,
+            body: {
+              ok: false,
+              success: false,
+              outcome: 'adapter_unavailable',
+              error: 'adapter_unavailable',
+              adapter: registryTwin.id,
+              extractorId: registryTwin.id,
+              retryable: true,
+              upstreamStatus: twinRes.status,
+              message: `The ${registryTwin.id} adapter could not fetch its API endpoint right now (HTTP ${twinRes.status}); retry shortly.`,
+              ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+            },
+          };
+        }
 
         if (twinRes.status === 200) {
           const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };

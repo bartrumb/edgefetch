@@ -1,8 +1,8 @@
 # EdgeFetch Wave 2 Full-Inventory Live Adapter & OTel Trace Audit (2026-11)
 
 - **Branch:** `feat/wave2-b8-full-live-trace-audit` / `feat/next-200-adapters-and-auth-mcps` (stacked on `origin/main` `09d726d` `v2.8.16`)
-- **Audit Date:** 2026-11-28 (`live_audit_zero.json` `2026-11-28T19:54:48Z`..`20:00:53Z`; `smoke-zero.json` `2026-11-28T19:54:02Z`..`19:54:39Z`)
-- **WASM Artifact (`hub/src/edgefetch-core.wasm`):** `23,183,721` bytes (`22.11 MiB` raw), SHA-256 `7803E12B96C62FF8F7834D70132E6B11A4FA43A708C0C55052E4BEC0B741F347`
+- **Audit Date:** 2026-11-28 (`live_audit_zero.json` `2026-11-28T19:54:48Z`..`20:00:53Z`; `smoke-zero.json` `2026-11-28T20:29:55Z`..`20:30:32Z`; `live-recheck-auto-dealer.json` `2026-11-28T20:30:32Z`..`20:30:40Z`)
+- **WASM Artifact (`hub/src/edgefetch-core.wasm`):** `23,183,721` bytes (`22.11 MiB` raw), SHA-256 `951E7795CD3A4EFA6A25D8551793733A369C1540087477D07BCA8FEB992AF6A4`
 - **WASM Memory Baseline:** `9.00 MiB` (`9,437,184 B` `< 10 MiB` budget), `initHeapAlloc=173.9 KiB`, `initSys=2.19 MiB`, `initHeapObjects=737`, `initNumGC=0`, `ZERO_CRYPTO_DEPS` (`GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0`)
 
 ---
@@ -31,10 +31,10 @@ Milestone M7 executed a 100% inventory live origin audit, OpenTelemetry span ver
 
 ### Full Repo Gate Suite Verification (Pre-Commit)
 - **Go Full Gate (WSL `go version go1.26.0 linux/amd64`):** `gofmt -s -l .` empty (`0` files), `go vet ./...` PASS, `staticcheck ./...` PASS, `ZERO_CRYPTO_DEPS` (`GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0`) PASS (`0` `crypto/*` imports), `go test -count=1 -race ./...` **20/20 packages PASS** (`cmd/edgefetch`, `cmd/edgefetch-wasm`, `internal/agent`, `internal/agentloop`, `internal/botauth`, `internal/browser`, `internal/catalog`, `internal/classify`, `internal/crawl`, `internal/extract`, `internal/hub`, `internal/hub/hubauth`, `internal/hub/hubstore`, `internal/jobs`, `internal/mcpfed`, `internal/otel`, `internal/politeness`, `internal/priv`, `internal/ws`).
-- **Manifest, PSL, TypeScript & Bulkhead Latency Gates:** `npm run adapter:check` PASS (`285/285` manifests match `compiled.json`), `npm run psl:check` PASS, `npx tsc --noEmit -p tsconfig.json` PASS, `EDGEFETCH_SKIP_WASM_BUILD=1 npm run adapter:test` PASS (`285` adapters, `246` fixtures, `6341` adversarial bulkhead fuzz cases, max **`61.96ms`** `< 75ms` on `sram-docs`).
-- **WASM Memory Budget & M7 Core Regressions (`EDGEFETCH_SKIP_WASM_BUILD=1`):** `wasm-memory-budget.test.ts` + `m7-core-regressions.test.ts` **17/17 PASS** (`linearMemory=9.00 MiB (9437184 B)`, `initHeapAlloc=173.9 KiB`, `initSys=2.19 MiB`, `initHeapObjects=737`, `initNumGC=0`).
-- **Full Hub Test Suite (`EDGEFETCH_SKIP_WASM_BUILD=1 npm test`):** **525/525 Node tests PASS** + **7/7 `workerd` E2E tests PASS**.
-- **Full Wave 2 E2E Suite (`EDGEFETCH_SKIP_WASM_BUILD=1 node scripts/run-tests.mjs --wave2-only`):** **369/369 PASS** across 45 suites (Tiers 1–5).
+- **Manifest, PSL, TypeScript & Bulkhead Latency Gates:** `npm run adapter:check` PASS (`285/285` manifests match `compiled.json`), `npm run psl:check` PASS, `npx tsc --noEmit -p tsconfig.json` PASS, `npm run adapter:test` PASS (`285` adapters, `246` fixtures, `6341` adversarial bulkhead fuzz cases, max **`58.50ms`** `< 75ms` on `bosch-ebike-help`).
+- **WASM Memory Budget & M7 Core Regressions:** `wasm-memory-budget.test.ts` + `m7-core-regressions.test.ts` **17/17 PASS** (`linearMemory=9.00 MiB (9437184 B)`, `initHeapAlloc=173.9 KiB`, `initSys=2.19 MiB`, `initHeapObjects=737`, `initNumGC=0`).
+- **Full Hub Test Suite (`npm test`):** **528/528 Node tests PASS** (all `42/42` `hub/test/*.test.ts` suites including `m7-core-regressions.test.ts` registered in `hub/scripts/run-tests.mjs`) + **7/7 `workerd` E2E tests PASS**.
+- **Full Wave 2 E2E Suite (`node scripts/run-tests.mjs --wave2-only`):** **369/369 PASS** across 45 suites (Tiers 1–5).
 
 ---
 
@@ -55,7 +55,7 @@ Every manifest in `internal/extract/manifests/*.yaml` and `internal/extract/mani
 | 9 | `arcgis` | public-records | baseline | `pub` | pass (1 URL) | `arcgis` (verified) | 0.81 ms / golden + 4 neg pass |
 | 10 | `arxiv` | research-health | baseline | `html` | pass (1 URL) | `arxiv` (verified) | 3.86 ms / golden + 0 neg pass |
 | 11 | `atlassian-statuspage` | developer | wave2a-b1 | `pub` | pass (2 URLs) | `atlassian-statuspage` (verified) | 11.69 ms / golden + 4 neg pass |
-| 12 | `auto-dealer-inventory` | commerce-social | wave2c-b4 | `html` | pass (2 URLs) | `auto-dealer-inventory` (verified) | 10.10 ms / golden + 4 neg pass |
+| 12 | `auto-dealer-inventory` | commerce-social | wave2c-b4 | `html` | pass (2 URLs) | `auto-dealer-inventory` (verified) | 10.40 ms / golden + 4 neg pass |
 | 13 | `auto-parts-fitment` | commerce-social | wave2d-b5 | `html` | blocked_by_origin (HTTP 403 challenge: Cloudflare anti-bot challenge page) | `null` (origin blocked before extract) | — / golden + 4 neg pass |
 | 14 | `bamboohr-breezy-recruitee` | jobs | baseline | `pub` | pass (4 URLs) | `bamboohr-board, breezy-hr, recruitee, personio` (verified) | 17.87 ms / golden + 4 neg pass |
 | 15 | `bazaarvoice` | commerce-social | wave2a-b1 | `page-key` | pass (1 URL) | `bazaarvoice` (verified) | 0.64 ms / golden + 4 neg pass |
@@ -501,7 +501,7 @@ All issues surfaced during M7 live sweeps, OTel span attribution checks, WASM CP
 
 ### 6.1 Go Core Performance & Sanitization / HTML Extraction
 - **Lazy Universal Dispatch (`internal/extract/html_doc_extract.go`, `internal/extract/declarative_html.go`, `internal/catalog/m3_helpers.go`, `internal/extract/wave2a_extractors.go`):** Moved `applyDeclarativeHTMLExtractorLazy` and `RegisterExternalHTMLModeLazy` ahead of `buildGenericBody()` Readability/Markdown reduction and added `SkipUniversalExtractors` / `SkipPlainText` options so pages matched by authoritative extractors skip redundant full-DOM cleaning & Markdown generation (`google-play` `489ms -> 24.9ms` scratch WASM, `javadoc-dokka` `550ms -> 41.9ms`, `wix-stores` `292ms -> 40.6ms`, `confluence-public` `221ms -> 34.8ms`, `sap-commerce-occ` `140ms -> 9.93ms` live, `us-cfr-govinfo` `340ms -> 65.13ms` live).
-- **Single-Pass xml2rfc v3 & Linear HTML/Comment/Sanitizer Loops (`internal/extract/html_doc_extract.go`, `internal/extract/m3_html_modes.go`, `internal/extract/extract.go`, `internal/extract/sanitize.go`, `internal/extract/schema_org.go`, `internal/extract/formatters.go`):** Added `extractXML2RFCMarkdownGo` / `extractIETFRfcFastFullDocGo` (`rfc9421` `202ms -> 29.14ms`, `rfc9110` `493ms -> 54.45ms` live), fixed consecutive `<` scanning in `scanHTMLTagsLinearFullDocGo` and added `canAnyRawElemSelectorMatchDeclHTML` (`adapter:test` hostile fuzz `148ms/165ms -> 61.96ms` max), replaced regex/full-document lowercase scans (`extractStyleSignals`, `scanScriptBlocksLinearSchemaGo`, `ExtractYouTubeWatchMetadataFromHTML`, `stripHTMLDropTagsDeclHTML`), and eliminated duplicate prose-link sanitization passes.
+- **Single-Pass xml2rfc v3 & Linear HTML/Comment/Sanitizer Loops (`internal/extract/html_doc_extract.go`, `internal/extract/m3_html_modes.go`, `internal/extract/extract.go`, `internal/extract/sanitize.go`, `internal/extract/schema_org.go`, `internal/extract/formatters.go`):** Added `extractXML2RFCMarkdownGo` / `extractIETFRfcFastFullDocGo` (`rfc9421` `202ms -> 29.14ms`, `rfc9110` `493ms -> 54.45ms` live), fixed consecutive `<` scanning in `scanHTMLTagsLinearFullDocGo` and added `canAnyRawElemSelectorMatchDeclHTML` (`adapter:test` hostile fuzz `148ms/165ms -> 58.50ms` max), replaced regex/full-document lowercase scans (`extractStyleSignals`, `scanScriptBlocksLinearSchemaGo`, `ExtractYouTubeWatchMetadataFromHTML`, `stripHTMLDropTagsDeclHTML`), and eliminated duplicate prose-link sanitization passes.
 - **Selective Streaming JSON / KML / Commerce Prefilters (`internal/extract/json_fast_scan.go`, `internal/extract/declarative.go`, `internal/extract/wave2c_ip_archives.go`, `internal/extract/wave2b_search_reviews_locators.go`, `internal/catalog/wave2b_commerce.go`, `internal/catalog/shopify.go`, `internal/catalog/squarespace.go`):** Added selective streaming JSON scanners (`packagist`, `npm-registry`, `chronicling-america`), linear KML placemark scanning (`google-my-maps-kml`), `id_product` / `data-product` / `wix-warmup-data` / `Medusa` / `Shopify` / `Headless` prefilters, and bounded negative-shell probing (`isSoftErrorOrBlockedHTMLWave2b`).
 - **Hydration i18n Filtering (`internal/extract/hydration.go`):** Excluded i18n/locale/translation/cookie-banner dictionaries and `{placeholder}` template strings from `__NEXT_DATA__` and Next RSC Flight recovery (`intercom-help` `{cookiePolicyLink}`, `twitch-kick` `{originalExpiresAt}`).
 

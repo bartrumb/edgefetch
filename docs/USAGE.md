@@ -150,7 +150,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 |---|---|---|
 | `list_agents` | `crawl:read` | Lists connected standby agents (`siteId`, `lite`/`browser` capability tier, `capabilities`, `version`, `arch`) and active `429` cooldowns. |
 | `agent` | `crawl:fetch` | Runs multi-step web research using optional BYO-LLM (`Ollama`, `OpenAI`, `Anthropic`, `Gemini`, `Workers AI`) or deterministic adapter/search routing. |
-| `discover_mcps` | `crawl:read` | Queries the Official MCP Registry and Glama directory for matching remote MCP connectors. |
+| `discover_mcps` | `crawl:read` | Queries the Official MCP Registry and, when the `GLAMA_API_KEY` secret is set, the Glama directory (its API requires a key) for matching remote MCP connectors. Glama results carry `glamaUrl` (their listing, which Glama's API Data License requires you to link), `sponsored` for boosted listings, and an `attribution` line; without a key `sourceStatus.glama` is `disabled`. |
 | `query_mcp` | `mcp:call` | Lists or invokes tools on a user's connected downstream MCP servers stored in the `AES-256-GCM` connector vault. |
 | `find_extractors` | `crawl:read` | Searches the `57` built-in declarative YAML site, commerce, open-data, and ATS adapters by domain or topic. |
 | `scrape` | `crawl:fetch` | Scrapes a public `https://` URL to clean GFM Markdown, Jupyter `.ipynb`, OpenAPI 3.x, CSV, `.ics`, metadata, `contentState`, `waf` diagnostics, SSR hydration recovery, `304` `ETag` revalidation, and optional `waybackFallback`. |

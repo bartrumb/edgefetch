@@ -187,6 +187,8 @@ export interface AdminPortalDeps {
   vaultMasterKey?: string;
   vaultStore?: McpVaultStore;
   safePublicFetch?: typeof fetch;
+  /** Glama MCP directory API key for the registry search (`GLAMA_API_KEY`); Glama is skipped without it. */
+  glamaApiKey?: string;
   selfHost?: string;
   oauthStore: OAuthStore;
   allowedTargets: FetchTarget[];
@@ -1311,26 +1313,36 @@ function renderDashboardHtml(params: {
       const res = await fetch('/admin/api/mcp/registry?q=' + encodeURIComponent(q) + '&remoteOnly=' + (remOnly ? 'true' : 'false'));
       const out = await res.json();
       lastRegistryResults = out.servers || [];
+      const glamaNote = out.sourceStatus && out.sourceStatus.glama === 'disabled'
+        ? '<div class="muted" style="grid-column:1/-1;font-size:0.76rem">Glama directory not searched: set the GLAMA_API_KEY secret to include it.</div>'
+        : '';
+      const attribution = out.attribution
+        ? '<div class="muted" style="grid-column:1/-1;font-size:0.76rem">MCP server data from <a href="https://glama.ai/mcp/servers" target="_blank" rel="noopener noreferrer">Glama</a>.</div>'
+        : '';
       if (!lastRegistryResults.length) {
-        grid.innerHTML = '<div class="muted">' + esc(out.error ? ('Registry error: ' + out.error) : 'No matching MCP servers found.') + '</div>';
+        grid.innerHTML = '<div class="muted">' + esc(out.error ? ('Registry error: ' + out.error) : 'No matching MCP servers found.') + '</div>' + glamaNote;
         return;
       }
       grid.innerHTML = lastRegistryResults.map((srv, idx) => {
         const rem = (srv.remotes || [])[0];
-        const srcBadges = (srv.sources || []).map((s) => '<span class="arch">' + esc(s) + '</span>').join(' ');
+        const srcBadges = (srv.sources || []).map((s) => '<span class="arch">' + esc(s) + '</span>').join(' ') +
+          (srv.sponsored ? ' <span class="arch" title="Promoted Glama listing">Sponsored</span>' : '');
+        const glamaLink = typeof srv.glamaUrl === 'string' && srv.glamaUrl.indexOf('https://glama.ai/') === 0
+          ? '<a href="' + esc(srv.glamaUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem;margin-right:auto">View on Glama</a>'
+          : '';
         const domText = (srv.domains || []).slice(0, 3).join(', ') || 'general';
         return '<div class="site-card">' +
           '<div class="site-top"><span class="site-name">' + esc(srv.title || srv.name) + '</span><span>' + srcBadges + '</span></div>' +
           '<div class="muted" style="margin-bottom:8px;font-size:0.8rem">' + esc((srv.description || '').slice(0, 140)) + '</div>' +
           '<div class="kv"><span>Domains</span><strong><code>' + esc(domText) + '</code></strong></div>' +
           '<div class="kv"><span>Transport</span><strong>' + esc(rem ? rem.type : 'local-package') + '</strong></div>' +
-          '<div style="margin-top:10px;display:flex;justify-content:flex-end">' +
+          '<div style="margin-top:10px;display:flex;justify-content:flex-end;align-items:center;gap:8px">' + glamaLink +
             (rem
               ? '<button type="button" class="primary" data-reg-connect="' + idx + '" style="padding:4px 10px;font-size:0.76rem">Connect / Add Auth</button>'
               : '<span class="muted" style="font-size:0.75rem">Stdio package only</span>') +
           '</div>' +
         '</div>';
-      }).join('');
+      }).join('') + attribution + glamaNote;
     }
 
     el('mcp-reg-search-btn').addEventListener('click', searchMcpRegistry);
@@ -2243,6 +2255,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
       ...(Number.isFinite(rawLim) ? { limit: rawLim } : {}),
       fetchFn: safeFetch,
       selfHost,
+      ...(deps.glamaApiKey ? { glamaApiKey: deps.glamaApiKey } : {}),
     });
     return adminJson(out, out.status);
   }

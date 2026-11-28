@@ -1,0 +1,36 @@
+{
+  "adapterId": "home-depot-lowes",
+  "mode": "html",
+  "inputUrl": "https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137",
+  "mockPayload": "<!doctype html><html><head><title>M18 FUEL 1/2 in. Cordless Hammer Drill Driver</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"M18 FUEL 1/2 in. Cordless Hammer Drill Driver\",\"productID\":\"HD-320326137\",\"sku\":\"320326137\",\"mpn\":\"2904-20\",\"gtin12\":\"045242637089\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Milwaukee\"},\"description\":\"Brushless 18V cordless hammer drill with 1,400 in-lbs peak torque.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"199.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>M18 FUEL 1/2 in. Cordless Hammer Drill Driver</h1><div class=\"promo-noise\">Store Pickup Only</div></body></html>",
+  "expectTitleIncludes": "M18 FUEL 1/2 in. Cordless Hammer Drill Driver",
+  "expectMarkdownIncludes": [
+    "320326137",
+    "2904-20",
+    "045242637089",
+    "199.00 USD"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.homedepot.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Page Unavailable</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-akamai-blocked",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><p>Reference #18.abc errors.edgesuite.net</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell-without-jsonld",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Home Depot</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

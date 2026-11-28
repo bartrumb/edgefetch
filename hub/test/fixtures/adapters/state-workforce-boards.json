@@ -1,0 +1,36 @@
+{
+  "adapterId": "state-workforce-boards",
+  "mode": "html",
+  "inputUrl": "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Attorney Job Details | State of Florida</title><meta property=\"og:site_name\" content=\"State of Florida\"></head><body><div class=\"jobDisplayShell\"><h1 itemprop=\"title\">Attorney</h1><span itemprop=\"jobLocation\">Tallahassee, FL, US, 32301</span><span itemprop=\"datePosted\">2026-11-19</span><div itemprop=\"description\"><p>Represent state agencies in administrative hearings and appellate litigation.</p></div></div></body></html>",
+  "expectTitleIncludes": "Attorney",
+  "expectMarkdownIncludes": [
+    "State of Florida",
+    "Tallahassee, FL, US, 32301",
+    "2026-11-19",
+    "administrative hearings"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jobs.myflorida.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>System Under Maintenance</h1><p>Please check back later.</p></body></html>"
+    },
+    {
+      "name": "generic-heading-only-empty-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Job Details</title></head><body><div id=\"root\"><h1>Job Details</h1></div></body></html>"
+    }
+  ]
+}

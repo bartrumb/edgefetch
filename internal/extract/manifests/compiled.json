@@ -243,6 +243,29 @@
       ]
     },
     {
+      "id": "ap-news",
+      "name": "Associated Press (AP News)",
+      "category": "commerce-social",
+      "description": "Extracts NewsArticle JSON-LD and RichTextStoryBody from AP News HTML pages while respecting robots.txt feed exclusions.",
+      "domains": [
+        "apnews.com",
+        "www.apnews.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://apnews.com/hub/us-news"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "ap-news",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "ap_news_html"
+        }
+      ]
+    },
+    {
       "id": "apple-app-store",
       "name": "Apple App Store",
       "category": "developer",
@@ -909,6 +932,38 @@
             ]
           },
           "mode": "auto_dealer_html"
+        }
+      ]
+    },
+    {
+      "id": "auto-parts-fitment",
+      "name": "Auto Parts Fitment & SKU Extractor",
+      "category": "commerce-social",
+      "description": "Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitment (year, make, model, engine) for AutoZone, O'Reilly, NAPA, and Advance Auto Parts.",
+      "domains": [
+        "autozone.com",
+        "www.autozone.com",
+        "oreillyauto.com",
+        "www.oreillyauto.com",
+        "napaonline.com",
+        "www.napaonline.com",
+        "shop.advanceautoparts.com",
+        "www.advanceautoparts.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 2000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0",
+        "https://www.napaonline.com/en/p/NAPA1410"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "auto-parts-fitment",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "auto_parts_fitment_html"
         }
       ]
     },
@@ -1642,6 +1697,74 @@
       ]
     },
     {
+      "id": "bestbuy",
+      "name": "Best Buy Products API",
+      "category": "commerce-social",
+      "description": "Extracts Best Buy product pricing, SKU, UPC/GTIN, availability, and search results via the official Best Buy Products API.",
+      "domains": [
+        "bestbuy.com",
+        "www.bestbuy.com",
+        "api.bestbuy.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p",
+        "https://api.bestbuy.com/v1/products/6500131.json"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "bestbuy.com",
+              "www.bestbuy.com"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "site",
+              {
+                "param": "slug",
+                "charset": "slug",
+                "maxLen": 200
+              },
+              {
+                "param": "sku",
+                "charset": "digits",
+                "stripSuffix": ".p",
+                "minLen": 5,
+                "maxLen": 12
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.bestbuy.com/v1/products/{sku}.json",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "bestbuy_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.bestbuy.com"
+            ],
+            "pathPrefix": "/v1/products"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "bestbuy_json"
+          }
+        }
+      ]
+    },
+    {
       "id": "bicycleretailer",
       "name": "Bicycle Retailer & Industry News",
       "category": "commerce-social",
@@ -2286,6 +2409,94 @@
             "exactSegments": false
           },
           "mode": "bosch_help_html"
+        }
+      ]
+    },
+    {
+      "id": "brightcove",
+      "name": "Brightcove Playback & Player",
+      "category": "commerce-social",
+      "description": "Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls back cleanly to Brightcove player HTML extraction.",
+      "domains": [
+        "edge.api.brightcove.com",
+        "players.brightcove.net"
+      ],
+      "auth_mode": "page-key",
+      "requires_page_key_opt_in": true,
+      "exampleUrls": [
+        "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001",
+        "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "edge.api.brightcove.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "playback",
+              "v1",
+              "accounts",
+              {
+                "param": "accountId",
+                "charset": "digits",
+                "minLen": 4,
+                "maxLen": 24
+              },
+              "videos",
+              {
+                "param": "videoId",
+                "charset": "url_seg",
+                "minLen": 4,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "id": "brightcove",
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "requires_page_key_opt_in": true,
+            "auth_mode": "page-key"
+          },
+          "extract": {
+            "jsonMode": "brightcove_playback_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "brightcove",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "brightcove_html"
+        }
+      ]
+    },
+    {
+      "id": "brightspot",
+      "name": "Brightspot Publishing CMS",
+      "category": "commerce-social",
+      "description": "Extracts NewsArticle JSON-LD and Brightspot RichText article bodies across Brightspot-powered newsrooms.",
+      "domains": [
+        "www.latimes.com",
+        "news.byu.edu"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.latimes.com/travel/story/2023-10-19/los-angeles-neighborhood-city-guides"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "brightspot",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "brightspot_html"
         }
       ]
     },
@@ -4699,6 +4910,32 @@
       ]
     },
     {
+      "id": "costco-sams-club",
+      "name": "Costco & Sam's Club (Detect-Only)",
+      "category": "commerce-social",
+      "description": "Detect-only pre-fetch refusal for Costco and Sam's Club warehouse club domains, guiding callers to official partner APIs or user-authorized MCPs.",
+      "domains": [
+        "costco.com",
+        "www.costco.com",
+        "costco.ca",
+        "www.costco.ca",
+        "samsclub.com",
+        "www.samsclub.com"
+      ],
+      "auth_mode": "detect-only",
+      "exampleUrls": [
+        "https://www.costco.com/kirkland-signature-olive-oil.product.100138.html",
+        "https://www.samsclub.com/p/demo-item/prod138001"
+      ],
+      "detect_only": {
+        "official_api": "Costco / Sam's Club Official Partner API",
+        "recommended_mcp": "retail-partner-mcp",
+        "allow_json_ld_fallback": false,
+        "reason": "Costco and Sam's Club warehouse club storefronts require official partner API or authorized MCP access.",
+        "guidance": "Use the official API or user-authorized MCP; automated scraping of Costco and Sam's Club is disabled."
+      }
+    },
+    {
       "id": "courtlistener",
       "name": "CourtListener Federal & State Case Law",
       "category": "public-records",
@@ -6573,6 +6810,89 @@
       ]
     },
     {
+      "id": "ebay",
+      "name": "eBay Official Browse API",
+      "category": "commerce-social",
+      "description": "Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries via the official eBay Browse API.",
+      "domains": [
+        "ebay.com",
+        "www.ebay.com",
+        "api.ebay.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.ebay.com/itm/133000133001",
+        "https://api.ebay.com/buy/browse/v1/item/v1|133000133001|0"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "ebay.com",
+              "www.ebay.com"
+            ],
+            "anyOf": [
+              {
+                "exactSegments": true,
+                "pathSegments": [
+                  "itm",
+                  {
+                    "param": "itemId",
+                    "charset": "digits",
+                    "minLen": 6,
+                    "maxLen": 16
+                  }
+                ]
+              },
+              {
+                "exactSegments": false,
+                "pathSegments": [
+                  "itm",
+                  {
+                    "param": "slug",
+                    "charset": "url_seg",
+                    "maxLen": 200
+                  },
+                  {
+                    "param": "itemId",
+                    "charset": "digits",
+                    "minLen": 6,
+                    "maxLen": 16
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.ebay.com/buy/browse/v1/item/v1|{itemId}|0",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "ebay_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.ebay.com"
+            ],
+            "pathPrefix": "/buy/browse/v1/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "ebay_json"
+          }
+        }
+      ]
+    },
+    {
       "id": "ebike-state-laws",
       "name": "US E-Bike & Bicycle State Laws",
       "category": "public-records",
@@ -6834,6 +7154,298 @@
             "exactSegments": false
           },
           "mode": "eia_html"
+        }
+      ]
+    },
+    {
+      "id": "electronics-retail-specs",
+      "name": "US Electronics Retailers Spec Extractor",
+      "category": "commerce-social",
+      "description": "Extracts structured Product JSON-LD and technical specification tables for Newegg, B&H Photo Video, and Micro Center.",
+      "domains": [
+        "newegg.com",
+        "www.newegg.com",
+        "bhphotovideo.com",
+        "www.bhphotovideo.com",
+        "microcenter.com",
+        "www.microcenter.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 2000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included",
+        "https://www.bhphotovideo.com/c/product/1791390-REG/sony_ilce7m4_b.html"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "electronics-retail-specs",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "electronics_retail_specs_html"
+        }
+      ]
+    },
+    {
+      "id": "enterprise-ats-full",
+      "name": "Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone)",
+      "category": "jobs",
+      "description": "Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/search & /api/pcsx/position_details JSON twins, plus Phenom, Avature, and Cornerstone HTML extractors.",
+      "domains": [
+        "www.phenom.com",
+        "eightfold.ai",
+        "nvidia.eightfold.ai",
+        "paypal.eightfold.ai",
+        "bloomberg.avature.net",
+        "www.avature.net",
+        "www.csod.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://nvidia.eightfold.ai/careers/job/893391708161",
+        "https://careers.phenom.com/us/en/job/P-104745",
+        "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".eightfold.ai",
+              "param": "tenant",
+              "reserved": [
+                "www",
+                "api",
+                "login",
+                "auth",
+                "static"
+              ]
+            },
+            "pathPrefix": "/careers/job/",
+            "scanSegment": {
+              "afterLiteral": "job",
+              "param": "jobId",
+              "charset": "slug",
+              "minLen": 1,
+              "maxLen": 64
+            }
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/pcsx/position_details?position_id={jobId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "eightfold_job_json"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".eightfold.ai",
+              "param": "tenant",
+              "reserved": [
+                "www",
+                "api",
+                "login",
+                "auth",
+                "static"
+              ]
+            },
+            "pathEquals": [
+              "/api/pcsx/position_details"
+            ],
+            "queryParams": [
+              {
+                "name": "position_id",
+                "param": "jobId",
+                "charset": "slug",
+                "minLen": 1,
+                "maxLen": 64
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "eightfold_job_json"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".eightfold.ai",
+              "param": "tenant",
+              "reserved": [
+                "www",
+                "api",
+                "login",
+                "auth",
+                "static"
+              ]
+            },
+            "exactSegments": true,
+            "pathSegments": [
+              "careers"
+            ],
+            "queryParams": [
+              {
+                "name": "domain",
+                "param": "domain",
+                "charset": "pkg",
+                "minLen": 3,
+                "maxLen": 120
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/pcsx/search?domain={domain}&query=&start=0",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "eightfold_board_json"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".eightfold.ai",
+              "param": "tenant",
+              "reserved": [
+                "www",
+                "api",
+                "login",
+                "auth",
+                "static"
+              ]
+            },
+            "exactSegments": true,
+            "pathSegments": [
+              "careers"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/api/pcsx/search?domain={tenant}.com&query=&start=0",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "eightfold_board_json"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".eightfold.ai",
+              "param": "tenant",
+              "reserved": [
+                "www",
+                "api",
+                "login",
+                "auth",
+                "static"
+              ]
+            },
+            "pathEquals": [
+              "/api/pcsx/search"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "eightfold_board_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "enterprise-ats-full",
+          "mode": "enterprise_ats_full_html",
+          "match": {
+            "excludeHosts": [
+              "recruiting.ultipro.com",
+              "recruiting.paylocity.com",
+              "app.dover.com",
+              "jobs.dover.com",
+              "jobs.smartrecruiters.com",
+              "*.oraclecloud.com",
+              "jobs.jobvite.com"
+            ],
+            "anyOf": [
+              {
+                "hostSubdomain": {
+                  "suffix": ".eightfold.ai",
+                  "param": "tenant",
+                  "reserved": [
+                    "www",
+                    "api",
+                    "login",
+                    "auth",
+                    "static"
+                  ]
+                },
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "careers.phenom.com",
+                  "www.phenom.com"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".avature.net",
+                  "param": "tenant",
+                  "reserved": [
+                    "www",
+                    "login",
+                    "auth"
+                  ]
+                },
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "www.avature.net"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".csod.com",
+                  "param": "tenant",
+                  "reserved": [
+                    "www",
+                    "login",
+                    "auth"
+                  ]
+                },
+                "pathPrefix": "/ux/ats/careersite/",
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "www.csod.com"
+                ],
+                "pathPrefix": "/ux/ats/careersite/",
+                "exactSegments": false
+              }
+            ]
+          }
         }
       ]
     },
@@ -7459,6 +8071,68 @@
           },
           "extract": {
             "jsonMode": "fueleconomy_json"
+          }
+        }
+      ]
+    },
+    {
+      "id": "etsy",
+      "name": "Etsy Open API v3",
+      "category": "commerce-social",
+      "description": "Extracts Etsy listing title, converted price, SKU, quantity, state, and shop search results via the official Etsy Open API v3.",
+      "domains": [
+        "etsy.com",
+        "www.etsy.com",
+        "openapi.etsy.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.etsy.com/listing/134000134/walnut-desk-tray",
+        "https://openapi.etsy.com/v3/application/listings/134000134"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "etsy.com",
+              "www.etsy.com"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "listing",
+              {
+                "param": "listingId",
+                "charset": "digits",
+                "minLen": 5,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://openapi.etsy.com/v3/application/listings/{listingId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "etsy_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "openapi.etsy.com"
+            ],
+            "pathPrefix": "/v3/application/listings"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "etsy_json"
           }
         }
       ]
@@ -8496,6 +9170,38 @@
       ]
     },
     {
+      "id": "gannett-usatoday-network",
+      "name": "Gannett / USA TODAY Network",
+      "category": "commerce-social",
+      "description": "Extracts NewsArticle JSON-LD and Gannett story content across USA TODAY and Gannett regional newspapers while rejecting Access Restricted gates.",
+      "domains": [
+        "www.usatoday.com",
+        "usatoday.com",
+        "www.azcentral.com",
+        "www.freep.com",
+        "www.indystar.com",
+        "www.cincinnati.com",
+        "www.dispatch.com",
+        "www.detroitnews.com",
+        "www.jsonline.com",
+        "www.tennessean.com",
+        "www.courier-journal.com"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://www.usatoday.com/"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "gannett-usatoday-network",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "gannett_usatoday_html"
+        }
+      ]
+    },
+    {
       "id": "gem-ats",
       "name": "Gem Job Boards",
       "category": "jobs",
@@ -9321,6 +10027,109 @@
       ]
     },
     {
+      "id": "google-shopping-feed",
+      "name": "Google Shopping Merchant Center XML/Atom Feed",
+      "category": "commerce-social",
+      "description": "Universal XML/Atom parser for Google Merchant Center RSS 2.0 and Atom 1.0 product feeds with strict GTIN validation and compact records.",
+      "domains": [
+        "shoppingfeed.example.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://shoppingfeed.example.com/feeds/google-merchant.xml"
+      ],
+      "routes": [
+        {
+          "match": {
+            "excludeHosts": [
+              "feeds.npr.org",
+              "npr.org",
+              "www.npr.org",
+              "pbs.org",
+              "www.pbs.org",
+              "prnewswire.com",
+              "www.prnewswire.com",
+              "businesswire.com",
+              "www.businesswire.com",
+              "globenewswire.com",
+              "www.globenewswire.com",
+              "medium.com",
+              "www.medium.com",
+              "*.medium.com",
+              "ghost.org",
+              "www.ghost.org",
+              "*.ghost.io",
+              "buttondown.com",
+              "www.buttondown.com",
+              "buttondown.email",
+              "rss.beehiiv.com",
+              "milkroad.beehiiv.com",
+              "*.beehiiv.com",
+              "wordpress.org",
+              "www.wordpress.org",
+              "*.wordpress.com",
+              "weworkremotely.com",
+              "www.weworkremotely.com",
+              "bicycleretailer.com",
+              "www.bicycleretailer.com",
+              "earthquake.usgs.gov",
+              "api.nasa.gov",
+              "recruiting.paylocity.com",
+              "app.jazz.co",
+              "*.applytojob.com",
+              "www.fpds.gov",
+              "fpds.gov",
+              "*.substack.com",
+              "substack.com",
+              "careers.*.com",
+              "jobs.*.com"
+            ],
+            "anyOf": [
+              {
+                "pathEquals": [
+                  "/google-merchant.xml",
+                  "/google-shopping.xml",
+                  "/merchant-feed.xml",
+                  "/product-feed.xml",
+                  "/shopping-feed.xml"
+                ]
+              },
+              {
+                "pathPrefix": "/feeds/",
+                "pathSuffix": ".xml"
+              },
+              {
+                "pathPrefix": "/feeds/",
+                "pathSuffix": ".atom"
+              },
+              {
+                "pathPrefix": "/feeds/",
+                "pathSuffix": ".rss"
+              },
+              {
+                "pathContainsSegment": "google-merchant",
+                "pathSuffix": ".xml"
+              },
+              {
+                "pathContainsSegment": "google-shopping",
+                "pathSuffix": ".xml"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/xml",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "google_shopping_feed_xml"
+          }
+        }
+      ]
+    },
+    {
       "id": "grants-gov",
       "name": "Grants.gov Federal Grant Opportunities",
       "category": "public-records",
@@ -10061,6 +10870,34 @@
       }
     },
     {
+      "id": "hardware-farm-specs",
+      "name": "Hardware & Farm Supply Spec Extractor",
+      "category": "commerce-social",
+      "description": "Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadata for Tractor Supply and Harbor Freight.",
+      "domains": [
+        "tractorsupply.com",
+        "www.tractorsupply.com",
+        "harborfreight.com",
+        "www.harborfreight.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 2000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.harborfreight.com/20v-brushless-cordless-12-in-drilldriver-kit-with-20-ah-battery-and-charger-59420.html",
+        "https://www.tractorsupply.com/tsc/product/countyline-3-point-box-blade-14201"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "hardware-farm-specs",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "hardware_farm_specs_html"
+        }
+      ]
+    },
+    {
       "id": "hathitrust",
       "name": "HathiTrust Digital Library",
       "category": "public-records",
@@ -10639,6 +11476,63 @@
       }
     },
     {
+      "id": "home-depot-lowes",
+      "name": "Home Depot & Lowe's Product JSON-LD",
+      "category": "commerce-social",
+      "description": "Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Home Depot and Lowe's product pages.",
+      "domains": [
+        "homedepot.com",
+        "www.homedepot.com",
+        "lowes.com",
+        "www.lowes.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 3000,
+      "max_concurrent": 1,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137",
+        "https://www.lowes.com/pd/DEWALT-20V-MAX-Drill/501326137"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "home-depot-lowes",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "home_depot_lowes_html"
+        }
+      ]
+    },
+    {
+      "id": "home-goods-jsonld",
+      "name": "US Home Goods Product JSON-LD",
+      "category": "commerce-social",
+      "description": "Structured Product and ProductGroup JSON-LD extractor for Wayfair and Overstock.",
+      "domains": [
+        "wayfair.com",
+        "www.wayfair.com",
+        "overstock.com",
+        "www.overstock.com"
+      ],
+      "auth_mode": "html",
+      "min_interval_ms": 2000,
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html",
+        "https://www.overstock.com/Home-Garden/accent-chair/1400001/product.html"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "home-goods-jsonld",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "home_goods_jsonld_html"
+        }
+      ]
+    },
+    {
       "id": "homebrew-formulae",
       "name": "Homebrew Formulae & Casks",
       "category": "developer",
@@ -11091,6 +11985,111 @@
             "linksVars": [
               "homepage",
               "downloadUrl"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hourly-smb-ats",
+      "name": "Hourly & SMB ATS (Hireology, ApplicantPro, Harri, Fountain, ClearCompany, Workstream)",
+      "category": "jobs",
+      "description": "Extracts JobPosting JSON-LD, Next.js SSR boards, and structured HTML job postings from Hireology, ApplicantPro, Harri, Fountain, ClearCompany, and Workstream.",
+      "domains": [
+        "www.applicantpro.com",
+        "www.clearcompany.com",
+        "app.hireology.com",
+        "harri.com",
+        "web.fountain.com",
+        "www.workstream.us"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://careers.hireology.com/hireology2/2908935/description",
+        "https://harri.com/Kitchen-Putters-Cw",
+        "https://web.fountain.com/apply/fountain"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "hourly-smb-ats",
+          "mode": "hourly_smb_ats_html",
+          "match": {
+            "excludeHosts": [
+              "recruiting.ultipro.com",
+              "recruiting.paylocity.com",
+              "app.dover.com",
+              "jobs.dover.com",
+              "jobs.smartrecruiters.com",
+              "*.oraclecloud.com",
+              "jobs.jobvite.com",
+              "app.clearcompany.com"
+            ],
+            "anyOf": [
+              {
+                "hostSubdomain": {
+                  "suffix": ".applicantpro.com",
+                  "param": "tenant",
+                  "reserved": [
+                    "www",
+                    "login",
+                    "admin"
+                  ]
+                },
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "www.applicantpro.com"
+                ],
+                "pathPrefix": "/careers",
+                "exactSegments": false
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".clearcompany.com",
+                  "param": "tenant",
+                  "reserved": [
+                    "app",
+                    "login",
+                    "admin"
+                  ]
+                },
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "careers.hireology.com",
+                  "app.hireology.com"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "harri.com",
+                  "www.harri.com"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "web.fountain.com"
+                ],
+                "pathPrefix": "/apply/",
+                "exactSegments": false
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".workstream.us",
+                  "param": "tenant",
+                  "reserved": [
+                    "app",
+                    "login",
+                    "api"
+                  ]
+                },
+                "exactSegments": false
+              }
             ]
           }
         }
@@ -12178,6 +13177,116 @@
       ]
     },
     {
+      "id": "jwplayer",
+      "name": "JW Player Delivery & Previews",
+      "category": "commerce-social",
+      "description": "Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirects to v2 media JSON, and JW Platform feeds.",
+      "domains": [
+        "cdn.jwplayer.com",
+        "content.jwplatform.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://cdn.jwplayer.com/v2/media/1b02B03R",
+        "https://cdn.jwplayer.com/previews/1b02B03R"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "cdn.jwplayer.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "v2",
+              {
+                "param": "kind",
+                "allowValues": [
+                  "media",
+                  "playlists"
+                ]
+              },
+              {
+                "param": "mediaId",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "jwplayer_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "cdn.jwplayer.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "previews",
+              {
+                "param": "mediaId",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://cdn.jwplayer.com/v2/media/{mediaId}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "jwplayer_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "content.jwplatform.com"
+            ],
+            "exactSegments": true,
+            "pathSuffix": ".json",
+            "pathSegments": [
+              "feeds",
+              {
+                "param": "mediaFile",
+                "charset": "url_seg",
+                "stripSuffix": ".json",
+                "minLen": 4,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "jwplayer_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "jwplayer",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "jwplayer_html"
+        }
+      ]
+    },
+    {
       "id": "kb-platform-pack",
       "name": "KB Platform Pack (Document360, Helpjuice, KnowledgeOwl)",
       "category": "developer",
@@ -12352,6 +13461,73 @@
             "exactSegments": false
           },
           "mode": "klevu_html"
+        }
+      ]
+    },
+    {
+      "id": "kroger",
+      "name": "Kroger Public Products API",
+      "category": "commerce-social",
+      "description": "Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata via the official Kroger v1 Products API.",
+      "domains": [
+        "kroger.com",
+        "www.kroger.com",
+        "api.kroger.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.kroger.com/p/organic-rolled-oats/0001111085135",
+        "https://api.kroger.com/v1/products/0001111085135"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "kroger.com",
+              "www.kroger.com"
+            ],
+            "exactSegments": false,
+            "pathSegments": [
+              "p",
+              {
+                "param": "slug",
+                "charset": "url_seg",
+                "maxLen": 200
+              },
+              {
+                "param": "upc",
+                "charset": "digits",
+                "minLen": 8,
+                "maxLen": 14
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://api.kroger.com/v1/products/{upc}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "kroger_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.kroger.com"
+            ],
+            "pathPrefix": "/v1/products"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "kroger_json"
+          }
         }
       ]
     },
@@ -13308,6 +14484,133 @@
       ]
     },
     {
+      "id": "medium",
+      "name": "Medium",
+      "category": "commerce-social",
+      "description": "Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, Medium RSS feeds, and Medium article HTML.",
+      "domains": [
+        "medium.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://medium.com/p/62edea66ffa4?format=json",
+        "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4",
+        "https://medium.com/feed/@medium"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "medium.com"
+            ],
+            "exactSegments": false,
+            "queryParams": [
+              {
+                "name": "format",
+                "param": "fmt",
+                "allowValues": [
+                  "json"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "medium_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "medium.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "p",
+              {
+                "param": "postId",
+                "charset": "alnum",
+                "minLen": 8,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://medium.com/p/{postId}?format=json",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "medium_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "medium.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "userHandle",
+                "charset": "at_handle",
+                "minLen": 2,
+                "maxLen": 80
+              },
+              {
+                "param": "slugId",
+                "charset": "slug",
+                "minLen": 10,
+                "maxLen": 200
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "setQueryParams": {
+              "format": "json"
+            },
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "medium_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "medium.com"
+            ],
+            "pathPrefix": "/feed/",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "medium_rss_xml"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "medium",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "medium_html"
+        }
+      ]
+    },
+    {
       "id": "medlineplus",
       "name": "NLM MedlinePlus",
       "category": "research-health",
@@ -13450,6 +14753,153 @@
             "exactSegments": false
           },
           "mode": "medusa_html"
+        }
+      ]
+    },
+    {
+      "id": "midmarket-career-portals",
+      "name": "Mid-Market Career Portals (Paycom, Paycor, ADP)",
+      "category": "jobs",
+      "description": "Extracts structured open roles from Paycom (/v4/ats/web.php/portal/ & /api/ats/job-postings/), ADP Workforce Now (/mascsr/default/careercenter/), and public Paycor career pages.",
+      "domains": [
+        "pc00.paycomonline.com",
+        "www.paycomonline.net",
+        "workforcenow.adp.com",
+        "recruiting.adp.com",
+        "www.paycor.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173AIE92874820ALRE20847CDE927PIW76526/career-page",
+        "https://www.paycor.com/company/careers/available-positions/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".paycomonline.net",
+              "param": "tenant",
+              "reserved": [
+                "login",
+                "auth",
+                "static",
+                "assets"
+              ]
+            },
+            "pathPrefix": "/api/ats/job-postings/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "paycom_json"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".paycomonline.com",
+              "param": "tenant",
+              "reserved": [
+                "login",
+                "auth",
+                "static",
+                "assets"
+              ]
+            },
+            "pathPrefix": "/api/ats/job-postings/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "paycom_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "workforcenow.adp.com",
+              "recruiting.adp.com"
+            ],
+            "pathPrefix": "/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "jsonMode": "adp_wfn_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "midmarket-career-portals",
+          "mode": "midmarket_career_html",
+          "match": {
+            "excludeHosts": [
+              "recruiting.ultipro.com",
+              "recruiting.paylocity.com",
+              "app.dover.com",
+              "jobs.dover.com",
+              "jobs.smartrecruiters.com",
+              "*.oraclecloud.com",
+              "jobs.jobvite.com",
+              "recruitingbypaycor.com"
+            ],
+            "anyOf": [
+              {
+                "hostSubdomain": {
+                  "suffix": ".paycomonline.net",
+                  "param": "tenant",
+                  "reserved": [
+                    "login",
+                    "auth",
+                    "static",
+                    "assets"
+                  ]
+                },
+                "pathPrefix": "/v4/ats/web.php/portal/"
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".paycomonline.com",
+                  "param": "tenant",
+                  "reserved": [
+                    "login",
+                    "auth",
+                    "static",
+                    "assets"
+                  ]
+                },
+                "pathPrefix": "/v4/ats/web.php/portal/"
+              },
+              {
+                "hosts": [
+                  "workforcenow.adp.com",
+                  "recruiting.adp.com"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hosts": [
+                  "www.paycor.com"
+                ],
+                "pathPrefix": "/company/careers",
+                "exactSegments": false
+              }
+            ]
+          }
         }
       ]
     },
@@ -13801,6 +15251,210 @@
             "exactSegments": false
           },
           "mode": "ncua_html"
+        }
+      ]
+    },
+    {
+      "id": "newsletter-archives",
+      "name": "Newsletter Archives (Beehiiv / Ghost / Buttondown / Kit)",
+      "category": "commerce-social",
+      "description": "Extracts Ghost Content API posts, scoped Beehiiv/Ghost/Buttondown RSS feeds, and newsletter archive HTML pages.",
+      "domains": [
+        "ghost.org",
+        "buttondown.com",
+        "rss.beehiiv.com",
+        "milkroad.beehiiv.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://ghost.org/changelog/rss/",
+        "https://buttondown.com/hillelwayne/rss",
+        "https://buttondown.com/hillelwayne/archive/my-least-favorite-example-in-software-engineering/",
+        "https://milkroad.beehiiv.com/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "pathPrefix": "/ghost/api/content/posts",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "newsletter_ghost_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "rss.beehiiv.com"
+            ],
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newsletter_rss_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "buttondown.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "pub",
+                "charset": "slug",
+                "minLen": 1,
+                "maxLen": 80
+              },
+              "rss"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newsletter_rss_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "ghost.org"
+            ],
+            "pathEquals": [
+              "/changelog/rss",
+              "/changelog/rss/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newsletter_rss_xml"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".beehiiv.com",
+              "param": "pub"
+            },
+            "pathEquals": [
+              "/feed",
+              "/rss"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newsletter_rss_xml"
+          }
+        },
+        {
+          "match": {
+            "hostSubdomain": {
+              "suffix": ".ghost.io",
+              "param": "pub"
+            },
+            "pathEquals": [
+              "/rss",
+              "/rss/",
+              "/feed",
+              "/feed/"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newsletter_rss_xml"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "newsletter-archives",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "newsletter_archives_html"
+        }
+      ]
+    },
+    {
+      "id": "newswire-pack",
+      "name": "Newswire Pack (PR Newswire / Business Wire / GlobeNewswire)",
+      "category": "commerce-social",
+      "description": "Extracts PR Newswire, Business Wire, and GlobeNewswire RSS feeds and NewsArticle HTML press releases.",
+      "domains": [
+        "www.prnewswire.com",
+        "prnewswire.com",
+        "www.businesswire.com",
+        "businesswire.com",
+        "www.globenewswire.com",
+        "globenewswire.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.prnewswire.com/rss/news-releases-list.rss",
+        "https://www.prnewswire.com/news-releases/binance-secures-in-principle-approval-in-gelephu-mindfulness-city-plans-asia-hub-in-bhutan-302951995.html"
+      ],
+      "routes": [
+        {
+          "match": {
+            "anyOf": [
+              {
+                "pathPrefix": "/rss/"
+              },
+              {
+                "pathPrefix": "/RssFeed/"
+              },
+              {
+                "pathPrefix": "/feed/"
+              },
+              {
+                "pathSuffix": ".rss"
+              }
+            ],
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml"
+          },
+          "extract": {
+            "textMode": "newswire_rss_xml"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "newswire-pack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "newswire_html"
         }
       ]
     },
@@ -15254,6 +16908,74 @@
       ]
     },
     {
+      "id": "npr-pbs",
+      "name": "NPR & PBS NewsHour",
+      "category": "commerce-social",
+      "description": "Extracts NPR/PBS RSS XML feeds, text.npr.org stories, and NPR/PBS article HTML.",
+      "domains": [
+        "www.npr.org",
+        "npr.org",
+        "text.npr.org",
+        "feeds.npr.org",
+        "www.pbs.org",
+        "pbs.org"
+      ],
+      "auth_mode": "html",
+      "exampleUrls": [
+        "https://text.npr.org/nx-s1-6037854",
+        "https://feeds.npr.org/1001/rss.xml",
+        "https://www.pbs.org/newshour/feeds/rss/headlines"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "feeds.npr.org"
+            ],
+            "pathSuffix": ".xml",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml",
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "textMode": "npr_pbs_rss_xml"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "www.pbs.org",
+              "pbs.org"
+            ],
+            "pathPrefix": "/newshour/feeds/rss/",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/rss+xml",
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "textMode": "npr_pbs_rss_xml"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "npr-pbs",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "npr_pbs_html"
+        }
+      ]
+    },
+    {
       "id": "nps",
       "name": "National Park Service (NPS)",
       "category": "public-records",
@@ -15423,6 +17145,131 @@
           "extract": {
             "jsonMode": "nuget_registration"
           }
+        }
+      ]
+    },
+    {
+      "id": "nyt-api",
+      "name": "New York Times API & News",
+      "category": "commerce-social",
+      "description": "Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_API_KEY and NewsArticle HTML fallback.",
+      "domains": [
+        "api.nytimes.com",
+        "www.nytimes.com",
+        "nytimes.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://api.nytimes.com/svc/topstories/v2/home.json",
+        "https://www.nytimes.com/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.nytimes.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "svc",
+              "search",
+              "v2",
+              "articlesearch.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "nyt_api_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.nytimes.com"
+            ],
+            "exactSegments": true,
+            "pathSuffix": ".json",
+            "pathSegments": [
+              "svc",
+              "topstories",
+              "v2",
+              {
+                "param": "section",
+                "charset": "slug",
+                "stripSuffix": ".json",
+                "minLen": 2,
+                "maxLen": 40
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "nyt_api_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.nytimes.com"
+            ],
+            "exactSegments": true,
+            "pathSuffix": ".json",
+            "pathSegments": [
+              "svc",
+              "mostpopular",
+              "v2",
+              {
+                "param": "kind",
+                "allowValues": [
+                  "emailed",
+                  "shared",
+                  "viewed"
+                ]
+              },
+              {
+                "param": "period",
+                "charset": "digits",
+                "stripSuffix": ".json",
+                "allowValues": [
+                  "1",
+                  "7",
+                  "30"
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "nyt_api_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "nyt-api",
+          "match": {
+            "hosts": [
+              "www.nytimes.com",
+              "nytimes.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "nyt_html"
         }
       ]
     },
@@ -17519,6 +19366,62 @@
       ]
     },
     {
+      "id": "podcasts-apple-lookup",
+      "name": "Apple Podcasts & iTunes Lookup",
+      "category": "commerce-social",
+      "description": "Extracts iTunes Lookup JSON for podcast metadata and Apple Podcasts HTML schema:show + serialized-server-data without cross-domain twins.",
+      "domains": [
+        "podcasts.apple.com",
+        "itunes.apple.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://itunes.apple.com/lookup?id=1200361736&entity=podcast",
+        "https://podcasts.apple.com/us/podcast/the-daily/id1200361736"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "itunes.apple.com"
+            ],
+            "pathEquals": [
+              "/lookup"
+            ],
+            "queryParams": [
+              {
+                "name": "id",
+                "param": "itunesId",
+                "charset": "digits",
+                "minLen": 3,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "apple_podcast_lookup_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "podcasts-apple-lookup",
+          "match": {
+            "hosts": [
+              "podcasts.apple.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "podcasts_apple_html"
+        }
+      ]
+    },
+    {
       "id": "polymarket",
       "name": "Polymarket Prediction Markets",
       "category": "finance",
@@ -17802,6 +19705,92 @@
             "exactSegments": false
           },
           "mode": "prestashop_html"
+        }
+      ]
+    },
+    {
+      "id": "product-feed-discovery",
+      "name": "Storefront Product Feed Discovery",
+      "category": "commerce-social",
+      "description": "Universal XML/Atom/RSS parser for storefront product discovery endpoints (/products.atom, /feed/, and /sitemap_products_*.xml).",
+      "domains": [
+        "storefrontfeed.example.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://www.gymshark.com/sitemap_products_1.xml",
+        "https://storefrontfeed.example.com/products.atom"
+      ],
+      "routes": [
+        {
+          "match": {
+            "excludeHosts": [
+              "feeds.npr.org",
+              "npr.org",
+              "www.npr.org",
+              "pbs.org",
+              "www.pbs.org",
+              "prnewswire.com",
+              "www.prnewswire.com",
+              "businesswire.com",
+              "www.businesswire.com",
+              "globenewswire.com",
+              "www.globenewswire.com",
+              "medium.com",
+              "www.medium.com",
+              "*.medium.com",
+              "ghost.org",
+              "www.ghost.org",
+              "*.ghost.io",
+              "buttondown.com",
+              "www.buttondown.com",
+              "buttondown.email",
+              "rss.beehiiv.com",
+              "milkroad.beehiiv.com",
+              "*.beehiiv.com",
+              "wordpress.org",
+              "www.wordpress.org",
+              "*.wordpress.com",
+              "weworkremotely.com",
+              "www.weworkremotely.com",
+              "bicycleretailer.com",
+              "www.bicycleretailer.com",
+              "earthquake.usgs.gov",
+              "api.nasa.gov",
+              "recruiting.paylocity.com",
+              "app.jazz.co",
+              "*.applytojob.com",
+              "www.fpds.gov",
+              "fpds.gov",
+              "*.substack.com",
+              "substack.com",
+              "careers.*.com",
+              "jobs.*.com"
+            ],
+            "anyOf": [
+              {
+                "pathEquals": [
+                  "/products.atom",
+                  "/feed",
+                  "/feed/"
+                ]
+              },
+              {
+                "pathPrefix": "/sitemap_products_",
+                "pathSuffix": ".xml"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "text",
+            "accept": "application/atom+xml",
+            "maxBytes": 4194304
+          },
+          "extract": {
+            "textMode": "product_feed_discovery_xml"
+          }
         }
       ]
     },
@@ -20669,6 +22658,104 @@
       }
     },
     {
+      "id": "rumble-odysee",
+      "name": "Rumble & Odysee Video",
+      "category": "commerce-social",
+      "description": "Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee HTML without hitting disallowed rumble.com/api/* routes.",
+      "domains": [
+        "rumble.com",
+        "www.rumble.com",
+        "odysee.com",
+        "www.odysee.com",
+        "api.na-backend.odysee.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e",
+        "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json",
+        "https://odysee.com/@Odysee:8"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "odysee.com",
+              "www.odysee.com"
+            ],
+            "pathEquals": [
+              "/$/oembed"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "rumble_odysee_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "odysee.com",
+              "www.odysee.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "chan",
+                "charset": "at_handle",
+                "minLen": 2,
+                "maxLen": 100
+              },
+              {
+                "param": "claimSlug",
+                "charset": "url_seg",
+                "minLen": 2,
+                "maxLen": 180
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/$/oembed?url=https%3A%2F%2F{host}%2F{chan}%2F{claimSlug}&format=json",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "rumble_odysee_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.na-backend.odysee.com"
+            ],
+            "pathEquals": [
+              "/api/v1/proxy"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "rumble_odysee_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "rumble-odysee",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "rumble_odysee_html"
+        }
+      ]
+    },
+    {
       "id": "rxnorm-rxnav",
       "name": "NLM RxNorm / RxNav",
       "category": "research-health",
@@ -23334,6 +25421,64 @@
       ]
     },
     {
+      "id": "state-workforce-boards",
+      "name": "State Workforce & Public Job Boards",
+      "category": "jobs",
+      "description": "Extracts structured public job postings from state workforce portals (jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, usnlx.com) with Rule 5 honest fallbacks.",
+      "domains": [
+        "statejobs.ny.gov",
+        "calcareers.ca.gov",
+        "usnlx.com"
+      ],
+      "universalEngine": true,
+      "auth_mode": "html",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/",
+        "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697",
+        "https://calcareers.ca.gov/CalHrPublic/Search/JobSearchResults.aspx"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "state-workforce-boards",
+          "mode": "state_workforce_boards_html",
+          "match": {
+            "excludeHosts": [
+              "governmentjobs.com",
+              "*.governmentjobs.com",
+              "workintexas.com",
+              "*.workintexas.com"
+            ],
+            "anyOf": [
+              {
+                "hosts": [
+                  "jobs.myflorida.com",
+                  "statejobs.ny.gov",
+                  "calcareers.ca.gov",
+                  "www.calcareers.ca.gov",
+                  "usnlx.com",
+                  "www.usnlx.com"
+                ],
+                "exactSegments": false
+              },
+              {
+                "hostSubdomain": {
+                  "suffix": ".usnlx.com",
+                  "param": "state",
+                  "reserved": [
+                    "www",
+                    "api",
+                    "login"
+                  ]
+                },
+                "exactSegments": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "status-page-pack",
       "name": "Status Page Pack",
       "category": "developer",
@@ -23636,6 +25781,28 @@
       ]
     },
     {
+      "id": "target",
+      "name": "Target (Detect-Only + JSON-LD Fallback)",
+      "category": "commerce-social",
+      "description": "Detect-only guardrail for Target: strictly blocks unofficial redsky JSON endpoints while allowing clean schema.org Product JSON-LD fallback on public product pages.",
+      "domains": [
+        "target.com",
+        "www.target.com",
+        "redsky.target.com"
+      ],
+      "auth_mode": "detect-only",
+      "exampleUrls": [
+        "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
+      ],
+      "detect_only": {
+        "official_api": "Target Partner / Affiliate Product API",
+        "recommended_mcp": "target-official-mcp",
+        "allow_json_ld_fallback": true,
+        "reason": "Target unofficial redsky JSON endpoints are banned; only public JSON-LD Product schema fallback or official API/MCP access is permitted.",
+        "guidance": "Use the official API or user-authorized MCP; unofficial Target redsky endpoints are prohibited (public JSON-LD fallback only when present)."
+      }
+    },
+    {
       "id": "teamtailor",
       "name": "Teamtailor Career Portals",
       "category": "jobs",
@@ -23743,6 +25910,42 @@
           ]
         }
       }
+    },
+    {
+      "id": "tech-job-boards-jsonld",
+      "name": "Tech Job Boards (BuiltIn, Wellfound, Dice)",
+      "category": "jobs",
+      "description": "Extracts JobPosting JSON-LD (including HTML-entity-encoded application/ld&#x2B;json) from BuiltIn, Wellfound, and Dice while honoring robots.txt and rejecting Cloudflare Turnstile/SPA shells.",
+      "domains": [
+        "builtin.com",
+        "www.builtin.com",
+        "wellfound.com",
+        "www.wellfound.com",
+        "dice.com",
+        "www.dice.com"
+      ],
+      "auth_mode": "html",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://builtin.com/job/executive-employee-social-media-vice-president/12592638"
+      ],
+      "htmlRoutes": [
+        {
+          "id": "tech-job-boards-jsonld",
+          "mode": "tech_job_boards_jsonld_html",
+          "match": {
+            "hosts": [
+              "builtin.com",
+              "www.builtin.com",
+              "wellfound.com",
+              "www.wellfound.com",
+              "dice.com",
+              "www.dice.com"
+            ],
+            "exactSegments": false
+          }
+        }
+      ]
     },
     {
       "id": "terraform-registry",
@@ -25344,6 +27547,109 @@
       ]
     },
     {
+      "id": "twitch-kick",
+      "name": "Twitch & Kick Streaming",
+      "category": "commerce-social",
+      "description": "Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs plus Twitch/Kick channel HTML.",
+      "domains": [
+        "api.twitch.tv",
+        "www.twitch.tv",
+        "twitch.tv",
+        "api.kick.com",
+        "kick.com",
+        "www.kick.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://kick.com/api/v2/channels/kick",
+        "https://www.twitch.tv/twitch",
+        "https://kick.com/kick",
+        "https://api.twitch.tv/helix/users?login=twitch"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "api.twitch.tv"
+            ],
+            "pathPrefix": "/helix/",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "twitch_kick_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "api.kick.com"
+            ],
+            "pathPrefix": "/public/v1/",
+            "exactSegments": false
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "twitch_kick_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "kick.com",
+              "www.kick.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "api",
+              "v2",
+              "channels",
+              {
+                "param": "slug",
+                "charset": "slug",
+                "minLen": 1,
+                "maxLen": 80
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "auth_mode": "pub"
+          },
+          "extract": {
+            "jsonMode": "twitch_kick_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "twitch-kick",
+          "match": {
+            "hosts": [
+              "www.twitch.tv",
+              "twitch.tv",
+              "kick.com",
+              "www.kick.com"
+            ],
+            "exactSegments": false
+          },
+          "mode": "twitch_kick_html"
+        }
+      ]
+    },
+    {
       "id": "ukg-paylocity-dover",
       "name": "UKG Pro, Paylocity & Dover Job Boards",
       "category": "jobs",
@@ -25736,6 +28042,64 @@
               "zipLink",
               "modsLink"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "usajobs",
+      "name": "USAJOBS Federal Jobs",
+      "category": "jobs",
+      "description": "Extracts federal job search listings and codelists from data.usajobs.gov (with Authorization-Key + User-Agent) and JobPosting/HTML job details from www.usajobs.gov.",
+      "domains": [
+        "data.usajobs.gov",
+        "www.usajobs.gov",
+        "usajobs.gov"
+      ],
+      "auth_mode": "key",
+      "user_agent_profile": "usajobs",
+      "strict_robots": true,
+      "exampleUrls": [
+        "https://data.usajobs.gov/api/search?Keyword=software",
+        "https://www.usajobs.gov/Search/Results?k=software"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "data.usajobs.gov"
+            ],
+            "anyOf": [
+              {
+                "pathPrefix": "/api/search"
+              },
+              {
+                "pathPrefix": "/api/codelist/"
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 4194304,
+            "auth_mode": "key"
+          },
+          "extract": {
+            "jsonMode": "usajobs_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "usajobs",
+          "mode": "usajobs_html",
+          "match": {
+            "hosts": [
+              "www.usajobs.gov",
+              "usajobs.gov"
+            ],
+            "exactSegments": false
           }
         }
       ]
@@ -26642,6 +29006,103 @@
       ]
     },
     {
+      "id": "vimeo",
+      "name": "Vimeo Video & oEmbed",
+      "category": "commerce-social",
+      "description": "Extracts Vimeo video and player embed metadata via Vimeo oEmbed JSON and VideoObject HTML fallback.",
+      "domains": [
+        "vimeo.com",
+        "www.vimeo.com",
+        "player.vimeo.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://vimeo.com/76979871",
+        "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871",
+        "https://player.vimeo.com/video/76979871"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "vimeo.com",
+              "www.vimeo.com"
+            ],
+            "pathEquals": [
+              "/api/oembed.json"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vimeo_oembed_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "vimeo.com",
+              "www.vimeo.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              {
+                "param": "videoId",
+                "charset": "digits",
+                "minLen": 4,
+                "maxLen": 15
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F{videoId}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vimeo_oembed_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "player.vimeo.com"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "video",
+              {
+                "param": "videoId",
+                "charset": "digits",
+                "minLen": 4,
+                "maxLen": 15
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F{videoId}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "vimeo_oembed_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "vimeo",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "vimeo_html"
+        }
+      ]
+    },
+    {
       "id": "vtex",
       "name": "VTEX Storefronts & Catalog API",
       "category": "commerce-social",
@@ -26717,6 +29178,89 @@
             "exactSegments": false
           },
           "mode": "vtex_html"
+        }
+      ]
+    },
+    {
+      "id": "walmart",
+      "name": "Walmart Official Affiliate/IO API",
+      "category": "commerce-social",
+      "description": "Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of walmart.com).",
+      "domains": [
+        "walmart.com",
+        "www.walmart.com",
+        "developer.api.walmart.com"
+      ],
+      "auth_mode": "key",
+      "exampleUrls": [
+        "https://www.walmart.com/ip/132000132",
+        "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "walmart.com",
+              "www.walmart.com"
+            ],
+            "anyOf": [
+              {
+                "exactSegments": true,
+                "pathSegments": [
+                  "ip",
+                  {
+                    "param": "itemId",
+                    "charset": "digits",
+                    "minLen": 4,
+                    "maxLen": 16
+                  }
+                ]
+              },
+              {
+                "exactSegments": false,
+                "pathSegments": [
+                  "ip",
+                  {
+                    "param": "slug",
+                    "charset": "url_seg",
+                    "maxLen": 200
+                  },
+                  {
+                    "param": "itemId",
+                    "charset": "digits",
+                    "minLen": 4,
+                    "maxLen": 16
+                  }
+                ]
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/{itemId}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "walmart_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "developer.api.walmart.com"
+            ],
+            "pathPrefix": "/api-proxy/"
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json",
+            "maxBytes": 2097152
+          },
+          "extract": {
+            "jsonMode": "walmart_json"
+          }
         }
       ]
     },
@@ -27404,6 +29948,92 @@
       ]
     },
     {
+      "id": "wistia",
+      "name": "Wistia Video Hosting",
+      "category": "commerce-social",
+      "description": "Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while respecting robots.txt /oembed disallow and rejecting login walls.",
+      "domains": [
+        "fast.wistia.com",
+        "fast.wistia.net",
+        "home.wistia.com",
+        "wistia.com",
+        "www.wistia.com"
+      ],
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://fast.wistia.com/embed/medias/29b0fbf547.json",
+        "https://fast.wistia.com/embed/iframe/29b0fbf547",
+        "https://wistia.com/learn/production/what-is-a-video-podcast"
+      ],
+      "routes": [
+        {
+          "match": {
+            "hosts": [
+              "fast.wistia.com",
+              "fast.wistia.net"
+            ],
+            "exactSegments": true,
+            "pathSuffix": ".json",
+            "pathSegments": [
+              "embed",
+              "medias",
+              {
+                "param": "mediaId",
+                "charset": "alnum",
+                "stripSuffix": ".json",
+                "minLen": 6,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "wistia_media_json"
+          }
+        },
+        {
+          "match": {
+            "hosts": [
+              "fast.wistia.com",
+              "fast.wistia.net"
+            ],
+            "exactSegments": true,
+            "pathSegments": [
+              "embed",
+              "iframe",
+              {
+                "param": "mediaId",
+                "charset": "alnum",
+                "minLen": 6,
+                "maxLen": 20
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "https://{host}/embed/medias/{mediaId}.json",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "wistia_media_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "wistia",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "wistia_html"
+        }
+      ]
+    },
+    {
       "id": "wix-stores",
       "name": "Wix Stores",
       "category": "commerce-social",
@@ -27502,6 +30132,103 @@
             "exactSegments": false
           },
           "mode": "woocommerce_html"
+        }
+      ]
+    },
+    {
+      "id": "wordpress-vip-newspack",
+      "name": "WordPress VIP & Newspack",
+      "category": "commerce-social",
+      "description": "Extracts WP REST v2 posts/pages JSON twins and Newspack/WP-VIP article HTML without colliding with WooCommerce or standard WordPress blogs.",
+      "domains": [
+        "calmatters.org",
+        "missionlocal.org",
+        "www.berkeleyside.org"
+      ],
+      "universalEngine": true,
+      "auth_mode": "pub",
+      "exampleUrls": [
+        "https://calmatters.org/wp-json/wp/v2/posts/516249",
+        "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+      ],
+      "routes": [
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "wp-json",
+              "wp",
+              "v2",
+              "posts"
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "wp_vip_posts_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "wp-json",
+              "wp",
+              "v2",
+              "posts",
+              {
+                "param": "postId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "wp_vip_posts_json"
+          }
+        },
+        {
+          "match": {
+            "exactSegments": true,
+            "pathSegments": [
+              "wp-json",
+              "wp",
+              "v2",
+              "pages",
+              {
+                "param": "pageId",
+                "charset": "digits",
+                "minLen": 1,
+                "maxLen": 16
+              }
+            ]
+          },
+          "twin": {
+            "fetchUrl": "{requestUrl}",
+            "kind": "json",
+            "accept": "application/json"
+          },
+          "extract": {
+            "jsonMode": "wp_vip_posts_json"
+          }
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "wordpress-vip-newspack",
+          "match": {
+            "exactSegments": false
+          },
+          "mode": "wp_vip_newspack_html"
         }
       ]
     },

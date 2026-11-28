@@ -1,0 +1,36 @@
+{
+  "adapterId": "wistia",
+  "mode": "twin",
+  "inputUrl": "https://fast.wistia.com/embed/iframe/29b0fbf547",
+  "expectedFetchUrl": "https://fast.wistia.com/embed/medias/29b0fbf547.json",
+  "mockPayload": "{\"media\":{\"hashedId\":\"29b0fbf547\",\"name\":\"Wistia Product Demo\",\"duration\":95.4,\"createdAt\":1700000000,\"description\":\"<p>Interactive video hosting walkthrough.</p>\",\"assets\":[{\"type\":\"OriginalFile\",\"width\":1920,\"height\":1080,\"url\":\"https://embed-ssl.wistia.com/deliveries/29b0fbf547.mp4\"}]}}",
+  "expectTitleIncludes": "Wistia Product Demo",
+  "expectMarkdownIncludes": [
+    "29b0fbf547",
+    "1920x1080",
+    "Interactive video hosting walkthrough."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-error-json",
+      "status": 404,
+      "payload": "{\"error\":true,\"message\":\"Media not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://fast.wistia.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "wistia-login-wall-html",
+      "status": 200,
+      "payload": "<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>"
+    },
+    {
+      "name": "empty-media-json",
+      "status": 200,
+      "payload": "{\"media\":{}}"
+    }
+  ]
+}

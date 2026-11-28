@@ -263,3 +263,164 @@ func TestClassifyContentStateWave2CM3BRemediations(t *testing.T) {
 		})
 	}
 }
+
+func TestClassifyContentStateWave2DM4ARemediations(t *testing.T) {
+	// 1. HTTP 503 maintenance & 402 Access Restricted HTML pages must classify as temporarily_unavailable.
+	unavailCases := []struct {
+		name   string
+		status int
+		raw    string
+		md     string
+		title  string
+	}{
+		{
+			name:   "503 scheduled maintenance",
+			status: 503,
+			raw:    `<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>`,
+			md:     "# Down for Maintenance",
+			title:  "Scheduled Maintenance",
+		},
+		{
+			name:   "503 service unavailable",
+			status: 503,
+			raw:    `<html><head><title>Service Unavailable</title></head><body><h1>503 Service Unavailable</h1></body></html>`,
+			md:     "# 503 Service Unavailable",
+			title:  "Service Unavailable",
+		},
+		{
+			name:   "402 access restricted",
+			status: 402,
+			raw:    `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access from this network.</p></body></html>`,
+			md:     "# Access Restricted\n\nWe're unable to allow access from this network.",
+			title:  "Access Restricted",
+		},
+	}
+	for _, tc := range unavailCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   tc.status,
+				URL:      "https://example.com/item",
+				FinalURL: "https://example.com/item",
+				Title:    tc.title,
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "temporarily_unavailable" {
+				t.Fatalf("%s: got state=%q (%s), want temporarily_unavailable", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 2. HTTP 404 / 401 JSON error envelopes (objects, WP REST, arrays, XSSI-prefixed) must classify as soft_404.
+	apiErrCases := []struct {
+		name   string
+		status int
+		raw    string
+		md     string
+	}{
+		{
+			name:   "BestBuy errorCode/errorMessage 404",
+			status: 404,
+			raw:    `{"errorCode":"404","errorMessage":"The requested SKU was not found."}`,
+			md:     "```json\n{\"errorCode\":\"404\",\"errorMessage\":\"The requested SKU was not found.\"}\n```",
+		},
+		{
+			name:   "WP REST 404 code + data.status",
+			status: 404,
+			raw:    `{"code":"rest_post_invalid_id","message":"Invalid post ID.","data":{"status":404}}`,
+			md:     "```json\n{\"code\":\"rest_post_invalid_id\",\"message\":\"Invalid post ID.\",\"data\":{\"status\":404}}\n```",
+		},
+		{
+			name:   "Apple lookup errorMessage 404",
+			status: 404,
+			raw:    `{"errorMessage":"Invalid value(s) for key(s): [id]","queryParameters":{"id":"0"}}`,
+			md:     "```json\n{\"errorMessage\":\"Invalid value(s) for key(s): [id]\"}\n```",
+		},
+		{
+			name:   "JWPlayer status 404 + message",
+			status: 404,
+			raw:    `{"message":"Cannot get media 8L4mSJXS: not found","status":404}`,
+			md:     "```json\n{\"message\":\"Cannot get media 8L4mSJXS: not found\",\"status\":404}\n```",
+		},
+		{
+			name:   "Twitch 401 unauthorized JSON",
+			status: 401,
+			raw:    `{"error":"Unauthorized","status":401,"message":"Invalid OAuth token"}`,
+			md:     "```json\n{\"error\":\"Unauthorized\",\"status\":401,\"message\":\"Invalid OAuth token\"}\n```",
+		},
+		{
+			name:   "NYT 401 Apigee fault JSON",
+			status: 401,
+			raw:    `{"fault":{"faultstring":"Failed to resolve API Key variable request.queryparam.api-key","detail":{"errorcode":"steps.oauth.v2.FailedToResolveAPIKey"}}}`,
+			md:     "```json\n{\"fault\":{\"faultstring\":\"Failed\"}}\n```",
+		},
+		{
+			name:   "Brightcove 404 JSON error array",
+			status: 404,
+			raw:    `[{"error_code":"VIDEO_NOT_FOUND","message":"The video was not found."}]`,
+			md:     "VIDEO_NOT_FOUND: The video was not found.",
+		},
+		{
+			name:   "Brightcove 401 JSON error array",
+			status: 401,
+			raw:    `[{"error_code":"INVALID_POLICY_KEY","message":"Policy key invalid."}]`,
+			md:     "INVALID_POLICY_KEY: Policy key invalid.",
+		},
+		{
+			name:   "Medium XSSI-prefixed 404 JSON error",
+			status: 404,
+			raw:    `])}while(1);</x>{"success":false,"error":"Post not found"}`,
+			md:     `])}while(1);</x>{"success":false,"error":"Post not found"}`,
+		},
+	}
+	for _, tc := range apiErrCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ClassifyContentStateFull(ContentStateInput{
+				Status:   tc.status,
+				URL:      "https://api.example.com/item",
+				FinalURL: "https://api.example.com/item",
+				RawHTML:  tc.raw,
+				Markdown: tc.md,
+			})
+			if got.State != "soft_404" {
+				t.Fatalf("%s: got state=%q (%s), want soft_404", tc.name, got.State, got.Reason)
+			}
+		})
+	}
+
+	// 3. Login heading without <input type="password"> (e.g., Wistia login wall) must classify as login_wall.
+	wistiaLogin := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://fast.wistia.com/embed/medias/123",
+		FinalURL: "https://fast.wistia.com/embed/medias/123",
+		Title:    "Sign in to your Wistia account",
+		RawHTML:  `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`,
+		Markdown: "# Sign in to your Wistia account",
+	})
+	if wistiaLogin.State != "login_wall" {
+		t.Fatalf("wistia login wall: got state=%q (%s), want login_wall", wistiaLogin.State, wistiaLogin.Reason)
+	}
+
+	// 4. Entity-encoded ld&#x2B;json rich schema must still veto maintenance/soft-404 false positives.
+	ldEntityRich := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://builtin.com/job/staff-backend-engineer/1",
+		FinalURL: "https://builtin.com/job/staff-backend-engineer/1",
+		Title:    "Staff Backend Engineer",
+		RawHTML:  `<html><head><title>Staff Backend Engineer</title><script type="application/ld&#x2B;json">{"@type":"JobPosting","title":"Staff Backend Engineer"}</script></head><body><p>Our service is temporarily unavailable for walk-ins, apply online. Check back soon.</p></body></html>`,
+		Markdown: "Our service is temporarily unavailable for walk-ins, apply online. Check back soon.",
+	})
+	if ldEntityRich.State != "active" {
+		t.Fatalf("ld&#x2B;json rich schema veto: got state=%q (%s), want active", ldEntityRich.State, ldEntityRich.Reason)
+	}
+
+	// 5. SEC-R3-B8 plain-text 404 without rawHTML/soft-404 cues must remain active.
+	secR3B8 := ClassifyContentStateFull(ContentStateInput{
+		Status:   404,
+		Markdown: "plain active text",
+		Rendered: true,
+	})
+	if secR3B8.State != "active" {
+		t.Fatalf("SEC-R3-B8 plain-text 404: got state=%q (%s), want active", secR3B8.State, secR3B8.Reason)
+	}
+}

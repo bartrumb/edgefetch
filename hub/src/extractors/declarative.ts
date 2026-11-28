@@ -518,7 +518,28 @@ export type DeclarativeJsonMode =
   | 'national_archives_json'
   | 'dpla_json'
   | 'smithsonian_open_access_json'
-  | 'hathitrust_json';
+  | 'hathitrust_json'
+  | 'bestbuy_json'
+  | 'walmart_json'
+  | 'ebay_json'
+  | 'etsy_json'
+  | 'kroger_json'
+  | 'wp_vip_posts_json'
+  | 'nyt_api_json'
+  | 'medium_json'
+  | 'newsletter_ghost_json'
+  | 'apple_podcast_lookup_json'
+  | 'vimeo_oembed_json'
+  | 'wistia_media_json'
+  | 'brightcove_playback_json'
+  | 'jwplayer_json'
+  | 'twitch_kick_json'
+  | 'rumble_odysee_json'
+  | 'usajobs_json'
+  | 'paycom_json'
+  | 'adp_wfn_json'
+  | 'eightfold_job_json'
+  | 'eightfold_board_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -536,7 +557,14 @@ export interface DeclarativeExtractSpec {
     | 'dailymed_spl_xml'
     | 'medlineplus_xml'
     | 'fueleconomy_xml'
-    | 'usgs_water_rdb';
+    | 'usgs_water_rdb'
+    | 'google_shopping_feed_xml'
+    | 'product_feed_discovery_xml'
+    | 'npr_pbs_rss_xml'
+    | 'medium_xssi_json'
+    | 'medium_rss_xml'
+    | 'newsletter_rss_xml'
+    | 'newswire_rss_xml';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -735,7 +763,34 @@ export type DeclarativeHtmlMode =
   | 'chronicling_america_html'
   | 'national_archives_html'
   | 'dpla_html'
-  | 'smithsonian_open_access_html';
+  | 'smithsonian_open_access_html'
+  | 'home_depot_lowes_html'
+  | 'electronics_retail_specs_html'
+  | 'home_goods_jsonld_html'
+  | 'auto_parts_fitment_html'
+  | 'hardware_farm_specs_html'
+  | 'brightspot_html'
+  | 'gannett_usatoday_html'
+  | 'wp_vip_newspack_html'
+  | 'nyt_html'
+  | 'npr_pbs_html'
+  | 'ap_news_html'
+  | 'medium_html'
+  | 'newsletter_archives_html'
+  | 'newswire_html'
+  | 'podcasts_apple_html'
+  | 'vimeo_html'
+  | 'wistia_html'
+  | 'brightcove_html'
+  | 'jwplayer_html'
+  | 'twitch_kick_html'
+  | 'rumble_odysee_html'
+  | 'usajobs_html'
+  | 'midmarket_career_html'
+  | 'hourly_smb_ats_html'
+  | 'enterprise_ats_full_html'
+  | 'tech_job_boards_jsonld_html'
+  | 'state_workforce_boards_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

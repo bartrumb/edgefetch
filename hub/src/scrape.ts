@@ -8,13 +8,14 @@
  *    and tracked in `META` D1 `documents` with `(content_sha256, format, pipeline_version)` uniqueness.
  */
 
-import { clampMaxAgeMsByPolicy, resolveAdapterPolicyForUrl } from './adapter-policy';
+import { clampMaxAgeMsByPolicy, isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
   fetchWithOfficialApiKey,
   hasExplicitCallerApiKeys,
   isSameApiEndpointOriginAndPath,
+  resolveOfficialApiExtraHeaders,
   resolveOfficialApiKey,
   resolveOfficialApiProviderSpecForUrl,
   scrubSecretFromText,
@@ -3650,9 +3651,12 @@ export async function executeScrapeCall(params: {
         : rawRenderModeStrEarly === 'off'
           ? 'off'
           : 'auto';
+  const earlyTwinCandidate = !detectOnlyJsonLdOnly
+    ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+    : null;
   const earlyRegistryTwin =
-    !detectOnlyJsonLdOnly && requestedRenderModeEarly !== 'always'
-      ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+    earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
+      ? earlyTwinCandidate
       : null;
   let officialApiKeyResult: ResolveOfficialApiKeyResult | undefined;
   if (earlyRegistryTwin?.authMode === 'key') {
@@ -3693,7 +3697,10 @@ export async function executeScrapeCall(params: {
           ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
         },
       };
-    } else if (!officialApiKeyResult.ok && isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl)) {
+    } else if (
+      !officialApiKeyResult.ok &&
+      (isSameApiEndpointOriginAndPath(earlyRegistryTwin.fetchUrl, normalizedUrl) || earlyRegistryTwin.id === 'walmart')
+    ) {
       setActiveSpanAttribute('edgefetch.adapter_id', earlyRegistryTwin.id, activeTracer ?? undefined);
       return buildKeyRequiredResponse({
         adapter: earlyRegistryTwin.id,
@@ -4947,9 +4954,13 @@ export async function executeScrapeCall(params: {
   // Skip when `atsSpec` already queried the ATS API above (or on Greenhouse `?error=true` closed-job redirects)
   // so non-existent boards and closed redirects never double-fetch the JSON endpoint!
   const isGreenhouseErrorRedirect = /\.greenhouse\.io\//i.test(normalizedUrl) && /[?&]error=true(?:&|#|$)/i.test(normalizedUrl);
-  const registryTwin =
-    !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect && !needsDomForTwin && renderMode !== 'always'
+  const registryTwinCandidate =
+    !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
       ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+      : null;
+  const registryTwin =
+    registryTwinCandidate && ((!needsDomForTwin && renderMode !== 'always') || registryTwinCandidate.id === 'walmart')
+      ? registryTwinCandidate
       : null;
   let reusedTwinFetchRes: Awaited<ReturnType<typeof executeHubFetch>> | null = null;
   if (registryTwin) {
@@ -4996,7 +5007,7 @@ export async function executeScrapeCall(params: {
           },
         };
       }
-      if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)) {
+      if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
         setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
         return buildKeyRequiredResponse({
           adapter: registryTwin.id,
@@ -5054,6 +5065,18 @@ export async function executeScrapeCall(params: {
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
         const keySpec = resolveOfficialApiProviderSpecForUrl(registryTwin.id, registryTwin.fetchUrl);
+        const envRec = env as unknown as Record<string, unknown>;
+        const extraHeaders = resolveOfficialApiExtraHeaders({
+          provider: registryTwin.id,
+          targetUrl: registryTwin.fetchUrl,
+          callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+          callerHeaders: payload.headers,
+          env: envRec,
+          baseHeaders: registryTwin.headers,
+        });
+        const usajobsUaRaw = registryTwin.id === 'usajobs' ? envRec.USAJOBS_USER_AGENT : undefined;
+        const usajobsUa =
+          typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
         const keyFetchRes = await fetchWithOfficialApiKey({
           url: registryTwin.fetchUrl,
           apiKey: activeKeyRes.apiKey,
@@ -5062,15 +5085,17 @@ export async function executeScrapeCall(params: {
           ...(registryTwin.requestBody ? { body: registryTwin.requestBody } : {}),
           ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
           accept: registryTwin.accept,
-          ...(registryTwin.headers ? { extraHeaders: registryTwin.headers } : {}),
+          ...(extraHeaders ? { extraHeaders } : {}),
+          ...(usajobsUa ? { userAgent: usajobsUa } : {}),
           fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
           selfHost,
           maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
           respectRobots: true,
         });
         if (!keyFetchRes.ok) {
-          const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey]);
-          if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)) {
+          const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
+          const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey, ...extraSecrets]);
+          if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
             setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
             return {
               status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
@@ -5211,7 +5236,7 @@ export async function executeScrapeCall(params: {
         activeKeyRes?.ok &&
         twinItem &&
         twinItem.outcome === 'ok' &&
-        isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl)
+        (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart')
       ) {
         reusedTwinFetchRes = {
           status: 200,
@@ -7470,7 +7495,7 @@ export async function executeScrapeCall(params: {
     return buildDetectOnlyErrorResponse(detectOnlyHit, isPrivateScrape);
   }
   let rawSchemaOrgPiStrings =
-    checkPromptInjection && isHtmlBody && /ld\+json/i.test(rawBodyStr)
+    checkPromptInjection && isHtmlBody && /ld(?:\+|&#x2b;|&#43;)json/i.test(rawBodyStr)
       ? inspectRawSchemaOrgJsonLdLinear(rawBodyStr)
       : '';
   const initialExtractedWords = countTextWords(extracted?.markdown ?? '');
@@ -7677,6 +7702,7 @@ export async function executeScrapeCall(params: {
     isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
     !detectOnlyJsonLdOnly &&
+    registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
@@ -7758,10 +7784,10 @@ export async function executeScrapeCall(params: {
             isHtmlBody = true;
             extracted = autoExtracted;
             renderedViaOut = 'browser-auto';
-            if (!hasCustomContentScoping && !universalSchemaDoc && /ld\+json/i.test(autoHtml)) {
+            if (!hasCustomContentScoping && !universalSchemaDoc && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
               universalSchemaDoc = extractUniversalSchemaOrg(autoHtml, autoFinalUrl, htmlFragToMd);
             }
-            if (checkPromptInjection && /ld\+json/i.test(autoHtml)) {
+            if (checkPromptInjection && /ld(?:\+|&#x2b;|&#43;)json/i.test(autoHtml)) {
               const autoSchemaPi = inspectRawSchemaOrgJsonLdLinear(autoHtml);
               if (autoSchemaPi) {
                 rawSchemaOrgPiStrings = [rawSchemaOrgPiStrings, autoSchemaPi].filter(Boolean).join('\n');
@@ -8190,6 +8216,7 @@ export async function executeScrapeCall(params: {
   const isThinIframeShellAfterLocal =
     isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !isPdfResponse &&
     !customShopifyDoc &&
@@ -8456,7 +8483,8 @@ export async function executeScrapeCall(params: {
 
   // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
   const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
-  const trimmedRawPrefixForState = rawBodyStr.replace(/^\ufeff/, '').trimStart().slice(0, 1);
+  const trimmedRawForState = rawBodyStr.replace(/^\ufeff/, '').trimStart();
+  const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
   const isJsonOrXmlForState =
     !isHtmlBody &&
     !isPdfResponse &&
@@ -8466,7 +8494,8 @@ export async function executeScrapeCall(params: {
       rawCtLowerForState.includes('xml') ||
       trimmedRawPrefixForState === '{' ||
       trimmedRawPrefixForState === '[' ||
-      trimmedRawPrefixForState === '<');
+      trimmedRawPrefixForState === '<' ||
+      trimmedRawForState.startsWith('])}while(1);'));
   const rawBodyForContentState = isHtmlBody
     ? rawBodyStr
     : isJsonOrXmlForState
@@ -8877,6 +8906,7 @@ export async function executeScrapeCall(params: {
     cmsTwinDoc?.extractorId ??
     cpscRecallDoc?.extractorId ??
     extracted?.extractorId ??
+    (detectOnlyJsonLdOnly && detectOnlyHit ? detectOnlyHit.adapter : undefined) ??
     (parsedFinalWiki ? 'mediawiki' : undefined);
   const detectedWithAdapter: Record<string, unknown> | null = detectedStack
     ? {

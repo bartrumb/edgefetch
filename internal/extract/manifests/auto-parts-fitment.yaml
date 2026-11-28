@@ -1,0 +1,26 @@
+# Shared Go + TypeScript Declarative Site Adapter: Auto Parts Fitment (#141)
+id: auto-parts-fitment
+name: Auto Parts Fitment & SKU Extractor
+category: commerce-social
+description: "Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitment (year, make, model, engine) for AutoZone, O'Reilly, NAPA, and Advance Auto Parts."
+domains:
+  - autozone.com
+  - www.autozone.com
+  - oreillyauto.com
+  - www.oreillyauto.com
+  - napaonline.com
+  - www.napaonline.com
+  - shop.advanceautoparts.com
+  - www.advanceautoparts.com
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://www.autozone.com/brakes-and-traction-control/brake-pads/duralast-gold-ceramic-brake-pads-dg1410/141001_0_0"
+  - "https://www.napaonline.com/en/p/NAPA1410"
+
+htmlRoutes:
+  - id: auto-parts-fitment
+    match:
+      exactSegments: false
+    mode: auto_parts_fitment_html

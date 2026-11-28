@@ -103,7 +103,7 @@ export function extractDetectOnlyJsonLdDoc(
   baseUrl?: string,
 ): UniversalSchemaOrgResult | null {
   const s = String(rawHtml ?? '');
-  if (!s || !/ld\+json/i.test(s)) return null;
+  if (!s || !/ld(?:\+|&#x2b;|&#43;)json/i.test(s)) return null;
   return (
     callCoreWasmRaw<{ result: UniversalSchemaOrgResult | null }>(
       'extract_detect_only_jsonld',

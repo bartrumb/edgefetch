@@ -81,6 +81,50 @@ func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 			MinIntervalMs: 1000,
 			StrictRobots:  true,
 		}
+	case h == "homedepot.com" || strings.HasSuffix(h, ".homedepot.com") ||
+		h == "lowes.com" || strings.HasSuffix(h, ".lowes.com"):
+		return AdapterPolicy{
+			AdapterID:     "home-depot-lowes",
+			MinIntervalMs: 3000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "newegg.com" || strings.HasSuffix(h, ".newegg.com") ||
+		h == "bhphotovideo.com" || strings.HasSuffix(h, ".bhphotovideo.com") ||
+		h == "microcenter.com" || strings.HasSuffix(h, ".microcenter.com"):
+		return AdapterPolicy{
+			AdapterID:     "electronics-retail-specs",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
+	case h == "wayfair.com" || strings.HasSuffix(h, ".wayfair.com") ||
+		h == "overstock.com" || strings.HasSuffix(h, ".overstock.com"):
+		return AdapterPolicy{
+			AdapterID:     "home-goods-jsonld",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
+	case h == "autozone.com" || strings.HasSuffix(h, ".autozone.com") ||
+		h == "oreillyauto.com" || strings.HasSuffix(h, ".oreillyauto.com") ||
+		h == "napaonline.com" || strings.HasSuffix(h, ".napaonline.com") ||
+		h == "advanceautoparts.com" || strings.HasSuffix(h, ".advanceautoparts.com"):
+		return AdapterPolicy{
+			AdapterID:     "auto-parts-fitment",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
+	case h == "tractorsupply.com" || strings.HasSuffix(h, ".tractorsupply.com") ||
+		h == "harborfreight.com" || strings.HasSuffix(h, ".harborfreight.com"):
+		return AdapterPolicy{
+			AdapterID:     "hardware-farm-specs",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
+	case h == "usajobs.gov" || strings.HasSuffix(h, ".usajobs.gov"):
+		return AdapterPolicy{
+			AdapterID:        "usajobs",
+			UserAgentProfile: "usajobs",
+		}
 	default:
 		return AdapterPolicy{}
 	}
@@ -176,6 +220,22 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 			pol.MinIntervalMs = 1000
 		}
 		pol.StrictRobots = true
+	}
+	if id == "home-depot-lowes" {
+		if pol.MinIntervalMs < 3000 {
+			pol.MinIntervalMs = 3000
+		}
+		pol.MaxConcurrent = 1
+		pol.StrictRobots = true
+	}
+	if id == "electronics-retail-specs" || id == "home-goods-jsonld" || id == "auto-parts-fitment" || id == "hardware-farm-specs" {
+		if pol.MinIntervalMs < 2000 {
+			pol.MinIntervalMs = 2000
+		}
+		pol.StrictRobots = true
+	}
+	if id == "usajobs" && pol.UserAgentProfile == "" {
+		pol.UserAgentProfile = "usajobs"
 	}
 	return pol
 }

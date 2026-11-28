@@ -306,7 +306,7 @@ export function inspectRawJobPostingJsonLdLinear(rawHtml: string): {
   descriptionHtml: string;
   rawDecodedStringsForPiCheck: string;
 } {
-  if (!rawHtml || !/ld\+json/i.test(rawHtml)) return { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
+  if (!rawHtml || !/ld(?:\+|&#x2b;|&#43;)json/i.test(rawHtml)) return { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
   return callCoreWasmRaw<{ descriptionHtml: string; rawDecodedStringsForPiCheck: string }>(
     'jobs_inspect_jsonld',
     null,
@@ -319,7 +319,7 @@ export function extractJobPostingJsonLd(
   baseUrl?: string,
   fallbackProse = '',
 ): StructuredJobPosting | null {
-  if (!rawHtml || !/ld\+json/i.test(rawHtml)) return null;
+  if (!rawHtml || !/ld(?:\+|&#x2b;|&#43;)json/i.test(rawHtml)) return null;
   const boundedProse = fallbackProse.length > 65_536 ? fallbackProse.slice(0, 65_536) : fallbackProse;
   return (
     callCoreWasmRaw<{ jobPosting: StructuredJobPosting | null }>(

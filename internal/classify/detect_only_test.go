@@ -37,6 +37,10 @@ func TestClassifyDetectOnlyAllTargets(t *testing.T) {
 		{"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard", "ncaa-espn", ""},
 		{"https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba", "ncaa-espn", ""},
 		{"https://data.ncaa.com/cas/ncaa/stats", "ncaa-espn", ""},
+		{"https://www.walmart.com/", "walmart", ""},
+		{"https://www.walmart.com/search?q=coffee", "walmart", ""},
+		{"https://walmart.com/browse/electronics/3944", "walmart", ""},
+		{"https://www.walmart.com/ip/not-an-item-id", "walmart", ""},
 	}
 
 	for _, tc := range refusedCases {
@@ -85,6 +89,9 @@ func TestClassifyDetectOnlyAllTargets(t *testing.T) {
 		"https://www.dice.com/jobs/detail/software-engineer",
 		"https://www.courtlistener.com/docket/12345/",
 		"https://example.com/products/widget",
+		"https://www.walmart.com/ip/132000132",
+		"https://www.walmart.com/ip/stainless-steel-french-press/132000132",
+		"https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132",
 	}
 	for _, u := range allowedURLs {
 		if res := ClassifyDetectOnly(u, ""); res.Matched {

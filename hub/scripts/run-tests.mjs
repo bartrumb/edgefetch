@@ -91,6 +91,9 @@ const suiteSpecs = [
   ['test/wave2c-health-transport.test.ts', 'wave2c-health-transport.test.mjs'],
   ['test/wave2c-science.test.ts', 'wave2c-science.test.mjs'],
   ['test/wave2c-ip-archives.test.ts', 'wave2c-ip-archives.test.mjs'],
+  ['test/wave2d-retail.test.ts', 'wave2d-retail.test.mjs'],
+  ['test/wave2d-media-video.test.ts', 'wave2d-media-video.test.mjs'],
+  ['test/wave2d-jobs.test.ts', 'wave2d-jobs.test.mjs'],
 ];
 
 try {

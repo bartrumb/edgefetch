@@ -1,0 +1,37 @@
+{
+  "adapterId": "target",
+  "mode": "detect-only",
+  "inputUrl": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076",
+  "bannedUrl": "https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076",
+  "expectDetectOnlyStatus": "detect_only",
+  "expectAllowJsonLdFallback": true,
+  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mockJsonLdHtml": "<!doctype html><html><head><title>UAM Pullover Hoodie : Target</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Campus Lab Pullover Hoodie\",\"sku\":\"1000000076\",\"gtin12\":\"012345678905\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Campus Lab\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"44.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Campus Lab Pullover Hoodie</h1></body></html>",
+  "expectMarkdownIncludes": [
+    "Campus Lab Pullover Hoodie",
+    "44.99"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.target.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Unavailable</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell-no-jsonld",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Target</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

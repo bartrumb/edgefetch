@@ -363,7 +363,7 @@ export function isJsonLdScriptAttrLinear(attrStr: string): boolean {
 }
 
 export function extractJsonLdObjects(rawHtml: string, maxEntities = 100): Array<Record<string, unknown>> {
-  if (!rawHtml || !/ld\+json/i.test(rawHtml)) return [];
+  if (!rawHtml || !/ld(?:\+|&#x2b;|&#43;)json/i.test(rawHtml)) return [];
   return callCoreWasmRaw<{ objects: Array<Record<string, unknown>> | null }>(
     'extract_jsonld_objects',
     { maxEntities },

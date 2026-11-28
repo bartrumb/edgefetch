@@ -13,7 +13,12 @@
  *   - Whenever a `'vault'` or `'caller'` key is used, callers MUST force `visibility: 'private'` and isolate cache via non-secret `keyScope`.
  */
 
-import { DEFAULT_EDGEFETCH_UA, resolveAdapterPolicyForUrl, resolveUserAgentProfile } from './adapter-policy';
+import {
+  DEFAULT_EDGEFETCH_UA,
+  isValidUserAgentHeaderValue,
+  resolveAdapterPolicyForUrl,
+  resolveUserAgentProfile,
+} from './adapter-policy';
 import { isSafePublicHttpsUrl } from './mcp-registry';
 import { validateVaultMasterKey, unsealVaultCredentials, type McpVaultStore, type SqlStorageLike } from './mcp-vault';
 import { sanitizeErrorMessageForSpan, sanitizeUrlForSpan } from './otel';
@@ -237,35 +242,35 @@ const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpe
     provider: 'bestbuy',
     envKeyName: 'BESTBUY_API_KEY',
     vaultProvider: 'bestbuy',
-    aliases: ['BESTBUY_API_KEY'],
+    aliases: ['BESTBUY_API_KEY', 'api.bestbuy.com'],
     defaultInjection: { kind: 'query', name: 'apiKey' },
   },
   walmart: {
     provider: 'walmart',
     envKeyName: 'WALMART_API_KEY',
     vaultProvider: 'walmart',
-    aliases: ['WALMART_API_KEY'],
+    aliases: ['WALMART_API_KEY', 'walmart-io', 'developer.api.walmart.com'],
     defaultInjection: { kind: 'header', name: 'WM_SEC.KEY_VERSION' },
   },
   ebay: {
     provider: 'ebay',
     envKeyName: 'EBAY_API_KEY',
     vaultProvider: 'ebay',
-    aliases: ['EBAY_API_KEY'],
+    aliases: ['EBAY_API_KEY', 'api.ebay.com'],
     defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
   },
   etsy: {
     provider: 'etsy',
     envKeyName: 'ETSY_API_KEY',
     vaultProvider: 'etsy',
-    aliases: ['ETSY_API_KEY'],
+    aliases: ['ETSY_API_KEY', 'openapi.etsy.com'],
     defaultInjection: { kind: 'header', name: 'x-api-key' },
   },
   kroger: {
     provider: 'kroger',
     envKeyName: 'KROGER_API_KEY',
     vaultProvider: 'kroger',
-    aliases: ['KROGER_API_KEY'],
+    aliases: ['KROGER_API_KEY', 'api.kroger.com'],
     defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
   },
   'nyt-api': {
@@ -410,7 +415,45 @@ export function resolveOfficialApiProviderSpecForUrl(
       };
     }
   }
+  if (base.provider === 'twitch-kick' && (host === 'api.kick.com' || host.endsWith('.kick.com'))) {
+    return {
+      ...base,
+      envKeyName: 'KICK_API_TOKEN',
+      aliases: ['kick', 'KICK_API_TOKEN', 'TWITCH_API_TOKEN'],
+      defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
+    };
+  }
   return base;
+}
+
+export function resolveOfficialApiExtraHeaders(params: {
+  provider: string;
+  targetUrl?: string;
+  callerApiKeys?: unknown;
+  callerHeaders?: unknown;
+  env?: Record<string, unknown>;
+  baseHeaders?: Record<string, string>;
+}): Record<string, string> | undefined {
+  const out: Record<string, string> = params.baseHeaders ? { ...params.baseHeaders } : {};
+  let host = '';
+  if (params.targetUrl) {
+    try {
+      host = new URL(params.targetUrl).hostname.toLowerCase().replace(/\.+$/, '');
+    } catch {
+      host = '';
+    }
+  }
+  const normProvider = normalizeProviderId(params.provider);
+  if ((normProvider === 'twitch-kick' || normProvider === 'twitch') && host === 'api.twitch.tv') {
+    const callerMap = extractCallerApiKeysMap(params.callerApiKeys, params.callerHeaders);
+    const rawEnvClientId =
+      typeof params.env?.TWITCH_CLIENT_ID === 'string' ? sanitizeApiKeySecretValue(params.env.TWITCH_CLIENT_ID) : null;
+    const clientId = callerMap['twitch-client-id'] ?? callerMap['TWITCH_CLIENT_ID'] ?? rawEnvClientId ?? undefined;
+    if (clientId) {
+      out['Client-Id'] = clientId;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export function normalizeApiKeyUserId(rawUserId?: string): string {
@@ -1283,16 +1326,28 @@ export function scrubSecretFromText(rawText: string, secrets: readonly string[])
   return out;
 }
 
+function normalizeApiPathnameForComparison(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 /**
  * Returns true when `fetchUrl` and `normalizedUrl` refer to the same origin and pathname
- * (ignoring query parameter additions/reordering from `setQueryParams` / `defaultQueryParams`).
+ * (ignoring query parameter additions/reordering from `setQueryParams` / `defaultQueryParams`
+ * and percent-encoding differences such as `|` vs `%7C`).
  */
 export function isSameApiEndpointOriginAndPath(fetchUrl: string, normalizedUrl: string): boolean {
   if (fetchUrl === normalizedUrl) return true;
   try {
     const fetchParsed = new URL(fetchUrl);
     const normParsed = new URL(normalizedUrl);
-    return fetchParsed.origin === normParsed.origin && fetchParsed.pathname === normParsed.pathname;
+    return (
+      fetchParsed.origin === normParsed.origin &&
+      normalizeApiPathnameForComparison(fetchParsed.pathname) === normalizeApiPathnameForComparison(normParsed.pathname)
+    );
   } catch {
     return fetchUrl === normalizedUrl;
   }
@@ -1388,13 +1443,22 @@ export async function fetchWithOfficialApiKey(params: {
   const sleepFn = params.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const maxBytes = Math.min(8 * 1024 * 1024, Math.max(1024, Math.floor(params.maxBytes ?? 2 * 1024 * 1024)));
   const timeoutMs = Math.min(30_000, Math.max(500, Math.floor(params.timeoutMs ?? 15_000)));
+  const secretsToScrub: string[] = [params.apiKey];
+  if (params.extraHeaders) {
+    for (const [k, v] of Object.entries(params.extraHeaders)) {
+      const lower = k.trim().toLowerCase();
+      if (lower === 'client-id' || lower === 'authorization' || lower === 'x-api-key' || lower === 'apikey') {
+        if (v && v.trim()) secretsToScrub.push(v.trim());
+      }
+    }
+  }
   const safePublic = isSafePublicHttpsUrl(params.url, params.selfHost);
   if (!safePublic.ok) {
     return {
       ok: false,
       status: 400,
       error: 'invalid_url',
-      message: scrubSecretFromText(safePublic.reason, [params.apiKey]),
+      message: scrubSecretFromText(safePublic.reason, secretsToScrub),
     };
   }
 
@@ -1404,7 +1468,14 @@ export async function fetchWithOfficialApiKey(params: {
 
   const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
   const hostPolicy = resolveAdapterPolicyForUrl(parsedUrl.toString());
-  const effectiveUa = resolveUserAgentProfile(hostPolicy.userAgentProfile, params.userAgent ?? DEFAULT_EDGEFETCH_UA);
+  const explicitUsajobsUa =
+    (hostPolicy.adapterId === 'usajobs' || hostPolicy.userAgentProfile === 'usajobs') &&
+    typeof params.userAgent === 'string' &&
+    isValidUserAgentHeaderValue(params.userAgent)
+      ? params.userAgent.trim()
+      : undefined;
+  const effectiveUa =
+    explicitUsajobsUa ?? resolveUserAgentProfile(hostPolicy.userAgentProfile, params.userAgent ?? DEFAULT_EDGEFETCH_UA);
   const policyMinIntervalMs = Math.max(0, hostPolicy.minIntervalMs ?? 0);
   const serializeHost = hostPolicy.maxConcurrent === 1 || policyMinIntervalMs > 0;
 
@@ -1431,7 +1502,7 @@ export async function fetchWithOfficialApiKey(params: {
           ok: false,
           status: 422,
           error: 'robots_disallowed',
-          message: scrubSecretFromText(robots.reason ?? `robots.txt disallowed ${parsedUrl.pathname || '/'}`, [params.apiKey]),
+          message: scrubSecretFromText(robots.reason ?? `robots.txt disallowed ${parsedUrl.pathname || '/'}`, secretsToScrub),
         };
       }
     }
@@ -1488,7 +1559,7 @@ export async function fetchWithOfficialApiKey(params: {
         ok: false,
         status: 502,
         error: 'upstream_fetch_failed',
-        message: scrubSecretFromText(e instanceof Error ? e.message : String(e), [params.apiKey]),
+        message: scrubSecretFromText(e instanceof Error ? e.message : String(e), secretsToScrub),
       };
     }
     if (policyMinIntervalMs > 0) recordProcessHostFetch(host, Date.now());
@@ -1523,7 +1594,7 @@ export async function fetchWithOfficialApiKey(params: {
         ok: false,
         status: resp.status,
         error: `upstream_http_${resp.status}`,
-        message: scrubSecretFromText(`Official API returned HTTP ${resp.status} for ${scrubbedUrl}`, [params.apiKey]),
+        message: scrubSecretFromText(`Official API returned HTTP ${resp.status} for ${scrubbedUrl}`, secretsToScrub),
       };
     }
 

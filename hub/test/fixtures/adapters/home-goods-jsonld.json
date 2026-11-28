@@ -1,0 +1,36 @@
+{
+  "adapterId": "home-goods-jsonld",
+  "mode": "html",
+  "inputUrl": "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html",
+  "mockPayload": "<!doctype html><html><head><title>Solid White Oak 5-Tier Bookshelf | Wayfair</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Solid White Oak 5-Tier Bookshelf\",\"sku\":\"WF-140\",\"gtin13\":\"4006381333931\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Birch Lane\"},\"material\":\"Solid Oak\",\"color\":\"Natural\",\"width\":{\"@type\":\"QuantitativeValue\",\"value\":\"36\",\"unitText\":\"in\"},\"height\":{\"@type\":\"QuantitativeValue\",\"value\":\"72\",\"unitText\":\"in\"},\"description\":\"Kiln-dried solid white oak five-tier open bookcase.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"449.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Solid White Oak 5-Tier Bookshelf</h1></body></html>",
+  "expectTitleIncludes": "Solid White Oak 5-Tier Bookshelf",
+  "expectMarkdownIncludes": [
+    "WF-140",
+    "4006381333931",
+    "Solid Oak",
+    "449.00 USD"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.wayfair.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Wayfair</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

@@ -4482,6 +4482,12 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave2cScienceTextMode(ext.TextMode) {
 		return FormatWave2cScienceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave2dRetailTextMode(ext.TextMode) {
+		return FormatWave2dRetailTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dMediaVideoTextMode(ext.TextMode) {
+		return FormatWave2dMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5254,6 +5260,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2cIpArchivesJSONMode(ext.JSONMode) {
 		return FormatWave2cIpArchivesJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dRetailJSONMode(ext.JSONMode) {
+		return FormatWave2dRetailJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dMediaVideoJSONMode(ext.JSONMode) {
+		return FormatWave2dMediaVideoJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dJobsJSONMode(ext.JSONMode) {
+		return FormatWave2dJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {

@@ -1,0 +1,191 @@
+# Shared Go + TypeScript Declarative Site Adapter: Enterprise ATS Full (#166)
+id: enterprise-ats-full
+name: "Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone)"
+category: jobs
+description: "Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/search & /api/pcsx/position_details JSON twins, plus Phenom, Avature, and Cornerstone HTML extractors."
+domains:
+  - www.phenom.com
+  - eightfold.ai
+  - nvidia.eightfold.ai
+  - paypal.eightfold.ai
+  - bloomberg.avature.net
+  - www.avature.net
+  - www.csod.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://nvidia.eightfold.ai/careers/job/893391708161"
+  - "https://careers.phenom.com/us/en/job/P-104745"
+  - "https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .eightfold.ai
+        param: tenant
+        reserved:
+          - www
+          - api
+          - login
+          - auth
+          - static
+      pathPrefix: /careers/job/
+      scanSegment:
+        afterLiteral: job
+        param: jobId
+        charset: slug
+        minLen: 1
+        maxLen: 64
+    twin:
+      fetchUrl: "https://{host}/api/pcsx/position_details?position_id={jobId}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: eightfold_job_json
+
+  - match:
+      hostSubdomain:
+        suffix: .eightfold.ai
+        param: tenant
+        reserved:
+          - www
+          - api
+          - login
+          - auth
+          - static
+      pathEquals:
+        - /api/pcsx/position_details
+      queryParams:
+        - name: position_id
+          param: jobId
+          charset: slug
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: eightfold_job_json
+
+  - match:
+      hostSubdomain:
+        suffix: .eightfold.ai
+        param: tenant
+        reserved:
+          - www
+          - api
+          - login
+          - auth
+          - static
+      exactSegments: true
+      pathSegments:
+        - careers
+      queryParams:
+        - name: domain
+          param: domain
+          charset: pkg
+          minLen: 3
+          maxLen: 120
+    twin:
+      fetchUrl: "https://{host}/api/pcsx/search?domain={domain}&query=&start=0"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: eightfold_board_json
+
+  - match:
+      hostSubdomain:
+        suffix: .eightfold.ai
+        param: tenant
+        reserved:
+          - www
+          - api
+          - login
+          - auth
+          - static
+      exactSegments: true
+      pathSegments:
+        - careers
+    twin:
+      fetchUrl: "https://{host}/api/pcsx/search?domain={tenant}.com&query=&start=0"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: eightfold_board_json
+
+  - match:
+      hostSubdomain:
+        suffix: .eightfold.ai
+        param: tenant
+        reserved:
+          - www
+          - api
+          - login
+          - auth
+          - static
+      pathEquals:
+        - /api/pcsx/search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: eightfold_board_json
+
+htmlRoutes:
+  - id: enterprise-ats-full
+    mode: enterprise_ats_full_html
+    match:
+      excludeHosts:
+        - recruiting.ultipro.com
+        - recruiting.paylocity.com
+        - app.dover.com
+        - jobs.dover.com
+        - jobs.smartrecruiters.com
+        - "*.oraclecloud.com"
+        - jobs.jobvite.com
+      anyOf:
+        - hostSubdomain:
+            suffix: .eightfold.ai
+            param: tenant
+            reserved:
+              - www
+              - api
+              - login
+              - auth
+              - static
+          exactSegments: false
+        - hosts:
+            - careers.phenom.com
+            - www.phenom.com
+          exactSegments: false
+        - hostSubdomain:
+            suffix: .avature.net
+            param: tenant
+            reserved:
+              - www
+              - login
+              - auth
+          exactSegments: false
+        - hosts:
+            - www.avature.net
+          exactSegments: false
+        - hostSubdomain:
+            suffix: .csod.com
+            param: tenant
+            reserved:
+              - www
+              - login
+              - auth
+          pathPrefix: /ux/ats/careersite/
+          exactSegments: false
+        - hosts:
+            - www.csod.com
+          pathPrefix: /ux/ats/careersite/
+          exactSegments: false

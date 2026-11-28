@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: Home Depot / Lowe's (#137)
+id: home-depot-lowes
+name: Home Depot & Lowe's Product JSON-LD
+category: commerce-social
+description: "Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Home Depot and Lowe's product pages."
+domains:
+  - homedepot.com
+  - www.homedepot.com
+  - lowes.com
+  - www.lowes.com
+auth_mode: html
+min_interval_ms: 3000
+max_concurrent: 1
+strict_robots: true
+exampleUrls:
+  - "https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137"
+  - "https://www.lowes.com/pd/DEWALT-20V-MAX-Drill/501326137"
+
+htmlRoutes:
+  - id: home-depot-lowes
+    match:
+      exactSegments: false
+    mode: home_depot_lowes_html

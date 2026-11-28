@@ -1,0 +1,34 @@
+{
+  "adapterId": "ap-news",
+  "mode": "html",
+  "inputUrl": "https://apnews.com/hub/us-news",
+  "mockPayload": "<!doctype html><html><head><title>Associated Press US News</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Federal Budget Deadline Approaches\",\"author\":{\"name\":\"Associated Press\"},\"datePublished\":\"2026-11-28T07:00:00Z\",\"articleBody\":\"Congressional negotiators met late Friday ahead of next week's funding deadline.\"}</script></head><body><h1 class=\"Page-headline\">Federal Budget Deadline Approaches</h1><div class=\"RichTextStoryBody\"><p>Congressional negotiators met late Friday ahead of next week's funding deadline.</p></div></body></html>",
+  "expectTitleIncludes": "Federal Budget Deadline Approaches",
+  "expectMarkdownIncludes": [
+    "Associated Press",
+    "Congressional negotiators met late Friday"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apnews.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-wrapper\">Checking your browser before accessing apnews.com.</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/ap.js\"></script></body></html>"
+    }
+  ]
+}

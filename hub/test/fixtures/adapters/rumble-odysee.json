@@ -1,0 +1,35 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://odysee.com/@Odysee:8/channel-roundup-may-2026:e",
+  "expectedFetchUrl": "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json",
+  "mockPayload": "{\"type\":\"video\",\"version\":\"1.0\",\"title\":\"Channel Roundup May 2026\",\"author_name\":\"Odysee\",\"author_url\":\"https://odysee.com/@Odysee:8\",\"provider_name\":\"Odysee\",\"width\":1280,\"height\":720}",
+  "expectTitleIncludes": "Channel Roundup May 2026",
+  "expectMarkdownIncludes": [
+    "Odysee",
+    "https://odysee.com/@Odysee:8"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-oembed-error",
+      "status": 404,
+      "payload": "{\"error\":\"The URL is not associated with a video claim.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://odysee.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-403-challenge",
+      "status": 403,
+      "payload": "<html><head><title>Attention Required! | Cloudflare</title></head><body><p>Cloudflare security check.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Odysee</title></head><body><div id=\"app\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

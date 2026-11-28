@@ -1775,10 +1775,12 @@ func flattenJsonLdEntitiesFullDocGo(rawHTML string) []map[string]any {
 			}
 		}
 	}
-	if strings.Contains(asciiLowerExtractString(rawHTML), "ld+json") {
+	if strings.Contains(asciiLowerExtractString(rawHTML), "ld+json") ||
+		indexFoldASCIIExtract(rawHTML, "ld&#x2b;json") >= 0 ||
+		indexFoldASCIIExtract(rawHTML, "ld&#43;json") >= 0 {
 		replaceHTMLTagBlocksLinearFullDocGo(rawHTML, "script", func(_, attrStr, inner string) string {
 			attrs := parseTagAttrsFullDocGo(attrStr)
-			if strings.EqualFold(strings.TrimSpace(attrs["type"]), "application/ld+json") {
+			if IsJSONLDScriptAttr("type=\"" + attrs["type"] + "\"") {
 				var parsed any
 				if err := json.Unmarshal([]byte(strings.TrimSpace(inner)), &parsed); err == nil {
 					visit(parsed, 0)
@@ -4177,7 +4179,9 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	hasClosedTag := strings.IndexByte(boundedRawHTML, '<') >= 0 && strings.IndexByte(boundedRawHTML, '>') >= 0
 
 	if !opts.IsFragment && hasClosedTag {
-		if indexFoldASCIIExtract(boundedRawHTML, "ld+json") >= 0 {
+		if indexFoldASCIIExtract(boundedRawHTML, "ld+json") >= 0 ||
+			indexFoldASCIIExtract(boundedRawHTML, "ld&#x2b;json") >= 0 ||
+			indexFoldASCIIExtract(boundedRawHTML, "ld&#43;json") >= 0 {
 			jsonLdEntities = flattenJsonLdEntitiesFullDocGo(boundedRawHTML)
 			schemaMeta = extractSchemaMetadataAndBodyFullDocGo(jsonLdEntities)
 		}

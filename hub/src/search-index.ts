@@ -9,13 +9,14 @@
  *  - Only verified documents (`isContentVerifiedInMetaD1 === true`) are indexed into `SEARCH` D1.
  */
 
-import { clampMaxAgeMsByPolicy, resolveAdapterPolicyForUrl } from './adapter-policy';
+import { clampMaxAgeMsByPolicy, isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
   fetchWithOfficialApiKey,
   hasExplicitCallerApiKeys,
   isSameApiEndpointOriginAndPath,
+  resolveOfficialApiExtraHeaders,
   resolveOfficialApiKey,
   resolveOfficialApiProviderSpecForUrl,
   scrubSecretFromText,
@@ -1417,11 +1418,12 @@ export async function executeExtractCall(params: {
   const resolvedKeyScopes: string[] = [];
 
   for (const u of normalizedUrls) {
-    if (detectOnlyRefusedByUrl.has(u) || detectOnlyJsonLdByUrl.has(u) || effectiveRenderMode === 'always' || resolveAtsPreFetchSpec(u)) {
+    if (detectOnlyRefusedByUrl.has(u) || detectOnlyJsonLdByUrl.has(u) || resolveAtsPreFetchSpec(u)) {
       continue;
     }
     const preTwin = resolveSiteExtractorTwin(u, { allowPageKeyTwins });
     if (preTwin?.authMode !== 'key') continue;
+    if (effectiveRenderMode === 'always' && preTwin.id !== 'walmart') continue;
     const keyRes = await resolveOfficialApiKey({
       provider: preTwin.id,
       adapterId: preTwin.id,
@@ -1443,7 +1445,7 @@ export async function executeExtractCall(params: {
       resolvedKeyScopes.push(`${preTwin.id}:${keyRes.keyScope}`);
     } else if (keyRes.outcome === 'vault_error') {
       vaultErrorByUrl.set(u, { twin: preTwin, keyRes });
-    } else if (isSameApiEndpointOriginAndPath(preTwin.fetchUrl, u)) {
+    } else if (isSameApiEndpointOriginAndPath(preTwin.fetchUrl, u) || preTwin.id === 'walmart') {
       keyRequiredByUrl.set(u, { twin: preTwin, keyRes });
     } else {
       keySkippedHtmlFallbackUrls.add(u);
@@ -1822,9 +1824,13 @@ export async function executeExtractCall(params: {
           maxBytes: MAX_WASM_INPUT_BYTES,
         };
       }
-      const twin =
-        !isJsonLdOnlyItem && effectiveRenderMode !== 'always' && !keySkippedHtmlFallbackUrls.has(item.url)
+      const twinCandidate =
+        !isJsonLdOnlyItem && !keySkippedHtmlFallbackUrls.has(item.url)
           ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
+          : null;
+      const twin =
+        twinCandidate && (effectiveRenderMode !== 'always' || twinCandidate.id === 'walmart')
+          ? twinCandidate
           : null;
       if (twin) {
         if (twin.authMode === 'key') {
@@ -1832,6 +1838,16 @@ export async function executeExtractCall(params: {
           if (resolvedKey) {
             twinByIdx.set(item.idx, twin);
             keyedTwinFetches.push({ idx: item.idx, url: item.url, twin, keyRes: resolvedKey.keyRes });
+            return null;
+          }
+          const reqKeyErr = keyRequiredByUrl.get(item.url);
+          if (reqKeyErr) {
+            keyFetchDirectErrorByIdx.set(item.idx, {
+              adapterId: twin.id,
+              status: 422,
+              error: 'key_required',
+              message: reqKeyErr.keyRes.message,
+            });
             return null;
           }
           // Unconfigured HTML->API twin: fall through cleanly to companion/HTML scrape.
@@ -1985,6 +2001,17 @@ export async function executeExtractCall(params: {
       Promise.all(
         keyedTwinFetches.map(async (kf) => {
           const keySpec = resolveOfficialApiProviderSpecForUrl(kf.twin.id, kf.twin.fetchUrl);
+          const extraHeaders = resolveOfficialApiExtraHeaders({
+            provider: kf.twin.id,
+            targetUrl: kf.twin.fetchUrl,
+            callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
+            callerHeaders: payload.headers,
+            env: envRecord,
+            baseHeaders: kf.twin.headers,
+          });
+          const usajobsUaRaw = kf.twin.id === 'usajobs' ? envRecord.USAJOBS_USER_AGENT : undefined;
+          const usajobsUa =
+            typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
           const keyFetchRes = await fetchWithOfficialApiKey({
             url: kf.twin.fetchUrl,
             apiKey: kf.keyRes.apiKey,
@@ -1993,13 +2020,14 @@ export async function executeExtractCall(params: {
             ...(kf.twin.requestBody ? { body: kf.twin.requestBody } : {}),
             ...(kf.twin.contentType ? { contentType: kf.twin.contentType } : {}),
             accept: kf.twin.accept,
-            ...(kf.twin.headers ? { extraHeaders: kf.twin.headers } : {}),
+            ...(extraHeaders ? { extraHeaders } : {}),
+            ...(usajobsUa ? { userAgent: usajobsUa } : {}),
             fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
             selfHost,
             maxBytes: kf.twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
             respectRobots: true,
           });
-          return { kf, keyFetchRes };
+          return { kf, keyFetchRes, extraHeaders };
         }),
       ),
     ]);
@@ -2042,7 +2070,7 @@ export async function executeExtractCall(params: {
         }
       }
     }
-    for (const { kf, keyFetchRes } of keyedResults) {
+    for (const { kf, keyFetchRes, extraHeaders } of keyedResults) {
       if (keyFetchRes.ok) {
         resMap.set(`ext-${kf.idx + 1}`, {
           id: `ext-${kf.idx + 1}`,
@@ -2054,8 +2082,9 @@ export async function executeExtractCall(params: {
           truncated: keyFetchRes.truncated,
         });
       } else {
-        const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [kf.keyRes.apiKey]);
-        if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url)) {
+        const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
+        const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [kf.keyRes.apiKey, ...extraSecrets]);
+        if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url) || kf.twin.id === 'walmart') {
           keyFetchDirectErrorByIdx.set(kf.idx, {
             adapterId: kf.twin.id,
             status: keyFetchRes.status >= 400 && keyFetchRes.status < 600 ? keyFetchRes.status : 502,
@@ -2077,7 +2106,9 @@ export async function executeExtractCall(params: {
       if (keyFetchDirectErrorByIdx.has(item.idx)) return false;
       const atsSpec = atsByIdx.get(item.idx);
       const twinSpec = twinByIdx.get(item.idx);
-      if (twinSpec?.authMode === 'key' && isSameApiEndpointOriginAndPath(twinSpec.fetchUrl, item.url)) return false;
+      if (twinSpec?.authMode === 'key' && (isSameApiEndpointOriginAndPath(twinSpec.fetchUrl, item.url) || twinSpec.id === 'walmart')) {
+        return false;
+      }
       const compUrl = companionByIdx.get(item.idx);
       const hadTwinOrComp = Boolean(atsSpec || twinSpec || compUrl);
       if (!hadTwinOrComp) return false;
@@ -2576,6 +2607,15 @@ export async function executeExtractCall(params: {
       if (jsonRecordsDoc) {
         const sanitizedJsonMd = sanitizeInlineHtmlInMarkdown(jsonRecordsDoc.markdown, finalUrl).trim();
         const cleanJsonMd = redactPii ? redactPiiText(sanitizedJsonMd) : sanitizedJsonMd;
+        const jsonRecState = classifyContentState({
+          status: typeof r.status === 'number' ? r.status : 200,
+          url: item.url,
+          finalUrl,
+          title: jsonRecordsDoc.title,
+          markdown: cleanJsonMd,
+          rawHtml: rawBodyStr.slice(0, 65_536),
+          nowMs: now,
+        });
         byUrl.set(item.url, {
           url: item.url,
           finalUrl,
@@ -2583,6 +2623,7 @@ export async function executeExtractCall(params: {
           status: typeof r.status === 'number' ? r.status : 200,
           cached: false,
           title: jsonRecordsDoc.title,
+          contentState: jsonRecState.state,
           markdown: cleanJsonMd,
           truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
           fetchCompletedAt: itemFetchCompletedAt,
@@ -2744,6 +2785,12 @@ export async function executeExtractCall(params: {
           });
           continue;
         }
+        if (isJsonLdOnlyItem && universalSchema?.markdown) {
+          const hit = detectOnlyJsonLdByUrl.get(item.url);
+          if (hit) {
+            setActiveSpanAttribute('edgefetch.adapter_id', hit.adapter, activeTracer ?? undefined);
+          }
+        }
         const schemaUpgraded = Boolean(
           universalSchema?.markdown &&
             (isJsonLdOnlyItem ||
@@ -2898,7 +2945,8 @@ export async function executeExtractCall(params: {
       }
 
       const rawCtLowerForState = typeof r.contentType === 'string' ? r.contentType.toLowerCase() : '';
-      const trimmedRawPrefixForState = rawBodyStr.replace(/^\ufeff/, '').trimStart().slice(0, 1);
+      const trimmedRawForState = rawBodyStr.replace(/^\ufeff/, '').trimStart();
+      const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
       const isJsonOrXmlForState =
         !isHtml &&
         !isPdf &&
@@ -2907,7 +2955,8 @@ export async function executeExtractCall(params: {
           rawCtLowerForState.includes('xml') ||
           trimmedRawPrefixForState === '{' ||
           trimmedRawPrefixForState === '[' ||
-          trimmedRawPrefixForState === '<');
+          trimmedRawPrefixForState === '<' ||
+          trimmedRawForState.startsWith('])}while(1);'));
       const rawBodyForContentState = isHtml
         ? rawBodyStr
         : isJsonOrXmlForState

@@ -1,0 +1,37 @@
+{
+  "adapterId": "electronics-retail-specs",
+  "mode": "html",
+  "inputUrl": "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d-raphael-am5-42ghz-8-core-boxed-processor-heatsink-not-included",
+  "mockPayload": "<!doctype html><html><head><title>AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core | Micro Center</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"name\":\"Micro Center\"},{\"@type\":\"Product\",\"name\":\"AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core Boxed Processor\",\"sku\":\"682542\",\"mpn\":\"1000001922\",\"gtin12\":\"730143314930\",\"brand\":{\"@type\":\"Brand\",\"name\":\"AMD\"},\"description\":\"8-core desktop processor with 3D V-Cache technology for Socket AM5.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"389.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}]}</script></head><body><main><h1>AMD Ryzen 7 7800X3D Raphael AM5 4.2GHz 8-Core Boxed Processor</h1><div class=\"spec-body\"><div>Socket</div><div>Socket AM5</div></div><div class=\"spec-body\"><div>Cores</div><div>8-Core</div></div><div class=\"spec-body\"><div>L3 Cache</div><div>96MB</div></div></main></body></html>",
+  "expectTitleIncludes": "AMD Ryzen 7 7800X3D",
+  "expectMarkdownIncludes": [
+    "682542",
+    "1000001922",
+    "730143314930",
+    "389.99 USD",
+    "Socket AM5"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.microcenter.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-cloudflare",
+      "status": 403,
+      "payload": "<html><head><title>Attention Required! | Cloudflare</title></head><body><div class=\"cf-browser-verification\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Micro Center</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

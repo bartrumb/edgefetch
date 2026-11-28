@@ -1,0 +1,35 @@
+{
+  "adapterId": "medium",
+  "mode": "twin",
+  "inputUrl": "https://medium.com/p/62edea66ffa4?format=json",
+  "expectedFetchUrl": "https://medium.com/p/62edea66ffa4?format=json",
+  "mockPayload": "])}while(1);</x>{\"success\":true,\"payload\":{\"value\":{\"id\":\"62edea66ffa4\",\"title\":\"Updating our rules — June 2023\",\"creatorId\":\"abc123\",\"firstPublishedAt\":1687305600000,\"virtuals\":{\"subtitle\":\"Updated platform guidelines\",\"readingTime\":4.2},\"canonicalUrl\":\"https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4\",\"content\":{\"bodyModel\":{\"paragraphs\":[{\"type\":1,\"text\":\"We are clarifying our policies for authentic storytelling on Medium.\"}]}}},\"references\":{\"User\":{\"abc123\":{\"name\":\"Medium Staff\"}}}}}",
+  "expectTitleIncludes": "Updating our rules",
+  "expectMarkdownIncludes": [
+    "Medium Staff",
+    "We are clarifying our policies for authentic storytelling on Medium."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://medium.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "api-error-xssi",
+      "status": 404,
+      "payload": "])}while(1);</x>{\"success\":false,\"error\":\"Post not found\"}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Medium</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

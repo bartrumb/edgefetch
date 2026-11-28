@@ -70,7 +70,7 @@ export function extractUniversalSchemaOrg(
   _htmlToMd?: HtmlFragmentConverter,
 ): UniversalSchemaOrgResult | null {
   const s = String(rawHtml ?? '');
-  if (!s || !/ld\+json/i.test(s)) return null;
+  if (!s || !/ld(?:\+|&#x2b;|&#43;)json/i.test(s)) return null;
   return callCoreWasmRaw<{ result: UniversalSchemaOrgResult | null }>(
     'extract_schema_org',
     { baseUrl: baseUrl ?? '' },
@@ -80,6 +80,6 @@ export function extractUniversalSchemaOrg(
 
 export function inspectRawSchemaOrgJsonLdLinear(rawHtml: string): string {
   const s = String(rawHtml ?? '');
-  if (!s || !/ld\+json/i.test(s)) return '';
+  if (!s || !/ld(?:\+|&#x2b;|&#43;)json/i.test(s)) return '';
   return callCoreWasmRaw<{ out: string }>('inspect_raw_schema_org', null, s).out;
 }

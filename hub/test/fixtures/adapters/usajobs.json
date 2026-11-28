@@ -1,0 +1,39 @@
+{
+  "adapterId": "usajobs",
+  "mode": "twin",
+  "inputUrl": "https://data.usajobs.gov/api/search?Keyword=software",
+  "expectedFetchUrl": "https://data.usajobs.gov/api/search?Keyword=software",
+  "mockPayload": "{\"LanguageCode\":\"EN\",\"SearchParameters\":{\"Keyword\":\"software\"},\"SearchResult\":{\"SearchResultCount\":2,\"SearchResultCountAll\":42,\"SearchResultItems\":[{\"MatchedObjectId\":\"789012300\",\"MatchedObjectDescriptor\":{\"PositionID\":\"DE-26-123456\",\"PositionTitle\":\"IT Specialist (Software Engineering)\",\"PositionURI\":\"https://www.usajobs.gov/job/789012300\",\"OrganizationName\":\"Department of Commerce\",\"DepartmentName\":\"Department of Commerce\",\"PositionLocationDisplay\":\"Washington, DC\",\"PositionRemuneration\":[{\"MinimumRange\":\"117962.0\",\"MaximumRange\":\"153354.0\",\"RateIntervalCode\":\"PA\"}],\"PublicationStartDate\":\"2026-11-10T00:00:00.0000\",\"ApplicationCloseDate\":\"2026-12-15T23:59:59.0000\",\"UserArea\":{\"Details\":{\"JobSummary\":\"Develop and maintain federal cloud data platforms.\"}}}},{\"MatchedObjectId\":\"789012400\",\"MatchedObjectDescriptor\":{\"PositionID\":\"MP-26-654321\",\"PositionTitle\":\"Computer Scientist\",\"PositionURI\":\"https://www.usajobs.gov/job/789012400\",\"OrganizationName\":\"National Institute of Standards and Technology\",\"DepartmentName\":\"Department of Commerce\",\"PositionLocationDisplay\":\"Gaithersburg, MD\",\"PositionRemuneration\":[{\"MinimumRange\":\"139395.0\",\"MaximumRange\":\"181216.0\",\"RateIntervalCode\":\"PA\"}],\"PublicationStartDate\":\"2026-11-12T00:00:00.0000\",\"ApplicationCloseDate\":\"2026-12-20T23:59:59.0000\"}}]}}",
+  "expectTitleIncludes": "USAJOBS Search Results (42 total)",
+  "expectMarkdownIncludes": [
+    "IT Specialist (Software Engineering)",
+    "Department of Commerce",
+    "Washington, DC",
+    "2026-12-15",
+    "Computer Scientist"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-problem-json",
+      "status": 401,
+      "payload": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.2\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Authorization-Key header missing or invalid.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.usajobs.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>USAJOBS API is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-search-result",
+      "status": 200,
+      "payload": "{\"SearchResult\":{\"SearchResultCount\":0,\"SearchResultCountAll\":0,\"SearchResultItems\":[]}}"
+    }
+  ]
+}

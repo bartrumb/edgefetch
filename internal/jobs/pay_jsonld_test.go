@@ -181,6 +181,17 @@ func TestStubThinScriptAndChunkJSONRecords(t *testing.T) {
 	if HasExecutableScriptTag(`<html><head><script type="application/ld+json">{"@type":"JobPosting"}</script></head></html>`) {
 		t.Fatal("JSON-LD script must not count as executable script")
 	}
+	if HasExecutableScriptTag(`<html><head><script type="application/ld&#x2B;json">{"@type":"JobPosting"}</script></head></html>`) {
+		t.Fatal("entity-encoded ld&#x2B;json script must not count as executable script")
+	}
+	jpEntity := ExtractJobPostingJSONLD(
+		`<html><head><script type="application/ld&#x2B;json">{"@type":"JobPosting","title":"Staff Backend Engineer","hiringOrganization":{"name":"CloudScale"}}</script></head></html>`,
+		"https://builtin.com/job/staff-backend-engineer/1",
+		"",
+	)
+	if jpEntity == nil || jpEntity.Title != "Staff Backend Engineer" {
+		t.Fatalf("ExtractJobPostingJSONLD failed on ld&#x2B;json: %+v", jpEntity)
+	}
 	if !IsThinScriptedPage(`<html><body><script src="/app.js"></script><div id="root"></div></body></html>`, "Loading...") {
 		t.Fatal("expected thin scripted SPA shell detected")
 	}

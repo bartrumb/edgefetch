@@ -162,7 +162,7 @@ var (
 	reSEAnswerIDDeclHTML       = newLazyRegexp(`(?i)^answer-\d+$`)
 	reSEAcceptedIndDeclHTML    = newLazyRegexp(`(?i)\bjs-accepted-answer-indicator\b`)
 	reHrefAmpEntDeclHTML       = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
-	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld\+json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld\+json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
+	reJSONLDScriptTypeDeclHTML = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
 
 	reIcimsSingleJobDeclHTML    = newLazyRegexp(`(?i)/jobs/\d+(?:/|$)`)
 	reIcimsJobIDHrefDeclHTML    = newLazyRegexp(`(?i)/jobs/(\d+)(?:/|\?|$)`)
@@ -726,7 +726,7 @@ func parseJSONObjectDeclHTML(raw string) (map[string]any, bool) {
 }
 
 func extractJSONLDObjectsDeclHTML(rawHTML string, maxEntities int) []map[string]any {
-	if indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
 	capCount := maxEntities
@@ -4288,6 +4288,12 @@ func executeDeclarativeHTMLRouteDeclHTML(
 			out = wave2cScienceRunHTMLResult(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if IsWave2cIpArchivesHTMLMode(hr.Mode) {
 			out = wave2cIpArchivesRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dRetailHTMLMode(hr.Mode) {
+			out = Wave2dRetailRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dMediaVideoHTMLMode(hr.Mode) {
+			out = Wave2dMediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dJobsHTMLMode(hr.Mode) {
+			out = Wave2dJobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.currentMD, extractorID)
 		} else {

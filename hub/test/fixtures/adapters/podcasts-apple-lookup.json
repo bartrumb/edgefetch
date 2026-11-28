@@ -1,0 +1,35 @@
+{
+  "adapterId": "podcasts-apple-lookup",
+  "mode": "twin",
+  "inputUrl": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast",
+  "expectedFetchUrl": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast",
+  "mockPayload": "{\"resultCount\":1,\"results\":[{\"wrapperType\":\"track\",\"kind\":\"podcast\",\"collectionId\":1200361736,\"trackId\":1200361736,\"artistName\":\"The New York Times\",\"collectionName\":\"The Daily\",\"trackName\":\"The Daily\",\"collectionViewUrl\":\"https://podcasts.apple.com/us/podcast/the-daily/id1200361736?uo=4\",\"feedUrl\":\"https://feeds.simplecast.com/54nAGcIl\",\"releaseDate\":\"2026-11-28T10:45:00Z\",\"trackCount\":2400,\"primaryGenreName\":\"News\"}]}",
+  "expectTitleIncludes": "The Daily",
+  "expectMarkdownIncludes": [
+    "The New York Times",
+    "https://feeds.simplecast.com/54nAGcIl"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorMessage\":\"Invalid value(s) for key(s): [id]\",\"queryParameters\":{\"id\":\"0\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://itunes.apple.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-results-json",
+      "status": 200,
+      "payload": "{\"resultCount\":0,\"results\":[]}"
+    }
+  ]
+}

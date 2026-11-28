@@ -1,0 +1,37 @@
+{
+  "adapterId": "hourly-smb-ats",
+  "mode": "html",
+  "inputUrl": "https://careers.hireology.com/hireology2/2908935/description",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Service Advisor - Northside Auto Group</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Service Advisor\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Northside Auto Group\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Chicago\",\"addressRegion\":\"IL\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-15\",\"url\":\"https://careers.hireology.com/hireology2/2908935/description\",\"description\":\"<p>Coordinate vehicle maintenance estimates, repair orders, and customer updates.</p>\"}</script></head><body><h1>Service Advisor</h1></body></html>",
+  "expectTitleIncludes": "Service Advisor — Northside Auto Group",
+  "expectMarkdownIncludes": [
+    "Service Advisor",
+    "Northside Auto Group",
+    "Chicago, IL, US",
+    "Coordinate vehicle maintenance estimates"
+  ],
+  "negativeCases": [
+    {
+      "name": "applicantpro-disabled-board",
+      "status": 200,
+      "finalUrl": "https://applicantpro.applicantpro.com/notset.php?disabled=1",
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><p>This job board is currently disabled.</p></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://careers.hireology.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "empty-next-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"__next\"></div><script src=\"/_next/static/chunks/main.js\"></script></body></html>"
+    }
+  ]
+}

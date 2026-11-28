@@ -1,0 +1,36 @@
+{
+  "adapterId": "midmarket-career-portals",
+  "mode": "html",
+  "inputUrl": "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173AIE92874820ALRE20847CDE927PIW76526/career-page",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Job Opportunities</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Operations Manager\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Acme Logistics Corp\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Oklahoma City\",\"addressRegion\":\"OK\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-18\",\"description\":\"<p>Lead warehouse and regional fleet operations across central distribution centers.</p>\"}</script></head><body><h1>Job Opportunities</h1></body></html>",
+  "expectTitleIncludes": "Operations Manager — Acme Logistics Corp",
+  "expectMarkdownIncludes": [
+    "Operations Manager",
+    "Acme Logistics Corp",
+    "Oklahoma City, OK, US",
+    "Lead warehouse and regional fleet operations"
+  ],
+  "negativeCases": [
+    {
+      "name": "paycom-soft-404-board-missing",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Job Opportunities</title></head><body><div class=\"alert\">Job board does not exist or is unavailable at this time.</div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://pc00.paycomonline.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1><p>Portal unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>Careers portal is under maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-sprawl-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Job Opportunities</title></head><body><div id=\"portal-sprawl-loader\"></div><script src=\"/assets/sprawl.js\"></script></body></html>"
+    }
+  ]
+}

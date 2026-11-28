@@ -204,10 +204,22 @@ func DecodeBasicEntities(s string) string {
 	return decodeBasicEntitiesSchemaGo(s)
 }
 
+func hasJSONLDScriptToken(s string) bool {
+	if s == "" {
+		return false
+	}
+	if indexFoldASCIIExtract(s, "ld+json") >= 0 ||
+		indexFoldASCIIExtract(s, "ld&#x2b;json") >= 0 ||
+		indexFoldASCIIExtract(s, "ld&#43;json") >= 0 {
+		return true
+	}
+	return indexFoldASCIIExtract(s, "ld&#") >= 0 && indexFoldASCIIExtract(s, ";json") >= 0
+}
+
 // IsJSONLDScriptAttr matches `<script type="application/ld+json">` attribute strings (quoted or unquoted,
-// with optional MIME parameters such as `;charset=utf-8`) in linear O(N) time (`HIGH-3`).
+// with optional MIME parameters such as `;charset=utf-8` or entity-encoded `+`) in linear O(N) time (`HIGH-3`).
 func IsJSONLDScriptAttr(attrStr string) bool {
-	if attrStr == "" || indexFoldASCIIExtract(attrStr, "ld+json") < 0 {
+	if attrStr == "" || !hasJSONLDScriptToken(attrStr) {
 		return false
 	}
 	n := len(attrStr)
@@ -275,6 +287,9 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 		}
 		if strings.EqualFold(attrName, "type") {
 			trimmedVal := trimASCIIWhitespaceSchemaGo(val)
+			if strings.IndexByte(trimmedVal, '&') >= 0 {
+				trimmedVal = decodeBasicEntitiesSchemaGo(trimmedVal)
+			}
 			mime := trimmedVal
 			if semi := strings.IndexByte(trimmedVal, ';'); semi >= 0 {
 				mime = trimASCIIWhitespaceSchemaGo(trimmedVal[:semi])
@@ -290,7 +305,7 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 // ExtractJSONLDObjects extracts flattened JSON-LD objects (including `@graph` entries) from
 // `<script type="application/ld+json">` blocks in linear O(N) time (`H1`).
 func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
-	if rawHTML == "" || indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return []map[string]any{}
 	}
 	capCount := maxEntities
@@ -591,7 +606,7 @@ func SanitizeSchemaHTTPSURL(raw any, baseURL string) string {
 // Skips `JobPosting`, standalone `Product`, and `BreadcrumbList` so specialized extractors remain authoritative,
 // and never emits `records: []` on empty/unmatched trees.
 func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	if rawHTML == "" || indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
 	entities := ExtractJSONLDObjects(rawHTML, 100)
@@ -731,7 +746,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 // ExtractDetectOnlyProductJSONLD extracts bounded static Schema.org JSON-LD (`@type: Product`)
 // for `detect-only` HTML pages with `allowJsonLdFallback: true` (e.g., `#136 target` product pages).
 func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	if rawHTML == "" || indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
 	entities := ExtractJSONLDObjects(rawHTML, 25)
@@ -897,7 +912,7 @@ func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag,
 // InspectRawSchemaOrgJSONLD walks all `<script type="application/ld+json">` string leaves up to depth 20
 // and 1.5 MiB for prompt-injection screening (`checkPromptInjection: true`), preserving smuggled Unicode Tags (`HIGH-3`).
 func InspectRawSchemaOrgJSONLD(rawHTML string) string {
-	if rawHTML == "" || indexFoldASCIIExtract(rawHTML, "ld+json") < 0 {
+	if rawHTML == "" || !hasJSONLDScriptToken(rawHTML) {
 		return ""
 	}
 	var chunks []string

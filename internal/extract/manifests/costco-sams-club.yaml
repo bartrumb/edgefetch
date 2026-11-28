@@ -1,0 +1,22 @@
+# Shared Go + TypeScript Declarative Site Adapter: Costco / Sam's Club (#138)
+id: costco-sams-club
+name: Costco & Sam's Club (Detect-Only)
+category: commerce-social
+description: "Detect-only pre-fetch refusal for Costco and Sam's Club warehouse club domains, guiding callers to official partner APIs or user-authorized MCPs."
+domains:
+  - costco.com
+  - www.costco.com
+  - costco.ca
+  - www.costco.ca
+  - samsclub.com
+  - www.samsclub.com
+auth_mode: detect-only
+exampleUrls:
+  - "https://www.costco.com/kirkland-signature-olive-oil.product.100138.html"
+  - "https://www.samsclub.com/p/demo-item/prod138001"
+detect_only:
+  official_api: "Costco / Sam's Club Official Partner API"
+  recommended_mcp: "retail-partner-mcp"
+  allow_json_ld_fallback: false
+  reason: "Costco and Sam's Club warehouse club storefronts require official partner API or authorized MCP access."
+  guidance: "Use the official API or user-authorized MCP; automated scraping of Costco and Sam's Club is disabled."

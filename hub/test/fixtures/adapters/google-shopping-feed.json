@@ -1,0 +1,37 @@
+{
+  "adapterId": "google-shopping-feed",
+  "mode": "twin",
+  "inputUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+  "expectedFetchUrl": "https://shoppingfeed.example.com/feeds/google-merchant.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>EdgeGear Merchant Catalog</title><link>https://shoppingfeed.example.com/</link><item><g:id>GMC-SKU-143</g:id><title>TrailGuard Carbon Fork</title><description>Tapered carbon gravel fork with rack mounts.</description><link>https://shoppingfeed.example.com/p/trailguard-fork</link><g:price>389.00 USD</g:price><g:availability>in_stock</g:availability><g:brand>EdgeGear</g:brand><g:gtin>0123456789012</g:gtin><g:condition>new</g:condition></item></channel></rss>",
+  "expectTitleIncludes": "EdgeGear Merchant Catalog",
+  "expectMarkdownIncludes": [
+    "GMC-SKU-143",
+    "TrailGuard Carbon Fork",
+    "389.00 USD",
+    "0123456789012"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://shoppingfeed.example.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-rss-channel",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\"><channel><title>Empty Feed</title></channel></rss>"
+    }
+  ]
+}

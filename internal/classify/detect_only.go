@@ -40,6 +40,8 @@ var (
 	reDetectSportsAPIHost  = newLazyRegexp(`(?i)^(?:site\.api\.espn\.com|sports\.core\.api\.espn\.com|site\.web\.api\.espn\.com|data\.ncaa\.com|sdataprod\.ncaa\.com)$`)
 	reDetectSportsHTMLHost = newLazyRegexp(`(?i)(?:^|\.)(?:espn\.com|ncaa\.com)$`)
 	reDetectSportsJSONPath = newLazyRegexp(`(?i)/(?:apis/site|v2/sports|cas/ncaa)(?:/|$)`)
+	reDetectWalmartHost    = newLazyRegexp(`(?i)(?:^|\.)walmart\.com$`)
+	reDetectWalmartIPRoute = newLazyRegexp(`(?i)^/ip/(?:[0-9]{4,16}/?|[^/]{1,200}/[0-9]{4,16}(?:/.*)?)$`)
 )
 
 func normalizeDetectOnlyHostAndPath(rawURL string) (host, path string) {
@@ -273,6 +275,16 @@ func ClassifyDetectOnly(rawURL, adapterID string) DetectOnlyResult {
 			"sports-official",
 			"",
 			true,
+		)
+	case reDetectWalmartHost.MatchString(host) && host != "developer.api.walmart.com" && !reDetectWalmartIPRoute.MatchString(path):
+		return makeDetectOnlyMatch(
+			"walmart",
+			"Walmart non-/ip/ HTML pages disallow automated scraping.",
+			"Walmart HTML scraping is disallowed; use the official API or user-authorized MCP (only /ip/ product URLs with WALMART_API_KEY via developer.api.walmart.com are supported).",
+			"Walmart Affiliate / Product Lookup Official API (developer.api.walmart.com)",
+			"walmart",
+			"",
+			false,
 		)
 	}
 

@@ -10,6 +10,7 @@ import { r2ArtifactKey } from '../src/storage';
 import {
   cancelAgentRun,
   findRelevantAdapters,
+  focusPageForAgent,
   formatPublicAgentResponse,
   loadAgentRun,
   startOrExecuteAgentCall,
@@ -88,6 +89,7 @@ import {
   matchesSafeCrawlPattern,
   parseSitemapXml,
   previewCrawlParams,
+  resetMapProbeMissCacheForTests,
   signWebhookPayload,
   startOrExecuteBatchScrape,
   validateCrawlPathPatterns,
@@ -6706,4 +6708,88 @@ test('N4: when every node is busy, a call queues on the least-loaded node instea
   }
   const outs = await Promise.all([next, ...loadCalls]);
   assert.ok(outs.every((o) => o.ok));
+});
+
+test('P1: map remembers probe 404s per origin and skips them on the next run, reporting them as cached', async () => {
+  resetMapProbeMissCacheForTests();
+  const requested: string[][] = [];
+  const mapOnce = () =>
+    executeMapCall({
+      payload: { url: 'https://probe.example.com/docs/' },
+      executeHubFetch: async (_target, rawBody) => {
+        const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+        requested.push(reqs.map((r) => r.id));
+        return {
+          status: 200,
+          via: 'agent:site-a',
+          bodyText: JSON.stringify({
+            results: reqs.map((rq) => {
+              const path = new URL(rq.url).pathname;
+              if (path === '/docs/') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<a href="/docs/a">A</a>' };
+              if (path === '/robots.txt') return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: 'User-agent: *' };
+              if (path === '/sitemap.xml') {
+                return { id: rq.id, url: rq.url, status: 200, outcome: 'ok', body: '<urlset><url><loc>https://probe.example.com/docs/b</loc></url></urlset>' };
+              }
+              if (path === '/sitemap-index.xml') return { id: rq.id, url: rq.url, status: 500, outcome: 'error' };
+              return { id: rq.id, url: rq.url, status: 404, outcome: 'skip' }; // /llms.txt and /docs/llms.txt
+            }),
+          }),
+        };
+      },
+    });
+
+  const first = await mapOnce();
+  assert.deepEqual(requested[0]!.sort(), ['home', 'llms', 'llms-sub', 'robots', 'sitemap', 'sitemap-index'].sort());
+  const second = await mapOnce();
+  // Both llms.txt probes 404ed: skipped. sitemap.xml (200) and sitemap-index.xml (500, not definitive) are retried.
+  assert.deepEqual(requested[1]!.sort(), ['home', 'robots', 'sitemap', 'sitemap-index'].sort());
+  assert.deepEqual(second.body.links, first.body.links, 'same URLs either way');
+  const sources = second.body.sources as Array<{ source: string; status: number; outcome: string; cached?: boolean }>;
+  for (const label of ['llms.txt', 'subpath-llms.txt']) {
+    const src = sources.find((x) => x.source === label);
+    assert.deepEqual([src?.status, src?.outcome, src?.cached], [404, 'skip', true], `${label} reported as a cached miss`);
+  }
+  assert.equal(sources.find((x) => x.source === 'sitemap')?.cached, undefined);
+
+  // A cached miss must not mask an outage: when every live request is not_tried, map still answers 503 retryable.
+  const outage = await executeMapCall({
+    payload: { url: 'https://probe.example.com/docs/', target: 'agent' },
+    executeHubFetch: async (_target, rawBody) => {
+      const reqs = (JSON.parse(rawBody) as { requests: Array<{ id: string; url: string }> }).requests;
+      return {
+        status: 200,
+        via: 'agent:site-a',
+        bodyText: JSON.stringify({ results: reqs.map((r) => ({ id: r.id, url: r.url, status: 0, outcome: 'not_tried' })) }),
+      };
+    },
+  });
+  assert.equal(outage.status, 503);
+  assert.equal(outage.body.error, 'map_sources_not_tried');
+
+  resetMapProbeMissCacheForTests();
+  await mapOnce();
+  assert.equal(requested[2]!.length, 6, 'an expired/cleared cache probes everything again');
+});
+
+test('P2: the agent sees the opening of a long page plus the passages relevant to the request', () => {
+  const short = '# Short\n\nAll of it fits.';
+  assert.deepEqual(focusPageForAgent(short, 'anything', 6_500), { text: short, focused: false });
+
+  const filler = (n: number) =>
+    Array.from({ length: n }, (_, i) => `## Section ${i}\n\nRoutine compiler and runtime notes paragraph ${i}. `.repeat(4)).join('\n\n');
+  const long = [
+    '# Go 1.27 Release Notes\n\nIntroduction to Go 1.27.',
+    filler(40),
+    '## New uuid package\n\nThe new uuid package generates and parses UUIDs.',
+    filler(40),
+  ].join('\n\n');
+  assert.ok(long.length > 20_000);
+  const view = focusPageForAgent(long, 'What new packages does Go 1.27 add, such as uuid?', 6_500);
+  assert.equal(view.focused, true);
+  assert.ok(view.text.length <= 6_500, `within budget (${view.text.length})`);
+  assert.match(view.text, /^# Go 1\.27 Release Notes/, 'the opening is kept');
+  assert.match(view.text, /The new uuid package generates and parses UUIDs\./, 'the deep relevant section is included');
+  assert.match(view.text, /\[Long page: showing its opening and the passages most relevant to the request\.\]$/);
+  // Nothing relevant: plain head truncation, as before.
+  assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
 });

@@ -1321,7 +1321,7 @@ export async function executeCatalogCall(params: {
     ...(reqMaxPages !== undefined ? { maxPages: reqMaxPages } : {}),
     ...(reqPause !== undefined ? { pauseMs: reqPause } : {}),
     selfHost: params.selfHost ?? '',
-    shopifyPauseMs: shopAdapter?.catalog?.pauseMs ?? 2000,
+    shopifyPauseMs: shopAdapter?.catalog?.pauseMs ?? 1000,
     shopifyPageCap: shopAdapter?.catalog?.pageCap ?? 200,
     wooPauseMs: wcAdapter?.catalog?.pauseMs ?? 1000,
     wooPageCap: wcAdapter?.catalog?.pageCap ?? 200,

@@ -59,7 +59,12 @@ import {
   type TraceContext,
 } from './otel';
 import { executeInteractCall, executeScrapeCall, extractStructuredJsonFromPage, type ScrapeRequestPayload } from './scrape';
-import { D1FtsSearchIndex, resolveUserCollectionId } from './search-index';
+import {
+  chunkMarkdownForSearch,
+  D1FtsSearchIndex,
+  rankChunksInMemory,
+  resolveUserCollectionId,
+} from './search-index';
 import { isPrivateRequestPayload, type OptionalStorageBindings } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 import { executeSearchCall, type SearchBindings, type SearchRequestPayload } from './web-search';
@@ -299,6 +304,50 @@ export function sanitizeRemoteToolSchemaForLlm(rawNode: unknown, depth = 0): Rec
     node: rawNode,
     depth,
   }).schema;
+}
+
+/** Characters of one scraped page the agent model sees in its tool result. */
+const AGENT_PAGE_VIEW_CHARS = 6_500;
+/** Characters of one page kept as evidence for synthesis. */
+const AGENT_PAGE_EVIDENCE_CHARS = 14_000;
+/** Opening of a long page always shown before the ranked passages (title, intro, table of contents). */
+const AGENT_PAGE_HEAD_CHARS = 1_500;
+
+/**
+ * Builds the agent's view of a page. A page that fits in `budget` is returned whole. A longer page is the opening
+ * `AGENT_PAGE_HEAD_CHARS` plus the passages most relevant to `focus` (BM25-ranked with the hub's search chunker), in
+ * page order, so facts deep in a long page (e.g. later sections of release notes) are not cut off.
+ */
+export function focusPageForAgent(markdown: string, focus: string, budget: number): { text: string; focused: boolean } {
+  if (markdown.length <= budget || !focus.trim()) {
+    return { text: markdown.slice(0, budget), focused: false };
+  }
+  let head = markdown.slice(0, AGENT_PAGE_HEAD_CHARS);
+  const paraEnd = head.lastIndexOf('\n\n');
+  if (paraEnd > AGENT_PAGE_HEAD_CHARS / 2) head = head.slice(0, paraEnd);
+  const ranked = rankChunksInMemory(chunkMarkdownForSearch(markdown), focus, 12).filter((c) => c.score > 0);
+  if (ranked.length === 0) return { text: markdown.slice(0, budget), focused: false };
+  const note = '\n\n[Long page: showing its opening and the passages most relevant to the request.]';
+  const remaining = budget - head.length - note.length;
+  const picked: typeof ranked = [];
+  let used = 0;
+  for (const c of ranked) {
+    const t = c.text.trim();
+    if (!t || head.includes(t.slice(0, 120))) continue;
+    const cost = t.length + 8 + (c.heading ? c.heading.length + 4 : 0);
+    if (used + cost > remaining) continue;
+    picked.push(c);
+    used += cost;
+  }
+  if (picked.length === 0) return { text: markdown.slice(0, budget), focused: false };
+  const body = picked
+    .sort((a, b) => a.ordinal - b.ordinal)
+    .map((c) => {
+      const t = c.text.trim();
+      return !c.heading || /^#{1,6}\s+/.test(t) ? t : `## ${c.heading}\n${t}`;
+    })
+    .join('\n\n...\n\n');
+  return { text: `${head.trim()}\n\n...\n\n${body}${note}`, focused: true };
 }
 
 function wrapConnectorTextForAgentContext(
@@ -1301,7 +1350,9 @@ export async function startOrExecuteAgentCall(params: {
               ...(typeof args.renderMode === 'string' ? { renderMode: args.renderMode } : {}),
               ...(acceptLanguageHeader ? { headers: { 'Accept-Language': acceptLanguageHeader } } : {}),
               ...(isPrivateRun ? { ephemeral: true } : {}),
-              maxChars: 14_000,
+              // Without a model-supplied query, fetch the whole page once so a long page can be focused on the
+              // request below instead of cut off at its first few thousand characters.
+              maxChars: typeof args.query === 'string' && args.query.trim() ? AGENT_PAGE_EVIDENCE_CHARS : 200_000,
             },
             env: isPrivateRun ? {} : env,
             executeHubFetch,
@@ -1310,7 +1361,10 @@ export async function startOrExecuteAgentCall(params: {
             source: `agent:${principal}:scrape`,
             ...(scTracer ? { tracer: scTracer } : {}),
           });
-          const md = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
+          const fullMd = typeof scOut.body.markdown === 'string' ? scOut.body.markdown : '';
+          const pageFocus = typeof args.query === 'string' && args.query.trim() ? args.query.trim() : prompt;
+          const md = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_EVIDENCE_CHARS).text;
+          const pageView = focusPageForAgent(fullMd, pageFocus, AGENT_PAGE_VIEW_CHARS);
           const meta = (scOut.body.metadata as Record<string, unknown> | undefined) ?? {};
           const title = typeof meta.title === 'string' ? meta.title : undefined;
           const extractorId = typeof scOut.body.extractorId === 'string' ? scOut.body.extractorId : undefined;
@@ -1343,13 +1397,19 @@ export async function startOrExecuteAgentCall(params: {
             startedAt: t0,
             durationMs: Date.now() - t0,
             input: { url: targetUrl, ...(extractorId ? { extractorId } : {}) },
-            outputPreview: { status: scOut.status, title, chars: md.length, ...(scOut.body.problem ? { problem: scOut.body.problem } : {}) },
+            outputPreview: {
+              status: scOut.status,
+              title,
+              chars: fullMd.length,
+              ...(pageView.focused ? { focused: true } : {}),
+              ...(scOut.body.problem ? { problem: scOut.body.problem } : {}),
+            },
           });
           return {
             ok: scOut.status === 200,
             summaryForLlm:
               scOut.status === 200
-                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${md.slice(0, 6_500)}`
+                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${pageView.text}`
                 : JSON.stringify({ ok: false, status: scOut.status, problem: scOut.body.problem, blocked: scOut.body.blocked }),
           };
         });

@@ -159,7 +159,7 @@ When Claude Code connects for the first time, it discovers `/.well-known/oauth-p
 | `crawl` | `crawl:fetch` | Starts an async breadth-first site crawl (`includePaths`/`excludePaths`, D1 FTS5 indexing, HMAC webhooks), or polls/cancels `crawlId`. |
 | `search` | `crawl:read` | Searches Serper, Brave, Tavily, SearXNG JSON, `edge-map`, and/or private `SEARCH` D1 FTS5 `collections` via cost-efficient waterfall or Reciprocal Rank Fusion (`RRF`). |
 | `jobs` | `crawl:fetch` | One-call structured ATS job search & saved-link `verify` check across Greenhouse, Ashby, Lever, Workday CXS, SmartRecruiters, iCIMS, and public feeds with standardized pay (`basis: "base"\|"ote"\|"total"`), truncation metadata, and closed-role filtering. |
-| `catalog` | `crawl:fetch` | Polite full-store product & variant inventory extraction (`Shopify` custom domains & `/products.json`, `WooCommerce` Store API) with `2s` per-host pacing, `429 Retry-After` cooldowns, `<50%` shrink guard, R2 NDJSON snapshots, and variant-level diffs. |
+| `catalog` | `crawl:fetch` | Polite full-store product & variant inventory extraction (`Shopify` custom domains & `/products.json`, `WooCommerce` Store API) with `1s` per-host pacing, `429 Retry-After` cooldowns, `<50%` shrink guard, R2 NDJSON snapshots, and variant-level diffs. |
 | `search_collection` | `crawl:read` | Queries a specific crawled `SEARCH` D1 FTS5 collection directly via BM25 ranking. |
 | `interact` | `crawl:fetch` | Drives a sandboxed headless Chromium session on a `browser-v1` node (`click`, `fill`, `press`, `scroll`, `wait`, PNG screenshots, YouTube transcripts). |
 | `read_artifact` | `crawl:read` | Pages stored artifacts by `artifactId` (`blobSha256` or `md:<sha256>`) + `offset` + `limit` (`format: "raw"\|"markdown"`). |

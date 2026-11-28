@@ -14682,7 +14682,7 @@
       ],
       "catalog": {
         "platform": "shopify",
-        "pauseMs": 2000,
+        "pauseMs": 1000,
         "pageCap": 200,
         "firstPageTemplate": "{origin}/products.json?limit=250&page=1",
         "collectionPageTemplate": "{origin}/collections/{collection}/products.json?limit=250&page=1",

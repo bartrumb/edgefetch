@@ -401,6 +401,41 @@ function extractAnchorTitlesFromHtml(html: string, baseUrl: string): Map<string,
 }
 
 /**
+ * Per-origin memory of discovery probes (`/llms.txt`, a subpath `llms.txt`, `/sitemap.xml`, `/sitemap-index.xml`)
+ * that answered a definitive 404/410. `map` (and `crawl`, which seeds from `map`) skips re-requesting them for
+ * `MAP_PROBE_MISS_TTL_MS`, saving one paced request each on repeat runs. Only these probe ids are cached, only for
+ * 404/410, and a cached miss is still reported in `sources` (with `cached: true`).
+ */
+export const MAP_PROBE_MISS_TTL_MS = 6 * 60 * 60 * 1_000;
+const MAP_PROBE_MISS_MAX_ENTRIES = 2_000;
+const MAP_PROBE_IDS = new Set(['llms', 'llms-sub', 'sitemap', 'sitemap-index']);
+const mapProbeMisses = new Map<string, { status: number; expiresAt: number }>();
+
+function getCachedProbeMiss(url: string, now: number): number | undefined {
+  const hit = mapProbeMisses.get(url);
+  if (!hit) return undefined;
+  if (hit.expiresAt <= now) {
+    mapProbeMisses.delete(url);
+    return undefined;
+  }
+  return hit.status;
+}
+
+function recordProbeMiss(url: string, status: number, now: number): void {
+  mapProbeMisses.delete(url);
+  mapProbeMisses.set(url, { status, expiresAt: now + MAP_PROBE_MISS_TTL_MS });
+  while (mapProbeMisses.size > MAP_PROBE_MISS_MAX_ENTRIES) {
+    const oldest = mapProbeMisses.keys().next().value;
+    if (oldest === undefined) break;
+    mapProbeMisses.delete(oldest);
+  }
+}
+
+export function resetMapProbeMissCacheForTests(): void {
+  mapProbeMisses.clear();
+}
+
+/**
  * Executes `POST /v1/map` + MCP `map`: discovers URLs across `/robots.txt` `Sitemap:`, `/sitemap.xml` (including
  * `<sitemapindex>` + `.xml.gz`), `/llms.txt`, and root homepage `<a href>` links politely through `executeHubFetch`.
  */
@@ -489,6 +524,20 @@ export async function executeMapCall(params: {
     }
   }
 
+  // Skip discovery probes this origin recently answered with a definitive 404/410 (reported below as cached misses).
+  const probeNow = Date.now();
+  const cachedProbeMisses: Array<{ id: string; url: string; status: number }> = [];
+  for (let i = seedRequests.length - 1; i >= 0; i--) {
+    const rq = seedRequests[i]!;
+    const id = String(rq.id);
+    if (!MAP_PROBE_IDS.has(id)) continue;
+    const missStatus = getCachedProbeMiss(String(rq.url), probeNow);
+    if (missStatus !== undefined) {
+      cachedProbeMisses.push({ id, url: String(rq.url), status: missStatus });
+      seedRequests.splice(i, 1);
+    }
+  }
+
   const seedPayloadJson = JSON.stringify({
     maxSeconds: fastEdgeMap ? 10 : 30,
     options: { includeBody: true, respectRobots: true, pauseMs: 250, pauseJitterMs: 0 },
@@ -524,6 +573,17 @@ export async function executeMapCall(params: {
   const byId = new Map<string, Record<string, unknown>>();
   for (const r of parsed.results ?? []) {
     if (typeof r.id === 'string') byId.set(r.id, r);
+  }
+  // Remember definitive probe misses, and report cached ones exactly as a live 404 would be (plus `cached: true`).
+  for (const rq of seedRequests) {
+    const id = String(rq.id);
+    if (!MAP_PROBE_IDS.has(id)) continue;
+    const item = byId.get(id);
+    const st = typeof item?.status === 'number' ? item.status : 0;
+    if (st === 404 || st === 410) recordProbeMiss(String(rq.url), st, Date.now());
+  }
+  for (const miss of cachedProbeMisses) {
+    byId.set(miss.id, { id: miss.id, url: miss.url, status: miss.status, outcome: 'skip', cached: true });
   }
 
   // If the requested seed URL itself followed a safe HTTPS redirect (e.g. `https://bun.sh/` -> `https://bun.com/`),
@@ -642,7 +702,8 @@ export async function executeMapCall(params: {
     return new URL(fallbackUrlStr);
   };
 
-  const sourcesReport: Array<{ source: string; url: string; status: number; outcome: string; urlsFound: number }> = [];
+  const sourcesReport: Array<{ source: string; url: string; status: number; outcome: string; urlsFound: number; cached?: boolean }> =
+    [];
   const discovered = new Map<string, { url: string; title?: string; description?: string; source: string }>();
   const verifiedCompanionMdKeys = new Set<string>();
   const dedupeKeyToCanonical = new Map<string, string>();
@@ -807,6 +868,7 @@ export async function executeMapCall(params: {
       status: typeof llmsItem.status === 'number' ? llmsItem.status : 0,
       outcome: String(llmsItem.outcome ?? 'unknown'),
       urlsFound: llmsSeen.size,
+      ...(llmsItem.cached === true ? { cached: true } : {}),
     });
   }
 
@@ -988,6 +1050,7 @@ export async function executeMapCall(params: {
         status: typeof smItem.status === 'number' ? smItem.status : 0,
         outcome: String(smItem.outcome ?? 'unknown'),
         urlsFound: found,
+        ...(smItem.cached === true ? { cached: true } : {}),
       });
     }
 
@@ -1303,7 +1366,9 @@ export async function executeMapCall(params: {
     });
   }
 
-  if (sourcesReport.length > 0 && sourcesReport.every((s) => s.outcome === 'not_tried')) {
+  // Judge only sources actually requested this run: a cached probe miss must not mask an all-not_tried outage.
+  const liveSources = sourcesReport.filter((s) => s.cached !== true);
+  if (liveSources.length > 0 && liveSources.every((s) => s.outcome === 'not_tried')) {
     return {
       status: 503,
       via: seedRes.via,

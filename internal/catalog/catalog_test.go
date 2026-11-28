@@ -384,3 +384,17 @@ func TestCustomDomainTwinResolversRejectUnsafeHostnamesGO1(t *testing.T) {
 		t.Fatalf("expected valid public WooCommerce custom-domain catalog twin, got %+v", got)
 	}
 }
+
+func TestShopifyCatalogPauseFloorIsOneSecond(t *testing.T) {
+	half := 500
+	two := 2000
+	if got := computeEffectiveCatalogPauseMs("shopify", 1000, nil); got != 1000 {
+		t.Fatalf("default shopify pause = %d, want 1000", got)
+	}
+	if got := computeEffectiveCatalogPauseMs("shopify", 0, &half); got != 1000 {
+		t.Fatalf("shopify floor = %d, want 1000", got)
+	}
+	if got := computeEffectiveCatalogPauseMs("shopify", 1000, &two); got != 2000 {
+		t.Fatalf("a larger requested pause must be kept, got %d", got)
+	}
+}

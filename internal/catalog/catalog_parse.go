@@ -206,8 +206,10 @@ func computeEffectiveCatalogPauseMs(platform string, specPauseMs int, reqPause *
 		req = *reqPause
 	}
 	floor := specPauseMs
-	if platform == "shopify" && floor < 2000 {
-		floor = 2000
+	// Shopify storefront products.json floor: 1 s between pages, matching the hub's per-origin spacing and the
+	// worker nodes' default pause_ms (Retry-After / 429 cooldowns still apply on top).
+	if platform == "shopify" && floor < 1000 {
+		floor = 1000
 	}
 	if req < floor {
 		req = floor
@@ -273,7 +275,7 @@ func InitCatalogPullPlan(req CatalogInitRequest) (*CatalogPullPlan, *CatalogVali
 		PageCap:  req.ShopifyPageCap,
 	}
 	if shopCfg.PauseMs <= 0 {
-		shopCfg.PauseMs = 2000
+		shopCfg.PauseMs = 1000
 	}
 	if shopCfg.PageCap <= 0 {
 		shopCfg.PageCap = 200

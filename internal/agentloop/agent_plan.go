@@ -315,6 +315,18 @@ type AgentInitialMessagesInput struct {
 
 // BuildAgentInitialMessages builds the initial system and user messages for the autonomous BYO-LLM agent loop.
 // H4 Security Invariant: NEVER interpolates remote MCP tool names or property names into the system prompt.
+// BudgetFinalAnswerPrompt is appended as a final user turn when an agent run exhausts its step or page budget
+// before the model produced a final answer, so the answer is written from the full conversation (question plus
+// everything read) instead of a generic page summary.
+const BudgetFinalAnswerPrompt = "You have reached this run's step budget and cannot call any more tools. " +
+	"Answer the original request now, using only what you have already read in this conversation. " +
+	"Cite the source URLs you used. If what you read is incomplete, say so in one short sentence."
+
+// BuildBudgetFinalAnswerMessage returns the final user turn sent when an agent run hits its budget without a final answer.
+func BuildBudgetFinalAnswerMessage() LLMMessage {
+	return LLMMessage{Role: "user", Content: BudgetFinalAnswerPrompt}
+}
+
 func BuildAgentInitialMessages(in AgentInitialMessagesInput) []LLMMessage {
 	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 49+ providers."
 	if in.StrictConstrainToURLs && len(in.SeedURLs) > 0 {

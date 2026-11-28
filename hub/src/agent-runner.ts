@@ -1502,6 +1502,24 @@ export async function startOrExecuteAgentCall(params: {
                   record.partialSchemaValid = val.partialValid;
                 }
               } else {
+                if (!finalAssistantText && hitBudget && gatheredEvidence.length > 0) {
+                  // Budget ran out before the model answered: ask it once more, with the whole conversation (the
+                  // question plus every tool result) and no new tool calls, to answer from what it already read.
+                  const { message: finalAsk } = callCoreWasm<{ message: LlmMessage }>('agent_budget_final_message', {});
+                  const finalTurn = await completeLlmTurn({
+                    config: llmConfig,
+                    messages: [...messages, finalAsk],
+                    tools,
+                    temperature: 0.1,
+                    maxTokens: 2_048,
+                    ...(llmFetchFn ? { fetchFn: llmFetchFn } : {}),
+                    ...(getLoopTracer() ? { tracer: getLoopTracer()! } : {}),
+                    traceAttributes: { 'agent.id': record.id, 'agent.final_answer_turn': true },
+                  });
+                  if (finalTurn.ok && finalTurn.content.trim().length >= 20) {
+                    finalAssistantText = finalTurn.content.trim();
+                  }
+                }
                 if (!finalAssistantText && gatheredEvidence.length > 0) {
                   const sum = await summarizeMarkdownWithOptionalLlm({
                     markdown: formatEvidenceBlock(4_000, false),

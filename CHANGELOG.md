@@ -2,6 +2,13 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.26] - 2026-11-28
+
+### Fixed
+- A call waiting for a busy worker node no longer blocks other calls to the same origin. Previously, the waiting call held the origin's 1 s pacing lock until its request was sent, which only happened after the node freed up. In a live sweep, three concurrent go.dev calls queued behind one busy node, and two of them waited 7–8 s for an idle node's turn. Calls now wait for their node without holding the lock, and take the lock only to wait out the pause and send. Dispatch starts to one origin still stay at least `pauseMs` apart (#129).
+- When every eligible node is busy, a call now queues on the node with the fewest pending jobs instead of always stacking on the origin's pinned node. The pinned node still wins ties, and the pin does not move (#129).
+- `agent` no longer returns answers cut off mid-sentence when it hits its step or page budget. The answer used to come from a generic page summary capped at 380 output tokens, which current models used up before finishing. A budget stop now makes one final turn over the whole conversation (the question and everything read) that asks for an answer with sources. The page-summary fallback cap rises to 1024 tokens (#129).
+
 ## [2.8.25] - 2026-11-28
 
 ### Changed

@@ -618,6 +618,8 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	var fallbackDomain *UniversalSchemaOrgResult
 	var fallbackArticle *UniversalSchemaOrgResult
 	var fallbackOrg *UniversalSchemaOrgResult
+	fallbackDomainIsVideo := false
+	videoIsPageEntity := false
 
 	var matched *UniversalSchemaOrgResult
 
@@ -691,6 +693,10 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 			}
 			if fallbackDomain == nil && lowerSet["videoobject"] {
 				fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
+				if fallbackDomain != nil {
+					fallbackDomainIsVideo = true
+					videoIsPageEntity = schemaEntityDescribesPageSchemaGo(entity, baseURL)
+				}
 			}
 			if fallbackDomain == nil {
 				if lbType := findMatchingSchemaTypeSchemaGo(types, localBusinessTypesSchemaGo); lbType != "" {
@@ -712,6 +718,16 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 		}
 	}
 
+	// An embedded player's VideoObject (ESPN / NCAA story pages, news sites) must not outrank the page's own
+	// NewsArticle/Article: only a VideoObject that describes this very page (watch pages) keeps precedence.
+	if matched == nil && fallbackItemList == nil && fallbackDomainIsVideo && !videoIsPageEntity && fallbackArticle != nil {
+		if strings.TrimSpace(fallbackArticle.Markdown) == "" {
+			fallbackArticle.Markdown = articleTeaserMarkdownSchemaGo(fallbackArticle)
+		}
+		if strings.TrimSpace(fallbackArticle.Markdown) != "" {
+			matched = fallbackArticle
+		}
+	}
 	if matched == nil {
 		switch {
 		case fallbackItemList != nil:
@@ -1875,6 +1891,50 @@ func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, html
 		HeaderMarkdown: headerMD,
 		Structured:     structured,
 	}
+}
+
+// schemaEntityDescribesPageSchemaGo reports whether a JSON-LD entity's own `url` / `@id` is the page being
+// extracted (same host + path, ignoring query, fragment and trailing slash). `mainEntityOfPage` is deliberately
+// ignored: publishers (e.g. NCAA.com) stamp the host article URL there on embedded VideoObjects too.
+func schemaEntityDescribesPageSchemaGo(obj map[string]any, baseURL string) bool {
+	page, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || page.Host == "" {
+		return false
+	}
+	norm := func(u *url.URL) string {
+		return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.") + strings.TrimSuffix(u.EscapedPath(), "/")
+	}
+	want := norm(page)
+	for _, c := range []any{obj["url"], obj["@id"]} {
+		cs, ok := c.(string)
+		if !ok || strings.TrimSpace(cs) == "" {
+			continue
+		}
+		cu, err := page.Parse(strings.TrimSpace(cs))
+		if err != nil || cu.Host == "" {
+			continue
+		}
+		if norm(cu) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// articleTeaserMarkdownSchemaGo renders a body-less Article entity (headline, byline/date line, description)
+// for pages whose JSON-LD carries no `articleBody`.
+func articleTeaserMarkdownSchemaGo(a *UniversalSchemaOrgResult) string {
+	if a == nil || a.Title == "" {
+		return ""
+	}
+	parts := []string{"# " + escapeUnescapedMarkdownBracketsGo(a.Title)}
+	if a.HeaderMarkdown != "" {
+		parts = append(parts, a.HeaderMarkdown)
+	}
+	if a.Description != "" {
+		parts = append(parts, escapeUnescapedMarkdownBracketsGo(a.Description))
+	}
+	return strings.Join(parts, "\n\n")
 }
 
 func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL string) *UniversalSchemaOrgResult {

@@ -7733,6 +7733,9 @@ export async function executeScrapeCall(params: {
   // Tier 2 (`R6` v2): SSR Hydration State Recovery (`__NEXT_DATA__`, linear RSC `__next_f.push`, Nuxt 3 `devalue`, Remix, Apollo, Angular `ng-state`, Wix, Squarespace, Substack, Inertia)
   // Extracts both rich prose AND homogeneous `records[]` BEFORE paying headless Chromium latency!
   let ssrHydrated: HydratedFrameworkStateResult | null = null;
+  // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
+  // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
+  const adapterEmittedRecords = Boolean(extracted?.extractorId && extracted.records && extracted.records.length > 0);
   if (!detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
     if (extracted?.inertiaHydrated && extracted.markdown.trim()) {
       ssrHydrated = {
@@ -7741,7 +7744,7 @@ export async function executeScrapeCall(params: {
         markdown: extracted.markdown,
         framework: 'inertia',
       };
-    } else if (initialExtractedWords < 80 || (!extracted?.records && initialExtractedWords < 120)) {
+    } else if (!adapterEmittedRecords && (initialExtractedWords < 80 || (!extracted?.records && initialExtractedWords < 120))) {
       const candidateHydration = recoverSsrHydrationContent(rawBodyStr, finalUrl, htmlFragToMd);
       if (
         candidateHydration &&

@@ -1,0 +1,186 @@
+package extract
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// Regression: help.salesforce.com renders the Knowledge article inside <c-hc-knowledge-article>'s open shadow root
+// while its TechArticle JSON-LD only carries a truncated `description` ending in "...". The adapter must emit the
+// full Description/Resolution body from the rendered DOM rather than the 39-word JSON-LD teaser.
+func TestSalesforceKnowledgeRenderedArticleBodyBeatsTruncatedJSONLD(t *testing.T) {
+	raw, err := os.ReadFile("testdata/salesforce_knowledge_rendered.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const pageURL = "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1"
+	res, ok := ApplyDeclarativeHTMLExtractor(string(raw), pageURL, "", nil)
+	if !ok || res == nil {
+		t.Fatalf("salesforce-knowledge did not fire")
+	}
+	if res.ExtractorID != "salesforce-knowledge" {
+		t.Fatalf("extractorId = %q, want salesforce-knowledge", res.ExtractorID)
+	}
+	if res.Title != "Salesforce Knowledge Setting 'Suggest Related Articles on Cases' Not Returning Expected Results" {
+		t.Fatalf("title = %q", res.Title)
+	}
+	md := res.Markdown
+	for _, want := range []string{
+		"## Description",
+		"## Resolution",
+		"two-step algorithm that performs multiple searches",
+		"Step 1: Algorithm",
+		"Direct Article Search",
+		"Workaround: Making Fields Searchable",
+		"## Additional Resources",
+		"Improve the Article Search Experience",
+	} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("markdown missing %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "Case Fields Used to Find Su...") {
+		t.Fatalf("markdown fell back to truncated JSON-LD description:\n%s", md)
+	}
+	if strings.Contains(md, "Did this article solve your issue") {
+		t.Fatalf("feedback widget leaked into article body:\n%s", md)
+	}
+	if wc := len(strings.Fields(md)); wc < 250 {
+		t.Fatalf("article body too thin: %d words", wc)
+	}
+}
+
+// Without the rendered component the adapter keeps its JSON-LD description fallback (unchanged behaviour).
+func TestSalesforceKnowledgeJSONLDOnlyFallbackUnchanged(t *testing.T) {
+	raw, err := os.ReadFile("testdata/salesforce_knowledge_rendered.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	start := strings.Index(s, "<div class=\"siteforceContentArea\">")
+	end := strings.Index(s, "<footer>")
+	if start < 0 || end < start {
+		t.Fatal("fixture layout changed")
+	}
+	shell := s[:start] + s[end:]
+	res, ok := ApplyDeclarativeHTMLExtractor(shell, "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1", "", nil)
+	if !ok || res == nil || res.ExtractorID != "salesforce-knowledge" {
+		t.Fatalf("expected JSON-LD fallback, got ok=%v res=%+v", ok, res)
+	}
+	if !strings.Contains(res.Markdown, "Case Fields Used to Find Su...") {
+		t.Fatalf("expected truncated JSON-LD description fallback:\n%s", res.Markdown)
+	}
+}
+
+func TestLooksLikeStyleOrClassTokensHydrateGo(t *testing.T) {
+	for _, s := range []string{
+		// Next.js App Router inline error-page style (captured from demo.spreecommerce.org RSC payload).
+		`body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}`,
+		// Tailwind className leaf (same capture).
+		`group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap cursor-pointer transition-colors outline-none select-none focus-visible:border-black focus-visible:[outline:1px_solid_black] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive`,
+		// Serialized JSON-LD carried as a `dangerouslySetInnerHTML.__html` string leaf.
+		`{"@context":"https://schema.org","@type":"Product","name":"Espresso Barista Kit","description":"Everything for better shots in one box."}`,
+	} {
+		if !looksLikeStyleOrClassTokensHydrateGo(s) {
+			t.Fatalf("expected style/class/json leaf to be rejected: %q", s)
+		}
+	}
+	for _, s := range []string{
+		`A production-ready, open-source storefront built with Next.js, React, and the Spree TypeScript SDK. Self-host it. Own your stack.`,
+		`Everything for better shots in one box: a 58mm calibrated tamper, a rubber-lined knock box and a 600ml stainless milk jug with a sharp pouring spout.`,
+		`the quick brown fox jumps over the lazy dog while the low-key well-known e-mail co-op runs a self-hosted server in the back room`,
+		`Use the CSS rule a{color:red} to color links; it is a simple example of a selector with one declaration.`,
+	} {
+		if looksLikeStyleOrClassTokensHydrateGo(s) {
+			t.Fatalf("prose wrongly rejected as style/class tokens: %q", s)
+		}
+	}
+}
+
+// Regression (live sweep): ncaa-espn is detect-only with `allow_json_ld_fallback: true`, so the honest output is the
+// story's own NewsArticle JSON-LD. The universal schema.org pass ranked the embedded player's VideoObject above the
+// NewsArticle, so both story URLs came back as a ~30-word caption of an unrelated video.
+func TestUniversalSchemaOrgPrefersPageNewsArticleOverEmbeddedVideo(t *testing.T) {
+	cases := []struct {
+		fixture, pageURL, wantTitle, wantText, videoText string
+	}{
+		{
+			fixture:   "espn_story_jsonld.html",
+			pageURL:   "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027",
+			wantTitle: "MLB free agency tracker: 2026-27 offseason trades, moves - ESPN",
+			wantText:  "major MLB hot stove signings and trades",
+			videoText: "Freddy Peralta",
+		},
+		{
+			fixture:   "ncaa_article_jsonld.html",
+			pageURL:   "https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket",
+			wantTitle: "4 games, storylines from rivalry week that could impact the College Football Playoff bracket",
+			wantText:  "Leftover turkey, paid time off and rivalry matchups",
+			videoText: "fourth College Football Playoff rankings",
+		},
+	}
+	for _, tc := range cases {
+		raw, err := os.ReadFile("testdata/" + tc.fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := ExtractUniversalSchemaOrg(string(raw), tc.pageURL, nil)
+		if res == nil {
+			t.Fatalf("%s: no schema.org result", tc.fixture)
+		}
+		if res.SchemaType != "NewsArticle" || res.Title != tc.wantTitle {
+			t.Fatalf("%s: got type=%q title=%q, want NewsArticle %q", tc.fixture, res.SchemaType, res.Title, tc.wantTitle)
+		}
+		if !strings.HasPrefix(res.Markdown, "# "+tc.wantTitle) || !strings.Contains(res.Markdown, tc.wantText) {
+			t.Fatalf("%s: markdown missing headline/description:\n%s", tc.fixture, res.Markdown)
+		}
+		if strings.Contains(res.Markdown, tc.videoText) {
+			t.Fatalf("%s: embedded VideoObject caption leaked:\n%s", tc.fixture, res.Markdown)
+		}
+	}
+}
+
+// A watch page whose VideoObject `url` is the page itself keeps the video as the primary entity.
+func TestUniversalSchemaOrgKeepsVideoObjectOnItsOwnWatchPage(t *testing.T) {
+	const watchURL = "https://www.ncaa.com/video/football/2026-11-24/breaking-down-fourth-college-football-playoff-rankings-2026-27-season"
+	page := `<!doctype html><html><head>` +
+		`<script type="application/ld+json">{"@context":"http://schema.org","@type":"VideoObject","name":"Breaking down the fourth College Football Playoff rankings of the 2026-27 season","url":"` + watchURL + `","uploadDate":"2026-11-24T21:33:26-05:00","description":"NCAA reporters break down the fourth College Football Playoff rankings."}</script>` +
+		`<script type="application/ld+json">{"@context":"http://schema.org","@type":"NewsArticle","headline":"Related: rivalry week storylines","url":"https://www.ncaa.com/news/football/article/2026-11-25/other"}</script>` +
+		`</head><body></body></html>`
+	res := ExtractUniversalSchemaOrg(page, watchURL, nil)
+	if res == nil || res.SchemaType != "VideoObject" {
+		t.Fatalf("expected VideoObject on its own watch page, got %+v", res)
+	}
+}
+
+// Regression (live sweep): tq-ebike markdown opened with the TYPO3 navbar (logo, dealer portal, language switch,
+// mega menu) because the page has no <main>/<article> and the body selector fell through to <body>.
+func TestTQEbikeBodyStartsAtProductContentNotNavigation(t *testing.T) {
+	raw, err := os.ReadFile("testdata/tq_hpr50.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, ok := ApplyDeclarativeHTMLExtractor(string(raw), "https://www.tq-ebike.com/en/e-bike-system/hpr50/", "", nil)
+	if !ok || res == nil || res.ExtractorID != "tq-ebike" {
+		t.Fatalf("tq-ebike did not fire: ok=%v res=%+v", ok, res)
+	}
+	md := res.Markdown
+	for _, banned := range []string{"Dealer portal", "TQ-Group", "](https://www.tq-ebike.com/de/e-bike-system/hpr50/)", "Software updates"} {
+		if strings.Contains(md, banned) {
+			t.Fatalf("navigation chrome %q leaked into body:\n%s", banned, md)
+		}
+	}
+	head := md
+	if len(head) > 1200 {
+		head = head[:1200]
+	}
+	if !strings.Contains(head, "LIKE CYCLING, JUST BETTER") {
+		t.Fatalf("product content does not lead the markdown:\n%s", head)
+	}
+	for _, want := range []string{"Harmonic Pin-Ring", "50 Nm", "360 Wh"} {
+		if !strings.Contains(md, want) {
+			t.Fatalf("markdown missing spec %q:\n%s", want, md)
+		}
+	}
+}

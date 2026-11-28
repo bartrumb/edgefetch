@@ -472,3 +472,41 @@ test('Wave 2B M2A-1: all 10 commerce adapters fail closed on 404, /error redirec
     }
   }
 });
+
+test('Wave 2B sweep: spree-solidus Next.js product keeps adapter output; SSR-hydration never replaces structured records', async () => {
+  resetIsolateBudgetForTests();
+  // Trimmed live capture shared with the Go regression (internal/catalog/sweep_html_adapters_test.go).
+  const spreeHtml = readFileSync(resolve('..', 'internal', 'catalog', 'testdata', 'spree_nextjs_product.html'), 'utf8');
+  const pageUrl = 'https://demo.spreecommerce.org/us/en/products/espresso-barista-kit';
+  const res = await executeScrapeCall({
+    payload: { url: pageUrl, discoverLlmsTxt: false, renderMode: 'off' },
+    env: {},
+    executeHubFetch: async (_t, bodyJson) => {
+      const parsed = JSON.parse(bodyJson) as { requests: Array<{ id: string; url: string }> };
+      const req = parsed.requests[0]!;
+      const isPage = req.url === pageUrl;
+      return {
+        status: 200,
+        via: 'container',
+        bodyText: JSON.stringify({
+          results: [
+            isPage
+              ? { id: req.id, url: req.url, finalUrl: req.url, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: spreeHtml }
+              : { id: req.id, url: req.url, finalUrl: req.url, status: 404, outcome: 'http_error', body: '' },
+          ],
+        }),
+      };
+    },
+  });
+  assert.equal(res.status, 200);
+  const body = res.body as { extractorId?: string; markdown?: string; contentSource?: string; records?: unknown[] };
+  assert.equal(body.extractorId, 'spree-solidus');
+  assert.notEqual(body.contentSource, 'ssr-hydration');
+  const md = String(body.markdown ?? '');
+  assert.ok(md.includes('# Espresso Barista Kit'), md);
+  assert.ok(md.includes('USD 59.99'), md);
+  assert.ok(md.includes('58mm calibrated tamper'), md);
+  for (const banned of ['next-error-h1', 'body{color:#000', 'inline-flex shrink-0', 'production-ready, open-source storefront']) {
+    assert.ok(!md.includes(banned), `markdown leaked hydration chrome "${banned}":\n${md}`);
+  }
+});

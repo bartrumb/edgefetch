@@ -558,6 +558,12 @@ export type DeclarativeJsonMode =
   | 'foursquare_places_json'
   | 'eventbrite_json'
   | 'ticketmaster_json'
+  | 'dkan_metastore_json'
+  | 'dkan_datastore_json'
+  | 'opendatasoft_dataset_json'
+  | 'opendatasoft_records_json'
+  | 'taleo_searchjobs_json'
+  | 'shopify_storefront_graphql_json'
   | 'hud_user_json'
   | 'fhfa_hpi_json'
   | 'mlb_statsapi_json'
@@ -851,7 +857,14 @@ export type DeclarativeHtmlMode =
   | 'public_share_html'
   | 'typeform_html'
   | 'jotform_html'
-  | 'booking_html';
+  | 'booking_html'
+  | 'civicplus_agenda_html'
+  | 'courseleaf_courses_html'
+  | 'chambermaster_html'
+  | 'schema_recipe_html'
+  | 'schema_event_html'
+  | 'schema_localbusiness_html'
+  | 'job_boards_jsonld_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

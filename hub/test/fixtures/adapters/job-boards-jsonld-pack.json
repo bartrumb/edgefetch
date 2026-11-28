@@ -1,0 +1,23 @@
+{
+  "adapterId": "job-boards-jsonld-pack",
+  "mode": "html",
+  "inputUrl": "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582",
+  "mockPayload": "<!doctype html><html><head><title>Trooper - Probationary job in Montpelier, VT at State of Vermont | CareerArc</title><script type=\"application/ld+json\">\n  {\n    \"@context\": \"http://schema.org\",\n    \"@type\": \"JobPosting\",\n    \"title\": \"Trooper - Probationary\",\n    \"description\": \".</li></ul> <b>Special Requirements</b> <p>This position is Group \"C\" retirement with mandatory retirement at age 57.</p\",\n    \"industry\": \"Government, Nonprofit, Education\",\n    \"datePosted\": \"2026-11-28\",\n    \"employmentType\": \"FULL_TIME\",\n  \"identifier\": {\n      \"@type\": \"PropertyValue\",\n      \"name\": \"State of Vermont\",\n      \"value\": \"1349727600A12\"\n  },\n    \"hiringOrganization\": {\n      \"@type\": \"Organization\",\n      \"name\": \"State of Vermont\",\n        \"logo\": \"https://careerarc-com-west.s3.amazonaws.com/companies/1328/logos/primary_3509_thumb_med.png?1472508650\"\n    },\n    \"jobLocation\": {\n      \"@type\": \"Place\",\n      \"address\": {\n        \"@type\": \"PostalAddress\",\n      \"addressCountry\": \"US\",\n\"addressLocality\": \"Montpelier\",\n\"addressRegion\": \"VT\",\n\"postalCode\": \"05602\"\n      }\n    }\n  }\n</script></head><body><main><h1>Trooper - Probationary</h1></main></body></html>\n",
+  "expectTitleIncludes": "Trooper - Probationary",
+  "expectMarkdownIncludes": [
+    "State of Vermont",
+    "Montpelier, VT"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-block",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    }
+  ]
+}

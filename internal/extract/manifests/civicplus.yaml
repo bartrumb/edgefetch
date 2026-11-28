@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: CivicPlus CivicEngage AgendaCenter (#201)
+id: civicplus
+name: CivicPlus CivicEngage Agenda Center
+category: public-records
+description: "Universal extractor for CivicPlus CivicEngage /AgendaCenter pages on any city or county domain: meeting dates, agenda titles, agenda/HTML/packet links, and minutes, grouped by board. Fingerprint-gated (catAgendaRow + CivicPlus markup); robots.txt on CivicPlus sites disallows /RSSFeed.aspx, so the HTML page is used."
+domains:
+  - www.gulfshoresal.gov
+  - www.ankenyiowa.gov
+universalEngine: true
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://www.gulfshoresal.gov/AgendaCenter"
+
+htmlRoutes:
+  - id: civicplus
+    match:
+      pathPrefix: /AgendaCenter
+      exactSegments: false
+    mode: civicplus_agenda_html

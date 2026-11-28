@@ -233,6 +233,13 @@ export const VALID_HTML_MODES = new Set([
   'typeform_html',
   'jotform_html',
   'booking_html',
+  'civicplus_agenda_html',
+  'courseleaf_courses_html',
+  'chambermaster_html',
+  'schema_recipe_html',
+  'schema_event_html',
+  'schema_localbusiness_html',
+  'job_boards_jsonld_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');

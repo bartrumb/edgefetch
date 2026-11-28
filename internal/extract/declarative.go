@@ -5501,6 +5501,9 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
 		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
+	if IsRound2JSONMode(ext.JSONMode) {
+		return FormatRound2JSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache
 	unwrappedArray := false

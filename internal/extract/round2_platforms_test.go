@@ -1,0 +1,325 @@
+package extract
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Fixtures in testdata/round2 are trimmed live responses captured on 2026-11-28 with a plain
+// EdgeFetch UA, one request at a time, after checking robots.txt.
+
+func round2Fixture(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "round2", name))
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", name, err)
+	}
+	return string(raw)
+}
+
+func round2MustContain(t *testing.T, label, md string, needles ...string) {
+	t.Helper()
+	for _, n := range needles {
+		if !strings.Contains(md, n) {
+			t.Errorf("%s: markdown missing %q\n---\n%s", label, n, md)
+		}
+	}
+}
+
+type round2TwinCase struct {
+	name         string
+	reqURL       string
+	fixture      string
+	wantAdapter  string
+	wantFetchURL string
+	wantMethod   string
+	wantRecords  int
+	wantTitle    string
+	needles      []string
+}
+
+func TestRound2JSONTwins(t *testing.T) {
+	cases := []round2TwinCase{
+		{
+			name:        "dkan-metastore-list",
+			reqURL:      "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
+			fixture:     "dkan_items.json",
+			wantAdapter: "dkan",
+			wantRecords: 3,
+			wantTitle:   "data.medicaid.gov DKAN datasets",
+			needles:     []string{"State Drug Utilization Data 1991", "`ae4d5347-5137-5f6c-b66c-3420fa0316d8`", "| csv |"},
+		},
+		{
+			name:         "dkan-dataset-page",
+			reqURL:       "https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
+			wantAdapter:  "dkan",
+			wantFetchURL: "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/ae4d5347-5137-5f6c-b66c-3420fa0316d8?show-reference-ids=false",
+		},
+		{
+			name:        "dkan-datastore-query",
+			reqURL:      "https://data.medicaid.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
+			fixture:     "dkan_query.json",
+			wantAdapter: "dkan",
+			wantRecords: 3,
+			needles:     []string{"2476814 total", "| Utilization Type | State | NDC |", "| FFSU | AK | 00002010102 |", "00002032702"},
+		},
+		{
+			name:         "opendatasoft-explore-page",
+			reqURL:       "https://public.opendatasoft.com/explore/dataset/us-state-boundaries/",
+			fixture:      "opendatasoft_dataset.json",
+			wantAdapter:  "opendatasoft",
+			wantFetchURL: "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries",
+			wantRecords:  1,
+			wantTitle:    "US State Boundaries",
+			needles:      []string{"`us-state-boundaries`", "Public domain", "| `arealand` |", "/records?limit=20"},
+		},
+		{
+			name:        "opendatasoft-records",
+			reqURL:      "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3&select=name,stusab,region,division",
+			fixture:     "opendatasoft_records.json",
+			wantAdapter: "opendatasoft",
+			wantRecords: 3,
+			needles:     []string{"56 total", "| name | stusab | region | division |", "| New Jersey | NJ | 1 | 2 |", "Louisiana"},
+		},
+		{
+			name:         "taleo-searchjobs",
+			reqURL:       "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex",
+			fixture:      "taleo_searchjobs.json",
+			wantAdapter:  "taleo-full",
+			wantFetchURL: "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233",
+			wantMethod:   "POST",
+			wantRecords:  5,
+			needles:      []string{"2205 total", "Construction Project Manager", "Canada-British Columbia-Vancouver", "jobdetail.ftl?job=198266"},
+		},
+		{
+			name:         "shopify-storefront",
+			reqURL:       "https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection",
+			fixture:      "shopify_storefront_product.json",
+			wantAdapter:  "shopify-storefront-graphql",
+			wantFetchURL: "https://henryrose.com/api/2025-07/graphql.json",
+			wantMethod:   "POST",
+			wantRecords:  1,
+			wantTitle:    "The Layering Collection",
+			needles:      []string{"Henry Rose", "150.00 USD", "19009-18-006", "195.00 USD", "Minis + Gift Sets"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m, ok := ResolveDeclarativeTwin(tc.reqURL)
+			if !ok || m == nil {
+				t.Fatalf("expected twin for %s", tc.reqURL)
+			}
+			if m.AdapterID != tc.wantAdapter {
+				t.Fatalf("adapter = %q, want %q", m.AdapterID, tc.wantAdapter)
+			}
+			if tc.wantFetchURL != "" && m.FetchURL != tc.wantFetchURL {
+				t.Fatalf("fetchURL = %q, want %q", m.FetchURL, tc.wantFetchURL)
+			}
+			if tc.wantMethod != "" && m.Method != tc.wantMethod {
+				t.Fatalf("method = %q, want %q", m.Method, tc.wantMethod)
+			}
+			if tc.fixture == "" {
+				return
+			}
+			doc, ok := m.Format(round2Fixture(t, tc.fixture))
+			if !ok || doc == nil {
+				t.Fatalf("Format returned no doc")
+			}
+			if len(doc.Records) != tc.wantRecords {
+				t.Errorf("records = %d, want %d", len(doc.Records), tc.wantRecords)
+			}
+			if tc.wantTitle != "" && doc.Title != tc.wantTitle {
+				t.Errorf("title = %q, want %q", doc.Title, tc.wantTitle)
+			}
+			round2MustContain(t, tc.name, doc.Markdown, tc.needles...)
+		})
+	}
+}
+
+func TestRound2ShopifyStorefrontRequestBody(t *testing.T) {
+	m, ok := ResolveDeclarativeTwin("https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection")
+	if !ok {
+		t.Fatal("expected twin")
+	}
+	if !strings.Contains(m.RequestBody, `product(handle: \"the-layering-collection\")`) {
+		t.Fatalf("request body does not query the handle: %s", m.RequestBody)
+	}
+	if _, hasToken := m.Headers["X-Shopify-Storefront-Access-Token"]; hasToken {
+		t.Fatal("storefront twin must stay tokenless")
+	}
+	// A GraphQL error payload must fall back instead of rendering an empty product.
+	if doc, ok := m.Format(`{"errors":[{"message":"Throttled"}]}`); ok && doc != nil {
+		t.Fatalf("expected nil doc on GraphQL error, got %q", doc.Markdown)
+	}
+	if doc, ok := m.Format(`{"data":{"shop":{"name":"X"},"product":null}}`); ok && doc != nil {
+		t.Fatalf("expected nil doc for unknown handle, got %q", doc.Markdown)
+	}
+}
+
+func TestRound2TaleoHeadersAndBody(t *testing.T) {
+	m, ok := ResolveDeclarativeTwin("https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233")
+	if !ok {
+		t.Fatal("expected twin")
+	}
+	if m.Headers["tz"] == "" || !strings.Contains(m.RequestBody, `"pageNo":1`) {
+		t.Fatalf("taleo twin missing tz header or body: %#v %s", m.Headers, m.RequestBody)
+	}
+	if _, ok := ResolveDeclarativeTwin("https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en"); ok {
+		t.Fatal("portal query param must be required")
+	}
+	if _, ok := ResolveDeclarativeTwin("https://example.com/careersection/rest/jobboard/searchjobs?portal=101430233"); ok {
+		t.Fatal("taleo route must stay on *.taleo.net")
+	}
+}
+
+type round2HTMLCase struct {
+	name        string
+	pageURL     string
+	fixture     string
+	wantID      string
+	wantRecords int
+	wantTitle   string
+	needles     []string
+}
+
+func TestRound2HTMLAdapters(t *testing.T) {
+	cases := []round2HTMLCase{
+		{
+			name: "civicplus-agendacenter", pageURL: "https://www.gulfshoresal.gov/AgendaCenter", fixture: "civicplus_agendacenter.html",
+			wantID: "civicplus", wantRecords: 4, wantTitle: "Agenda Center — Gulf Shores, AL",
+			needles: []string{"## City Council", "Regular Council Meeting Agenda - November 23, 2026",
+				"https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183", "[Minutes](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178)",
+				"Nov 20, 2026 11:05 AM"},
+		},
+		{
+			name: "courseleaf-dept", pageURL: "https://catalog.unc.edu/courses/comp/", fixture: "courseleaf_courses.html",
+			wantID: "courseleaf", wantRecords: 3, wantTitle: "Computer Science (COMP)",
+			needles: []string{"## COMP 50 — First-Year Seminar: Everyday Computing", "**Credits**: 3 Credits", "**Grading**: Letter grade",
+				"Robotics with LEGO"},
+		},
+		{
+			name: "chambermaster-category", pageURL: "https://business.fortworthchamber.com/list/category/apartments-25", fixture: "chambermaster_category.html",
+			wantID: "chambermaster-growthzone", wantRecords: 3,
+			needles: []string{"[The Harden at Public Market](https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786)",
+				"1440 Henderson St., Fort Worth", "(817) 693-2800"},
+		},
+		{
+			name: "chambermaster-member", pageURL: "https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786", fixture: "chambermaster_member.html",
+			wantID: "chambermaster-growthzone", wantRecords: 1, wantTitle: "The Harden at Public Market",
+			needles: []string{"**Categories**: Apartments", "**Phone**: (817) 693-2800", "https://thehardenatpublicmarket.com",
+				"Monday through Thursday 9:00am", "## About"},
+		},
+		{
+			name: "schema-recipe", pageURL: "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", fixture: "schema_recipe.html",
+			wantID: "schema-recipe", wantRecords: 1, wantTitle: "One Pot Cajun Chicken Pasta",
+			needles: []string{"**Author**: Beth Moncel", "**Total Time**: 30 min", "## Ingredients", "2 tsp smoked paprika", "## Instructions", "1. ",
+				"## Nutrition", "498 kcal", "**Rating**: 4.64"},
+		},
+		{
+			name: "schema-event-series", pageURL: "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/", fixture: "schema_event_series.html",
+			wantID: "schema-event", wantRecords: 3,
+			needles: []string{"| Event | Start | End | Venue | Address | Price |", "2026-11-29T08:00:00-06:00", "City Putt, New Orleans City Park",
+				"33 Dreyfous Drive, New Orleans, LA, 70119, US"},
+		},
+		{
+			name: "job-board-nexxt", pageURL: "https://www.nexxt.com/jobs/registered-nurse-rn-lebanon-oh-3496987559-job.html", fixture: "jobboard_nexxt_job.html",
+			wantID: "job-boards-jsonld-pack", wantRecords: 1, wantTitle: "Registered Nurse (RN) — VitalCore Health Strategies",
+			needles: []string{"**Location**: Lebanon, OH, 45036, US", "**Job ID**: 3496987559"},
+		},
+		{
+			name: "job-board-reed", pageURL: "https://www.reed.co.uk/jobs/nurse-wca/57553089", fixture: "jobboard_reed_job.html",
+			wantID: "job-boards-jsonld-pack", wantRecords: 1, wantTitle: "Nurse - WCA — Maximus",
+			needles: []string{"**Salary**: GBP 38000–56000 per year", "FULL_TIME, PART_TIME", "**Apply By**: 2026-12-22"},
+		},
+		{
+			name: "job-board-alljobs", pageURL: "https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511", fixture: "jobboard_alljobs_job.html",
+			wantID: "job-boards-jsonld-pack", wantRecords: 1,
+			needles: []string{"Full Stack Developer", "**Job ID**: 8822511", ", IL"},
+		},
+		{
+			name: "job-board-careerarc-malformed-jsonld", pageURL: "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582",
+			fixture: "jobboard_careerarc_job.html", wantID: "job-boards-jsonld-pack", wantRecords: 1, wantTitle: "Trooper - Probationary — State of Vermont",
+			needles: []string{"Montpelier, VT, 05602, US", `Group "C" retirement`, "**Industry**: Government, Nonprofit, Education"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, ok := ApplyDeclarativeHTMLExtractor(round2Fixture(t, tc.fixture), tc.pageURL, "", nil)
+			if !ok || out == nil {
+				t.Fatalf("no adapter result for %s", tc.pageURL)
+			}
+			if out.ExtractorID != tc.wantID {
+				t.Fatalf("extractorId = %q, want %q", out.ExtractorID, tc.wantID)
+			}
+			if len(out.Records) != tc.wantRecords {
+				t.Errorf("records = %d, want %d", len(out.Records), tc.wantRecords)
+			}
+			if tc.wantTitle != "" && out.Title != tc.wantTitle {
+				t.Errorf("title = %q, want %q", out.Title, tc.wantTitle)
+			}
+			round2MustContain(t, tc.name, out.Markdown, tc.needles...)
+		})
+	}
+}
+
+// schema-localbusiness is exercised at the mode level: its live sample (Chipotle, a Yext page)
+// is owned by yext-locator when routed by host, which correctly takes priority.
+func TestRound2SchemaLocalBusinessMode(t *testing.T) {
+	out := Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"),
+		"https://locations.chipotle.com/co/boulder/1650-28th-st", "")
+	if out == nil {
+		t.Fatal("expected LocalBusiness result")
+	}
+	if out.ExtractorID != "schema-localbusiness" || out.Title != "Chipotle Mexican Grill" {
+		t.Fatalf("unexpected result %q %q", out.ExtractorID, out.Title)
+	}
+	round2MustContain(t, "localbusiness", out.Markdown, "**Type**: Restaurant", "1650 28th St, Boulder, CO, 80301, US",
+		"**Phone**: +17204060500", "Mo,Tu,We,Th,Fr,Sa,Su 10:45-23:00", "## Amenities", "Free WiFi")
+	// Universal mode on a custom domain also works.
+	if Round2RunHTML("schema_localbusiness_html", round2Fixture(t, "schema_localbusiness.html"), "https://example-shop.com/stores/boulder", "") == nil {
+		t.Fatal("expected universal match on any host")
+	}
+}
+
+func TestRound2UniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
+	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
+	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
+	for _, mode := range []string{"civicplus_agenda_html", "courseleaf_courses_html", "chambermaster_html", "schema_recipe_html", "schema_event_html", "schema_localbusiness_html", "job_boards_jsonld_html"} {
+		if out := Round2RunHTML(mode, plain, "https://example.com/page", ""); out != nil {
+			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
+		}
+	}
+	if out := Round2RunHTML("schema_localbusiness_html", article, "https://example.com/news/1", ""); out != nil {
+		t.Errorf("schema-localbusiness must not take over article pages: %q", out.Markdown)
+	}
+	// WAF/challenge shells never produce output.
+	challenge := `<!doctype html><html><head><title>Just a moment...</title></head><body>cf-browser-verification catAgendaRow civicplus</body></html>`
+	if out := Round2RunHTML("civicplus_agenda_html", challenge, "https://www.gulfshoresal.gov/AgendaCenter", ""); out != nil {
+		t.Errorf("civicplus fired on a challenge page")
+	}
+}
+
+func TestRound2RepairJSONQuotes(t *testing.T) {
+	in := "{\"a\": \"Group \"C\" retirement\",\n \"b\": [\"x\"], \"c\": \"line1\nline2\"}"
+	got := round2RepairJSONQuotes(in)
+	if parseJSONValueSchemaGo(got) == nil {
+		t.Fatalf("repaired JSON still invalid: %s", got)
+	}
+	if !strings.Contains(got, `Group \"C\" retirement`) {
+		t.Fatalf("quotes not escaped: %s", got)
+	}
+	valid := `{"a":"b","c":[1,2,{"d":"e"}]}`
+	if round2RepairJSONQuotes(valid) != valid {
+		t.Fatalf("valid JSON must pass through unchanged")
+	}
+}
+
+func TestRound2Duration(t *testing.T) {
+	for in, want := range map[string]string{"PT30M": "30 min", "PT1H30M": "1 hr 30 min", "P0DT0H20M": "20 min", "PT45S": "45 sec"} {
+		if got := round2Duration(in); got != want {
+			t.Errorf("round2Duration(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

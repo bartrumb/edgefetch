@@ -1,0 +1,17 @@
+# Shared Go + TypeScript Declarative Site Adapter: Schema.org Recipe (#234)
+id: schema-recipe
+name: Schema.org Recipe (Universal)
+category: commerce-social
+description: "Universal Schema.org Recipe JSON-LD extractor for any recipe site: ingredients, numbered steps (HowToStep/HowToSection), prep/cook/total times, yield, cuisine, rating, and nutrition. Resolves @graph @id author references."
+domains:
+  - www.budgetbytes.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"
+
+htmlRoutes:
+  - id: schema-recipe
+    match:
+      exactSegments: false
+    mode: schema_recipe_html

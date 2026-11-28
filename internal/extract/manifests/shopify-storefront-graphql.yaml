@@ -1,0 +1,40 @@
+# Shared Go + TypeScript Declarative Site Adapter: Shopify Storefront GraphQL (#262)
+id: shopify-storefront-graphql
+name: Shopify Storefront API (Tokenless GraphQL)
+category: commerce-social
+description: "Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) with Shopify's documented tokenless access for one product by handle: shop name, vendor, type, price range, options, every variant (SKU, price, compare-at price, availability), and collections. No access token is read from the page or sent."
+domains:
+  - www.tentree.com
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection"
+  - "https://www.tentree.com/api/2025-07/graphql.json?handle=e-gift-code"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - api
+        - param: apiVersion
+          charset: slug
+          minLen: 7
+          maxLen: 10
+        - graphql.json
+      queryParams:
+        - name: handle
+          param: handle
+          charset: slug
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "https://{host}/api/{apiVersion}/graphql.json"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"query":"query EdgeFetchProduct { shop { name } product(handle: \"{handle}\") { id handle title vendor productType description onlineStoreUrl availableForSale priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } options { name optionValues { name } } variants(first: 100) { nodes { id title sku availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } } } collections(first: 20) { nodes { handle title } } } }"}'
+      maxBytes: 2097152
+    extract:
+      jsonMode: shopify_storefront_graphql_json

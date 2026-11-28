@@ -63,6 +63,13 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
+      - name: Vet the 32-bit release targets
+        # GoReleaser also ships linux/arm (v7) and linux/mipsle; untyped constants and int conversions that are fine on
+        # 64-bit fail to compile there (v2.8.29's release build broke on a 10_000_000_000 int constant).
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go vet ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go vet ./...
+
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2

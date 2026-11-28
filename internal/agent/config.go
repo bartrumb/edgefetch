@@ -15,7 +15,7 @@ import (
 
 const (
 	DefaultHAOptionsPath = "/data/options.json"
-	DefaultPauseMs       = 3000
+	DefaultPauseMs       = 1000
 	DefaultPauseJitterMs = 1500
 	MinTokenLength       = 24
 )

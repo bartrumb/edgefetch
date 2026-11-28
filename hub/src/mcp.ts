@@ -1510,6 +1510,52 @@ function buildToolDefinitions(deps: McpServerDeps) {
     .map((t) => ({ ...t, title: t.annotations.title }));
 }
 
+function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!;
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = prev[j]!;
+      prev[j] = Math.min(up + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * Lists `tools/call` argument keys a closed (`additionalProperties: false`) tool schema does not declare, each with
+ * the closest declared name when one is near (case-insensitive edit distance <= max(2, len/3)). The call still runs:
+ * the result gains a warning so a misspelled option (`companies` for `company`) is not silently ignored.
+ */
+export function findUnknownToolArguments(
+  schema: CanonicalMcpToolSchema | undefined,
+  args: Record<string, unknown>,
+): Array<{ name: string; suggestion?: string }> {
+  if (!schema || schema.additionalProperties !== false) return [];
+  const known = Object.keys(schema.properties ?? {});
+  const out: Array<{ name: string; suggestion?: string }> = [];
+  for (const name of Object.keys(args)) {
+    if (Object.prototype.hasOwnProperty.call(schema.properties, name)) continue;
+    const lower = name.toLowerCase();
+    let best: { key: string; d: number } | undefined;
+    for (const key of known) {
+      const d = editDistance(lower, key.toLowerCase());
+      if (!best || d < best.d) best = { key, d };
+    }
+    const limit = Math.max(2, Math.floor(name.length / 3));
+    out.push(best && best.d <= limit ? { name, suggestion: best.key } : { name });
+    if (out.length >= 16) break;
+  }
+  return out;
+}
+
+export function unknownToolArgumentsWarning(toolName: string, unknown: Array<{ name: string; suggestion?: string }>): string {
+  const parts = unknown.map((u) => (u.suggestion ? `"${u.name}" (did you mean "${u.suggestion}"?)` : `"${u.name}"`));
+  return `Warning: ${toolName} ignored unknown argument${unknown.length === 1 ? '' : 's'} ${parts.join(', ')}. See the tool's inputSchema for supported arguments.`;
+}
+
 /** Removes inline body fields from a fetch result (for `includeBody: false`), keeping `artifactId` and metadata. */
 export function stripInlineBodyFields(item: Record<string, unknown>): Record<string, unknown> {
   const copy = { ...item };
@@ -2749,7 +2795,21 @@ async function dispatchRpcMessage(
         }
       }
       const activeTracer = deps.tracer ?? getActiveRequestTracer();
-      const invokeTool = () => handleToolCall(toolName, rawArgs, scopes, principal, deps, userId);
+      const unknownArgs = findUnknownToolArguments(
+        buildToolDefinitions(deps).find((t) => t.name === toolName)?.inputSchema,
+        rawArgs,
+      );
+      const invokeTool = async () => {
+        const res = await handleToolCall(toolName, rawArgs, scopes, principal, deps, userId);
+        if (unknownArgs.length === 0) return res;
+        return {
+          ...res,
+          content: [
+            ...(Array.isArray(res.content) ? res.content : []),
+            { type: 'text' as const, text: unknownToolArgumentsWarning(toolName, unknownArgs) },
+          ],
+        };
+      };
       const out = activeTracer
         ? await activeTracer.withSpan(
             'edgefetch.mcp.tool',
@@ -2768,6 +2828,9 @@ async function dispatchRpcMessage(
               const res = await invokeTool();
               const isErr = Boolean(res.isError);
               span.setAttribute('mcp.is_error', isErr);
+              if (unknownArgs.length > 0) {
+                span.setAttribute('mcp.unknown_arguments', unknownArgs.map((u) => u.name).join(',').slice(0, 256));
+              }
               const firstTxt = Array.isArray(res.content) && typeof res.content[0]?.text === 'string' ? res.content[0].text : '';
               if (firstTxt.startsWith('{') && firstTxt.length <= 65_536) {
                 try {
@@ -2805,7 +2868,15 @@ async function dispatchRpcMessage(
         category: 'mcp',
         event: 'mcp_tool_call',
         summary: `MCP ${toolName} called by ${principal} (${Date.now() - startedAt}ms)`,
-        details: sanitizeDetails({ principal, authType, toolName, args: safeLogArgs, durationMs: Date.now() - startedAt, isError: Boolean(out.isError) }),
+        details: sanitizeDetails({
+          principal,
+          authType,
+          toolName,
+          args: safeLogArgs,
+          durationMs: Date.now() - startedAt,
+          isError: Boolean(out.isError),
+          ...(unknownArgs.length > 0 ? { unknownArguments: unknownArgs.map((u) => u.name).join(',').slice(0, 256) } : {}),
+        }),
       });
       return { body: jsonRpcResult(id, { ...modernMeta, ...out }) };
     }

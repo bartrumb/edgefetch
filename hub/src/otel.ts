@@ -47,12 +47,21 @@ export type NativeSpanSink = (span: OtlpSpanInput) => void;
 /** Upper bound on native spans emitted per flush (one request), so a pathological request cannot flood tracing. */
 export const MAX_NATIVE_SPANS_PER_FLUSH = 128;
 
+/**
+ * Span names the hub already opens as Cloudflare native spans (`tracing.enterSpan`) with real timing and the
+ * `edgefetch.trace_id` / `edgefetch.span_id` link attributes. The native sink skips them so each appears once.
+ */
+export const NATIVELY_EMITTED_SPAN_NAMES: ReadonlySet<string> = new Set(['edgefetch.dispatch']);
+
 function emitNativeSpans(sink: NativeSpanSink | undefined, batch: OtlpSpanInput[]): void {
   if (!sink) return;
-  const n = Math.min(batch.length, MAX_NATIVE_SPANS_PER_FLUSH);
-  for (let i = 0; i < n; i++) {
+  let emitted = 0;
+  for (const span of batch) {
+    if (emitted >= MAX_NATIVE_SPANS_PER_FLUSH) break;
+    if (NATIVELY_EMITTED_SPAN_NAMES.has(span.name)) continue;
+    emitted++;
     try {
-      sink(batch[i]!);
+      sink(span);
     } catch {
       // Native tracing is best-effort; never let it break the request or the OTLP flush.
     }

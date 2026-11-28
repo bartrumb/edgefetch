@@ -94,7 +94,16 @@ import {
 } from '../src/map-crawl';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
 import { cloudflareNativeSpanSink, nativeSpanAttributes } from '../src/cf-native-spans';
-import { MAX_NATIVE_SPANS_PER_FLUSH, RequestTracer, type OtlpSpanInput } from '../src/otel';
+import { MAX_NATIVE_SPANS_PER_FLUSH, NATIVELY_EMITTED_SPAN_NAMES, RequestTracer, type OtlpSpanInput } from '../src/otel';
+import {
+  buildCanonicalMcpToolSchemas,
+  findUnknownToolArguments,
+  handleMcpRequest,
+  unknownToolArgumentsWarning,
+  type McpServerDeps,
+} from '../src/mcp';
+import { createMemoryOAuthStore } from '../src/oauth';
+import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
 import { executeScrapeCall } from '../src/scrape';
 import {
   bm25RankToScore,
@@ -6298,4 +6307,214 @@ test('N1: flushed tracer spans are re-emitted into native tracing with real timi
 
   assert.equal(cloudflareNativeSpanSink({ EDGEFETCH_CF_NATIVE_SPANS: 'off' }), undefined);
   assert.equal(typeof cloudflareNativeSpanSink({}), 'function');
+});
+
+test('N2: edgefetch.dispatch is opened natively, so the native span sink skips it instead of emitting a second copy', async () => {
+  assert.ok(NATIVELY_EMITTED_SPAN_NAMES.has('edgefetch.dispatch'));
+  const names: string[] = [];
+  const tracer = RequestTracer.fromContext({ traceId: 'e'.repeat(32), spanId: 'f'.repeat(16), sampled: true });
+  tracer.startSpan('edgefetch.dispatch', { kind: 2 }).end();
+  tracer.startSpan('edgefetch.fetch.page').end();
+  await tracer.flush({ env: {}, nativeSpanSink: (s) => names.push(s.name) });
+  assert.deepEqual(names, ['edgefetch.fetch.page']);
+});
+
+test('Q1: dispatch reports per-host politeness queueing and node queueing separately (queueWaitMs + header)', async () => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  let engine!: AgentHubEngine;
+  let attachment: unknown = null;
+  const ws: HubSocketLike & { tags: string[] } = {
+    tags: ['site:site-1'],
+    readyState: 1,
+    send: (raw: string) => {
+      const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+      queueMicrotask(() => {
+        const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+        engine.completeJob(msg.jobId, msg.jobNonce, 'site-1', JSON.stringify({ results }));
+      });
+    },
+    close: () => undefined,
+    serializeAttachment: (v: unknown) => {
+      attachment = structuredClone(v);
+    },
+    deserializeAttachment: () => structuredClone(attachment),
+  };
+  sockets.push(ws);
+  const pins = new Map<string, number>();
+  engine = new AgentHubEngine({
+    getSockets: () => sockets,
+    cooldowns: {
+      isCooledDown: (host, siteId, now) => (pins.get(`${host}|${siteId}`) ?? 0) > now,
+      setCooldown: (host, siteId, expiresAt) => void pins.set(`${host}|${siteId}`, expiresAt),
+      clearSite: () => undefined,
+      listPins: () => [],
+      clearAll: () => pins.clear(),
+    },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  engine.registerAgent(ws, 'site-1', 'amd64', { version: '1.0.5', publicIp: '203.0.113.1' });
+
+  const call = (id: string) =>
+    engine.dispatchFetch(JSON.stringify({ options: { pauseMs: 1500 }, requests: [{ id, url: `https://queue.example.com/${id}`, kind: 'page' }] }));
+  const outs = await Promise.all([call('1'), call('2'), call('3')]);
+  // Same origin: each call waits for the previous call plus the 1.5 s pause; the node itself was never the bottleneck.
+  assert.deepEqual(
+    outs.map((o) => (o.ok ? o.queueWaitMs : undefined)),
+    [
+      { hostMs: 0, nodeMs: 0 },
+      { hostMs: 1_500, nodeMs: 0 },
+      { hostMs: 3_000, nodeMs: 0 },
+    ],
+  );
+
+  assert.deepEqual(parseQueueWaitHeader('host=1500;node=20'), { hostMs: 1_500, nodeMs: 20 });
+  assert.equal(parseQueueWaitHeader('host=-1;node=2'), undefined);
+  assert.equal(parseQueueWaitHeader(null), undefined);
+});
+
+test('M1: tools/call warns about arguments a closed tool schema does not declare, with a closest-name suggestion', async () => {
+  const schemas = new Map(buildCanonicalMcpToolSchemas().map((t) => [t.name, t.inputSchema]));
+  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { companies: ['stripe'], query: 'x' }), [
+    { name: 'companies', suggestion: 'company' },
+  ]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { artifactId: 'a', limit: 5, Offset: 1 }), [
+    { name: 'Offset', suggestion: 'offset' },
+  ]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('read_artifact'), { zzzzzzzz: 1 }), [{ name: 'zzzzzzzz' }]);
+  assert.deepEqual(findUnknownToolArguments(schemas.get('jobs'), { company: 'stripe' }), []);
+  assert.deepEqual(findUnknownToolArguments(undefined, { anything: 1 }), []);
+  assert.deepEqual(findUnknownToolArguments({ type: 'object', properties: {}, additionalProperties: true }, { anything: 1 }), []);
+  assert.match(unknownToolArgumentsWarning('jobs', [{ name: 'companies', suggestion: 'company' }]), /ignored unknown argument "companies" \(did you mean "company"\?\)/);
+
+  const deps: McpServerDeps = {
+    serverName: 'edgefetch',
+    serverVersion: '0.0.0-test',
+    ownerSecret: 'test-owner-secret-token-0123456789',
+    oauthStore: createMemoryOAuthStore(),
+    allowedTargets: ['auto', 'agent', 'container'],
+    defaultTarget: 'auto',
+    listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
+    executeFetch: async () => ({ status: 200, via: 'agent:site-1', bodyText: '{"results":[]}' }),
+  };
+  const callTool = async (args: Record<string, unknown>) => {
+    const resp = await handleMcpRequest(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-owner-secret-token-0123456789', 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_agents', arguments: args } }),
+      }),
+      new URL('https://hub.example.com/mcp'),
+      deps,
+    );
+    return (await resp.json()) as { result: { isError?: boolean; content: Array<{ type: string; text: string }> } };
+  };
+  const warned = await callTool({ verbose: true });
+  assert.notEqual(warned.result.isError, true);
+  assert.equal(warned.result.content.length, 2);
+  assert.match(warned.result.content[1]!.text, /list_agents ignored unknown argument "verbose"/);
+  const clean = await callTool({});
+  assert.equal(clean.result.content.length, 1);
+});
+
+test('Q2: at most 5 calls per origin run at once, spread over idle nodes, with dispatch starts paced 1 s apart', async () => {
+  let clock = 1_700_000_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  let engine!: AgentHubEngine;
+  const sends: Array<{ site: string; at: number; release: () => void }> = [];
+  const attach = (siteId: string) => {
+    let attachment: unknown = null;
+    const ws: HubSocketLike & { tags: string[] } = {
+      tags: [`site:${siteId}`],
+      readyState: 1,
+      send: (raw: string) => {
+        const msg = JSON.parse(raw) as { jobId: string; jobNonce: string; call: { requests: Array<{ id: string; url: string; kind: string }> } };
+        sends.push({
+          site: siteId,
+          at: clock,
+          release: () => {
+            const results = msg.call.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+            engine.completeJob(msg.jobId, msg.jobNonce, siteId, JSON.stringify({ results }));
+          },
+        });
+      },
+      close: () => undefined,
+      serializeAttachment: (v: unknown) => {
+        attachment = structuredClone(v);
+      },
+      deserializeAttachment: () => structuredClone(attachment),
+    };
+    sockets.push(ws);
+    return ws;
+  };
+  engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: {
+      isCooledDown: () => false,
+      setCooldown: () => undefined,
+      clearSite: () => undefined,
+      listPins: () => [],
+      clearAll: () => undefined,
+    },
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  });
+  for (let i = 1; i <= 6; i++) {
+    const id = `site-${i}`;
+    engine.registerAgent(attach(id), id, 'amd64', { version: '1.0.5', publicIp: `203.0.113.${i}` });
+    clock += 1;
+  }
+  const t0 = clock;
+  const settle = async () => {
+    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+  };
+
+  const calls = Array.from({ length: 7 }, (_, i) =>
+    engine.dispatchFetch(JSON.stringify({ requests: [{ id: String(i), url: `https://busy.example.com/${i}`, kind: 'page' }] })),
+  );
+  await settle();
+  assert.equal(sends.length, 5, 'only 5 calls to one origin may be in flight');
+  assert.equal(new Set(sends.map((s) => s.site)).size, 5, 'overlapping calls overflow to idle nodes');
+  assert.deepEqual(
+    sends.map((s) => s.at - t0),
+    [0, 1_000, 2_000, 3_000, 4_000],
+    'dispatch starts to one origin stay 1 s apart',
+  );
+
+  sends[0]!.release();
+  await settle();
+  assert.equal(sends.length, 6, 'a freed slot admits the next queued call');
+  for (const s of sends.slice(1)) s.release();
+  await settle();
+  assert.equal(sends.length, 7);
+  sends[6]!.release();
+  const outs = await Promise.all(calls);
+  assert.ok(outs.every((o) => o.ok));
+  const last = outs[6]!;
+  assert.ok(last.ok && last.queueWaitMs!.hostMs >= 5_000, 'the queued call reports its per-host wait');
+
+  // maxHostConcurrency: 1 restores strict per-origin serialization.
+  const strict = new AgentHubEngine({
+    getSockets: () => [],
+    cooldowns: { isCooledDown: () => false, setCooldown: () => undefined, clearSite: () => undefined, listPins: () => [], clearAll: () => undefined },
+    maxHostConcurrency: 1,
+  });
+  let inFlight = 0;
+  let peak = 0;
+  await Promise.all(
+    [1, 2, 3].map(() =>
+      strict.withHostSlots(['one.example.com'], async () => {
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        await new Promise((r) => setImmediate(r));
+        inFlight--;
+      }),
+    ),
+  );
+  assert.equal(peak, 1);
 });

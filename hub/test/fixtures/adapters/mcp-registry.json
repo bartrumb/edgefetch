@@ -1,0 +1,36 @@
+{
+  "adapterId": "mcp-registry",
+  "mode": "twin",
+  "inputUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+  "expectedFetchUrl": "https://registry.modelcontextprotocol.io/v0/servers?limit=5",
+  "mockPayload": "{\"servers\":[{\"server\":{\"name\":\"io.github.modelcontextprotocol/filesystem\",\"title\":\"Filesystem MCP Server\",\"description\":\"Official MCP server for secure local file operations.\",\"version\":\"1.0.2\",\"websiteUrl\":\"https://modelcontextprotocol.io/docs\",\"remotes\":[{\"type\":\"streamable-http\",\"url\":\"https://mcp.example.com/fs\"}]},\"_meta\":{\"io.modelcontextprotocol.registry/official\":{\"status\":\"active\",\"isLatest\":true}}}],\"metadata\":{\"count\":1}}",
+  "expectTitleIncludes": "Filesystem MCP Server",
+  "expectMarkdownIncludes": [
+    "Filesystem MCP Server",
+    "official",
+    "1.0.2"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Server not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://registry.modelcontextprotocol.io/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-servers-list",
+      "status": 200,
+      "payload": "{\"servers\":[],\"metadata\":{\"count\":0}}"
+    }
+  ]
+}

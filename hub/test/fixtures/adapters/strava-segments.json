@@ -1,0 +1,38 @@
+{
+  "adapterId": "strava-segments",
+  "mode": "html",
+  "inputUrl": "https://www.strava.com/segments/229781",
+  "apiUrl": "https://www.strava.com/api/v3/segments/229781",
+  "mockApiPayload": "{\"id\":229781,\"name\":\"Hawk Hill\",\"activity_type\":\"Ride\",\"distance\":3445.5,\"average_grade\":5.5,\"maximum_grade\":10.2,\"elevation_high\":259.6,\"elevation_low\":70.2,\"total_elevation_gain\":189.4,\"climb_category\":1,\"city\":\"Sausalito\",\"state\":\"California\",\"country\":\"United States\",\"effort_count\":985412,\"athlete_count\":89210,\"created_at\":\"2010-08-29T00:00:00Z\"}",
+  "mockPayload": "<!doctype html><html><head><title>Hawk Hill | Strava Ride Segment in Golden Gate National Recreation Area, California</title><meta name=\"title\" content=\"Hawk Hill | Strava Ride Segment in Golden Gate National Recreation Area, California\"><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"segment\":{\"id\":\"229781\",\"metadata\":{\"name\":\"Hawk Hill\",\"activityType\":\"Ride\"},\"startLocation\":{\"displayLocation\":\"Golden Gate National Recreation Area, California\"},\"distance\":3445.5,\"averageGrade\":5.5,\"elevationGain\":189.4}}}}</script></head><body><h1>Hawk Hill</h1></body></html>",
+  "expectTitleIncludes": "Hawk Hill",
+  "expectMarkdownIncludes": [
+    "Hawk Hill",
+    "Ride",
+    "Golden Gate National Recreation Area, California",
+    "3.45 km"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-register-free-authwall",
+      "status": 200,
+      "finalUrl": "https://www.strava.com/register/free",
+      "payload": "<!doctype html><html><head><title>Sign Up | Strava</title></head><body><h1>Join Strava for Free</h1><p>Create a free account to explore segments and routes with cyclists and runners.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Strava</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

@@ -8,7 +8,12 @@
  *    and tracked in `META` D1 `documents` with `(content_sha256, format, pipeline_version)` uniqueness.
  */
 
-import { clampMaxAgeMsByPolicy, isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl } from './adapter-policy';
+import {
+  clampMaxAgeMsByPolicy,
+  isValidUserAgentHeaderValue,
+  resolveAdapterPolicyById,
+  resolveAdapterPolicyForUrl,
+} from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
@@ -3102,6 +3107,21 @@ export function isTrustedTwinRedirectUrl(
     ) {
       return false;
     }
+    if (
+      (finalHostCheck === 'strava.com' || finalHostCheck === 'www.strava.com') &&
+      /^\/register\/free\/?$/i.test(checked.url.pathname) &&
+      !/^\/register\/free\/?$/i.test(initParsed.pathname)
+    ) {
+      return false;
+    }
+    if (
+      (finalHostCheck === 'typeform.com' || finalHostCheck === 'www.typeform.com') &&
+      /^\/explore\/?$/i.test(checked.url.pathname) &&
+      /typeform-incorrecturl/i.test(checked.url.search) &&
+      !/typeform-incorrecturl/i.test(initParsed.search)
+    ) {
+      return false;
+    }
     const finErr = checked.url.searchParams.get('error')?.toLowerCase();
     const initErr = initParsed.searchParams.get('error')?.toLowerCase();
     if ((finErr === 'true' || finErr === '1') && initErr !== 'true' && initErr !== '1') {
@@ -3590,7 +3610,33 @@ export async function executeScrapeCall(params: {
           ? DEFAULT_WIKIPEDIA_MAX_AGE_MS
           : 0;
   const rawMaxAgeMs = payload.noCache === true ? 0 : Math.max(0, Math.floor(rawMaxAge));
-  const maxAgeMs = clampMaxAgeMsByPolicy(rawMaxAgeMs, normalizedUrl);
+  const rawRenderModeStrEarly = detectOnlyJsonLdOnly
+    ? 'off'
+    : typeof payload.renderMode === 'string'
+      ? payload.renderMode.trim().toLowerCase()
+      : '';
+  const requestedRenderModeEarly: 'always' | 'auto' | 'off' = detectOnlyJsonLdOnly
+    ? 'off'
+    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec) || stringFormats.has('screenshot')
+      ? 'always'
+      : rawRenderModeStrEarly === 'always' || rawRenderModeStrEarly === 'browser'
+        ? 'always'
+        : rawRenderModeStrEarly === 'off'
+          ? 'off'
+          : 'auto';
+  const earlyTwinCandidate = !detectOnlyJsonLdOnly
+    ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
+    : null;
+  const earlyRegistryTwin =
+    earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
+      ? earlyTwinCandidate
+      : null;
+  const maxAgeMs = clampMaxAgeMsByPolicy(rawMaxAgeMs, normalizedUrl, earlyRegistryTwin?.id);
+  const earlyTwinPolicy = earlyRegistryTwin?.id ? resolveAdapterPolicyById(earlyRegistryTwin.id) : undefined;
+  const effectiveMaxCacheTtlMs =
+    hostAdapterPolicy.maxCacheTtlMs && earlyTwinPolicy?.maxCacheTtlMs
+      ? Math.min(hostAdapterPolicy.maxCacheTtlMs, earlyTwinPolicy.maxCacheTtlMs)
+      : (hostAdapterPolicy.maxCacheTtlMs ?? earlyTwinPolicy?.maxCacheTtlMs);
   const timeoutMsOpt =
     typeof payload.timeout === 'number' && Number.isFinite(payload.timeout)
       ? Math.min(120_000, Math.max(1_000, Math.floor(payload.timeout)))
@@ -3637,27 +3683,6 @@ export async function executeScrapeCall(params: {
 
   const preferOriginMarkdown = payload.preferOriginMarkdown !== false;
   const blockTrackersOpt = typeof payload.blockTrackers === 'boolean' ? payload.blockTrackers : undefined;
-  const rawRenderModeStrEarly = detectOnlyJsonLdOnly
-    ? 'off'
-    : typeof payload.renderMode === 'string'
-      ? payload.renderMode.trim().toLowerCase()
-      : '';
-  const requestedRenderModeEarly: 'always' | 'auto' | 'off' = detectOnlyJsonLdOnly
-    ? 'off'
-    : inlineActions.length > 0 || mobileEmulation || Boolean(screenshotSpec) || stringFormats.has('screenshot')
-      ? 'always'
-      : rawRenderModeStrEarly === 'always' || rawRenderModeStrEarly === 'browser'
-        ? 'always'
-        : rawRenderModeStrEarly === 'off'
-          ? 'off'
-          : 'auto';
-  const earlyTwinCandidate = !detectOnlyJsonLdOnly
-    ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
-    : null;
-  const earlyRegistryTwin =
-    earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
-      ? earlyTwinCandidate
-      : null;
   let officialApiKeyResult: ResolveOfficialApiKeyResult | undefined;
   if (earlyRegistryTwin?.authMode === 'key') {
     const envRecord = env as unknown as Record<string, unknown>;
@@ -4206,10 +4231,11 @@ export async function executeScrapeCall(params: {
     scopedUserCollectionId = resolvedColl.scopedId;
   }
   const collectionId = isPrivateScrape ? undefined : scopedUserCollectionId;
+  const hasShortCacheTtlCap = Boolean(effectiveMaxCacheTtlMs && effectiveMaxCacheTtlMs <= 86_400_000);
   const retentionMode: ArtifactRetention | 'off' | undefined =
     payload.ephemeral === true || isPrivateScrape
       ? 'off'
-      : env.ARTIFACTS && env.META && blockTrackersOpt !== false
+      : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
         ? 'stored'
         : env.ARTIFACTS
           ? 'transient'
@@ -4233,6 +4259,7 @@ export async function executeScrapeCall(params: {
   // R5: Look up stored ETag / Last-Modified validators in META D1 (or options-scoped R2 cache on Wikipedia refresh) when a verified derived document already exists.
   const d1RevalCandidate =
     !isPrivateScrape &&
+    !hasShortCacheTtlCap &&
     !hasCallerHeaders &&
     !hasCallerCookies &&
     !needsLiveHtml &&
@@ -9311,6 +9338,19 @@ export function isTwinRedirectedToErrorPage(fetchUrl: string, item: Record<strin
         initHost === 'www.transtats.bts.gov') &&
       /^\/homepage\.asp\/?$/i.test(finalPath) &&
       !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
+    ) {
+      return true;
+    }
+    if (
+      (finHost === 'strava.com' || finHost === 'www.strava.com') &&
+      /^\/register\/free\/?$/i.test(finalPath)
+    ) {
+      return true;
+    }
+    if (
+      (finHost === 'typeform.com' || finHost === 'www.typeform.com') &&
+      /^\/explore\/?$/i.test(finalPath) &&
+      /typeform-incorrecturl/i.test(finParsed.search)
     ) {
       return true;
     }

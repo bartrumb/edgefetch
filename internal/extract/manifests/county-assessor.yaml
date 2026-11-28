@@ -1,0 +1,24 @@
+# Shared Go + TypeScript Declarative Site Adapter: County Assessor Portals (#191)
+id: county-assessor
+name: County Assessor & Property Records
+category: public-records
+description: "Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies iasWorld, and SchneiderCorp qPublic/Beacon county property assessor portals."
+domains:
+  - gis.vgsi.com
+  - icare.fairfaxcounty.gov
+  - property.muni.org
+  - qpublic.schneidercorp.com
+  - beacon.schneidercorp.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4"
+  - "https://icare.fairfaxcounty.gov/ffxcare/search/commonsearch.aspx?mode=parid"
+  - "https://property.muni.org/search/commonsearch.aspx?mode=realprop"
+
+htmlRoutes:
+  - id: county-assessor
+    match:
+      exactSegments: false
+    mode: county_assessor_html

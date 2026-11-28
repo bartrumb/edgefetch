@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: Dining Reservations (Detect-Only) (#190)
+id: dining-reservations
+name: Dining Reservations (OpenTable / Resy / ToastTab)
+category: commerce-social
+description: "Detect-only pre-fetch refusal for OpenTable, Resy, and ToastTab dining reservation platforms, guiding callers to official partner APIs or user-authorized MCPs."
+domains:
+  - opentable.com
+  - www.opentable.com
+  - resy.com
+  - www.resy.com
+  - toasttab.com
+  - www.toasttab.com
+auth_mode: detect-only
+exampleUrls:
+  - "https://www.opentable.com/r/gary-danko-san-francisco"
+  - "https://resy.com/cities/ny/carbone"
+  - "https://www.toasttab.com/local"
+detect_only:
+  official_api: "OpenTable / Resy / Toast Official Partner API"
+  recommended_mcp: "dining-reservations"
+  allow_json_ld_fallback: false
+  reason: "OpenTable, Resy, and ToastTab disallow automated scraping."
+  guidance: "Use the official API or user-authorized MCP; automated scraping of dining reservation platforms is disabled."

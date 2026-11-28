@@ -4294,6 +4294,12 @@ func executeDeclarativeHTMLRouteDeclHTML(
 			out = Wave2dMediaVideoRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if IsWave2dJobsHTMLMode(hr.Mode) {
 			out = Wave2dJobsRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dDevHTMLMode(hr.Mode) {
+			out = Wave2dDevRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsWave2dLocalHTMLMode(hr.Mode) {
+			out = Wave2dLocalRunHTML(hr.Mode, ctx, extractorID)
+		} else if IsWave2dSportsMiscHTMLMode(hr.Mode) {
+			out = Wave2dSportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if extFn := getExternalHTMLMode(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.currentMD, extractorID)
 		} else {

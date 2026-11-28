@@ -3,6 +3,7 @@ package mcpfed
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -137,6 +138,35 @@ func IsSafeMCPIdentifier(raw string) bool {
 		return false
 	}
 	return !promptInjMCPIDRe.MatchString(raw)
+}
+
+// IsCommunityDirectoryMcpOriginOrSlug reports whether a slug or remoteUrl belongs to a community/third-party MCP
+// directory (Smithery, *.run.tools, Glama, PulseMCP) that must never access Vault credentials.
+func IsCommunityDirectoryMcpOriginOrSlug(slug, remoteURL string) bool {
+	s := strings.ToLower(strings.TrimSpace(slug))
+	if s == "smithery" || strings.HasPrefix(s, "smithery-") || strings.HasPrefix(s, "smithery_") ||
+		s == "glama" || strings.HasPrefix(s, "glama-") || strings.HasPrefix(s, "glama_") ||
+		s == "pulsemcp" || strings.HasPrefix(s, "pulsemcp-") || strings.HasPrefix(s, "pulsemcp_") {
+		return true
+	}
+	raw := strings.TrimSpace(remoteURL)
+	if raw == "" {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(u.Hostname())), ".")
+	if host == "" {
+		return false
+	}
+	for _, dom := range []string{"smithery.ai", "run.tools", "glama.ai", "pulsemcp.com"} {
+		if host == dom || strings.HasSuffix(host, "."+dom) {
+			return true
+		}
+	}
+	return false
 }
 
 // IsValidMCPConnectorSlug validates lowercase connector slugs (1..48 chars, no "__").

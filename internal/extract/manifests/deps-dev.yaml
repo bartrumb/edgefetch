@@ -1,0 +1,80 @@
+# Shared Go + TypeScript Declarative Site Adapter: deps.dev Open Source Insights (#169)
+id: deps-dev
+name: Open Source Insights (deps.dev)
+category: developer
+description: "Extracts package versions, default/latest stable release, licenses, advisories, and dependencies via the deps.dev v3 JSON API."
+domains:
+  - deps.dev
+  - api.deps.dev
+auth_mode: pub
+exampleUrls:
+  - "https://api.deps.dev/v3/systems/npm/packages/express"
+  - "https://deps.dev/npm/express"
+
+routes:
+  - match:
+      hosts:
+        - api.deps.dev
+      pathPrefix: /v3/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: deps_dev_json
+
+  - match:
+      hosts:
+        - deps.dev
+      exactSegments: false
+      pathSegments:
+        - npm
+        - param: scope
+          charset: npm_scope
+          minLen: 2
+          maxLen: 80
+        - param: pkg
+          charset: npm_pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://api.deps.dev/v3/systems/npm/packages/{scope}%2F{pkg}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: deps_dev_json
+
+  - match:
+      hosts:
+        - deps.dev
+      exactSegments: false
+      pathSegments:
+        - param: system
+          allowValues:
+            - npm
+            - pypi
+            - cargo
+            - nuget
+            - go
+            - maven
+        - param: pkg
+          charset: url_seg
+          minLen: 1
+          maxLen: 200
+    twin:
+      fetchUrl: "https://api.deps.dev/v3/systems/{system}/packages/{pkg}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: deps_dev_json
+
+htmlRoutes:
+  - id: deps-dev
+    match:
+      hosts:
+        - deps.dev
+      exactSegments: false
+    mode: deps_dev_html

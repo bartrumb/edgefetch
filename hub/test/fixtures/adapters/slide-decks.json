@@ -1,0 +1,39 @@
+{
+  "adapterId": "slide-decks",
+  "mode": "twin",
+  "inputUrl": "https://speakerdeck.com/csswizardry/well-thats-weird",
+  "expectedFetchUrl": "https://speakerdeck.com/oembed.json?url=https%3A%2F%2Fspeakerdeck.com%2Fcsswizardry%2Fwell-thats-weird",
+  "mockPayload": "{\"type\":\"rich\",\"version\":\"1.0\",\"provider_name\":\"Speaker Deck\",\"provider_url\":\"https://speakerdeck.com/\",\"title\":\"Well, That's Weird\",\"author_name\":\"Harry Roberts\",\"author_url\":\"https://speakerdeck.com/csswizardry\",\"html\":\"<iframe id=\\\"speakerdeck-iframe\\\" src=\\\"https://speakerdeck.com/player/27772377d56343e2b0d84610366c9632\\\" title=\\\"Well, That&#39;s Weird\\\" width=\\\"710\\\" height=\\\"399\\\"></iframe>\",\"width\":710,\"height\":399,\"ratio\":1.77777777777778}",
+  "slideshareUrl": "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633",
+  "mockSlideshareHtml": "<!doctype html><html><head><title>SlideShare Rebrand Announcement Deck 2025</title><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"slideshow\":{\"id\":\"283262633\",\"title\":\"SlideShare Rebrand Announcement Deck 2025\",\"description\":\"Introducing the refreshed SlideShare experience for 2025.\",\"username\":\"slideshare\",\"totalSlides\":12,\"createdAt\":\"2025-10-01T12:00:00Z\",\"canonicalUrl\":\"https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633\",\"transcript\":\"Welcome to the new SlideShare\\nFaster discovery for presentations\"}}}}</script></head><body><h1>SlideShare Rebrand Announcement Deck 2025</h1></body></html>",
+  "expectTitleIncludes": "Well, That's Weird",
+  "expectMarkdownIncludes": [
+    "Well, That's Weird",
+    "Harry Roberts",
+    "Speaker Deck",
+    "https://speakerdeck.com/player/27772377d56343e2b0d84610366c9632"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-speakerdeck",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Deck Not Found - Speaker Deck</title></head><body><h1>Deck Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://speakerdeck.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-oembed-json",
+      "status": 200,
+      "payload": "{\"error\":\"Not found\"}"
+    }
+  ]
+}

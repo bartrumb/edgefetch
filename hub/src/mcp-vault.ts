@@ -6,6 +6,7 @@
  */
 
 import {
+  isCommunityMcpBlocked,
   isJsonDepthWithinLimit,
   isSafePublicHttpsUrl,
   stripMcpSmugglingChars,
@@ -1252,6 +1253,14 @@ export async function startDownstreamMcpOAuth(params: {
   const urlCheck = isSafePublicHttpsUrl(params.remoteUrl, params.selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_remote_url', message: urlCheck.reason };
+  }
+  if (isCommunityMcpBlocked({ slug: params.slug ?? params.name, remoteUrl: urlCheck.normalized })) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'community_mcp_vault_blocked',
+      message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+    };
   }
 
   const probePlan = callCoreWasm<{ plan: { ok: boolean; reason?: string; confirmedOrigin?: string } }>(

@@ -1,0 +1,36 @@
+{
+  "adapterId": "eventbrite",
+  "mode": "html",
+  "inputUrl": "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909",
+  "mockPayload": "<!doctype html><html><head><title>Music &amp; Mimosa Festival (Fall Edition) Tickets | Eventbrite</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"Music & Mimosa Festival (Fall Edition)\"}</script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Festival\",\"name\":\"Music & Mimosa Festival (Fall Edition)\",\"description\":\"Enjoy a day of live DJs, a performing artist, and bubbly mimosas at the in-person Music & Mimosa Festival (Fall Edition).\",\"url\":\"https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909\",\"eventStatus\":\"https://schema.org/EventScheduled\",\"location\":{\"@type\":\"Place\",\"name\":\"Crystal Venue\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"9400 Natural Bridge Road, St. Louis, MO 63134\",\"addressLocality\":\"St. Louis\",\"addressRegion\":\"MO\",\"addressCountry\":\"US\"}},\"organizer\":{\"@type\":\"Organization\",\"name\":\"Liquid Assets Events\",\"url\":\"https://www.eventbrite.com/o/liquid-assets-events-17171648981\"},\"startDate\":\"2026-11-29T14:00:00-06:00\",\"endDate\":\"2026-11-29T21:00:00-06:00\",\"offers\":[{\"@type\":\"AggregateOffer\",\"lowPrice\":\"0.0\",\"highPrice\":\"528.97\",\"priceCurrency\":\"USD\"}]}</script></head><body><main><h1>Music &amp; Mimosa Festival (Fall Edition)</h1></main></body></html>",
+  "expectTitleIncludes": "Music & Mimosa Festival (Fall Edition)",
+  "expectMarkdownIncludes": [
+    "Festival",
+    "2026-11-29T14:00:00-06:00",
+    "Crystal Venue",
+    "Liquid Assets Events"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.eventbrite.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-block",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Eventbrite</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

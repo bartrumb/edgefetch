@@ -7547,8 +7547,8 @@
         "additionalProperties": false
       },
       "McpTool_DiscoverMcpsInput": {
-        "title": "Discover MCP Servers (Official Registry + Glama) (MCP discover_mcps)",
-        "description": "Searches the Official Model Context Protocol Registry and Glama directory to find remote and local MCP servers, returning endpoint URLs, authentication requirements, and associated domains.",
+        "title": "Discover MCP Servers (Official Registry + Smithery + Glama + PulseMCP) (MCP discover_mcps)",
+        "description": "Searches the Official Model Context Protocol Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.",
         "type": "object",
         "properties": {
           "query": {

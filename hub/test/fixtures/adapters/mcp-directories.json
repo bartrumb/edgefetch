@@ -1,0 +1,35 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "twin",
+  "inputUrl": "https://registry.smithery.ai/servers?pageSize=5",
+  "expectedFetchUrl": "https://registry.smithery.ai/servers?pageSize=5",
+  "mockPayload": "{\"servers\":[{\"id\":\"1\",\"qualifiedName\":\"smithery-ai/github\",\"displayName\":\"GitHub MCP\",\"description\":\"Community GitHub MCP server from Smithery directory.\",\"homepage\":\"https://smithery.ai/server/smithery-ai/github\"}],\"pagination\":{\"totalCount\":1}}",
+  "expectTitleIncludes": "GitHub MCP",
+  "expectMarkdownIncludes": [
+    "GitHub MCP",
+    "community (untrusted)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-500-smithery-q-error",
+      "status": 500,
+      "payload": "{\"error\":\"Internal server error\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://registry.smithery.ai/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "http-410-api-sunset",
+      "status": 410,
+      "payload": "{\"error\":\"API_SUNSET\",\"message\":\"Endpoint sunset\"}"
+    },
+    {
+      "name": "empty-servers-list",
+      "status": 200,
+      "payload": "{\"servers\":[],\"pagination\":{\"totalCount\":0}}"
+    }
+  ]
+}

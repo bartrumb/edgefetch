@@ -1,0 +1,36 @@
+{
+  "adapterId": "public-booking",
+  "mode": "twin",
+  "inputUrl": "https://calendly.com/demo",
+  "expectedFetchUrl": "https://calendly.com/api/booking/profiles/demo/event_types",
+  "mockPayload": "[{\"color\":\"#8247f5\",\"description\":\"Live walkthrough of platform capabilities.\",\"duration\":30,\"name\":\"Ubot Demonstration\",\"slug\":\"ubot-demonstration\",\"uuid\":\"418f4dd6-8d9a-418d-b707-316bd1ddce41\"},{\"color\":\"#2684ff\",\"description\":\"Technical architecture Q&A session.\",\"duration\":45,\"name\":\"Architecture Review\",\"slug\":\"architecture-review\",\"uuid\":\"8b9c1f2e-1111-4444-9999-222233334444\"}]",
+  "expectTitleIncludes": "Calendly — demo",
+  "expectMarkdownIncludes": [
+    "Ubot Demonstration",
+    "ubot-demonstration",
+    "Architecture Review"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-not-found-json",
+      "status": 404,
+      "payload": "{\"message\":\"not found\"}"
+    },
+    {
+      "name": "unavailability-reason-error-json",
+      "status": 200,
+      "payload": "{\"name\":\"Acme Sales\",\"unavailability_reason\":{\"code\":\"profile_no_active\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://calendly.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "empty-event-types-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

@@ -26,7 +26,7 @@ import {
   USERS_PROMOTED_BY_MIGRATION,
 } from './github-auth';
 import { testAndListRemoteMcpTools } from './mcp-federation';
-import { discoverMcps, isSafePublicHttpsUrl, validateConnectorDomains } from './mcp-registry';
+import { discoverMcps, isCommunityMcpBlocked, isSafePublicHttpsUrl, validateConnectorDomains } from './mcp-registry';
 import {
   buildMaskedAuthSummary,
   completeDownstreamMcpOAuthCallback,
@@ -1951,6 +1951,23 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         return adminJson({ error: 'invalid_csrf' }, 403);
       }
       if (!deps.vaultStore) return adminJson({ error: 'vault_not_configured' }, 503);
+      if (
+        isCommunityMcpBlocked({
+          slug: url.searchParams.get('slug') ?? url.searchParams.get('name') ?? '',
+          remoteUrl: url.searchParams.get('remoteUrl') ?? '',
+          trustTier: url.searchParams.get('trustTier') ?? undefined,
+          untrusted: url.searchParams.get('untrusted') ?? undefined,
+        })
+      ) {
+        return adminJson(
+          {
+            ok: false,
+            error: 'community_mcp_vault_blocked',
+            message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+          },
+          403,
+        );
+      }
       const rawDomainsParam = url.searchParams.get('domains');
       const parsedDomains = rawDomainsParam
         ? rawDomainsParam
@@ -2174,6 +2191,23 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             400,
           );
         }
+        if (
+          isCommunityMcpBlocked({
+            slug: typeof body.slug === 'string' ? body.slug : typeof body.name === 'string' ? body.name : '',
+            remoteUrl: typeof body.remoteUrl === 'string' ? body.remoteUrl : '',
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
+        }
         const started = await startDownstreamMcpOAuth({
           userId,
           sessionCsrf: session.csrf,
@@ -2234,6 +2268,30 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
           const existing = await deps.vaultStore.getServer(userId, body.slug.trim());
           if (!existing) return adminJson({ ok: false, error: 'mcp_server_not_found' }, 404);
+          const existingMeta = existing as StoredMcpServerRow & { trustTier?: unknown; untrusted?: unknown };
+          if (
+            isCommunityMcpBlocked({
+              slug: existing.slug,
+              remoteUrl: existing.remoteUrl || existing.remoteOrigin,
+              trustTier: existingMeta.trustTier,
+              untrusted: existingMeta.untrusted,
+            }) ||
+            isCommunityMcpBlocked({
+              slug: existing.name,
+              remoteUrl: existing.remoteUrl,
+              trustTier: body.trustTier,
+              untrusted: body.untrusted,
+            })
+          ) {
+            return adminJson(
+              {
+                ok: false,
+                error: 'community_mcp_vault_blocked',
+                message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+              },
+              403,
+            );
+          }
           let secret: VaultSecretPayload | null = { kind: 'none', pinnedOrigin: existing.remoteOrigin };
           let resealedCiphertext: string | undefined;
           let resealedSecretVersion: number | undefined;
@@ -2301,6 +2359,28 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
         }
+        if (
+          isCommunityMcpBlocked({
+            slug:
+              typeof body.slug === 'string' && body.slug.trim()
+                ? body.slug.trim()
+                : typeof body.name === 'string'
+                  ? body.name.trim()
+                  : '',
+            remoteUrl: urlCheck.normalized,
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
+        }
         const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
         if (!hdrCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_headers', message: hdrCheck.error }, 400);
@@ -2351,6 +2431,28 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         const urlCheck = isSafePublicHttpsUrl(body.remoteUrl, selfHost);
         if (!urlCheck.ok) {
           return adminJson({ ok: false, error: 'invalid_remote_url', message: urlCheck.reason }, 400);
+        }
+        if (
+          isCommunityMcpBlocked({
+            slug:
+              typeof body.slug === 'string' && body.slug.trim()
+                ? body.slug.trim()
+                : typeof body.name === 'string'
+                  ? body.name.trim()
+                  : '',
+            remoteUrl: urlCheck.normalized,
+            trustTier: body.trustTier,
+            untrusted: body.untrusted,
+          })
+        ) {
+          return adminJson(
+            {
+              ok: false,
+              error: 'community_mcp_vault_blocked',
+              message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
+            },
+            403,
+          );
         }
         const hdrCheck = sanitizeSecretHeadersInput({ bearerToken: body.bearerToken, headers: body.headers });
         if (!hdrCheck.ok) {

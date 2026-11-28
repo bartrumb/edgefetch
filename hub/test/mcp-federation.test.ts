@@ -132,6 +132,15 @@ test('MCP-FED-1: Dual-source Official MCP Registry + Glama fusion, manifest head
         ],
       });
     }
+    if (u.startsWith('https://registry.smithery.ai/servers')) {
+      return Response.json({ servers: [] });
+    }
+    if (u.startsWith('https://www.pulsemcp.com/servers')) {
+      return new Response('<!doctype html><html><body></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }
     return new Response('not found', { status: 404 });
   };
 

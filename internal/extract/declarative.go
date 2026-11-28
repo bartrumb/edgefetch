@@ -1664,6 +1664,9 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 			Twin:    *m.Twin,
 			Extract: *m.Extract,
 		}}
+		m.Match = nil
+		m.Twin = nil
+		m.Extract = nil
 	}
 
 	for _, r := range m.Routes {
@@ -1768,15 +1771,16 @@ func loadRegistry() *declarativeRegistry {
 		// Load canonical pre-compiled bundle (`manifests/compiled.json`) produced by `npm run adapter:compile`.
 		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
 		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
-		rawCompiled, rErr := embeddedManifestFS.ReadFile("manifests/compiled.json")
+		f, rErr := embeddedManifestFS.Open("manifests/compiled.json")
 		if rErr != nil {
 			regInitErr = fmt.Errorf("read embedded manifests/compiled.json: %w", rErr)
 			defaultReg = reg
 			return
 		}
+		defer f.Close()
 
 		var bundle compiledManifestBundle
-		dec := json.NewDecoder(bytes.NewReader(rawCompiled))
+		dec := json.NewDecoder(f)
 		dec.DisallowUnknownFields()
 		if dErr := dec.Decode(&bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
@@ -4488,6 +4492,15 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave2dMediaVideoTextMode(ext.TextMode) {
 		return FormatWave2dMediaVideoTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave2dDevTextMode(ext.TextMode) {
+		return FormatWave2dDevTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dLocalTextMode(ext.TextMode) {
+		return FormatWave2dLocalTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave2dSportsMiscTextMode(ext.TextMode) {
+		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5269,6 +5282,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2dJobsJSONMode(ext.JSONMode) {
 		return FormatWave2dJobsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dDevJSONMode(ext.JSONMode) {
+		return FormatWave2dDevJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dLocalJSONMode(ext.JSONMode) {
+		return FormatWave2dLocalJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
+		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(rawBytes)
 	if !ok || parsed == nil {

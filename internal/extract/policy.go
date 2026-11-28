@@ -125,6 +125,12 @@ func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 			AdapterID:        "usajobs",
 			UserAgentProfile: "usajobs",
 		}
+	case h == "aur.archlinux.org":
+		return AdapterPolicy{
+			AdapterID:     "os-package-pack",
+			MinIntervalMs: 2000,
+			StrictRobots:  true,
+		}
 	default:
 		return AdapterPolicy{}
 	}
@@ -236,6 +242,12 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 	}
 	if id == "usajobs" && pol.UserAgentProfile == "" {
 		pol.UserAgentProfile = "usajobs"
+	}
+	if id == "os-package-pack" {
+		if pol.MinIntervalMs < 2000 {
+			pol.MinIntervalMs = 2000
+		}
+		pol.StrictRobots = true
 	}
 	return pol
 }

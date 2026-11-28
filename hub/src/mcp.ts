@@ -1359,9 +1359,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'discover_mcps',
       description:
-        'Searches the Official Model Context Protocol Registry and Glama directory to find remote and local MCP servers, returning endpoint URLs, authentication requirements, and associated domains.',
+        'Searches the Official Model Context Protocol Registry and community directories (Smithery, Glama, PulseMCP) to find remote and local MCP servers, returning endpoint URLs, authentication requirements, trustTier/untrusted flags, and associated domains.',
       annotations: {
-        title: 'Discover MCP Servers (Official Registry + Glama)',
+        title: 'Discover MCP Servers (Official Registry + Smithery + Glama + PulseMCP)',
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,

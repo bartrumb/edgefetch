@@ -1,0 +1,39 @@
+{
+  "adapterId": "public-forms",
+  "mode": "twin",
+  "inputUrl": "https://tfsales.typeform.com/to/PxcVKQGb",
+  "expectedFetchUrl": "https://api.typeform.com/forms/PxcVKQGb",
+  "mockPayload": "{\"id\":\"PxcVKQGb\",\"type\":\"quiz\",\"title\":\"EdgeFetch Customer Feedback Survey\",\"settings\":{\"language\":\"en\",\"is_public\":true},\"fields\":[{\"id\":\"fld_1\",\"title\":\"What is your primary use case?\",\"type\":\"multiple_choice\",\"validations\":{\"required\":true},\"properties\":{\"choices\":[{\"label\":\"Research\"},{\"label\":\"Monitoring\"}]}},{\"id\":\"fld_2\",\"title\":\"Work email\",\"type\":\"email\",\"validations\":{\"required\":false}}]}",
+  "jotformUrl": "https://form.jotform.com/240912145384959",
+  "mockJotformHtml": "<!doctype html><html><head><title>Contact Us Form</title></head><body><h1 class=\"form-header\">Contact Us Form</h1><form><label class=\"form-label\">Full Name *</label><label class=\"form-label\">Email Address *</label><script>JotForm.paymentExtrasOnTheFly([{\"name\":\"fullName\",\"text\":\"Full Name\",\"type\":\"control_fullname\",\"required\":\"Yes\"},{\"name\":\"email\",\"text\":\"Email Address\",\"type\":\"control_email\",\"required\":\"Yes\"}]);</script></form></body></html>",
+  "expectTitleIncludes": "EdgeFetch Customer Feedback Survey",
+  "expectMarkdownIncludes": [
+    "EdgeFetch Customer Feedback Survey",
+    "What is your primary use case?",
+    "Research, Monitoring",
+    "Work email"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-typeform-json",
+      "status": 404,
+      "payload": "{\"code\":\"FORM_NOT_FOUND\",\"description\":\"Form PxcVKQGb not found\"}"
+    },
+    {
+      "name": "redirect-to-explore-incorrectURL",
+      "status": 200,
+      "finalUrl": "https://www.typeform.com/explore?utm_source=typeform.com&utm_medium=typeform&content=typeform-incorrectURL",
+      "payload": "<!doctype html><html><head><title>Explore Typeform</title></head><body><h1>That typeform doesn't exist</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Typeform</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

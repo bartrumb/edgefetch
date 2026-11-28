@@ -1,0 +1,80 @@
+# Shared Go + TypeScript Declarative Site Adapter: Libraries.io (#170)
+id: libraries-io
+name: Libraries.io Package Metadata API
+category: developer
+description: "Extracts cross-ecosystem package metadata, latest stable release, dependents, and repository signals via the official Libraries.io API (LIBRARIES_IO_API_KEY)."
+domains:
+  - libraries.io
+auth_mode: key
+exampleUrls:
+  - "https://libraries.io/api/npm/express"
+
+routes:
+  - match:
+      hosts:
+        - libraries.io
+      pathPrefix: /api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: libraries_io_json
+
+  - match:
+      hosts:
+        - libraries.io
+      exactSegments: false
+      pathSegments:
+        - npm
+        - param: scope
+          charset: npm_scope
+          minLen: 2
+          maxLen: 80
+        - param: pkg
+          charset: npm_pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://libraries.io/api/npm/{scope}%2F{pkg}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: libraries_io_json
+
+  - match:
+      hosts:
+        - libraries.io
+      exactSegments: false
+      pathSegments:
+        - param: platform
+          allowValues:
+            - npm
+            - pypi
+            - rubygems
+            - cargo
+            - go
+            - nuget
+            - packagist
+            - hex
+            - maven
+            - pub
+            - cran
+            - cocoapods
+            - conda
+        - param: pkg
+          charset: url_seg
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "https://libraries.io/api/{platform}/{pkg}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: libraries_io_json

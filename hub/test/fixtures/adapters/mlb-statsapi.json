@@ -1,0 +1,37 @@
+{
+  "adapterId": "mlb-statsapi",
+  "mode": "twin",
+  "inputUrl": "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30",
+  "expectedFetchUrl": "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30",
+  "mockPayload": "{\"copyright\":\"Copyright 2024 MLB Advanced Media, L.P.\",\"totalItems\":1,\"totalGames\":1,\"dates\":[{\"date\":\"2024-10-30\",\"totalItems\":1,\"games\":[{\"gamePk\":775296,\"officialDate\":\"2024-10-30\",\"status\":{\"detailedState\":\"Final\"},\"teams\":{\"away\":{\"score\":7,\"team\":{\"id\":119,\"name\":\"Los Angeles Dodgers\"}},\"home\":{\"score\":6,\"team\":{\"id\":147,\"name\":\"New York Yankees\"}}},\"venue\":{\"id\":3313,\"name\":\"Yankee Stadium\"}}]}]}",
+  "expectTitleIncludes": "MLB Schedule — 2024-10-30",
+  "expectMarkdownIncludes": [
+    "Los Angeles Dodgers @ New York Yankees",
+    "7 - 6",
+    "Final",
+    "Yankee Stadium"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-messageNumber-json",
+      "status": 404,
+      "payload": "{\"messageNumber\":10,\"message\":\"Object not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://statsapi.mlb.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-dates-json",
+      "status": 200,
+      "payload": "{\"totalItems\":0,\"totalGames\":0,\"dates\":[]}"
+    }
+  ]
+}

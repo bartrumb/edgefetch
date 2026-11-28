@@ -1,0 +1,50 @@
+# Shared Go + TypeScript Declarative Site Adapter: Repology (#176)
+id: repology
+name: Repology Package Version Matrix
+category: developer
+description: "Extracts cross-distribution package versions from Repology API v1 and project HTML pages, prioritizing status == newest rows."
+domains:
+  - repology.org
+auth_mode: pub
+exampleUrls:
+  - "https://repology.org/api/v1/project/python"
+  - "https://repology.org/project/python/versions"
+
+routes:
+  - match:
+      hosts:
+        - repology.org
+      pathPrefix: /api/v1/project/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: repology_json
+
+  - match:
+      hosts:
+        - repology.org
+      exactSegments: false
+      pathSegments:
+        - project
+        - param: project
+          charset: pkg
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "https://repology.org/api/v1/project/{project}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: repology_json
+
+htmlRoutes:
+  - id: repology
+    match:
+      hosts:
+        - repology.org
+      exactSegments: false
+    mode: repology_html

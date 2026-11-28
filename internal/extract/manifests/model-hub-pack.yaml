@@ -1,0 +1,31 @@
+# Shared Go + TypeScript Declarative Site Adapter: Model Hub Pack (#181)
+id: model-hub-pack
+name: Model Hub Pack (Replicate & Civitai)
+category: genai
+description: "Extracts ML model metadata, versions, hardware, and descriptions from Replicate and Civitai SSR/Next.js HTML pages while honoring robots.txt."
+domains:
+  - replicate.com
+  - www.replicate.com
+  - civitai.com
+  - www.civitai.com
+auth_mode: pub
+exampleUrls:
+  - "https://replicate.com/meta/meta-llama-3-8b-instruct"
+  - "https://civitai.com/models/4201/realistic-vision-v60-b1"
+
+htmlRoutes:
+  - id: model-hub-pack
+    match:
+      hosts:
+        - replicate.com
+        - www.replicate.com
+      exactSegments: false
+    mode: replicate_html
+
+  - id: model-hub-pack
+    match:
+      hosts:
+        - civitai.com
+        - www.civitai.com
+      exactSegments: false
+    mode: civitai_html

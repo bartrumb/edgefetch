@@ -6,7 +6,7 @@
  * allowlist rebuilding, SSE JSON-RPC matching, and domain routing to Go WASM (`internal/mcpfed`).
  */
 
-import { isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
+import { isCommunityMcpBlocked, isJsonDepthWithinLimit, isSafePublicHttpsUrl } from './mcp-registry';
 import {
   buildMaskedAuthSummary,
   filterSafeCachedMcpTools,
@@ -1186,6 +1186,19 @@ export async function executeFederatedMcpQuery(params: {
         visibility: 'private',
         error: 'unsafe_remote_mcp_url',
         message: urlCheck.ok ? 'Remote URL origin does not match pinned vault origin' : urlCheck.reason,
+        sanitized: true,
+        fullySanitized: true,
+      },
+    };
+  }
+  if (isCommunityMcpBlocked({ slug: serverRow.slug, remoteUrl: serverRow.remoteUrl })) {
+    return {
+      status: 403,
+      body: {
+        ok: false,
+        visibility: 'private',
+        error: 'community_mcp_vault_blocked',
+        message: 'Community directory MCP servers (Smithery, Glama, PulseMCP) are untrusted and blocked from Vault credential access.',
         sanitized: true,
         fullySanitized: true,
       },

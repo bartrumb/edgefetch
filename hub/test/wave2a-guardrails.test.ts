@@ -661,32 +661,29 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
 
   const yelpUrl = 'https://api.yelp.com/v3/businesses/search?term=coffee';
   const t0 = 1_700_000_000_000;
+  let yelpPayloadBody = '{"businesses":[{"name":"Coffee One"}]}';
+  let yelpRefetched = false;
+  let yelpExpectCacheHit = false;
+  const yelpSafeFetch = (async (input: RequestInfo | URL) => {
+    const u = String(input);
+    if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    if (yelpExpectCacheHit) throw new Error('Expected Yelp cache hit within 24h');
+    yelpRefetched = true;
+    return new Response(yelpPayloadBody, { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
   await executeScrapeCall({
     payload: { url: yelpUrl, visibility: 'private', maxAgeMs: 7 * 86_400_000, discoverLlmsTxt: false },
-    env: { ARTIFACTS: bucket, META: metaDb },
+    env: { ARTIFACTS: bucket, META: metaDb, YELP_API_KEY: 'wave2a-yelp-test-key', SAFE_PUBLIC_FETCH: yelpSafeFetch } as never,
     now: t0,
-    executeHubFetch: async () => ({
-      status: 200,
-      via: 'container',
-      bodyText: JSON.stringify({
-        results: [
-          {
-            id: 'r1',
-            url: yelpUrl,
-            finalUrl: yelpUrl,
-            status: 200,
-            outcome: 'ok',
-            contentType: 'application/json',
-            body: '{"businesses":[{"name":"Coffee One"}]}',
-          },
-        ],
-      }),
-    }),
+    executeHubFetch: async () => {
+      throw new Error('yelp-fusion must use fetchWithOfficialApiKey');
+    },
   });
   // Within 24h -> cache hit
+  yelpExpectCacheHit = true;
   const yelpHit = await executeScrapeCall({
     payload: { url: yelpUrl, visibility: 'private', maxAgeMs: 7 * 86_400_000, discoverLlmsTxt: false },
-    env: { ARTIFACTS: bucket, META: metaDb },
+    env: { ARTIFACTS: bucket, META: metaDb, YELP_API_KEY: 'wave2a-yelp-test-key', SAFE_PUBLIC_FETCH: yelpSafeFetch } as never,
     now: t0 + 12 * 3_600_000,
     executeHubFetch: async () => {
       throw new Error('Expected Yelp cache hit within 24h');
@@ -694,30 +691,15 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
   });
   assert.equal(yelpHit.body.cached, true);
   // After 24h (25h) even with 7-day maxAgeMs -> cache miss because clamped to 24h (86,400,000ms)
-  let yelpRefetched = false;
+  yelpExpectCacheHit = false;
+  yelpRefetched = false;
+  yelpPayloadBody = '{"businesses":[{"name":"Coffee Two"}]}';
   const yelpExpired = await executeScrapeCall({
     payload: { url: yelpUrl, visibility: 'private', maxAgeMs: 7 * 86_400_000, discoverLlmsTxt: false },
-    env: { ARTIFACTS: bucket, META: metaDb },
+    env: { ARTIFACTS: bucket, META: metaDb, YELP_API_KEY: 'wave2a-yelp-test-key', SAFE_PUBLIC_FETCH: yelpSafeFetch } as never,
     now: t0 + 25 * 3_600_000,
     executeHubFetch: async () => {
-      yelpRefetched = true;
-      return {
-        status: 200,
-        via: 'container',
-        bodyText: JSON.stringify({
-          results: [
-            {
-              id: 'r2',
-              url: yelpUrl,
-              finalUrl: yelpUrl,
-              status: 200,
-              outcome: 'ok',
-              contentType: 'application/json',
-              body: '{"businesses":[{"name":"Coffee Two"}]}',
-            },
-          ],
-        }),
-      };
+      throw new Error('yelp-fusion must use fetchWithOfficialApiKey');
     },
   });
   assert.equal(yelpRefetched, true);

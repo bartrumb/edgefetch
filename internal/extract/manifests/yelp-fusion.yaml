@@ -1,0 +1,30 @@
+# Shared Go + TypeScript Declarative Site Adapter: Yelp Fusion API v3 (#183)
+id: yelp-fusion
+name: Yelp Fusion API v3
+category: commerce-social
+description: "Extracts business search results, single business profiles, and reviews from the official Yelp Fusion v3 API (api.yelp.com) with a strict 24-hour max cache TTL; yelp.com HTML stays detect-only."
+domains:
+  - api.yelp.com
+auth_mode: key
+max_cache_ttl_ms: 86400000
+exampleUrls:
+  - "https://api.yelp.com/v3/businesses/search?term=coffee&location=San+Francisco"
+  - "https://api.yelp.com/v3/businesses/gary-danko-san-francisco"
+
+routes:
+  - match:
+      hosts:
+        - api.yelp.com
+      anyOf:
+        - pathEquals:
+            - /v3/businesses/search
+            - /v3/businesses/matches
+        - pathPrefix: /v3/businesses/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    extract:
+      jsonMode: yelp_fusion_json

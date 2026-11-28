@@ -587,11 +587,28 @@ func handlePhase2McpRPC(op string, payload json.RawMessage) (any, bool, error) {
 		var p struct {
 			Official []mcpfed.NormalizedMCPRegistryEntry `json:"official"`
 			Glama    []mcpfed.NormalizedMCPRegistryEntry `json:"glama"`
+			Smithery []mcpfed.NormalizedMCPRegistryEntry `json:"smithery"`
+			Pulsemcp []mcpfed.NormalizedMCPRegistryEntry `json:"pulsemcp"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"entries": mcpfed.FuseRegistryEntries(p.Official, p.Glama)}, true, nil
+		return map[string]any{"entries": mcpfed.FuseRegistryEntries(p.Official, p.Glama, p.Smithery, p.Pulsemcp)}, true, nil
+
+	case "mcp_reg_is_community_blocked":
+		var p struct {
+			Slug      string `json:"slug"`
+			RemoteURL string `json:"remoteUrl"`
+			TrustTier string `json:"trustTier"`
+			Untrusted bool   `json:"untrusted"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		blocked := strings.EqualFold(strings.TrimSpace(p.TrustTier), "community") ||
+			p.Untrusted ||
+			mcpfed.IsCommunityDirectoryMcpOriginOrSlug(p.Slug, p.RemoteURL)
+		return map[string]any{"blocked": blocked}, true, nil
 
 	default:
 		return nil, false, nil
@@ -810,6 +827,32 @@ func handlePhase2McpRawRPC(op string, meta json.RawMessage, rawStr string) (any,
 			_ = json.Unmarshal(meta, &m)
 		}
 		entries, err := mcpfed.ParseGlamaRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"entries": entries}, true, nil
+
+	case "mcp_reg_parse_smithery":
+		var m struct {
+			SelfHost string `json:"selfHost"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		entries, err := mcpfed.ParseSmitheryRegistryPayload(json.RawMessage(rawStr), m.SelfHost)
+		if err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"entries": entries}, true, nil
+
+	case "mcp_reg_parse_pulsemcp":
+		var m struct {
+			SelfHost string `json:"selfHost"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		entries, err := mcpfed.ParsePulseMCPRegistryPayload(rawStr, m.SelfHost)
 		if err != nil {
 			return nil, true, err
 		}

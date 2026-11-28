@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"bufio"
 	"strings"
 	"sync"
 )
@@ -18,18 +19,20 @@ var (
 
 func loadPSL() *pslTable {
 	pslOnce.Do(func() {
-		raw, err := embeddedManifestFS.ReadFile("manifests/public_suffix_list.dat")
+		f, err := embeddedManifestFS.Open("manifests/public_suffix_list.dat")
 		if err != nil {
 			panic("extract: read embedded manifests/public_suffix_list.dat: " + err.Error())
 		}
+		defer f.Close()
 		t := &pslTable{
 			exact:     make(map[string]bool, 10240),
 			wildcards: make(map[string]bool, 384),
 			exception: make(map[string]bool, 16),
 		}
 		inPrivate := false
-		for _, rawLine := range strings.Split(string(raw), "\n") {
-			line := strings.TrimSpace(rawLine)
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
 			if line == "" {
 				continue
 			}
@@ -49,6 +52,9 @@ func loadPSL() *pslTable {
 			default:
 				t.exact[line] = inPrivate
 			}
+		}
+		if sErr := scanner.Err(); sErr != nil {
+			panic("extract: scan embedded manifests/public_suffix_list.dat: " + sErr.Error())
 		}
 		globalPSL = t
 	})

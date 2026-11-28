@@ -1,0 +1,42 @@
+{
+  "adapterId": "ticketmaster-discovery",
+  "mode": "twin",
+  "inputUrl": "https://app.ticketmaster.com/discovery/v2/events.json?keyword=concert&countryCode=US",
+  "expectedFetchUrl": "https://app.ticketmaster.com/discovery/v2/events.json?keyword=concert&countryCode=US",
+  "mockPayload": "{\"_embedded\":{\"events\":[{\"id\":\"3C006457CF441F75\",\"name\":\"Pacific Symphony Winter Gala\",\"type\":\"event\",\"url\":\"https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75\",\"dates\":{\"start\":{\"localDate\":\"2026-12-12\",\"dateTime\":\"2026-12-12T03:00:00Z\"},\"status\":{\"code\":\"onsale\"}},\"priceRanges\":[{\"type\":\"standard\",\"currency\":\"USD\",\"min\":45.0,\"max\":185.0}],\"_embedded\":{\"venues\":[{\"name\":\"Segerstrom Center for the Arts\",\"city\":{\"name\":\"Costa Mesa\"},\"state\":{\"stateCode\":\"CA\"}}]}}]},\"page\":{\"size\":20,\"totalElements\":1,\"totalPages\":1,\"number\":0}}",
+  "expectTitleIncludes": "Ticketmaster Events",
+  "expectMarkdownIncludes": [
+    "Pacific Symphony Winter Gala",
+    "Segerstrom Center for the Arts",
+    "45.00-185.00 USD",
+    "onsale"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-apikey",
+      "status": 401,
+      "payload": "{\"fault\":{\"faultstring\":\"Failed to resolve API Key variable request.queryparam.apikey\",\"detail\":{\"errorcode\":\"steps.oauth.v2.FailedToResolveAPIKey\"}}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[{\"code\":\"DIS1004\",\"detail\":\"Resource not found\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://app.ticketmaster.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-events",
+      "status": 200,
+      "payload": "{\"_embedded\":{\"events\":[]},\"page\":{\"totalElements\":0}}"
+    }
+  ]
+}

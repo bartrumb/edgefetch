@@ -89,16 +89,17 @@ var (
 	reSimpleTagAttrCSGo        = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
 	reWidgetSameHostHintCSGo   = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
 
-	reClosedPostingCSGo          = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
-	reSoft404H1CSGo              = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo        = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
-	reUnambiguousErrorTitleCSGo  = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
-	reNotFoundBodyCSGo           = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
-	reForumStatusSoft404CSGo     = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
-	reStatusPageNotFoundJSONCSGo = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
-	reMetaErrorPageDescCSGo      = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
-	reGenericErrorHeadingCSGo    = newLazyRegexp(`(?i)\b(?:an\s+error\s+(?:has\s+)?occurred|error\s+page)\b`)
-	reLoginGateHeadingCSGo       = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+(?:your\s+)?\S+(?:\s+\S+){0,4}|\s*[-|–]\s*.*)?$`)
+	reClosedPostingCSGo            = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
+	reSoft404H1CSGo                = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
+	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
+	reNotFound404StatusHeadingCSGo = newLazyRegexp(`(?i)\bnot\s+found\b`)
+	reUnambiguousErrorTitleCSGo    = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
+	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
+	reForumStatusSoft404CSGo       = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
+	reStatusPageNotFoundJSONCSGo   = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
+	reMetaErrorPageDescCSGo        = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
+	reGenericErrorHeadingCSGo      = newLazyRegexp(`(?i)\b(?:an\s+error\s+(?:has\s+)?occurred|error\s+page)\b`)
+	reLoginGateHeadingCSGo         = newLazyRegexp(`(?i)^(?:sign\s+in|log\s*in|authentication\s+required|members\s+only)(?:\s+to\s+(?:your\s+)?\S+(?:\s+\S+){0,4}|\s*[-|–]\s*.*)?$`)
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
@@ -986,6 +987,24 @@ func ClassifyContentStateFull(in ContentStateInput) ContentStateResult {
 						Confidence: 0.95,
 					}
 				}
+				if (finHost == "strava.com" || finHost == "www.strava.com") &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/register/free") &&
+					!strings.EqualFold(strings.TrimRight(origPath, "/"), "/register/free") {
+					return ContentStateResult{
+						State:      "login_wall",
+						Reason:     "Strava redirected missing or gated route to /register/free.",
+						Confidence: 0.95,
+					}
+				}
+				if (finHost == "typeform.com" || finHost == "www.typeform.com") &&
+					strings.EqualFold(strings.TrimRight(finPath, "/"), "/explore") &&
+					strings.Contains(strings.ToLower(finU.RawQuery), "typeform-incorrecturl") {
+					return ContentStateResult{
+						State:      "soft_404",
+						Reason:     "Typeform redirected missing form to /explore with typeform-incorrectURL.",
+						Confidence: 0.95,
+					}
+				}
 				finErr := strings.ToLower(strings.TrimSpace(finU.Query().Get("error")))
 				origErr := strings.ToLower(strings.TrimSpace(origU.Query().Get("error")))
 				if !isGhFin && !isGhOrig && (finErr == "true" || finErr == "1") && origErr != "true" && origErr != "1" {
@@ -1236,12 +1255,14 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 	hasNonErrorComplex := false
 	hasProblemStatus := false
 	hasProblemIdentity := false
+	hasNotFoundMessage := false
 	hasCodeStr := false
+	hasNumericProblemCode := false
 	hasDataProblemStatus := false
 	for k, v := range obj {
 		lk := strings.ToLower(k)
-		if lk == "error" || lk == "errors" || lk == "err" || lk == "webserviceerror" ||
-			lk == "errorcode" || lk == "errormessage" || lk == "fault" {
+		if lk == "error" || lk == "errors" || lk == "error-list" || lk == "error_list" || lk == "err" || lk == "webserviceerror" ||
+			lk == "errorcode" || lk == "errormessage" || lk == "fault" || lk == "unavailability_reason" {
 			if isNonEmptyJSONErrorValCSGo(v) {
 				hasErr = true
 			}
@@ -1313,9 +1334,11 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 				hasNonErrorComplex = true
 			}
 		}
-		if lk == "code" {
+		if lk == "code" || lk == "messagenumber" {
 			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
 				hasCodeStr = true
+			} else if num, ok := v.(float64); ok && num > 0 {
+				hasNumericProblemCode = true
 			}
 		}
 		if lk == "status" {
@@ -1323,16 +1346,26 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 				hasProblemStatus = true
 			}
 		}
-		if lk == "type" || lk == "title" || lk == "message" || lk == "detail" {
+		if lk == "type" || lk == "title" || lk == "message" || lk == "detail" || lk == "description" {
 			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
 				hasProblemIdentity = true
+				ls := strings.ToLower(s)
+				if reNotFoundBodyCSGo.MatchString(s) ||
+					strings.Contains(ls, "not found") ||
+					strings.Contains(ls, "does not exist") ||
+					strings.Contains(ls, "unavailable") {
+					hasNotFoundMessage = true
+				}
 			}
 		}
 	}
 	if hasErr {
 		return true
 	}
-	return (hasProblemStatus || (hasCodeStr && hasDataProblemStatus)) && hasProblemIdentity && !hasNonErrorComplex
+	return (hasProblemStatus ||
+		(hasCodeStr && (hasDataProblemStatus || (hasNotFoundMessage && len(obj) <= 6))) ||
+		(hasNumericProblemCode && hasNotFoundMessage && len(obj) <= 6) ||
+		(hasNotFoundMessage && len(obj) <= 2)) && hasProblemIdentity && !hasNonErrorComplex
 }
 
 func isXMLShortErrorShellCSGo(raw string) bool {
@@ -1383,13 +1416,16 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
 					lk == "total_count" || lk == "totalpages" || lk == "recordcount" || lk == "hit_count" ||
 					lk == "num_results" || lk == "resultcount" || lk == "section" ||
-					lk == "searchresultcount" || lk == "searchresultcountall" ||
+					lk == "searchresultcount" || lk == "searchresultcountall" || lk == "totalcount" ||
+					lk == "totalitems" || lk == "total_items" || lk == "totalgames" || lk == "total_games" ||
+					lk == "totalelements" || lk == "total_elements" ||
 					lk == "count" || lk == "value" || lk == "api_version" || lk == "version" || lk == "status"
 				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
 					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata" ||
 					lk == "recdata" || lk == "idgroup" || lk == "features" || lk == "docs" ||
 					lk == "entries" || lk == "feeds" || lk == "products" || lk == "itemsummaries" ||
-					lk == "playlist" || lk == "media" || lk == "searchresult" || lk == "searchresultitems"
+					lk == "playlist" || lk == "media" || lk == "searchresult" || lk == "searchresultitems" ||
+					lk == "_embedded"
 				_, isEmptySlice := val.([]any)
 				isEmptyArrVal := isEmptySlice && len(val.([]any)) == 0
 				if isContainerKey || isMetaKey || isEmptyArrVal {
@@ -1490,6 +1526,33 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.96,
 				}
 			}
+			if (finHost == "strava.com" || finHost == "www.strava.com") &&
+				strings.EqualFold(strings.TrimRight(finU.Path, "/"), "/register/free") {
+				return ContentStateResult{
+					State:      "login_wall",
+					Reason:     "Strava /register/free is an authentication/registration redirect shell.",
+					Confidence: 0.95,
+				}
+			}
+			if (finHost == "typeform.com" || finHost == "www.typeform.com") &&
+				strings.EqualFold(strings.TrimRight(finU.Path, "/"), "/explore") &&
+				strings.Contains(strings.ToLower(finU.RawQuery), "typeform-incorrecturl") {
+				return ContentStateResult{
+					State:      "soft_404",
+					Reason:     "Typeform /explore?typeform-incorrectURL is a soft-404 redirect shell.",
+					Confidence: 0.95,
+				}
+			}
+			if strings.Contains(strings.ToLower(finU.Path), "/datalet.aspx") &&
+				strings.EqualFold(finU.Query().Get("UseSearch"), "no") &&
+				!strings.Contains(strings.ToLower(rawHTML), "dataletdata") &&
+				countWordsFromTextCSGo(markdown) < 50 {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Tyler iasWorld Datalet.aspx?UseSearch=no shell without parcel rows.",
+					Confidence: 0.90,
+				}
+			}
 		}
 	}
 
@@ -1553,10 +1616,14 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
-	if ((status >= 200 && status < 300) || status == 401 || status == 404 || status == 410) && words < 120 {
+	if ((status >= 200 && status < 300) || status == 401 || status == 404 || status == 410 || (status >= 500 && status <= 599)) && words < 120 {
 		if rawHTML != "" && (isAPIErrorJSONShellCSGo(rawHTML) || isXMLShortErrorShellCSGo(rawHTML) || isStatusIOErrorJSONBody(rawHTML)) {
+			errState := "soft_404"
+			if status >= 500 {
+				errState = "temporarily_unavailable"
+			}
 			return ContentStateResult{
-				State:      "soft_404",
+				State:      errState,
 				Reason:     "HTTP " + strconv.Itoa(status) + " API response contains an error envelope without data.",
 				Confidence: 0.90,
 			}
@@ -1568,7 +1635,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			h1Text = m[1]
 		}
 		headingText := strings.TrimSpace(title + " " + h1Text)
-		isNotFoundHeading := headingText != "" && reNotFoundHeadingCSGo.MatchString(headingText)
+		isNotFoundHeading := headingText != "" && (reNotFoundHeadingCSGo.MatchString(headingText) || ((status == 404 || status == 410) && reNotFound404StatusHeadingCSGo.MatchString(headingText)))
 		isNotFoundBody := proseOnly != "" && (reNotFoundBodyCSGo.MatchString(proseOnly) || reForumStatusSoft404CSGo.MatchString(proseOnly) || isStatusIOErrorJSONBody(proseOnly))
 		if !isNotFoundBody && words == 0 && cleanVisibleHTML != "" &&
 			!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
@@ -1611,7 +1678,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
-	if (status == 503 || status == 402) && rawHTML != "" && words < 120 &&
+	if (status == 503 || status == 402 || status == 403) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
 		if words == 0 && cleanVisibleHTML != "" {
@@ -1629,6 +1696,17 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				State:      "temporarily_unavailable",
 				Reason:     "HTTP 402 response is an access-restricted / payment-required notice.",
 				Confidence: 0.90,
+			}
+		}
+		if status == 403 {
+			lowScan := strings.ToLower(scan)
+			if strings.Contains(lowScan, "403") || strings.Contains(lowScan, "forbidden") ||
+				strings.Contains(lowScan, "access denied") || strings.Contains(lowScan, "access restricted") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP 403 response is a forbidden / access-denied block page.",
+					Confidence: 0.90,
+				}
 			}
 		}
 	}
@@ -1657,7 +1735,21 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 
 	// 4. Unrendered thin `<iframe>` or SPA/empty-feed shell check
-	if status >= 200 && status < 300 && words < 120 && rawHTML != "" {
+	if status >= 300 && status < 400 && status != 304 {
+		return ContentStateResult{
+			State:      "empty_shell",
+			Reason:     "HTTP " + strconv.Itoa(status) + " unresolved redirect response.",
+			Confidence: 0.90,
+		}
+	}
+	if status >= 200 && status < 300 && status != 204 && words == 0 && strings.TrimSpace(rawHTML) == "" && strings.TrimSpace(title) == "" {
+		return ContentStateResult{
+			State:      "empty_shell",
+			Reason:     "HTTP 2xx response has an empty body.",
+			Confidence: 0.90,
+		}
+	}
+	if ((status >= 200 && status < 300) || status == 404 || status == 410) && words < 120 && rawHTML != "" {
 		if isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML) {
 			return ContentStateResult{
 				State:      "empty_shell",
@@ -1695,10 +1787,19 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.90,
 				}
 			}
+			if countWordsFromHTMLCSGo(cleanVisibleHTML) <= 5 && strings.Contains(lowRaw, "x-amzn-waf-action") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "AWS WAF challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
 			hasSpaMarker := strings.Contains(lowRaw, `id="root"`) ||
 				strings.Contains(lowRaw, `id='root'`) ||
 				strings.Contains(lowRaw, `id="app"`) ||
 				strings.Contains(lowRaw, `id='app'`) ||
+				strings.Contains(lowRaw, `id="site-container"`) ||
+				strings.Contains(lowRaw, `id='site-container'`) ||
 				strings.Contains(lowRaw, `id="recapp"`) ||
 				strings.Contains(lowRaw, `id='recapp'`) ||
 				strings.Contains(lowRaw, `id="portal-sprawl-loader"`) ||

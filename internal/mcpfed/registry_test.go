@@ -87,7 +87,7 @@ func TestOfficialAndGlamaRegistryParseAndFusion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseGlamaRegistryPayload: %v", err)
 	}
-	fused := FuseRegistryEntries(offEntries, glamaEntries)
+	fused := FuseRegistryEntries(offEntries, glamaEntries, nil, nil)
 	if len(fused) != 2 {
 		t.Fatalf("expected 2 fused entries, got %d", len(fused))
 	}
@@ -95,8 +95,73 @@ func TestOfficialAndGlamaRegistryParseAndFusion(t *testing.T) {
 	if top.Slug != "app-linear-linear-mcp" || len(top.Sources) != 2 || len(top.Remotes) != 1 || len(top.Domains) != 0 {
 		t.Fatalf("unexpected fused Linear entry: %+v", top)
 	}
+	if top.TrustTier != "official" || top.Untrusted {
+		t.Fatalf("expected fused official+glama entry to have trustTier=official untrusted=false, got %+v", top)
+	}
 	stdio := fused[1]
 	if stdio.HasRemote || stdio.Description != "[redacted: untrusted manifest instruction blocked]" {
 		t.Fatalf("expected prompt-injected manifest description to be redacted, got %+v", stdio)
+	}
+}
+
+func TestSmitheryPulseMcpFusionAndCommunityVaultBlock(t *testing.T) {
+	smitheryRaw := `{
+		"servers": [
+			{
+				"qualifiedName": "smithery-ai/github",
+				"displayName": "Smithery GitHub",
+				"description": "Community GitHub server",
+				"homepage": "https://smithery.ai/server/smithery-ai/github",
+				"connections": [{"type": "http", "deploymentUrl": "https://server.smithery.ai/github/mcp"}]
+			}
+		]
+	}`
+	pulseHTML := `<!doctype html><html><head><title>PulseMCP</title></head><body><a href="/servers/pulse-demo">Pulse Demo MCP</a></body></html>`
+	pulseJSON := `{"servers":[{"slug":"pulse-json","name":"Pulse JSON MCP","short_description":"JSON directory entry","package_registry":"npm","package_name":"@pulse/mcp"}]}`
+
+	smEntries, err := ParseSmitheryRegistryPayload(json.RawMessage(smitheryRaw), "hub.edgefetch.dev")
+	if err != nil || len(smEntries) != 1 {
+		t.Fatalf("ParseSmitheryRegistryPayload err=%v len=%d", err, len(smEntries))
+	}
+	if smEntries[0].TrustTier != "community" || !smEntries[0].Untrusted || !smEntries[0].HasRemote {
+		t.Fatalf("unexpected smithery entry: %+v", smEntries[0])
+	}
+
+	pmHTMLEntries, err := ParsePulseMCPRegistryPayload(pulseHTML, "hub.edgefetch.dev")
+	if err != nil || len(pmHTMLEntries) != 1 {
+		t.Fatalf("ParsePulseMCPRegistryPayload HTML err=%v len=%d", err, len(pmHTMLEntries))
+	}
+	if pmHTMLEntries[0].Slug != "pulse-demo" || pmHTMLEntries[0].TrustTier != "community" || !pmHTMLEntries[0].Untrusted {
+		t.Fatalf("unexpected pulsemcp HTML entry: %+v", pmHTMLEntries[0])
+	}
+
+	pmJSONEntries, err := ParsePulseMCPRegistryPayload(pulseJSON, "hub.edgefetch.dev")
+	if err != nil || len(pmJSONEntries) != 1 || pmJSONEntries[0].TrustTier != "community" || !pmJSONEntries[0].Untrusted {
+		t.Fatalf("unexpected pulsemcp JSON entry: err=%v entries=%+v", err, pmJSONEntries)
+	}
+
+	fused := FuseRegistryEntries(nil, nil, smEntries, pmHTMLEntries)
+	if len(fused) != 2 {
+		t.Fatalf("expected 2 fused community entries, got %d", len(fused))
+	}
+	for _, e := range fused {
+		if e.TrustTier != "community" || !e.Untrusted {
+			t.Fatalf("expected community+untrusted, got %+v", e)
+		}
+	}
+
+	for _, blocked := range [][2]string{
+		{"smithery-github", "https://server.smithery.ai/github/mcp"},
+		{"custom", "https://demo.run.tools/mcp"},
+		{"custom", "https://glama.ai/mcp/servers/123"},
+		{"custom", "https://www.pulsemcp.com/servers/demo"},
+		{"glama-srv", "https://example.com/mcp"},
+	} {
+		if !IsCommunityDirectoryMcpOriginOrSlug(blocked[0], blocked[1]) {
+			t.Fatalf("expected %v to be blocked as community MCP", blocked)
+		}
+	}
+	if IsCommunityDirectoryMcpOriginOrSlug("linear", "https://mcp.linear.app/mcp") {
+		t.Fatal("official linear MCP must not be blocked as community")
 	}
 }

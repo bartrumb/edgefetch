@@ -767,6 +767,39 @@ func ExtractDetectOnlyProductJSONLD(rawHTML, baseURL string, htmlToMD func(frag,
 		}
 	}
 	if product == nil {
+		for _, c := range entities {
+			types := normalizeSchemaTypesSchemaGo(c["@type"])
+			if len(types) == 0 {
+				continue
+			}
+			if artType := findMatchingSchemaTypeSchemaGo(types, articleTypesSchemaGo); artType != "" {
+				if art := extractArticleSchemaGo(c, artType, baseURL, htmlToMD); art != nil {
+					if art.Markdown == "" && (art.Title != "" || art.Description != "") {
+						var parts []string
+						if art.Title != "" {
+							parts = append(parts, "# "+escapeUnescapedMarkdownBracketsGo(art.Title))
+						}
+						if art.HeaderMarkdown != "" {
+							parts = append(parts, art.HeaderMarkdown)
+						}
+						if art.Description != "" {
+							parts = append(parts, escapeUnescapedMarkdownBracketsGo(art.Description))
+						}
+						art.Markdown = strings.Join(parts, "\n\n")
+					}
+					if art.Markdown != "" {
+						art.RawJSONLDForPICheck = InspectRawSchemaOrgJSONLD(rawHTML)
+						return art
+					}
+				}
+			}
+			if evType := findMatchingSchemaTypeSchemaGo(types, eventTypesSchemaGo); evType != "" {
+				if ev := extractDomainEntitySchemaGo(c, evType, "event", baseURL); ev != nil && ev.Markdown != "" {
+					ev.RawJSONLDForPICheck = InspectRawSchemaOrgJSONLD(rawHTML)
+					return ev
+				}
+			}
+		}
 		return nil
 	}
 	name := SanitizeSchemaPlainField(product["name"], 256)
@@ -2754,6 +2787,9 @@ func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaG
 
 	p++
 	for p < n && !isHTMLTagBoundaryByteSchemaGo(src[p]) {
+		if src[p] == '<' {
+			return -1
+		}
 		p++
 	}
 	if p >= n {

@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Better Business Bureau (#189)
+id: bbb
+name: Better Business Bureau (BBB)
+category: commerce-social
+description: "Extracts BBB business profile metadata, accreditation status, rating, contact details, and categories from public bbb.org profile pages while strictly honoring robots.txt."
+domains:
+  - bbb.org
+  - www.bbb.org
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://www.bbb.org/us/md/linthicum-heights/profile/property-management/american-community-management-inc-0011-10073"
+
+htmlRoutes:
+  - id: bbb
+    match:
+      exactSegments: false
+    mode: bbb_html

@@ -428,14 +428,20 @@ func (h *RouteHandler) ExecuteDiscoverMcpRegistry(ctx context.Context, query str
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 		return b
 	}
-	var offEntries, glamaEntries []mcpfed.NormalizedMCPRegistryEntry
+	var offEntries, glamaEntries, smitheryEntries, pulsemcpEntries []mcpfed.NormalizedMCPRegistryEntry
 	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_OFFICIAL_REGISTRY_URL"), mcpfed.OfficialMCPRegistryURL), "search"); len(b) > 0 {
 		offEntries, _ = mcpfed.ParseOfficialRegistryPayload(b, "")
 	}
 	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_GLAMA_REGISTRY_URL"), mcpfed.GlamaMCPRegistryURL), "query"); len(b) > 0 {
 		glamaEntries, _ = mcpfed.ParseGlamaRegistryPayload(b, "")
 	}
-	fused := mcpfed.FuseRegistryEntries(offEntries, glamaEntries)
+	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_SMITHERY_REGISTRY_URL"), mcpfed.SmitheryMCPRegistryURL), "search"); len(b) > 0 {
+		smitheryEntries, _ = mcpfed.ParseSmitheryRegistryPayload(b, "")
+	}
+	if b := fetchRaw(firstNonEmpty(h.getenv("MCP_PULSEMCP_DIRECTORY_URL"), mcpfed.PulseMCPWebDirectoryURL), "q"); len(b) > 0 {
+		pulsemcpEntries, _ = mcpfed.ParsePulseMCPRegistryPayload(string(b), "")
+	}
+	fused := mcpfed.FuseRegistryEntries(offEntries, glamaEntries, smitheryEntries, pulsemcpEntries)
 	filtered := make([]mcpfed.NormalizedMCPRegistryEntry, 0, len(fused))
 	qLow := strings.ToLower(query)
 	for _, e := range fused {

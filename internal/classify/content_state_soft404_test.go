@@ -424,3 +424,167 @@ func TestClassifyContentStateWave2DM4ARemediations(t *testing.T) {
 		t.Fatalf("SEC-R3-B8 plain-text 404: got state=%q (%s), want active", secR3B8.State, secR3B8.Reason)
 	}
 }
+
+func TestWave2dRedirectShellsWithLongBody(t *testing.T) {
+	longBody := strings.Repeat("Explore community segments routes clubs challenges and sign up free today. ", 25)
+	stravaRes := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.strava.com/segments/99999999999999",
+		FinalURL: "https://www.strava.com/register/free",
+		Title:    "Sign Up | Strava",
+		Markdown: longBody,
+	})
+	if stravaRes.State == "active" {
+		t.Fatalf("expected strava /register/free redirect to be non-active even with >=120 words, got %+v", stravaRes)
+	}
+
+	typeformRes := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://form.typeform.com/to/NONEXISTENT999",
+		FinalURL: "https://www.typeform.com/explore?utm_source=typeform.com&utm_medium=typeform&content=typeform-incorrectURL",
+		Title:    "Explore Typeform",
+		Markdown: longBody,
+	})
+	if typeformRes.State == "active" {
+		t.Fatalf("expected typeform /explore?typeform-incorrectURL redirect to be non-active even with >=120 words, got %+v", typeformRes)
+	}
+
+	for _, tc := range []struct {
+		name string
+		in   ContentStateInput
+	}{
+		{
+			name: "fairfax-usesearch-no",
+			in: ContentStateInput{
+				Status:   200,
+				URL:      "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=&UseSearch=no",
+				FinalURL: "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=&UseSearch=no",
+				RawHTML:  `<html><head><title>Fairfax County</title></head><body><div class="DataletHeader">Select a parcel</div></body></html>`,
+			},
+		},
+		{
+			name: "ticketmaster-empty-embedded",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"_embedded":{"events":[]},"page":{"totalElements":0}}`,
+			},
+		},
+		{
+			name: "calendly-unavailability-reason",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"name":"Acme Sales","unavailability_reason":{"code":"profile_no_active"}}`,
+			},
+		},
+		{
+			name: "kaggle-site-container-spa",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `<!doctype html><html><head><title>Kaggle</title></head><body><div id="site-container"></div></body></html>`,
+			},
+		},
+		{
+			name: "empty-200-body",
+			in: ContentStateInput{
+				Status: 200,
+			},
+		},
+		{
+			name: "mlb-empty-dates",
+			in: ContentStateInput{
+				Status:  200,
+				RawHTML: `{"totalItems":0,"totalGames":0,"dates":[]}`,
+			},
+		},
+		{
+			name: "deps-dev-grpc-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"code":5,"message":"package not found"}`,
+			},
+		},
+		{
+			name: "mlb-messagenumber-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"messageNumber":10,"message":"Object not found"}`,
+			},
+		},
+		{
+			name: "hud-fhfa-aws-waf-challenge-with-title",
+			in: ContentStateInput{
+				Status:   202,
+				Title:    "Challenge",
+				Markdown: "<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>",
+				RawHTML:  "<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>",
+			},
+		},
+		{
+			name: "os-package-snap-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"error-list":[{"code":"resource-not-found","message":"Snap not found"}]}`,
+			},
+		},
+		{
+			name: "slide-decks-404",
+			in: ContentStateInput{
+				Status:   404,
+				Title:    "Deck Not Found - Speaker Deck",
+				Markdown: "# Deck Not Found",
+				RawHTML:  `<!doctype html><html><head><title>Deck Not Found - Speaker Deck</title></head><body><h1>Deck Not Found</h1></body></html>`,
+			},
+		},
+		{
+			name: "repology-empty-array-404",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `[]`,
+			},
+		},
+		{
+			name: "public-share-links-307-redirect",
+			in: ContentStateInput{
+				Status:   307,
+				URL:      "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv",
+				FinalURL: "https://doc-08-4o-sheets.googleusercontent.com/export/l5e123/sheet.csv",
+				RawHTML:  "Student Name,Gender\nAlexandra,Female",
+			},
+		},
+		{
+			name: "repology-403-html-block",
+			in: ContentStateInput{
+				Status:   403,
+				Title:    "403 Forbidden",
+				Markdown: "# Access Denied",
+				RawHTML:  `<html><head><title>403 Forbidden</title></head><body><h1>Access Denied</h1></body></html>`,
+			},
+		},
+		{
+			name: "mcp-500-smithery-error",
+			in: ContentStateInput{
+				Status:  500,
+				RawHTML: `{"error":"Internal server error"}`,
+			},
+		},
+		{
+			name: "typeform-404-json",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"code":"FORM_NOT_FOUND","description":"Form PxcVKQGb not found"}`,
+			},
+		},
+		{
+			name: "calendly-404-message-json",
+			in: ContentStateInput{
+				Status:  404,
+				RawHTML: `{"message":"not found"}`,
+			},
+		},
+	} {
+		got := ClassifyContentStateFull(tc.in)
+		if got.State == "active" {
+			t.Fatalf("%s: expected non-active state, got %+v", tc.name, got)
+		}
+	}
+}

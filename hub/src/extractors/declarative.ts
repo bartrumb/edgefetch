@@ -539,7 +539,33 @@ export type DeclarativeJsonMode =
   | 'paycom_json'
   | 'adp_wfn_json'
   | 'eightfold_job_json'
-  | 'eightfold_board_json';
+  | 'eightfold_board_json'
+  | 'deps_dev_json'
+  | 'libraries_io_json'
+  | 'pubdev_json'
+  | 'anaconda_json'
+  | 'flathub_json'
+  | 'snapcraft_json'
+  | 'aur_json'
+  | 'winget_json'
+  | 'repology_json'
+  | 'mcp_registry_json'
+  | 'smithery_registry_json'
+  | 'openapi_postman_json'
+  | 'kaggle_json'
+  | 'yelp_fusion_json'
+  | 'google_places_json'
+  | 'foursquare_places_json'
+  | 'eventbrite_json'
+  | 'ticketmaster_json'
+  | 'hud_user_json'
+  | 'fhfa_hpi_json'
+  | 'mlb_statsapi_json'
+  | 'nhl_api_json'
+  | 'strava_segments_json'
+  | 'speakerdeck_oembed_json'
+  | 'typeform_json'
+  | 'calendly_booking_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -564,7 +590,12 @@ export interface DeclarativeExtractSpec {
     | 'medium_xssi_json'
     | 'medium_rss_xml'
     | 'newsletter_rss_xml'
-    | 'newswire_rss_xml';
+    | 'newswire_rss_xml'
+    | 'javadoc_element_list_text'
+    | 'chocolatey_xml'
+    | 'edge_cloud_changelog_xml'
+    | 'fhfa_hpi_csv'
+    | 'public_share_csv';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -790,7 +821,36 @@ export type DeclarativeHtmlMode =
   | 'hourly_smb_ats_html'
   | 'enterprise_ats_full_html'
   | 'tech_job_boards_jsonld_html'
-  | 'state_workforce_boards_html';
+  | 'state_workforce_boards_html'
+  | 'deps_dev_html'
+  | 'docs_rs_html'
+  | 'readthedocs_sphinx_html'
+  | 'javadoc_dokka_html'
+  | 'cran_html'
+  | 'cocoapods_html'
+  | 'chocolatey_html'
+  | 'repology_html'
+  | 'mcp_directory_html'
+  | 'api_docs_portal_html'
+  | 'kaggle_html'
+  | 'replicate_html'
+  | 'civitai_html'
+  | 'edge_cloud_changelog_html'
+  | 'eventbrite_html'
+  | 'ticketmaster_html'
+  | 'meetup_luma_html'
+  | 'bbb_html'
+  | 'county_assessor_html'
+  | 'hud_fhfa_html'
+  | 'mlb_statsapi_html'
+  | 'nhl_api_html'
+  | 'strava_segments_html'
+  | 'slideshare_html'
+  | 'speakerdeck_html'
+  | 'public_share_html'
+  | 'typeform_html'
+  | 'jotform_html'
+  | 'booking_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -1169,6 +1229,24 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
       : {}),
     ...(hasHtmlRoutes
       ? {
+          hasHtmlRouteForUrl(u: URL): boolean {
+            const host = u.hostname.toLowerCase();
+            const path = u.pathname;
+            return manifest.htmlRoutes!.some((hr) => {
+              const m = hr.match;
+              if (!m) return true;
+              if (m.hosts && m.hosts.length > 0 && !m.hosts.some((h) => h.toLowerCase() === host)) {
+                return false;
+              }
+              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.includes(path)) {
+                return false;
+              }
+              if (m.pathPrefix && !path.startsWith(m.pathPrefix)) {
+                return false;
+              }
+              return true;
+            });
+          },
           extractHtml(ctx: HtmlExtractContext): PostFetchSiteResult | null {
             const ext = callCoreWasmRawMetaPair<{ ok: boolean; result?: PostFetchSiteResult }>(
               'manifest_extract_html',

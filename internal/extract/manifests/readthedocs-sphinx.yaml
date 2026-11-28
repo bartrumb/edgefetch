@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Read the Docs & Sphinx (#172)
+id: readthedocs-sphinx
+name: Read the Docs & Sphinx Documentation
+category: developer
+description: "Universal HTML extractor for Sphinx and Read the Docs documentation sites (requests.readthedocs.io, docs.python.org, and Sphinx-themed portals)."
+domains:
+  - docs.python.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://requests.readthedocs.io/en/latest/user/quickstart/"
+  - "https://docs.python.org/3/library/json.html"
+
+htmlRoutes:
+  - id: readthedocs-sphinx
+    match:
+      exactSegments: false
+    mode: readthedocs_sphinx_html

@@ -341,14 +341,17 @@ export function resolveSiteExtractorTwin(
  * otherwise return Markdown that the DOM adapter cannot parse, so the adapter silently never runs.
  */
 export function hasHtmlSiteAdapterForHost(urlStr: string): boolean {
-  let host: string;
+  let parsedUrl: URL;
   try {
-    host = new URL(urlStr).hostname.toLowerCase();
+    parsedUrl = new URL(urlStr);
   } catch {
     return false;
   }
+  const host = parsedUrl.hostname.toLowerCase();
   // Universal engines (content-detected platforms) are candidates for every host; only host-specific adapters count.
-  return DEFAULT_INDEX.candidatesForHost(host).some((a) => !a.universalEngine && typeof a.extractHtml === 'function');
+  return DEFAULT_INDEX.candidatesForHost(host).some(
+    (a) => !a.universalEngine && typeof a.extractHtml === 'function' && (!a.hasHtmlRouteForUrl || a.hasHtmlRouteForUrl(parsedUrl)),
+  );
 }
 
 export function applyPostFetchSiteExtractor(

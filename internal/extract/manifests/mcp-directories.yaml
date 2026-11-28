@@ -1,0 +1,94 @@
+# Shared Go + TypeScript Declarative Site Adapter: Community MCP Directories (#178)
+id: mcp-directories
+name: Community MCP Directories (Smithery, Glama, PulseMCP)
+category: developer
+description: "Extracts community MCP directory listings from Smithery Registry API and public Glama/PulseMCP HTML pages, tagging every record trustTier=community, untrusted=true."
+domains:
+  - smithery.ai
+  - registry.smithery.ai
+  - glama.ai
+  - pulsemcp.com
+  - www.pulsemcp.com
+auth_mode: pub
+exampleUrls:
+  - "https://registry.smithery.ai/servers?pageSize=5"
+  - "https://www.pulsemcp.com/servers?q=github"
+  - "https://glama.ai/mcp/servers?query=github"
+
+routes:
+  - match:
+      hosts:
+        - registry.smithery.ai
+      pathPrefix: /servers
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: smithery_registry_json
+
+  - match:
+      hosts:
+        - smithery.ai
+      exactSegments: true
+      pathSegments:
+        - server
+        - param: ns
+          charset: pkg
+          minLen: 1
+          maxLen: 80
+        - param: slug
+          charset: url_seg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://registry.smithery.ai/servers/{ns}/{slug}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: smithery_registry_json
+
+  - match:
+      hosts:
+        - smithery.ai
+      exactSegments: true
+      pathSegments:
+        - server
+        - param: slug
+          charset: url_seg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://registry.smithery.ai/servers/{slug}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: smithery_registry_json
+
+htmlRoutes:
+  - id: mcp-directories
+    match:
+      hosts:
+        - glama.ai
+      pathPrefix: /mcp/servers
+      exactSegments: false
+    mode: mcp_directory_html
+
+  - id: mcp-directories
+    match:
+      hosts:
+        - pulsemcp.com
+        - www.pulsemcp.com
+      pathPrefix: /servers
+      exactSegments: false
+    mode: mcp_directory_html
+
+  - id: mcp-directories
+    match:
+      hosts:
+        - smithery.ai
+      exactSegments: false
+    mode: mcp_directory_html

@@ -361,7 +361,7 @@ const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpe
     provider: 'strava-segments',
     envKeyName: 'STRAVA_ACCESS_TOKEN',
     vaultProvider: 'strava',
-    aliases: ['strava', 'STRAVA_ACCESS_TOKEN'],
+    aliases: ['strava', 'STRAVA_ACCESS_TOKEN', 'STRAVA_API_KEY'],
     defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
   },
 };
@@ -451,6 +451,17 @@ export function resolveOfficialApiExtraHeaders(params: {
     const clientId = callerMap['twitch-client-id'] ?? callerMap['TWITCH_CLIENT_ID'] ?? rawEnvClientId ?? undefined;
     if (clientId) {
       out['Client-Id'] = clientId;
+    }
+  }
+  if (normProvider === 'google-places' && host === 'places.googleapis.com' && params.callerHeaders && typeof params.callerHeaders === 'object' && !Array.isArray(params.callerHeaders)) {
+    for (const [hk, hv] of Object.entries(params.callerHeaders as Record<string, unknown>)) {
+      if (hk.trim().toLowerCase() === 'x-goog-fieldmask' && typeof hv === 'string') {
+        const cleanMask = hv.trim();
+        if (cleanMask && cleanMask.length <= 512 && /^[A-Za-z0-9_.,*]+$/.test(cleanMask)) {
+          out['X-Goog-FieldMask'] = cleanMask;
+        }
+        break;
+      }
     }
   }
   return Object.keys(out).length > 0 ? out : undefined;

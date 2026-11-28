@@ -203,6 +203,35 @@ export const VALID_HTML_MODES = new Set([
   'enterprise_ats_full_html',
   'tech_job_boards_jsonld_html',
   'state_workforce_boards_html',
+  'deps_dev_html',
+  'docs_rs_html',
+  'readthedocs_sphinx_html',
+  'javadoc_dokka_html',
+  'cran_html',
+  'cocoapods_html',
+  'chocolatey_html',
+  'repology_html',
+  'mcp_directory_html',
+  'api_docs_portal_html',
+  'kaggle_html',
+  'replicate_html',
+  'civitai_html',
+  'edge_cloud_changelog_html',
+  'eventbrite_html',
+  'ticketmaster_html',
+  'meetup_luma_html',
+  'bbb_html',
+  'county_assessor_html',
+  'hud_fhfa_html',
+  'mlb_statsapi_html',
+  'nhl_api_html',
+  'strava_segments_html',
+  'slideshare_html',
+  'speakerdeck_html',
+  'public_share_html',
+  'typeform_html',
+  'jotform_html',
+  'booking_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -1118,7 +1147,7 @@ if (isMainModule) {
 
   validateManifestSet(parsedEntries);
   const manifests = parsedEntries.map((e) => e.obj);
-  const canonicalJson = `${JSON.stringify({ version: 2, manifests }, null, 2)}\n`;
+  const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
 
   if (checkOnly) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';

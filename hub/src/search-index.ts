@@ -9,7 +9,12 @@
  *  - Only verified documents (`isContentVerifiedInMetaD1 === true`) are indexed into `SEARCH` D1.
  */
 
-import { clampMaxAgeMsByPolicy, isValidUserAgentHeaderValue, resolveAdapterPolicyForUrl } from './adapter-policy';
+import {
+  clampMaxAgeMsByPolicy,
+  isValidUserAgentHeaderValue,
+  resolveAdapterPolicyById,
+  resolveAdapterPolicyForUrl,
+} from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
@@ -1619,7 +1624,10 @@ export async function executeExtractCall(params: {
       });
       continue;
     }
-    const urlMaxAgeMs = clampMaxAgeMsByPolicy(maxAgeMs, u);
+    const preTwinForUrl = !detectOnlyJsonLdByUrl.has(u)
+      ? resolveSiteExtractorTwin(u, { allowPageKeyTwins })
+      : null;
+    const urlMaxAgeMs = clampMaxAgeMsByPolicy(maxAgeMs, u, preTwinForUrl?.id);
     if (isPrivateExtract && Boolean(payload.noCache) && payload.ephemeral !== true && env.ARTIFACTS && !hasCallerHeaders) {
       await deleteOptionsScrapeCache({
         bucket: env.ARTIFACTS,
@@ -1781,10 +1789,22 @@ export async function executeExtractCall(params: {
   }
   if (toFetch.length > 0) {
     const isEphemeral = Boolean(payload.ephemeral) && !collectionId;
+    const hasShortCacheTtlCap = toFetch.some((item) => {
+      const pol = resolveAdapterPolicyForUrl(item.url);
+      if (pol.maxCacheTtlMs && pol.maxCacheTtlMs <= 86_400_000) return true;
+      const twin = !detectOnlyJsonLdByUrl.has(item.url)
+        ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
+        : null;
+      if (twin?.id) {
+        const twinPol = resolveAdapterPolicyById(twin.id);
+        if (twinPol.maxCacheTtlMs && twinPol.maxCacheTtlMs <= 86_400_000) return true;
+      }
+      return false;
+    });
     const retentionMode: ArtifactRetention | 'off' | undefined =
       isEphemeral || isPrivateExtract
         ? 'off'
-        : env.ARTIFACTS && env.META && blockTrackersOpt !== false
+        : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
           ? 'stored'
           : env.ARTIFACTS
             ? 'transient'

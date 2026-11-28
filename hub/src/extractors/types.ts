@@ -213,6 +213,8 @@ export interface SiteAdapter {
   resolveTwin?: (ctx: TwinMatchContext) => SiteExtractorTwin | null;
   /** Optional post-fetch HTML / DOM / Markdown extractor when live HTML was retrieved. */
   extractHtml?: (ctx: HtmlExtractContext) => PostFetchSiteResult | null;
+  /** Optional route-level refinement for host-scoped `htmlRoutes` (e.g. `/changelog` only). */
+  hasHtmlRouteForUrl?: (url: URL) => boolean;
   /** Optional polite full-store catalog pagination contract (`shopify`, `woocommerce`, etc.). */
   catalog?: CatalogSpec;
 }

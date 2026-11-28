@@ -1,0 +1,43 @@
+{
+  "adapterId": "county-assessor",
+  "mode": "html",
+  "inputUrl": "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4",
+  "mockPayload": "<!doctype html><html><head><title>Madison CT Property Assessment</title></head><body><main><span id=\"MainContent_lblLocation\">42 RIDGEWOOD AVE</span><span id=\"MainContent_lblMblu\">6/ / 2/ /</span><span id=\"MainContent_lblAcctNum\">00000300</span><span id=\"MainContent_lblPid\">4</span><span id=\"MainContent_lblOwner\">SACK SUSAN C&amp;CARROLL ALMA D TRUSTEES</span><span id=\"MainContent_lblGenAssessment\">$928,760</span><span id=\"MainContent_lblGenAppraisal\">$1,326,800</span><span id=\"MainContent_lblZone\">R-2</span><span id=\"MainContent_lblLndSize\">0.45 Acres</span></main></body></html>",
+  "expectTitleIncludes": "42 RIDGEWOOD AVE",
+  "expectMarkdownIncludes": [
+    "vision-vgsi",
+    "00000300",
+    "928760.00 USD",
+    "1326800.00 USD",
+    "R-2"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://gis.vgsi.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "fairfax-empty-usesearch-no",
+      "status": 200,
+      "finalUrl": "https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=&UseSearch=no",
+      "payload": "<!doctype html><html><head><title>Fairfax County</title><meta name=\"Description\" content=\"iasWorld\"></head><body><div id='divSMaint' style='display:none;'>The System is currently unavailable due to maintenance.</div><div class=\"DataletHeader\">Select a parcel</div></body></html>"
+    },
+    {
+      "name": "cloudflare-403-block",
+      "status": 403,
+      "payload": "<html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\"></div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Assessor</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

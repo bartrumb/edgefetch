@@ -1,0 +1,31 @@
+{
+  "adapterId": "dining-reservations",
+  "mode": "detect-only",
+  "inputUrl": "https://www.opentable.com/r/gary-danko-san-francisco",
+  "expectDetectOnlyStatus": "detect_only",
+  "expectAllowJsonLdFallback": false,
+  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.opentable.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>OpenTable</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

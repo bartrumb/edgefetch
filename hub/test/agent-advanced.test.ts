@@ -6928,3 +6928,43 @@ test('P3: agent page focus uses meaningful terms and surfaces every new-package 
     }
   }
 });
+
+test('P4: a short, link-dense "New … package" section still reaches the agent view via its heading', () => {
+  const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
+  const focus = buildAgentFocusQuery('new packages standard library', request);
+  const link = (pkg: string, sym: string) => `[\`${sym}\`](https://go.dev/pkg/${pkg}#${sym})`;
+  const filler = (title: string, n: number) =>
+    `## ${title}\n\n` +
+    Array.from({ length: n }, (_, i) => `Go 1.27 ${title.toLowerCase()} note ${i}: the new behaviour applies to package builds.`).join('\n\n');
+  // Mirrors the real go1.27 notes: the mldsa section is mostly links, never says "go"/"27", and is down-weighted as
+  // boilerplate by the shared ranker, so score ranking alone leaves it out of a 6,500-char view.
+  const mldsa =
+    '### New crypto/mldsa package\n\nThe new [`crypto/mldsa`](https://go.dev/pkg/crypto/mldsa) package implements the ML-DSA signature scheme.\n\n' +
+    `[\`crypto/x509\`](https://go.dev/pkg/crypto/x509) supports ${link('crypto/x509', 'ParsePKCS8PrivateKey')}, ${link('crypto/x509', 'MarshalPKIXPublicKey')}.\n\n` +
+    `[\`crypto/tls\`](https://go.dev/pkg/crypto/tls) adds ${['MLDSA44', 'MLDSA65', 'MLDSA87', 'SignatureScheme'].map((x) => link('crypto/tls', x)).join(', ')}.`;
+  const page = [
+    '# Go 1.27 Release Notes\n\n## Introduction to Go 1.27\n\nThe latest Go release, version 1.27.',
+    filler('Tools', 60),
+    filler('Runtime', 50),
+    '## Standard library',
+    '### New encoding/json/v2 and encoding/json/jsontext packages\n\nTwo new packages are now available in Go 1.27.\n\n' +
+      Array.from({ length: 30 }, (_, i) => `Go 1.27 json v2 package detail ${i}: new options and new defaults for the package.`).join('\n\n'),
+    mldsa,
+    '### New uuid package\n\nThe new uuid package generates and parses UUIDs.',
+    '### New experimental simd package\n\nGo 1.27 introduces a new experimental simd package.',
+    '### Minor changes to the library',
+    ...Array.from({ length: 20 }, (_, i) => `#### \`pkg${i}\`\n\nThe new Thing${i} function in Go 1.27 simplifies the package API.`),
+    filler('Ports', 40),
+  ].join('\n\n');
+  assert.ok(page.length > 15_000, `fixture is a long page (${page.length})`);
+
+  const view = focusPageForAgent(page, focus, 6_500);
+  assert.equal(view.focused, true);
+  assert.ok(view.text.length <= 6_500, `within budget (${view.text.length})`);
+  for (const pkg of ['encoding/json/v2', 'crypto/mldsa', 'New uuid package', 'New experimental simd package']) {
+    assert.ok(view.text.includes(pkg), `${pkg} is in the agent's view`);
+  }
+  // The long json section is clipped to a fair share, not allowed to fill the view.
+  const jsonDetails = (view.text.match(/json v2 package detail/g) ?? []).length;
+  assert.ok(jsonDetails < 30, `json section clipped (${jsonDetails} details shown)`);
+});

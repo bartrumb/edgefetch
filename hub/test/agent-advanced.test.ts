@@ -9,6 +9,7 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 import { r2ArtifactKey } from '../src/storage';
 import {
   cancelAgentRun,
+  buildAgentFocusQuery,
   findRelevantAdapters,
   focusPageForAgent,
   formatPublicAgentResponse,
@@ -6886,4 +6887,44 @@ test('C2: Cloudflare egress answers an explicit /robots.txt request from the rob
   const cond = body.results.find((r) => r.id === 'cond')!;
   assert.equal(cond.contentSource, undefined, 'a conditional request still goes to the origin');
   assert.equal(robotsHits, 2, 'one fetch for the robots check plus the conditional request; the plain one was cached');
+});
+
+test('P3: agent page focus uses meaningful terms and surfaces every new-package section of long release notes', () => {
+  const request = 'What new packages does Go 1.27 add? Answer in two sentences with a source.';
+  assert.equal(buildAgentFocusQuery(undefined, request), 'new packages package go 27');
+  // The model's own query comes first; duplicates and filler are dropped; -ies plurals map to -y.
+  assert.equal(buildAgentFocusQuery('Go 1.27 libraries', request), 'go 27 libraries library new packages package');
+
+  const minor = (name: string) =>
+    `#### \`${name}\`\n\nThe new [\`${name}.Thing\`](https://go.dev/pkg/${name}#Thing) function in Go 1.27 ` +
+    `simplifies common uses of the existing API. See the Go 1.27 documentation for the new behaviour and details.`;
+  const longSection = (title: string, n: number) =>
+    `## ${title}\n\n` +
+    Array.from({ length: n }, (_, i) => `Go 1.27 changes paragraph ${i} for ${title.toLowerCase()} with routine details.`).join('\n\n');
+  const page = [
+    '# Go 1.27 Release Notes\n\n## Introduction to Go 1.27\n\nThe latest Go release, version 1.27, arrives six months after Go 1.26.',
+    longSection('Tools', 70),
+    longSection('Runtime', 60),
+    longSection('Compiler', 40),
+    '## Standard library',
+    '### New encoding/json/v2 and encoding/json/jsontext packages\n\nTwo new packages are now available: encoding/json/v2 and encoding/json/jsontext.\n\n' +
+      Array.from({ length: 12 }, (_, i) => `The v2 package detail ${i}: stricter defaults and new options.`).join('\n\n'),
+    '### New crypto/mldsa package\n\nThe new crypto/mldsa package implements the post-quantum ML-DSA signature scheme.',
+    '### New uuid package\n\nThe new uuid package generates and parses UUIDs.',
+    '### New experimental simd package\n\nGo 1.27 introduces a new experimental simd package for portable SIMD.',
+    '### Minor changes to the library',
+    ...['bytes', 'strings', 'crypto', 'database/sql', 'go/constant', 'go/scanner', 'go/token', 'math/big', 'net/url', 'testing/synctest',
+      'hash/maphash', 'net/http', 'net/http/httptest', 'crypto/tls', 'crypto/x509', 'go/types'].map(minor),
+    longSection('Ports', 50),
+  ].join('\n\n');
+  assert.ok(page.length > 15_000, `fixture is a long page (${page.length})`);
+
+  for (const modelQuery of [undefined, 'Go 1.27 new packages']) {
+    const view = focusPageForAgent(page, buildAgentFocusQuery(modelQuery, request), 6_500);
+    assert.equal(view.focused, true);
+    assert.ok(view.text.length <= 6_500);
+    for (const pkg of ['encoding/json/v2', 'crypto/mldsa', 'New uuid package', 'New experimental simd package']) {
+      assert.ok(view.text.includes(pkg), `${pkg} is in the agent's view (model query: ${modelQuery ?? 'none'})`);
+    }
+  }
 });

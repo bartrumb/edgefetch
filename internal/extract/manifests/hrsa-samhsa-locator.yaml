@@ -9,8 +9,11 @@ domains:
   - findtreatment.gov
   - www.findtreatment.gov
 auth_mode: pub
+# The example passes sAddr as "lat,long" (Penn Station, NYC 10001). A bare ZIP such as sAddr=10001 is not geocoded
+# reliably by the locator: it has returned both an empty result set ({"recordCount":0,"rows":[]}, which the adapter
+# rejects by design so it falls back to generic JSON as empty_shell) and Arlington, VA facilities 0.1 miles away.
 exampleUrls:
-  - "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
+  - "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
   - "https://data.hrsa.gov/tools/web-services"
 
 routes:

@@ -8,7 +8,10 @@ domains:
   - www.huduser.gov
   - fhfa.gov
   - www.fhfa.gov
-auth_mode: pub
+# The HUD User /hudapi/ route needs a HUD_API_KEY bearer token (official-API key registry provider `hud-fhfa`), so
+# the adapter is declared `key` like other mixed adapters (census, nasa-apis). Each twin keeps its own auth_mode:
+# the huduser.gov route is `key`, while the fhfa.gov HPI JSON/CSV download routes stay public (`pub`).
+auth_mode: key
 exampleUrls:
   - "https://www.huduser.gov/hudapi/public/fmr/listStates"
   - "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"

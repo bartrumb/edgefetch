@@ -109,7 +109,11 @@ const suiteSpecs = [
 ];
 
 try {
-  const nodeTestFiles = wave2Only ? [] : suiteSpecs.map(([, outName]) => join(dir, outName));
+  // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load
+  // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners.
+  const isAdapterSuite = (outName) => outName.startsWith('wave2') || outName === 'mcp-part2-wave2e.test.mjs';
+  const nodeTestFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => !isAdapterSuite(o)).map(([, o]) => join(dir, o));
+  const adapterSuiteFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isAdapterSuite(o)).map(([, o]) => join(dir, o));
   const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
   const wave2Dir = resolve('test/e2e-wave2');
   const wave2TestFiles =
@@ -175,6 +179,13 @@ try {
         stdio: 'inherit',
         env: childEnv,
       });
+      if (adapterSuiteFiles.length > 0) {
+        execFileSync(
+          process.execPath,
+          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...adapterSuiteFiles],
+          { stdio: 'inherit', env: childEnv },
+        );
+      }
     }
     if (wave2TestFiles.length > 0) {
       execFileSync(

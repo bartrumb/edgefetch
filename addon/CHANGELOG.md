@@ -2,6 +2,20 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.27] - 2026-11-28
+
+### Changed
+- `crawl` now runs on the worker nodes, through the same router as every other tool (per-origin pacing, the nodes' robots cache and IPs). Cloudflare egress is used only as the documented fallback, for 429 failover or when no node is connected. Before this change, the crawl Workflow sent every request over Cloudflare egress and bypassed the hub's per-origin pacing. Crawl pages are now about 1 s apart instead of 0.3–0.8 s (#133).
+- `map` (and `crawl`, which seeds from it) remembers, per origin, discovery probes that answered a definitive 404 or 410: `/llms.txt`, a subpath `llms.txt`, `/sitemap.xml` and `/sitemap-index.xml`. For 6 hours it skips them, saving one paced request each on repeat runs. A skipped probe is still listed in `sources`, with `cached: true` (#132).
+- `agent`: on a long page the model now sees the opening plus the passages most relevant to the request, rather than only the first 6,500 characters, so facts further down a page are no longer missed (#132).
+- Shopify `catalog` waits 1 s between pages instead of 2 s, matching the hub's per-origin spacing and the nodes' default. `Retry-After` and 429 cooldowns still apply (#132).
+
+### Fixed
+- `discover_mcps` and the admin MCP registry search no longer report `Glama MCP Directory unavailable: HTTP 401`. Glama's API now requires a key. Set the new `GLAMA_API_KEY` hub secret to include Glama; without it Glama is skipped (`sourceStatus.glama: "disabled"`). As Glama's API Data License requires, Glama results carry their listing link (`glamaUrl`), a `sponsored` flag for boosted listings, and an `attribution` line (#131).
+- Home Assistant no longer offers an add-on update before its image exists. The step that publishes `:X.Y.Z` from the release commit had failed on every release, because Actions runs step scripts with `bash -e` (#133).
+- Cloudflare egress answers an explicit `/robots.txt` request from the robots check it already made, instead of downloading the file twice (#133).
+- `compose.agent.yaml` passes `EDGEFETCH_PAUSE_JITTER_MS` to the agent (#133).
+
 ## [2.8.26] - 2026-11-28
 
 ### Fixed

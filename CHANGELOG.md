@@ -2,6 +2,12 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.28] - 2026-11-28
+
+### Fixed
+- `agent` now sees every relevant part of a long page. When the model passed its own `query` to `scrape_url`, the page was cut down to `scrape`'s top 5 passages for that narrow query, so each run saw a different slice of a long page. Asked "What new packages does Go 1.27 add?", one run saw only `encoding/json/v2`, and another only `uuid` and `simd`. The agent now always fetches the whole page and focuses it on the model's query together with the user's request, within the same 6,500-character view. The ranking terms are cleaned first: question and filler words are dropped, and plurals also match their singular (`packages` → `package`) (#135).
+- An `agent` run's trace now records the query the model passed to `scrape_url` (#135).
+
 ## [2.8.27] - 2026-11-28
 
 ### Changed

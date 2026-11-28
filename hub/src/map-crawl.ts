@@ -5,7 +5,7 @@
 
 import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
-import { parseExactRetryAfterMs } from './agent-hub';
+import { parseExactRetryAfterMs, routeFetchWithFailover, type AgentDispatchResult } from './agent-hub';
 import { getActiveCallerAuthContext } from './oauth';
 import { cloudflareOverflowFetch, isSafePublicHostname, validatePublicHttpsTargetUrl } from './overflow';
 import { getActiveRequestTracer, sanitizeUrlForSpan, type RequestTracer, type TraceContext } from './otel';
@@ -2788,6 +2788,80 @@ export async function cancelCrawlJob(
   };
 }
 
+/** The AgentHub Durable Object RPC surface a crawl Workflow needs (structural, so this module avoids importing `index.ts`). */
+interface CrawlHubStub {
+  dispatchFetch(rawCallBody: string, trace: Record<string, string>, preferredSite?: string): Promise<AgentDispatchResult>;
+  waitForHostWindow(
+    hosts: string[],
+    pauseMs?: number,
+    budgetDeadlineAt?: number,
+  ): Promise<{ ok: true } | { ok: false; retryAfterWaitMs: number }>;
+}
+interface CrawlHubNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): CrawlHubStub;
+}
+
+/**
+ * Builds the crawl Workflow's fetch executor. Crawl waves go through the same router as every other tool: the worker
+ * nodes via the AgentHub Durable Object (per-origin pacing, robots cache, the nodes' IPs), with Cloudflare egress only
+ * as the documented fallback (no node connected, or 429 failover). Without an `AGENT_HUB` binding (tests, minimal
+ * self-hosts) it falls back to Cloudflare egress directly, as before.
+ */
+export function buildCrawlWorkflowFetchExecutor(params: {
+  agentHub?: CrawlHubNamespace;
+  hubShards?: string;
+  selfHost: string;
+  userAgent?: string;
+  overflowFetch?: (body: string) => Promise<Response>;
+}): HubFetchExecutor {
+  const userAgent = params.userAgent?.trim() || 'EdgeFetch/2.7 (bot@edgefetch.dev)';
+  const overflow =
+    params.overflowFetch ?? ((body: string) => cloudflareOverflowFetch(body, userAgent, params.selfHost));
+  const agentHub = params.agentHub;
+  if (!agentHub) {
+    return async (_target, body) => {
+      const res = await overflow(body);
+      return { status: res.status, via: 'cf', bodyText: await res.text() };
+    };
+  }
+  const shardNames = (params.hubShards ?? 'global')
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => /^[a-z0-9_-]{1,32}$/i.test(x));
+  if (shardNames.length === 0) shardNames.push('global');
+  const shard = (name: string) => agentHub.get(agentHub.idFromName(name));
+  return async (target, body, site) => {
+    const res = await routeFetchWithFailover({
+      target,
+      ...(site ? { site } : {}),
+      body,
+      trace: {},
+      callAgent: async (b, t, s) => {
+        let lastRes: AgentDispatchResult | undefined;
+        let lastErr: unknown;
+        for (const name of shardNames) {
+          try {
+            const out = await shard(name).dispatchFetch(b, t, s);
+            if (out.ok || shardNames.length === 1 || out.error === 'bad_request' || out.error === 'too_large') return out;
+            lastRes = out;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (lastRes) return lastRes;
+        throw lastErr instanceof Error ? lastErr : new Error('hub_shard_unavailable');
+      },
+      callContainer: (b) => overflow(b),
+      waitForHostWindow: (hosts, pauseMs, deadline) =>
+        shard(shardNames[0]!)
+          .waitForHostWindow(hosts, pauseMs, deadline)
+          .catch(() => ({ ok: true as const })),
+    });
+    return { status: res.status, via: res.headers.get('x-crawler-via') ?? target, bodyText: await res.text() };
+  };
+}
+
 export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, CrawlWorkflowParams> {
   override async run(event: WorkflowEvent<CrawlWorkflowParams>, step: WorkflowStep): Promise<{ crawlId: string; status: string }> {
     const status = await step.do('check-crawl-record', async () => {
@@ -2809,10 +2883,11 @@ export class CrawlWorkflow extends WorkflowEntrypoint<OptionalStorageBindings, C
           // Admin-managed provider-key overrides (vault) apply to workflow runs too.
           env: await applyHubSecretOverlayFromBinding(this.env),
           ...(event.payload.selfHost ? { selfHost: event.payload.selfHost } : {}),
-          executeHubFetch: async (_target, body) => {
-            const res = await cloudflareOverflowFetch(body, 'EdgeFetch/2.7 (bot@edgefetch.dev)', event.payload.selfHost ?? 'localhost');
-            return { status: res.status, via: 'cf', bodyText: await res.text() };
-          },
+          executeHubFetch: buildCrawlWorkflowFetchExecutor({
+            agentHub: (this.env as { AGENT_HUB?: CrawlHubNamespace }).AGENT_HUB,
+            hubShards: (this.env as { HUB_SHARDS?: string }).HUB_SHARDS,
+            selfHost: event.payload.selfHost ?? 'localhost',
+          }),
         });
         return out.status;
       });

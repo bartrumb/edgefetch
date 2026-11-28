@@ -46,7 +46,17 @@ export interface ParsedRobots {
   disallowAiInput?: boolean;
   cacheTtlMs?: number;
   doNotCacheShared?: boolean;
+  /**
+   * The `/robots.txt` response itself (no redirect), kept so an explicit request for the same file (e.g. `map`'s
+   * Sitemap: discovery) is answered from this cache instead of a second, paced fetch. Set only for a definitive
+   * 2xx (`rawBody`, <= `ROBOTS_RAW_CACHE_MAX_BYTES`) or 4xx (status only) answer.
+   */
+  rawStatus?: number;
+  rawBody?: string;
 }
+
+/** Largest robots.txt body kept for answering explicit `/robots.txt` requests from cache. */
+export const ROBOTS_RAW_CACHE_MAX_BYTES = 64 << 10;
 
 export const DNS_NOT_FOUND_MESSAGE = 'Domain does not exist (DNS NXDOMAIN). Do not retry.';
 
@@ -1139,16 +1149,31 @@ export async function fetchOverflowRobots(
           cacheTtlMs: ROBOTS_UNREACHABLE_CACHE_MAX_MS,
         };
       }
+      const isOriginRobotsUrl = curUrl === `${origin}/robots.txt`;
       if (resp.status >= 400 && resp.status < 500) {
         await resp.body?.cancel().catch(() => undefined);
         const ttlMs = parseRobotsCacheControlTtlMs(resp.headers.get('cache-control'));
-        return { unreachable: false, crawlDelayMs: 0, rules: [], cacheTtlMs: ttlMs };
+        return {
+          unreachable: false,
+          crawlDelayMs: 0,
+          rules: [],
+          cacheTtlMs: ttlMs,
+          ...(isOriginRobotsUrl ? { rawStatus: resp.status } : {}),
+        };
       }
       if (resp.ok) {
         const { bytes } = await readBoundedBytes(resp.body, ROBOTS_MAX_BYTES, signal);
         const rawText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
         const parsed = parseOverflowRobotsTxt(rawText, userAgent);
         parsed.cacheTtlMs = parseRobotsCacheControlTtlMs(resp.headers.get('cache-control'));
+        if (isOriginRobotsUrl && bytes.byteLength <= ROBOTS_RAW_CACHE_MAX_BYTES) {
+          try {
+            parsed.rawBody = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            parsed.rawStatus = resp.status;
+          } catch {
+            // Not valid UTF-8: never served from cache; an explicit request fetches it normally.
+          }
+        }
         return parsed;
       }
       await resp.body?.cancel().catch(() => undefined);
@@ -1384,6 +1409,40 @@ export async function cloudflareOverflowFetch(
           finished = true;
           break;
         }
+      }
+
+      // A plain GET for `/robots.txt` that this call already fetched for its own robots check is answered from that
+      // response: no second request reaches the origin, so no pacing slot is spent on it.
+      if (
+        hop === 0 &&
+        robotsEntry?.rawStatus !== undefined &&
+        parsedUrl.pathname === '/robots.txt' &&
+        !parsedUrl.search &&
+        !(typeof r.method === 'string' && r.method.trim().toUpperCase() !== 'GET') &&
+        !r.ifNoneMatch &&
+        !r.ifModifiedSince &&
+        !(r.headers && Object.keys(r.headers).length > 0)
+      ) {
+        const st = robotsEntry.rawStatus;
+        const rawBytes = new TextEncoder().encode(robotsEntry.rawBody ?? '');
+        const ok = st >= 200 && st < 300;
+        const encoded = ok && includeBody ? encodeBodyForWire(rawBytes) : undefined;
+        results.push({
+          id: r.id,
+          url: r.url,
+          kind: r.kind,
+          ...(r.kindAuto === true ? { kindAuto: true } : {}),
+          status: st,
+          outcome: ok ? 'ok' : st === 404 ? 'not_found' : st === 410 ? 'gone' : 'error',
+          contentSource: 'robots-cache',
+          bytes: ok ? rawBytes.byteLength : 0,
+          truncated: false,
+          durationMs: Date.now() - reqStart,
+          ...(ok ? { contentType: 'text/plain; charset=utf-8' } : {}),
+          ...(encoded ? { body: encoded.body, bodyEncoding: encoded.bodyEncoding } : {}),
+        });
+        finished = true;
+        break;
       }
 
       const effectivePause = Math.max(pauseMs, robotsEntry?.crawlDelayMs ?? 0);

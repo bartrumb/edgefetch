@@ -136,12 +136,14 @@ jobs:
           BASE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           set -uo pipefail
-          inspect_out="$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" 2>&1)"
-          inspect_rc=$?
+          # Actions runs this as `bash -e`: capture the inspect exit code explicitly, or a missing image (the case this
+          # step exists for) aborts the step before it can add the versioned tag.
+          inspect_rc=0
+          inspect_out="$(docker buildx imagetools inspect "${IMAGE}:${VERSION}" 2>&1)" || inspect_rc=$?
           if [ "$inspect_rc" -eq 0 ]; then
             echo "${IMAGE}:${VERSION} already exists; publishing edge tags only."
             echo "tags=${BASE_TAGS}" >> "$GITHUB_OUTPUT"
-          elif printf '%s' "$inspect_out" | grep -qiE 'not found|manifest unknown|404'; then
+          elif grep -qiE 'not found|manifest unknown|404' <<< "$inspect_out"; then
             echo "${IMAGE}:${VERSION} not published yet; adding it so Home Assistant can pull this version now."
             echo "tags=${BASE_TAGS},${IMAGE}:${VERSION}" >> "$GITHUB_OUTPUT"
           else

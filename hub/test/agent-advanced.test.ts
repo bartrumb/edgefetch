@@ -74,7 +74,9 @@ import {
   encodeJobsContinuation,
   resetJobsCacheForTests,
 } from '../src/jobs';
+import { cloudflareOverflowFetch } from '../src/overflow';
 import {
+  buildCrawlWorkflowFetchExecutor,
   cancelBatchScrape,
   cancelCrawlJob,
   computeMarkdownChanges,
@@ -6792,4 +6794,96 @@ test('P2: the agent sees the opening of a long page plus the passages relevant t
   assert.match(view.text, /\[Long page: showing its opening and the passages most relevant to the request\.\]$/);
   // Nothing relevant: plain head truncation, as before.
   assert.equal(focusPageForAgent(long, 'zzzz qqqq', 6_500).focused, false);
+});
+
+test('C1: crawl Workflow fetches go through the worker nodes, with Cloudflare egress only as fallback', async () => {
+  const crawlBody = JSON.stringify({ maxSeconds: 20, options: { pauseMs: 800 }, requests: [{ id: 'c-0-0', url: 'https://docs.example.com/' }] });
+  const dispatched: Array<{ shard: string; site?: string }> = [];
+  let overflowCalls = 0;
+  const overflowFetch = async () => {
+    overflowCalls++;
+    return Response.json({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] });
+  };
+  const makeHub = (answer: (shard: string) => AgentDispatchResultLike) => ({
+    idFromName: (name: string) => name,
+    get: (id: unknown) => ({
+      dispatchFetch: async (_b: string, _t: Record<string, string>, site?: string) => {
+        dispatched.push({ shard: String(id), ...(site ? { site } : {}) });
+        return answer(String(id));
+      },
+      waitForHostWindow: async () => ({ ok: true as const }),
+    }),
+  });
+  type AgentDispatchResultLike =
+    | { ok: true; siteId: string; bodyText: string }
+    | { ok: false; status: number; error: string; message: string };
+
+  // Nodes connected: the wave runs on a node; Cloudflare egress is untouched.
+  const viaNodes = buildCrawlWorkflowFetchExecutor({
+    agentHub: makeHub(() => ({
+      ok: true,
+      siteId: 'site-a',
+      bodyText: JSON.stringify({ results: [{ id: 'c-0-0', url: 'https://docs.example.com/', status: 200, outcome: 'ok' }] }),
+    })),
+    selfHost: 'hub.example.com',
+    overflowFetch,
+  });
+  const out = await viaNodes('auto', crawlBody, 'site-a', 'crawl:test');
+  assert.equal(out.status, 200);
+  assert.match(out.via, /site-a/);
+  assert.equal(overflowCalls, 0);
+  assert.deepEqual(dispatched, [{ shard: 'global', site: 'site-a' }]);
+
+  // No node connected: documented fallback to Cloudflare egress.
+  dispatched.length = 0;
+  const noNodes = buildCrawlWorkflowFetchExecutor({
+    agentHub: makeHub(() => ({ ok: false, status: 503, error: 'no_agents', message: 'no connected agents' })),
+    selfHost: 'hub.example.com',
+    overflowFetch,
+  });
+  const fallback = await noNodes('auto', crawlBody);
+  assert.equal(fallback.status, 200);
+  assert.equal(overflowCalls, 1, 'falls back to Cloudflare egress when no node can take the job');
+
+  // No AGENT_HUB binding (tests / minimal self-host): Cloudflare egress directly, as before.
+  const unbound = buildCrawlWorkflowFetchExecutor({ selfHost: 'hub.example.com', overflowFetch });
+  const direct = await unbound('auto', crawlBody);
+  assert.equal(direct.via, 'cf');
+  assert.equal(overflowCalls, 2);
+});
+
+test('C2: Cloudflare egress answers an explicit /robots.txt request from the robots check it already did', async () => {
+  let robotsHits = 0;
+  const fetchFn: typeof fetch = async (input) => {
+    const u = new URL(String(input));
+    if (u.pathname === '/robots.txt') {
+      robotsHits++;
+      return new Response('User-agent: *\nAllow: /\nSitemap: https://cf.example.com/sitemap.xml\n', { status: 200 });
+    }
+    return new Response('<html><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  const res = await cloudflareOverflowFetch(
+    JSON.stringify({
+      maxSeconds: 10,
+      options: { includeBody: true, pauseMs: 1 },
+      requests: [
+        { id: 'home', url: 'https://cf.example.com/', kind: 'page' },
+        { id: 'robots', url: 'https://cf.example.com/robots.txt', kind: 'text', accept: 'text/plain' },
+        { id: 'cond', url: 'https://cf.example.com/robots.txt', kind: 'text', ifNoneMatch: '"x"' },
+      ],
+    }),
+    'EdgeFetch/1.0',
+    'hub.example.com',
+    { fetchFn, sleepFn: async () => undefined },
+  );
+  const body = (await res.json()) as {
+    results: Array<{ id: string; status: number; outcome: string; contentSource?: string; body?: string }>;
+  };
+  const robots = body.results.find((r) => r.id === 'robots')!;
+  assert.equal(robots.outcome, 'ok');
+  assert.equal(robots.contentSource, 'robots-cache');
+  assert.match(robots.body ?? '', /Sitemap: https:\/\/cf\.example\.com\/sitemap\.xml/);
+  const cond = body.results.find((r) => r.id === 'cond')!;
+  assert.equal(cond.contentSource, undefined, 'a conditional request still goes to the origin');
+  assert.equal(robotsHits, 2, 'one fetch for the robots check plus the conditional request; the plain one was cached');
 });

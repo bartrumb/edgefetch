@@ -1381,11 +1381,19 @@ func TestM3MultiPassEntitySanitizeMarkdownAndPerf(t *testing.T) {
 		{name: "50k_amp_collapse_attack_rep", input: strings.Repeat("&amp;", 10000)},
 	}
 	budget := 75 * time.Millisecond * time.Duration(extractRaceSlowdown)
+	// Best of 3 wall-clock samples: a single sample under -race on a shared CI runner can miss the budget from
+	// scheduler noise alone, while a genuine super-linear regression exceeds it on every sample.
 	for _, pc := range perfCases {
-		start := time.Now()
-		_ = SanitizeMarkdown(pc.input, base)
-		if elapsed := time.Since(start); elapsed > budget {
-			t.Fatalf("[50k perf %s] exceeded %v: %v", pc.name, budget, elapsed)
+		best := time.Duration(1<<63 - 1)
+		for i := 0; i < 3 && best > budget; i++ {
+			start := time.Now()
+			_ = SanitizeMarkdown(pc.input, base)
+			if elapsed := time.Since(start); elapsed < best {
+				best = elapsed
+			}
+		}
+		if best > budget {
+			t.Fatalf("[50k perf %s] exceeded %v (best of 3): %v", pc.name, budget, best)
 		}
 	}
 }

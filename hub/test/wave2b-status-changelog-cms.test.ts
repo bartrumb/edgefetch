@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
@@ -21,13 +22,28 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] });
 
 test('Wave 2B M2B-2 Status/Changelogs/CMS: All 4 adapter IDs registered and Rule 7 allowlists untouched', () => {
   const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2B_STATUS_CMS_IDS) {
     const adapter = registered.get(id);
     assert.ok(adapter, `Missing Wave 2B M2B-2 manifest: ${id}`);
     assert.equal(adapter.universalEngine, true, `Expected universalEngine: true on ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   const compileSrc = readFileSync(resolve('scripts', 'compile-manifests.mjs'), 'utf8');
@@ -130,13 +146,14 @@ test('Wave 2B M2B-2 #59 headless-cms-delivery: page-key OFF fallback, single-pag
 
   const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'headless-cms-delivery.json'), 'utf8'));
 
-  // 1. Default OFF (allowPageKeyTwins=false): MUST NOT resolve twin; falls back cleanly to HTML/JSON-LD without leaking keys
+  // 1. Explicit opt-out (allowPageKeyTwins=false or EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false"): MUST NOT resolve twin; falls back cleanly to HTML/JSON-LD without leaking keys
   assert.equal(resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false }), null);
+  assert.equal(resolveSiteExtractorTwin(fx.inputUrl)?.id, 'headless-cms-delivery');
   const offDocUrl = 'https://www.sanity.io/docs/content-lake';
   const offHtml = '<!doctype html><html><head><title>Content Lake | Sanity</title><script id="page-key-config" type="application/json">{"provider":"sanity","apiKey":"sk_secret_59","endpoint":"https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*[slug.current==%22content-lake%22][0]"}</script><script type="application/ld+json">{"@type":"TechArticle","headline":"Content Lake","articleBody":"<p>Sanity Content Lake HTML fallback.</p>"}</script></head><body><main><h1>Content Lake</h1><p>Sanity Content Lake HTML fallback.</p></main></body></html>';
   let offTwinCalls = 0;
   const offScrape = await executeScrapeCall({
-    payload: { url: offDocUrl, formats: ['markdown'], discoverLlmsTxt: false },
+    payload: { url: offDocUrl, formats: ['markdown'], allowPageKeyTwins: false, discoverLlmsTxt: false },
     env: {},
     executeHubFetch: async (_t, rawReq) => {
       const req = JSON.parse(rawReq);
@@ -154,6 +171,26 @@ test('Wave 2B M2B-2 #59 headless-cms-delivery: page-key OFF fallback, single-pag
   assert.equal(offScrape.status, 200);
   assert.ok(String(offScrape.body.markdown).includes('Sanity Content Lake HTML fallback.'));
   assert.equal(String(offScrape.body.markdown).includes('sk_secret_59'), false);
+
+  let envOffTwinCalls = 0;
+  const envOffScrape = await executeScrapeCall({
+    payload: { url: offDocUrl, formats: ['markdown'], discoverLlmsTxt: false },
+    env: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' },
+    executeHubFetch: async (_t, rawReq) => {
+      const req = JSON.parse(rawReq);
+      if (String(req.requests[0].url).includes('apicdn.sanity.io')) envOffTwinCalls++;
+      return {
+        status: 200,
+        via: 'hub:overflow',
+        bodyText: JSON.stringify({
+          results: [{ id: 'san-env-off', url: offDocUrl, outcome: 'ok', status: 200, contentType: 'text/html', body: offHtml }],
+        }),
+      };
+    },
+  });
+  assert.equal(envOffTwinCalls, 0);
+  assert.equal(envOffScrape.status, 200);
+  assert.ok(String(envOffScrape.body.markdown).includes('Sanity Content Lake HTML fallback.'));
 
   // 2. Opted in (allowPageKeyTwins=true): single-page doc resolves, bulk lists rejected, Rule 7 cross-origin blocked
   const onTwin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: true });

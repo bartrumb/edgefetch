@@ -173,7 +173,6 @@ import {
   tryParseJsonPayloadForScrape,
 } from '../src/scrape.ts';
 import { executeExtractCall } from '../src/search-index.ts';
-import { classifyDetectOnly } from '../src/detect-only.ts';
 import { sha256HexString } from '../src/ingest.ts';
 import { r2DerivedKey } from '../src/storage.ts';
 import { classifyContentState } from '../src/waf.ts';
@@ -256,16 +255,13 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
   for (const file of files) {
     const fx = JSON.parse(readFileSync(join(fixturesDir, file), 'utf8')) as {
       adapterId: string;
-      mode: 'twin' | 'html' | 'detect-only';
+      mode: 'twin' | 'html';
       allowPageKeyTwins?: boolean;
       inputUrl: string;
       expectedFetchUrl?: string;
       mockPayload: string;
       expectTitleIncludes?: string;
       expectMarkdownIncludes?: string[];
-      expectDetectOnlyStatus?: string;
-      expectHandoffAdapter?: string;
-      expectGuidanceIncludes?: string;
       negativeCases?: Array<{
         name: string;
         status?: number;
@@ -275,14 +271,25 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
       }>;
     };
 
+    assert.notEqual(
+      (fx as { mode: string }).mode,
+      'detect-only',
+      `[fixture ${file}] detect-only fixture mode is retired; must be twin or html`,
+    );
+
     if (fx.mode === 'twin') {
       if (fx.allowPageKeyTwins === true) {
         const twinOff = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false });
         assert.equal(twinOff, null, `[fixture ${file}] expected page-key twin to return null when allowPageKeyTwins=false`);
+        const twinDefault = resolveSiteExtractorTwin(fx.inputUrl);
+        assert.ok(twinDefault, `[fixture ${file}] expected page-key twin to resolve by default when allowPageKeyTwins is omitted`);
       }
-      const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+      const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: fx.allowPageKeyTwins });
       assert.ok(twin, `[fixture ${file}] expected resolveSiteExtractorTwin to match ${fx.inputUrl}`);
-      assert.equal(twin.id, fx.adapterId, `[fixture ${file}] adapterId mismatch`);
+      assert.ok(
+        twin.id === fx.adapterId || twin.id.startsWith(`${fx.adapterId}-`),
+        `[fixture ${file}] adapterId mismatch: got ${twin.id}, expected ${fx.adapterId}`,
+      );
       if (fx.expectedFetchUrl) {
         assert.equal(twin.fetchUrl, fx.expectedFetchUrl, `[fixture ${file}] fetchUrl mismatch`);
       }
@@ -298,20 +305,6 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
         assert.ok(
           formatted.markdown.includes(needle),
           `[fixture ${file}] expected markdown to include "${needle}", got:\n${formatted.markdown}`,
-        );
-      }
-    } else if (fx.mode === 'detect-only') {
-      const hit = classifyDetectOnly(fx.inputUrl);
-      assert.ok(hit, `[fixture ${file}] expected classifyDetectOnly to match ${fx.inputUrl}`);
-      assert.equal(hit.adapter, fx.adapterId, `[fixture ${file}] detect-only adapter mismatch`);
-      assert.equal(hit.status, fx.expectDetectOnlyStatus ?? 'detect_only', `[fixture ${file}] detect-only status mismatch`);
-      if (fx.expectHandoffAdapter) {
-        assert.equal(hit.handoffAdapter, fx.expectHandoffAdapter, `[fixture ${file}] handoffAdapter mismatch`);
-      }
-      if (fx.expectGuidanceIncludes) {
-        assert.ok(
-          hit.guidance.toLowerCase().includes(fx.expectGuidanceIncludes.toLowerCase()),
-          `[fixture ${file}] guidance "${hit.guidance}" missing "${fx.expectGuidanceIncludes}"`,
         );
       }
     } else {
@@ -342,7 +335,7 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
             `[fixture ${file}] negativeCase "${nc.name}" expected redirect ${ncFinal} to be rejected`,
           );
         } else {
-          const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+          const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: fx.allowPageKeyTwins });
           const negOut = twin ? twin.formatTwin(nc.payload, ncUrl, simpleHtmlToMd) : null;
           assert.equal(
             Boolean(negOut && negOut.markdown?.trim()),
@@ -802,8 +795,13 @@ test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinea
   const { parseHtmlDoc, compileLinearRegex } = await import('../src/extractors/utils.ts');
   const { DECLARATIVE_SITE_ADAPTERS } = await import('../src/extractors/declarative.ts');
 
-  // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly
+  // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
   assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 56, `expected >= 56 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.equal(
+    DECLARATIVE_SITE_ADAPTERS.filter((a) => a.authMode === 'detect-only').length,
+    0,
+    'compiled.json must contain zero manifests with auth_mode=detect-only',
+  );
   const rubyTwin = resolveSiteExtractorTwin('https://rubygems.org/gems/rails');
   assert.equal(rubyTwin?.id, 'rubygems');
   assert.equal(rubyTwin?.fetchUrl, 'https://rubygems.org/api/v1/gems/rails.json');

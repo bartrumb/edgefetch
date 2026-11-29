@@ -808,9 +808,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           allowPageKeyTwins: {
             type: 'boolean',
-            default: false,
+            default: true,
             description:
-              'Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback).',
+              'Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD.',
           },
           apiKeys: {
             type: 'object',
@@ -897,9 +897,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           allowPageKeyTwins: {
             type: 'boolean',
-            default: false,
+            default: true,
             description:
-              'Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback).',
+              'Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD.',
           },
           apiKeys: {
             type: 'object',

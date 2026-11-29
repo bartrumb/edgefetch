@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
@@ -88,11 +89,26 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Group B: All 16 US News & Video adapter IDs registered in manifests and telemetry allowlists', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2D_MEDIA_VIDEO_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Group B manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 });
 
@@ -280,8 +296,11 @@ test('Wave 2D Group B: #159 brightcove allowPageKeyTwins OFF->HTML fallback / ON
   const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'brightcove.json'), 'utf8')) as AdapterFixture;
   const playerUrl = 'https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001';
 
-  // Default OFF: edge.api.brightcove.com twin is disabled, players.brightcove.net falls back cleanly to brightcove_html
+  // Explicit opt-out (allowPageKeyTwins=false): edge.api.brightcove.com twin is disabled, players.brightcove.net falls back cleanly to brightcove_html
   assert.equal(resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false }), null);
+  const defaultTwin = resolveSiteExtractorTwin(fx.inputUrl);
+  assert.equal(defaultTwin?.id, 'brightcove');
+  assert.equal(defaultTwin?.requiresPageKeyOptIn, true);
   const offRes = await executeScrapeCall({
     payload: { url: playerUrl, allowPageKeyTwins: false, discoverLlmsTxt: false },
     env: {},

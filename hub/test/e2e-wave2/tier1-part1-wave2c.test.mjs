@@ -27,7 +27,7 @@ const KEYED_NUMS = new Set([
   103, 107, 109, 112, 115, 118, 121, 122, 127, 128,
 ]);
 const PUB_KEY_NUMS = new Set([74, 88, 90]);
-const DETECT_ONLY_NUMS = new Set([64, 72, 83]);
+const DETECT_ONLY_NUMS = new Set();
 
 const COORDINATED_EXTRACTOR_IDS = {
   100: new Set(['cdc-wonder-healthdata', 'socrata']),
@@ -584,7 +584,7 @@ describe('Tier 1 Wave 2C — O. IP, Archives & Culture (#121–#130)', () => {
 // Wave 2C /v1/extractors Registry Coverage (#61–#130)
 // ============================================================================
 describe('Tier 1 Wave 2C — /v1/extractors Registry Coverage (#61–#130)', () => {
-  test('/v1/extractors exposes all 67 active Wave 2C adapter slugs (#61–#130 minus detect-only #64/#72/#83)', async () => {
+  test('/v1/extractors exposes all 70 active Wave 2C adapter slugs (#61–#130)', async () => {
     const router = createOutboundRouter();
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.extractors();
@@ -594,7 +594,7 @@ describe('Tier 1 Wave 2C — /v1/extractors Registry Coverage (#61–#130)', () 
 
       const registeredIds = new Set(res.body.extractors.map((e) => e.id));
       const activeWave2C = WAVE2C_FIXTURES.filter((f) => !DETECT_ONLY_NUMS.has(f.num));
-      assert.equal(activeWave2C.length, 67);
+      assert.equal(activeWave2C.length, 70);
 
       const missingSlugs = [];
       for (const fixture of activeWave2C) {

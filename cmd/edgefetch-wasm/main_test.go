@@ -152,9 +152,10 @@ func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
 		return string(wasmOutBuf[:outLen])
 	}
 
-	// Default omitted / false MUST reject page-key twin formatting
-	if outDefault := callRaw(""); !strings.Contains(outDefault, `"ok":false`) {
-		t.Fatalf("expected page-key manifest_format_twin with omitted allowPageKeyTwins to return ok:false, got %s", outDefault)
+	// Default omitted MUST succeed (page-key default ON); explicit false MUST reject
+	outDefault := callRaw("")
+	if !strings.Contains(outDefault, `"ok":true`) || !strings.Contains(outDefault, "Gravel Pro") || !strings.Contains(outDefault, "Carbon gravel frame.") {
+		t.Fatalf("expected page-key manifest_format_twin with omitted allowPageKeyTwins to succeed, got %s", outDefault)
 	}
 	if outFalse := callRaw(`,"allowPageKeyTwins":false`); !strings.Contains(outFalse, `"ok":false`) {
 		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:false to return ok:false, got %s", outFalse)
@@ -164,6 +165,24 @@ func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
 	outTrue := callRaw(`,"allowPageKeyTwins":true`)
 	if !strings.Contains(outTrue, `"ok":true`) || !strings.Contains(outTrue, "Gravel Pro") || !strings.Contains(outTrue, "Carbon gravel frame.") {
 		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:true to succeed, got %s", outTrue)
+	}
+
+	// Verify resolve_twin with omitted allowPageKeyTwins defaults ON, while false opts out
+	callResolve := func(allowFlag string) string {
+		req := `{"op":"resolve_twin","payload":{"url":"https://latency-dsn.algolia.net/1/indexes/instant_search?query=apple"` + allowFlag + `}}`
+		_ = efInPtr(uint32(len(req)))
+		copy(wasmInBuf, req)
+		outLen := efCall(uint32(len(req)))
+		if outLen == 0 {
+			t.Fatalf("expected non-empty efCall output")
+		}
+		return string(wasmOutBuf[:outLen])
+	}
+	if resDefault := callResolve(""); !strings.Contains(resDefault, `"matched":true`) {
+		t.Fatalf("expected resolve_twin with omitted allowPageKeyTwins to match page-key twin, got %s", resDefault)
+	}
+	if resFalse := callResolve(`,"allowPageKeyTwins":false`); !strings.Contains(resFalse, `"matched":false`) {
+		t.Fatalf("expected resolve_twin with allowPageKeyTwins:false to return matched:false, got %s", resFalse)
 	}
 }
 

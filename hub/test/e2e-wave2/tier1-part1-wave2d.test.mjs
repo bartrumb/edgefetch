@@ -142,9 +142,9 @@ function byCategory(prefix) {
 }
 
 // ============================================================================
-// Group 0: Top-Level `detect-only` Forbidden Domains (All 10 Scopes)
+// Group 0: Retired Pre-Fetch `detect-only` Domains (Polite Fetch + Robots Enforcement)
 // ============================================================================
-describe('Tier 1 Part 1 — Top-Level Detect-Only Domains (All 10 Scopes)', () => {
+describe('Tier 1 Part 1 — Retired Pre-Fetch Detect-Only Domains (All 10 Scopes)', () => {
   let router;
   let hub;
 
@@ -159,19 +159,16 @@ describe('Tier 1 Part 1 — Top-Level Detect-Only Domains (All 10 Scopes)', () =
   });
 
   for (const entry of TOP_LEVEL_DETECT_ONLY) {
-    test(`detect-only (${entry.id}): refuses ${entry.host} with official API/MCP guidance and zero outbound requests`, async () => {
+    test(`retired detect-only (${entry.id}): proceeds politely instead of 422 detect_only and still honors robots.txt`, async () => {
       router.clearLog();
       const res = await hub.scrape({
         url: entry.entryUrl,
         discoverLlmsTxt: false,
+        noCache: true,
       });
-      res.router = router;
-      assertDetectOnlyRefusal(res, entry.id, entry.domains);
-      assert.equal(
-        router.requestLog.length,
-        0,
-        `${entry.id}: expected 0 total outbound HTTP requests (including robots.txt), got ${router.requestLog.length}: ${JSON.stringify(router.requestLog.map((r) => r.url))}`,
-      );
+      assert.notEqual(res.body?.error, 'detect_only', `${entry.id}: pre-fetch detect_only must be retired`);
+      assert.equal(res.status, 200, `${entry.id}: polite fetch expected 200, got ${res.status}: ${JSON.stringify(res.body)}`);
+      assert.ok(router.countRequests(entry.host) >= 1, `${entry.id}: expected polite outbound fetch to ${entry.host}`);
     });
   }
 });
@@ -196,7 +193,7 @@ describe('Tier 1 Part 1 Wave 2D — Category P: US Retailers & Feeds (#131-#144)
 
   for (const fixture of catP) {
     if (fixture.num === 136) {
-      test('#136 target: JSON-LD extraction succeeds (allowJsonLdFallback) with zero calls to unofficial redsky endpoints', async () => {
+      test('#136 target: target_html extracts Product JSON-LD with zero twin calls to redsky endpoints; empty shell classifies empty_shell', async () => {
         router.clearLog();
         const res = await hub.scrape({
           url: fixture.entryUrl,
@@ -204,60 +201,50 @@ describe('Tier 1 Part 1 Wave 2D — Category P: US Retailers & Feeds (#131-#144)
         });
         assert.equal(res.status, 200, `#136 target: ${JSON.stringify(res.body)}`);
         assert.equal(res.body.ok, true);
-        assert.equal(res.body.rendered, false, '#136 target HTML must force renderMode="off" (no browser)');
-        if (res.body.extractorId !== undefined) {
-          assert.equal(res.body.extractorId, 'target');
-        }
+        assert.equal(res.body.extractorId, 'target');
         assertExpectedTokens(res.body, ['Ceramic Pour-Over Coffee Dripper', 'Threshold', '19.99'], '#136 target');
 
         const redskyHits = router.requestLog.filter(
           (r) => r.host.includes('redsky') || r.pathname.includes('redsky_aggregations'),
         );
-        assert.equal(redskyHits.length, 0, `#136 target must NEVER call unofficial redsky endpoints: ${JSON.stringify(redskyHits)}`);
+        assert.equal(redskyHits.length, 0, `#136 target must NEVER twin-fetch redsky endpoints: ${JSON.stringify(redskyHits)}`);
 
-        // Target HTML without JSON-LD must return 422 detect_only with allowJsonLdFallback: true
+        // Target HTML without JSON-LD/hydration must classify as empty_shell (not active, not detect_only)
         const emptyTargetUrl = 'https://www.target.com/p/empty-no-jsonld/-/A-89136999';
-        router.html(emptyTargetUrl, '<!doctype html><html><body><div id="root"></div></body></html>');
+        router.html(emptyTargetUrl, '<!doctype html><html><head><title>Target</title></head><body><div id="root"></div></body></html>');
         const noJsonLdRes = await hub.scrape({
           url: emptyTargetUrl,
           discoverLlmsTxt: false,
         });
-        assert.equal(noJsonLdRes.status, 422, `#136 target no-JSON-LD: ${JSON.stringify(noJsonLdRes.body)}`);
-        assertDetectOnlyRefusal(noJsonLdRes, '#136 target no-JSON-LD');
-        assert.equal(detectOnlyField(noJsonLdRes.body, 'adapter'), 'target');
-        assert.equal(detectOnlyField(noJsonLdRes.body, 'allowJsonLdFallback'), true);
+        assert.equal(noJsonLdRes.status, 200, `#136 target empty shell: ${JSON.stringify(noJsonLdRes.body)}`);
+        assert.notEqual(noJsonLdRes.body?.error, 'detect_only');
+        assert.equal(noJsonLdRes.body?.contentState, 'empty_shell');
 
-        // Direct request to forbidden unofficial redsky endpoint must be refused with zero outbound hits
+        // Direct request to redsky endpoint is no longer blocked pre-fetch by detect_only; robots.txt Disallow: / blocks it politely
         router.clearLog();
-        const bannedRes = await hub.scrape({
+        router.setRobots('redsky.target.com', 'User-agent: *\nDisallow: /\n');
+        const redskyRes = await hub.scrape({
           url: fixture.forbiddenTwinUrl,
           discoverLlmsTxt: false,
         });
-        bannedRes.router = router;
-        assert.equal(bannedRes.status, 422, `#136 target redsky: ${JSON.stringify(bannedRes.body)}`);
-        assertDetectOnlyRefusal(bannedRes, '#136 target redsky', ['redsky.target.com']);
-        assert.equal(detectOnlyField(bannedRes.body, 'adapter'), 'target');
-        assert.equal(detectOnlyField(bannedRes.body, 'allowJsonLdFallback'), false);
+        assert.equal(redskyRes.status, 422);
+        assert.notEqual(redskyRes.body?.error, 'detect_only');
+        assert.equal(redskyRes.body?.blocked?.reason, 'robots');
       });
       continue;
     }
 
     if (fixture.num === 138) {
-      test('#138 costco-sams-club: detect-only refusal with structured official API/MCP guidance and zero outbound hits', async () => {
+      test('#138 costco-sams-club: costco_sams_club_html extracts Product JSON-LD cleanly on Costco & Sam\'s Club', async () => {
         router.clearLog();
         const res = await hub.scrape({
           url: fixture.entryUrl,
           discoverLlmsTxt: false,
         });
-        res.router = router;
-        assertDetectOnlyRefusal(res, '#138 costco-sams-club', fixture.domains);
-
-        const samsRes = await hub.scrape({
-          url: 'https://www.samsclub.com/p/demo-item/prod138001',
-          discoverLlmsTxt: false,
-        });
-        samsRes.router = router;
-        assertDetectOnlyRefusal(samsRes, '#138 samsclub', ['samsclub.com', 'www.samsclub.com']);
+        assert.equal(res.status, 200, `#138 costco-sams-club: ${JSON.stringify(res.body)}`);
+        assert.equal(res.body.ok, true);
+        assert.equal(res.body.extractorId, 'costco-sams-club');
+        assertExpectedTokens(res.body, ['Costco Shop Card', '1695786', '25.00 USD'], '#138 costco-sams-club');
       });
       continue;
     }
@@ -390,11 +377,13 @@ describe('Tier 1 Part 1 Wave 2D — Category R: Video (#157-#162)', () => {
 
   for (const fixture of catR) {
     if (fixture.num === 159) {
-      test('#159 brightcove: default OFF falls back cleanly to HTML/JSON-LD and blocks Playback API twin', async () => {
+      test('#159 brightcove: explicit allowPageKeyTwins=false falls back cleanly to HTML/JSON-LD and blocks Playback API twin', async () => {
         router.clearLog();
         const res = await hub.scrape({
           url: fixture.entryUrl,
+          allowPageKeyTwins: false,
           discoverLlmsTxt: false,
+          noCache: true,
         });
         assert.equal(res.status, 200, `#159 brightcove OFF HTML: ${JSON.stringify(res.body)}`);
         assert.equal(res.body.ok, true);
@@ -411,11 +400,13 @@ describe('Tier 1 Part 1 Wave 2D — Category R: Video (#157-#162)', () => {
           '#159 OFF fallback must not include twin-only marker',
         );
 
-        // Direct Playback API URL must NOT succeed as brightcove twin when allowPageKeyTwins is OFF
+        // Direct Playback API URL must NOT succeed as brightcove twin when allowPageKeyTwins=false
         router.clearLog();
         const directOffRes = await hub.scrape({
           url: fixture.twinUrl,
+          allowPageKeyTwins: false,
           discoverLlmsTxt: false,
+          noCache: true,
         });
         assert.notEqual(
           directOffRes.body?.extractorId,
@@ -429,28 +420,26 @@ describe('Tier 1 Part 1 Wave 2D — Category R: Video (#157-#162)', () => {
         );
       });
 
-      test('#159 brightcove: page-key opt-in happy path hits Playback API twin', async () => {
-        const optInRouter = createOutboundRouter();
-        registerAdapterFixture(optInRouter, fixture);
-        await withFreshHub({ router: optInRouter, allowPageKeyTwins: true }, async (optInHub) => {
-          const res = await optInHub.scrape({
+      test('#159 brightcove: default page-key ON (omitted) hits Playback API twin', async () => {
+        const onRouter = createOutboundRouter();
+        registerAdapterFixture(onRouter, fixture);
+        await withFreshHub({ router: onRouter }, async (onHub) => {
+          const res = await onHub.scrape({
             url: fixture.twinUrl,
-            allowPageKeyTwins: true,
             discoverLlmsTxt: false,
           });
           assert.equal(res.status, 200, `#159 brightcove ON: ${JSON.stringify(res.body)}`);
           assert.equal(res.body.ok, true);
           assert.equal(res.body.extractorId, 'brightcove');
           assert.ok(
-            optInRouter.countRequests('edge.api.brightcove.com') >= 1,
-            '#159 brightcove with allowPageKeyTwins=true must call edge.api.brightcove.com twin',
+            onRouter.countRequests('edge.api.brightcove.com') >= 1,
+            '#159 brightcove with default page-key ON must call edge.api.brightcove.com twin',
           );
           assertExpectedTokens(res.body, fixture.expectedTwinTokens, '#159 brightcove ON twin');
 
-          // Player embed HTML still extracts cleanly with allowPageKeyTwins=true
-          const htmlRes = await optInHub.scrape({
+          // Player embed HTML still extracts cleanly with default page-key ON
+          const htmlRes = await onHub.scrape({
             url: fixture.entryUrl,
-            allowPageKeyTwins: true,
             discoverLlmsTxt: false,
           });
           assert.equal(htmlRes.status, 200, `#159 brightcove ON HTML: ${JSON.stringify(htmlRes.body)}`);
@@ -642,17 +631,22 @@ describe('Tier 1 Part 1 Wave 2D — Category U: Local & Events (#183-#192)', () 
 
   for (const fixture of catU) {
     if (fixture.num === 190) {
-      test('#190 dining-reservations: detect-only refusal for OpenTable, Resy, and ToastTab with zero outbound requests', async () => {
+      test('#190 dining-reservations: dining_reservations_html extracts OpenTable venue JSON-LD & rejects unhydrated Resy shell', async () => {
         router.clearLog();
-        for (const testUrl of [
-          fixture.entryUrl,
-          'https://resy.com/cities/boulder/venues/pearl-street-bistro',
-          'https://www.toasttab.com/local/order/pearl-street-bistro',
-        ]) {
-          const res = await hub.scrape({ url: testUrl, discoverLlmsTxt: false });
-          res.router = router;
-          assertDetectOnlyRefusal(res, `#190 dining-reservations (${testUrl})`, fixture.domains);
-        }
+        const res = await hub.scrape({ url: fixture.entryUrl, discoverLlmsTxt: false });
+        assert.equal(res.status, 200, `#190 dining-reservations: ${JSON.stringify(res.body)}`);
+        assert.equal(res.body.ok, true);
+        assert.equal(res.body.extractorId, 'dining-reservations');
+        assertExpectedTokens(res.body, ['Gary Danko', 'Contemporary American', 'San Francisco, CA'], '#190 dining-reservations');
+
+        const resyShellUrl = 'https://resy.com/cities/new-york-ny/venues/carbone';
+        router.html(
+          resyShellUrl,
+          '<!doctype html><html ng-app="resyApp"><head><title ng-bind="metadata.title">Resy | Right This Way</title><meta name="description" content="{{metadata.description}}"></head><body><ui-view></ui-view><script src="/app.js"></script></body></html>',
+        );
+        const shellRes = await hub.scrape({ url: resyShellUrl, discoverLlmsTxt: false });
+        assert.equal(shellRes.status, 200);
+        assert.equal(shellRes.body?.contentState, 'empty_shell');
       });
       continue;
     }
@@ -723,7 +717,7 @@ describe('Tier 1 Part 1 Wave 2D — Category V: Sports & Misc (#193-#200)', () =
 
   for (const fixture of catV) {
     if (fixture.num === 195) {
-      test('#195 ncaa-espn: JSON-LD extraction succeeds with zero unofficial JSON endpoint hits', async () => {
+      test('#195 ncaa-espn: ncaa_espn_html extracts HTML/JSON-LD without twin-rewriting www.espn.com to site.api.espn.com', async () => {
         router.clearLog();
         const res = await hub.scrape({
           url: fixture.entryUrl,
@@ -731,40 +725,24 @@ describe('Tier 1 Part 1 Wave 2D — Category V: Sports & Misc (#193-#200)', () =
         });
         assert.equal(res.status, 200, `#195 ncaa-espn: ${JSON.stringify(res.body)}`);
         assert.equal(res.body.ok, true);
-        assert.equal(res.body.rendered, false, '#195 ncaa-espn HTML must force renderMode="off" (no browser)');
-        if (res.body.extractorId !== undefined) {
-          assert.equal(res.body.extractorId, 'ncaa-espn');
-        }
+        assert.equal(res.body.extractorId, 'ncaa-espn');
         assertExpectedTokens(res.body, ['Colorado vs. Utah', 'Folsom Field'], '#195 ncaa-espn');
 
         const unofficialHits = router.requestLog.filter(
           (r) => r.host.includes('site.api.espn.com') || r.pathname.includes('/apis/site/v2/'),
         );
-        assert.equal(unofficialHits.length, 0, `#195 ncaa-espn must NEVER call unofficial JSON APIs: ${JSON.stringify(unofficialHits)}`);
+        assert.equal(unofficialHits.length, 0, `#195 ncaa-espn HTML must NEVER twin-rewrite to site.api.espn.com: ${JSON.stringify(unofficialHits)}`);
 
-        // ESPN/NCAA HTML without JSON-LD must return 422 detect_only with allowJsonLdFallback: true
+        // ESPN/NCAA HTML without JSON-LD/body must classify as empty_shell (not detect_only)
         const emptyEspnUrl = 'https://www.espn.com/college-football/game/_/gameId/401959999';
-        router.html(emptyEspnUrl, '<!doctype html><html><body><div id="root"></div></body></html>');
+        router.html(emptyEspnUrl, '<!doctype html><html><head><title>ESPN</title></head><body><div id="root"></div></body></html>');
         const noJsonLdRes = await hub.scrape({
           url: emptyEspnUrl,
           discoverLlmsTxt: false,
         });
-        assert.equal(noJsonLdRes.status, 422, `#195 ncaa-espn no-JSON-LD: ${JSON.stringify(noJsonLdRes.body)}`);
-        assertDetectOnlyRefusal(noJsonLdRes, '#195 ncaa-espn no-JSON-LD');
-        assert.equal(detectOnlyField(noJsonLdRes.body, 'adapter'), 'ncaa-espn');
-        assert.equal(detectOnlyField(noJsonLdRes.body, 'allowJsonLdFallback'), true);
-
-        // Direct scrape of banned unofficial ESPN JSON URL must be refused
-        router.clearLog();
-        const bannedRes = await hub.scrape({
-          url: fixture.forbiddenTwinUrl,
-          discoverLlmsTxt: false,
-        });
-        bannedRes.router = router;
-        assert.equal(bannedRes.status, 422, `#195 ncaa-espn unofficial JSON: ${JSON.stringify(bannedRes.body)}`);
-        assertDetectOnlyRefusal(bannedRes, '#195 ncaa-espn unofficial JSON', ['site.api.espn.com']);
-        assert.equal(detectOnlyField(bannedRes.body, 'adapter'), 'ncaa-espn');
-        assert.equal(detectOnlyField(bannedRes.body, 'allowJsonLdFallback'), false);
+        assert.equal(noJsonLdRes.status, 200, `#195 ncaa-espn empty shell: ${JSON.stringify(noJsonLdRes.body)}`);
+        assert.notEqual(noJsonLdRes.body?.error, 'detect_only');
+        assert.equal(noJsonLdRes.body?.contentState, 'empty_shell');
       });
       continue;
     }

@@ -139,21 +139,18 @@ func TestWave2dRetailManifestSchemasAndRouting(t *testing.T) {
 		t.Fatalf("kroger route failed: ok=%v match=%+v", ok, m)
 	}
 
-	// #136 target & #138 costco-sams-club: detect-only with zero routes or htmlRoutes
+	// #136 target & #138 costco-sams-club: upgraded to auth_mode: html with zero routes & real htmlRoutes
 	for _, id := range []string{"target", "costco-sams-club"} {
 		m := parsed[id]
-		if m.AuthMode != "detect-only" || m.DetectOnly == nil {
-			t.Fatalf("%s.yaml must set auth_mode: detect-only and detect_only block", id)
-		}
-		if len(m.Routes) != 0 || len(m.HTMLRoutes) != 0 {
-			t.Fatalf("%s.yaml must NOT define routes or htmlRoutes", id)
+		if m.AuthMode != "html" || !m.StrictRobots || m.MaxConcurrent != 1 || len(m.Routes) != 0 || len(m.HTMLRoutes) == 0 {
+			t.Fatalf("%s.yaml upgraded contract mismatch: %+v", id, m)
 		}
 	}
-	if !parsed["target"].DetectOnly.AllowJSONLDFallback {
-		t.Fatalf("target.yaml must set detect_only.allow_json_ld_fallback: true")
+	if parsed["target"].MinIntervalMs < 2000 || parsed["target"].HTMLRoutes[0].Mode != "target_html" {
+		t.Fatalf("target.yaml mode/interval mismatch: %+v", parsed["target"])
 	}
-	if parsed["costco-sams-club"].DetectOnly.AllowJSONLDFallback {
-		t.Fatalf("costco-sams-club.yaml must set detect_only.allow_json_ld_fallback: false")
+	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].Mode != "costco_sams_club_html" {
+		t.Fatalf("costco-sams-club.yaml mode/interval mismatch: %+v", parsed["costco-sams-club"])
 	}
 
 	// #137 home-depot-lowes low-rate policy fields

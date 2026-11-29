@@ -1,8 +1,8 @@
 # Shared Go + TypeScript Declarative Site Adapter: Costco / Sam's Club (#138)
 id: costco-sams-club
-name: Costco & Sam's Club (Detect-Only)
+name: Costco & Sam's Club
 category: commerce-social
-description: "Detect-only pre-fetch refusal for Costco and Sam's Club warehouse club domains, guiding callers to official partner APIs or user-authorized MCPs."
+description: "Extracts Costco and Sam's Club public product pages from schema.org Product JSON-LD and Sam's Club __NEXT_DATA__ hydration, strictly rejecting Kasada, Akamai, and empty SPA shells."
 domains:
   - costco.com
   - www.costco.com
@@ -10,13 +10,21 @@ domains:
   - www.costco.ca
   - samsclub.com
   - www.samsclub.com
-auth_mode: detect-only
+auth_mode: html
+min_interval_ms: 3000
+max_concurrent: 1
+strict_robots: true
 exampleUrls:
-  - "https://www.costco.com/kirkland-signature-olive-oil.product.100138.html"
-  - "https://www.samsclub.com/p/demo-item/prod138001"
-detect_only:
-  official_api: "Costco / Sam's Club Official Partner API"
-  recommended_mcp: "retail-partner-mcp"
-  allow_json_ld_fallback: false
-  reason: "Costco and Sam's Club warehouse club storefronts require official partner API or authorized MCP access."
-  guidance: "Use the official API or user-authorized MCP; automated scraping of Costco and Sam's Club is disabled."
+  - "https://www.costco.com/p/-/costco-shop-card/10024438"
+  - "https://www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393"
+htmlRoutes:
+  - id: costco-sams-club
+    match:
+      hosts:
+        - costco.com
+        - www.costco.com
+        - costco.ca
+        - www.costco.ca
+        - samsclub.com
+        - www.samsclub.com
+    mode: costco_sams_club_html

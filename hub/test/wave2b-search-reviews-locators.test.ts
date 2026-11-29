@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
@@ -34,11 +35,26 @@ const PAGE_KEY_SRL_IDS = new Set([
 
 test('Wave 2B M2A-2: All 11 search, review & locator adapter IDs registered in manifests and telemetry allowlists', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2B_SRL_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2B M2A-2 manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts VALID_ADAPTER_IDS entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts VALID_ADAPTER_IDS entry: ${id}`,
+    );
   }
 });
 
@@ -56,7 +72,10 @@ test('Wave 2B M2A-2: On-site search (#18-22) & dealer-locator-pack (#34) page-ke
 
   for (const id of PAGE_KEY_SRL_IDS) {
     const u = pageKeyUrls[id]!;
-    assert.equal(resolveSiteExtractorTwin(u, { allowPageKeyTwins: false }), null, `${id} must stay OFF by default`);
+    assert.equal(resolveSiteExtractorTwin(u, { allowPageKeyTwins: false }), null, `${id} must stay OFF when allowPageKeyTwins=false`);
+    const resolvedDefault = resolveSiteExtractorTwin(u);
+    assert.ok(resolvedDefault, `${id} should resolve by default when opts omitted`);
+    assert.equal(resolvedDefault.id, id);
     const resolved = resolveSiteExtractorTwin(u, { allowPageKeyTwins: true });
     assert.ok(resolved, `${id} should resolve when allowPageKeyTwins=true`);
     assert.equal(resolved.id, id);

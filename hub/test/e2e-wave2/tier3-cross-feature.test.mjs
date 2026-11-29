@@ -189,7 +189,7 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
     });
   });
 
-  test('T3.02: allowPageKeyTwins OFF HTML/JSON-LD fallback + /v1/extract + redactPii: true', async () => {
+  test('T3.02: allowPageKeyTwins default ON vs explicit false HTML/JSON-LD fallback + /v1/extract + redactPii: true', async () => {
     const router = createOutboundRouter();
     const algolia = FIXTURES_1_TO_100_BY_NUM[16];
     const yotpo = FIXTURES_1_TO_100_BY_NUM[25];
@@ -212,41 +212,56 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
     registerAdapterFixture(router, algoliaWithPii);
     registerAdapterFixture(router, yotpoWithPii);
 
-    // Explicitly assert allowPageKeyTwins defaults OFF
     await withFreshHub({ router }, async (hub) => {
       assert.equal(hub.bindings.EDGEFETCH_ALLOW_PAGE_KEY_TWINS, undefined);
 
-      const res = await hub.extract({
+      // Explicit allowPageKeyTwins: false opts out cleanly to HTML/JSON-LD
+      const resOff = await hub.extract({
         urls: [algolia.entryUrl, yotpo.entryUrl],
         query: 'gravel tires reviews',
+        allowPageKeyTwins: false,
         redactPii: true,
         includeRawContent: true,
         chunksPerSource: 3,
       });
 
-      assert.equal(res.status, 200);
-      assert.equal(res.body.results?.length, 2);
+      assert.equal(resOff.status, 200);
+      assert.equal(resOff.body.results?.length, 2);
 
-      // Page-key twin DSN endpoint MUST NOT be hit when allowPageKeyTwins is OFF
-      assert.equal(router.countRequests('algdemo16-dsn.algolia.net'), 0);
+      // Page-key twin endpoint MUST NOT be hit when allowPageKeyTwins is false
+      const algoliaTwinUrl = new URL(algolia.twinUrl);
+      assert.equal(router.countRequests(algoliaTwinUrl.hostname, algoliaTwinUrl.pathname), 0);
 
-      const algoliaResult = res.body.results.find((r) => r.url === algolia.entryUrl);
+      const algoliaResult = resOff.body.results.find((r) => r.url === algolia.entryUrl);
       assert.ok(algoliaResult, 'Expected Algolia entryUrl in /v1/extract results');
       const algoliaSerialized = JSON.stringify(algoliaResult);
       assert.match(algoliaSerialized, /Pathfinder Pro 700x42 Tubeless Tire/);
       assert.equal(algoliaSerialized.includes('ALGOLIA_PAGE_KEY_TWIN_16'), false);
 
       // PII scrubbed across all extract results
-      const allSerialized = JSON.stringify(res.body.results);
+      const allSerialized = JSON.stringify(resOff.body.results);
       assert.equal(allSerialized.includes('merch@algolia-t3.example.com'), false);
       assert.equal(allSerialized.includes('555-234-5678'), false);
       assert.equal(allSerialized.includes('123-45-6789'), false);
       assert.equal(allSerialized.includes('rider@yotpo-t3.example.org'), false);
       assert.equal(allSerialized.includes('800-555-0199'), false);
+
+      // Default ON (allowPageKeyTwins omitted) upgrades to Algolia twin
+      const resOn = await hub.extract({
+        urls: [algolia.entryUrl],
+        query: 'gravel tires Pathfinder',
+        redactPii: true,
+        includeRawContent: true,
+        chunksPerSource: 3,
+        noCache: true,
+      });
+      assert.equal(resOn.status, 200);
+      assert.ok(router.countRequests(algoliaTwinUrl.hostname, algoliaTwinUrl.pathname) >= 1);
+      assert.match(JSON.stringify(resOn.body.results), /ALGOLIA_PAGE_KEY_TWIN_16/);
     });
   });
 
-  test('T3.03: #64 pacer-case-locator detect-only -> #63 courtlistener handoff + /v1/extractors verification', async () => {
+  test('T3.03: #64 pacer-case-locator (pacer_case_locator_html) + #63 courtlistener + /v1/extractors verification', async () => {
     const router = createOutboundRouter();
     const pacer = FIXTURES_1_TO_100_BY_NUM[64];
     const courtlistener = FIXTURES_1_TO_100_BY_NUM[63];
@@ -265,15 +280,11 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
         url: pacer.entryUrl,
         discoverLlmsTxt: false,
       });
-      assert.equal(router.countRequests('pcl.uscourts.gov'), 0, 'PACER origin must never be fetched');
-      const pacerSerialized = JSON.stringify(pacerRes.body).toLowerCase();
-      assert.ok(
-        pacerRes.body?.status === 'detect_only' || pacerSerialized.includes('detect_only') || pacerSerialized.includes('official api'),
-        `Expected structured detect-only guidance for PACER, got ${JSON.stringify(pacerRes.body)}`,
-      );
-      assert.match(pacerSerialized, /courtlistener/, 'Expected #64 PACER detect-only to hand off to courtlistener');
+      assert.equal(pacerRes.status, 200);
+      assert.equal(pacerRes.body?.extractorId, 'pacer-case-locator');
+      assert.match(pacerRes.body?.markdown ?? '', /Find a Case/);
 
-      // Execute handoff target #63 courtlistener
+      // Official CourtListener API (#63)
       const clRes = await hub.scrape({
         url: courtlistener.entryUrl,
         apiKeys: { courtlistener: 'CL_TEST_KEY_63' },
@@ -596,9 +607,10 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
     });
   });
 
-  test('T3.07: /compat/firecrawl/v2/scrape + detect-only (amazon) + session cookie 400/403 rejection + allowPageKeyTwins: true', async () => {
+  test('T3.07: /compat/firecrawl/v2/scrape + retired detect-only (amazon robots.txt) + session cookie 400/403 rejection + default page-key ON', async () => {
     const router = createOutboundRouter();
     registerDetectOnlyDecoys(router, [DETECT_ONLY_BY_ID.amazon]);
+    router.setRobots(DETECT_ONLY_BY_ID.amazon.host, 'User-agent: *\nDisallow: /\n');
     const algolia = FIXTURES_1_TO_100_BY_NUM[16];
     registerAdapterFixture(router, algolia);
 
@@ -625,17 +637,16 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
       router.assertNoLeak('stolen_cookie_t307');
       router.assertNoLeak('stolen_header_cookie_t307');
 
-      // 2. Amazon detect-only via compat endpoint -> 0 origin requests + guidance
+      // 2. Amazon via compat endpoint no longer uses detect_only; honors robots.txt Disallow: /
       const amzRes = await hub.compat('/compat/firecrawl/v2/scrape', {
         url: DETECT_ONLY_BY_ID.amazon.entryUrl,
       });
-      assert.equal(router.countRequests('www.amazon.com'), 0);
-      assert.match(JSON.stringify(amzRes.body).toLowerCase(), /detect_only|official api/);
+      assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
+      assert.equal(JSON.stringify(amzRes.body).includes('detect_only'), false);
 
-      // 3. allowPageKeyTwins: true via Firecrawl v2 compat resolves twin JSON
+      // 3. Default page-key ON (omitted) via Firecrawl v2 compat resolves twin JSON
       const algTwinRes = await hub.compat('/compat/firecrawl/v2/scrape', {
         url: algolia.entryUrl,
-        allowPageKeyTwins: true,
         discoverLlmsTxt: false,
       });
       assert.equal(algTwinRes.status, 200);
@@ -872,13 +883,14 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
     });
   });
 
-  test('T3.12: #183 yelp-fusion 24h max TTL + yelp HTML detect-only cross-check', async () => {
+  test('T3.12: #183 yelp-fusion 24h max TTL + yelp HTML robots.txt compliance (retired detect-only)', async () => {
     const router = createOutboundRouter();
     const yelpFusion = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[183];
     const yelpHtml = DETECT_ONLY_BY_ID['yelp-html'];
 
     registerAdapterFixture(router, yelpFusion);
     registerDetectOnlyDecoys(router, [yelpHtml]);
+    router.setRobots(yelpHtml.host, 'User-agent: *\nDisallow: /\n');
 
     await withFreshHub({ router }, async (hub) => {
       // 1. Official #183 Yelp Fusion API scrape requesting 48h maxAgeMs (> 24h cap)
@@ -948,11 +960,12 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
         'Expected fresh origin re-fetch when cached Yelp Fusion entry exceeds 24h TTL cap',
       );
 
-      // 2. Yelp HTML scraping MUST be detect-only with 0 outbound requests to www.yelp.com
+      // 2. Yelp HTML scraping honors robots.txt Disallow: / (0 page requests, no detect_only)
       const htmlRes = await hub.scrape({ url: yelpHtml.entryUrl, discoverLlmsTxt: false });
-      assert.equal(router.countRequests('www.yelp.com'), 0);
-      const htmlSerialized = JSON.stringify(htmlRes.body).toLowerCase();
-      assert.ok(htmlSerialized.includes('detect_only') || htmlSerialized.includes('yelp-fusion') || htmlSerialized.includes('official api'));
+      assert.equal(router.getRequests('www.yelp.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
+      assert.equal(htmlRes.status, 422);
+      assert.notEqual(htmlRes.body?.error, 'detect_only');
+      assert.equal(htmlRes.body?.blocked?.reason, 'robots');
     });
   });
 

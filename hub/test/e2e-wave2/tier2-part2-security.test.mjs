@@ -1408,7 +1408,7 @@ describe('Tier 2 Part 2 Group 7 — Community Directory MCPs (#178) Vault Block'
     const router = createOutboundRouter();
     mountMcpDirectories(router);
 
-    await withFreshHub({ router }, async (hub) => {
+    await withFreshHub({ router, bindings: { GLAMA_API_KEY: 'test-glama-e2e-key' } }, async (hub) => {
       const regRes = await hub.mcpRegistry({ q: 'github', limit: 20 });
       assert.equal(regRes.status, 200);
       assert.ok(!regRes.rawText.includes('169.254.169.254'), 'SSRF metadata URL must be stripped from registry output');
@@ -1424,7 +1424,7 @@ describe('Tier 2 Part 2 Group 8 — Internal-Only Hook & Closed-API Refusals', (
     const router = createOutboundRouter();
     mountMcpDirectories(router);
 
-    await withFreshHub({ router }, async (hub) => {
+    await withFreshHub({ router, bindings: { GLAMA_API_KEY: 'test-glama-e2e-key' } }, async (hub) => {
       for (const q of ['', 'dealer', 'qbp', 'jbi', 'hlc']) {
         const regRes = await hub.mcpRegistry({ q, limit: 50 });
         assert.equal(regRes.status, 200);

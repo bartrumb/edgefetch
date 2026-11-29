@@ -175,12 +175,15 @@ func TestWave2dMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 		t.Fatalf("wistia must not match disallowed /oembed")
 	}
 
-	// #159 brightcove: page-key opt-in OFF -> nil, ON -> resolves
+	// #159 brightcove: page-key defaults ON; opt-out when AllowPageKeyTwins=false
 	bcURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
-	if _, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: false}); ok {
+	if _, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); ok {
 		t.Fatalf("brightcove page-key twin must be disabled when AllowPageKeyTwins=false")
 	}
-	if m, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: true}); !ok || m == nil || !m.RequiresPageKeyOptIn {
+	if mDef, okDef := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{}); !okDef || mDef == nil || !mDef.RequiresPageKeyOptIn {
+		t.Fatalf("brightcove page-key twin failed with default AllowPageKeyTwins: ok=%v m=%+v", okDef, mDef)
+	}
+	if m, ok := wave2dTestResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !ok || m == nil || !m.RequiresPageKeyOptIn {
 		t.Fatalf("brightcove page-key twin failed when AllowPageKeyTwins=true: ok=%v m=%+v", ok, m)
 	}
 

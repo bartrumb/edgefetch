@@ -1,12 +1,11 @@
 {
   "adapterId": "ncaa-espn",
-  "mode": "detect-only",
+  "mode": "html",
   "inputUrl": "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027",
-  "bannedUrl": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectAllowJsonLdFallback": true,
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
-  "mockJsonLdHtml": "<!doctype html><html><head><title>Free agency tracker: 2026-27 offseason trades and moves - ESPN</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Free agency tracker: 2026-27 offseason trades and moves\",\"description\":\"Tracking every major MLB free-agent signing and offseason trade.\",\"datePublished\":\"2026-11-25T14:00:00Z\",\"mainEntityOfPage\":{\"@type\":\"WebPage\",\"@id\":\"https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027\"},\"publisher\":{\"@type\":\"Organization\",\"name\":\"ESPN\"}}</script></head><body><h1>Free agency tracker: 2026-27 offseason trades and moves</h1></body></html>",
+  "apiUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+  "mockApiPayload": "{\"$ref\":\"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl\",\"id\":\"28\",\"name\":\"National Football League\",\"displayName\":\"National Football League\",\"abbreviation\":\"NFL\",\"slug\":\"nfl\",\"season\":{\"year\":2026,\"displayName\":\"2026\"}}",
+  "mockPayload": "<!doctype html><html><head><title>Free agency tracker: 2026-27 offseason trades and moves - ESPN</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"Free agency tracker: 2026-27 offseason trades and moves\",\"description\":\"Tracking every major MLB free-agent signing and offseason trade.\",\"datePublished\":\"2026-11-25T14:00:00Z\",\"mainEntityOfPage\":{\"@type\":\"WebPage\",\"@id\":\"https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027\"},\"publisher\":{\"@type\":\"Organization\",\"name\":\"ESPN\"}}</script></head><body><h1>Free agency tracker: 2026-27 offseason trades and moves</h1><div class=\"article-body\"><p>Tracking every major MLB free-agent signing and offseason trade across the league.</p></div></body></html>",
+  "expectTitleIncludes": "Free agency tracker",
   "expectMarkdownIncludes": [
     "Free agency tracker: 2026-27 offseason trades and moves",
     "Tracking every major MLB free-agent signing"

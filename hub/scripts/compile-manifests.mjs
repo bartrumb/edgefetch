@@ -241,6 +241,13 @@ export const VALID_HTML_MODES = new Set([
   'schema_localbusiness_html',
   'job_boards_jsonld_html',
   'laserfiche_missing_repo_html',
+  'costco_sams_club_html',
+  'dining_reservations_html',
+  'target_html',
+  'ncaa_espn_html',
+  'finra_brokercheck_html',
+  'pacer_case_locator_html',
+  'state_court_portals_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -1155,6 +1162,11 @@ if (isMainModule) {
   }
 
   validateManifestSet(parsedEntries);
+  for (const { obj, label } of parsedEntries) {
+    if (obj.auth_mode === 'detect-only' || obj.detect_only !== undefined) {
+      throw new Error(`${label}: detect-only manifests are retired in Round 2 (zero detect-only manifests allowed in compiled.json)`);
+    }
+  }
   const manifests = parsedEntries.map((e) => e.obj);
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
 

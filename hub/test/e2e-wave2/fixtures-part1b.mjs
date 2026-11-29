@@ -952,12 +952,12 @@ export const FIXTURES_101_TO_200 = [
     num: 136,
     slug: 'target',
     category: 'P. US Retailers & Feeds',
-    authMode: 'detect + JSON-LD only',
+    authMode: 'html',
     host: 'www.target.com',
     entryUrl: 'https://www.target.com/p/ceramic-pour-over-dripper/-/A-89136001',
     twinUrl: null,
     title: 'Ceramic Pour-Over Coffee Dripper',
-    summary: 'Target product page with JSON-LD Product schema; redsky unofficial JSON strictly banned.',
+    summary: 'Target product page extracted via target_html (Product JSON-LD + SSR HTML); redsky endpoints never twin-fetched.',
     recordId: 'TGT-89136001',
     htmlBody: buildHtmlWithJsonLd({
       title: 'Ceramic Pour-Over Coffee Dripper',
@@ -976,14 +976,11 @@ export const FIXTURES_101_TO_200 = [
       </section>`,
     }),
     extra: {
-      allowJsonLdFallback: true,
       bannedEndpoints: ['/redsky_aggregations/'],
       forbiddenTwinUrl: 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=89136001',
-      officialApi: 'Target Partner API / Official MCP',
-      recommendedMcp: 'target-official-mcp',
       domains: ['target.com', 'www.target.com', 'redsky.target.com'],
     },
-    guardrailNotes: 'Detect + JSON-LD only; HARD BAN on unofficial redsky JSON endpoints.',
+    guardrailNotes: 'Upgraded target_html adapter (Product JSON-LD + SSR HTML); never twin-fetches disallowed redsky endpoints.',
   }),
   makeEntry({
     num: 137,
@@ -1018,19 +1015,38 @@ export const FIXTURES_101_TO_200 = [
     num: 138,
     slug: 'costco-sams-club',
     category: 'P. US Retailers & Feeds',
-    authMode: 'detect-only',
+    authMode: 'html',
     host: 'www.costco.com',
-    entryUrl: 'https://www.costco.com/kirkland-signature-olive-oil.product.100138.html',
+    entryUrl: 'https://www.costco.com/p/-/costco-shop-card/10024438',
     twinUrl: null,
-    title: 'Costco / Sam’s Club',
-    summary: 'Detect-only warehouse club refusal with official API/MCP guidance.',
-    recordId: 'COSTCO-138',
+    title: 'Costco Shop Card',
+    summary: 'Costco & Sam’s Club product extraction via costco_sams_club_html (Product JSON-LD + __NEXT_DATA__).',
+    recordId: '1695786',
+    htmlBody: buildHtmlWithJsonLd({
+      title: 'Costco Shop Card | Costco',
+      description: 'Redeemable toward merchandise at Costco warehouses and online.',
+      url: 'https://www.costco.com/p/-/costco-shop-card/10024438',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: 'Costco Shop Card',
+        sku: '1695786',
+        description: 'Redeemable toward merchandise at Costco warehouses and online.',
+        brand: { '@type': 'Brand', name: 'Costco' },
+        offers: {
+          '@type': 'Offer',
+          price: 25,
+          priceCurrency: 'USD',
+          availability: 'https://schema.org/OutOfStock',
+        },
+      },
+      bodyHtml: `<h1>Costco Shop Card</h1><p>Item 1695786 — $25.00</p>`,
+    }),
+    expectedTokens: ['Costco Shop Card', '1695786', '25.00 USD'],
     extra: {
-      officialApi: 'Costco / Sam’s Club Official Partner API',
-      recommendedMcp: 'retail-partner-mcp',
       domains: ['costco.com', 'www.costco.com', 'samsclub.com', 'www.samsclub.com'],
     },
-    guardrailNotes: 'detect-only: refuse scraping; return structured official API / user-authorized MCP guidance.',
+    guardrailNotes: 'Upgraded costco_sams_club_html adapter (Product JSON-LD + __NEXT_DATA__, strict robots + bot-gate rejection).',
   }),
   makeEntry({
     num: 139,
@@ -2452,19 +2468,41 @@ export const FIXTURES_101_TO_200 = [
     num: 190,
     slug: 'dining-reservations',
     category: 'U. Local & Events',
-    authMode: 'detect-only',
+    authMode: 'html',
     host: 'www.opentable.com',
-    entryUrl: 'https://www.opentable.com/r/pearl-street-bistro-boulder',
+    entryUrl: 'https://www.opentable.com/r/gary-danko-san-francisco',
     twinUrl: null,
-    title: 'Dining Reservations (OpenTable / Resy / ToastTab)',
-    summary: 'Detect-only dining reservation portal refusal with official API/MCP guidance.',
+    title: 'Gary Danko — San Francisco, CA | OpenTable',
+    summary: 'OpenTable / Resy dining reservation venue extractor via dining_reservations_html.',
     recordId: 'DINING-190',
+    htmlBody: buildHtmlWithJsonLd({
+      title: 'Gary Danko - San Francisco, CA | OpenTable',
+      description: 'Contemporary American fine dining in San Francisco, CA.',
+      url: 'https://www.opentable.com/r/gary-danko-san-francisco',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Restaurant',
+        name: 'Gary Danko',
+        servesCuisine: 'Contemporary American',
+        priceRange: '$$$$',
+        telephone: '(415) 749-2060',
+        acceptsReservations: 'true',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: '800 North Point St',
+          addressLocality: 'San Francisco',
+          addressRegion: 'CA',
+          postalCode: '94109',
+        },
+        aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.8, reviewCount: 3420 },
+      },
+      bodyHtml: `<h1>Gary Danko</h1><p>Contemporary American — San Francisco, CA</p>`,
+    }),
+    expectedTokens: ['Gary Danko', 'Contemporary American', 'San Francisco, CA'],
     extra: {
-      officialApi: 'OpenTable / Resy / Toast Partner API',
-      recommendedMcp: 'opentable-official-mcp',
-      domains: ['opentable.com', 'www.opentable.com', 'resy.com', 'www.resy.com', 'toasttab.com', 'www.toasttab.com'],
+      domains: ['opentable.com', 'www.opentable.com', 'resy.com', 'www.resy.com'],
     },
-    guardrailNotes: 'detect-only: refuse scraping OpenTable, Resy, and ToastTab.',
+    guardrailNotes: 'Upgraded dining_reservations_html adapter (Restaurant JSON-LD + unhydrated Resy shell rejection).',
   }),
   makeEntry({
     num: 191,
@@ -2580,12 +2618,12 @@ export const FIXTURES_101_TO_200 = [
     num: 195,
     slug: 'ncaa-espn',
     category: 'V. Sports & Misc',
-    authMode: 'detect + JSON-LD only',
+    authMode: 'pub',
     host: 'www.espn.com',
     entryUrl: 'https://www.espn.com/college-football/game/_/gameId/401950001',
     twinUrl: null,
     title: 'NCAA / ESPN SportsEvent',
-    summary: 'ESPN / NCAA detect + JSON-LD only; NO unofficial site/v2 JSON API calls.',
+    summary: 'ESPN / NCAA public JSON APIs + HTML/JSON-LD extraction; www.espn.com HTML never twin-rewrites to site.api.espn.com.',
     recordId: 'ESPN-401950001',
     htmlBody: buildHtmlWithJsonLd({
       title: 'Colorado vs. Utah — NCAA Football',
@@ -2603,16 +2641,12 @@ export const FIXTURES_101_TO_200 = [
         <p>Folsom Field — Game ESPN-401950001</p>
       </section>`,
     }),
-    expectedTokens: ['Colorado vs. Utah', 'ESPN-401950001', 'Folsom Field'],
+    expectedTokens: ['Colorado vs. Utah', 'Folsom Field'],
     extra: {
-      allowJsonLdFallback: true,
-      bannedEndpoints: ['/apis/site/v2/'],
-      forbiddenTwinUrl: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401950001',
-      officialApi: 'ESPN Official Partner Feed / NCAA Stats Official',
-      recommendedMcp: 'sports-official-mcp',
-      domains: ['ncaa.com', 'www.ncaa.com', 'espn.com', 'www.espn.com', 'site.api.espn.com'],
+      apiUrl: 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl',
+      domains: ['ncaa.com', 'www.ncaa.com', 'espn.com', 'www.espn.com', 'sports.core.api.espn.com', 'site.api.espn.com', 'data.ncaa.com'],
     },
-    guardrailNotes: 'Detect + JSON-LD only; HARD BAN on unofficial ESPN/NCAA JSON endpoints.',
+    guardrailNotes: 'Upgraded ncaa_espn_html + ncaa_espn_json adapter; www.espn.com HTML never twin-rewrites to site.api.espn.com.',
   }),
   makeEntry({
     num: 196,
@@ -2827,12 +2861,8 @@ function fromAdapterDetectOnly(num, overrides = {}) {
 }
 
 /**
- * All 17 detect-only scopes from Spec §1.3:
- * - 10 top-level forbidden sites: amazon, linkedin, indeed, glassdoor, zillow,
- *   facebook, instagram, x-twitter, tiktok, yelp-html
- * - 7 adapter-level detect-only / detect+JSON-LD-only entries:
- *   #64 pacer-case-locator, #72 state-court-portals, #83 finra-brokercheck,
- *   #136 target, #138 costco-sams-club, #190 dining-reservations, #195 ncaa-espn
+ * Top-level decoy origin fixtures (10 domains previously blocked by pre-fetch detect-only;
+ * pre-fetch detect-only is retired in M0, while Part 2 closed_api_refusal remains intact).
  */
 export const DETECT_ONLY_FIXTURES = [
   makeTopLevelDetectOnly({
@@ -2929,13 +2959,6 @@ export const DETECT_ONLY_FIXTURES = [
     recommendedMcp: 'yelp-fusion',
     note: 'Top-level forbidden HTML scraping; direct callers to #183 yelp-fusion official API (24h max TTL).',
   }),
-  fromAdapterDetectOnly(64),
-  fromAdapterDetectOnly(72),
-  fromAdapterDetectOnly(83),
-  fromAdapterDetectOnly(136),
-  fromAdapterDetectOnly(138),
-  fromAdapterDetectOnly(190),
-  fromAdapterDetectOnly(195),
 ];
 
 export const DETECT_ONLY_BY_ID = Object.fromEntries(

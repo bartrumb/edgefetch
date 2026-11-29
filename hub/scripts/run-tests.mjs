@@ -113,7 +113,8 @@ const suiteSpecs = [
 try {
   // Wave 2 adapter suites run as their own pass after the core suites: run together, the extra parallel CPU load
   // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners.
-  const isAdapterSuite = (outName) => outName.startsWith('wave2') || outName === 'mcp-part2-wave2e.test.mjs';
+  const isAdapterSuite = (outName) =>
+    outName.startsWith('wave2') || outName.startsWith('wave3') || outName === 'mcp-part2-wave2e.test.mjs';
   const nodeTestFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => !isAdapterSuite(o)).map(([, o]) => join(dir, o));
   const adapterSuiteFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isAdapterSuite(o)).map(([, o]) => join(dir, o));
   const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');

@@ -1,10 +1,14 @@
 {
   "adapterId": "dining-reservations",
-  "mode": "detect-only",
+  "mode": "html",
   "inputUrl": "https://www.opentable.com/r/gary-danko-san-francisco",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectAllowJsonLdFallback": false,
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mockPayload": "<!doctype html><html><head><title>Gary Danko - San Francisco, CA | OpenTable</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Restaurant\",\"name\":\"Gary Danko\",\"servesCuisine\":\"Contemporary American\",\"priceRange\":\"$$$$\",\"telephone\":\"(415) 749-2060\",\"acceptsReservations\":\"true\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"800 North Point St\",\"addressLocality\":\"San Francisco\",\"addressRegion\":\"CA\",\"postalCode\":\"94109\"},\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":4.8,\"reviewCount\":3420}}</script></head><body><h1>Gary Danko</h1></body></html>",
+  "expectTitleIncludes": "Gary Danko",
+  "expectMarkdownIncludes": [
+    "Gary Danko",
+    "Contemporary American",
+    "San Francisco, CA"
+  ],
   "negativeCases": [
     {
       "name": "http-404",
@@ -18,14 +22,15 @@
       "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
     },
     {
-      "name": "maintenance-page",
-      "status": 503,
-      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+      "name": "cloudflare-challenge-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
     },
     {
-      "name": "empty-spa-shell",
+      "name": "unhydrated-resy-angular-shell",
       "status": 200,
-      "payload": "<!doctype html><html><head><title>OpenTable</title></head><body><div id=\"root\"></div></body></html>"
+      "finalUrl": "https://resy.com/cities/new-york-ny/venues/carbone",
+      "payload": "<!doctype html><html ng-app=\"resyApp\"><head><title ng-bind=\"metadata.title\">Resy | Right This Way</title><meta name=\"description\" content=\"{{metadata.description}}\"></head><body><ui-view></ui-view><script src=\"/app.js\"></script></body></html>"
     }
   ]
 }

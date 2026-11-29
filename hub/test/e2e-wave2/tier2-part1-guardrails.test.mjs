@@ -107,7 +107,7 @@ describe('Tier 2 Part 1 Group 1 — page-key Opt-In Gate Guardrails', () => {
     'BRIGHTCOVE_PAGE_KEY_TWIN_159',
   ];
 
-  test('1.1 Default OFF (allowPageKeyTwins omitted & EDGEFETCH_ALLOW_PAGE_KEY_TWINS unset) across 7 page-key adapters makes 0 twin requests and falls back to HTML/JSON-LD', async () => {
+  test('1.1 Default ON (allowPageKeyTwins omitted & EDGEFETCH_ALLOW_PAGE_KEY_TWINS unset) across 7 page-key adapters resolves twin endpoints', async () => {
     const router = createOutboundRouter();
     for (const num of PAGE_KEY_ADAPTER_NUMS) {
       registerAdapterFixture(router, ALL_PART1_ADAPTER_FIXTURES_BY_NUM[num]);
@@ -121,27 +121,30 @@ describe('Tier 2 Part 1 Group 1 — page-key Opt-In Gate Guardrails', () => {
         const fixture = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[num];
         const twinUrl = new URL(fixture.twinUrl);
 
-        const res = await hub.scrape({ url: fixture.entryUrl, discoverLlmsTxt: false });
-        assert.equal(res.status, 200, `#${num} ${fixture.slug} should fall back with 200`);
+        const scrapeTarget = num === 159 ? fixture.twinUrl : fixture.entryUrl;
+        const res = await hub.scrape({ url: scrapeTarget, discoverLlmsTxt: false });
+        assert.equal(res.status, 200, `#${num} ${fixture.slug} should resolve twin with 200`);
         assert.equal(res.body.ok, true, `#${num} ${fixture.slug} ok=true`);
 
-        assert.equal(
-          router.countRequests(twinUrl.hostname, twinUrl.pathname),
-          0,
-          `#${num} ${fixture.slug} MUST make 0 requests to twinUrl when page-key gate is OFF`,
+        assert.ok(
+          router.countRequests(twinUrl.hostname, twinUrl.pathname) >= 1,
+          `#${num} ${fixture.slug} MUST call twinUrl by default when page-key gate is ON`,
         );
 
-        const corpus = textCorpus(res.body);
-        assertContainsAnyTokens(corpus, fixture.expectedFallbackTokens, `#${num} ${fixture.slug} fallback`);
-        assert.ok(
-          !corpus.includes(TWIN_ONLY_MARKERS[i]),
-          `#${num} ${fixture.slug} must not include twin-only marker ${TWIN_ONLY_MARKERS[i]} when OFF`,
-        );
+        const corpus = unescapeMarkdown(textCorpus(res.body));
+        if (num === 11) {
+          assertContainsAnyTokens(corpus, fixture.expectedTwinTokens, `#${num} ${fixture.slug} default twin`);
+        } else {
+          assert.ok(
+            corpus.includes(TWIN_ONLY_MARKERS[i]),
+            `#${num} ${fixture.slug} must include twin-only marker ${TWIN_ONLY_MARKERS[i]} by default`,
+          );
+        }
       }
     });
   });
 
-  test('1.2 Explicit per-request allowPageKeyTwins: false overrides EDGEFETCH_ALLOW_PAGE_KEY_TWINS: "true"', async () => {
+  test('1.2 Explicit per-request allowPageKeyTwins: false overrides EDGEFETCH_ALLOW_PAGE_KEY_TWINS: "true" and default ON', async () => {
     const router = createOutboundRouter();
     const ecwid = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[6];
     const algolia = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[16];
@@ -174,44 +177,50 @@ describe('Tier 2 Part 1 Group 1 — page-key Opt-In Gate Guardrails', () => {
     });
   });
 
-  test('1.3 Per-request allowPageKeyTwins: true and env EDGEFETCH_ALLOW_PAGE_KEY_TWINS: "1" enable page-key twin resolution', async () => {
+  test('1.3 Env EDGEFETCH_ALLOW_PAGE_KEY_TWINS: "false" / "0" disables page-key twins unless overridden by allowPageKeyTwins: true', async () => {
     const router1 = createOutboundRouter();
     const algolia = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[16];
     registerAdapterFixture(router1, algolia);
 
-    await withFreshHub({ router: router1 }, async (hub) => {
+    await withFreshHub({ router: router1, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' } }, async (hub) => {
       const twinObj = new URL(algolia.twinUrl);
-      const res = await hub.scrape({
+      const offRes = await hub.scrape({
+        url: algolia.entryUrl,
+        discoverLlmsTxt: false,
+        noCache: true,
+      });
+      assert.equal(offRes.status, 200);
+      assert.equal(router1.countRequests(twinObj.hostname, twinObj.pathname), 0, 'EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false" must block twin');
+      assert.ok(!textCorpus(offRes.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
+
+      const onRes = await hub.scrape({
         url: algolia.entryUrl,
         allowPageKeyTwins: true,
         discoverLlmsTxt: false,
+        noCache: true,
       });
-      assert.equal(res.status, 200);
-      assert.equal(res.body.ok, true);
+      assert.equal(onRes.status, 200);
       assert.ok(
         router1.countRequests(twinObj.hostname, twinObj.pathname) >= 1,
-        'allowPageKeyTwins: true should query the Algolia twin endpoint',
+        'Explicit allowPageKeyTwins: true should override EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false"',
       );
-      assert.ok(
-        textCorpus(res.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'),
-        'allowPageKeyTwins: true response should include twin data',
-      );
+      assert.ok(textCorpus(onRes.body).includes('ALGOLIA_PAGE_KEY_TWIN_16'));
     });
 
     const router2 = createOutboundRouter();
     const ecwid = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[6];
     registerAdapterFixture(router2, ecwid);
 
-    await withFreshHub({ router: router2, allowPageKeyTwins: true }, async (hub) => {
+    await withFreshHub({ router: router2, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' } }, async (hub) => {
       const twinObj = new URL(ecwid.twinUrl);
-      const res = await hub.scrape({ url: ecwid.entryUrl, discoverLlmsTxt: false });
+      const res = await hub.scrape({ url: ecwid.entryUrl, discoverLlmsTxt: false, noCache: true });
       assert.equal(res.status, 200);
-      assert.equal(res.body.ok, true);
-      assert.ok(
-        router2.countRequests(twinObj.hostname, twinObj.pathname) >= 1,
-        'EDGEFETCH_ALLOW_PAGE_KEY_TWINS="1" should query the Ecwid twin endpoint',
+      assert.equal(
+        router2.countRequests(twinObj.hostname, twinObj.pathname),
+        0,
+        'EDGEFETCH_ALLOW_PAGE_KEY_TWINS="0" should opt out of the Ecwid twin endpoint',
       );
-      assert.ok(unescapeMarkdown(textCorpus(res.body)).includes('ECWID_PAGE_KEY_TWIN_6'));
+      assert.ok(!unescapeMarkdown(textCorpus(res.body)).includes('ECWID_PAGE_KEY_TWIN_6'));
     });
   });
 
@@ -691,10 +700,10 @@ describe('Tier 2 Part 1 Group 2 — api-data-gov & Official API Key Helper Guard
 });
 
 // ============================================================================
-// Group 3: All 17 `detect-only` Scopes Negative & Corner Tests (6 tests)
+// Group 3: Retired Pre-Fetch `detect-only` & Upgraded Wave 2 Adapters (6 tests)
 // ============================================================================
-describe('Tier 2 Part 1 Group 3 — All 17 detect-only Scopes Negative & Corner Guardrails', () => {
-  test('3.1 All 10 top-level forbidden domains make 0 outbound fetches and return structured official-API/MCP guidance', async () => {
+describe('Tier 1/2 Part 1 Group 3 — Retired Pre-Fetch detect-only & Upgraded Wave 2 Adapters', () => {
+  test('3.1 All 10 formerly detect-only domains proceed politely (0 detect_only errors) and honor robots.txt Disallow: /', async () => {
     const router = createOutboundRouter();
     registerDetectOnlyDecoys(router);
     const topLevelIds = [
@@ -709,100 +718,88 @@ describe('Tier 2 Part 1 Group 3 — All 17 detect-only Scopes Negative & Corner 
       'tiktok',
       'yelp-html',
     ];
+    for (const id of topLevelIds) {
+      const entry = DETECT_ONLY_BY_ID[id];
+      router.setRobots(entry.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
+    }
 
     await withFreshHub({ router }, async (hub) => {
       for (const id of topLevelIds) {
         const entry = DETECT_ONLY_BY_ID[id];
         assert.ok(entry, `Missing fixture for ${id}`);
         const res = await hub.scrape({ url: entry.entryUrl, discoverLlmsTxt: false });
-        assert.notEqual(res.status, 500, `${id} detect-only must not 500`);
-        assert.equal(res.body.ok, false, `${id} detect-only must refuse scraping (ok: false)`);
-        assert.equal(
-          router.countRequests(entry.host),
-          0,
-          `${id} (${entry.host}) MUST have 0 outbound requests`,
-        );
-        const bodyJson = JSON.stringify(res.body).toLowerCase();
-        assert.ok(
-          bodyJson.includes('detect_only') || bodyJson.includes('closed_api_refusal') || bodyJson.includes('official api'),
-          `${id} must return structured detect_only / official API / MCP guidance, got: ${res.rawText}`,
-        );
+        assert.notEqual(res.status, 500, `${id} must not 500`);
+        assert.notEqual(res.body.error, 'detect_only', `${id} pre-fetch detect_only is retired`);
+        assert.equal(res.status, 422);
+        assert.equal(res.body.blocked?.reason, 'robots', `${id} must honor robots.txt Disallow: /`);
+        const pageHits = router.getRequests(entry.host).filter((r) => r.pathname !== '/robots.txt');
+        assert.equal(pageHits.length, 0, `${id} (${entry.host}) MUST have 0 content requests when disallowed by robots.txt`);
       }
     });
   });
 
-  test('3.2 Subdomain and alias domain variants make 0 outbound fetches and match detect-only rules', async () => {
+  test('3.2 Subdomain and alias domain variants honor robots.txt without pre-fetch detect_only', async () => {
     const router = createOutboundRouter();
     registerDetectOnlyDecoys(router);
 
     const variants = [
-      { id: 'amazon', url: 'https://www.amazon.com/dp/B099999999' },
+      { id: 'amazon', host: 'www.amazon.com', url: 'https://www.amazon.com/dp/B099999999' },
       { id: 'amazon-sub', host: 'smile.amazon.com', url: 'https://smile.amazon.com/gp/product/B099999999' },
-      { id: 'pacer-sub', host: 'ecf.cand.uscourts.gov', url: 'https://ecf.cand.uscourts.gov/cgi-bin/ShowIndex.pl' },
-      { id: 'opentable-www', host: 'www.opentable.com', url: 'https://www.opentable.com/r/flagship-boulder' },
-      { id: 'resy', host: 'resy.com', url: 'https://resy.com/cities/boulder/venues/bistro' },
-      { id: 'toasttab', host: 'www.toasttab.com', url: 'https://www.toasttab.com/local/order/demo' },
-      { id: 'samsclub', host: 'www.samsclub.com', url: 'https://www.samsclub.com/p/demo-item/prod123' },
       { id: 'twitter', host: 'twitter.com', url: 'https://twitter.com/cloudflare/status/1900000000000000001' },
       { id: 'facebook-m', host: 'm.facebook.com', url: 'https://m.facebook.com/MetaOpenSource' },
     ];
 
     for (const v of variants) {
-      if (v.host) {
-        router.html(v.url, '<html><body><h1>DECOY_SHOULD_NOT_FETCH</h1></body></html>');
-      }
+      router.setRobots(v.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
+      router.html(v.url, '<html><body><h1>DECOY_SHOULD_NOT_FETCH</h1></body></html>');
     }
 
     await withFreshHub({ router }, async (hub) => {
       for (const v of variants) {
-        const host = v.host ?? new URL(v.url).hostname;
         const res = await hub.scrape({ url: v.url, discoverLlmsTxt: false });
-        assert.equal(res.body.ok, false, `${v.id} must refuse scraping`);
-        assert.equal(router.countRequests(host), 0, `${v.id} (${host}) MUST have 0 outbound requests`);
-        assert.ok(
-          !res.rawText.includes('DECOY_SHOULD_NOT_FETCH'),
-          `${v.id} must not fetch or return decoy HTML`,
-        );
+        assert.notEqual(res.body.error, 'detect_only');
+        assert.equal(res.body.blocked?.reason, 'robots', `${v.id} must block on robots.txt Disallow: /`);
+        const pageHits = router.getRequests(v.host).filter((r) => r.pathname !== '/robots.txt');
+        assert.equal(pageHits.length, 0, `${v.id} (${v.host}) MUST have 0 page requests`);
+        assert.ok(!res.rawText.includes('DECOY_SHOULD_NOT_FETCH'));
       }
     });
   });
 
-  test('3.3 Adapter-level detect-only (#64 pacer -> courtlistener handoff, #72 state-court-portals, #83 finra-brokercheck, #138 costco-sams-club, #190 dining-reservations) make 0 origin requests', async () => {
+  test('3.3 Upgraded Wave 2 adapters (#64 pacer, #72 state-court-portals, #83 finra-brokercheck, #138 costco, #190 dining) extract real payloads', async () => {
     const router = createOutboundRouter();
-    registerDetectOnlyDecoys(router);
-    const adapterIds = ['pacer-case-locator', 'state-court-portals', 'finra-brokercheck', 'costco-sams-club', 'dining-reservations'];
+    const upgradedNums = [64, 72, 83, 138, 190];
+    for (const num of upgradedNums) {
+      registerAdapterFixture(router, ALL_PART1_ADAPTER_FIXTURES_BY_NUM[num]);
+    }
 
     await withFreshHub({ router }, async (hub) => {
-      for (const id of adapterIds) {
-        const entry = DETECT_ONLY_BY_ID[id];
-        const res = await hub.scrape({ url: entry.entryUrl, discoverLlmsTxt: false });
-        assert.notEqual(res.status, 500);
-        assert.equal(res.body.ok, false, `${id} must refuse origin scraping`);
-        assert.equal(router.countRequests(entry.host), 0, `${id} MUST make 0 outbound requests`);
-        if (id === 'pacer-case-locator') {
-          assert.match(
-            res.rawText,
-            /courtlistener/i,
-            '#64 pacer-case-locator must emit courtlistener handoff guidance',
-          );
-        }
+      for (const num of upgradedNums) {
+        const fixture = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[num];
+        const res = await hub.scrape({ url: fixture.entryUrl, discoverLlmsTxt: false });
+        assert.equal(res.status, 200, `#${num} ${fixture.slug} expected 200, got ${res.status}: ${res.rawText}`);
+        assert.equal(res.body.ok, true);
+        assert.equal(res.body.extractorId, fixture.slug);
+        assertContainsAnyTokens(textCorpus(res.body), fixture.expectedTokens, `#${num} ${fixture.slug}`);
       }
     });
   });
 
-  test('3.4 #136 target: JSON-LD fallback works while unofficial /redsky_aggregations/ has 0 outbound requests', async () => {
+  test('3.4 #136 target: target_html extracts Product JSON-LD while redsky endpoints are never twin-fetched and honor robots.txt', async () => {
     const router = createOutboundRouter();
     const target = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[136];
     registerAdapterFixture(router, target);
     const redskyDirectUrl = 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=89136001';
+    router.setRobots('redsky.target.com', buildRobotsTxt({ allow: [], disallow: ['/'] }));
     router.json(redskyDirectUrl, { data: { product: { title: 'UNOFFICIAL_REDSKY_DECOY' } } });
 
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.scrape({ url: target.entryUrl, discoverLlmsTxt: false });
-      assert.equal(res.status, 200, '#136 target JSON-LD fallback should succeed');
+      assert.equal(res.status, 200, '#136 target_html should succeed');
       assert.equal(res.body.ok, true);
-      assertContainsAnyTokens(textCorpus(res.body), target.expectedTokens, '#136 target JSON-LD');
-      assert.equal(router.countRequests('redsky.target.com'), 0, 'Must NEVER hit redsky.target.com');
+      assert.equal(res.body.extractorId, 'target');
+      assertContainsAnyTokens(textCorpus(res.body), target.expectedTokens, '#136 target');
+      assert.equal(router.countRequests('redsky.target.com'), 0, 'Must NEVER twin-fetch redsky.target.com');
       assert.equal(
         router.countRequests('www.target.com', '/redsky_aggregations'),
         0,
@@ -810,67 +807,70 @@ describe('Tier 2 Part 1 Group 3 — All 17 detect-only Scopes Negative & Corner 
       );
       assert.ok(!res.rawText.includes('UNOFFICIAL_REDSKY_DECOY'));
 
-      // Direct call to unofficial redsky URL must also be blocked with 0 outbound requests
+      // Direct call to redsky URL is blocked by robots.txt Disallow: / (not pre-fetch detect_only)
       const redskyRes = await hub.scrape({ url: redskyDirectUrl, discoverLlmsTxt: false });
-      assert.equal(redskyRes.body.ok, false);
-      assert.equal(router.countRequests('redsky.target.com'), 0);
+      assert.equal(redskyRes.status, 422);
+      assert.notEqual(redskyRes.body.error, 'detect_only');
+      assert.equal(redskyRes.body.blocked?.reason, 'robots');
+      assert.equal(router.getRequests('redsky.target.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
   });
 
-  test('3.5 #195 ncaa-espn: JSON-LD fallback works while unofficial /apis/site/v2/ has 0 outbound requests', async () => {
+  test('3.5 #195 ncaa-espn: ncaa_espn_html extracts HTML/JSON-LD without twin-rewriting www.espn.com to site.api.espn.com', async () => {
     const router = createOutboundRouter();
     const espn = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[195];
     registerAdapterFixture(router, espn);
-    const unofficialApiUrl = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/summary?event=401950001';
-    router.json(unofficialApiUrl, { boxscore: { unofficial: 'UNOFFICIAL_ESPN_API_DECOY' } });
+    const coreApiUrl = 'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl';
+    router.setRobots('sports.core.api.espn.com', buildRobotsTxt());
+    router.json(coreApiUrl, { id: '28', name: 'National Football League', displayName: 'National Football League', abbreviation: 'NFL', slug: 'nfl' });
 
     await withFreshHub({ router }, async (hub) => {
       const res = await hub.scrape({ url: espn.entryUrl, discoverLlmsTxt: false });
-      assert.equal(res.status, 200, '#195 ncaa-espn JSON-LD fallback should succeed');
+      assert.equal(res.status, 200, '#195 ncaa-espn HTML should succeed');
       assert.equal(res.body.ok, true);
-      assertContainsAnyTokens(textCorpus(res.body), espn.expectedTokens, '#195 ncaa-espn JSON-LD');
-      assert.equal(router.countRequests('site.api.espn.com'), 0, 'Must NEVER hit site.api.espn.com');
-      assert.equal(
-        router.countRequests('www.espn.com', '/apis/site/v2'),
-        0,
-        'Must NEVER hit /apis/site/v2/',
-      );
-      assert.ok(!res.rawText.includes('UNOFFICIAL_ESPN_API_DECOY'));
+      assert.equal(res.body.extractorId, 'ncaa-espn');
+      assertContainsAnyTokens(textCorpus(res.body), espn.expectedTokens, '#195 ncaa-espn HTML');
+      assert.equal(router.countRequests('site.api.espn.com'), 0, 'Must NEVER twin-rewrite www.espn.com HTML to site.api.espn.com');
 
-      const directApiRes = await hub.scrape({ url: unofficialApiUrl, discoverLlmsTxt: false });
-      assert.equal(directApiRes.body.ok, false);
-      assert.equal(router.countRequests('site.api.espn.com'), 0);
+      const directApiRes = await hub.scrape({ url: coreApiUrl, discoverLlmsTxt: false });
+      assert.equal(directApiRes.status, 200);
+      assert.equal(directApiRes.body.ok, true);
+      assert.equal(directApiRes.body.extractorId, 'ncaa-espn');
+      assert.ok(textCorpus(directApiRes.body).includes('National Football League'));
     });
   });
 
-  test('3.6 detect-only enforcement holds across /v1/extract, /compat/firecrawl/v2/scrape, and /mcp scrape', async () => {
+  test('3.6 Retired detect-only holds polite robots.txt enforcement across /v1/extract, /compat/firecrawl/v2/scrape, and /mcp scrape', async () => {
     const router = createOutboundRouter();
     registerDetectOnlyDecoys(router);
     const amazon = DETECT_ONLY_BY_ID.amazon;
-    const pacer = DETECT_ONLY_BY_ID['pacer-case-locator'];
-    const opentable = DETECT_ONLY_BY_ID['dining-reservations'];
+    const pacer = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[64];
+    const dining = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[190];
+    registerAdapterFixture(router, pacer);
+    registerAdapterFixture(router, dining);
+    router.setRobots(amazon.host, buildRobotsTxt({ allow: [], disallow: ['/'] }));
 
     await withFreshHub({ router }, async (hub) => {
-      // /v1/extract
-      const extRes = await hub.extract({ urls: [amazon.entryUrl, pacer.entryUrl], query: 'test' });
+      // /v1/extract: amazon blocked politely by robots.txt, pacer extracts cleanly
+      const extRes = await hub.extract({ urls: [amazon.entryUrl, pacer.entryUrl], query: 'PACER' });
       assert.notEqual(extRes.status, 500);
-      assert.equal(router.countRequests(amazon.host), 0);
-      assert.equal(router.countRequests(pacer.host), 0);
+      assert.notEqual(extRes.body.error, 'detect_only');
+      assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
 
-      // /compat/firecrawl/v2/scrape
+      // /compat/firecrawl/v2/scrape: upgraded dining-reservations extracts cleanly
       const compatRes = await hub.compat('/compat/firecrawl/v2/scrape', {
-        url: opentable.entryUrl,
+        url: dining.entryUrl,
         discoverLlmsTxt: false,
       });
-      assert.notEqual(compatRes.status, 500);
-      assert.equal(compatRes.body.success, false);
-      assert.equal(router.countRequests(opentable.host), 0);
+      assert.equal(compatRes.status, 200);
+      assert.equal(compatRes.body.success, true);
 
-      // /mcp tools/call scrape
+      // /mcp tools/call scrape: amazon blocked politely by robots.txt (never detect_only)
       const mcpRes = await hub.mcpCallTool('scrape', { url: amazon.entryUrl, discoverLlmsTxt: false });
       assert.equal(mcpRes.status, 200);
       assert.equal(mcpRes.body.result?.isError, true);
-      assert.equal(router.countRequests(amazon.host), 0);
+      assert.equal(JSON.stringify(mcpRes.body).includes('detect_only'), false);
+      assert.equal(router.getRequests(amazon.host).filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
   });
 });

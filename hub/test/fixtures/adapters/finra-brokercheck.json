@@ -1,14 +1,20 @@
 {
   "adapterId": "finra-brokercheck",
-  "mode": "detect-only",
-  "inputUrl": "https://brokercheck.finra.org/individual/summary/123456",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mode": "twin",
+  "inputUrl": "https://brokercheck.finra.org/individual/summary/810315",
+  "expectedFetchUrl": "https://api.brokercheck.finra.org/search/individual/810315",
+  "mockPayload": "{\"hits\":{\"total\":1,\"hits\":[{\"_source\":{\"content\":\"{\\\"basicInformation\\\":{\\\"individualId\\\":810315,\\\"firstName\\\":\\\"Jane\\\",\\\"middleName\\\":\\\"A.\\\",\\\"lastName\\\":\\\"Advisor\\\",\\\"bcScope\\\":\\\"Active\\\",\\\"iaScope\\\":\\\"Active\\\",\\\"daysInIndustry\\\":4200},\\\"currentEmployments\\\":[{\\\"firmId\\\":79,\\\"firmName\\\":\\\"Summit Wealth Advisors LLC\\\"}],\\\"disclosureFlag\\\":\\\"N\\\",\\\"examsCount\\\":3,\\\"registeredStates\\\":[{\\\"state\\\":\\\"CA\\\"},{\\\"state\\\":\\\"NY\\\"}]}\"}}]}}",
+  "expectTitleIncludes": "Jane A. Advisor",
+  "expectMarkdownIncludes": [
+    "Jane A. Advisor",
+    "810315",
+    "Summit Wealth Advisors LLC"
+  ],
   "negativeCases": [
     {
       "name": "http-404",
       "status": 404,
-      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+      "payload": "{\"hits\":{\"total\":0,\"hits\":[]}}"
     },
     {
       "name": "redirect-to-error",

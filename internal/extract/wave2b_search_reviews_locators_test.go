@@ -253,13 +253,16 @@ func TestWave2bLocatorsKMLAndGuardrails(t *testing.T) {
 		{"dealer-locator-pack", "ws.bullseyelocations.com", "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ApiKey=sec_be"},
 	} {
 		html := fmt.Sprintf(`<!doctype html><html><head><script id="page-key-config" type="application/json">{"provider":%q,"apiKey":"k1","endpoint":%q}</script></head><body></body></html>`, tc.provider, tc.endpoint)
-		if off := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page", AllowPageKeyTwins: false}); off.Matched {
+		if off := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page", AllowPageKeyTwins: BoolPtr(false)}); off.Matched {
 			t.Fatalf("%s must stay OFF when AllowPageKeyTwins=false", tc.provider)
 		}
-		if cross := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://merchant.example.com/page", AllowPageKeyTwins: true}); cross.Matched {
+		if cross := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://merchant.example.com/page"}); cross.Matched {
 			t.Fatalf("Rule 7 violation: %s emitted cross-origin twin on merchant.example.com", tc.provider)
 		}
-		if same := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page", AllowPageKeyTwins: true}); !same.Matched || same.AdapterID != tc.provider {
+		if sameDef := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page"}); !sameDef.Matched || sameDef.AdapterID != tc.provider {
+			t.Fatalf("expected same-origin %s companion twin to match by default, got %+v", tc.provider, sameDef)
+		}
+		if same := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page", AllowPageKeyTwins: BoolPtr(true)}); !same.Matched || same.AdapterID != tc.provider {
 			t.Fatalf("expected same-origin %s companion twin to match, got %+v", tc.provider, same)
 		}
 	}

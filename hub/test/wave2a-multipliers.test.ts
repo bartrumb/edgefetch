@@ -125,14 +125,15 @@ test('Wave 2A M1B: page-key opt-in gate (OFF=0 twin calls + HTML/JSON-LD fallbac
       `${c.id} must not emit cross-domain companion egress from ${c.pageUrl}`,
     );
 
-    // Same-origin page-key gate check
+    // Same-origin page-key gate check (omitted defaults ON, explicit false opts out)
     assert.equal(discoverPlatformCompanionTwin({ rawHtml: c.html, pageUrl: sameOriginPageUrl, allowPageKeyTwins: false }).matched, false);
+    assert.equal(discoverPlatformCompanionTwin({ rawHtml: c.html, pageUrl: sameOriginPageUrl }).adapterId, c.id);
     assert.equal(discoverPlatformCompanionTwin({ rawHtml: c.html, pageUrl: sameOriginPageUrl, allowPageKeyTwins: true }).adapterId, c.id);
 
-    // 1. Default OFF: 0 requests to twinHost, clean HTML fallback
+    // 1. Explicit allowPageKeyTwins=false opt-out: 0 requests to twinHost, clean HTML fallback
     let twinCallsOff = 0;
     const offRes = await executeScrapeCall({
-      payload: { url: sameOriginPageUrl, discoverLlmsTxt: false },
+      payload: { url: sameOriginPageUrl, allowPageKeyTwins: false, discoverLlmsTxt: false },
       env: {},
       executeHubFetch: async (_t, bodyJson) => {
         const parsed = JSON.parse(bodyJson) as { requests: Array<{ id: string; url: string }> };
@@ -151,6 +152,31 @@ test('Wave 2A M1B: page-key opt-in gate (OFF=0 twin calls + HTML/JSON-LD fallbac
     assert.equal(offRes.status, 200);
     assert.equal(twinCallsOff, 0, `${c.id} MUST NOT call twin when allowPageKeyTwins is OFF`);
     assert.ok(String(offRes.body.markdown).includes(c.expectFallback));
+
+    // 1a. Env-level EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false" / "0" opt-out: 0 requests to twinHost, clean HTML fallback
+    for (const envVal of ['false', '0']) {
+      let twinCallsEnvOff = 0;
+      const envOffRes = await executeScrapeCall({
+        payload: { url: sameOriginPageUrl, discoverLlmsTxt: false },
+        env: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: envVal },
+        executeHubFetch: async (_t, bodyJson) => {
+          const parsed = JSON.parse(bodyJson) as { requests: Array<{ id: string; url: string }> };
+          for (const r of parsed.requests) {
+            if (r.url === c.twinUrl) twinCallsEnvOff++;
+          }
+          return {
+            status: 200,
+            via: 'container',
+            bodyText: JSON.stringify({
+              results: [{ id: parsed.requests[0]!.id, url: sameOriginPageUrl, finalUrl: sameOriginPageUrl, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: c.html }],
+            }),
+          };
+        },
+      });
+      assert.equal(envOffRes.status, 200);
+      assert.equal(twinCallsEnvOff, 0, `${c.id} MUST NOT call twin when EDGEFETCH_ALLOW_PAGE_KEY_TWINS=${envVal}`);
+      assert.ok(String(envOffRes.body.markdown).includes(c.expectFallback));
+    }
 
     // 1b. Cross-domain storefront with allowPageKeyTwins=true MUST ALSO make 0 requests to c.twinHost
     let crossCalls = 0;
@@ -175,7 +201,40 @@ test('Wave 2A M1B: page-key opt-in gate (OFF=0 twin calls + HTML/JSON-LD fallbac
     assert.equal(crossCalls, 0, `${c.id} MUST NOT call cross-domain twin from storefront`);
     assert.ok(String(crossRes.body.markdown).includes(c.expectFallback));
 
-    // 2. Same-origin opt-in ON: calls twin, formats twin payload, scrubs query secret from metadata/alternateMarkdownUrl
+    // 2. Same-origin default ON (omitted allowPageKeyTwins): calls twin, formats twin payload, scrubs query secret
+    let twinCallsDefaultOn = 0;
+    const defaultOnRes = await executeScrapeCall({
+      payload: { url: sameOriginPageUrl, discoverLlmsTxt: false },
+      env: {},
+      executeHubFetch: async (_t, bodyJson) => {
+        const parsed = JSON.parse(bodyJson) as { requests: Array<{ id: string; url: string }> };
+        const req = parsed.requests[0]!;
+        if (req.url === c.twinUrl || req.url.includes(c.secret)) {
+          twinCallsDefaultOn++;
+          return {
+            status: 200,
+            via: 'container',
+            bodyText: JSON.stringify({
+              results: [{ id: req.id, url: req.url, finalUrl: req.url, status: 200, outcome: 'ok', contentType: 'application/json', body: c.twinBody }],
+            }),
+          };
+        }
+        return {
+          status: 200,
+          via: 'container',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id, url: sameOriginPageUrl, finalUrl: sameOriginPageUrl, status: 200, outcome: 'ok', contentType: 'text/html; charset=utf-8', body: c.html }],
+          }),
+        };
+      },
+    });
+    assert.equal(defaultOnRes.status, 200);
+    assert.equal(twinCallsDefaultOn, 1, `${c.id} expected 1 same-origin twin call by default when allowPageKeyTwins is omitted`);
+    assert.equal(defaultOnRes.body.extractorId, c.id);
+    assert.ok(String(defaultOnRes.body.markdown).includes(c.expectTwin));
+    assert.equal(JSON.stringify(defaultOnRes.body).includes(c.secret), false, `${c.id} secret leaked on default ON!`);
+
+    // 2b. Same-origin explicit opt-in ON: calls twin, formats twin payload, scrubs query secret from metadata/alternateMarkdownUrl
     let twinCallsOn = 0;
     const onRes = await executeScrapeCall({
       payload: { url: sameOriginPageUrl, allowPageKeyTwins: true, discoverLlmsTxt: false },
@@ -248,6 +307,7 @@ test('Wave 2A M1B: page-key opt-in gate (OFF=0 twin calls + HTML/JSON-LD fallbac
   for (const id of PAGE_KEY_IDS) {
     const apiUrl = canonicalPageKeyUrls[id]!;
     assert.equal(resolveSiteExtractorTwin(apiUrl, { allowPageKeyTwins: false }), null);
+    assert.ok(resolveSiteExtractorTwin(apiUrl), `${id} should resolve by default when opts omitted`);
     assert.ok(resolveSiteExtractorTwin(apiUrl, { allowPageKeyTwins: true }));
   }
 

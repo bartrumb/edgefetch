@@ -575,7 +575,9 @@ export type DeclarativeJsonMode =
   | 'speakerdeck_oembed_json'
   | 'typeform_json'
   | 'calendly_booking_json'
-  | 'bosch_ebike_error_code_json';
+  | 'bosch_ebike_error_code_json'
+  | 'finra_brokercheck_json'
+  | 'ncaa_espn_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -869,7 +871,14 @@ export type DeclarativeHtmlMode =
   | 'schema_event_html'
   | 'schema_localbusiness_html'
   | 'job_boards_jsonld_html'
-  | 'laserfiche_missing_repo_html';
+  | 'laserfiche_missing_repo_html'
+  | 'costco_sams_club_html'
+  | 'dining_reservations_html'
+  | 'target_html'
+  | 'ncaa_espn_html'
+  | 'finra_brokercheck_html'
+  | 'pacer_case_locator_html'
+  | 'state_court_portals_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -1183,7 +1192,7 @@ function buildTwinFromResolvedWasm(
   };
 }
 
-export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTwins: boolean): SiteExtractorTwin | null {
+export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTwins = true): SiteExtractorTwin | null {
   const resolved = callCoreWasm<ResolvedTwinWasmPayload>('resolve_twin', {
     url: reqUrl,
     allowPageKeyTwins,
@@ -1236,7 +1245,7 @@ function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest,
       ? {
           resolveTwin(ctx: TwinMatchContext): SiteExtractorTwin | null {
             const reqUrl = ctx.url.toString();
-            const allowPageKeyTwins = Boolean(ctx.allowPageKeyTwins);
+            const allowPageKeyTwins = ctx.allowPageKeyTwins !== false;
             const resolved = callCoreWasm<ResolvedTwinWasmPayload>('manifest_resolve_twin', {
               ...manifestSelector,
               url: reqUrl,

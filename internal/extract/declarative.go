@@ -730,9 +730,18 @@ type DeclarativeAdapterSummary struct {
 	StrictRobots         bool     `json:"strictRobots,omitempty"`
 }
 
-// DeclarativeResolveOptions controls opt-in twin resolution behavior (e.g. `page-key` twins default OFF).
+// DeclarativeResolveOptions controls twin resolution behavior (e.g. `page-key` twins default ON when nil).
 type DeclarativeResolveOptions struct {
-	AllowPageKeyTwins bool
+	AllowPageKeyTwins *bool
+}
+
+// BoolPtr returns a pointer to v (helper for DeclarativeResolveOptions and PlatformTwinDiscoveryInput).
+func BoolPtr(v bool) *bool {
+	return &v
+}
+
+func allowPageKeyTwinsEnabled(ptr *bool) bool {
+	return ptr == nil || *ptr
 }
 
 // DeclarativeFormattedDoc holds the structured Markdown and metadata produced from a declarative twin payload.
@@ -1994,7 +2003,7 @@ func matchesHostPatternLinearGo(host, rawPat string) bool {
 }
 
 // ResolveDeclarativeTwin checks if `rawURL` matches any embedded declarative adapter and returns its 1-hop twin descriptor
-// (with `page-key` opt-in twins disabled by default).
+// (with `page-key` twins enabled by default unless explicitly disabled via DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}).
 func ResolveDeclarativeTwin(rawURL string) (*DeclarativeTwinMatch, bool) {
 	return ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})
 }
@@ -2144,7 +2153,7 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 	requiresOptIn := route.Twin.RequiresPageKeyOptIn ||
 		twinAuthMode == "page-key" ||
 		(strings.TrimSpace(route.Twin.AuthMode) == "" && adapter.RequiresPageKeyOptIn)
-	if requiresOptIn && !opts.AllowPageKeyTwins {
+	if requiresOptIn && !allowPageKeyTwinsEnabled(opts.AllowPageKeyTwins) {
 		return nil, false
 	}
 	params, matched := matchDeclarativeRoute(route.Match, u, host, rawParts)
@@ -2375,11 +2384,24 @@ func normalizeDeclarativeAccept(kind, rawAccept string) string {
 		return strings.TrimSpace(rawAccept)
 	}
 	trimmed := strings.ToLower(strings.TrimSpace(rawAccept))
-	switch trimmed {
-	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+	if isAllowedGoKindTextAcceptGo(trimmed) {
 		return trimmed
+	}
+	for _, rawPart := range strings.Split(trimmed, ",") {
+		primary := strings.TrimSpace(strings.SplitN(rawPart, ";", 2)[0])
+		if isAllowedGoKindTextAcceptGo(primary) {
+			return primary
+		}
+	}
+	return "text/plain"
+}
+
+func isAllowedGoKindTextAcceptGo(mime string) bool {
+	switch mime {
+	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+		return true
 	default:
-		return "text/plain"
+		return false
 	}
 }
 
@@ -2390,6 +2412,193 @@ func isSafePublicHostnameGo(h string) bool {
 // IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
 func IsSafeDeclarativeTwinURL(raw string) bool {
 	return isSafePublicTwinURL(raw)
+}
+
+var (
+	reWorkdayHostTenantGo     = newLazyRegexp(`^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$`)
+	reTwinRedirectErrorPathGo = newLazyRegexp(`(?i)(?:^|/)(?:errors?|40[34](?:-page)?|not-?found|page-?not-?found(?:-sub)?|notfound|sorrypages?)(?:\.[a-z0-9]{1,8})?(?:/|$)`)
+	reOfacSdnS3PathGo         = newLazyRegexp(`(?i)^/(?:Published/(?:Current|(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?\d{4}-\d{2}-\d{2}(?:/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?)|exports)/(?:SDN|CONS_PRIM|SDN_ENHANCED)\.XML$`)
+
+	nonDeclarativeATSTrustedHostsGo = map[string][]string{
+		"greenhouse-board":    {"boards-api.greenhouse.io", "boards-api.eu.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io"},
+		"greenhouse-eu-board": {"boards-api.eu.greenhouse.io", "boards-api.greenhouse.io", "eu-boards.greenhouse.io", "job-boards.eu.greenhouse.io"},
+		"greenhouse-job":      {"boards-api.greenhouse.io", "boards-api.eu.greenhouse.io", "boards.greenhouse.io", "job-boards.greenhouse.io", "eu-boards.greenhouse.io", "job-boards.eu.greenhouse.io"},
+		"ashby-board":         {"api.ashbyhq.com", "jobs.ashbyhq.com"},
+		"ashby-job":           {"api.ashbyhq.com", "jobs.ashbyhq.com"},
+		"lever-board":         {"api.lever.co", "api.eu.lever.co", "jobs.lever.co", "jobs.eu.lever.co"},
+		"lever-eu-board":      {"api.eu.lever.co", "api.lever.co", "jobs.eu.lever.co", "jobs.lever.co"},
+		"lever-job":           {"api.lever.co", "api.eu.lever.co", "jobs.lever.co", "jobs.eu.lever.co"},
+		"workable-board":      {"apply.workable.com"},
+		"workable-job":        {"apply.workable.com"},
+		"gem-board":           {"api.gem.com", "jobs.gem.com"},
+		"rippling-board":      {"api.rippling.com", "ats.rippling.com"},
+		"rippling-job":        {"api.rippling.com", "ats.rippling.com"},
+		"weworkremotely-feed": {"weworkremotely.com", "www.weworkremotely.com"},
+		"himalayas-feed":      {"himalayas.app", "www.himalayas.app"},
+		"workingnomads-feed":  {"workingnomads.com", "www.workingnomads.com"},
+	}
+)
+
+func isOfacSdnTrustedSourceURLGo(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || strings.ToLower(u.Scheme) != "https" {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "sanctionslistservice.ofac.treas.gov" {
+		return true
+	}
+	return host == "www.treasury.gov" && strings.EqualFold(u.Path, "/ofac/downloads/sdn.xml")
+}
+
+func isCoverArtArchiveSourceURLGo(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || strings.ToLower(u.Scheme) != "https" {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return host == "coverartarchive.org" || host == "www.coverartarchive.org"
+}
+
+// IsTwinRedirectErrorPage reports whether finalURL redirected away from fetchURL onto a generic error, 404, or registration landing path.
+func IsTwinRedirectErrorPage(fetchURL, finalURL string) bool {
+	if finalURL == "" || finalURL == fetchURL {
+		return false
+	}
+	finParsed, err1 := url.Parse(finalURL)
+	initParsed, err2 := url.Parse(fetchURL)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	finalPath := finParsed.Path
+	if finalPath == "" {
+		finalPath = "/"
+	}
+	initPath := initParsed.Path
+	if initPath == "" {
+		initPath = "/"
+	}
+	if finalPath == initPath {
+		return false
+	}
+	finHost := strings.TrimSuffix(strings.ToLower(finParsed.Hostname()), ".")
+	initHost := strings.TrimSuffix(strings.ToLower(initParsed.Hostname()), ".")
+	if (finHost == "transtats.bts.gov" || finHost == "www.transtats.bts.gov" || initHost == "transtats.bts.gov" || initHost == "www.transtats.bts.gov") &&
+		(strings.EqualFold(finalPath, "/homepage.asp") || strings.EqualFold(finalPath, "/homepage.asp/")) &&
+		!strings.EqualFold(initPath, "/homepage.asp") && !strings.EqualFold(initPath, "/homepage.asp/") {
+		return true
+	}
+	if (finHost == "strava.com" || finHost == "www.strava.com") &&
+		(strings.EqualFold(finalPath, "/register/free") || strings.EqualFold(finalPath, "/register/free/")) {
+		return true
+	}
+	if (finHost == "typeform.com" || finHost == "www.typeform.com") &&
+		(strings.EqualFold(finalPath, "/explore") || strings.EqualFold(finalPath, "/explore/")) &&
+		strings.Contains(strings.ToLower(finParsed.RawQuery), "typeform-incorrecturl") {
+		return true
+	}
+	return reTwinRedirectErrorPathGo.MatchString(finalPath)
+}
+
+// ValidateTwinRedirectFull validates whether finalURL is a trusted redirect destination for twinID starting from initialFetchURL,
+// and also reports whether finalURL landed on an error page.
+func ValidateTwinRedirectFull(twinID, initialFetchURL, finalURL, selfHost string) (trusted bool, errorPage bool) {
+	trimmedFinal := strings.TrimSpace(finalURL)
+	if trimmedFinal == "" {
+		return true, false
+	}
+	errorPage = IsTwinRedirectErrorPage(initialFetchURL, trimmedFinal)
+	finalParsed, errF := url.Parse(trimmedFinal)
+	initParsed, errI := url.Parse(strings.TrimSpace(initialFetchURL))
+	if errF != nil || errI != nil || strings.ToLower(finalParsed.Scheme) != "https" || finalParsed.User != nil {
+		return false, errorPage
+	}
+	if port := finalParsed.Port(); port != "" && port != "443" {
+		return false, errorPage
+	}
+	finalHost := strings.TrimSuffix(strings.ToLower(finalParsed.Hostname()), ".")
+	initHost := strings.TrimSuffix(strings.ToLower(initParsed.Hostname()), ".")
+	if !isSafePublicHostnameWithSelfSchemaGo(finalHost, selfHost) {
+		return false, errorPage
+	}
+	finalPath := finalParsed.Path
+	if finalPath == "" {
+		finalPath = "/"
+	}
+	initPath := initParsed.Path
+	if initPath == "" {
+		initPath = "/"
+	}
+	if trimmedFinal != initialFetchURL {
+		if reTwinRedirectErrorPathGo.MatchString(finalPath) && !reTwinRedirectErrorPathGo.MatchString(initPath) {
+			return false, true
+		}
+		if (finalHost == "transtats.bts.gov" || finalHost == "www.transtats.bts.gov" || initHost == "transtats.bts.gov" || initHost == "www.transtats.bts.gov") &&
+			(strings.EqualFold(finalPath, "/homepage.asp") || strings.EqualFold(finalPath, "/homepage.asp/")) &&
+			!strings.EqualFold(initPath, "/homepage.asp") && !strings.EqualFold(initPath, "/homepage.asp/") {
+			return false, true
+		}
+		if (finalHost == "strava.com" || finalHost == "www.strava.com") &&
+			(strings.EqualFold(finalPath, "/register/free") || strings.EqualFold(finalPath, "/register/free/")) &&
+			!strings.EqualFold(initPath, "/register/free") && !strings.EqualFold(initPath, "/register/free/") {
+			return false, true
+		}
+		if (finalHost == "typeform.com" || finalHost == "www.typeform.com") &&
+			(strings.EqualFold(finalPath, "/explore") || strings.EqualFold(finalPath, "/explore/")) &&
+			strings.Contains(strings.ToLower(finalParsed.RawQuery), "typeform-incorrecturl") &&
+			!strings.Contains(strings.ToLower(initParsed.RawQuery), "typeform-incorrecturl") {
+			return false, true
+		}
+		finErr := strings.ToLower(finalParsed.Query().Get("error"))
+		initErr := strings.ToLower(initParsed.Query().Get("error"))
+		if (finErr == "true" || finErr == "1") && initErr != "true" && initErr != "1" {
+			return false, errorPage
+		}
+	}
+	if finalHost == initHost {
+		return true, errorPage
+	}
+	id := strings.TrimSpace(twinID)
+	if id == "" {
+		return false, errorPage
+	}
+	if id == "workday-job" || id == "workday-board" {
+		initM := reWorkdayHostTenantGo.FindStringSubmatch(initHost)
+		finalM := reWorkdayHostTenantGo.FindStringSubmatch(finalHost)
+		return len(initM) == 3 && len(finalM) == 3 && initM[1] == finalM[1] && initM[2] == finalM[2], errorPage
+	}
+	if id == "ofac-sdn" && isOfacSdnTrustedSourceURLGo(initialFetchURL) && finalHost == "wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com" {
+		return reOfacSdnS3PathGo.MatchString(finalPath), errorPage
+	}
+	if id == "musicbrainz-coverart" && isCoverArtArchiveSourceURLGo(initialFetchURL) && (finalHost == "archive.org" || strings.HasSuffix(finalHost, ".archive.org")) {
+		return true, errorPage
+	}
+	if atsHosts, ok := nonDeclarativeATSTrustedHostsGo[id]; ok {
+		for _, h := range atsHosts {
+			if finalHost == h {
+				return true, errorPage
+			}
+		}
+		return false, errorPage
+	}
+	bm := LookupBuiltInManifest(id)
+	if bm == nil || bm.UniversalEngine || len(bm.Domains) == 0 {
+		return false, errorPage
+	}
+	if IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
+		return false, errorPage
+	}
+	for _, d := range bm.Domains {
+		if strings.Contains(d, "*") {
+			return false, errorPage
+		}
+	}
+	for _, d := range bm.Domains {
+		if matchesHostPatternLinearGo(finalHost, d) {
+			return true, errorPage
+		}
+	}
+	return false, errorPage
 }
 
 // FormatJSONWithExtractSpec formats a raw JSON/Inertia twin payload against an explicit DeclarativeExtractSpec and route params.
@@ -5514,6 +5723,9 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsBoschEbikeErrorCodeJSONMode(ext.JSONMode) {
 		return FormatBoschEbikeErrorCodeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave2UpgradedJSONMode(ext.JSONMode) {
+		return FormatWave2UpgradedJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

@@ -57,20 +57,24 @@ func TestWave2bCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
 
 	// 3. Companion twin discovery: Medusa page-key gate + x-publishable-api-key + Rule 7 same-origin
 	medusaHTML := `<!doctype html><html><head><title>Medusa Hoodie</title></head><body><script>window.__MEDUSA_ENV = {"_medusa_":true,"key":"pk_01JABCDEF1234567890ABCDEF"};</script></body></html>`
-	if off := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie", AllowPageKeyTwins: false}); off.Matched {
+	if off := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie", AllowPageKeyTwins: BoolPtr(false)}); off.Matched {
 		t.Fatalf("medusa companion twin must stay OFF when AllowPageKeyTwins=false: %+v", off)
 	}
-	onMed := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie", AllowPageKeyTwins: true})
+	onDefault := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie"})
+	if !onDefault.Matched || onDefault.AdapterID != "medusa" || onDefault.Headers["x-publishable-api-key"] != "pk_01JABCDEF1234567890ABCDEF" {
+		t.Fatalf("medusa companion twin failed with default AllowPageKeyTwins: %+v", onDefault)
+	}
+	onMed := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie", AllowPageKeyTwins: BoolPtr(true)})
 	if !onMed.Matched || onMed.AdapterID != "medusa" || onMed.Headers["x-publishable-api-key"] != "pk_01JABCDEF1234567890ABCDEF" {
 		t.Fatalf("medusa companion twin failed: %+v", onMed)
 	}
 
 	// 4. Rule 7: Ecwid third-party storefront must NEVER emit cross-origin app.ecwid.com companion twin
 	ecwidThirdPartyHTML := `<!doctype html><html><head><script id="page-key-config" type="application/json">{"provider":"ecwid","appId":"1003","apiKey":"public_secret_token_123","endpoint":"https://app.ecwid.com/api/v3/1003/products?token=public_secret_token_123"}</script></head><body></body></html>`
-	if cross := DiscoverPlatformCompanionTwin(ecwidThirdPartyHTML, PlatformTwinDiscoveryInput{PageURL: "https://merchant.example.com/store", AllowPageKeyTwins: true}); cross.Matched {
+	if cross := DiscoverPlatformCompanionTwin(ecwidThirdPartyHTML, PlatformTwinDiscoveryInput{PageURL: "https://merchant.example.com/store", AllowPageKeyTwins: BoolPtr(true)}); cross.Matched {
 		t.Fatalf("Rule 7 violation: third-party storefront emitted cross-origin ecwid twin: %+v", cross)
 	}
-	sameEcwid := DiscoverPlatformCompanionTwin(ecwidThirdPartyHTML, PlatformTwinDiscoveryInput{PageURL: "https://app.ecwid.com/store/1003", AllowPageKeyTwins: true})
+	sameEcwid := DiscoverPlatformCompanionTwin(ecwidThirdPartyHTML, PlatformTwinDiscoveryInput{PageURL: "https://app.ecwid.com/store/1003", AllowPageKeyTwins: BoolPtr(true)})
 	if !sameEcwid.Matched || sameEcwid.AdapterID != "ecwid" {
 		t.Fatalf("expected same-origin app.ecwid.com companion twin to match, got %+v", sameEcwid)
 	}

@@ -922,7 +922,21 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 	}
 
-	// 8. Vercel Security Checkpoint & Generic interstitial shells (< 80 visible words)
+	// 8. Kasada anti-bot challenge DOM/script markers on HTTP 403/429 (without x-kpsdk-ct header)
+	if (status == 403 || status == 429) &&
+		(strings.Contains(scrubbedLower, "window.kpsdk") ||
+			strings.Contains(scrubbedLower, "/ips.js?kp_uidz=") ||
+			strings.Contains(scrubbedLower, "kp_uidz")) {
+		return &WAFMatch{
+			Vendor:     "kasada",
+			Category:   "challenge",
+			Confidence: 0.95,
+			Signals:    []string{"dom:kasada-kpsdk"},
+			Summary:    "Kasada anti-bot challenge",
+		}
+	}
+
+	// 9. Vercel Security Checkpoint & Generic interstitial shells (< 80 visible words)
 	if visibleWords < 80 {
 		if strings.Contains(scrubbedLower, "vercel security checkpoint") ||
 			((strings.Contains(scrubbedLower, "we're verifying your browser") || strings.Contains(scrubbedLower, "we are verifying your browser")) &&
@@ -1970,8 +1984,33 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
-	if (status == 503 || status == 402 || status == 403) && rawHTML != "" && words < 120 &&
+	if (status == 503 || status == 402 || status == 403 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		if status == 403 || status == 429 {
+			lowChallengeRaw := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), " "))
+			if strings.Contains(lowChallengeRaw, "_cf_chl_opt") ||
+				strings.Contains(lowChallengeRaw, "challenge-platform") ||
+				strings.Contains(lowChallengeRaw, "cf-turnstile") ||
+				strings.Contains(lowChallengeRaw, "challenges.cloudflare.com/turnstile") ||
+				strings.Contains(lowChallengeRaw, "window.kpsdk") ||
+				strings.Contains(lowChallengeRaw, "kp_uidz") ||
+				strings.Contains(lowChallengeRaw, "_incapsula_resource") ||
+				strings.Contains(lowChallengeRaw, "x-amzn-waf-action") ||
+				reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP " + strconv.Itoa(status) + " response is a WAF / anti-bot challenge interstitial.",
+					Confidence: 0.92,
+				}
+			}
+		}
+		if status == 429 && words < 40 {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP 429 rate-limit or anti-bot challenge response without page content.",
+				Confidence: 0.90,
+			}
+		}
 		scan := title + "\n" + capStringBytesUTF8CSGo(proseOnly, 8_000)
 		if words < 40 && cleanVisibleHTML != "" {
 			visibleText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 64_000), 64_000))
@@ -2026,6 +2065,15 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Reason:     "Content is gated behind an authentication / sign-in wall.",
 				Confidence: 0.90,
 			}
+		}
+	}
+	if status == 403 && words < 40 &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) &&
+		(cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 40) {
+		return ContentStateResult{
+			State:      "temporarily_unavailable",
+			Reason:     "HTTP 403 response has an empty or WAF-only body without page content.",
+			Confidence: 0.90,
 		}
 	}
 
@@ -2096,10 +2144,19 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.90,
 				}
 			}
-			if words == 0 && (strings.Contains(lowRaw, "challenges.cloudflare.com/turnstile") || (strings.Contains(lowRaw, "cf-turnstile") && strings.Contains(strings.ToLower(title), "just a moment"))) {
+			if words == 0 && (strings.Contains(lowRaw, "challenges.cloudflare.com/turnstile") ||
+				(strings.Contains(lowRaw, "cf-turnstile") && strings.Contains(strings.ToLower(title), "just a moment")) ||
+				(strings.Contains(lowRaw, "_cf_chl_opt") && strings.Contains(lowRaw, "challenge-platform"))) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
 					Reason:     "Cloudflare Turnstile challenge interstitial.",
+					Confidence: 0.90,
+				}
+			}
+			if words == 0 && (strings.Contains(lowRaw, "window.kpsdk") || strings.Contains(lowRaw, "kp_uidz")) {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "Kasada anti-bot challenge interstitial.",
 					Confidence: 0.90,
 				}
 			}
@@ -2125,6 +2182,8 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `id="__nuxt"`) ||
 				strings.Contains(lowRaw, `id='__nuxt'`) ||
 				strings.Contains(lowRaw, `<app-root`) ||
+				strings.Contains(lowRaw, `<ui-view`) ||
+				strings.Contains(lowRaw, `<ng-view`) ||
 				strings.Contains(lowRaw, `<div class="layout"></div>`) ||
 				strings.Contains(lowRaw, `<div class='layout'></div>`) ||
 				((strings.Contains(lowRaw, `class="layout"`) || strings.Contains(lowRaw, `class='layout'`)) && strings.Contains(lowRaw, `<script`)) ||

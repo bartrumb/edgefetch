@@ -845,7 +845,7 @@ try {
             throw new Error(`[fixture ${file}] Expected page-key twin "${fx.adapterId}" to return null when allowPageKeyTwins=false`);
           }
         }
-        const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+        const twin = resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: fx.allowPageKeyTwins });
         if (!twin || (twin.id !== fx.adapterId && !twin.id.startsWith(`${fx.adapterId}-`))) {
           throw new Error(`[fixture ${file}] Expected twin "${fx.adapterId}" for ${fx.inputUrl} (got ${twin?.id ?? 'null'})`);
         }
@@ -876,7 +876,7 @@ try {
               throw new Error(`[fixture ${file}] negativeCase "${nc.name}" expected redirect ${ncFinal} to be rejected`);
             }
           } else {
-            const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: Boolean(fx.allowPageKeyTwins) });
+            const twin = resolveSiteExtractorTwin(ncUrl, { allowPageKeyTwins: fx.allowPageKeyTwins });
             const negOut = twin ? twin.formatTwin(nc.payload, ncUrl, simpleHtmlToMd) : null;
             if (negOut && negOut.markdown?.trim()) {
               throw new Error(`[fixture ${file}] negativeCase "${nc.name}" unexpectedly produced twin output`);

@@ -182,6 +182,12 @@ export function isTruthyEnvFlag(raw: unknown): boolean {
   return v === 'true' || v === '1';
 }
 
+export function isFalsyEnvFlag(raw: unknown): boolean {
+  if (typeof raw !== 'string') return false;
+  const v = raw.trim().toLowerCase();
+  return v === 'false' || v === '0';
+}
+
 export function resolveAllowPageKeyTwins(
   payload?: { allowPageKeyTwins?: unknown } | null,
   env?: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS?: string } | null,
@@ -189,7 +195,7 @@ export function resolveAllowPageKeyTwins(
   if (typeof payload?.allowPageKeyTwins === 'boolean') {
     return payload.allowPageKeyTwins;
   }
-  return isTruthyEnvFlag(env?.EDGEFETCH_ALLOW_PAGE_KEY_TWINS);
+  return !isFalsyEnvFlag(env?.EDGEFETCH_ALLOW_PAGE_KEY_TWINS);
 }
 
 const CALLER_HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;

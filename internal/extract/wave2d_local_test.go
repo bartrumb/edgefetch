@@ -214,13 +214,15 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		t.Fatalf("bbb.yaml must set strict_robots: true and auth_mode: html")
 	}
 
-	// #190 dining-reservations: detect-only, zero routes & htmlRoutes
+	// #190 dining-reservations: upgraded to auth_mode: html (order.toasttab.com unclaimed for B2 #257)
 	dr := parsed["dining-reservations"]
-	if dr.AuthMode != "detect-only" || dr.DetectOnly == nil || dr.DetectOnly.AllowJSONLDFallback {
-		t.Fatalf("dining-reservations.yaml detect_only mismatch: %+v", dr.DetectOnly)
+	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].Mode != "dining_reservations_html" {
+		t.Fatalf("dining-reservations.yaml upgraded contract mismatch: %+v", dr)
 	}
-	if len(dr.Routes) != 0 || len(dr.HTMLRoutes) != 0 {
-		t.Fatalf("dining-reservations.yaml must have zero routes and htmlRoutes")
+	for _, d := range dr.Domains {
+		if d == "order.toasttab.com" || strings.Contains(d, "*") {
+			t.Fatalf("dining-reservations.yaml must leave order.toasttab.com and *.toasttab.com unclaimed, got %q", d)
+		}
 	}
 
 	// #191 county-assessor: universalEngine + strict_robots

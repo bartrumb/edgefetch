@@ -10,23 +10,30 @@
 
 import {
   clampMaxAgeMsByPolicy,
-  isValidUserAgentHeaderValue,
   resolveAdapterPolicyById,
   resolveAdapterPolicyForUrl,
 } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
-  fetchWithOfficialApiKey,
   hasExplicitCallerApiKeys,
   isSameApiEndpointOriginAndPath,
-  resolveOfficialApiExtraHeaders,
   resolveOfficialApiKey,
-  resolveOfficialApiProviderSpecForUrl,
-  scrubSecretFromText,
   type ApiKeyVaultStore,
   type ResolveOfficialApiKeyResult,
 } from './api-keys';
+import {
+  buildTwinHubRequestSpec,
+  classifyWireErrorItemWaf,
+  decodeBase64ArchiveMagicPrefix,
+  decodeBoundedGzipTsvFromBase64,
+  decodeWireItemBodyText,
+  evaluateTwinResponseRedirect,
+  executeKeyedTwinOfficialFetch,
+  isTrustedTwinRedirectUrl,
+  isTwinRedirectedToErrorPage,
+  selectRawBodyForContentState,
+} from './twin-transport';
 import type { McpVaultStore } from './mcp-vault';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
 import {
@@ -34,7 +41,6 @@ import {
   enrichWooCommerceProductFromStoreApi,
   extractShopifyCurrencyFromHtml,
   extractWooCommerceCatalogHtml,
-  findRegisteredAdapterById,
   formatMagento2RenderInfoJson,
   formatSfccProductVariationJson,
   formatShopifyProductsFeedTwin,
@@ -60,6 +66,7 @@ import {
 import { tryFetchCmsAutoTwin, type CmsAutoTwinResult } from './extractors/cms-twins';
 import {
   checkUnboundedTwinEndpointGuard,
+  discoverPlatformCompanionTwin,
   enrichCpscRecallFromSaferProducts,
   enrichDockerHubTags,
   enrichZendeskArticleAttachments,
@@ -232,6 +239,12 @@ function exactUtf8ByteLen(s: string): number {
 
 export { recognizeAndHardenMarkdownFences, sanitizeMarkdownPageSlice, stripInvisibleSmugglingChars } from './scrape-advanced';
 export { isSameApiEndpointOriginAndPath } from './api-keys';
+export {
+  decodeBase64ArchiveMagicPrefix,
+  decodeBoundedGzipTsvFromBase64,
+  isTrustedTwinRedirectUrl,
+  isTwinRedirectedToErrorPage,
+};
 export { SCRAPE_PIPELINE_VERSION } from './storage';
 
 export interface ScrapedImage {
@@ -914,8 +927,17 @@ export async function deriveMarkdownDocument(params: {
   let title: string | undefined;
   let language: string | undefined;
 
+  let hasPageKeyCompanionMeta: '0' | '1' | undefined;
   const isHtmlDoc = ctLower.includes('html') || /^\s*<!doctype\s+html|^\s*<html/i.test(rawText);
   if (isHtmlDoc) {
+    if (baseUrl) {
+      const comp = discoverPlatformCompanionTwin({
+        rawHtml: rawText.slice(0, 512 * 1024),
+        pageUrl: baseUrl,
+        allowPageKeyTwins: true,
+      });
+      hasPageKeyCompanionMeta = comp.matched && comp.requiresPageKeyOptIn ? '1' : '0';
+    }
     const extracted = extractHtmlDocument(rawText, { baseUrl, onlyMainContent: true });
     markdown = extracted.markdown;
     title = extracted.title;
@@ -980,6 +1002,7 @@ export async function deriveMarkdownDocument(params: {
       contentSha256,
       pipelineVersion: String(pipelineVersion),
       ...(cappedMetaTitle ? { title: cappedMetaTitle } : {}),
+      ...(hasPageKeyCompanionMeta ? { hasPageKeyCompanion: hasPageKeyCompanionMeta } : {}),
     },
   });
 
@@ -1009,6 +1032,51 @@ export async function deriveMarkdownDocument(params: {
   };
 }
 
+async function cachedEntryHasPageKeyCompanion(params: {
+  bucket: R2Bucket;
+  metaDb: D1Database;
+  url: string;
+  contentSha256: string;
+  docCustomMetadata?: Record<string, string>;
+  selfHost?: string;
+}): Promise<boolean> {
+  if (params.docCustomMetadata?.hasPageKeyCompanion === '1') return true;
+  if (params.docCustomMetadata?.hasPageKeyCompanion === '0') return false;
+  const artRow = await params.metaDb
+    .prepare(
+      `SELECT blob_sha256, content_type, retention
+       FROM artifacts
+       WHERE content_sha256 = ? AND verified_at IS NOT NULL
+       ORDER BY last_seen_at DESC
+       LIMIT 1`,
+    )
+    .bind(params.contentSha256)
+    .first<{ blob_sha256: string; content_type: string | null; retention: string | null }>()
+    .catch(() => null);
+  if (!artRow?.blob_sha256) return false;
+  const ct = (artRow.content_type ?? '').toLowerCase();
+  if (ct && !ct.includes('html') && !ct.includes('xhtml')) {
+    return false;
+  }
+  const loaded = await readVerifiedArtifactFromR2({
+    bucket: params.bucket,
+    blobSha256: artRow.blob_sha256,
+    preferredRetention: artRow.retention === 'stored' ? 'stored' : 'transient',
+    expectedContentSha256: params.contentSha256,
+  });
+  if (!loaded.ok) return false;
+  const previewBytes = loaded.bytes.byteLength > 512 * 1024 ? loaded.bytes.subarray(0, 512 * 1024) : loaded.bytes;
+  const rawHtml = new TextDecoder('utf-8', { fatal: false }).decode(previewBytes);
+  if (!rawHtml.includes('<')) return false;
+  const comp = discoverPlatformCompanionTwin({
+    rawHtml,
+    pageUrl: params.url,
+    allowPageKeyTwins: true,
+    ...(params.selfHost ? { selfHost: params.selfHost } : {}),
+  });
+  return Boolean(comp.matched && comp.requiresPageKeyOptIn);
+}
+
 export async function lookupCachedScrape(params: {
   bucket: R2Bucket;
   metaDb: D1Database;
@@ -1016,6 +1084,8 @@ export async function lookupCachedScrape(params: {
   maxAgeMs: number;
   pipelineVersion?: number;
   now?: number;
+  allowPageKeyTwins?: boolean;
+  selfHost?: string;
 }): Promise<{
   markdown: string;
   contentSha256: string;
@@ -1026,7 +1096,8 @@ export async function lookupCachedScrape(params: {
   status: number;
   lastFetchedAt: number;
 } | null> {
-  const { bucket, metaDb, url, maxAgeMs, pipelineVersion = SCRAPE_PIPELINE_VERSION, now = Date.now() } = params;
+  const { bucket, metaDb, url, maxAgeMs, pipelineVersion = SCRAPE_PIPELINE_VERSION, now = Date.now(), selfHost } = params;
+  const allowPageKeyTwins = params.allowPageKeyTwins !== false;
   if (!(maxAgeMs > 0)) return null;
 
   const pageRow = await metaDb
@@ -1091,6 +1162,19 @@ export async function lookupCachedScrape(params: {
   if (!verified || !docRow) return null;
   const obj = await bucket.get(docRow.r2_key);
   if (!obj) return null;
+  if (
+    allowPageKeyTwins &&
+    (await cachedEntryHasPageKeyCompanion({
+      bucket,
+      metaDb,
+      url,
+      contentSha256: pageRow.latest_content_sha256,
+      docCustomMetadata: obj.customMetadata,
+      ...(selfHost ? { selfHost } : {}),
+    }))
+  ) {
+    return null;
+  }
   const markdown = await obj.text();
 
   return {
@@ -1481,6 +1565,8 @@ export async function lookupRevalidationCandidate(params: {
   metaDb: D1Database;
   url: string;
   pipelineVersion?: number;
+  allowPageKeyTwins?: boolean;
+  selfHost?: string;
 }): Promise<{
   etag?: string;
   lastModified?: string;
@@ -1491,7 +1577,8 @@ export async function lookupRevalidationCandidate(params: {
   title?: string;
   language?: string;
 } | null> {
-  const { bucket, metaDb, url, pipelineVersion = SCRAPE_PIPELINE_VERSION } = params;
+  const { bucket, metaDb, url, pipelineVersion = SCRAPE_PIPELINE_VERSION, selfHost } = params;
+  const allowPageKeyTwins = params.allowPageKeyTwins !== false;
   const pageRow = await metaDb
     .prepare(
       `SELECT p.id, p.latest_outcome, p.latest_status, p.latest_content_sha256, p.etag, p.last_modified, p.latest_fetch_id, f.via AS fetch_via, f.content_sha256 AS fetch_content_sha256
@@ -1561,6 +1648,19 @@ export async function lookupRevalidationCandidate(params: {
   if (!verified || !docRow) return null;
   const obj = await bucket.get(docRow.r2_key);
   if (!obj) return null;
+  if (
+    allowPageKeyTwins &&
+    (await cachedEntryHasPageKeyCompanion({
+      bucket,
+      metaDb,
+      url,
+      contentSha256: pageRow.latest_content_sha256,
+      docCustomMetadata: obj.customMetadata,
+      ...(selfHost ? { selfHost } : {}),
+    }))
+  ) {
+    return null;
+  }
   const markdown = await obj.text();
   // An empty derivation (a shell page) must never be replayed as an active 304 hit; fetch the page fresh instead.
   if (!markdown.trim()) return null;
@@ -2937,56 +3037,6 @@ export function extractYouTubeWatchMetadataFromHtml(
   };
 }
 
-function matchesAdapterDomainPattern(hostLower: string, patternRaw: string): boolean {
-  const pat = patternRaw.trim().toLowerCase().replace(/\.$/, '');
-  if (!pat) return false;
-  if (pat.startsWith('*.')) {
-    const suffix = pat.slice(1); // e.g. ".legistar.com"
-    return suffix.length > 1 && hostLower.length > suffix.length && hostLower.endsWith(suffix);
-  }
-  return hostLower === pat;
-}
-
-const NON_DECLARATIVE_ATS_TRUSTED_HOSTS: Record<string, readonly string[]> = {
-  'greenhouse-board': [
-    'boards-api.greenhouse.io',
-    'boards-api.eu.greenhouse.io',
-    'boards.greenhouse.io',
-    'job-boards.greenhouse.io',
-  ],
-  'greenhouse-eu-board': [
-    'boards-api.eu.greenhouse.io',
-    'boards-api.greenhouse.io',
-    'eu-boards.greenhouse.io',
-    'job-boards.eu.greenhouse.io',
-  ],
-  'greenhouse-job': [
-    'boards-api.greenhouse.io',
-    'boards-api.eu.greenhouse.io',
-    'boards.greenhouse.io',
-    'job-boards.greenhouse.io',
-    'eu-boards.greenhouse.io',
-    'job-boards.eu.greenhouse.io',
-  ],
-  'ashby-board': ['api.ashbyhq.com', 'jobs.ashbyhq.com'],
-  'ashby-job': ['api.ashbyhq.com', 'jobs.ashbyhq.com'],
-  'lever-board': ['api.lever.co', 'api.eu.lever.co', 'jobs.lever.co', 'jobs.eu.lever.co'],
-  'lever-eu-board': ['api.eu.lever.co', 'api.lever.co', 'jobs.eu.lever.co', 'jobs.lever.co'],
-  'lever-job': ['api.lever.co', 'api.eu.lever.co', 'jobs.lever.co', 'jobs.eu.lever.co'],
-  'workable-board': ['apply.workable.com'],
-  'workable-job': ['apply.workable.com'],
-  'gem-board': ['api.gem.com', 'jobs.gem.com'],
-  'rippling-board': ['api.rippling.com', 'ats.rippling.com'],
-  'rippling-job': ['api.rippling.com', 'ats.rippling.com'],
-  'weworkremotely-feed': ['weworkremotely.com', 'www.weworkremotely.com'],
-  'himalayas-feed': ['himalayas.app', 'www.himalayas.app'],
-  'workingnomads-feed': ['workingnomads.com', 'www.workingnomads.com'],
-};
-
-const WORKDAY_HOST_TENANT_RE = /^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$/;
-const TWIN_REDIRECT_ERROR_PATH_RE =
-  /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:error|errors|404(?:-page)?|not-found|sorrypages?)(?:\/.*|\.html?)?\/?$/i;
-
 function computeMarkdownBudgetWithRecords<T>(
   maxChars: number | undefined,
   formats: Set<string>,
@@ -3069,88 +3119,6 @@ function applyRecordsMaxCharsBudget<T>(
     returned: kept.length,
     truncated: true,
   };
-}
-
-export function isTrustedTwinRedirectUrl(
-  twinId: string | undefined,
-  initialFetchUrl: string,
-  item: Record<string, unknown>,
-  selfHost?: string,
-): boolean {
-  const rawFinal =
-    typeof item.finalUrl === 'string' && item.finalUrl.trim()
-      ? item.finalUrl.trim()
-      : typeof item.url === 'string' && item.url.trim()
-        ? item.url.trim()
-        : '';
-  if (!rawFinal) return true;
-  const checked = validatePublicHttpsTargetUrl(rawFinal, selfHost);
-  if (!checked.ok) return false;
-  let initParsed: URL;
-  try {
-    initParsed = new URL(initialFetchUrl);
-  } catch {
-    return false;
-  }
-  if (rawFinal !== initialFetchUrl) {
-    if (
-      TWIN_REDIRECT_ERROR_PATH_RE.test(checked.url.pathname) &&
-      !TWIN_REDIRECT_ERROR_PATH_RE.test(initParsed.pathname)
-    ) {
-      return false;
-    }
-    const finalHostCheck = checked.url.hostname.toLowerCase().replace(/\.$/, '');
-    const initHostCheck = initParsed.hostname.toLowerCase().replace(/\.$/, '');
-    if (
-      (finalHostCheck === 'transtats.bts.gov' ||
-        finalHostCheck === 'www.transtats.bts.gov' ||
-        initHostCheck === 'transtats.bts.gov' ||
-        initHostCheck === 'www.transtats.bts.gov') &&
-      /^\/homepage\.asp\/?$/i.test(checked.url.pathname) &&
-      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
-    ) {
-      return false;
-    }
-    if (
-      (finalHostCheck === 'strava.com' || finalHostCheck === 'www.strava.com') &&
-      /^\/register\/free\/?$/i.test(checked.url.pathname) &&
-      !/^\/register\/free\/?$/i.test(initParsed.pathname)
-    ) {
-      return false;
-    }
-    if (
-      (finalHostCheck === 'typeform.com' || finalHostCheck === 'www.typeform.com') &&
-      /^\/explore\/?$/i.test(checked.url.pathname) &&
-      /typeform-incorrecturl/i.test(checked.url.search) &&
-      !/typeform-incorrecturl/i.test(initParsed.search)
-    ) {
-      return false;
-    }
-    const finErr = checked.url.searchParams.get('error')?.toLowerCase();
-    const initErr = initParsed.searchParams.get('error')?.toLowerCase();
-    if ((finErr === 'true' || finErr === '1') && initErr !== 'true' && initErr !== '1') {
-      return false;
-    }
-  }
-  const finalHost = checked.url.hostname.toLowerCase().replace(/\.$/, '');
-  const initHost = initParsed.hostname.toLowerCase().replace(/\.$/, '');
-  if (finalHost === initHost) return true;
-  if (!twinId) return false;
-  if (twinId === 'workday-job' || twinId === 'workday-board') {
-    const initM = WORKDAY_HOST_TENANT_RE.exec(initHost);
-    const finalM = WORKDAY_HOST_TENANT_RE.exec(finalHost);
-    return Boolean(initM && finalM && initM[1] === finalM[1] && initM[2] === finalM[2]);
-  }
-  const atsHosts = NON_DECLARATIVE_ATS_TRUSTED_HOSTS[twinId];
-  if (atsHosts) {
-    return atsHosts.includes(finalHost);
-  }
-  const adapterMeta = findRegisteredAdapterById(twinId);
-  if (!adapterMeta || !Array.isArray(adapterMeta.domains)) return false;
-  return (
-    adapterMeta.domains.every((d) => !d.includes('*')) &&
-    adapterMeta.domains.some((dom) => matchesAdapterDomainPattern(finalHost, dom))
-  );
 }
 
 function parsePolite5xxRetryDelayMs(rawRetryAfter: string | undefined, nowMs: number): number | null {
@@ -3636,6 +3604,9 @@ export async function executeScrapeCall(params: {
   const earlyTwinCandidate = !detectOnlyJsonLdOnly
     ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
     : null;
+  const isPageKeyTwinUrl = Boolean(
+    earlyTwinCandidate && (earlyTwinCandidate.requiresPageKeyOptIn || earlyTwinCandidate.authMode === 'page-key'),
+  );
   const earlyRegistryTwin =
     earlyTwinCandidate && (requestedRenderModeEarly !== 'always' || earlyTwinCandidate.id === 'walmart')
       ? earlyTwinCandidate
@@ -3764,7 +3735,7 @@ export async function executeScrapeCall(params: {
     hasCallerHeadersOrCookies ||
     hasCallerApiKeys ||
     hasOfficialApiKeyScope ||
-    allowPageKeyTwins ||
+    !allowPageKeyTwins ||
     includeTags.length > 0 ||
     excludeTags.length > 0 ||
     waitForMsOpt !== undefined ||
@@ -3806,7 +3777,7 @@ export async function executeScrapeCall(params: {
       // Only present when set, so the hash of every request without `jsonFilter` / `cookies` / Wave 2 options is unchanged.
       ...(jsonFilterForCache ? { jsonFilter: jsonFilterForCache } : {}),
       ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
-      ...(allowPageKeyTwins ? { allowPageKeyTwins: true } : {}),
+      ...(!allowPageKeyTwins ? { allowPageKeyTwins: false } : {}),
       ...(apiKeysScopeHash ? { keyScope: apiKeysScopeHash } : {}),
       ...(ocrMode !== 'auto' ? { ocrMode } : {}),
       ...(pdfParserOpts.includePagesArray ? { pdfPages: true } : {}),
@@ -3940,6 +3911,7 @@ export async function executeScrapeCall(params: {
           maxAgeMs: 365 * 24 * 60 * 60_000,
           pipelineVersion: SCRAPE_PIPELINE_VERSION,
           now,
+          allowPageKeyTwins: false,
         });
     if (prevHit) {
       prevMarkdownForChanges = prevHit.markdown;
@@ -3973,7 +3945,7 @@ export async function executeScrapeCall(params: {
             }).then((privHit) =>
               privHit && privHit.optionsHash === scrapeOptionsHash ? privHit : null,
             )
-          : env.META && !hasNonDefaultCacheOptionsWithoutRedact
+          : env.META && !hasNonDefaultCacheOptionsWithoutRedact && !isPageKeyTwinUrl
             ? await lookupCachedScrape({
                 bucket: env.ARTIFACTS,
                 metaDb: env.META,
@@ -3981,6 +3953,8 @@ export async function executeScrapeCall(params: {
                 maxAgeMs,
                 pipelineVersion: SCRAPE_PIPELINE_VERSION,
                 now,
+                allowPageKeyTwins,
+                ...(selfHost ? { selfHost } : {}),
               })
             : null
         : null);
@@ -4280,6 +4254,7 @@ export async function executeScrapeCall(params: {
     !hasCallerCookies &&
     !needsLiveHtml &&
     !hasNonDefaultCacheOptionsWithoutRedact &&
+    !isPageKeyTwinUrl &&
     !Boolean(payload.noCache) &&
     renderMode !== 'always' &&
     !scopedUserCollectionId &&
@@ -4290,6 +4265,8 @@ export async function executeScrapeCall(params: {
           metaDb: env.META,
           url: normalizedUrl,
           pipelineVersion: SCRAPE_PIPELINE_VERSION,
+          allowPageKeyTwins,
+          ...(selfHost ? { selfHost } : {}),
         })
       : null;
   const optRevalCandidate =
@@ -5165,74 +5142,46 @@ export async function executeScrapeCall(params: {
     let twinFallbackReason = '';
     let twinDispatchStatus = 0;
     try {
-      const twinPolicy = resolveAdapterPolicyForUrl(registryTwin.fetchUrl);
-      const twinUaProfile = registryTwin.userAgentProfile ?? twinPolicy.userAgentProfile ?? hostAdapterPolicy.userAgentProfile;
-      const twinMinIntervalMs = Math.max(registryTwin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
       let twinVia = 'hub:official-api';
       let twinItem: Record<string, unknown> | undefined;
       let twinBody = '';
+      let twinDirectUntrustedSoft404 = false;
       let activeFetchUrl = registryTwin.fetchUrl;
       let activeAccept = registryTwin.accept;
       let formatted: TwinFormattedDoc | null = null;
       const companionWarnings: string[] = [];
 
       if (isKeyAuthTwin && activeKeyRes?.ok) {
-        const keySpec = resolveOfficialApiProviderSpecForUrl(registryTwin.id, registryTwin.fetchUrl);
-        const envRec = env as unknown as Record<string, unknown>;
-        const extraHeaders = resolveOfficialApiExtraHeaders({
-          provider: registryTwin.id,
-          targetUrl: registryTwin.fetchUrl,
+        const keyOut = await executeKeyedTwinOfficialFetch({
+          twin: registryTwin,
+          requestedUrl: normalizedUrl,
+          apiKey: activeKeyRes.apiKey,
           callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
           callerHeaders: payload.headers,
-          env: envRec,
-          baseHeaders: registryTwin.headers,
-        });
-        const usajobsUaRaw = registryTwin.id === 'usajobs' ? envRec.USAJOBS_USER_AGENT : undefined;
-        const usajobsUa =
-          typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
-        const keyFetchRes = await fetchWithOfficialApiKey({
-          url: registryTwin.fetchUrl,
-          apiKey: activeKeyRes.apiKey,
-          injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
-          ...(registryTwin.method === 'GET' || registryTwin.method === 'POST' ? { method: registryTwin.method } : {}),
-          ...(registryTwin.requestBody ? { body: registryTwin.requestBody } : {}),
-          ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
-          accept: registryTwin.accept,
-          ...(extraHeaders ? { extraHeaders } : {}),
-          ...(usajobsUa ? { userAgent: usajobsUa } : {}),
+          env: env as unknown as Record<string, unknown>,
           fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
           selfHost,
-          maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-          respectRobots: true,
+          nowMs: now,
         });
-        if (!keyFetchRes.ok) {
-          const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
-          const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [activeKeyRes.apiKey, ...extraSecrets]);
-          if (isSameApiEndpointOriginAndPath(registryTwin.fetchUrl, normalizedUrl) || registryTwin.id === 'walmart') {
+        if (!keyOut.ok) {
+          if (keyOut.isDirectEndpointError) {
             setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
             return {
-              status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
+              status: keyOut.status,
               via: 'hub:official-api',
               body: {
                 ok: false,
                 success: false,
-                error: keyFetchRes.error,
+                error: keyOut.error,
                 adapter: registryTwin.id,
-                message: scrubbedMsg,
+                message: keyOut.message,
                 ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
               },
             };
           }
         } else {
-          twinBody = keyFetchRes.body;
-          twinItem = {
-            outcome: 'ok',
-            status: keyFetchRes.status,
-            contentType: keyFetchRes.contentType,
-            finalUrl: keyFetchRes.finalUrl,
-            body: keyFetchRes.body,
-            truncated: keyFetchRes.truncated,
-          };
+          twinBody = keyOut.body;
+          twinItem = keyOut.item;
           if (twinBody.trim().length > 0) {
             formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
           }
@@ -5249,23 +5198,11 @@ export async function executeScrapeCall(params: {
               maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
             },
             requests: [
-              {
-                id: `twin-${registryTwin.id}`,
-                url: registryTwin.fetchUrl,
-                kind: registryTwin.kind,
-                accept: registryTwin.accept,
-                ...(registryTwin.id !== 'workday-job' && registryTwin.id !== 'workday-board'
-                  ? { blockCrossOriginRedirects: true }
-                  : {}),
-                ...(registryTwin.method ? { method: registryTwin.method } : {}),
-                ...(registryTwin.requestBody ? { requestBody: registryTwin.requestBody } : {}),
-                ...(registryTwin.contentType ? { contentType: registryTwin.contentType } : {}),
-                ...(registryTwin.headers && Object.keys(registryTwin.headers).length > 0
-                  ? { headers: registryTwin.headers }
-                  : {}),
-                ...(twinUaProfile ? { userAgentProfile: twinUaProfile } : {}),
-                ...(twinMinIntervalMs > 0 ? { minIntervalMs: twinMinIntervalMs } : {}),
-              },
+              buildTwinHubRequestSpec({
+                requestId: `twin-${registryTwin.id}`,
+                twin: registryTwin,
+                fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
+              }),
             ],
           }),
           site,
@@ -5307,14 +5244,15 @@ export async function executeScrapeCall(params: {
         if (twinRes.status === 200) {
           const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
           twinItem = twinParsed.results?.[0];
-          twinBody = typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
-          if (
-            twinItem &&
-            twinItem.outcome === 'ok' &&
-            twinBody.trim().length > 0 &&
-            isTrustedTwinRedirectUrl(registryTwin.id, registryTwin.fetchUrl, twinItem, selfHost) &&
-            !isTwinRedirectedToErrorPage(registryTwin.fetchUrl, twinItem)
-          ) {
+          twinBody = (await decodeWireItemBodyText(twinItem, registryTwin.id)).rawBodyStr;
+          const redirectCheck = evaluateTwinResponseRedirect({
+            twin: registryTwin,
+            requestedUrl: normalizedUrl,
+            item: twinItem,
+            selfHost,
+          });
+          twinDirectUntrustedSoft404 = redirectCheck.directUntrustedSoft404;
+          if (twinItem && twinItem.outcome === 'ok' && twinBody.trim().length > 0 && redirectCheck.trusted) {
             formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
           } else if (registryTwin.fetchUrl === normalizedUrl && twinItem && twinItem.outcome !== 'ok') {
             reusedTwinFetchRes = twinRes;
@@ -5758,6 +5696,31 @@ export async function executeScrapeCall(params: {
           },
         };
       }
+      if (!formatted && twinItem && twinDirectUntrustedSoft404) {
+        await deleteOptionsScrapeCacheIfNoCache();
+        setActiveSpanAttribute('edgefetch.adapter_id', registryTwin.id, activeTracer ?? undefined);
+        return {
+          status: 200,
+          via: twinVia,
+          body: {
+            ok: true,
+            cached: false,
+            ...(isPrivateScrape ? { visibility: 'private' as const } : {}),
+            pipelineVersion: SCRAPE_PIPELINE_VERSION,
+            url: normalizedUrl,
+            finalUrl: normalizedUrl,
+            status: typeof twinItem.status === 'number' ? twinItem.status : 200,
+            via: twinVia,
+            rendered: false,
+            contentState: 'soft_404' as const,
+            contentStateReason: 'Twin response redirected to an untrusted host or error path.',
+            markdown: '',
+            metadata: {
+              contentType: twinItem.contentType ?? activeAccept,
+            },
+          },
+        };
+      }
       twinFallbackReason =
         twinDispatchStatus !== 0 && twinDispatchStatus !== 200
           ? `dispatch_http_${twinDispatchStatus}`
@@ -6153,12 +6116,8 @@ export async function executeScrapeCall(params: {
       }
     }
     const problemText = String(item.problem ?? 'Origin scrape did not return HTTP 2xx');
-    const rawErrBody = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
     const isPaymentRequiredErr = item.status === 402 || item.outcome === 'payment_required';
-    const errWaf = isPaymentRequiredErr
-      ? null
-      : ((item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
-        classifyWafAndChallenge({ status: typeof item.status === 'number' ? item.status : 0, rawBody: rawErrBody }));
+    const { rawErrBody, errWaf } = classifyWireErrorItemWaf(item, { skipPaymentRequired: isPaymentRequiredErr });
 
     // Ethical External Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) on local browser/transport failure (NEVER on robots.txt, 403, 429, or challenges!)
     const strictRobotsBlocksSpa2 =
@@ -8695,27 +8654,17 @@ export async function executeScrapeCall(params: {
   );
 
   // R4: Classify `contentState` ("active" | "closed_posting" | "soft_404" | "login_wall" | "empty_shell") with anti-false-positive vetoes!
-  const rawCtLowerForState = typeof item.contentType === 'string' ? item.contentType.toLowerCase() : '';
-  const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
-  const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
-  const isJsonOrXmlForState =
-    !isHtmlBody &&
-    !isPdfResponse &&
-    !isOriginMarkdown &&
-    rawBodyStr.length > 0 &&
-    (rawCtLowerForState.includes('json') ||
-      rawCtLowerForState.includes('xml') ||
-      trimmedRawPrefixForState === '{' ||
-      trimmedRawPrefixForState === '[' ||
-      trimmedRawPrefixForState === '<' ||
-      trimmedRawForState.startsWith('])}while(1);'));
-  const rawBodyForContentState = isHtmlBody
-    ? rawBodyStr.replace(/^\ufeff+/, '')
-    : isJsonOrXmlForState
-      ? trimmedRawForState.slice(0, 65_536)
-      : undefined;
+  const itemStatusForState = typeof item.status === 'number' ? item.status : 200;
+  const rawBodyForContentState = selectRawBodyForContentState({
+    rawBodyStr,
+    contentType: item.contentType,
+    status: itemStatusForState,
+    isHtml: isHtmlBody,
+    isPdf: isPdfResponse,
+    isOriginMarkdown,
+  });
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
-    status: typeof item.status === 'number' ? item.status : 200,
+    status: itemStatusForState,
     url: normalizedUrl,
     finalUrl,
     title: resolvedTitle,
@@ -9536,50 +9485,6 @@ export async function executeScrapeCall(params: {
     return { ...scrapeResult, body: { ...scrapeResult.body, visibility: 'private' as const } };
   }
   return scrapeResult;
-}
-
-/**
- * True when a twin fetch was redirected to the origin's error page (`/error`, `/404`, `/not-found`, ...), which many
- * sites serve with HTTP 200. Such a body must never be formatted as the requested document: GovInfo redirects a
- * missing `/content/pkg/.../html/*.htm` to `/error`, and the "Page Not Found" text came back as `ok: true`.
- */
-export function isTwinRedirectedToErrorPage(fetchUrl: string, item: Record<string, unknown> | undefined): boolean {
-  const finalUrl = typeof item?.finalUrl === 'string' ? item.finalUrl : '';
-  if (!finalUrl || finalUrl === fetchUrl) return false;
-  try {
-    const finParsed = new URL(finalUrl);
-    const initParsed = new URL(fetchUrl);
-    const finalPath = finParsed.pathname;
-    if (finalPath === initParsed.pathname) return false;
-    const finHost = finParsed.hostname.toLowerCase().replace(/\.$/, '');
-    const initHost = initParsed.hostname.toLowerCase().replace(/\.$/, '');
-    if (
-      (finHost === 'transtats.bts.gov' ||
-        finHost === 'www.transtats.bts.gov' ||
-        initHost === 'transtats.bts.gov' ||
-        initHost === 'www.transtats.bts.gov') &&
-      /^\/homepage\.asp\/?$/i.test(finalPath) &&
-      !/^\/homepage\.asp\/?$/i.test(initParsed.pathname)
-    ) {
-      return true;
-    }
-    if (
-      (finHost === 'strava.com' || finHost === 'www.strava.com') &&
-      /^\/register\/free\/?$/i.test(finalPath)
-    ) {
-      return true;
-    }
-    if (
-      (finHost === 'typeform.com' || finHost === 'www.typeform.com') &&
-      /^\/explore\/?$/i.test(finalPath) &&
-      /typeform-incorrecturl/i.test(finParsed.search)
-    ) {
-      return true;
-    }
-    return /^\/(?:[a-z]{2}(?:[-_][a-z]{2})?\/)?(?:errors?|40[34]|not-?found|page-?not-?found|notfound)(?:[/.]|$)/i.test(finalPath);
-  } catch {
-    return false;
-  }
 }
 
 /** The scrape's inline character budget: explicit `maxChars`, else the caller's `defaultMaxChars` (MCP), else none. */

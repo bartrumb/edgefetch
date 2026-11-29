@@ -6,102 +6,60 @@ import (
 )
 
 func TestClassifyDetectOnlyAllTargets(t *testing.T) {
-	refusedCases := []struct {
-		url         string
-		wantID      string
-		wantHandoff string
-	}{
-		{"https://www.amazon.com/dp/B09V3KXJPB", "amazon", ""},
-		{"https://amzn.to/3abc123", "amazon", ""},
-		{"https://www.linkedin.com/jobs/view/123456789", "linkedin", ""},
-		{"https://www.indeed.com/viewjob?jk=abcd1234", "indeed", ""},
-		{"https://www.glassdoor.com/Job/software-engineer-jobs-SRCH_KO0,17.htm", "glassdoor", ""},
-		{"https://www.zillow.com/homedetails/123-main-st/12345_zpid/", "zillow", ""},
-		{"https://www.facebook.com/meta", "facebook", ""},
-		{"https://www.instagram.com/openai/", "instagram", ""},
-		{"https://x.com/golang", "x-twitter", ""},
-		{"https://twitter.com/golang", "x-twitter", ""},
-		{"https://www.tiktok.com/@golang", "tiktok", ""},
-		{"https://www.yelp.com/biz/tartine-bakery-san-francisco", "yelp-html", ""},
-		{"https://pcl.uscourts.gov/pcl/index.jsf", "pacer-case-locator", "courtlistener"},
-		{"https://research.txcourts.gov/CourtRecordsSearch/", "state-court-portals", ""},
-		{"https://portal-tx.tylerhost.net/Portal/", "state-court-portals", ""},
-		{"https://brokercheck.finra.org/individual/summary/123456", "finra-brokercheck", ""},
-		{"https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?key=abc", "target", ""},
-		{"https://www.target.com/redsky_aggregations/v1/web/pdp_client_v1", "target", ""},
-		{"https://www.costco.com/widget.product.123.html", "costco-sams-club", ""},
-		{"https://www.samsclub.com/p/widget/prod123", "costco-sams-club", ""},
-		{"https://www.opentable.com/r/french-laundry-yountville", "dining-reservations", ""},
-		{"https://resy.com/cities/sf/tartine", "dining-reservations", ""},
-		{"https://www.toasttab.com/local/order/my-cafe", "dining-reservations", ""},
-		{"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard", "ncaa-espn", ""},
-		{"https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba", "ncaa-espn", ""},
-		{"https://data.ncaa.com/cas/ncaa/stats", "ncaa-espn", ""},
-		{"https://www.walmart.com/", "walmart", ""},
-		{"https://www.walmart.com/search?q=coffee", "walmart", ""},
-		{"https://walmart.com/browse/electronics/3944", "walmart", ""},
-		{"https://www.walmart.com/ip/not-an-item-id", "walmart", ""},
-	}
-
-	for _, tc := range refusedCases {
-		res := ClassifyDetectOnly(tc.url, "")
-		if !res.Matched {
-			t.Fatalf("expected %q to match detect-only", tc.url)
-		}
-		if res.ID != tc.wantID {
-			t.Fatalf("%q: expected id %q, got %q", tc.url, tc.wantID, res.ID)
-		}
-		if res.Status != "detect_only" {
-			t.Fatalf("%q: expected status detect_only, got %q", tc.url, res.Status)
-		}
-		if !strings.Contains(strings.ToLower(res.Guidance), "use the official api or user-authorized mcp") {
-			t.Fatalf("%q: guidance missing required phrase: %q", tc.url, res.Guidance)
-		}
-		if res.OfficialAPI == "" || res.RecommendedMCP == "" {
-			t.Fatalf("%q: expected officialApi and recommendedMcp, got %+v", tc.url, res)
-		}
-		if res.HandoffAdapter != tc.wantHandoff {
-			t.Fatalf("%q: expected handoffAdapter %q, got %q", tc.url, tc.wantHandoff, res.HandoffAdapter)
-		}
-		if res.AllowJSONLDFallback {
-			t.Fatalf("%q: expected allowJsonLdFallback=false on hard refusal", tc.url)
-		}
-	}
-
-	jsonLdFallbackCases := []struct {
-		url    string
-		wantID string
-	}{
-		{"https://www.target.com/p/widget/-/A-12345678", "target"},
-		{"https://www.espn.com/nfl/story/_/id/12345", "ncaa-espn"},
-		{"https://www.ncaa.com/news/basketball-men/article", "ncaa-espn"},
-	}
-	for _, tc := range jsonLdFallbackCases {
-		res := ClassifyDetectOnly(tc.url, "")
-		if !res.Matched || res.ID != tc.wantID || !res.AllowJSONLDFallback {
-			t.Fatalf("%q: expected matched=%q with allowJsonLdFallback=true, got %+v", tc.url, tc.wantID, res)
-		}
-	}
-
-	// Explicitly allowed / non-detect-only URLs:
-	allowedURLs := []string{
+	// Round 2 (M0): pre-fetch detect-only blocking is retired across the scraper/extractor;
+	// ClassifyDetectOnly must return Matched=false for all URLs and adapter IDs.
+	urls := []string{
+		"https://www.amazon.com/dp/B09V3KXJPB",
+		"https://amzn.to/3abc123",
+		"https://www.linkedin.com/jobs/view/123456789",
+		"https://www.indeed.com/viewjob?jk=abcd1234",
+		"https://www.glassdoor.com/Job/software-engineer-jobs-SRCH_KO0,17.htm",
+		"https://www.zillow.com/homedetails/123-main-st/12345_zpid/",
+		"https://www.facebook.com/meta",
+		"https://www.instagram.com/openai/",
+		"https://x.com/golang",
+		"https://twitter.com/golang",
+		"https://www.tiktok.com/@golang",
+		"https://www.yelp.com/biz/tartine-bakery-san-francisco",
+		"https://pcl.uscourts.gov/pcl/index.jsf",
+		"https://research.txcourts.gov/CourtRecordsSearch/",
+		"https://portal-tx.tylerhost.net/Portal/",
+		"https://brokercheck.finra.org/individual/summary/123456",
+		"https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?key=abc",
+		"https://www.target.com/redsky_aggregations/v1/web/pdp_client_v1",
+		"https://www.target.com/p/widget/-/A-12345678",
+		"https://www.costco.com/widget.product.123.html",
+		"https://www.samsclub.com/p/widget/prod123",
+		"https://www.opentable.com/r/french-laundry-yountville",
+		"https://resy.com/cities/sf/tartine",
+		"https://www.toasttab.com/local/order/my-cafe",
+		"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
+		"https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba",
+		"https://data.ncaa.com/cas/ncaa/stats",
+		"https://www.espn.com/nfl/story/_/id/12345",
+		"https://www.ncaa.com/news/basketball-men/article",
+		"https://www.walmart.com/",
+		"https://www.walmart.com/search?q=coffee",
+		"https://walmart.com/browse/electronics/3944",
+		"https://www.walmart.com/ip/not-an-item-id",
 		"https://api.yelp.com/v3/businesses/search",
 		"https://www.dice.com/jobs/detail/software-engineer",
 		"https://www.courtlistener.com/docket/12345/",
 		"https://example.com/products/widget",
 		"https://www.walmart.com/ip/132000132",
-		"https://www.walmart.com/ip/stainless-steel-french-press/132000132",
 		"https://developer.api.walmart.com/api-proxy/service/affil/product/v2/items/132000132",
 	}
-	for _, u := range allowedURLs {
+
+	for _, u := range urls {
 		if res := ClassifyDetectOnly(u, ""); res.Matched {
-			t.Fatalf("expected %q NOT to match detect-only, got %+v", u, res)
+			t.Fatalf("expected %q NOT to match detect-only after M0 retirement, got %+v", u, res)
 		}
 	}
 
-	// Adapter-ID lookup without URL:
-	if res := ClassifyDetectOnly("", "pacer-case-locator"); !res.Matched || res.HandoffAdapter != "courtlistener" {
-		t.Fatalf("expected adapterId pacer-case-locator match, got %+v", res)
+	for _, id := range []string{"amazon", "linkedin", "pacer-case-locator", "target", "costco-sams-club", "dining-reservations", "ncaa-espn", "finra-brokercheck", "state-court-portals"} {
+		if res := ClassifyDetectOnly("", id); res.Matched {
+			t.Fatalf("expected adapterId %q NOT to match detect-only after M0 retirement, got %+v", id, res)
+		}
 	}
 }
 

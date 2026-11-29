@@ -1,15 +1,22 @@
 {
   "adapterId": "costco-sams-club",
-  "mode": "detect-only",
-  "inputUrl": "https://www.costco.com/kirkland-signature-olive-oil.product.100138.html",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectAllowJsonLdFallback": false,
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mode": "html",
+  "inputUrl": "https://www.costco.com/p/-/costco-shop-card/10024438",
+  "mockPayload": "<!doctype html><html><head><title>Costco Shop Card | Costco</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Costco Shop Card\",\"sku\":\"1695786\",\"description\":\"Redeemable toward merchandise at Costco warehouses and online.\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Costco\"},\"offers\":{\"@type\":\"Offer\",\"price\":25,\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/OutOfStock\"},\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":4.06,\"ratingCount\":2072}}</script></head><body><h1>Costco Shop Card</h1></body></html>",
+  "samsUrl": "https://www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393",
+  "mockSamsHtml": "<!doctype html><html><head><title>TNT Fireworks Revolution Rumble - Samsclub.com</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"TNT Fireworks Revolution Rumble\",\"sku\":\"20020700393\",\"gtin13\":\"027736055883\",\"brand\":{\"@type\":\"Brand\",\"name\":\"TNT Fireworks\"},\"description\":\"Assorted fireworks fountain pack.\",\"offers\":[{\"@type\":\"Offer\",\"price\":\"49.98\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}]}</script></head><body><h1>TNT Fireworks Revolution Rumble</h1><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"initialData\":{\"data\":{\"product\":{\"usItemId\":\"20020700393\",\"name\":\"TNT Fireworks Revolution Rumble\",\"brand\":\"TNT Fireworks\",\"upc\":\"027736055883\",\"availabilityStatus\":\"IN_STOCK\",\"priceInfo\":{\"currentPrice\":{\"price\":49.98,\"currencyUnit\":\"USD\"}}}}}}}}</script></body></html>",
+  "expectTitleIncludes": "Costco Shop Card",
+  "expectMarkdownIncludes": [
+    "Costco Shop Card",
+    "1695786",
+    "25.00 USD",
+    "OutOfStock"
+  ],
   "negativeCases": [
     {
       "name": "http-404",
       "status": 404,
-      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Uh-oh...</h1><p>We couldn't find that page.</p></body></html>"
     },
     {
       "name": "redirect-to-error",
@@ -18,14 +25,14 @@
       "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
     },
     {
-      "name": "maintenance-page",
-      "status": 503,
-      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+      "name": "kasada-429-bot-gate",
+      "status": 429,
+      "payload": "<html><head><title>Costco Wholesale</title><script>window.KPSDK={};</script><script src=\"/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/ips.js?KP_UIDz=abc123\"></script></head><body></body></html>"
     },
     {
       "name": "empty-spa-shell",
       "status": 200,
-      "payload": "<!doctype html><html><head><title>Costco</title></head><body><div id=\"root\"></div></body></html>"
+      "payload": "<!doctype html><html><head><title>Costco</title></head><body><div id=\"__next\"></div></body></html>"
     }
   ]
 }

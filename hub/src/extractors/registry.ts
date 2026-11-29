@@ -297,7 +297,7 @@ export function resolveSiteExtractorTwin(
   const host = u.hostname.toLowerCase();
   const path = u.pathname;
   const parts = path.split('/').filter(Boolean);
-  const ctx = { url: u, urlStr, host, path, parts, allowPageKeyTwins: Boolean(opts?.allowPageKeyTwins) };
+  const ctx = { url: u, urlStr, host, path, parts, allowPageKeyTwins: opts?.allowPageKeyTwins !== false };
 
   const wrapResolvedTwin = (adapterId: string, twin: SiteExtractorTwin | null): SiteExtractorTwin | null => {
     if (!twin || !isSafePublicTwinUrl(twin.fetchUrl)) return null;
@@ -325,7 +325,7 @@ export function resolveSiteExtractorTwin(
     const fastRes = runAdapterSyncInBulkhead(
       'declarative-registry',
       (inp) => resolveBuiltInDeclarativeTwinFast(inp.reqUrl, inp.allowPageKeyTwins),
-      { reqUrl: u.toString(), allowPageKeyTwins: Boolean(opts?.allowPageKeyTwins) },
+      { reqUrl: u.toString(), allowPageKeyTwins: opts?.allowPageKeyTwins !== false },
     );
     if (!fastRes.ok || !fastRes.value) return null;
     return wrapResolvedTwin(fastRes.value.id, fastRes.value);

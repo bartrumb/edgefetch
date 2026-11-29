@@ -1,0 +1,42 @@
+{
+  "adapterId": "staffing-ats-pack",
+  "mode": "html",
+  "inputUrl": "https://jobs.crelate.com/portal/promotive",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Promotive Staffing Jobs | Crelate</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Senior Embedded Firmware Engineer\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Promotive Staffing\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"San Diego\",\"addressRegion\":\"CA\",\"addressCountry\":\"US\"}},\"employmentType\":\"CONTRACT\",\"datePosted\":\"2026-11-21\",\"description\":\"<p>Design real-time RTOS firmware in C and Rust for industrial robotics.</p>\"}</script></head><body><h1>Senior Embedded Firmware Engineer</h1><div class=\"portal-job\"><p>Crelate Portal</p></div></body></html>",
+  "expectTitleIncludes": "Senior Embedded Firmware Engineer",
+  "expectMarkdownIncludes": [
+    "Promotive Staffing",
+    "San Diego, CA, US",
+    "2026-11-21",
+    "RTOS firmware"
+  ],
+  "negativeCases": [
+    {
+      "name": "organization-portal-disabled",
+      "status": 200,
+      "finalUrl": "https://jobs.crelate.com/Public/DisabledPortal",
+      "payload": "<!doctype html><html><head><title>Organization Portal Disabled</title></head><body><h1>Organization Portal Disabled</h1><p>This job board is currently disabled.</p></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jobs.crelate.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

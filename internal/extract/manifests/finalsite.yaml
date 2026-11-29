@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: Finalsite (#217)
+id: finalsite
+name: "Finalsite K-12 & Independent Schools"
+category: public-records
+description: "Extracts Finalsite K-12 school and independent school calendar events, news announcements, and resource blocks from /fs/ and fsElement DOM."
+domains:
+  - www.finalsite.com
+  - finalsite.com
+  - www.greenwichschools.org
+  - www.choate.edu
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 5000
+exampleUrls:
+  - "https://www.greenwichschools.org/calendar"
+  - "https://www.choate.edu/"
+
+htmlRoutes:
+  - id: finalsite
+    match:
+      exactSegments: false
+    mode: finalsite_html

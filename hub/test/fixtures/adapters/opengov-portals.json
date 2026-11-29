@@ -1,0 +1,35 @@
+{
+  "adapterId": "opengov-portals",
+  "mode": "html",
+  "inputUrl": "https://torranceca.opengov.com/transparency",
+  "mockPayload": "<!doctype html><html><head><title>City of Torrance Transparency Portal</title><meta name=\"description\" content=\"Official City of Torrance open budget and financial transparency portal.\"></head><body><script>window.gon = {\"entity\":{\"name\":\"City of Torrance\"},\"currentFiscalYear\":\"2026\",\"views\":[{\"id\":\"v1\",\"title\":\"FY 2026 Annual Operating Budget\"}]};</script><div id=\"App\"><h1>City of Torrance Financial Transparency</h1><p>Explore annual operating budgets, general fund revenues, departmental expenditures, and capital improvement projects.</p></div></body></html>",
+  "expectTitleIncludes": "City of Torrance",
+  "expectMarkdownIncludes": [
+    "OpenGov Portal",
+    "City of Torrance",
+    "2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>OpenGov — Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://torranceca.opengov.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

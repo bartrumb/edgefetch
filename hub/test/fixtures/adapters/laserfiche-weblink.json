@@ -17,9 +17,20 @@
       "payload": "{\"data\":{\"name\":null,\"folderId\":0,\"results\":null,\"failed\":true}}"
     },
     {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://cc-publicdocs.santa-ana.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
       "name": "maintenance-or-block",
       "status": 503,
       "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
     }
   ]
 }

@@ -1,0 +1,44 @@
+# Shared Go + TypeScript Declarative Site Adapter: ArcGIS Hub (#213)
+id: arcgis-hub
+name: Esri ArcGIS Hub Open Data Portals
+category: public-records
+description: "Extracts ArcGIS Hub /api/v3/datasets (with sparse field projection) and /api/search/v1 OGC GeoJSON item collections plus hydrated HTML."
+domains:
+  - hub.arcgis.com
+  - "*.hub.arcgis.com"
+  - "*.opendata.arcgis.com"
+  - opendata.dc.gov
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://hub.arcgis.com/api/search/v1/collections/all/items?limit=3"
+  - "https://opendata.dc.gov/api/v3/datasets?page[size]=1"
+
+routes:
+  - match:
+      pathPrefix: /api/v3/datasets
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        "fields[datasets]": "name,description,owner,modified,created,url,orgName,recordCount,licenseInfo,tags,hubType"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: arcgis_hub_json
+
+  - match:
+      pathPrefix: /api/search/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: "application/geo+json, application/json"
+      maxBytes: 4194304
+    extract:
+      jsonMode: arcgis_hub_json
+
+htmlRoutes:
+  - id: arcgis-hub
+    match:
+      exactSegments: false
+    mode: arcgis_hub_html

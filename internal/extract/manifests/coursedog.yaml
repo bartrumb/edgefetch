@@ -1,0 +1,36 @@
+# Shared Go + TypeScript Declarative Site Adapter: Coursedog (#222)
+id: coursedog
+name: "Coursedog University Catalogs"
+category: public-records
+description: "Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendered catalog DOM alongside public Coursedog JSON API routes."
+domains:
+  - "*.coursedog.com"
+  - catalog.pratt.edu
+  - catalogs.umn.edu
+universalEngine: true
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://app.coursedog.com/api/v1/cm/umn/courses/search"
+  - "https://catalog.pratt.edu/courses"
+  - "https://catalogs.umn.edu/"
+
+routes:
+  - match:
+      hosts:
+        - app.coursedog.com
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: coursedog_json
+
+htmlRoutes:
+  - id: coursedog
+    match:
+      exactSegments: false
+    mode: coursedog_html

@@ -302,7 +302,61 @@ func round2FormatODSDataset(parsed any, host string) *DeclarativeFormattedDoc {
 	metas, _ := obj["metas"].(map[string]any)
 	def, _ := metas["default"].(map[string]any)
 	if id == "" || def == nil {
-		return nil
+		results, hasList := obj["results"].([]any)
+		if !hasList || len(results) == 0 {
+			return nil
+		}
+		var recs []map[string]any
+		var sb strings.Builder
+		totalF, _ := jsonValueToFloat(obj["total_count"])
+		total := max(int(totalF), len(results))
+		title := host + " Opendatasoft catalog"
+		sb.WriteString("# " + round2Inline(title) + "\n\n")
+		round2Bullet(&sb, "Portal", "`"+host+"` (Opendatasoft)")
+		round2Bullet(&sb, "Datasets", round2Countf("%d total (showing %d)", total, min(len(results), round2MaxRecords)))
+		sb.WriteString("\n")
+		round2TableHeader(&sb, []string{"Dataset", "Dataset ID", "Publisher", "Modified"})
+		for _, el := range results {
+			if len(recs) >= round2MaxRecords {
+				break
+			}
+			dm, ok := el.(map[string]any)
+			if !ok {
+				continue
+			}
+			did := round2Plain(dm["dataset_id"], 160)
+			dmetas, _ := dm["metas"].(map[string]any)
+			ddef, _ := dmetas["default"].(map[string]any)
+			if did == "" || ddef == nil {
+				continue
+			}
+			dt := round2Plain(ddef["title"], 240)
+			if dt == "" {
+				dt = did
+			}
+			dp := round2Plain(ddef["publisher"], 160)
+			dmMod := round2Plain(ddef["modified"], 40)
+			round2TableRow(&sb, []string{round2Cell(dt), "`" + did + "`", round2Cell(dp), round2Cell(sliceRunesMax(dmMod, 10))})
+			rec := map[string]any{"datasetId": did, "title": dt}
+			if dp != "" {
+				rec["publisher"] = dp
+			}
+			if dmMod != "" {
+				rec["modified"] = dmMod
+			}
+			recs = append(recs, rec)
+		}
+		if len(recs) == 0 {
+			return nil
+		}
+		return &DeclarativeFormattedDoc{
+			Title:     title,
+			Markdown:  sb.String(),
+			Records:   recs,
+			Total:     round2Total(total),
+			Returned:  round2Total(len(recs)),
+			Truncated: wave2dDevBoolPtr(total > len(recs)),
+		}
 	}
 	title := round2Plain(def["title"], 300)
 	if title == "" {
@@ -387,6 +441,9 @@ func round2FormatTaleo(parsed any, host string, params map[string]string) *Decla
 		return nil
 	}
 	if unavailable, _ := obj["careerSectionUnAvailable"].(bool); unavailable {
+		return nil
+	}
+	if len(reqs) == 0 {
 		return nil
 	}
 	total := len(reqs)

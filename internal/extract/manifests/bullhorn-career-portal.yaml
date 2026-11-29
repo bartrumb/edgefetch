@@ -1,0 +1,40 @@
+# Shared Go + TypeScript Declarative Site Adapter: Bullhorn Career Portal (#227)
+id: bullhorn-career-portal
+name: "Bullhorn Career Portal"
+category: jobs
+description: "Extracts open JobOrder listings from public-rest*.bullhornstaffing.com REST endpoints and hydrated Bullhorn Career Portal pages while rejecting errors.badCorpToken and empty results."
+domains:
+  - "*.bullhornstaffing.com"
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25"
+
+routes:
+  # Public Bullhorn REST JobOrder search or entity lookup
+  - match:
+      hostSubdomain:
+        suffix: .bullhornstaffing.com
+        param: cluster
+        reserved:
+          - www
+          - login
+          - auth
+          - static
+      pathPrefix: /rest-services/
+      pathContainsSegment: JobOrder
+      exactSegments: false
+    twin:
+      id: bullhorn-career-portal
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: bullhorn_joborder_json
+
+htmlRoutes:
+  - id: bullhorn-career-portal
+    mode: bullhorn_portal_html
+    match:
+      exactSegments: false

@@ -1,0 +1,41 @@
+{
+  "adapterId": "canvas-public-courses",
+  "mode": "twin",
+  "inputUrl": "https://ocw.instructure.com/api/v1/courses/44012",
+  "expectedFetchUrl": "https://ocw.instructure.com/api/v1/courses/44012",
+  "mockPayload": "{\"id\":44012,\"name\":\"Introduction to Distributed Systems\",\"course_code\":\"CS 440\",\"workflow_state\":\"available\",\"is_public\":true,\"term\":{\"name\":\"Fall 2026\"},\"syllabus_body\":\"<p>Topics include consensus, Raft, Paxos, and fault-tolerant replicated storage.</p>\"}",
+  "expectTitleIncludes": "Introduction to Distributed Systems",
+  "expectMarkdownIncludes": [
+    "CS 440",
+    "Canvas LMS",
+    "Raft, Paxos"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[{\"message\":\"The specified resource does not exist.\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ocw.instructure.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Free-for-Teacher Platform</h1><p>This service is temporarily unavailable due to scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/canvas.js\"></script></body></html>"
+    },
+    {
+      "name": "unauthorized-json",
+      "status": 401,
+      "payload": "{\"errors\":[{\"message\":\"user authorization required\"}],\"status\":\"unauthorized\"}"
+    }
+  ]
+}

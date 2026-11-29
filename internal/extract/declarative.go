@@ -881,6 +881,37 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.zendesk.com":        true,
 	"*.giant-bicycles.com": true,
 	"*.liv-cycling.com":    true,
+	// Wave 3 B1 Category A
+	"*.civicclerk.com":      true,
+	"*.primegov.com":        true,
+	"*.escribemeetings.com": true,
+	"*.novusagenda.com":     true,
+	"*.civicweb.net":        true,
+	"*.opengov.com":         true,
+	"*.bonfirehub.com":      true,
+	"*.hub.arcgis.com":      true,
+	"*.opendata.arcgis.com": true,
+	"*.opendatasoft.com":    true,
+	"*.junar.com":           true,
+	// Wave 3 B1 Category B
+	"*.edlio.com":             true,
+	"*.apptegy.us":            true,
+	"*.sites.thrillshare.com": true,
+	"*.acalog.com":            true,
+	"*.coursedog.com":         true,
+	"*.instructure.com":       true,
+	// Wave 3 B1 Category C
+	"*.governmentjobs.com":   true,
+	"*.schooljobs.com":       true,
+	"*.bullhornstaffing.com": true,
+	"*.taleo.net":            true,
+	"*.paradox.ai":           true,
+	"*.jobdiva.com":          true,
+	"*.ceipal.com":           true,
+	"*.zohorecruit.com":      true,
+	"*.freshteam.com":        true,
+	"*.homerun.co":           true,
+	"*.healthcaresource.com": true,
 }
 
 var reservedCoreATSDomainsGo = map[string]bool{
@@ -905,6 +936,10 @@ var approvedSAPATSExactExemptionsGo = map[string]bool{
 	"enterprise-ats:jobs.jobvite.com":         true,
 	"gem-ats:jobs.gem.com":                    true,
 	"ukg-paylocity-dover:jobs.dover.com":      true,
+	"paradox-olivia:jobs.mchire.com":          true,
+	"staffing-ats-pack:jobs.crelate.com":      true,
+	"smb-ats-full:jobs.manatal.com":           true,
+	"edu-job-boards:jobs.chronicle.com":       true,
 }
 
 func claimedRegistrableDomainsGo(domains []string) map[string]bool {
@@ -4926,6 +4961,9 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave2dSportsMiscTextMode(ext.TextMode) {
 		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3GovTextMode(ext.TextMode) {
+		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5726,6 +5764,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2UpgradedJSONMode(ext.JSONMode) {
 		return FormatWave2UpgradedJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3GovJSONMode(ext.JSONMode) {
+		return FormatWave3GovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3EduJSONMode(ext.JSONMode) {
+		return FormatWave3EduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3JobsPublicJSONMode(ext.JSONMode) {
+		return FormatWave3JobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

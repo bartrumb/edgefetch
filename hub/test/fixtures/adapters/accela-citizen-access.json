@@ -1,0 +1,35 @@
+{
+  "adapterId": "accela-citizen-access",
+  "mode": "html",
+  "inputUrl": "https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO",
+  "mockPayload": "<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><span id=\"ctl00_PlaceHolderMain_lblPermitNumber\">PMT-3398658</span><span id=\"ctl00_PlaceHolderMain_lblPermitType\">Combination Building Permit</span><span id=\"ctl00_PlaceHolderMain_lblRecordStatus\">Closed</span><span id=\"ctl00_PlaceHolderMain_lblExpirtionDate\">2027-06-30</span><div id=\"ctl00_PlaceHolderMain_divWorkLocation\">1200 Third Ave, San Diego, CA 92101</div><div id=\"ctl00_PlaceHolderMain_divProjectDescription\">Tenant improvement and interior electrical upgrade for municipal office suite.</div></body></html>",
+  "expectTitleIncludes": "PMT-3398658",
+  "expectMarkdownIncludes": [
+    "PMT-3398658",
+    "Combination Building Permit",
+    "1200 Third Ave, San Diego, CA 92101"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://aca-prod.accela.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

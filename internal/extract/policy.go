@@ -252,7 +252,7 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 	return pol
 }
 
-// ResolveAdapterPolicyForURL resolves merged built-in host policy + non-universal manifest policy for a URL.
+// ResolveAdapterPolicyForURL resolves merged built-in host policy + manifest policy (including exact/wildcard universal manifests with explicit policy metadata) for a URL.
 func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 	u, err := url.Parse(strings.TrimSpace(urlStr))
 	if err != nil {
@@ -279,22 +279,35 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 			cands = append(cands, a)
 		}
 	}
+	var fallbackAdapterID string
 	for _, a := range reg.byHost[host] {
+		if fallbackAdapterID == "" && a != nil {
+			fallbackAdapterID = a.ID
+		}
 		push(a, true)
 	}
 	for _, w := range reg.wildcards {
 		switch w.kind {
 		case "suffix":
 			if strings.HasSuffix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter, false)
+				if fallbackAdapterID == "" && w.adapter != nil && !w.adapter.UniversalEngine {
+					fallbackAdapterID = w.adapter.ID
+				}
+				push(w.adapter, true)
 			}
 		case "prefix":
 			if strings.HasPrefix(host, w.pattern) && len(host) > len(w.pattern) {
-				push(w.adapter, false)
+				if fallbackAdapterID == "" && w.adapter != nil && !w.adapter.UniversalEngine {
+					fallbackAdapterID = w.adapter.ID
+				}
+				push(w.adapter, true)
 			}
 		case "infix":
 			if matchesHostPatternLinearGo(host, w.pattern) {
-				push(w.adapter, false)
+				if fallbackAdapterID == "" && w.adapter != nil && !w.adapter.UniversalEngine {
+					fallbackAdapterID = w.adapter.ID
+				}
+				push(w.adapter, true)
 			}
 		}
 	}
@@ -322,6 +335,9 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 		if cand.StrictRobots {
 			merged.StrictRobots = true
 		}
+	}
+	if merged.AdapterID == "" && fallbackAdapterID != "" {
+		merged.AdapterID = fallbackAdapterID
 	}
 	return merged
 }

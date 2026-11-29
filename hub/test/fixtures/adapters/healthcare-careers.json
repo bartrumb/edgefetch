@@ -1,0 +1,41 @@
+{
+  "adapterId": "healthcare-careers",
+  "mode": "html",
+  "inputUrl": "https://pm.healthcaresource.com/CS/midwesthealth#/job/98123",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>ICU Charge Nurse | Midwest Health</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"ICU Charge Nurse\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Midwest Health System\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Madison\",\"addressRegion\":\"WI\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-21\",\"description\":\"<p>Coordinate critical care nursing teams in a 32-bed Magnet-designated intensive care unit.</p>\"}</script></head><body><h1 id=\"jobTitle\">ICU Charge Nurse</h1><div id=\"jobDescription\"><p>Coordinate critical care nursing teams in a 32-bed Magnet-designated intensive care unit.</p></div></body></html>",
+  "expectTitleIncludes": "ICU Charge Nurse",
+  "expectMarkdownIncludes": [
+    "Midwest Health System",
+    "Madison, WI, US",
+    "2026-11-21",
+    "Magnet-designated intensive care unit"
+  ],
+  "negativeCases": [
+    {
+      "name": "healthcaresource-application-error",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Application Error</title></head><body><p>You have encountered a system error. Please verify that you have entered the correct URL .</p></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-browser-verification\">Checking your browser before accessing...</div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://pm.healthcaresource.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Careers</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

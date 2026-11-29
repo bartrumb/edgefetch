@@ -20,6 +20,10 @@ routes:
         - "jobs.dover.com"
         - "app.dover.com"
         - "*.dover.com"
+        - "jobs.mchire.com"
+        - "jobs.crelate.com"
+        - "jobs.manatal.com"
+        - "jobs.chronicle.com"
     twin:
       id: jibe-careers
       fetchUrl: "{requestUrl}"
@@ -142,6 +146,10 @@ routes:
         - "jobs.dover.com"
         - "app.dover.com"
         - "*.dover.com"
+        - "jobs.mchire.com"
+        - "jobs.crelate.com"
+        - "jobs.manatal.com"
+        - "jobs.chronicle.com"
     twin:
       id: sap-rmk-jibe
       fetchUrl: "{requestUrl}"
@@ -190,6 +198,10 @@ htmlRoutes:
         - "jobs.dover.com"
         - "app.dover.com"
         - "*.dover.com"
+        - "jobs.mchire.com"
+        - "jobs.crelate.com"
+        - "jobs.manatal.com"
+        - "jobs.chronicle.com"
     xml:
       mode: items_table
       requireAnyTags:

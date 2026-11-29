@@ -1,0 +1,35 @@
+{
+  "adapterId": "blackboard-wcm",
+  "mode": "html",
+  "inputUrl": "https://www.bhusd.org/calendar",
+  "mockPayload": "<!doctype html><html><head><title>District Calendar | Beverly Hills Unified</title><meta property=\"og:site_name\" content=\"Beverly Hills Unified School District\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"EducationalOrganization\",\"name\":\"Beverly Hills Unified School District\"}</script></head><body><h1>Upcoming District Events</h1><div class=\"cs-calendar\"><div class=\"news-item\"><a href=\"/media/filter/news/42\">Winter Robotics Showcase</a></div></div></body></html>",
+  "expectTitleIncludes": "Upcoming District Events",
+  "expectMarkdownIncludes": [
+    "Beverly Hills Unified School District",
+    "SchoolMessenger Presence",
+    "Winter Robotics Showcase"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.bhusd.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><div class=\"cs-calendar\">Error</div></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>District website is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><app-root></app-root><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

@@ -16,9 +16,20 @@
       "payload": "{\"message\":\"Not found\",\"status\":404}"
     },
     {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.medicaid.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
       "name": "maintenance-or-block",
       "status": 503,
       "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-dataset-array",
+      "status": 200,
+      "payload": "[]"
     }
   ]
 }

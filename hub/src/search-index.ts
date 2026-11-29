@@ -1560,6 +1560,7 @@ export async function executeExtractCall(params: {
       status: number;
       cached: boolean;
       title?: string;
+      extractorId?: string;
       markdown?: string;
       jobPosting?: StructuredJobPosting;
       contentState?: ContentState;
@@ -2572,6 +2573,7 @@ export async function executeExtractCall(params: {
               status: typeof r.status === 'number' ? r.status : 200,
               cached: false,
               title: twinOut.title,
+              extractorId: twinSpec.id,
               contentState: twinState.state,
               markdown: redactPii ? redactPiiText(sanitizedTwin) : sanitizedTwin,
               truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
@@ -2757,6 +2759,7 @@ export async function executeExtractCall(params: {
       const structuredDoc = icsDoc || feedDoc || jsonDoc || csvDoc || patchDoc || srcDoc;
       let md: string;
       let title: string | undefined;
+      let extractorId: string | undefined;
       let jobPosting: StructuredJobPosting | undefined;
       let contentSource: 'meta-description' | 'ssr-hydration' | undefined;
 
@@ -2855,6 +2858,7 @@ export async function executeExtractCall(params: {
             fetchBoundedTwin: fetchBoundedForExtract,
           });
           if (compRes && compRes.doc.markdown.trim()) {
+            extractorId = compRes.extractorId;
             setActiveSpanAttribute('edgefetch.adapter_id', compRes.extractorId, activeTracer ?? undefined);
             platformCompDoc = {
               extractorId: compRes.extractorId,
@@ -3038,6 +3042,7 @@ export async function executeExtractCall(params: {
           contentSource = 'meta-description';
         }
         if (!platformCompDoc && extracted?.extractorId) {
+          extractorId = extracted.extractorId;
           setActiveSpanAttribute('edgefetch.adapter_id', extracted.extractorId, activeTracer ?? undefined);
         }
       }
@@ -3109,6 +3114,7 @@ export async function executeExtractCall(params: {
         status: typeof r.status === 'number' ? r.status : 200,
         cached: false,
         ...(title ? { title } : {}),
+        ...(extractorId ? { extractorId } : {}),
         ...(jobPosting ? { jobPosting } : {}),
         contentState: stateRes.state,
         ...(contentSource ? { contentSource } : {}),
@@ -3246,6 +3252,7 @@ export async function executeExtractCall(params: {
         status: entry.status,
         cached: entry.cached,
         ...(safeFinalTitle ? { title: safeFinalTitle } : {}),
+        ...(entry.extractorId ? { extractorId: entry.extractorId } : {}),
         ...(entry.contentState ? { contentState: entry.contentState } : {}),
         ...(entry.contentSource ? { contentSource: entry.contentSource } : {}),
         ...(entry.waybackSnapshotUrl ? { waybackSnapshotUrl: entry.waybackSnapshotUrl, waybackTimestamp: entry.waybackTimestamp } : {}),
@@ -3294,6 +3301,7 @@ export async function executeExtractCall(params: {
       status: entry.status,
       cached: entry.cached,
       ...(safeFinalTitle ? { title: safeFinalTitle } : {}),
+      ...(entry.extractorId ? { extractorId: entry.extractorId } : {}),
       ...(entry.contentState ? { contentState: entry.contentState } : {}),
       ...(entry.contentSource ? { contentSource: entry.contentSource } : {}),
       ...(entry.waybackSnapshotUrl ? { waybackSnapshotUrl: entry.waybackSnapshotUrl, waybackTimestamp: entry.waybackTimestamp } : {}),

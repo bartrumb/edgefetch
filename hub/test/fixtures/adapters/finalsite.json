@@ -1,0 +1,36 @@
+{
+  "adapterId": "finalsite",
+  "mode": "html",
+  "inputUrl": "https://www.greenwichschools.org/calendar",
+  "mockPayload": "<!doctype html><html><head><title>Calendar | Greenwich Public Schools</title><meta property=\"og:site_name\" content=\"Greenwich Public Schools\"><link rel=\"stylesheet\" href=\"https://resources.finalsite.net/css/main.css\"></head><body><h1>District Calendar</h1><div class=\"fsElement fsCalendar\"><div class=\"fsCalendarEvent\"><a href=\"/calendar/event-details/~occur-id/991\">Board of Education Regular Meeting</a><span class=\"fsDate\">2026-12-03</span></div></div><div class=\"fsElement fsResource\"><a href=\"/fs/resource-manager/view/abc-123\">2026-27 Academic Calendar PDF</a></div></body></html>",
+  "expectTitleIncludes": "District Calendar",
+  "expectMarkdownIncludes": [
+    "Greenwich Public Schools",
+    "Finalsite",
+    "Board of Education Regular Meeting",
+    "2026-27 Academic Calendar PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found - Greenwich Public Schools</title></head><body><h1>404 - Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.greenwichschools.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><div class=\"fsElement\">Page Error</div></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This Finalsite portal is temporarily unavailable due to scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

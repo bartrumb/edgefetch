@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: ChamberMaster / GrowthZone Directories (#242)
+id: chambermaster-growthzone
+name: ChamberMaster / GrowthZone Chamber Directories
+category: commerce-social
+description: "Universal extractor for chamber-of-commerce member directories hosted on ChamberMaster / GrowthZone (/list/ category and search pages, /list/member/<slug> detail pages): member name, address, phone, website, hours, categories, and description."
+domains:
+  - business.fortworthchamber.com
+universalEngine: true
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://business.fortworthchamber.com/list/category/apartments-25"
+  - "https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786"
+
+htmlRoutes:
+  - id: chambermaster-growthzone
+    match:
+      pathPrefix: /list
+      exactSegments: false
+    mode: chambermaster_html

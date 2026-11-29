@@ -1,0 +1,48 @@
+# Shared Go + TypeScript Declarative Site Adapter: Oracle Taleo Career Sections (#228)
+id: taleo-full
+name: Oracle Taleo Career Section Job Search
+category: jobs
+description: "Formats Oracle Taleo career-section job boards via the public /careersection/rest/jobboard/searchjobs endpoint the career page itself calls (portal id from the page): title, location, posted date, contest number, total open requisitions. Add &section=<careersection> to get job-detail links."
+domains:
+  - hdr.taleo.net
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 3000
+strict_robots: true
+exampleUrls:
+  - "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .taleo.net
+        param: tenant
+        reserved:
+          - www
+      pathEquals:
+        - /careersection/rest/jobboard/searchjobs
+      queryParams:
+        - name: portal
+          param: portal
+          charset: digits
+          minLen: 4
+          maxLen: 20
+        - name: section
+          param: section
+          charset: slug
+          minLen: 1
+          maxLen: 40
+          optional: true
+    twin:
+      fetchUrl: "https://{host}/careersection/rest/jobboard/searchjobs?lang=en&portal={portal}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      headers:
+        tz: "GMT-06:00"
+        tzname: "America/Chicago"
+      requestBody: '{"multilineEnabled":false,"sortingSelection":{"sortBySelectionParam":"3","ascendingSortingOrder":"false"},"fieldData":{"fields":{"KEYWORD":"","LOCATION":""},"valid":true},"filterSelectionParam":{"searchFilterSelections":[]},"advancedSearchFiltersSelectionParam":{"searchFilterSelections":[]},"pageNo":1}'
+      maxBytes: 4194304
+    extract:
+      jsonMode: taleo_searchjobs_json

@@ -4592,6 +4592,8 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 			out = Wave2dLocalRunHTML(hr.Mode, ctx, extractorID)
 		} else if IsWave2dSportsMiscHTMLMode(hr.Mode) {
 			out = Wave2dSportsMiscRunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
+		} else if IsRound2HTMLMode(hr.Mode) {
+			out = Round2RunHTML(hr.Mode, ctx.rawHTML, ctx.baseURL, extractorID)
 		} else if extFn := getExternalHTMLModeLazy(hr.Mode); extFn != nil {
 			out = extFn(ctx.rawHTML, ctx.baseURL, ctx.getMD, extractorID)
 		} else {

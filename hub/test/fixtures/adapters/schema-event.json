@@ -1,0 +1,23 @@
+{
+  "adapterId": "schema-event",
+  "mode": "html",
+  "inputUrl": "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/",
+  "mockPayload": "<!doctype html><html lang=\"en-US\"><head><title>Crescent City Farmers Market - New Orleans City Park</title><script type=\"application/ld+json\">[{\"@context\": \"http://schema.org\", \"@type\": \"Event\", \"name\": \"Crescent City Farmers Market\", \"description\": \"&lt;p&gt;https://www.crescentcityfarmersmarket.org/our-markets/city-park-sunday&lt;/p&gt;\\\\n\", \"image\": \"https://neworleanscitypark.org/wp-content/uploads/2022/12/City-Park-2022-514-2.jpg\", \"url\": \"https://neworleanscitypark.org/event/crescent-city-farmers-market-3-2-2-2-2-2/2026-11-29/\", \"eventAttendanceMode\": \"https://schema.org/OfflineEventAttendanceMode\", \"eventStatus\": \"https://schema.org/EventScheduled\", \"location\": {\"@type\": \"Place\", \"name\": \"City Putt, New Orleans City Park\", \"address\": {\"@type\": \"PostalAddress\", \"streetAddress\": \"33 Dreyfous Drive\", \"addressLocality\": \"New Orleans\", \"addressRegion\": \"LA\", \"postalCode\": \"70119\", \"addressCountry\": \"US\"}, \"url\": \"https://neworleanscitypark.org/visit-city-park/city-putt/\"}, \"organizer\": {\"@type\": \"Organization\", \"name\": \"City Park Conservancy\", \"url\": \"https://neworleanscitypark.org/\"}, \"startDate\": \"2026-11-29T08:00:00-06:00\", \"endDate\": \"2026-11-29T12:00:00-06:00\"}, {\"@context\": \"http://schema.org\", \"@type\": \"Event\", \"name\": \"Crescent City Farmers Market\", \"description\": \"&lt;p&gt;https://www.crescentcityfarmersmarket.org/our-markets/city-park-sunday&lt;/p&gt;\\\\n\", \"image\": \"https://neworleanscitypark.org/wp-content/uploads/2022/12/City-Park-2022-514-2.jpg\", \"url\": \"https://neworleanscitypark.org/event/crescent-city-farmers-market-3-2-2-2-2-2/2026-12-06/\", \"eventAttendanceMode\": \"https://schema.org/OfflineEventAttendanceMode\", \"eventStatus\": \"https://schema.org/EventScheduled\", \"location\": {\"@type\": \"Place\", \"name\": \"City Putt, New Orleans City Park\", \"address\": {\"@type\": \"PostalAddress\", \"streetAddress\": \"33 Dreyfous Drive\", \"addressLocality\": \"New Orleans\", \"addressRegion\": \"LA\", \"postalCode\": \"70119\", \"addressCountry\": \"US\"}, \"url\": \"https://neworleanscitypark.org/visit-city-park/city-putt/\"}, \"organizer\": {\"@type\": \"Organization\", \"name\": \"City Park Conservancy\", \"url\": \"https://neworleanscitypark.org/\"}, \"startDate\": \"2026-12-06T08:00:00-06:00\", \"endDate\": \"2026-12-06T12:00:00-06:00\"}, {\"@context\": \"http://schema.org\", \"@type\": \"Event\", \"name\": \"Crescent City Farmers Market\", \"description\": \"&lt;p&gt;https://www.crescentcityfarmersmarket.org/our-markets/city-park-sunday&lt;/p&gt;\\\\n\", \"image\": \"https://neworleanscitypark.org/wp-content/uploads/2022/12/City-Park-2022-514-2.jpg\", \"url\": \"https://neworleanscitypark.org/event/crescent-city-farmers-market-3-2-2-2-2-2/2026-12-13/\", \"eventAttendanceMode\": \"https://schema.org/OfflineEventAttendanceMode\", \"eventStatus\": \"https://schema.org/EventScheduled\", \"location\": {\"@type\": \"Place\", \"name\": \"City Putt, New Orleans City Park\", \"address\": {\"@type\": \"PostalAddress\", \"streetAddress\": \"33 Dreyfous Drive\", \"addressLocality\": \"New Orleans\", \"addressRegion\": \"LA\", \"postalCode\": \"70119\", \"addressCountry\": \"US\"}, \"url\": \"https://neworleanscitypark.org/visit-city-park/city-putt/\"}, \"organizer\": {\"@type\": \"Organization\", \"name\": \"City Park Conservancy\", \"url\": \"https://neworleanscitypark.org/\"}, \"startDate\": \"2026-12-13T08:00:00-06:00\", \"endDate\": \"2026-12-13T12:00:00-06:00\"}]</script></head><body><main><h1>Crescent City Farmers Market</h1></main></body></html>\n",
+  "expectMarkdownIncludes": [
+    "Crescent City Farmers Market",
+    "2026-11-29T08:00:00-06:00",
+    "City Putt, New Orleans City Park"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-block",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    }
+  ]
+}

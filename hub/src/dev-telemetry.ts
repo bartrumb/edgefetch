@@ -612,6 +612,18 @@ export const KNOWN_TELEMETRY_ADAPTER_IDS: ReadonlySet<string> = new Set([
   'public-share-links',
   'public-forms',
   'public-booking',
+  'civicplus',
+  'dkan',
+  'opendatasoft',
+  'courseleaf',
+  'taleo-full',
+  'schema-recipe',
+  'schema-event',
+  'schema-localbusiness',
+  'chambermaster-growthzone',
+  'shopify-storefront-graphql',
+  'job-boards-jsonld-pack',
+  'laserfiche-weblink',
 ]);
 
 const SAFE_SEMVER_RE = /^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev|unknown)$/;

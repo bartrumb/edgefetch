@@ -1,0 +1,17 @@
+# Shared Go + TypeScript Declarative Site Adapter: Schema.org Event (#235)
+id: schema-event
+name: Schema.org Event (Universal)
+category: commerce-social
+description: "Universal Schema.org Event JSON-LD extractor for venues, parks departments, clubs, and event calendars: name, start/end, venue and address, organizer, performer, offers/price, status, and attendance mode. Lists every Event on series and calendar pages."
+domains:
+  - neworleanscitypark.org
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/"
+
+htmlRoutes:
+  - id: schema-event
+    match:
+      exactSegments: false
+    mode: schema_event_html

@@ -1,0 +1,25 @@
+{
+  "adapterId": "shopify-storefront-graphql",
+  "mode": "twin",
+  "inputUrl": "https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection",
+  "expectedFetchUrl": "https://henryrose.com/api/2025-07/graphql.json",
+  "mockPayload": "{\"data\":{\"shop\":{\"name\":\"Henry Rose\"},\"product\":{\"id\":\"gid://shopify/Product/15400794882138\",\"handle\":\"the-layering-collection\",\"title\":\"The Layering Collection\",\"vendor\":\"FragranceHenryRose\",\"productType\":\"Eau de parfum\",\"description\":\"THE LAYERING COLLECTION One essential base. Three ways to play. Spray full-size London 1983 first, then transform its sheer fig musk with travel-size Ripe, Flora Carnivora and Queens & Monsters layered on top. Includes: London 1983 Eau de Parfum – A luminous fig musk with second-skin allure. Ripe Travel Spray – A lush fruity floral bursting with juicy abundance. Flora Carnivora Travel Spray – A modern white floral with carnal bite. Queens & Monsters Travel Spray – A woody floral with a wild streak. Tip: Applied first, London 1983 acts as a universal base layer—sheer enough to complement every layered scent while enhancing its depth and staying power.\",\"onlineStoreUrl\":\"https://henryrose.com/products/the-layering-collection\",\"availableForSale\":true,\"priceRange\":{\"minVariantPrice\":{\"amount\":\"150.0\",\"currencyCode\":\"USD\"},\"maxVariantPrice\":{\"amount\":\"150.0\",\"currencyCode\":\"USD\"}},\"options\":[{\"name\":\"Size\",\"optionValues\":[{\"name\":\"50mL + 8mL x 3\"}]}],\"variants\":{\"nodes\":[{\"id\":\"gid://shopify/ProductVariant/67600606691418\",\"title\":\"50mL + 8mL x 3\",\"sku\":\"19009-18-006\",\"availableForSale\":true,\"price\":{\"amount\":\"150.0\",\"currencyCode\":\"USD\"},\"compareAtPrice\":{\"amount\":\"195.0\",\"currencyCode\":\"USD\"}}]},\"collections\":{\"nodes\":[{\"handle\":\"google-shopping-feed\",\"title\":\"Google Shopping Feed\"},{\"handle\":\"fine-fragrance-perfumes\",\"title\":\"Fine Fragrance\"},{\"handle\":\"gift-sets\",\"title\":\"Minis + Gift Sets\"},{\"handle\":\"shop-all\",\"title\":\"Shop All\"},{\"handle\":\"holiday-2026\",\"title\":\"The Holiday Collection\"},{\"handle\":\"the-black-friday-event\",\"title\":\"The Black Friday Event\"}]}}},\"extensions\":{\"cost\":{\"requestedQueryCost\":34}}}\n",
+  "expectTitleIncludes": "The Layering Collection",
+  "expectMarkdownIncludes": [
+    "Henry Rose",
+    "150.00 USD",
+    "19009-18-006"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"message\":\"Not found\",\"status\":404}"
+    },
+    {
+      "name": "maintenance-or-block",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    }
+  ]
+}

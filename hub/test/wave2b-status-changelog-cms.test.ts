@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { discoverPlatformCompanionTwin, scrubTwinUrlSecrets } from '../src/extractors/twin-companions';
 import { executeScrapeCall } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
@@ -64,7 +65,7 @@ test('Wave 2B M2B-2 #56 status-page-pack: Instatus, Better Stack, Status.io soft
 
   // Instatus __next_error__ MUST return null
   assert.equal(
-    applyPostFetchSiteExtractor('<!doctype html><html id="__next_error__"><body>Application error: a client-side exception</body></html>', 'https://deno.instatus.com/', '', noopHtmlToMd),
+    postExtractHtml('<!doctype html><html id="__next_error__"><body>Application error: a client-side exception</body></html>', 'https://deno.instatus.com/', ''),
     null,
   );
 
@@ -77,7 +78,7 @@ test('Wave 2B M2B-2 #57 changelog-roadmap-pack: Canny :undefined, Productboard, 
   resetIsolateBudgetForTests();
 
   const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'changelog-roadmap-pack.json'), 'utf8'));
-  const cannyRes = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+  const cannyRes = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
   assert.equal(cannyRes?.extractorId, 'changelog-roadmap-pack');
   for (const needle of fx.expectMarkdownIncludes as string[]) {
     assert.ok(cannyRes?.markdown.includes(needle), `Canny missing ${needle}`);
@@ -85,7 +86,7 @@ test('Wave 2B M2B-2 #57 changelog-roadmap-pack: Canny :undefined, Productboard, 
 
   // Beamer empty .feature.mockup skeleton MUST NOT be emitted as HTML; instead companion upgrades same-origin to /loadMoreNews (text/html)
   const beamerSkeletonHtml = '<!doctype html><html><head><title>Beamer Changelog</title></head><body data-powered-by="Powered by Beamer - www.getbeamer.com"><script>var _changelogView = true; var _product_id = "mZXqptmd65"; var _language = "EN";</script><div class="feature mockup"><div class="featureDate"><div class="category"></div><span></span></div><h3 class="featureTitle"><a class="redirected"></a></h3><div class="featureContent"></div></div></body></html>';
-  assert.equal(applyPostFetchSiteExtractor(beamerSkeletonHtml, 'https://app.getbeamer.com/beamer/changelog', '', noopHtmlToMd), null);
+  assert.equal(postExtractHtml(beamerSkeletonHtml, 'https://app.getbeamer.com/beamer/changelog', ''), null);
 
   const beamerNewsHtml = '<div class="feature" data-description-id="182023664" data-post-title="Search Filters"><div class="featureDate"><div class="category">Improvement</div><span>2026-11-22</span></div><h3 class="featureTitle"><a href="/p/1">Search Filters</a></h3><div class="featureContent"><p>Filter releases by tag.</p></div></div>';
   let calledLoadMore = false;
@@ -252,11 +253,10 @@ test('Wave 2B M2B-2 #60 hubspot-cms: Same-origin HubDB JSON, HTML extraction & p
 
   // page_id: 0 + empty <title> 404 rejected
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title></title><meta name="generator" content="HubSpot"><script>var hsVars = { page_id: 0 };</script></head><body><main><p>No view mapper</p></main></body></html>',
       'https://www.hubspot.com/nonexistent-page-999',
       '',
-      noopHtmlToMd,
     ),
     null,
   );

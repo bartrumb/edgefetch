@@ -7,10 +7,8 @@ import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-key
 import { classifyDetectOnly } from '../src/detect-only';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import {
-  applyPostFetchSiteExtractor,
-  resolveSiteExtractorTwin,
-} from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { cloudflareOverflowFetch, resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -391,31 +389,27 @@ test('Wave 2C Category I: #65 Supreme Court, #66 US Code, #69 Municode, #70 eCod
   }
 
   // Negative shells must return null
-  const noopHtmlToMd = () => ({ markdown: '', links: [] });
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Page Not Found - US Code</title></head><body><div id="content"></div></body></html>',
       'https://uscode.house.gov/view.xhtml?req=missing',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-browser-verification">Checking browser</div></body></html>',
       'https://ecode360.com/NY0101',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-browser-verification">Checking browser</div></body></html>',
       'https://codelibrary.amlegal.com/codes/san_francisco/latest/overview',
       '',
-      noopHtmlToMd,
     ),
     null,
   );

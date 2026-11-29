@@ -36,7 +36,8 @@ import {
   type DeclarativeAdapterManifest,
   parseDeclarativeManifest,
 } from '../src/extractors/declarative.ts';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry.ts';
+import { postExtractHtml } from './post-fetch-wasm';
 import { extractUniversalSchemaOrg, sanitizeSchemaHttpsUrl } from '../src/extractors/schema-org.ts';
 import { formatYamlFrontmatterCard, parseHtmlDoc } from '../src/extractors/utils.ts';
 import { writeVerifiedArtifactToR2 } from '../src/ingest.ts';
@@ -1248,11 +1249,10 @@ test('R7-H9: Declarative adapter linear link sanitization, MediaWiki 2 MiB linea
   // 2. MediaWiki 2 MiB spaces & newlines preset runs in < 25ms + `formatYamlFrontmatterCard` 2 MiB linear
   const wikiSpaces = `# Rust [edit]\n\nText [citation needed]\n${' '.repeat(2_000_000)}\n## Navigation menu\nChrome`;
   const wikiOut = assertFastSync('2 MiB MediaWiki cleanup', 40, () =>
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><meta name="generator" content="MediaWiki 1.43"></head><body></body></html>',
       'https://en.wikipedia.org/wiki/Rust',
       wikiSpaces,
-      (h) => ({ markdown: h }),
     ),
   );
   assert.ok(wikiOut);

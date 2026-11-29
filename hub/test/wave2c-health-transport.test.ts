@@ -5,7 +5,8 @@ import test from 'node:test';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isSameApiEndpointOriginAndPath, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
@@ -105,11 +106,10 @@ test('Wave 2C Group A: Routing, Socrata coexistence, policies & DailyMed/FAA/Tra
   const faaPol = resolveAdapterPolicyForUrl('https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101');
   assert.equal(faaPol.strictRobots, true);
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><body><h1>Old ASP</h1><td data-label="Serial Number">123</td></body></html>',
       'https://registry.faa.gov/aircraftinquiry/NNum_results.asp?NNumbertxt=N101',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
@@ -126,11 +126,10 @@ test('Wave 2C Group A: Routing, Socrata coexistence, policies & DailyMed/FAA/Tra
 
   // #120 auto-dealer-inventory does not false-positive on non-dealer /used/ pages
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><head><title>Used Books</title></head><body><h1>Used Books</h1><p>Fiction and non-fiction.</p></body></html>',
       'https://example.com/used/books',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
@@ -178,7 +177,7 @@ test('Wave 2C Group A: All 13 adapter fixtures pass positive & >=4 negative chec
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extraction failed`);
       if (fx.expectTitleIncludes) {
         assert.ok((out.title ?? '').includes(fx.expectTitleIncludes), `${slug}: title "${out.title}" missing "${fx.expectTitleIncludes}"`);
@@ -188,7 +187,7 @@ test('Wave 2C Group A: All 13 adapter fixtures pass positive & >=4 negative chec
       }
       for (const nc of fx.negativeCases) {
         const negUrl = nc.finalUrl || fx.inputUrl;
-        const neg = applyPostFetchSiteExtractor(nc.payload, negUrl, '', noopHtmlToMd);
+        const neg = postExtractHtml(nc.payload, negUrl, '');
         assert.equal(Boolean(neg && neg.markdown.trim()), false, `${slug}:${nc.name} must return null/empty`);
       }
     }

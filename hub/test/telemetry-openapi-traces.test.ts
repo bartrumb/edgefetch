@@ -4659,20 +4659,18 @@ test('Job-Hunt-Kit Parity Retest (Items Aâ€“E) & Clean-Room Security Audit (F1â€
 
   // Outer `#icims_content_iframe` wrapper shell must return `null` (never reporting `total: 0` or `(0 open roles)`!),
   // whereas an unparsed shell without `explicitZero` also returns `null`.
-  const { applyPostFetchSiteExtractor } = await import('../src/extractors/registry');
-  const outerShellOut = applyPostFetchSiteExtractor(
+  const { postExtractHtml } = await import('./post-fetch-wasm');
+  const outerShellOut = postExtractHtml(
     '<html><body><iframe id="icims_content_iframe" src="/jobs/search?in_iframe=1"></iframe><div style="display:none">Sorry, no jobs were found</div></body></html>',
     'https://careers-gdms.icims.com/jobs/search',
     '',
-    htmlToMd,
   );
   assert.equal(outerShellOut, null, 'Outer #icims_content_iframe wrapper shell must return null instead of 0 roles');
 
-  const unparsedShellOut = applyPostFetchSiteExtractor(
+  const unparsedShellOut = postExtractHtml(
     '<html><body><div>Skip Branding</div></body></html>',
     'https://careers-gdms.icims.com/jobs/search?ss=1&in_iframe=1',
     '',
-    htmlToMd,
   );
   assert.equal(unparsedShellOut, null, 'Unparsed iCIMS shell without explicit zero message must return null');
 

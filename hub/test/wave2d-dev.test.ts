@@ -7,7 +7,8 @@ import { handleAdminRoute } from '../src/admin';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { discoverMcps, resetMcpRegistryCacheForTests } from '../src/mcp-registry';
 import { buildMaskedAuthSummary, createMemoryMcpVaultStore, sealVaultCredentials, type VaultSecretPayload } from '../src/mcp-vault';
 import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth';
@@ -186,7 +187,7 @@ test('Wave 2D Group A: All 14 adapter fixtures pass positive & >=4 negative case
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extract failed`);
       if (fx.expectTitleIncludes) {
         assert.ok((out.title ?? '').includes(fx.expectTitleIncludes), `${slug}: HTML title missing "${fx.expectTitleIncludes}"`);
@@ -195,7 +196,7 @@ test('Wave 2D Group A: All 14 adapter fixtures pass positive & >=4 negative case
         assert.ok(out.markdown.includes(needle), `${slug}: HTML markdown missing "${needle}"`);
       }
       for (const nc of fx.negativeCases) {
-        const neg = applyPostFetchSiteExtractor(nc.payload, nc.finalUrl || fx.inputUrl, '', noopHtmlToMd);
+        const neg = postExtractHtml(nc.payload, nc.finalUrl || fx.inputUrl, '');
         assert.equal(Boolean(neg && neg.markdown.trim()), false, `${slug}:${nc.name} HTML must return null/empty`);
       }
     }

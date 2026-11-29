@@ -5,7 +5,8 @@ import test from 'node:test';
 import { resolveAdapterPolicyById } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
 
@@ -120,20 +121,18 @@ test('Wave 2B M2B-1: #43-#46 HTML extraction, 25-record cap, and negative/login 
   }
 
   // Helpjuice hidden h1.intro ignored + /users/sign_in login wall rejected
-  const hjRes = applyPostFetchSiteExtractor(
+  const hjRes = postExtractHtml(
     '<!doctype html><html><head><title>Helpjuice</title></head><body><h1 class="intro center">Modal Heading</h1><h1 class="article-title">Custom CSS Guide</h1><div class="helpjuice-article-body-content"><p>Customize your theme styles.</p></div></body></html>',
     'https://help.helpjuice.com/customization/custom-css',
     '',
-    noopHtmlToMd,
   );
   assert.equal(hjRes?.extractorId, 'kb-platform-pack');
   assert.equal(hjRes?.title, 'Custom CSS Guide');
 
-  const hjLogin = applyPostFetchSiteExtractor(
+  const hjLogin = postExtractHtml(
     '<!doctype html><html><head><title>Helpjuice Login</title><meta name="robots" content="noindex"></head><body><h1>Welcome Back!</h1><form action="/users/sign_in"></form></body></html>',
     'https://helpjuice.com/users/sign_in',
     '',
-    noopHtmlToMd,
   );
   assert.equal(hjLogin, null);
 });
@@ -162,28 +161,25 @@ test('Wave 2B M2B-1: #47 ServiceNow & #48 Salesforce Knowledge extraction and so
   }
 
   // ServiceNow KB999999999 soft-404 rejected
-  const snSoft404 = applyPostFetchSiteExtractor(
+  const snSoft404 = postExtractHtml(
     '<!doctype html><html ng-app="sn.$sp"><head><title>Knowledge Article View - Now Support Portal</title></head><body><div>Loading...</div></body></html>',
     'https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB999999999',
     '',
-    noopHtmlToMd,
   );
   assert.notEqual(snSoft404?.extractorId, 'servicenow-kb');
 
   // Salesforce unhydrated Aura error shell & /s/login?ec=302 rejected
-  const sfAuraErr = applyPostFetchSiteExtractor(
+  const sfAuraErr = postExtractHtml(
     '<!doctype html><html><head><title>Salesforce Help</title><script type="application/ld+json">{"@type":"WebSite","name":"Salesforce Help"}</script></head><body><script>/* markup://siteforce:communityApp */</script><div>Salesforce Help Loading × Sorry to interrupt CSS Error Refresh</div></body></html>',
     'https://help.salesforce.com/s/articleView?id=000391748&type=1',
     '',
-    noopHtmlToMd,
   );
   assert.notEqual(sfAuraErr?.extractorId, 'salesforce-knowledge');
 
-  const sfLogin = applyPostFetchSiteExtractor(
+  const sfLogin = postExtractHtml(
     '<!doctype html><html><head><title>Login</title></head><body><script>window.location="https://help.salesforce.com/s/login?ec=302";</script></body></html>',
     'https://help.salesforce.com/s/login?ec=302&inst=hi',
     '',
-    noopHtmlToMd,
   );
   assert.equal(sfLogin, null);
 });
@@ -287,7 +283,7 @@ test('Wave 2B M2B-1: #50 Notion Public Site POST loadCachedPageChunk twin, Reque
   // Empty recordMap soft-404 returns null in twin formatter & empty <title>Notion</title> SPA fails closed
   assert.equal(twin.formatTwin('{"cursor":{"stack":[]},"recordMap":{"__version__":3}}', notionFx.inputUrl, noopHtmlToMd), null);
   const spaHtml = '<!doctype html><html><head><title>Notion</title></head><body><div id="notion-app"></div><script>__notion_html_async.push("requiredRedirectMetadata",{});</script></body></html>';
-  assert.equal(applyPostFetchSiteExtractor(spaHtml, notionFx.inputUrl, '', noopHtmlToMd), null);
+  assert.equal(postExtractHtml(spaHtml, notionFx.inputUrl, ''), null);
 });
 
 test('Wave 2B M2B-1 Remediation: non-preemption, title/auth false-negative fixes, code blocks, Notion multi-UUID & Confluence expand', () => {
@@ -295,75 +291,67 @@ test('Wave 2B M2B-1 Remediation: non-preemption, title/auth false-negative fixes
 
   // 1. Universal-engine non-preemption checks
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Gravel Tire Pressure</title><script src="https://widget.intercom.io/widget/abc"></script><script src="https://js.intercomcdn.com/shim.latest.js"></script></head><body><article><h1>Gravel Tire Pressure</h1><p>Run 35 psi for 40mm tires.</p></article></body></html>',
       'https://cyclingblog.example.com/guides/tire-pressure',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Helpdesk Review</title></head><body><article><h1>Top 5 Helpdesks</h1><p>Compare <a href="https://www.freshdesk.com">freshdesk.com</a> with others.</p></article></body></html>',
       'https://techblog.example.com/reviews/top-helpdesks',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Enterprise AI</title><script type="application/ld+json">{"@type":"Article","headline":"Enterprise AI","articleBody":"<p>Marketing blog.</p>"}</script></head><body><article><h1>Enterprise AI</h1><p>Marketing blog.</p></article></body></html>',
       'https://www.servicenow.com/blogs/2026/enterprise-ai.html',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Notes</title></head><body><main><article><div data-block-id="b1"><p>BlockNote text.</p></div></article></main></body></html>',
       'https://notes.example.com/doc/1',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
 
   // 2. Large (>220 KB) Intercom page with __NEXT_DATA__ near bottom
   const largePad = '<!-- pad -->'.repeat(22000);
-  const largeIc = applyPostFetchSiteExtractor(
+  const largeIc = postExtractHtml(
     `<!doctype html><html><head><title>Large Guide</title></head><body><div>${largePad}</div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"articleContent":{"title":"Large Guide","blocks":[{"type":"paragraph","text":"Extracted past 220KB."}]}}}}</script></body></html>`,
     'https://help.customdomain.example.com/en/articles/10-large',
     '',
-    noopHtmlToMd,
   );
   assert.equal(largeIc?.extractorId, 'intercom-help');
   assert.ok(String(largeIc?.markdown).includes('Extracted past 220KB.'));
 
   // 3. Valid 404/Access-Denied troubleshooting titles, Salesforce header /s/login, Confluence permission prose
-  const hs404Guide = applyPostFetchSiteExtractor(
+  const hs404Guide = postExtractHtml(
     '<!doctype html><html><head><title>How to customize your 404 page | Help Scout</title></head><body><article id="fullArticle"><h1 class="title">How to customize your 404 page</h1><p>Open Docs Settings.</p></article></body></html>',
     'https://docs.acme.helpscoutdocs.com/article/99-customize-404-page',
     '',
-    noopHtmlToMd,
   );
   assert.equal(hs404Guide?.extractorId, 'helpscout-docs');
 
-  const sfHeaderLogin = applyPostFetchSiteExtractor(
+  const sfHeaderLogin = postExtractHtml(
     '<!doctype html><html><head><title>SSO Setup | Acme</title></head><body><header><a href="/s/login">Log In</a></header><div class="selfServiceArticleLayout"><h1>SSO Setup</h1><div class="forceCommunityRichText"><p>Configure SAML SSO.</p></div></div></body></html>',
     'https://acme.my.site.com/s/article/sso-setup',
     '',
-    noopHtmlToMd,
   );
   assert.equal(sfHeaderLogin?.extractorId, 'salesforce-knowledge');
 
-  const confPermProse = applyPostFetchSiteExtractor(
+  const confPermProse = postExtractHtml(
     '<!doctype html><html><head><title>Troubleshooting Access</title></head><body><div class="wiki-content"><h1>Troubleshooting Access</h1><p>If users see "You don\'t have permission to view this page" or "not permitted", grant read access.</p></div></body></html>',
     'https://acme.atlassian.net/wiki/spaces/IT/overview',
     '',
-    noopHtmlToMd,
   );
   assert.equal(confPermProse?.extractorId, 'confluence-public');
 
@@ -481,23 +469,21 @@ test('Wave 2B M2B-1 Group 5C: reject CSS/JS-spoofed 404 shells & separator-ancho
   ];
 
   for (const tc of rejectedCases) {
-    assert.equal(applyPostFetchSiteExtractor(tc.html, tc.url, '', noopHtmlToMd), null, `Expected rejection for ${tc.name}`);
+    assert.equal(postExtractHtml(tc.html, tc.url, ''), null, `Expected rejection for ${tc.name}`);
   }
 
   // Valid troubleshooting articles still extract cleanly
-  const validFix404 = applyPostFetchSiteExtractor(
+  const validFix404 = postExtractHtml(
     '<!doctype html><html><head><title>How to fix 404 Not Found errors</title></head><body><div class="article-main"><p class="page-title">How to fix 404 Not Found errors</p><div class="article-content-wrapper fw-content--single-article"><p>Verify DNS CNAME settings.</p></div></div></body></html>',
     'https://support.acme.freshdesk.com/support/solutions/articles/123-fix-404',
     '',
-    noopHtmlToMd,
   );
   assert.equal(validFix404?.extractorId, 'freshdesk-portal');
 
-  const validAccessDenied = applyPostFetchSiteExtractor(
+  const validAccessDenied = postExtractHtml(
     '<!doctype html><html><head><title>Troubleshooting Access Denied in S3</title></head><body class="hg-site"><h1 class="hg-article-title">Troubleshooting Access Denied in S3</h1><div class="hg-article-body"><p>Check IAM bucket policies.</p></div></body></html>',
     'https://support.knowledgeowl.com/help/s3-access-denied',
     '',
-    noopHtmlToMd,
   );
   assert.equal(validAccessDenied?.extractorId, 'kb-platform-pack');
 });
@@ -544,7 +530,7 @@ test('Wave 2B M2B-1 Group 6: HTML comment script/style skip, 403/permission guar
   ];
 
   for (const tc of validCases) {
-    const res = applyPostFetchSiteExtractor(tc.html, tc.url, '', noopHtmlToMd);
+    const res = postExtractHtml(tc.html, tc.url, '');
     assert.equal(res?.extractorId, tc.extractorId, `Expected ${tc.name} to extract with ${tc.extractorId}`);
     assert.equal(res?.title, tc.title, `Expected title for ${tc.name}`);
   }
@@ -593,7 +579,7 @@ test('Wave 2B M2B-1 Group 6: HTML comment script/style skip, 403/permission guar
   ];
 
   for (const tc of rejectedCases) {
-    assert.equal(applyPostFetchSiteExtractor(tc.html, tc.url, '', noopHtmlToMd), null, `Expected rejection for ${tc.name}`);
+    assert.equal(postExtractHtml(tc.html, tc.url, ''), null, `Expected rejection for ${tc.name}`);
   }
 });
 
@@ -625,7 +611,7 @@ test('Wave 2B M2B-1 Group 7: valid multi-section h2 error subheadings & portal-w
   ];
 
   for (const tc of validMultiSectionCases) {
-    const res = applyPostFetchSiteExtractor(tc.html, tc.url, '', noopHtmlToMd);
+    const res = postExtractHtml(tc.html, tc.url, '');
     assert.equal(res?.extractorId, tc.extractorId, `Expected ${tc.name} to extract with ${tc.extractorId}`);
     assert.equal(res?.title, tc.title, `Expected title for ${tc.name}`);
   }
@@ -654,6 +640,6 @@ test('Wave 2B M2B-1 Group 7: valid multi-section h2 error subheadings & portal-w
   ];
 
   for (const tc of rejectedWrapperSoft404s) {
-    assert.equal(applyPostFetchSiteExtractor(tc.html, tc.url, '', noopHtmlToMd), null, `Expected rejection for ${tc.name}`);
+    assert.equal(postExtractHtml(tc.html, tc.url, ''), null, `Expected rejection for ${tc.name}`);
   }
 });

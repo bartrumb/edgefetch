@@ -4634,7 +4634,13 @@ func applyDeclarativeHTMLExtractorLazy(
 	reg := loadRegistry()
 	var candidates []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
+	// A host claimed by a detect-only adapter (e.g. #195 ncaa-espn) is never handed to universal engines:
+	// its own bounded JSON-LD fallback is the only extraction path, and the result must carry its adapter id.
+	detectOnlyHost := false
 	push := func(a *DeclarativeAdapterManifest) {
+		if a.AuthMode == "detect-only" {
+			detectOnlyHost = true
+		}
 		if len(a.HTMLRoutes) > 0 && !seen[a] {
 			seen[a] = true
 			candidates = append(candidates, a)
@@ -4668,8 +4674,10 @@ func applyDeclarativeHTMLExtractorLazy(
 		}
 	}
 	hostMatchedCount := len(candidates)
-	for _, uEng := range reg.universal {
-		push(uEng)
+	if !detectOnlyHost {
+		for _, uEng := range reg.universal {
+			push(uEng)
+		}
 	}
 	if len(candidates) == 0 {
 		return nil, false

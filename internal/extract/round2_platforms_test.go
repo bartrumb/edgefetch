@@ -407,3 +407,17 @@ func TestRound2LaserficheMissingRepoError(t *testing.T) {
 		t.Fatal("non-WebLink cookie page must not match")
 	}
 }
+
+// Universal engines must never claim a host owned by a detect-only adapter (#195 ncaa-espn): that host's
+// bounded JSON-LD fallback is its only extraction path, so a SportsEvent page there must not become schema-event.
+func TestRound2UniversalEnginesSkipDetectOnlyHosts(t *testing.T) {
+	page := `<!doctype html><html><head><title>Colorado vs. Utah</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Colorado vs. Utah","startDate":"2026-11-28T19:00:00Z","location":{"@type":"Place","name":"Folsom Field","address":{"@type":"PostalAddress","addressLocality":"Boulder","addressRegion":"CO"}}}</script></head><body><p>Game</p></body></html>`
+	if out, ok := ApplyDeclarativeHTMLExtractor(page, "https://www.espn.com/college-football/game/_/gameId/1", "", nil); ok && out != nil && out.ExtractorID == "schema-event" {
+		t.Fatalf("schema-event claimed a detect-only ESPN page: %q", out.Markdown)
+	}
+	// The same page on a host no adapter claims still reaches the universal engine.
+	out, ok := ApplyDeclarativeHTMLExtractor(page, "https://events.example.org/game/1", "", nil)
+	if !ok || out == nil || out.ExtractorID != "schema-event" {
+		t.Fatalf("schema-event should handle unclaimed hosts, got ok=%v out=%+v", ok, out)
+	}
+}

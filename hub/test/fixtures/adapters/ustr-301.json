@@ -1,0 +1,35 @@
+{
+  "adapterId": "ustr-301",
+  "mode": "html",
+  "inputUrl": "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"description\" content=\"USTR Section 301 tariff actions, lists, and exclusion processes.\"><meta property=\"og:site_name\" content=\"United States Trade Representative\"><title>China Section 301-Tariff Actions and Exclusion Process</title></head><body><main><h1>China Section 301-Tariff Actions and Exclusion Process</h1><div class=\"field--name-body\"><p>The Office of the United States Trade Representative (USTR) conducts Section 301 investigations and administers tariff lists and product exclusion processes.</p><table><thead><tr><th>Action</th><th>Annual Trade Value</th><th>Tariff Rate</th></tr></thead><tbody><tr><td>List 1 ($34 Billion Trade Action)</td><td>$34B</td><td>25%</td></tr><tr><td>List 2 ($16 Billion Trade Action)</td><td>$16B</td><td>25%</td></tr></tbody></table><a href=\"/issue-areas/enforcement/section-301-investigations/section-301-china/34-billion-trade-action\">$34 Billion Trade Action</a></div></main></body></html>",
+  "expectTitleIncludes": "China Section 301-Tariff Actions and Exclusion Process",
+  "expectMarkdownIncludes": [
+    "Section 301",
+    "$34 Billion Trade Action",
+    "25%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | United States Trade Representative</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ustr.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

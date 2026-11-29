@@ -1,0 +1,25 @@
+# Shared Go + TypeScript Declarative Site Adapter: FERC & NRC Dockets (#286)
+id: ferc-nrc-dockets
+name: FERC eLibrary & NRC ADAMS Dockets
+category: public-records
+description: "Extracts public FERC eLibrary and NRC ADAMS docket/document pages while strictly honoring robots.txt and rejecting Cloudflare challenges and unhydrated Angular shells."
+domains:
+  - elibrary.ferc.gov
+  - www.ferc.gov
+  - ferc.gov
+  - adams.nrc.gov
+  - adams-search.nrc.gov
+  - www.nrc.gov
+  - nrc.gov
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://www.nrc.gov/documents-reports/adams-public-documents"
+  - "https://elibrary.ferc.gov/eLibrary/search"
+  - "https://adams-search.nrc.gov/"
+
+htmlRoutes:
+  - id: ferc-nrc-dockets
+    match:
+      exactSegments: false
+    mode: ferc_nrc_dockets_html

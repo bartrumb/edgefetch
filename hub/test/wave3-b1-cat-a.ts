@@ -423,10 +423,14 @@ export function registerWave3B1CatATests(): void {
     resetIsolateBudgetForTests();
     resetOverflowRobotsCacheForTests();
 
-    // #214 dkan resolves data.medicaid.gov & data.healthcare.gov, and NEVER claims data.cms.gov or healthdata.gov
+    // #214 dkan resolves data.healthcare.gov, #297 medicaid-nadac owns data.medicaid.gov, and dkan NEVER claims data.cms.gov or healthdata.gov
+    assert.equal(
+      resolveSiteExtractorTwin('https://data.healthcare.gov/dataset/e4rr-zk4i')?.id,
+      'dkan',
+    );
     assert.equal(
       resolveSiteExtractorTwin('https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8')?.id,
-      'dkan',
+      'medicaid-nadac',
     );
     for (const u of [
       'https://data.cms.gov/dataset/mj5m-pzi6',

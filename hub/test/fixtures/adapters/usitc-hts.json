@@ -1,0 +1,43 @@
+{
+  "adapterId": "usitc-hts",
+  "mode": "twin",
+  "inputUrl": "https://hts.usitc.gov/reststop/search?keyword=bicycle",
+  "expectedFetchUrl": "https://hts.usitc.gov/reststop/search?keyword=bicycle",
+  "mockPayload": "[{\"additionalDuties\":null,\"description\":\"Casing for bicycle derailleur cables; and casing for cable or inner wire for caliper and cantilever brakes, whether or not cut to length\",\"effectivePeriod\":null,\"footnotes\":[{\"columns\":[\"other\"],\"marker\":\"1\",\"type\":\"endnote\",\"value\":\"See 9903.90.08.\"}],\"general\":\"Free\",\"htsno\":\"3926.90.96.00\",\"indent\":\"2\",\"other\":\"25%\",\"special\":\"\",\"units\":[\"kg\"]},{\"additionalDuties\":\"See 9903.88.15\",\"description\":\"Bicycles having both wheels not exceeding 63.5 cm in diameter\",\"effectivePeriod\":null,\"footnotes\":[{\"columns\":[\"general\"],\"marker\":\"1\",\"type\":\"endnote\",\"value\":\"See 9903.88.15.\"}],\"general\":\"11%\",\"htsno\":\"8712.00.15.00\",\"indent\":\"1\",\"other\":\"30%\",\"special\":\"Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)\",\"units\":[\"No.\"]}]",
+  "expectTitleIncludes": "USITC HTS Search: bicycle",
+  "expectMarkdownIncludes": [
+    "3926.90.96.00",
+    "8712.00.15.00",
+    "9903.88.15",
+    "11%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://hts.usitc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-angular-hts-root",
+      "status": 200,
+      "inputUrl": "https://hts.usitc.gov/",
+      "payload": "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Harmonized Tariff Schedule</title></head><body><hts-root></hts-root><script src=\"main.js\" type=\"module\"></script></body></html>"
+    },
+    {
+      "name": "empty-json-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

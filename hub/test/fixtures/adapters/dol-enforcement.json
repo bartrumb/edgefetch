@@ -1,0 +1,42 @@
+{
+  "adapterId": "dol-enforcement",
+  "mode": "twin",
+  "inputUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+  "expectedFetchUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2",
+  "mockPayload": "{\"data\":[{\"case_id\":\"1984321\",\"trade_nm\":\"Acme Logistics Services\",\"legal_name\":\"Acme Logistics Services LLC\",\"city_nm\":\"Chicago\",\"st_cd\":\"IL\",\"naics_code_description\":\"General Freight Trucking, Local\",\"findings_start_date\":\"2024-01-15\",\"findings_end_date\":\"2025-11-30\",\"bw_atp_amt\":48250.5,\"ee_atp_amt\":19,\"cmp_assd_cnt\":3200,\"flsa_violtn_cnt\":4}]}",
+  "expectTitleIncludes": "DOL WHD Enforcement Records",
+  "expectMarkdownIncludes": [
+    "1984321",
+    "Acme Logistics Services",
+    "Chicago, IL",
+    "48250.50"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"No http resource was found that matches the request URI.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apiprod.dol.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>DOL Open Data API is undergoing scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-data-array",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    },
+    {
+      "name": "missing-api-key",
+      "status": 401,
+      "payload": "{\"message\":\"Missing Authentication Token\"}"
+    }
+  ]
+}

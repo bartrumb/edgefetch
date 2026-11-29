@@ -1008,10 +1008,15 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 			return nil, false
 		}
 		var headers []string
+		isIntlTrade := strings.Contains(strings.ToLower(origURL), "/intltrade/")
 		for _, h := range headerRow {
 			col := wave2cEconPlain(h, 64)
 			if col == "" {
 				col = fmt.Sprintf("col_%d", len(headers))
+			}
+			switch strings.ToUpper(col) {
+			case "I_COMMODITY", "E_COMMODITY", "GEN_VAL_MO", "CON_VAL_MO", "ALL_VAL_MO", "CTY_CODE", "CTY_NAME":
+				isIntlTrade = true
 			}
 			headers = append(headers, col)
 			if len(headers) >= 12 {
@@ -1019,8 +1024,12 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 			}
 		}
 		tableCols := len(headers)
-		if tableCols > 6 {
-			tableCols = 6
+		maxTableCols := 6
+		if isIntlTrade {
+			maxTableCols = 8
+		}
+		if tableCols > maxTableCols {
+			tableCols = maxTableCols
 		}
 		totalRows := len(matrix) - 1
 		var recs []map[string]any
@@ -1034,6 +1043,9 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 				continue
 			}
 			rec := map[string]any{"source": "census"}
+			if isIntlTrade {
+				rec["dataset"] = "intltrade"
+			}
 			tRow := make([]string, tableCols)
 			for c := 0; c < len(headers) && c < len(rowArr); c++ {
 				val := wave2cEconPlain(rowArr[c], 160)
@@ -1049,10 +1061,17 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 			return nil, false
 		}
 		title := "U.S. Census Data Query"
+		if isIntlTrade {
+			title = "U.S. Census International Trade"
+		}
 		if u, err := url.Parse(origURL); err == nil {
 			p := strings.Trim(u.Path, "/")
 			if p != "" {
-				title = "U.S. Census: " + p
+				if isIntlTrade {
+					title = "U.S. Census International Trade: " + p
+				} else {
+					title = "U.S. Census: " + p
+				}
 			}
 		}
 		blocks := []string{
@@ -1122,6 +1141,23 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 				if !seen[lp] {
 					seen[lp] = true
 					links = append(links, lp)
+				}
+			}
+			if cDS, okCDS := m["c_dataset"].([]any); okCDS && len(cDS) > 0 {
+				var parts []string
+				for _, p := range cDS {
+					if ps := wave2cEconPlain(p, 40); ps != "" {
+						parts = append(parts, ps)
+					}
+				}
+				if len(parts) > 0 {
+					rec["datasetPath"] = strings.Join(parts, "/")
+				}
+			}
+			for _, linkKey := range []string{"c_variablesLink", "c_examplesLink"} {
+				if extraLink := SanitizeSchemaHTTPSURL(m[linkKey], origURL); extraLink != "" && !seen[extraLink] {
+					seen[extraLink] = true
+					links = append(links, extraLink)
 				}
 			}
 			recs = append(recs, rec)

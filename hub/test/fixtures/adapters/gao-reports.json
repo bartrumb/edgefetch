@@ -1,0 +1,35 @@
+{
+  "adapterId": "gao-reports",
+  "mode": "html",
+  "inputUrl": "https://www.gao.gov/products/gao-27-108423",
+  "mockPayload": "<!doctype html><html><head><title>GAO-27-108423, Federal Cybersecurity Governance | U.S. GAO</title><meta property=\"og:type\" content=\"Product\"/><meta property=\"article:published_time\" content=\"2026-11-18\"/><meta name=\"description\" content=\"GAO reviewed agency cybersecurity risk management practices and issued three recommendations.\"/></head><body class=\"page-node-type-product gao-uswds\"><main><h1>Federal Cybersecurity Governance: Agencies Need Stronger Risk Monitoring</h1><h2>Fast Facts</h2><p>GAO-27-108423 | Published: Nov 18, 2026 | Publicly Released: Nov 18, 2026.</p><h2>What GAO Found</h2><p>Federal agencies have made progress implementing zero trust architecture, but gaps remain in continuous monitoring across legacy systems.</p><a href=\"/assets/gao-27-108423.pdf\">Full Report (PDF)</a></main></body></html>",
+  "expectTitleIncludes": "Federal Cybersecurity Governance",
+  "expectMarkdownIncludes": [
+    "GAO-27-108423",
+    "What GAO Found",
+    "zero trust architecture"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found | U.S. GAO</title></head><body><h1>404 - Page Not Found</h1><p>We couldn't find that page.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.gao.gov/error",
+      "payload": "<!doctype html><html><head><title>Error | U.S. GAO</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance | U.S. GAO</title></head><body><p>GAO.gov is temporarily unavailable due to scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "akamai-access-denied",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1>You don't have permission to access \"http://www.gao.gov/reports-testimonies\" on this server.<p>Reference #18.2345.errors.edgesuite.net</p></body></html>"
+    }
+  ]
+}

@@ -818,6 +818,73 @@ func (m *DeclarativeTwinMatch) EffectiveMaxBytes() int {
 	return 4 << 20
 }
 
+// AllowCrossOriginRedirects reports whether this twin route is vetted to follow a trusted cross-origin CDN/S3 redirect.
+func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
+	if m == nil {
+		return false
+	}
+	id := m.AdapterID
+	if id == "" {
+		id = m.ID
+	}
+	if (id == "ofac-sdn" || m.ID == "ofac-sdn") && isOfacSdnTrustedSourceURLGo(m.FetchURL) {
+		return true
+	}
+	if (id == "musicbrainz-coverart" || m.ID == "musicbrainz-coverart") && isCoverArtArchiveSourceURLGo(m.FetchURL) {
+		return true
+	}
+	return false
+}
+
+// AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.
+func (m *DeclarativeTwinMatch) AllowTruncatedStream() bool {
+	if m == nil {
+		return false
+	}
+	mb := m.EffectiveMaxBytes()
+	if mb <= 0 || mb > (4<<20) {
+		return false
+	}
+	id := m.AdapterID
+	if id == "" {
+		id = m.ID
+	}
+	if m.Kind == classify.KindText {
+		return id != "us-cfr-govinfo" && m.ID != "us-cfr-govinfo" && mb < (4<<20)
+	}
+	return id == "cms-price-transparency" || m.ID == "cms-price-transparency" || id == "web-compat-data" || m.ID == "web-compat-data"
+}
+
+// IsDomainSpecificExtractorID reports whether extractorID is a domain-specific adapter that preempts generic custom-domain storefront overlay enrichment.
+func IsDomainSpecificExtractorID(extractorID string) bool {
+	id := strings.ToLower(strings.TrimSpace(extractorID))
+	if id == "" || strings.HasPrefix(id, "schema-") {
+		return false
+	}
+	switch id {
+	case "shopify",
+		"woocommerce",
+		"bigcommerce-store",
+		"squarespace-commerce",
+		"sfcc-demandware",
+		"shopware-magento",
+		"shopify-hydrogen",
+		"shopify-storefront-graphql",
+		"shopify-filter-apps",
+		"aem",
+		"arc-xp",
+		"townnews-blox",
+		"brightspot",
+		"hubspot-cms",
+		"wordpress-vip-newspack",
+		"headless-commerce",
+		"headless-cms-delivery":
+		return false
+	default:
+		return true
+	}
+}
+
 type declarativeWildcard struct {
 	kind    string // "suffix", "prefix", or "infix"
 	pattern string
@@ -2344,136 +2411,6 @@ func (m *DeclarativeTwinMatch) ValidateRedirectTarget(finalURL string) bool {
 	return false
 }
 
-func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string, params map[string]string) (string, bool) {
-	twin := route.Twin
-	var candidate string
-	if twin.FetchURL == "{requestUrl}" {
-		cloned := *u
-		cloned.Fragment = ""
-		cloned.User = nil
-		cloned.Host = host
-		if twin.OverridePathIf != nil {
-			cleanCur := strings.TrimRight(cloned.Path, "/")
-			if cleanCur == "" {
-				cleanCur = "/"
-			}
-			for _, mp := range twin.OverridePathIf.MatchPaths {
-				want := strings.TrimRight(mp, "/")
-				if want == "" {
-					want = "/"
-				}
-				if strings.EqualFold(cleanCur, want) {
-					cloned.Path = twin.OverridePathIf.NewPath
-					cloned.RawPath = ""
-					break
-				}
-			}
-		}
-		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
-			q := cloned.Query()
-			queryModified := false
-			for k, v := range twin.DefaultQueryParams {
-				if q.Get(k) == "" {
-					q.Set(k, v)
-					queryModified = true
-				}
-			}
-			for k, v := range twin.SetQueryParams {
-				if q.Get(k) != v || len(q[k]) != 1 {
-					q.Set(k, v)
-					queryModified = true
-				}
-			}
-			if queryModified {
-				keys := make([]string, 0, len(q))
-				for k := range q {
-					keys = append(keys, k)
-				}
-				sort.Slice(keys, func(i, j int) bool {
-					if keys[i] == "ss" && keys[j] == "in_iframe" {
-						return true
-					}
-					if keys[i] == "in_iframe" && keys[j] == "ss" {
-						return false
-					}
-					return keys[i] < keys[j]
-				})
-				var qParts []string
-				for _, k := range keys {
-					ek := url.QueryEscape(k)
-					for _, v := range q[k] {
-						qParts = append(qParts, ek+"="+url.QueryEscape(v))
-					}
-				}
-				cloned.RawQuery = strings.Join(qParts, "&")
-			}
-		}
-		candidate = cloned.String()
-	} else {
-		rawSet := make(map[string]bool, len(twin.RawPathParams))
-		for _, rp := range twin.RawPathParams {
-			rawSet[rp] = true
-		}
-		candidate = expandTemplate(twin.FetchURL, func(key string) string {
-			switch key {
-			case "host":
-				return host
-			case "origin":
-				return "https://" + host
-			case "baseCleanUrl":
-				return "https://" + host + strings.TrimRight(u.Path, "/")
-			}
-			val := params[key]
-			if rawSet[key] {
-				return encodeSafeSubpath(val)
-			}
-			return encodeURIComponent(val)
-		})
-	}
-	if !isSafePublicTwinURL(candidate) {
-		return "", false
-	}
-	return candidate, true
-}
-
-func normalizeDeclarativeAccept(kind, rawAccept string) string {
-	if kind != "text" {
-		if strings.TrimSpace(rawAccept) == "" {
-			return "application/json"
-		}
-		return strings.TrimSpace(rawAccept)
-	}
-	trimmed := strings.ToLower(strings.TrimSpace(rawAccept))
-	if isAllowedGoKindTextAcceptGo(trimmed) {
-		return trimmed
-	}
-	for _, rawPart := range strings.Split(trimmed, ",") {
-		primary := strings.TrimSpace(strings.SplitN(rawPart, ";", 2)[0])
-		if isAllowedGoKindTextAcceptGo(primary) {
-			return primary
-		}
-	}
-	return "text/plain"
-}
-
-func isAllowedGoKindTextAcceptGo(mime string) bool {
-	switch mime {
-	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
-		return true
-	default:
-		return false
-	}
-}
-
-func isSafePublicHostnameGo(h string) bool {
-	return IsSafePublicHostname(h)
-}
-
-// IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
-func IsSafeDeclarativeTwinURL(raw string) bool {
-	return isSafePublicTwinURL(raw)
-}
-
 var (
 	reWorkdayHostTenantGo     = newLazyRegexp(`^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$`)
 	reTwinRedirectErrorPathGo = newLazyRegexp(`(?i)(?:^|/)(?:errors?|40[34](?:-page)?|not-?found|page-?not-?found(?:-sub)?|notfound|sorrypages?)(?:\.[a-z0-9]{1,8})?(?:/|$)`)
@@ -2659,6 +2596,136 @@ func ValidateTwinRedirectFull(twinID, initialFetchURL, finalURL, selfHost string
 		}
 	}
 	return false, errorPage
+}
+
+func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string, params map[string]string) (string, bool) {
+	twin := route.Twin
+	var candidate string
+	if twin.FetchURL == "{requestUrl}" {
+		cloned := *u
+		cloned.Fragment = ""
+		cloned.User = nil
+		cloned.Host = host
+		if twin.OverridePathIf != nil {
+			cleanCur := strings.TrimRight(cloned.Path, "/")
+			if cleanCur == "" {
+				cleanCur = "/"
+			}
+			for _, mp := range twin.OverridePathIf.MatchPaths {
+				want := strings.TrimRight(mp, "/")
+				if want == "" {
+					want = "/"
+				}
+				if strings.EqualFold(cleanCur, want) {
+					cloned.Path = twin.OverridePathIf.NewPath
+					cloned.RawPath = ""
+					break
+				}
+			}
+		}
+		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
+			q := cloned.Query()
+			queryModified := false
+			for k, v := range twin.DefaultQueryParams {
+				if q.Get(k) == "" {
+					q.Set(k, v)
+					queryModified = true
+				}
+			}
+			for k, v := range twin.SetQueryParams {
+				if q.Get(k) != v || len(q[k]) != 1 {
+					q.Set(k, v)
+					queryModified = true
+				}
+			}
+			if queryModified {
+				keys := make([]string, 0, len(q))
+				for k := range q {
+					keys = append(keys, k)
+				}
+				sort.Slice(keys, func(i, j int) bool {
+					if keys[i] == "ss" && keys[j] == "in_iframe" {
+						return true
+					}
+					if keys[i] == "in_iframe" && keys[j] == "ss" {
+						return false
+					}
+					return keys[i] < keys[j]
+				})
+				var qParts []string
+				for _, k := range keys {
+					ek := url.QueryEscape(k)
+					for _, v := range q[k] {
+						qParts = append(qParts, ek+"="+url.QueryEscape(v))
+					}
+				}
+				cloned.RawQuery = strings.Join(qParts, "&")
+			}
+		}
+		candidate = cloned.String()
+	} else {
+		rawSet := make(map[string]bool, len(twin.RawPathParams))
+		for _, rp := range twin.RawPathParams {
+			rawSet[rp] = true
+		}
+		candidate = expandTemplate(twin.FetchURL, func(key string) string {
+			switch key {
+			case "host":
+				return host
+			case "origin":
+				return "https://" + host
+			case "baseCleanUrl":
+				return "https://" + host + strings.TrimRight(u.Path, "/")
+			}
+			val := params[key]
+			if rawSet[key] {
+				return encodeSafeSubpath(val)
+			}
+			return encodeURIComponent(val)
+		})
+	}
+	if !isSafePublicTwinURL(candidate) {
+		return "", false
+	}
+	return candidate, true
+}
+
+func normalizeDeclarativeAccept(kind, rawAccept string) string {
+	if kind != "text" {
+		if strings.TrimSpace(rawAccept) == "" {
+			return "application/json"
+		}
+		return strings.TrimSpace(rawAccept)
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(rawAccept))
+	if isAllowedGoKindTextAcceptGo(trimmed) {
+		return trimmed
+	}
+	for _, rawPart := range strings.Split(trimmed, ",") {
+		primary := strings.TrimSpace(strings.SplitN(rawPart, ";", 2)[0])
+		if isAllowedGoKindTextAcceptGo(primary) {
+			return primary
+		}
+	}
+	return "text/plain"
+}
+
+func isAllowedGoKindTextAcceptGo(mime string) bool {
+	switch mime {
+	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+		return true
+	default:
+		return false
+	}
+}
+
+func isSafePublicHostnameGo(h string) bool {
+	return IsSafePublicHostname(h)
+}
+
+// IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
+func IsSafeDeclarativeTwinURL(raw string) bool {
+	return isSafePublicTwinURL(raw)
 }
 
 // FormatJSONWithExtractSpec formats a raw JSON/Inertia twin payload against an explicit DeclarativeExtractSpec and route params.
@@ -4992,6 +5059,12 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave3PropRestIRTextMode(ext.TextMode) {
 		return FormatWave3PropRestIRTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3TradeTextMode(ext.TextMode) {
+		return FormatWave3TradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsHealthTextMode(ext.TextMode) {
+		return FormatWave3RegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5810,6 +5883,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
 		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3TradeJSONMode(ext.JSONMode) {
+		return FormatWave3TradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsJSONMode(ext.JSONMode) {
+		return FormatWave3RegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsHealthJSONMode(ext.JSONMode) {
+		return FormatWave3RegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

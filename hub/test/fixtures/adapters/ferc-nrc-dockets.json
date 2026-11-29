@@ -1,0 +1,40 @@
+{
+  "adapterId": "ferc-nrc-dockets",
+  "mode": "html",
+  "inputUrl": "https://www.nrc.gov/documents-reports/adams-public-documents",
+  "mockPayload": "<!doctype html><html><head><title>ADAMS Public Documents | U.S. NRC</title><meta name=\"description\" content=\"NRC Agencywide Documents Access and Management System (ADAMS) public document library.\"></head><body><main id=\"main-content\"><h1>ADAMS Public Documents</h1><p>Access publicly available NRC regulatory, licensing, and inspection records including accession number ML26101A014.</p><table><thead><tr><th>Accession</th><th>Docket</th><th>Title</th><th>Date</th></tr></thead><tbody><tr><td>ML26101A014</td><td>05000275</td><td><a href=\"/docs/ML2610/ML26101A014.pdf\">Diablo Canyon Inspection Report 2026-001</a></td><td>2026-04-11</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "ADAMS Public Documents",
+  "expectMarkdownIncludes": [
+    "NRC ADAMS",
+    "ML26101A014",
+    "Diablo Canyon Inspection Report"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.nrc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-shell",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><script src=\"/cdn-cgi/challenge-platform/scripts/jsd/main.js\"></script></body></html>"
+    },
+    {
+      "name": "unhydrated-angular-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>NRC ADAMS</title></head><body><app-root></app-root><noscript>Enable JavaScript to run ADAMS search.</noscript></body></html>"
+    }
+  ]
+}

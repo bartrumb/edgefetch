@@ -1,0 +1,76 @@
+# Shared Go + TypeScript Declarative Site Adapter: Financial Regulators Enforcement (#287)
+id: financial-regulators-enforcement
+name: CFTC, OCC & FinCEN Enforcement & Bulletins
+category: finance
+description: "Extracts enforcement actions, press releases, bulletins, and advisories from CFTC, OCC (including occ_news.xml RSS), and FinCEN."
+domains:
+  - www.cftc.gov
+  - cftc.gov
+  - www.occ.gov
+  - occ.gov
+  - www.fincen.gov
+  - fincen.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.cftc.gov/PressRoom/PressReleases/9331-26"
+  - "https://www.occ.gov/news-issuances/bulletins/2023/bulletin-2023-17.html"
+  - "https://www.occ.gov/rss/occ_news.xml"
+  - "https://www.fincen.gov/news"
+
+routes:
+  - match:
+      hosts:
+        - www.occ.gov
+        - occ.gov
+      pathEquals:
+        - /rss/occ_news.xml
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/xml
+      maxBytes: 2097152
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - rss
+          - channel
+        itemTag: item
+        channelTitleFallbackParam: host
+        titleTemplate: "{channelTitle} ({itemCount})"
+        limit: 25
+        collectLinkVar: itemLink
+        emitTotals: true
+        itemVars:
+          title:
+            tags: [title]
+            default: Release
+          itemLink:
+            tags: [link]
+          pubDate:
+            tags: [pubDate]
+            sliceMax: 24
+            default: "-"
+          desc:
+            tags: [description]
+            sliceMax: 180
+            default: "-"
+        recordFields:
+          title: "{title}"
+          url: "{itemLink}"
+          publishedAt: "{pubDate}"
+          description: "{desc}"
+          source: financial-regulators-enforcement
+        columns:
+          - header: Title
+            template: "[{title}]({itemLink})"
+          - header: Published
+            template: "{pubDate}"
+          - header: Summary
+            template: "{desc}"
+
+htmlRoutes:
+  - id: financial-regulators-enforcement
+    match:
+      exactSegments: false
+    mode: financial_regulators_html

@@ -683,4 +683,53 @@ func TestClassifyContentStateSalesforceAuraCSRShell(t *testing.T) {
 	if gotKasada429.State != "temporarily_unavailable" {
 		t.Fatalf("expected HTTP 429 Kasada bot-gate shell to classify temporarily_unavailable, got %+v", gotKasada429)
 	}
+
+	// 6. Empty <sdnList> > 8192 bytes (10 KB) with zero <sdnEntry> elements -> empty_shell
+	largeEmptySDN := `<?xml version="1.0" encoding="utf-8"?><sdnList><publshInformation><Publish_Date>11/28/2026</Publish_Date><Record_Count>0</Record_Count></publshInformation><!-- ` + strings.Repeat("padding ", 1300) + ` --></sdnList>`
+	if len(largeEmptySDN) <= 8192 {
+		t.Fatalf("test fixture must exceed 8192 bytes, got %d", len(largeEmptySDN))
+	}
+	gotLargeSDN := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+		FinalURL: "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+		RawHTML:  largeEmptySDN,
+		Markdown: largeEmptySDN,
+	})
+	if gotLargeSDN.State != "empty_shell" {
+		t.Fatalf("expected >8KiB empty <sdnList> to classify empty_shell, got %+v", gotLargeSDN)
+	}
+
+	// 7. Nested /exports/error, /exports/error/SDN.XML, /Published/error/SDN.XML, /error.xml, and /Error.aspx redirect paths -> soft_404
+	for _, errFin := range []string{
+		"https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/error",
+		"https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/exports/error/SDN.XML",
+		"https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Published/error/SDN.XML",
+		"https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/error.xml",
+		"https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Error.aspx",
+	} {
+		gotRedir := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+			FinalURL: errFin,
+			RawHTML:  `<!doctype html><html><head><title>Notice</title></head><body><p>` + strings.Repeat("Service error details ", 120) + `</p></body></html>`,
+			Markdown: strings.Repeat("Service error details ", 120),
+		})
+		if gotRedir.State != "soft_404" {
+			t.Fatalf("expected redirect to %s to classify soft_404, got %+v", errFin, gotRedir)
+		}
+	}
+
+	// 8. UTF-8 BOM-prefixed > 8192-byte empty <sdnList> -> empty_shell
+	bomLargeSDN := "\uFEFF" + largeEmptySDN
+	gotBOMSDN := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+		FinalURL: "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+		RawHTML:  bomLargeSDN,
+		Markdown: bomLargeSDN,
+	})
+	if gotBOMSDN.State != "empty_shell" {
+		t.Fatalf("expected UTF-8 BOM >8KiB empty <sdnList> to classify empty_shell, got %+v", gotBOMSDN)
+	}
 }

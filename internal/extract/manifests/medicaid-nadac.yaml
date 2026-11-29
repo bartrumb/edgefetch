@@ -1,0 +1,56 @@
+# Shared Go + TypeScript Declarative Site Adapter: Medicaid NADAC Drug Pricing (#297)
+id: medicaid-nadac
+name: "Medicaid NADAC Drug Pricing (DKAN)"
+category: research-health
+description: "Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore queries, and /dataset/{id} twins while rejecting empty CMS Medicaid Data React shells."
+domains:
+  - data.medicaid.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704"
+  - "https://data.medicaid.gov/api/1/datastore/query/e3af839d-8175-5be0-b94e-4a302ed7a035/0?limit=5"
+  - "https://data.medicaid.gov/dataset/fbb83258-11c7-47f5-8b18-5f8e79f7e704"
+
+routes:
+  - match:
+      pathPrefix: /api/1/metastore/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: medicaid_nadac_json
+
+  - match:
+      pathPrefix: /api/1/datastore/query/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: medicaid_nadac_json
+
+  - match:
+      exactSegments: false
+      pathSegments:
+        - dataset
+        - param: datasetId
+          charset: alnum_dash
+          minLen: 8
+          maxLen: 64
+    twin:
+      fetchUrl: "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/{datasetId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: medicaid_nadac_json
+
+htmlRoutes:
+  - id: medicaid-nadac
+    match:
+      exactSegments: false
+    mode: medicaid_nadac_html

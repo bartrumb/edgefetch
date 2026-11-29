@@ -315,6 +315,38 @@ export const VALID_HTML_MODES = new Set([
   'branded_tracking_pack_html',
   'gorgias_reamaze_html',
   'klaviyo_attentive_forms_html',
+  // Wave 3 B3 Category J (Trade, Tariffs & Sanctions #271-#278)
+  'usitc_hts_html',
+  'cbp_cross_html',
+  'census_foreign_trade_html',
+  'ustr_301_html',
+  'trade_gov_csl_html',
+  'ofac_html',
+  'bis_entity_list_html',
+  'import_alerts_fda_aphis_html',
+  // Wave 3 B3 Category K1 (Regulators & Enforcement #279-#288)
+  'dol_enforcement_html',
+  'osha_establishment_html',
+  'nlrb_cases_html',
+  'eeoc_litigation_html',
+  'ftc_cases_html',
+  'fcc_ecfs_html',
+  'fcc_uls_html',
+  'ferc_nrc_dockets_html',
+  'financial_regulators_html',
+  'oversight_gov_html',
+  // Wave 3 B3 Category K2 (Reports, Health, Price Transparency & Tracking #289-#300)
+  'gao_reports_html',
+  'cbo_html',
+  'everycrs_html',
+  'gov_wp_newsroom_html',
+  'gsa_site_scanning_html',
+  'va_facilities_html',
+  'healthcare_gov_html',
+  'cms_price_transparency_html',
+  'medicaid_nadac_html',
+  'usps_docs_html',
+  'sba_dsbs_loans_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');

@@ -1209,7 +1209,7 @@ func HasExternalOrWidgetIframe(rawHTML, pageURL string) IframeScanResult {
 var (
 	reGHJobPathCSGo       = newLazyRegexp(`(?i)/jobs/(\d+)`)
 	reBoardJobUUIDCSGo    = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
-	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found|page-not-found(?:-sub)?)(?:/.*|\.(?:html?|aspx?|php|jsp))?/?$`)
+	reRedirectErrorPathCS = newLazyRegexp(`(?i)(?:^|/)(?:error|errors|40[34](?:-page)?|not-?found|page-?not-?found(?:-sub)?|sorrypages?)(?:\.[a-z0-9]{1,8})?(?:/|$)`)
 )
 
 // ClassifyContentStateFull evaluates ContentStateInput with full ATS silent-redirect, validThrough expiry, and rendered-iframe awareness.
@@ -2422,6 +2422,26 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 	return hasEmptyContainer && !hasContent
 }
 
+func isEmptySDNListShellCSGo(raw string) bool {
+	trimmed := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(raw), "\uFEFF"))
+	if len(trimmed) == 0 || len(trimmed) > 65536 || trimmed[0] != '<' {
+		return false
+	}
+	headLen := len(trimmed)
+	if headLen > 4096 {
+		headLen = 4096
+	}
+	head := strings.ToLower(trimmed[:headLen])
+	if !strings.Contains(head, "<sdnlist") {
+		return false
+	}
+	low := strings.ToLower(trimmed)
+	if strings.Contains(low, "<html") || strings.Contains(low, "<!doctype") {
+		return false
+	}
+	return !strings.Contains(low, "<sdnentry")
+}
+
 func isEmptyXMLFeedShellCSGo(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if len(trimmed) == 0 || len(trimmed) > 8192 || trimmed[0] != '<' {
@@ -2439,6 +2459,9 @@ func isEmptyXMLFeedShellCSGo(raw string) bool {
 	}
 	if strings.Contains(low, "<urlset") {
 		return !strings.Contains(low, "<url>") && !strings.Contains(low, "<url ")
+	}
+	if strings.Contains(low, "<sdnlist") {
+		return !strings.Contains(low, "<sdnentry")
 	}
 	if !strings.Contains(low, "<feed") && !strings.Contains(low, "<rss") {
 		return false
@@ -2720,6 +2743,18 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
+	if status >= 200 && status < 300 && rawHTML != "" && words < 80 &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		lowF5 := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		if strings.Contains(lowF5, "the requested url was rejected") &&
+			strings.Contains(lowF5, "your support id is") {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response is an F5 BIG-IP ASM WAF block page.",
+				Confidence: 0.92,
+			}
+		}
+	}
 	if (status == 503 || status == 402 || status == 403 || status == 406 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 		if status == 403 || status == 429 {
@@ -2863,8 +2898,8 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			Confidence: 0.90,
 		}
 	}
-	if ((status >= 200 && status < 300) || status == 404 || status == 410) && words < 120 && rawHTML != "" {
-		if isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML) {
+	if ((status >= 200 && status < 300) || status == 404 || status == 410) && rawHTML != "" {
+		if (words < 120 && (isEmptyJSONResponseShellCSGo(rawHTML) || isEmptyXMLFeedShellCSGo(rawHTML))) || isEmptySDNListShellCSGo(rawHTML) {
 			return ContentStateResult{
 				State:      "empty_shell",
 				Reason:     "HTTP 2xx feed/JSON response has an empty result set / empty object shell.",
@@ -2995,6 +3030,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `id="__nuxt"`) ||
 				strings.Contains(lowRaw, `id='__nuxt'`) ||
 				strings.Contains(lowRaw, `<app-root`) ||
+				strings.Contains(lowRaw, `<hts-root`) ||
 				strings.Contains(lowRaw, `<ui-view`) ||
 				strings.Contains(lowRaw, `<ng-view`) ||
 				strings.Contains(lowRaw, `<div class="layout"></div>`) ||

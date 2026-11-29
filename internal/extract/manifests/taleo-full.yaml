@@ -2,15 +2,17 @@
 id: taleo-full
 name: Oracle Taleo Career Section Job Search
 category: jobs
-description: "Formats Oracle Taleo career-section job boards via the public /careersection/rest/jobboard/searchjobs endpoint the career page itself calls (portal id from the page): title, location, posted date, contest number, total open requisitions. Add &section=<careersection> to get job-detail links."
+description: "Formats Oracle Taleo career-section job boards via the public /careersection/rest/jobboard/searchjobs endpoint (portal id from the page: title, location, posted date, contest number, total open requisitions) plus SSR FreeMarker /careersection/<section>/jobsearch.ftl and jobdetail.ftl HTML fallbacks."
 domains:
   - hdr.taleo.net
+  - "*.taleo.net"
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 3000
 strict_robots: true
 exampleUrls:
   - "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex"
+  - "https://chicago.taleo.net/careersection/100/jobsearch.ftl"
 
 routes:
   - match:
@@ -46,3 +48,10 @@ routes:
       maxBytes: 4194304
     extract:
       jsonMode: taleo_searchjobs_json
+
+htmlRoutes:
+  - id: taleo-full
+    mode: taleo_full_html
+    match:
+      pathPrefix: /careersection/
+      exactSegments: false

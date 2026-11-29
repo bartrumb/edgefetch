@@ -1,0 +1,42 @@
+{
+  "adapterId": "acalog",
+  "mode": "html",
+  "inputUrl": "https://csulb.catalog.acalog.com/preview_course_nopop.php?catoid=12&coid=1397",
+  "mockPayload": "<!doctype html><html><head><title>Course: CECS 328 - California State University, Long Beach</title><meta property=\"og:site_name\" content=\"CSULB Academic Catalog\"><script src=\"https://acalog-clients.s3.amazonaws.com/global/js/acalog.js\"></script></head><body><table><tr><td class=\"block_content\"><h1 id=\"course_preview_title\">CECS 328 - Data Structures and Algorithms</h1><p>Credits: 3. Prerequisites: CECS 228. Study of trees, graphs, sorting, hashing, and algorithm analysis.</p><a href=\"/preview_course_nopop.php?catoid=12&coid=8888\">CECS 329</a></td></tr></table></body></html>",
+  "expectTitleIncludes": "CECS 328",
+  "expectMarkdownIncludes": [
+    "CSULB Academic Catalog",
+    "CECS 328",
+    "Acalog",
+    "Data Structures and Algorithms"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Course Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://csulb.catalog.acalog.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><p>Catalog error</p></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Catalog is temporarily unavailable due to maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/bundle.js\"></script></body></html>"
+    },
+    {
+      "name": "robots-disallowed-ajax-route",
+      "status": 200,
+      "finalUrl": "https://csulb.catalog.acalog.com/ajax/preview_course.php?catoid=12&coid=1397",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

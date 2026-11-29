@@ -1,0 +1,36 @@
+{
+  "adapterId": "schema-course",
+  "mode": "html",
+  "inputUrl": "https://pll.harvard.edu/course/cs50-introduction-computer-science",
+  "mockPayload": "<!doctype html><html><head><title>CS50's Introduction to Computer Science | Harvard</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Course\",\"name\":\"CS50's Introduction to Computer Science\",\"courseCode\":\"CS50\",\"description\":\"An introduction to the intellectual enterprises of computer science and the art of programming.\",\"provider\":{\"@type\":\"CollegeOrUniversity\",\"name\":\"Harvard University\"},\"offers\":{\"@type\":\"Offer\",\"price\":0,\"priceCurrency\":\"USD\"},\"hasCourseInstance\":{\"@type\":\"CourseInstance\",\"courseMode\":\"Online\",\"startDate\":\"2026-01-15\",\"instructor\":{\"@type\":\"Person\",\"name\":\"David J. Malan\"}}}</script></head><body><h1>CS50's Introduction to Computer Science</h1></body></html>",
+  "expectTitleIncludes": "CS50's Introduction to Computer Science",
+  "expectMarkdownIncludes": [
+    "Harvard University",
+    "CS50",
+    "David J. Malan",
+    "Online"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://pll.harvard.edu/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

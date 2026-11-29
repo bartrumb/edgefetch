@@ -1,0 +1,41 @@
+{
+  "adapterId": "public-bid-portals",
+  "mode": "html",
+  "inputUrl": "https://www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-Design-Services/0000443656?purchasingGroupId=8409951&origin=2",
+  "mockPayload": "<!doctype html><html><head><title>202686685 - W. 38th Ave. Multimodal Improvements Design Services</title><meta name=\"description\" content=\"Professional engineering design services for W. 38th Ave multimodal streetscape improvements.\"><script type=\"application/ld+json\">{\"@type\":\"Organization\",\"name\":\"City and County of Denver DOTI\"}</script></head><body><header><div class=\"loginWindow\"><input type=\"password\" name=\"pwd\" /><a href=\"/login\">Login</a></div></header><main><h1>202686685 - W. 38th Ave. Multimodal Improvements Design Services</h1><div class=\"mets-field\"><div class=\"mets-field-label\">Reference Number</div><div class=\"mets-field-body\">0000443656</div></div><div class=\"mets-field\"><div class=\"mets-field-label\">Closing Date</div><div class=\"mets-field-body\">2026-12-15 14:00 MST</div></div><div class=\"mets-field\"><div class=\"mets-field-label\">Location</div><div class=\"mets-field-body\">Denver, Colorado</div></div><p>The City and County of Denver Department of Transportation and Infrastructure seeks qualified civil engineering consulting firms to provide preliminary and final roadway design, multimodal pedestrian safety engineering, storm drainage analysis, signal timing design, utility coordination, public outreach support, environmental clearance documentation, and construction phase engineering support services along the West 38th Avenue corridor.</p></main></body></html>",
+  "expectTitleIncludes": "W. 38th Ave. Multimodal Improvements Design Services",
+  "expectMarkdownIncludes": [
+    "bidnet",
+    "0000443656",
+    "City and County of Denver DOTI",
+    "2026-12-15 14:00 MST"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.bidnetdirect.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    },
+    {
+      "name": "login-wall-gated-detail",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Sign In</title></head><body><h1>Sign In</h1><p>Please sign in to view solicitation attachments and register to download bid documents.</p><form><input type=\"password\" name=\"password\" /></form></body></html>"
+    }
+  ]
+}

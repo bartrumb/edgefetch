@@ -1,0 +1,41 @@
+# Shared Go + TypeScript Declarative Site Adapter: PrimeGov (#206)
+id: primegov
+name: Rock Solid / Granicus PrimeGov Portals
+category: public-records
+description: "Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API and HTML views while strictly honoring robots.txt."
+domains:
+  - "*.primegov.com"
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"
+  - "https://okc.primegov.com/public/portal"
+
+routes:
+  - match:
+      pathPrefix: /api/v2/PublicPortal/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: primegov_json
+
+  - match:
+      pathEquals:
+        - /public/portal
+        - /public/portal/
+    twin:
+      fetchUrl: "https://{host}/api/v2/PublicPortal/ListUpcomingMeetings"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: primegov_json
+
+htmlRoutes:
+  - id: primegov
+    match:
+      exactSegments: false
+    mode: primegov_html

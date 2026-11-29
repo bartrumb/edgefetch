@@ -577,7 +577,21 @@ export type DeclarativeJsonMode =
   | 'calendly_booking_json'
   | 'bosch_ebike_error_code_json'
   | 'finra_brokercheck_json'
-  | 'ncaa_espn_json';
+  | 'ncaa_espn_json'
+  | 'civicclerk_json'
+  | 'primegov_json'
+  | 'tyler_energov_json'
+  | 'opengov_json'
+  | 'arcgis_hub_json'
+  | 'junar_tyler_json'
+  | 'coursedog_json'
+  | 'canvas_course_json'
+  | 'edx_course_json'
+  | 'neogov_json'
+  | 'bullhorn_joborder_json'
+  | 'staffing_ats_json'
+  | 'manatal_jobs_json'
+  | 'smb_ats_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -607,7 +621,8 @@ export interface DeclarativeExtractSpec {
     | 'chocolatey_xml'
     | 'edge_cloud_changelog_xml'
     | 'fhfa_hpi_csv'
-    | 'public_share_csv';
+    | 'public_share_csv'
+    | 'boarddocs_text';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -878,7 +893,35 @@ export type DeclarativeHtmlMode =
   | 'ncaa_espn_html'
   | 'finra_brokercheck_html'
   | 'pacer_case_locator_html'
-  | 'state_court_portals_html';
+  | 'state_court_portals_html'
+  | 'govdelivery_html'
+  | 'municipal_cms_html'
+  | 'boarddocs_html'
+  | 'civicclerk_html'
+  | 'primegov_html'
+  | 'agenda_portal_html'
+  | 'accela_html'
+  | 'tyler_energov_html'
+  | 'opengov_html'
+  | 'public_bid_html'
+  | 'arcgis_hub_html'
+  | 'junar_tyler_html'
+  | 'finalsite_html'
+  | 'blackboard_wcm_html'
+  | 'edlio_thrillshare_html'
+  | 'acalog_html'
+  | 'coursedog_html'
+  | 'canvas_public_html'
+  | 'edx_coursera_html'
+  | 'schema_course_html'
+  | 'neogov_html'
+  | 'bullhorn_portal_html'
+  | 'taleo_full_html'
+  | 'paradox_olivia_html'
+  | 'staffing_ats_pack_html'
+  | 'smb_ats_full_html'
+  | 'edu_job_boards_html'
+  | 'healthcare_careers_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: Healthcare Careers (#233)
+id: healthcare-careers
+name: "Healthcare Careers (HealthcareSource & symplr)"
+category: jobs
+description: "Extracts hospital and clinical job postings from HealthcareSource (*.healthcaresource.com) and symplr career pages while rejecting Application Error and WAF shells and deferring careers.symplr.com to Jibe."
+domains:
+  - "*.healthcaresource.com"
+  - www.symplr.com
+  - symplr.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.symplr.com/careers"
+
+htmlRoutes:
+  - id: healthcare-careers
+    mode: healthcare_careers_html
+    match:
+      excludeHosts:
+        - careers.symplr.com
+      exactSegments: false

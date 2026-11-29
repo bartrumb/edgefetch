@@ -1,0 +1,35 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "twin",
+  "inputUrl": "https://hub.arcgis.com/api/search/v1/collections/all/items?limit=3",
+  "expectedFetchUrl": "https://hub.arcgis.com/api/search/v1/collections/all/items?limit=3",
+  "mockPayload": "{\"type\":\"FeatureCollection\",\"numberMatched\":1200,\"numberReturned\":1,\"features\":[{\"id\":\"9f4a2e1c\",\"type\":\"Feature\",\"properties\":{\"id\":\"9f4a2e1c\",\"title\":\"Municipal Zoning Districts\",\"owner\":\"CityGIS\",\"modified\":\"2026-11-20T12:00:00Z\",\"description\":\"Official municipal zoning boundary polygons.\"},\"links\":[{\"rel\":\"self\",\"href\":\"https://hub.arcgis.com/api/search/v1/collections/all/items/9f4a2e1c\"}]}]}",
+  "expectTitleIncludes": "Municipal Zoning Districts",
+  "expectMarkdownIncludes": [
+    "Municipal Zoning Districts",
+    "CityGIS"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Collection not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://hub.arcgis.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This service is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-feature-collection",
+      "status": 200,
+      "payload": "{\"type\":\"FeatureCollection\",\"numberMatched\":0,\"numberReturned\":0,\"features\":[]}"
+    }
+  ]
+}

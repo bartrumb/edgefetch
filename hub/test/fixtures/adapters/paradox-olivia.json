@@ -1,0 +1,36 @@
+{
+  "adapterId": "paradox-olivia",
+  "mode": "html",
+  "inputUrl": "https://careers.fedex.com/account-manager-ii/job/P25-397759-1",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Account Manager II | FedEx Careers</title><script src=\"https://cdn.sites.fedex.paradox.ai/olivia.js\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Account Manager II\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"FedEx\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Memphis\",\"addressRegion\":\"TN\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-22\",\"description\":\"<p>Manage enterprise freight accounts and logistics solutions across North America.</p>\"}</script></head><body><h1>Account Manager II</h1><p>Powered by Paradox Olivia</p></body></html>",
+  "expectTitleIncludes": "Account Manager II",
+  "expectMarkdownIncludes": [
+    "FedEx",
+    "Memphis, TN, US",
+    "2026-11-22",
+    "enterprise freight accounts"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://careers.fedex.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>System Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-next-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title><script src=\"https://cdn.sites.paradox.ai/olivia.js\"></script></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

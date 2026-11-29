@@ -1,0 +1,41 @@
+{
+  "adapterId": "edu-job-boards",
+  "mode": "html",
+  "inputUrl": "https://jobs.chronicle.com/job/38070836/director-of-occupational-therapy/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Director of Occupational Therapy | Chronicle Jobs</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Director of Occupational Therapy\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"Pacific Northwest University\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Yakima\",\"addressRegion\":\"WA\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-19\",\"description\":\"<p>Direct accredited graduate occupational therapy curriculum and clinical partnerships.</p>\"}</script></head><body><h1>Director of Occupational Therapy</h1><div class=\"mds-prose\"><p>Direct accredited graduate occupational therapy curriculum and clinical partnerships.</p></div></body></html>",
+  "expectTitleIncludes": "Director of Occupational Therapy",
+  "expectMarkdownIncludes": [
+    "Pacific Northwest University",
+    "Yakima, WA, US",
+    "2026-11-19",
+    "occupational therapy curriculum"
+  ],
+  "negativeCases": [
+    {
+      "name": "incapsula-waf-challenge",
+      "status": 200,
+      "payload": "<html><head></head><body><iframe id=\"main-iframe\" src=\"/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3\">Request unsuccessful. Incapsula incident ID: 12345-67890</iframe></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jobs.chronicle.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>System Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "edjoin-unhydrated-csr-template",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Search</title></head><body><div id=\"root\"><div class=\"job-card\"><a href=\"/Home/JobPosting/<%- item.postingID %>\"><%- item.positionTitle %></a></div></div></body></html>"
+    }
+  ]
+}

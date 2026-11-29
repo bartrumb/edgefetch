@@ -1,0 +1,40 @@
+{
+  "adapterId": "granicus-govdelivery",
+  "mode": "html",
+  "inputUrl": "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149",
+  "mockPayload": "<!doctype html><html><head><title>Winter Snow Operations Update</title><meta name=\"description\" content=\"City of Evanston winter snow operations public bulletin.\"></head><body><div id=\"shared_bulletin\" class=\"bulletin_display\"><div id=\"bulletin_header\">City of Evanston • 2026-11-24</div><h1 class=\"bulletin_subject\">Winter Snow Operations Update</h1><div id=\"bulletin_body\"><p>Public Works crews are prepared for winter snow clearing operations across municipal arterials and neighborhood routes.</p><a href=\"https://www.cityofevanston.org/snow\">Snow Route Map</a></div><div id=\"bulletin_footer\">Sent by City of Evanston</div></div></body></html>",
+  "expectTitleIncludes": "Winter Snow Operations Update",
+  "expectMarkdownIncludes": [
+    "Granicus GovDelivery",
+    "Winter Snow Operations Update",
+    "Public Works crews"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://content.govdelivery.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This service is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    },
+    {
+      "name": "http-406-not-acceptable",
+      "status": 406,
+      "payload": "<!doctype html><html><head><title>Not Acceptable</title></head><body><h1>406</h1></body></html>"
+    }
+  ]
+}

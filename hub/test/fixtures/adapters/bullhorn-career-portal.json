@@ -1,0 +1,42 @@
+{
+  "adapterId": "bullhorn-career-portal",
+  "mode": "twin",
+  "inputUrl": "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25",
+  "expectedFetchUrl": "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25",
+  "mockPayload": "{\"total\":2,\"start\":0,\"count\":2,\"data\":[{\"id\":10421,\"title\":\"Registered Nurse - ICU\",\"employmentType\":\"Contract\",\"publishedCategory\":{\"id\":12,\"name\":\"Healthcare\"},\"address\":{\"city\":\"Denver\",\"state\":\"CO\",\"countryName\":\"United States\"},\"dateLastPublished\":1795132800000},{\"id\":10422,\"title\":\"Clinical Informatics Analyst\",\"employmentType\":\"Full-Time\",\"publishedCategory\":{\"id\":15,\"name\":\"Health IT\"},\"address\":{\"city\":\"Austin\",\"state\":\"TX\",\"countryName\":\"United States\"},\"dateLastPublished\":1795219200000}]}",
+  "expectTitleIncludes": "Bullhorn Career Portal (public-rest33)",
+  "expectMarkdownIncludes": [
+    "Registered Nurse - ICU",
+    "Denver, CO, United States",
+    "Clinical Informatics Analyst",
+    "Austin, TX, United States"
+  ],
+  "negativeCases": [
+    {
+      "name": "bad-corp-token",
+      "status": 200,
+      "payload": "{\"errorMessageKey\":\"errors.badCorpToken\",\"errorMessage\":\"Invalid corpToken\",\"errorCode\":400}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":404,\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://public-rest33.bullhornstaffing.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-results-json",
+      "status": 200,
+      "payload": "{\"total\":0,\"start\":0,\"count\":0,\"data\":[]}"
+    }
+  ]
+}

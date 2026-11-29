@@ -248,6 +248,37 @@ export const VALID_HTML_MODES = new Set([
   'finra_brokercheck_html',
   'pacer_case_locator_html',
   'state_court_portals_html',
+  // Wave 3 B1 Category A (Local Gov #202-#216, deduplicated with #140)
+  'govdelivery_html',
+  'municipal_cms_html',
+  'boarddocs_html',
+  'civicclerk_html',
+  'primegov_html',
+  'agenda_portal_html',
+  'accela_html',
+  'tyler_energov_html',
+  'opengov_html',
+  'public_bid_html',
+  'arcgis_hub_html',
+  'junar_tyler_html',
+  // Wave 3 B1 Category B (Education #217-#225, deduplicated with #140)
+  'finalsite_html',
+  'blackboard_wcm_html',
+  'edlio_thrillshare_html',
+  'acalog_html',
+  'coursedog_html',
+  'canvas_public_html',
+  'edx_coursera_html',
+  'schema_course_html',
+  // Wave 3 B1 Category C (Public/Staffing Jobs #226-#233)
+  'neogov_html',
+  'bullhorn_portal_html',
+  'taleo_full_html',
+  'paradox_olivia_html',
+  'staffing_ats_pack_html',
+  'smb_ats_full_html',
+  'edu_job_boards_html',
+  'healthcare_careers_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -395,6 +426,37 @@ const APPROVED_WILDCARD_DOMAIN_PATTERNS = new Set([
   '*.zendesk.com',
   '*.giant-bicycles.com',
   '*.liv-cycling.com',
+  // Wave 3 B1 Category A
+  '*.civicclerk.com',
+  '*.primegov.com',
+  '*.escribemeetings.com',
+  '*.novusagenda.com',
+  '*.civicweb.net',
+  '*.opengov.com',
+  '*.bonfirehub.com',
+  '*.hub.arcgis.com',
+  '*.opendata.arcgis.com',
+  '*.opendatasoft.com',
+  '*.junar.com',
+  // Wave 3 B1 Category B
+  '*.edlio.com',
+  '*.apptegy.us',
+  '*.sites.thrillshare.com',
+  '*.acalog.com',
+  '*.coursedog.com',
+  '*.instructure.com',
+  // Wave 3 B1 Category C
+  '*.governmentjobs.com',
+  '*.schooljobs.com',
+  '*.bullhornstaffing.com',
+  '*.taleo.net',
+  '*.paradox.ai',
+  '*.jobdiva.com',
+  '*.ceipal.com',
+  '*.zohorecruit.com',
+  '*.freshteam.com',
+  '*.homerun.co',
+  '*.healthcaresource.com',
 ]);
 
 const RESERVED_CORE_ATS_DOMAINS = new Set([
@@ -434,6 +496,10 @@ const APPROVED_SAP_ATS_EXACT_EXEMPTIONS = Object.freeze(
     'enterprise-ats:jobs.jobvite.com',
     'gem-ats:jobs.gem.com',
     'ukg-paylocity-dover:jobs.dover.com',
+    'paradox-olivia:jobs.mchire.com',
+    'staffing-ats-pack:jobs.crelate.com',
+    'smb-ats-full:jobs.manatal.com',
+    'edu-job-boards:jobs.chronicle.com',
   ]),
 );
 

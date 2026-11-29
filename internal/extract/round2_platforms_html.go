@@ -13,8 +13,89 @@ func round2CleanTitleSuffix(s string) string {
 // ── #201 CivicPlus CivicEngage AgendaCenter ───────────────────────────────────────────────────
 
 func round2IsCivicPlus(rawHTML string) bool {
-	return round2HasFold(rawHTML, "catagendarow") &&
-		round2HasFold(rawHTML, "civicplus", "civicengage", "data-cprole", "/agendacenter/viewfile/")
+	if !round2HasFold(rawHTML, "civicplus", "civicengage", "data-cprole", "/agendacenter/viewfile/") {
+		return false
+	}
+	return round2HasFold(rawHTML, "catagendarow", "/documentcenter/view/", "/civicalerts.aspx")
+}
+
+func round2RunCivicPlusDocsOrAlerts(doc *HTMLDoc, base *url.URL, site, extractorID string) *DeclarativePostFetchResult {
+	pathLower := strings.ToLower(base.Path)
+	isDocCenter := strings.HasPrefix(pathLower, "/documentcenter")
+	isAlerts := strings.HasPrefix(pathLower, "/civicalerts.aspx")
+	if !isDocCenter && !isAlerts {
+		return nil
+	}
+	var links []string
+	var recs []map[string]any
+	seen := map[string]bool{}
+	for _, a := range doc.Select("a[href]", 400) {
+		if len(recs) >= round2MaxRecords {
+			break
+		}
+		rawHref := a.AttrOrEmpty("href")
+		hrefLower := strings.ToLower(rawHref)
+		if isDocCenter && !strings.Contains(hrefLower, "/documentcenter/view/") {
+			continue
+		}
+		if isAlerts && (!strings.Contains(hrefLower, "/civicalerts.aspx") || !strings.Contains(hrefLower, "aid=")) {
+			continue
+		}
+		abs := round2Abs(base, rawHref)
+		label := SanitizeSchemaPlainField(a.Text(), 260)
+		if abs == "" || label == "" || seen[abs] {
+			continue
+		}
+		seen[abs] = true
+		kind := "Document"
+		if isAlerts {
+			kind = "Alert"
+		}
+		links = append(links, abs)
+		recs = append(recs, map[string]any{
+			"title":    label,
+			"url":      abs,
+			"category": kind,
+		})
+	}
+	if len(recs) == 0 {
+		return nil
+	}
+	title := "Document Center"
+	moduleLabel := "CivicPlus CivicEngage DocumentCenter"
+	colHeader := "Document"
+	if isAlerts {
+		title = "CivicAlerts"
+		moduleLabel = "CivicPlus CivicEngage CivicAlerts"
+		colHeader = "Alert"
+	}
+	if h1 := SanitizeSchemaPlainField(doc.Text("h1"), 160); h1 != "" {
+		title = h1
+	} else if site != "" {
+		title += " — " + site
+	}
+	var sb strings.Builder
+	sb.WriteString("# " + round2Inline(title) + "\n\n")
+	round2Bullet(&sb, "Platform", moduleLabel+" (`"+base.Hostname()+"`)")
+	round2Bullet(&sb, "Items", round2Countf("%d", len(recs)))
+	sb.WriteString("\n")
+	round2TableHeader(&sb, []string{colHeader, "Link"})
+	for _, r := range recs {
+		t := r["title"].(string)
+		u := r["url"].(string)
+		round2TableRow(&sb, []string{round2Cell(t), round2Link("View", u)})
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID:  extractorID,
+		Title:        title,
+		Markdown:     sb.String(),
+		Links:        links,
+		ReplaceLinks: true,
+		Records:      recs,
+		Total:        round2Total(len(recs)),
+		Returned:     round2Total(len(recs)),
+		Truncated:    wave2dDevBoolPtr(false),
+	}
 }
 
 func round2RunCivicPlusAgenda(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
@@ -83,7 +164,7 @@ func round2RunCivicPlusAgenda(rawHTML string, base *url.URL, extractorID string)
 		}
 	}
 	if len(rows) == 0 {
-		return nil
+		return round2RunCivicPlusDocsOrAlerts(doc, base, site, extractorID)
 	}
 	title := "Agenda Center"
 	if site != "" {

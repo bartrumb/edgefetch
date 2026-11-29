@@ -102,11 +102,11 @@ var (
 	// Present-tense site maintenance notice. The subject must be the site/service itself (or "we"), so news about a
 	// bridge or road "down for maintenance" and how-to maintenance articles do not match; future-tense notices
 	// ("will undergo maintenance on Saturday") never match because a present-tense verb is required.
-	reMaintenanceStatusCSGo     = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal)(?:\s+(?:is|are))?|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
+	reMaintenanceStatusCSGo     = newLazyRegexp(`(?i)(?:\b(?:(?:this|our|the)\s+)?(?:site|website|web\s+site|page|service|store|shop|app|application|server|platform|portal|repository|catalog)(?:\s+(?:is|are))?|\bwe['’]re|\bwe\s+are)\s+(?:currently\s+)?(?:(?:down\s+for|undergoing|under)\s+(?:some\s+)?(?:scheduled\s+|planned\s+)?maintenance\b|temporarily\s+unavailable\b)|\bbe\s+right\s+back\b`)
 	reMaintenance503MarkersCSGo = newLazyRegexp(`(?i)\b(?:scheduled\s+maintenance|down\s+for\s+maintenance|under\s+maintenance|undergoing\s+(?:scheduled\s+|planned\s+)?maintenance|service\s+unavailable|temporarily\s+unavailable)\b`)
 	reAccessRestricted402CSGo   = newLazyRegexp(`(?i)\b(?:access\s+restricted|unable\s+to\s+allow\s+access|payment\s+required)\b`)
 	reMaintenanceRetryCSGo      = newLazyRegexp(`(?i)\b(?:check\s+back|try\s+again|back\s+(?:soon|shortly|online)|return\s+shortly)\b`)
-	reLoginGateCopyCSGo         = newLazyRegexp(`(?i)\b(?:sign\s+in\s+to\s+(?:view|read|continue|access)|log\s+in\s+to\s+(?:view|read|continue|access)|please\s+(?:sign|log)\s+in\s+to\s+continue|create\s+a\s+free\s+account\s+to\s+continue\s+reading)\b`)
+	reLoginGateCopyCSGo         = newLazyRegexp(`(?i)\b(?:sign\s+in\s+to\s+(?:view|read|continue|access|download|bid)|log\s*in\s+to\s+(?:view|read|continue|access|download|bid)|register\s+to\s+download|must\s+be\s+logged\s+in|login\s+required|please\s+(?:sign|log)\s+in\s+to\s+continue|create\s+a\s+free\s+account\s+to\s+continue\s+reading)\b`)
 
 	reDNSNotFoundCSGo            = newLazyRegexp(`(?i)\b(?:enotfound|nxdomain|dns_not_found|eai_noname)\b|no such host|name or service not known|nodename nor servname provided|domain does not exist`)
 	reSchemeDowngradeCSGo        = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
@@ -1369,6 +1369,625 @@ func hasPasswordInputLinearCSGo(cleanVisibleHTML string) bool {
 	return found
 }
 
+func splitBalancedTagBlocksCSGo(src, tagLower string) (inside, outside string, found bool) {
+	if src == "" || indexFoldASCIICSGo(src, "<"+tagLower) < 0 {
+		return "", src, false
+	}
+	openNeedle := "<" + tagLower
+	closeNeedle := "</" + tagLower
+	var insideSb strings.Builder
+	var outsideSb strings.Builder
+	lastCopy := 0
+	pos := 0
+	n := len(src)
+	for pos < n {
+		rel := indexFoldASCIICSGoFrom(src, openNeedle, pos)
+		if rel < 0 {
+			break
+		}
+		afterIdx := rel + len(openNeedle)
+		if afterIdx >= n {
+			break
+		}
+		nb := src[afterIdx]
+		if nb != '>' && nb != ' ' && nb != '\t' && nb != '\n' && nb != '\r' && nb != '\f' && nb != '/' {
+			pos = afterIdx
+			continue
+		}
+		depth := 1
+		scan := afterIdx
+		endBlock := -1
+		for scan < n && depth > 0 {
+			nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
+			nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+			if nextClose < 0 {
+				break
+			}
+			if nextOpen >= 0 && nextOpen < nextClose {
+				na := nextOpen + len(openNeedle)
+				if na < n && (src[na] == '>' || src[na] == ' ' || src[na] == '\t' || src[na] == '\n' || src[na] == '\r' || src[na] == '\f' || src[na] == '/') {
+					depth++
+				}
+				scan = na
+				continue
+			}
+			ca := nextClose + len(closeNeedle)
+			if ca < n && src[ca] != '>' && src[ca] != ' ' && src[ca] != '\t' && src[ca] != '\n' && src[ca] != '\r' && src[ca] != '\f' {
+				scan = ca
+				continue
+			}
+			gtRel := strings.IndexByte(src[ca:], '>')
+			if gtRel < 0 {
+				break
+			}
+			depth--
+			scan = ca + gtRel + 1
+			if depth == 0 {
+				endBlock = scan
+			}
+		}
+		if endBlock < 0 {
+			pos = afterIdx
+			continue
+		}
+		if lastCopy == 0 {
+			outsideSb.Grow(n)
+		}
+		insideSb.WriteString(src[rel:endBlock])
+		insideSb.WriteByte(' ')
+		outsideSb.WriteString(src[lastCopy:rel])
+		outsideSb.WriteByte(' ')
+		lastCopy = endBlock
+		pos = endBlock
+	}
+	if lastCopy == 0 {
+		return "", src, false
+	}
+	outsideSb.WriteString(src[lastCopy:])
+	return insideSb.String(), outsideSb.String(), true
+}
+
+func stripBalancedTagBlocksCSGo(src, tagLower string) string {
+	_, outside, _ := splitBalancedTagBlocksCSGo(src, tagLower)
+	return outside
+}
+
+func hasDivWithClassSubstrCSGo(src, classSubLower string) bool {
+	if src == "" || indexFoldASCIICSGo(src, classSubLower) < 0 {
+		return false
+	}
+	found := false
+	scanOpenTagsLinearCSGo(src, "div", maxHTMLScanCharsCSGo, func(attrs string) bool {
+		cls := readSimpleTagAttrCSGo(attrs, "class")
+		if indexFoldASCIICSGo(cls, classSubLower) >= 0 {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
+}
+
+func stripDivsWithClassSubstrCSGo(src, classSubLower string) string {
+	if src == "" || indexFoldASCIICSGo(src, classSubLower) < 0 {
+		return src
+	}
+	var sb strings.Builder
+	lastCopy := 0
+	pos := 0
+	n := len(src)
+	for pos < n {
+		rel := indexFoldASCIICSGoFrom(src, "<div", pos)
+		if rel < 0 {
+			break
+		}
+		after := rel + 4
+		if after >= n {
+			break
+		}
+		nb := src[after]
+		if nb != '>' && nb != ' ' && nb != '\t' && nb != '\n' && nb != '\r' && nb != '\f' && nb != '/' {
+			pos = after
+			continue
+		}
+		gtRel := strings.IndexByte(src[after:], '>')
+		if gtRel < 0 {
+			break
+		}
+		openEnd := after + gtRel + 1
+		cls := readSimpleTagAttrCSGo(src[after:openEnd-1], "class")
+		if indexFoldASCIICSGo(cls, classSubLower) < 0 {
+			pos = openEnd
+			continue
+		}
+		depth := 1
+		scan := openEnd
+		endBlock := -1
+		for scan < n && depth > 0 {
+			nextOpen := indexFoldASCIICSGoFrom(src, "<div", scan)
+			nextClose := indexFoldASCIICSGoFrom(src, "</div", scan)
+			if nextClose < 0 {
+				break
+			}
+			if nextOpen >= 0 && nextOpen < nextClose {
+				na := nextOpen + 4
+				if na < n && (src[na] == '>' || src[na] == ' ' || src[na] == '\t' || src[na] == '\n' || src[na] == '\r' || src[na] == '\f' || src[na] == '/') {
+					depth++
+				}
+				scan = na
+				continue
+			}
+			ca := nextClose + 5
+			cgtRel := strings.IndexByte(src[ca:], '>')
+			if cgtRel < 0 {
+				break
+			}
+			depth--
+			scan = ca + cgtRel + 1
+			if depth == 0 {
+				endBlock = scan
+			}
+		}
+		if endBlock < 0 {
+			pos = openEnd
+			continue
+		}
+		if lastCopy == 0 {
+			sb.Grow(n)
+		}
+		sb.WriteString(src[lastCopy:rel])
+		sb.WriteByte(' ')
+		lastCopy = endBlock
+		pos = endBlock
+	}
+	if lastCopy == 0 {
+		return src
+	}
+	sb.WriteString(src[lastCopy:])
+	return sb.String()
+}
+
+func splitMainPrePostCSGo(src string) (mainInside, preMainOutside, postMainOutside string, found bool) {
+	if src == "" || indexFoldASCIICSGo(src, "<main") < 0 {
+		return "", src, "", false
+	}
+	const openNeedle = "<main"
+	const closeNeedle = "</main"
+	var insideSb strings.Builder
+	var preSb strings.Builder
+	var postSb strings.Builder
+	lastCopy := 0
+	pos := 0
+	n := len(src)
+	matched := 0
+	for pos < n {
+		rel := indexFoldASCIICSGoFrom(src, openNeedle, pos)
+		if rel < 0 {
+			break
+		}
+		afterIdx := rel + len(openNeedle)
+		if afterIdx >= n {
+			break
+		}
+		nb := src[afterIdx]
+		if nb != '>' && nb != ' ' && nb != '\t' && nb != '\n' && nb != '\r' && nb != '\f' && nb != '/' {
+			pos = afterIdx
+			continue
+		}
+		depth := 1
+		scan := afterIdx
+		endBlock := -1
+		for scan < n && depth > 0 {
+			nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
+			nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+			if nextClose < 0 {
+				break
+			}
+			if nextOpen >= 0 && nextOpen < nextClose {
+				na := nextOpen + len(openNeedle)
+				if na < n && (src[na] == '>' || src[na] == ' ' || src[na] == '\t' || src[na] == '\n' || src[na] == '\r' || src[na] == '\f' || src[na] == '/') {
+					depth++
+				}
+				scan = na
+				continue
+			}
+			ca := nextClose + len(closeNeedle)
+			if ca < n && src[ca] != '>' && src[ca] != ' ' && src[ca] != '\t' && src[ca] != '\n' && src[ca] != '\r' && src[ca] != '\f' {
+				scan = ca
+				continue
+			}
+			gtRel := strings.IndexByte(src[ca:], '>')
+			if gtRel < 0 {
+				break
+			}
+			depth--
+			scan = ca + gtRel + 1
+			if depth == 0 {
+				endBlock = scan
+			}
+		}
+		if endBlock < 0 {
+			pos = afterIdx
+			continue
+		}
+		insideSb.WriteString(src[rel:endBlock])
+		insideSb.WriteByte(' ')
+		if matched == 0 {
+			preSb.WriteString(src[lastCopy:rel])
+		} else {
+			postSb.WriteString(src[lastCopy:rel])
+			postSb.WriteByte(' ')
+		}
+		matched++
+		lastCopy = endBlock
+		pos = endBlock
+	}
+	if matched == 0 {
+		return "", src, "", false
+	}
+	postSb.WriteString(src[lastCopy:])
+	return insideSb.String(), preSb.String(), postSb.String(), true
+}
+
+func hasNonHeaderPasswordInputCSGo(cleanVisibleHTML string) bool {
+	if cleanVisibleHTML == "" || indexFoldASCIICSGo(cleanVisibleHTML, "password") < 0 {
+		return false
+	}
+	stripped := stripBalancedTagBlocksCSGo(cleanVisibleHTML, "header")
+	stripped = stripBalancedTagBlocksCSGo(stripped, "nav")
+	return hasPasswordInputLinearCSGo(stripped)
+}
+
+func isPublicBidHeaderOnlyPasswordCSGo(cleanVisibleHTML string) bool {
+	if cleanVisibleHTML == "" || indexFoldASCIICSGo(cleanVisibleHTML, "mets-field") < 0 {
+		return false
+	}
+	var bodyOnly string
+	mainInside, preMainOutside, postMainOutside, hasMain := splitMainPrePostCSGo(cleanVisibleHTML)
+	if hasMain {
+		if hasPasswordInputLinearCSGo(mainInside) || hasDivWithClassSubstrCSGo(mainInside, "loginwindow") {
+			return false
+		}
+		preOutside := stripBalancedTagBlocksCSGo(preMainOutside, "header")
+		preOutside = stripBalancedTagBlocksCSGo(preOutside, "nav")
+		preOutside = stripDivsWithClassSubstrCSGo(preOutside, "loginwindow")
+		postOutside := stripBalancedTagBlocksCSGo(postMainOutside, "header")
+		postOutside = stripBalancedTagBlocksCSGo(postOutside, "nav")
+		bodyOnly = mainInside + " " + preOutside + " " + postOutside
+	} else {
+		bodyOnly = stripBalancedTagBlocksCSGo(cleanVisibleHTML, "header")
+		bodyOnly = stripBalancedTagBlocksCSGo(bodyOnly, "nav")
+	}
+	if hasPasswordInputLinearCSGo(bodyOnly) {
+		return false
+	}
+	if indexFoldASCIICSGo(bodyOnly, "mets-field") < 0 {
+		return false
+	}
+	// Require a non-empty non-login <h1> solicitation heading in the main body.
+	hasValidH1 := false
+	for _, m := range reH1BlockCSGo.FindAllStringSubmatch(capStringBytesUTF8CSGo(bodyOnly, 65_536), 6) {
+		h1Text := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(m[1], 4096)))
+		if h1Text != "" && !reLoginGateHeadingCSGo.MatchString(h1Text) {
+			hasValidH1 = true
+			break
+		}
+	}
+	if !hasValidH1 {
+		return false
+	}
+	lowBodyText := strings.ToLower(html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(bodyOnly, 65_536), 65_536)))
+	collapsedBodyText := strings.Join(strings.Fields(lowBodyText), " ")
+	for _, phrase := range []string{
+		"register to download",
+		"must be logged in",
+		"sign in to view",
+		"log in to view",
+		"login to view",
+		"sign in to download",
+		"log in to download",
+		"login to download",
+		"sign in to bid",
+		"log in to bid",
+		"login to bid",
+		"login required",
+	} {
+		if strings.Contains(collapsedBodyText, phrase) {
+			return false
+		}
+	}
+	return true
+}
+
+func isSamlLoginWithPasswordCSGo(finalURL, rawHTML, precomputedVisible string) bool {
+	if rawHTML == "" {
+		return false
+	}
+	boundedRaw := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+	if indexFoldASCIICSGo(boundedRaw, "password") < 0 {
+		return false
+	}
+	hasSamlURL := indexFoldASCIICSGo(finalURL, "/idp/profile/saml2/") >= 0 ||
+		indexFoldASCIICSGo(finalURL, "/saml2/") >= 0 ||
+		indexFoldASCIICSGo(finalURL, "samlrequest") >= 0
+	hasSamlRaw := hasSamlURL ||
+		indexFoldASCIICSGo(boundedRaw, "samlrequest") >= 0 ||
+		indexFoldASCIICSGo(boundedRaw, "/idp/profile/saml2/") >= 0 ||
+		indexFoldASCIICSGo(boundedRaw, "/saml2/") >= 0
+	if !hasSamlRaw {
+		return false
+	}
+	visible := precomputedVisible
+	if visible == "" {
+		visible = stripVisibleHTMLDropBlocksLinearCSGo(boundedRaw)
+	}
+	if !hasPasswordInputLinearCSGo(visible) {
+		return false
+	}
+	if !hasSamlURL &&
+		indexFoldASCIICSGo(visible, "samlrequest") < 0 &&
+		indexFoldASCIICSGo(visible, "/idp/profile/saml2/") < 0 &&
+		indexFoldASCIICSGo(visible, "/saml2/") < 0 {
+		return false
+	}
+	return !hasRichSchemaJSONLDCSGo(boundedRaw)
+}
+
+func hasNonEmptyElementMatchingCSGo(rawHTML string, matchTagAndAttrs func(tagLower, attrs string) bool) bool {
+	if rawHTML == "" {
+		return false
+	}
+	src := stripVisibleHTMLDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+	n := len(src)
+	pos := 0
+	for pos < n {
+		relLt := strings.IndexByte(src[pos:], '<')
+		if relLt < 0 {
+			break
+		}
+		lt := pos + relLt
+		if lt+2 >= n {
+			break
+		}
+		if src[lt+1] == '!' && lt+3 < n && src[lt+2] == '-' && src[lt+3] == '-' {
+			relEnd := strings.Index(src[lt+4:], "-->")
+			if relEnd < 0 {
+				break
+			}
+			pos = lt + 4 + relEnd + 3
+			continue
+		}
+		if src[lt+1] == '/' || src[lt+1] == '!' || src[lt+1] == '?' {
+			pos = lt + 1
+			continue
+		}
+		nameStart := lt + 1
+		nameEnd := nameStart
+		for nameEnd < n {
+			c := src[nameEnd]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+				break
+			}
+			nameEnd++
+		}
+		if nameEnd == nameStart || nameEnd >= n {
+			pos = lt + 1
+			continue
+		}
+		after := src[nameEnd]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 1
+			continue
+		}
+		tagLower := strings.ToLower(src[nameStart:nameEnd])
+		cur := nameEnd
+		var quote byte
+		openEnd := -1
+		for cur < n {
+			ch := src[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				openEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if openEnd < 0 {
+			break
+		}
+		attrEnd := openEnd - 1
+		if attrEnd > nameEnd && src[attrEnd-1] == '/' {
+			pos = openEnd
+			continue
+		}
+		attrs := src[nameEnd:attrEnd]
+		if !matchTagAndAttrs(tagLower, attrs) {
+			pos = openEnd
+			continue
+		}
+		innerLimit := openEnd + 131_072
+		if innerLimit > n {
+			innerLimit = n
+		}
+		openNeedle := "<" + tagLower
+		closeNeedle := "</" + tagLower
+		depth := 1
+		scan := openEnd
+		innerEnd := -1
+		for scan < innerLimit && depth > 0 {
+			nextOpen := indexFoldASCIICSGoFrom(src[:innerLimit], openNeedle, scan)
+			nextClose := indexFoldASCIICSGoFrom(src[:innerLimit], closeNeedle, scan)
+			if nextClose < 0 {
+				break
+			}
+			if nextOpen >= 0 && nextOpen < nextClose {
+				na := nextOpen + len(openNeedle)
+				if na < innerLimit && (src[na] == '>' || src[na] == ' ' || src[na] == '\t' || src[na] == '\n' || src[na] == '\r' || src[na] == '\f' || src[na] == '/') {
+					oc := na
+					var oq byte
+					oEnd := -1
+					for oc < innerLimit {
+						ch := src[oc]
+						if oq != 0 {
+							if ch == oq {
+								oq = 0
+							}
+						} else if ch == '"' || ch == '\'' {
+							oq = ch
+						} else if ch == '>' {
+							oEnd = oc + 1
+							break
+						}
+						oc++
+					}
+					if oEnd > 0 {
+						if src[oEnd-2] != '/' {
+							depth++
+						}
+						scan = oEnd
+						continue
+					}
+				}
+				scan = na
+				continue
+			}
+			ca := nextClose + len(closeNeedle)
+			if ca < innerLimit && src[ca] != '>' && src[ca] != ' ' && src[ca] != '\t' && src[ca] != '\n' && src[ca] != '\r' && src[ca] != '\f' {
+				scan = ca
+				continue
+			}
+			gtRel := strings.IndexByte(src[ca:innerLimit], '>')
+			if gtRel < 0 {
+				break
+			}
+			depth--
+			if depth == 0 {
+				innerEnd = nextClose
+				break
+			}
+			scan = ca + gtRel + 1
+		}
+		if innerEnd > openEnd {
+			inner := src[openEnd:innerEnd]
+			plain := stripTagsQuoteAwareCSGo(inner, 65_536)
+			plain = html.UnescapeString(plain)
+			plain = strings.TrimSpace(plain)
+			if plain != "" {
+				return true
+			}
+		}
+		pos = openEnd
+	}
+	return false
+}
+
+func hasLaserficheDocumentRowsCSGo(boundedRaw string) bool {
+	if indexFoldASCIICSGo(boundedRaw, "ocrtext") >= 0 ||
+		indexFoldASCIICSGo(boundedRaw, "metadatapanel") >= 0 ||
+		indexFoldASCIICSGo(boundedRaw, "doctext") >= 0 {
+		if hasNonEmptyElementMatchingCSGo(boundedRaw, func(tagLower, attrs string) bool {
+			if tagLower != "div" && tagLower != "span" && tagLower != "p" && tagLower != "section" && tagLower != "td" {
+				return false
+			}
+			if indexFoldASCIICSGo(attrs, "ocrtext") < 0 &&
+				indexFoldASCIICSGo(attrs, "metadatapanel") < 0 &&
+				indexFoldASCIICSGo(attrs, "doctext") < 0 {
+				return false
+			}
+			id := strings.ToLower(readSimpleTagAttrCSGo(attrs, "id"))
+			if id == "ocrtext" || id == "metadatapanel" {
+				return true
+			}
+			cls := strings.ToLower(readSimpleTagAttrCSGo(attrs, "class"))
+			for _, tok := range strings.Fields(cls) {
+				if tok == "doctext" {
+					return true
+				}
+			}
+			return false
+		}) {
+			return true
+		}
+	}
+	hasDocLink := false
+	scanOpenTagsLinearCSGo(boundedRaw, "a", maxHTMLScanCharsCSGo, func(attrs string) bool {
+		href := strings.ToLower(readSimpleTagAttrCSGo(attrs, "href"))
+		if strings.Contains(href, "docview.aspx") || strings.Contains(href, "electronicfile.aspx") {
+			hasDocLink = true
+			return false
+		}
+		return true
+	})
+	return hasDocLink
+}
+
+func isLaserficheEmptyShellCSGo(finalURL, rawHTML string) bool {
+	if rawHTML == "" {
+		return false
+	}
+	boundedRaw := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+	if (strings.Contains(boundedRaw, "STR_ERROR_PAGE_TITLE") || strings.Contains(boundedRaw, "INDEX_COOKIE_WARNING")) &&
+		!hasRichSchemaJSONLDCSGo(boundedRaw) {
+		return true
+	}
+	if indexFoldASCIICSGo(finalURL, "/weblink/") >= 0 &&
+		(indexFoldASCIICSGo(finalURL, "cookiecheck.aspx") >= 0 ||
+			indexFoldASCIICSGo(finalURL, "?cr=1") >= 0 ||
+			indexFoldASCIICSGo(finalURL, "&cr=1") >= 0) {
+		return !hasLaserficheDocumentRowsCSGo(boundedRaw)
+	}
+	return false
+}
+
+func hasNonEmptySpanOrDivIDCSGo(boundedRaw, idNeedleLower string) bool {
+	if boundedRaw == "" || idNeedleLower == "" || indexFoldASCIICSGo(boundedRaw, idNeedleLower) < 0 {
+		return false
+	}
+	return hasNonEmptyElementMatchingCSGo(boundedRaw, func(tagLower, attrs string) bool {
+		if tagLower != "span" && tagLower != "div" {
+			return false
+		}
+		if indexFoldASCIICSGo(attrs, idNeedleLower) < 0 {
+			return false
+		}
+		id := strings.ToLower(readSimpleTagAttrCSGo(attrs, "id"))
+		return id != "" && strings.Contains(id, idNeedleLower)
+	})
+}
+
+func isAccelaEmptyShellCSGo(finalURL, rawHTML, title string) bool {
+	if rawHTML == "" {
+		return false
+	}
+	boundedRaw := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+	isAccelaHostOrPath := indexFoldASCIICSGo(finalURL, "accela.com") >= 0 ||
+		indexFoldASCIICSGo(finalURL, "/citizenaccess/") >= 0
+	isAccelaTitle := indexFoldASCIICSGo(title, "accela citizen access") >= 0 ||
+		indexFoldASCIICSGo(boundedRaw, "accela citizen access") >= 0
+	isDefaultAspx := indexFoldASCIICSGo(finalURL, "/default.aspx") >= 0
+	hasMsgBar := indexFoldASCIICSGo(boundedRaw, "message bar") >= 0
+	hasAspNetForm := indexFoldASCIICSGo(boundedRaw, "aspnetform") >= 0
+	hasAccelaMarker := isAccelaHostOrPath || isAccelaTitle ||
+		(hasAspNetForm && hasMsgBar && indexFoldASCIICSGo(boundedRaw, "accela") >= 0)
+
+	if !(hasAccelaMarker && (isDefaultAspx || (hasMsgBar && hasAspNetForm))) {
+		return false
+	}
+	if hasNonEmptySpanOrDivIDCSGo(boundedRaw, "lblpermitnumber") ||
+		hasNonEmptySpanOrDivIDCSGo(boundedRaw, "lblpermittype") ||
+		hasNonEmptySpanOrDivIDCSGo(boundedRaw, "divworklocation") ||
+		hasNonEmptySpanOrDivIDCSGo(boundedRaw, "divprojectdescription") ||
+		hasRichSchemaJSONLDCSGo(boundedRaw) {
+		return false
+	}
+	return true
+}
+
 func isStatusIOErrorJSONBody(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if !strings.HasPrefix(trimmed, "{") {
@@ -1579,6 +2198,10 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 				return false
 			}
 			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				if failed, okFail := m["failed"].(bool); okFail && failed {
+					hasErr = true
+					continue
+				}
 				// WordPress REST errors use {"code":"rest_*","message":"...","data":{"status":404}}
 				if stNum, okSt := m["status"].(float64); okSt && stNum >= 400 && stNum <= 599 && len(m) <= 3 {
 					nestedComplex := false
@@ -1688,8 +2311,13 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 			}
 			for k, val := range tv {
 				lk := strings.ToLower(k)
+				if lk == "type" {
+					if s, ok := val.(string); ok && strings.EqualFold(strings.TrimSpace(s), "FeatureCollection") {
+						continue
+					}
+				}
 				isPaginationIndex := lk == "page" || lk == "pages" || lk == "per_page" ||
-					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top"
+					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top" || lk == "start"
 				isMetaKey := inMeta || isPaginationIndex || lk == "meta" || lk == "metadata" || lk == "pagination" ||
 					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
 					lk == "total_count" || lk == "totalpages" || lk == "recordcount" || lk == "hit_count" ||
@@ -1697,6 +2325,8 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 					lk == "searchresultcount" || lk == "searchresultcountall" || lk == "totalcount" ||
 					lk == "totalitems" || lk == "total_items" || lk == "totalgames" || lk == "total_games" ||
 					lk == "totalelements" || lk == "total_elements" ||
+					lk == "numbermatched" || lk == "numberreturned" ||
+					lk == "next" || lk == "previous" || lk == "@odata.context" ||
 					lk == "count" || lk == "value" || lk == "api_version" || lk == "version" || lk == "status"
 				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
 					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata" ||
@@ -1746,6 +2376,9 @@ func isEmptyXMLFeedShellCSGo(raw string) bool {
 	}
 	if strings.Contains(low, "<nlmsearchresult") {
 		return !strings.Contains(low, "<document")
+	}
+	if strings.Contains(low, "<courseinfo") {
+		return !strings.Contains(low, "<course ") && !strings.Contains(low, "<course>") && !strings.Contains(low, "<program")
 	}
 	if strings.Contains(low, "<urlset") {
 		return !strings.Contains(low, "<url>") && !strings.Contains(low, "<url ")
@@ -1952,7 +2585,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					isXMLShortErrorShellCSGo(rawHTML) ||
 					(countWordsFromTextCSGo(visibleBody) < 20 &&
 						reMetaErrorPageDescCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 16_384)) &&
-						reGenericErrorHeadingCSGo.MatchString(visibleBody))) {
+						reGenericErrorHeadingCSGo.MatchString(visibleBody)) ||
+					(countWordsFromTextCSGo(visibleBody) < 30 &&
+						strings.EqualFold(strings.TrimSpace(title), "Application Error") &&
+						(strings.Contains(strings.ToLower(visibleBody), "system error") ||
+							strings.Contains(strings.ToLower(visibleBody), "unexpected error")))) {
 				isNotFoundBody = true
 			}
 		}
@@ -1984,7 +2621,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
-	if (status == 503 || status == 402 || status == 403 || status == 429) && rawHTML != "" && words < 120 &&
+	if (status == 503 || status == 402 || status == 403 || status == 406 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 		if status == 403 || status == 429 {
 			lowChallengeRaw := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), " "))
@@ -2002,6 +2639,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Reason:     "HTTP " + strconv.Itoa(status) + " response is a WAF / anti-bot challenge interstitial.",
 					Confidence: 0.92,
 				}
+			}
+		}
+		if status == 406 && words < 40 {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP 406 Not Acceptable response without page content.",
+				Confidence: 0.90,
 			}
 		}
 		if status == 429 && words < 40 {
@@ -2045,7 +2689,14 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
-	// 3. Login-wall check (thin body < 110 words gated by sign-in prompt or password input outside scripts/templates)
+	// 3. Login-wall check (explicit SAML/IdP SSO password forms regardless of word count, or thin body < 110 words gated by sign-in prompt / password input)
+	if (status < 400 || status == 401) && rawHTML != "" && isSamlLoginWithPasswordCSGo(finalURL, rawHTML, cleanVisibleHTML) {
+		return ContentStateResult{
+			State:      "login_wall",
+			Reason:     "SAML/IdP SSO login page with password authentication form.",
+			Confidence: 0.92,
+		}
+	}
 	if words < 110 {
 		if rawHTML != "" && isProtectedWPJSONShellCSGo(rawHTML) {
 			return ContentStateResult{
@@ -2055,10 +2706,22 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 		hasPasswordInput := hasPasswordInputLinearCSGo(cleanVisibleHTML)
+		if hasPasswordInput && isPublicBidHeaderOnlyPasswordCSGo(cleanVisibleHTML) {
+			hasPasswordInput = false
+		}
 		trimmedTitle := strings.TrimSpace(title)
 		hasLoginGateHeading := trimmedTitle != "" && reLoginGateHeadingCSGo.MatchString(trimmedTitle)
-		hasLoginGateCopy := reLoginGateCopyCSGo.MatchString(topSlice)
-		if hasLoginGateCopy || (hasPasswordInput && (hasLoginGateHeading || words < 65)) ||
+		loginProse := proseOnly
+		if len(loginProse) > 4096 {
+			loginProse = capStringBytesUTF8CSGo(loginProse, 4096)
+		}
+		hasLoginGateCopy := reLoginGateCopyCSGo.MatchString(title + "\n" + loginProse)
+		if !hasLoginGateCopy && hasPasswordInput && cleanVisibleHTML != "" {
+			visLoginText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 32_768), 32_768))
+			hasLoginGateCopy = reLoginGateCopyCSGo.MatchString(visLoginText)
+		}
+		hasBodyOrModalPassword := hasPasswordInput && (words < 65 || hasLoginGateHeading || hasNonHeaderPasswordInputCSGo(cleanVisibleHTML) || indexFoldASCIICSGo(cleanVisibleHTML, "mets-field") >= 0)
+		if hasLoginGateCopy || hasBodyOrModalPassword ||
 			(hasLoginGateHeading && words < 20 && (cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 25) && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))) {
 			return ContentStateResult{
 				State:      "login_wall",
@@ -2097,6 +2760,22 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			return ContentStateResult{
 				State:      "empty_shell",
 				Reason:     "HTTP 2xx feed/JSON response has an empty result set / empty object shell.",
+				Confidence: 0.90,
+			}
+		}
+	}
+	if status >= 200 && status < 300 && rawHTML != "" {
+		if isLaserficheEmptyShellCSGo(finalURL, rawHTML) {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "Laserfiche WebLink cookie-check / ?cr=1 error shell without substantive document rows.",
+				Confidence: 0.90,
+			}
+		}
+		if isAccelaEmptyShellCSGo(finalURL, rawHTML, title) {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "Accela Citizen Access Default.aspx / Message Bar shell without permit data.",
 				Confidence: 0.90,
 			}
 		}

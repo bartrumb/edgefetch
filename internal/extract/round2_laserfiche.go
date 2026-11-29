@@ -215,9 +215,11 @@ func round2FormatLaserficheFolder(parsed any, host string, params map[string]str
 // WebLink serves only its "Cookies are not enabled" page and the JSON services need the repository
 // name, so there is no cookieless way to discover it. Return a clear, actionable error instead of
 // rendering the error page as content.
-// round2IsLaserficheCookieError fingerprints WebLink's "Cookies are not enabled" CookieCheck page.
+// round2IsLaserficheCookieError fingerprints WebLink's "Cookies are not enabled" CookieCheck page
+// across both localized and unlocalized WebLink resource-token shells.
 func round2IsLaserficheCookieError(rawHTML string) bool {
-	return round2HasFold(rawHTML, "cookies are not enabled") && round2HasFold(rawHTML, "weblink", "laserfiche")
+	return (round2HasFold(rawHTML, "cookies are not enabled") && round2HasFold(rawHTML, "weblink", "laserfiche")) ||
+		(round2HasFold(rawHTML, "str_error_page_title") && round2HasFold(rawHTML, "index_cookie_warning"))
 }
 
 func round2RunLaserficheMissingRepo(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
@@ -230,6 +232,9 @@ func round2RunLaserficheMissingRepo(rawHTML string, base *url.URL, extractorID s
 	id := base.Query().Get("id")
 	if id == "" {
 		id = base.Query().Get("startid")
+	}
+	if id == "" {
+		return nil
 	}
 	var sb strings.Builder
 	sb.WriteString("# Laserfiche WebLink: missing `repo` parameter\n\n")

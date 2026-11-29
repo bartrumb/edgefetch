@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Trimmed capture (2026-11) of the headless-rendered https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1
+     as serialized by internal/browser (open shadow roots flattened into <div data-shadow-root="open">). Scripts, styles, nav menus and
+     most footer links removed; article DOM and JSON-LD kept verbatim. -->
+<html lang="en-US"><head>
+<meta charset="utf-8">
+<title>Salesforce Knowledge Setting 'Suggest Related Articles on Cases' Not Returning Expected Results | Salesforce Help</title>
+<link rel="icon" href="https://help.salesforce.com/sfsites/c/resource/htfavicon?v=1">
+<script type="application/ld+json">
+{
+"@context":"https://schema.org",
+"@type":"WebSite",
+"name":"Salesforce",
+"url":"https://www.help.salesforce.com/"
+}
+</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","publisher":{"@type":"Organization","name":"Salesforce","url":"https://www.salesforce.com","logo":{"@type":"ImageObject","url":"https://www.salesforce.com/content/dam/sfdc-docs/www/logos/logo-salesforce.svg"}},"isAccessibleForFree":true,"headline":"Salesforce Knowledge Setting 'Suggest Related Articles on Cases' Not Returning Expected Results","description":"Salesforce Knowledge articles may not be returned on Cases after enabling Suggest related articles on cases and configuring the Case Fields Used to Find Su...","inLanguage":"en-US","@id":"https://help.salesforce.com/s/articleView?id=000391748&language=en_US&type=1#TechArticle","url":"https://help.salesforce.com/s/articleView?id=000391748&language=en_US&type=1","mainEntityOfPage":{"@type":"WebPage","url":"https://help.salesforce.com/s/articleView?id=000391748&language=en_US&type=1"}}</script>
+</head><body>
+<div id="c360-wrapper" class="globalnav-wrapper"><hgf-c360nav><div data-shadow-root="open"><header><a href="https://www.salesforce.com/">Salesforce Home</a><nav aria-label="Site tools"><a href="https://help.salesforce.com/services/auth/sso/trailblazerloginCommunity?startURL=%2Fs%2FarticleView%3Fid%3D000391748%26type%3D1">Login</a></nav></header></div></hgf-c360nav></div>
+<div class="siteforceContentArea"><c-hc-article-viewer><div data-shadow-root="open"><div class="ui-widget"><div class="slds-grid slds-wrap slds-grid_align-center article-viewer">
+<c-hc-knowledge-article class="slds-col slds-size_1-of-1 slds-x_large-size_9-of-12"><div data-shadow-root="open"><div class="container"><h1 class="article-title"><span>Salesforce Knowledge Setting 'Suggest Related Articles on Cases' Not Returning Expected Results</span></h1><div><div class="article-publish-date"><span>Publish Date: Jul 16, 2026</span></div></div><div><div><div class="article-headers slds-border_bottom slds-text-heading_medium slds-p-vertical_x-small slds-m-vertical_medium"><span>Description</span></div></div><description class="article-content"><p>Salesforce Knowledge articles may not be returned on Cases after enabling <strong>Suggest related articles on cases</strong> and configuring the <strong>Case Fields Used to Find Suggested Articles</strong> setting as described in the <strong>Knowledge Settings</strong> documentation.</p>
+<p>The <strong>Suggest related articles on cases</strong> feature and <strong>Case Fields Used to Find Suggested Articles</strong> selection do not create a one-to-one mapping for returning suggested articles. Instead, Salesforce uses a two-step algorithm that performs multiple searches to identify related articles based on search terms derived from the selected Case fields.</p>
+<p>When the generated search terms are not contained in searchable Knowledge article fields (for example, when they come from picklist fields), expected Knowledge articles may not be returned.</p>
+<p> </p></description></div><div><div class="article-headers slds-border_bottom slds-text-heading_medium slds-p-vertical_x-small slds-m-vertical_medium"><span>Resolution</span></div><resolution class="article-content"><p>This article explains how the two-step suggestion algorithm works, common causes for unexpected results, and configuration options that can improve article suggestion accuracy.</p>
+<h3><strong>Step 1: Algorithm — Matching via Case Similarity</strong></h3>
+<p>The first stage of the algorithm uses the Case Subject and the selected Case fields to search for similar Cases. If Knowledge articles are attached to those Cases through the <strong>CaseArticle</strong> object, those articles are returned as suggested results.</p>
+<p>If this search returns more than <strong>10</strong> results, the second stage of the algorithm is not executed.</p>
+<h3><strong>Step 2: Algorithm — Direct Article Search</strong></h3>
+<p>If the first stage does not return enough relevant Cases with attached Knowledge articles, Salesforce performs a second search using the same search terms directly against Knowledge article data.</p>
+<p><strong>Note:</strong> The search algorithms use caching to improve performance. If you recently changed your Knowledge configuration (such as adding searchable fields), users may not see updated suggestion results until the cache expires, which typically takes about <strong>one hour</strong>.</p>
+<h3><strong>Workaround: Making Fields Searchable</strong></h3>
+<p>If the selected Case fields are picklists or other non-searchable Knowledge fields, consider creating a searchable text field on the Knowledge article to store those values through automation.</p>
+<p> </p></resolution></div><div><div><div class="article-headers slds-border_bottom slds-text-heading_medium slds-p-vertical_x-small slds-m-vertical_medium"><span>Additional Resources</span></div></div><additionalresources class="article-content"><ul><li>
+<p><a href="https://help.salesforce.com/s/articleView?id=service.knowledge_search_improve.htm&amp;type=5&amp;language=en_US">Improve the Article Search Experience</a></p>
+</li><li>
+<p><a href="https://help.salesforce.com/s/articleView?id=service.knowledge_settings.htm&amp;type=5&amp;language=en_US">Knowledge Settings</a></p>
+</li></ul></additionalresources></div><div><div class="article-number-title"><span>Knowledge Article Number</span></div><p class="article-number"><span>000391748</span></p></div><c-hc-article-feedback><div data-shadow-root="open"><div class="slds-border_top slds-border_bottom slds-p-vertical_medium slds-grid slds-wrap slds-grid_vertical-align-center slds-is-relative feedback-container"><div class="slds-col slds-size_12-of-12 slds-medium-size_7-of-12 slds-large-size_7-of-12"><div class="slds-text-heading_small feedback-heading"><span>Did this article solve your issue?</span></div><div class="feedback-subheading">Let us know so we can improve!</div></div><div class="slds-col slds-size_12-of-12 slds-medium-size_5-of-12 slds-large-size_5-of-12 feedback-buttons"><lightning-button class="slds-m-left_x-small feedback-button yes-button"><div data-shadow-root="open"></div></lightning-button><lightning-button class="slds-m-left_x-small feedback-button no-button"><div data-shadow-root="open"></div></lightning-button></div></div></div></c-hc-article-feedback></div></div></c-hc-knowledge-article>
+</div></div></div></c-hc-article-viewer></div>
+<footer><a href="https://www.salesforce.com/company/privacy/">Privacy Statement</a><a href="https://trust.salesforce.com/en/">Security Statement</a><span>© Copyright 2026 Salesforce.com, inc. All rights reserved.</span></footer>
+</body></html>

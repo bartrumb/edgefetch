@@ -7,6 +7,9 @@ domains:
   - medium.com
 universalEngine: true
 auth_mode: pub
+# Medium prefixes every ?format=json body with the anti-XSSI guard `])}while(1);</x>`, so the bytes are never valid
+# JSON on the wire. The twins are fetched as `kind: text` (a `kind: json` twin fails the fetch-time `json.Valid`
+# check as "not JSON") and `textMode: medium_xssi_json` strips the guard linearly in Go before decoding.
 exampleUrls:
   - "https://medium.com/p/62edea66ffa4?format=json"
   - "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
@@ -24,10 +27,10 @@ routes:
             - json
     twin:
       fetchUrl: "{requestUrl}"
-      kind: json
+      kind: text
       accept: application/json
     extract:
-      jsonMode: medium_json
+      textMode: medium_xssi_json
 
   - match:
       hosts:
@@ -41,10 +44,10 @@ routes:
           maxLen: 20
     twin:
       fetchUrl: "https://medium.com/p/{postId}?format=json"
-      kind: json
+      kind: text
       accept: application/json
     extract:
-      jsonMode: medium_json
+      textMode: medium_xssi_json
 
   - match:
       hosts:
@@ -63,10 +66,10 @@ routes:
       fetchUrl: "{requestUrl}"
       setQueryParams:
         format: json
-      kind: json
+      kind: text
       accept: application/json
     extract:
-      jsonMode: medium_json
+      textMode: medium_xssi_json
 
   - match:
       hosts:

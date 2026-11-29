@@ -6,7 +6,7 @@ description: "Extracts bounded SSR HTML help articles from help.bosch-ebike.com 
 domains:
   - help.bosch-ebike.com
 exampleUrls:
-  - "https://help.bosch-ebike.com/us/help-center/ebw-error-codes?models=bdu37yy"
+  - "https://help.bosch-ebike.com/en/help-center/errorcodes"
 
 htmlRoutes:
   - id: bosch-ebike-help

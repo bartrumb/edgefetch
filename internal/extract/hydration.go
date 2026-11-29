@@ -611,6 +611,9 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 		if !hasHTML && strings.IndexByte(pre, '{') >= 0 && strings.IndexByte(pre, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(pre) {
 			return
 		}
+		if !hasHTML && looksLikeStyleOrClassTokensHydrateGo(pre) {
+			return
+		}
 		var converted string
 		if hasHTML {
 			converted = convertHTMLFragmentHydrateGo(pre, baseURL, htmlToMD)
@@ -1505,6 +1508,9 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 			preClean := StripInvisibleSchemaChars(rawTrimmed)
 			hasHTML := strings.IndexByte(preClean, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(preClean)
 			if !hasHTML && strings.IndexByte(preClean, '{') >= 0 && strings.IndexByte(preClean, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(preClean) {
+				return
+			}
+			if !hasHTML && looksLikeStyleOrClassTokensHydrateGo(preClean) {
 				return
 			}
 			var converted string
@@ -2539,6 +2545,10 @@ func walkFlightProseStringsHydrateGo(objs []any, onString func(string)) {
 				if unsafeObjectKeysHydrateGo[k] || skipWalkKeysHydrateGo[strings.ToLower(k)] {
 					continue
 				}
+				// React element props: `className` / `class` are styling tokens, never prose (PI walkers still scan them).
+				if k == "className" || k == "class" {
+					continue
+				}
 				walk(t[k], depth+1)
 			}
 		}
@@ -3160,6 +3170,78 @@ func containsWhitespaceHydrateGo(s string) bool {
 		i += w
 	}
 	return false
+}
+
+// looksLikeStyleOrClassTokensHydrateGo reports whether a non-HTML hydration string leaf is a CSS rule
+// block (e.g. Next.js App Router's inline `body{color:#000;...}.next-error-h1{...}` error-page style) or a
+// utility-class token list (Tailwind `className` strings such as `group/button inline-flex ... size-11`) or a
+// serialized JSON blob (`dangerouslySetInnerHTML.__html` JSON-LD) rather than human prose. RSC Flight payloads carry both as plain string leaves next to real copy, so the
+// keyless prose walker would otherwise surface them as page content. Single linear pass over at most the
+// first 4 KiB; callers apply it only when the leaf carries no HTML tags.
+func looksLikeStyleOrClassTokensHydrateGo(s string) bool {
+	s = strings.TrimSpace(s)
+	// Serialized JSON blobs (e.g. `dangerouslySetInnerHTML.__html` JSON-LD) are data, never prose.
+	if (strings.HasPrefix(s, `{"`) && strings.HasSuffix(s, "}")) || (strings.HasPrefix(s, `[{"`) && strings.HasSuffix(s, "]")) {
+		return true
+	}
+	if len(s) > 4096 {
+		s = s[:4096]
+	}
+	// CSS: count `{prop:` rule openings (`{` + optional spaces + `[a-z-]{2,}` + `:`).
+	cssRules := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] != '{' {
+			continue
+		}
+		j := i + 1
+		for j < len(s) && s[j] == ' ' {
+			j++
+		}
+		k := j
+		for k < len(s) && ((s[k] >= 'a' && s[k] <= 'z') || s[k] == '-') {
+			k++
+		}
+		if k-j >= 2 && k < len(s) && s[k] == ':' {
+			cssRules++
+			if cssRules >= 2 {
+				return true
+			}
+		}
+	}
+	// Utility-class lists: nearly every token carries class syntax (`-`, `:`, `[`, `/`, `_`, `&`, `=`)
+	// while sentence signals (capitalised words, trailing sentence punctuation) are essentially absent.
+	tokens, utilTokens, proseSignals := 0, 0, 0
+	for i := 0; i < len(s) && tokens < 400; {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r') {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		start := i
+		util := false
+		for i < len(s) && s[i] != ' ' && s[i] != '\t' && s[i] != '\n' && s[i] != '\r' {
+			switch s[i] {
+			case '-', ':', '[', ']', '/', '_', '&', '=':
+				if i > start {
+					util = true
+				}
+			}
+			i++
+		}
+		tokens++
+		if util {
+			utilTokens++
+		}
+		first, last := s[start], s[i-1]
+		if (first >= 'A' && first <= 'Z') || first >= 0x80 || last == '.' || last == ',' || last == '?' || last == '!' || last == ';' {
+			proseSignals++
+		}
+	}
+	if tokens < 6 {
+		return false
+	}
+	return utilTokens*2 >= tokens && proseSignals*20 <= tokens
 }
 
 func hasLeadingMarkdownH1HydrateGo(s string) bool {

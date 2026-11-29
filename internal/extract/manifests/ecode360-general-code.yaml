@@ -8,8 +8,8 @@ domains:
   - www.ecode360.com
 auth_mode: html
 exampleUrls:
-  - "https://ecode360.com/NY0101"
-  - "https://ecode360.com/SA0422"
+  - "https://ecode360.com/44475260"
+  - "https://ecode360.com/OR5214"
 
 htmlRoutes:
   - id: ecode360-general-code

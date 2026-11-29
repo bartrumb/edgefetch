@@ -1,8 +1,8 @@
 {
   "adapterId": "hrsa-samhsa-locator",
   "mode": "twin",
-  "inputUrl": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1",
-  "expectedFetchUrl": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1",
+  "inputUrl": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1",
+  "expectedFetchUrl": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1",
   "mockPayload": "{\"page\":1,\"totalPages\":2,\"recordCount\":3,\"rows\":[{\"name1\":\"Conifer Park Inc\",\"name2\":\"Med Sup Withdrawal Inpatient\",\"street1\":\"79 Glenridge Rd\",\"city\":\"Schenectady\",\"state\":\"NY\",\"zip\":\"12302\",\"phone\":\"518-399-6446\",\"website\":\"https://www.coniferpark.com\",\"miles\":1.2,\"typeFacility\":\"SA\",\"services\":[{\"f1\":\"Type of Care\",\"f2\":\"TC\",\"f3\":\"Substance use treatment\"}]}]}",
   "expectTitleIncludes": "SAMHSA Treatment Locator",
   "expectMarkdownIncludes": [

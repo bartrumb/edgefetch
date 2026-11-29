@@ -41,15 +41,30 @@ func IsSquarespaceCommerceHTMLOrHeaders(rawHTML string, headers map[string]strin
 	if !hasPlatform {
 		return false
 	}
-	return strings.Contains(slice, "ProductList") ||
-		strings.Contains(slice, "product-item") ||
+	// Commerce markers are probed over a wider (still bounded, linear) window: real product pages carry
+	// hundreds of KB of inline theme CSS/HTML before the product block, and the universal adapter scan strips
+	// oversized inline <script> bodies (where early `ProductItem` / `"productType"` hits live), which pushed every
+	// remaining DOM marker past 120 KB. A schema.org Product JSON-LD block is itself a commerce signal.
+	commerceSlice := rawHTML
+	if len(commerceSlice) > 1_500_000 {
+		commerceSlice = commerceSlice[:1_500_000]
+	}
+	if strings.Contains(slice, "product-item") ||
 		strings.Contains(slice, "ProductItem") ||
 		strings.Contains(slice, "sqs-add-to-cart") ||
 		strings.Contains(slice, "sqs-product") ||
 		strings.Contains(slice, "data-item-id") ||
 		strings.Contains(slice, "storePageId") ||
 		strings.Contains(slice, `"productType"`) ||
-		strings.Contains(slice, "products-flex-container")
+		strings.Contains(slice, "products-flex-container") {
+		return true
+	}
+	// Only product-specific markers (never the blog-shared `data-item-id`) qualify in the wider window.
+	return strings.Contains(commerceSlice, "ProductList") ||
+		strings.Contains(commerceSlice, "ProductItem-details") ||
+		strings.Contains(commerceSlice, "sqs-add-to-cart") ||
+		strings.Contains(commerceSlice, `"@type":"Product"`) ||
+		strings.Contains(commerceSlice, `"@type": "Product"`)
 }
 
 // ResolveSquarespaceCommerceTwinURL appends `?format=json-pretty` on safe public HTTPS URLs
@@ -530,6 +545,13 @@ func ExtractSquarespaceCommerceHTML(rawURL, rawHTML, _ string, extractorID strin
 
 	if prodLD := firstJSONLDProductCommerce(rawHTML); prodLD != nil {
 		title := SanitizeCommerceField(prodLD["name"], 400)
+		// Squarespace JSON-LD `name` is the SEO title (`Product | Tagline — Site`); the product block's own
+		// heading is the clean product name when the theme renders it.
+		if strings.Contains(rawHTML, "product-title") || strings.Contains(rawHTML, "ProductItem-details-title") {
+			if h := SanitizeCommerceField(extract.ParseHTMLDoc(rawHTML, 2*1024*1024).Text("h1.ProductItem-details-title, h1.product-title"), 400); h != "" {
+				title = h
+			}
+		}
 		if title != "" {
 			offers := extractJSONLDOffersList(prodLD)
 			var price *float64

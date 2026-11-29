@@ -6,7 +6,8 @@ import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, fetchWithOfficialApiKey, type StoredUserApiKeyRow } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import {
   cloudflareOverflowFetch,
   resetOverflowRobotsCacheForTests,
@@ -155,7 +156,10 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
   const sleepDurations: number[] = [];
   let fakeClockOffsetMs = 0;
   const realDateNow = Date.now;
-  Date.now = () => realDateNow() + fakeClockOffsetMs;
+  // Fully fake clock: real event-loop time must not leak into the pacing math,
+  // or slow runners shave the computed sleep below the asserted floor.
+  const fakeClockBaseMs = realDateNow();
+  Date.now = () => fakeClockBaseMs + fakeClockOffsetMs;
   try {
     const fetchMock: typeof fetch = async (u) => {
       const s = String(u);
@@ -418,28 +422,24 @@ test('Wave 2B M2A-3: strictRobots blocks external spaFallback on 403/WAF and all
   // #42 cpsc-ebike-battery must NEVER hijack third-party domains or unrelated ul.com corporate pages
   const ulBatterySample =
     '<!doctype html><html><head><title>E-Bikes Certification UL 2849</title></head><body><main><article><h1>E-Bikes Certification UL 2849</h1><p>ANSI/CAN/UL 2849 tests e-bike battery and electrical drive train systems.</p></article></main></body></html>';
-  const noopHtmlToMd = () => ({ markdown: '', links: [] });
-  const offDomainRes = applyPostFetchSiteExtractor(
+  const offDomainRes = postExtractHtml(
     ulBatterySample,
     'https://example.com/blog/ebike-safety-2026',
     '',
-    noopHtmlToMd,
   );
   assert.notEqual(offDomainRes?.extractorId, 'cpsc-ebike-battery');
 
-  const ulLeadershipRes = applyPostFetchSiteExtractor(
+  const ulLeadershipRes = postExtractHtml(
     '<!doctype html><html><head><title>Our Leadership | UL Solutions</title><meta name="description" content="Executive leadership team."></head><body><main><h1>Our Leadership</h1><p>Our executive leadership team oversees safety science globally.</p></main></body></html>',
     'https://www.ul.com/about/leadership',
     '',
-    noopHtmlToMd,
   );
   assert.equal(ulLeadershipRes, null);
 
-  const ulPositiveRes = applyPostFetchSiteExtractor(
+  const ulPositiveRes = postExtractHtml(
     ulBatterySample,
     'https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849',
     '',
-    noopHtmlToMd,
   );
   assert.equal(ulPositiveRes?.extractorId, 'cpsc-ebike-battery');
 
@@ -478,7 +478,10 @@ test('Wave 2B M2A-3: fetchWithOfficialApiKey enforces per-host serialization and
   const sleepDurations: number[] = [];
   let fakeClockOffsetMs = 0;
   const realDateNow = Date.now;
-  Date.now = () => realDateNow() + fakeClockOffsetMs;
+  // Fully fake clock: real event-loop time must not leak into the pacing math,
+  // or slow runners shave the computed sleep below the asserted floor.
+  const fakeClockBaseMs = realDateNow();
+  Date.now = () => fakeClockBaseMs + fakeClockOffsetMs;
   try {
     const fetchMock: typeof fetch = async (input) => {
       const u = String(input);

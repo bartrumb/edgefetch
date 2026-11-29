@@ -90,12 +90,13 @@ writeFileSync(
   harnessEntry,
   `
 export {
-  applyPostFetchSiteExtractor,
   getRawRegisteredSiteAdapters,
   GO_KIND_TEXT_ACCEPT_ALLOWLIST,
   listRegisteredAdapters,
   resolveSiteExtractorTwin,
 } from ${JSON.stringify(join(hubRoot, 'src', 'extractors', 'registry.ts'))};
+// HTML fixtures run the Go WASM \`post_extract_html\` selector: production candidate order and host guards.
+export { postExtractHtml } from ${JSON.stringify(join(hubRoot, 'test', 'post-fetch-wasm.ts'))};
 export { runAdapterSyncInBulkhead } from ${JSON.stringify(join(hubRoot, 'src', 'adapter-sandbox.ts'))};
 export { extractHtmlDocument, isTrustedTwinRedirectUrl } from ${JSON.stringify(join(hubRoot, 'src', 'scrape.ts'))};
 export { classifyContentState } from ${JSON.stringify(join(hubRoot, 'src', 'waf.ts'))};
@@ -123,7 +124,7 @@ try {
 
   const mod = await import(pathToFileURL(harnessBundle).href);
   const {
-    applyPostFetchSiteExtractor,
+    postExtractHtml,
     getRawRegisteredSiteAdapters,
     GO_KIND_TEXT_ACCEPT_ALLOWLIST,
     resolveSiteExtractorTwin,
@@ -856,8 +857,8 @@ try {
           }
         }
       } else if (fx.mode === 'html') {
-        const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', simpleHtmlToMd);
-        if (!out) throw new Error(`[fixture ${file}] applyPostFetchSiteExtractor returned null`);
+        const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
+        if (!out) throw new Error(`[fixture ${file}] post_extract_html (Go WASM) returned null`);
         for (const needle of fx.expectMarkdownIncludes ?? []) {
           if (!out.markdown.includes(needle)) {
             throw new Error(`[fixture ${file}] HTML Markdown missing expected "${needle}"`);
@@ -882,7 +883,7 @@ try {
             }
           }
         } else if (fx.mode === 'html') {
-          const negHtml = applyPostFetchSiteExtractor(nc.payload, ncFinal, '', simpleHtmlToMd);
+          const negHtml = postExtractHtml(nc.payload, ncFinal, '');
           if (negHtml && negHtml.extractorId === fx.adapterId) {
             throw new Error(`[fixture ${file}] negativeCase "${nc.name}" unexpectedly matched HTML extractor "${fx.adapterId}"`);
           }

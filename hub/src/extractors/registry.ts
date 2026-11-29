@@ -342,9 +342,6 @@ export function resolveSiteExtractorTwin(
 }
 
 /**
- * Applies platform-specific post-fetch DOM or Markdown extraction when `baseUrl` matches a registered adapter.
- */
-/**
  * True when a site adapter that parses fetched HTML (`extractHtml`) is registered for `urlStr`'s host. The scrape then
  * asks for HTML instead of origin Markdown: sites that answer `Accept: text/markdown` (fccid.io, BigCommerce storefronts)
  * otherwise return Markdown that the DOM adapter cannot parse, so the adapter silently never runs.
@@ -364,34 +361,9 @@ export function hasHtmlSiteAdapterForHost(urlStr: string): boolean {
   );
 }
 
-export function applyPostFetchSiteExtractor(
-  rawHtml: string,
-  baseUrl: string | undefined,
-  currentMd: string,
-  htmlToMd: HtmlFragmentConverter,
-): PostFetchSiteResult | null {
-  if (!baseUrl) return null;
-  let u: URL;
-  try {
-    u = new URL(baseUrl);
-  } catch {
-    return null;
-  }
-  const host = u.hostname.toLowerCase();
-  const path = u.pathname;
-  const parts = path.split('/').filter(Boolean);
-  const ctx = { url: u, baseUrl, host, path, parts, rawHtml, currentMd, htmlToMd };
-
-  for (const adapter of DEFAULT_INDEX.candidatesForHost(host)) {
-    if (!adapter.extractHtml) continue;
-    // Fault-isolated zero-network bulkhead: never let a DOM change, network call, or buggy community adapter fail a scrape!
-    const res = runAdapterSyncInBulkhead(adapter.id, (inp) => adapter.extractHtml!(inp), ctx);
-    if (res.ok && res.value && res.value.markdown.trim()) {
-      return res.value;
-    }
-  }
-  return null;
-}
+// Post-fetch htmlRoute candidate selection lives only in Go (`extract.applyDeclarativeHTMLExtractorLazy`): production
+// reaches it through WASM `extract_html_full` (`extractHtmlDocument`), fixtures through WASM `post_extract_html`
+// (`hub/test/post-fetch-wasm.ts`). Never reintroduce a TypeScript candidate loop here.
 
 /** Built-in dedicated ATS adapters implemented in `hub/src/jobs.ts` (`resolveAtsPreFetchSpec`). */
 const BUILTIN_ATS_CORE_CATALOG: AdapterCatalogEntry[] = [

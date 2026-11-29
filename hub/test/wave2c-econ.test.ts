@@ -5,7 +5,8 @@ import test from 'node:test';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isSameApiEndpointOriginAndPath, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -352,19 +353,17 @@ test('Wave 2C Cat K: #89 BEA 0 B body, #90 Census 302 missing_key.html block, #9
 
   // #94 NCES HTML fallback rejects /collegenavigator/ and extracts /ipeds/use-the-data
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><body><h1>College Navigator</h1><p>Search schools.</p></body></html>',
       'https://nces.ed.gov/collegenavigator/?id=166027',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
-  const ncesHtmlRes = applyPostFetchSiteExtractor(
+  const ncesHtmlRes = postExtractHtml(
     '<!doctype html><html><head><title>Use the Data | IPEDS</title><meta name="description" content="Integrated Postsecondary Education Data System tools."></head><body><main><h1>Use the Data</h1><p>Access IPEDS survey data files and institutional characteristics.</p></main></body></html>',
     'https://nces.ed.gov/ipeds/use-the-data',
     '',
-    noopHtmlToMd,
   );
   assert.equal(ncesHtmlRes?.extractorId, 'nces-ipeds');
   assert.ok(ncesHtmlRes?.markdown.includes('Use the Data'));

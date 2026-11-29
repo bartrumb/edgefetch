@@ -5,7 +5,8 @@ import test from 'node:test';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -102,11 +103,10 @@ test('Wave 2D Group B: Routing isolation, WordPress/WooCommerce separation, news
   const wcTwin = resolveSiteExtractorTwin('https://shop.example.com/wp-json/wc/store/v1/products/42');
   assert.equal(wcTwin?.id, 'woocommerce-product');
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Generic Blog</title><meta name="generator" content="WordPress 6.6"></head><body><article><h1>Hello</h1><p>Generic personal WordPress blog post.</p></article></body></html>',
       'https://personalblog.example.com/hello',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
@@ -121,11 +121,10 @@ test('Wave 2D Group B: Routing isolation, WordPress/WooCommerce separation, news
   // #156 podcasts-apple-lookup: itunes.apple.com twin vs podcasts.apple.com HTML
   assert.equal(resolveSiteExtractorTwin('https://itunes.apple.com/lookup?id=1200361736&entity=podcast')?.id, 'podcasts-apple-lookup');
   assert.equal(resolveSiteExtractorTwin('https://podcasts.apple.com/us/podcast/the-daily/id1200361736'), null);
-  const appleHtml = applyPostFetchSiteExtractor(
+  const appleHtml = postExtractHtml(
     '<!doctype html><html><head><title>The Daily</title><script id="schema:show" type="application/ld+json">{"@type":"PodcastSeries","name":"The Daily","author":{"name":"The New York Times"},"description":"Twenty minutes a day."}</script><script id="serialized-server-data" type="application/json">[{"data":{"feedUrl":"https://feeds.simplecast.com/54nAGcIl"}}]</script></head><body><h1>The Daily</h1></body></html>',
     'https://podcasts.apple.com/us/podcast/the-daily/id1200361736',
     '',
-    noopHtmlToMd,
   );
   assert.equal(appleHtml?.extractorId, 'podcasts-apple-lookup');
   assert.ok(appleHtml?.markdown.includes('https://feeds.simplecast.com/54nAGcIl'));
@@ -180,7 +179,7 @@ test('Wave 2D Group B: All 16 adapter fixtures pass positive & >=4 negative case
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extract failed`);
       if (fx.expectTitleIncludes) {
         assert.ok((out.title ?? '').includes(fx.expectTitleIncludes), `${slug}: HTML title missing "${fx.expectTitleIncludes}"`);
@@ -189,7 +188,7 @@ test('Wave 2D Group B: All 16 adapter fixtures pass positive & >=4 negative case
         assert.ok(out.markdown.includes(needle), `${slug}: HTML markdown missing "${needle}"`);
       }
       for (const nc of fx.negativeCases) {
-        const neg = applyPostFetchSiteExtractor(nc.payload, nc.finalUrl || fx.inputUrl, '', noopHtmlToMd);
+        const neg = postExtractHtml(nc.payload, nc.finalUrl || fx.inputUrl, '');
         assert.equal(Boolean(neg && neg.markdown.trim()), false, `${slug}:${nc.name} HTML must return null/empty`);
       }
     }

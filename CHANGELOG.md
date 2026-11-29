@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.32] - 2026-11-29
+
+### Fixed
+- General-purpose adapters no longer take over pages on sites that have their own adapter. When a site's own adapter could not handle a page (for example when Packagist's API was unavailable), the page could be claimed by an unrelated general adapter: Packagist package pages came back from the status-page adapter as "Status: monolog / monolog". Such pages now get normal extraction (#146).
+- The status-page adapter only recognises pages from real hosted status platforms (Instatus, Better Stack, Status.io, Cachet, Atlassian Statuspage), not any page that mentions or links one (#146).
+
+### Added
+- Scrape traces record the target hostname (`edgefetch.target_host`, never for private scrapes) and, when a site's API twin does not produce the result, why (`edgefetch.adapter_fallback`, for example `crates-io:twin_not_found`), so adapter coverage per domain can be read from traces (#146).
+
+### Changed
+- `SCRAPE_PIPELINE_VERSION` is now 41, so cached derived pages are rebuilt on first use (#146).
+
 ## [2.8.31] - 2026-11-29
 
 ### Fixed

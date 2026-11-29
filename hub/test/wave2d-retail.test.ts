@@ -7,7 +7,8 @@ import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-key
 import { classifyDetectOnly } from '../src/detect-only';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -412,8 +413,8 @@ test('Wave 2D Category P: All 14 fixtures pass positive, RequestTracer edgefetch
     }
 
     // fx.mode === 'html'
-    const postOut = applyPostFetchSiteExtractor(fx.mockPayload!, fx.inputUrl, '', noopHtmlToMd);
-    assert.ok(postOut && postOut.extractorId === slug, `${slug}: applyPostFetchSiteExtractor failed`);
+    const postOut = postExtractHtml(fx.mockPayload!, fx.inputUrl, '');
+    assert.ok(postOut && postOut.extractorId === slug, `${slug}: post_extract_html (Go WASM) failed`);
     for (const needle of fx.expectMarkdownIncludes ?? []) {
       assert.ok(postOut.markdown.includes(needle), `${slug}: markdown missing "${needle}"`);
     }
@@ -468,7 +469,7 @@ test('Wave 2D Category P: All 14 fixtures pass positive, RequestTracer edgefetch
 
     for (const nc of fx.negativeCases) {
       const targetUrl = nc.finalUrl || fx.inputUrl;
-      const negPost = applyPostFetchSiteExtractor(nc.payload, targetUrl, '', noopHtmlToMd);
+      const negPost = postExtractHtml(nc.payload, targetUrl, '');
       assert.equal(negPost, null, `${slug}:${nc.name} must return null`);
     }
   }
@@ -528,21 +529,19 @@ test('Wave 2D Category P: Guardrails (#132 walmart zero HTML, #136 redsky ban, #
   assert.equal(hdPol.maxConcurrent, 1, 'home-depot-lowes maxConcurrent must be 1');
   assert.equal(hdPol.strictRobots, true, 'home-depot-lowes strictRobots must be true');
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><head><title>Drill</title><script type="application/ld+json">{"@type":"WebPage","name":"Drill"}</script></head><body><h1>Drill</h1></body></html>',
       'https://www.lowes.com/pd/drill/12345',
       '',
-      noopHtmlToMd,
     ),
     null,
     '#137 must ignore non-Product DOM/WebPage JSON-LD',
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Power Tools</title></head><body><h1>Power Tools</h1><p>No Product JSON-LD present.</p></body></html>',
       'https://www.homedepot.com/p/Milwaukee-M18-FUEL-Hammer-Drill-2904-20/320326137',
       '',
-      noopHtmlToMd,
     ),
     null,
     '#137 must ignore non-Product DOM without JSON-LD',
@@ -550,7 +549,7 @@ test('Wave 2D Category P: Guardrails (#132 walmart zero HTML, #136 redsky ban, #
 
   // 4. #141 auto-parts-fitment: explicit {year, make, model, engine} + sku + strict GTIN
   const apFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'auto-parts-fitment.json'), 'utf8')) as RetailFixture;
-  const apOut = applyPostFetchSiteExtractor(apFx.mockPayload!, apFx.inputUrl, '', noopHtmlToMd);
+  const apOut = postExtractHtml(apFx.mockPayload!, apFx.inputUrl, '');
   assert.ok(apOut && apOut.records && apOut.records.length >= 1);
   const prod0 = apOut.records[0] as { sku?: string; gtin?: string; fitment?: { year?: string; make?: string; model?: string; engine?: string } };
   assert.equal(prod0.sku, 'DG1410');

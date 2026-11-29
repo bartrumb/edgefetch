@@ -740,6 +740,34 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		return map[string]any{"ok": true, "result": res}, nil
 
+	case "post_extract_html":
+		// Raw-pair twin of the JSON `post_extract_html` RPC: `rawStr` is `rawHtml || currentMd`, split at `htmlByteLen`, so
+		// large fetched pages skip JSON string escaping. Same Go host/wildcard/universal candidate selection as production.
+		var p struct {
+			BaseURL     string `json:"baseUrl"`
+			HTMLByteLen *int   `json:"htmlByteLen"`
+		}
+		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		rawHTML := rawStr
+		curMD := ""
+		if p.HTMLByteLen != nil {
+			sp := *p.HTMLByteLen
+			if sp < 0 {
+				sp = 0
+			} else if sp > len(rawStr) {
+				sp = len(rawStr)
+			}
+			rawHTML = rawStr[:sp]
+			curMD = rawStr[sp:]
+		}
+		res, ok := extract.ApplyDeclarativeHTMLExtractor(rawHTML, p.BaseURL, curMD, defaultHTMLToMD)
+		if !ok || res == nil {
+			return map[string]any{"ok": false}, nil
+		}
+		return map[string]any{"ok": true, "result": res}, nil
+
 	case "format_json_extract_spec":
 		var p struct {
 			Extract extract.DeclarativeExtractSpec `json:"extract"`

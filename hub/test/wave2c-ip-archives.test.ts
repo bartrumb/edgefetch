@@ -6,7 +6,8 @@ import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isSameApiEndpointOriginAndPath, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -106,11 +107,10 @@ test('Wave 2C Group C: Routing, loc-gov vs chronicling-america coexistence, PPUB
     assert.equal(ex.includes('ppubsbasic.html'), false);
   }
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Patent Public Search</title></head><body><div class="layout"></div><noscript>Enable JavaScript</noscript></body></html>',
       'https://ppubs.uspto.gov/pubwebapp/',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
@@ -199,13 +199,13 @@ test('Wave 2C Group C: All 10 adapter fixtures pass positive & >=4 negative chec
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extract failed`);
       for (const needle of fx.expectMarkdownIncludes) {
         assert.ok(out.markdown.includes(needle), `${slug}: HTML markdown missing "${needle}"`);
       }
       for (const nc of fx.negativeCases) {
-        const neg = applyPostFetchSiteExtractor(nc.payload, nc.finalUrl || fx.inputUrl, '', noopHtmlToMd);
+        const neg = postExtractHtml(nc.payload, nc.finalUrl || fx.inputUrl, '');
         assert.equal(Boolean(neg && neg.extractorId === slug), false, `${slug}:${nc.name} must not match HTML extractor`);
       }
     }

@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { isTwinRedirectedToErrorPage } from '../src/scrape.ts';
+import { postExtractHtml } from './post-fetch-wasm';
 
 import {
-  applyPostFetchSiteExtractor,
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
   extractShopifyCurrencyFromHtml,
@@ -316,8 +316,8 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
       }
     } else {
       const baseDoc = extractHtmlDocument(fx.mockPayload, { baseUrl: fx.inputUrl, onlyMainContent: true });
-      const htmlRes = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, baseDoc.markdown, simpleHtmlToMd);
-      assert.ok(htmlRes, `[fixture ${file}] expected applyPostFetchSiteExtractor to match ${fx.inputUrl}`);
+      const htmlRes = postExtractHtml(fx.mockPayload, fx.inputUrl, baseDoc.markdown);
+      assert.ok(htmlRes, `[fixture ${file}] expected post_extract_html (Go WASM) to match ${fx.inputUrl}`);
       assert.equal(htmlRes.extractorId, fx.adapterId, `[fixture ${file}] extractorId mismatch`);
       if (fx.expectTitleIncludes && htmlRes.title) {
         assert.ok(htmlRes.title.includes(fx.expectTitleIncludes), `[fixture ${file}] title mismatch`);
@@ -351,7 +351,7 @@ test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adap
           );
         }
       } else if (fx.mode === 'html') {
-        const negHtml = applyPostFetchSiteExtractor(nc.payload, ncFinal, '', simpleHtmlToMd);
+        const negHtml = postExtractHtml(nc.payload, ncFinal, '');
         assert.notEqual(
           negHtml?.extractorId,
           fx.adapterId,
@@ -386,7 +386,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
   assert.ok(waasDoc?.markdown.includes('Paul Copplestone'));
   assert.ok(waasDoc?.markdown.includes('Postgres Kernel Engineer'));
 
-  const ycPost = applyPostFetchSiteExtractor(ycHtml, 'https://www.ycombinator.com/companies/supabase', '', simpleHtmlToMd);
+  const ycPost = postExtractHtml(ycHtml, 'https://www.ycombinator.com/companies/supabase', '');
   assert.equal(ycPost?.extractorId, 'ycombinator');
   assert.ok(ycPost?.markdown.includes('$190K - $240K'));
 
@@ -503,13 +503,13 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
   assert.ok(oaDoc?.markdown.includes('Open access literature grows'));
 
   const ctHtml = `<html><head><meta property="og:title" content="Adaptive COVID-19 Treatment Trial"></head><body><script>window.__DATA__ = {"protocolSection":{"identificationModule":{"briefTitle":"Adaptive COVID-19 Treatment Trial (ACTT)"},"statusModule":{"overallStatus":"COMPLETED"},"designModule":{"phases":["PHASE3"]},"conditionsModule":{"conditions":["COVID-19"]},"descriptionModule":{"briefSummary":"A randomized placebo-controlled trial."}}};</script></body></html>`;
-  const ctRes = applyPostFetchSiteExtractor(ctHtml, 'https://clinicaltrials.gov/study/NCT04280705', '', simpleHtmlToMd);
+  const ctRes = postExtractHtml(ctHtml, 'https://clinicaltrials.gov/study/NCT04280705', '');
   assert.equal(ctRes?.extractorId, 'clinicaltrials');
   assert.ok(ctRes?.markdown.includes('NCT04280705'));
   assert.ok(ctRes?.markdown.includes('PHASE3'));
 
   const pubchemHtml = `<html><head><script type="application/ld+json">{"@type":"MolecularEntity","name":"Aspirin","molecularFormula":"C9H8O4","molecularWeight":"180.16 g/mol","inChIKey":"BSYNRYMUTXBXSQ-UHFFFAOYSA-N"}</script></head><body></body></html>`;
-  const pcRes = applyPostFetchSiteExtractor(pubchemHtml, 'https://pubchem.ncbi.nlm.nih.gov/compound/2244', '', simpleHtmlToMd);
+  const pcRes = postExtractHtml(pubchemHtml, 'https://pubchem.ncbi.nlm.nih.gov/compound/2244', '');
   assert.equal(pcRes?.extractorId, 'pubchem');
   assert.ok(pcRes?.markdown.includes('`C9H8O4`'));
 
@@ -572,7 +572,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
   assert.ok(shopDoc?.markdown.includes('$98.00'));
 
   const customShopifyHtml = `<html><head><script>Shopify.shop = "allbirds.myshopify.com";</script><script type="application/ld+json">{"@type":"Product","name":"Wool Dasher","brand":{"name":"Allbirds"},"offers":[{"name":"Size 11","sku":"WD-11","price":"125.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}]}</script></head><body></body></html>`;
-  const customShop = applyPostFetchSiteExtractor(customShopifyHtml, 'https://www.allbirds.com/products/wool-dasher', '', simpleHtmlToMd);
+  const customShop = postExtractHtml(customShopifyHtml, 'https://www.allbirds.com/products/wool-dasher', '');
   assert.equal(customShop?.extractorId, 'shopify');
   assert.ok(customShop?.markdown.includes('USD 125.00'));
 
@@ -1152,9 +1152,9 @@ test('ADAPTER-10: M1-C Extractor Core (types, utils, html-doc, registry, declara
   assert.ok(getCatalogAdapter('woocommerce'));
   assert.equal(getCatalogAdapter('nonexistent-platform'), null);
   assert.equal(resolveSiteExtractorTwin('not a url'), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>hi</p>', undefined, '', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>hi</p>', 'not a url', '', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>hi</p>', 'https://unknown.example.com/', '', simpleHtmlToMd), null);
+  assert.equal(postExtractHtml('<p>hi</p>', undefined, ''), null);
+  assert.equal(postExtractHtml('<p>hi</p>', 'not a url', ''), null);
+  assert.equal(postExtractHtml('<p>hi</p>', 'https://unknown.example.com/', ''), null);
 
   // 2. types.ts linear HTML/XML helpers
   assert.equal(getAttrValueLinear('  id="foo" data-x=\'bar\' bare=baz empty noval="unclosed', 'bare'), 'baz');
@@ -1944,8 +1944,8 @@ test('ADAPTER-13: M1-C Extractor Core (registry, types, utils, html-doc, declara
   assert.equal(resolveSiteExtractorTwin('https://unix.stackexchange.com/questions/42/how')?.id, 'stackexchange-qa');
   assert.equal(resolveSiteExtractorTwin('not-a-url'), null);
   assert.equal(resolveSiteExtractorTwin('http://github.com/a/b'), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>hi</p>', '', '', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>hi</p>', 'not-a-url', '', simpleHtmlToMd), null);
+  assert.equal(postExtractHtml('<p>hi</p>', '', ''), null);
+  assert.equal(postExtractHtml('<p>hi</p>', 'not-a-url', ''), null);
   // Check GO_KIND_TEXT_ACCEPT_ALLOWLIST + text twin accept normalization via custom declarative adapter with charset / exotic MIME
   const textCharsetAd = compileDeclarativeAdapter({
     id: 'txt-charset',
@@ -2771,12 +2771,12 @@ test('ADAPTER-15: M1-C Extractor Fallback/Empty Branches + Shopify /products.jso
       tw.formatTwin('{bad', u, simpleHtmlToMd);
     }
   }
-  assert.equal(applyPostFetchSiteExtractor('<p>no</p>', 'https://careers-acme.icims.com/jobs/search', '', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>no</p>', 'https://www.ycombinator.com/about', '', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>no</p>', 'https://jsr.io/@a/b', 'Clean', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>no</p>', 'https://codeberg.org/a/b', '<p>no</p>', simpleHtmlToMd), null);
-  assert.equal(applyPostFetchSiteExtractor('<p>no</p>', 'https://clinicaltrials.gov/study/NCT00000001', '<p>no</p>', simpleHtmlToMd), null);
-  assert.ok(applyPostFetchSiteExtractor('<h1>T</h1><div id="eng-abstract"><p>Abs</p></div>', 'https://pubmed.ncbi.nlm.nih.gov/123/', '', simpleHtmlToMd));
+  assert.equal(postExtractHtml('<p>no</p>', 'https://careers-acme.icims.com/jobs/search', ''), null);
+  assert.equal(postExtractHtml('<p>no</p>', 'https://www.ycombinator.com/about', ''), null);
+  assert.equal(postExtractHtml('<p>no</p>', 'https://jsr.io/@a/b', 'Clean'), null);
+  assert.equal(postExtractHtml('<p>no</p>', 'https://codeberg.org/a/b', '<p>no</p>'), null);
+  assert.equal(postExtractHtml('<p>no</p>', 'https://clinicaltrials.gov/study/NCT00000001', '<p>no</p>'), null);
+  assert.ok(postExtractHtml('<h1>T</h1><div id="eng-abstract"><p>Abs</p></div>', 'https://pubmed.ncbi.nlm.nih.gov/123/', ''));
 });
 
 test('ADAPTER-16: M1-C jobs.ts ATS formatters (Ashby/Lever/Workable/Gem/Rippling), JSON-LD, x402, verify, Workday pagination & search filters', async () => {
@@ -3670,16 +3670,15 @@ test('ADAPTER-17: M1-C Extractors Uncovered Lines & High-Impact Branch Closure',
 
   // 6. clinicaltrials.ts:29, pubmed-pmc.ts:116, icims.ts:63-64, 163-164
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<script>{"protocolSection":{"identificationModule":{"briefTitle":"Unclosed"</script>',
       'https://clinicaltrials.gov/study/NCT04280705',
       '',
-      simpleHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor('<div>No H1 heading here</div>', 'https://pubmed.ncbi.nlm.nih.gov/31452104/', '', simpleHtmlToMd),
+    postExtractHtml('<div>No H1 heading here</div>', 'https://pubmed.ncbi.nlm.nih.gov/31452104/', ''),
     null,
   );
   const icimsTwin = resolveSiteExtractorTwin('https://careers-acme.icims.com/jobs/search?ss=1')!;
@@ -4889,7 +4888,7 @@ test('R19: live-test adapter repairs (HTML for DOM adapters, moved paths, custom
     ['https://www.sram.com/en/sram/models/rd-xx-e-b1', 'sram-models'],
     ['https://www.tq-ebike.com/en/e-bike-system/hpr50/', 'tq-ebike'],
   ] as const) {
-    const res = applyPostFetchSiteExtractor(productHtml('Model X'), url, '', simpleHtmlToMd);
+    const res = postExtractHtml(productHtml('Model X'), url, '');
     assert.ok(res, `${id} should engage on ${url}`);
     assert.equal(res.extractorId, id);
   }

@@ -1,12 +1,28 @@
 {
   "adapterId": "bosch-ebike-help",
-  "mode": "html",
-  "inputUrl": "https://help.bosch-ebike.com/en/help-center/errorcodes?models=bdu37yy",
-  "mockPayload": "<!doctype html><html><body><nav aria-label=\"breadcrumb\"><a href=\"/us/help-center\">Help Center</a></nav><div class=\"dodo-service-include__error\" aria-hidden=\"true\">Error chrome</div><main><h1>Error 503</h1><p>Check speed sensor alignment.</p><a href=\"/files/sensor.pdf\">Sensor PDF</a></main></body></html>",
+  "mode": "twin",
+  "inputUrl": "https://help.bosch-ebike.com/en/help-center/error/6A0004",
+  "expectedFetchUrl": "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=en",
+  "mockPayload": "{\"statusCode\":200,\"message\":\"Success\",\"data\":[{\"generation\":\"BES2\",\"version\":\"8.1.6.1\",\"code\":\"6A0004\",\"severity\":\"ERROR\",\"title\":\"Temperature error. Undertemperature detected.\",\"description\":\"Temperature error. Undertemperature detected.\",\"measures\":\"Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.\",\"hidden\":false,\"target_release\":\"BES2\"},{\"generation\":\"BES3\",\"version\":\"21.4.0\",\"code\":\"6A0004\",\"severity\":\"CRITICAL_ERROR\",\"title\":\"Your eBike is not PowerMore-ready.\",\"description\":\"Your eBike is not designed for operation with a PowerMore battery.\",\"measures\":\"Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.\",\"hidden\":false,\"component_name\":\"Battery\",\"target_release\":\"MY24.0\"}],\"metaData\":{\"timeStamp\":\"2026-11-29T02:00:05.682527647Z\",\"data\":null}}",
+  "expectTitleIncludes": "6A0004",
   "expectMarkdownIncludes": [
-    "Error 503",
-    "Check speed sensor alignment.",
-    "bdu37yy",
-    "https://help.bosch-ebike.com/files/sensor.pdf"
+    "| Generation | Code | Severity | Component | Description | Remedy |",
+    "BES3 (smart system)",
+    "CRITICAL_ERROR",
+    "Your eBike is not PowerMore-ready.",
+    "Remove the PowerMore battery and restart your eBike.",
+    "Allow the battery to slowly warm up to room temperature."
+  ],
+  "negativeCases": [
+    {
+      "name": "unknown-code-404",
+      "status": 404,
+      "payload": "{\"internalcode\":4040,\"message\":\"Error Code not found\",\"statusCode\":404}"
+    },
+    {
+      "name": "malformed-id-400",
+      "status": 400,
+      "payload": "{\"internalcode\":504,\"message\":\"externalID must be a 3-6 character hexadecimal [a-fA-F0-9]\",\"statusCode\":400}"
+    }
   ]
 }

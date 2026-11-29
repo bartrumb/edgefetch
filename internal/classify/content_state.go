@@ -965,7 +965,7 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
 			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) {
+			hasAnubisPoWMarkersCSGo(strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(noComments, " "))) {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -1209,7 +1209,7 @@ func HasExternalOrWidgetIframe(rawHTML, pageURL string) IframeScanResult {
 var (
 	reGHJobPathCSGo       = newLazyRegexp(`(?i)/jobs/(\d+)`)
 	reBoardJobUUIDCSGo    = newLazyRegexp(`(?i)^/[^/]+/([0-9a-f]{8}-[0-9a-f-]{27})\b`)
-	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found)(?:/.*|\.(?:html?|aspx?|php|jsp))?/?$`)
+	reRedirectErrorPathCS = newLazyRegexp(`(?i)^/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:error|errors|404(?:-page)?|not-found|page-not-found(?:-sub)?)(?:/.*|\.(?:html?|aspx?|php|jsp))?/?$`)
 )
 
 // ClassifyContentStateFull evaluates ContentStateInput with full ATS silent-redirect, validThrough expiry, and rendered-iframe awareness.
@@ -1988,6 +1988,58 @@ func isAccelaEmptyShellCSGo(finalURL, rawHTML, title string) bool {
 	return true
 }
 
+func hasAnubisPoWMarkersCSGo(lowerBody string) bool {
+	if lowerBody == "" {
+		return false
+	}
+	hasPhrase := strings.Contains(lowerBody, "making sure you're not a bot") ||
+		strings.Contains(lowerBody, "making sure you&#39;re not a bot") ||
+		strings.Contains(lowerBody, "making sure you&#x27;re not a bot")
+	hasScriptOrAsset := strings.Contains(lowerBody, `id="anubis_version"`) ||
+		strings.Contains(lowerBody, `id='anubis_version'`) ||
+		strings.Contains(lowerBody, `id="anubis_challenge"`) ||
+		strings.Contains(lowerBody, `id='anubis_challenge'`) ||
+		strings.Contains(lowerBody, "/.within.website/x/xess/")
+	if hasPhrase && (strings.Contains(lowerBody, "anubis") || hasScriptOrAsset) {
+		return true
+	}
+	return hasScriptOrAsset && strings.Contains(lowerBody, "/.within.website/x/xess/") &&
+		(strings.Contains(lowerBody, `id="anubis_version"`) || strings.Contains(lowerBody, `id='anubis_version'`) ||
+			strings.Contains(lowerBody, `id="anubis_challenge"`) || strings.Contains(lowerBody, `id='anubis_challenge'`))
+}
+
+func isChamberMasterEmptyMnContentCSGo(rawHTML string) bool {
+	if !hasDivWithClassSubstrCSGo(rawHTML, "mn-content") {
+		return false
+	}
+	return !hasNonEmptyElementMatchingCSGo(rawHTML, func(tagLower, attrs string) bool {
+		if tagLower != "div" {
+			return false
+		}
+		cls := strings.ToLower(readSimpleTagAttrCSGo(attrs, "class"))
+		for _, tok := range strings.Fields(cls) {
+			if tok == "mn-content" {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func isWildApricotLoginOnlyShellCSGo(rawHTML string) bool {
+	lowRaw := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+	if !strings.Contains(lowRaw, "wagadgetloginbutton") {
+		return false
+	}
+	if strings.Contains(lowRaw, "wagadgetevents") ||
+		strings.Contains(lowRaw, "wagadgetupcomingevents") ||
+		strings.Contains(lowRaw, "wagadgetmemberdirectory") ||
+		strings.Contains(lowRaw, "wagadgetcontent") {
+		return false
+	}
+	return true
+}
+
 func isStatusIOErrorJSONBody(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
 	if !strings.HasPrefix(trimmed, "{") {
@@ -2251,6 +2303,10 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 			if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
 				hasProblemIdentity = true
 				ls := strings.ToLower(s)
+				if lk == "message" && len(obj) <= 2 &&
+					(strings.HasPrefix(strings.TrimSpace(ls), "403 forbidden") || strings.HasPrefix(strings.TrimSpace(ls), "401 unauthorized")) {
+					hasErr = true
+				}
 				if reNotFoundBodyCSGo.MatchString(s) ||
 					strings.Contains(ls, "not found") ||
 					strings.Contains(ls, "does not exist") ||
@@ -2333,6 +2389,7 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 					lk == "recdata" || lk == "idgroup" || lk == "features" || lk == "docs" ||
 					lk == "entries" || lk == "feeds" || lk == "products" || lk == "itemsummaries" ||
 					lk == "playlist" || lk == "media" || lk == "searchresult" || lk == "searchresultitems" ||
+					lk == "getpressreleaselistresult" || lk == "geteventlistresult" ||
 					lk == "_embedded"
 				_, isEmptySlice := val.([]any)
 				isEmptyArrVal := isEmptySlice && len(val.([]any)) == 0
@@ -2455,6 +2512,20 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 			lowPath := strings.ToLower(finU.Path)
+			if strings.Contains(lowPath, "/page-not-found-sub") && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+				return ContentStateResult{
+					State:      "soft_404",
+					Reason:     "AppFolio /page-not-found-sub redirect target is a soft-404 page.",
+					Confidence: 0.95,
+				}
+			}
+			if strings.HasSuffix(strings.TrimRight(lowPath, "/"), "/sys/login") && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+				return ContentStateResult{
+					State:      "login_wall",
+					Reason:     "Wild Apricot /sys/login authentication wall.",
+					Confidence: 0.92,
+				}
+			}
 			if strings.Contains(lowPath, "/datalet.aspx") || strings.Contains(lowPath, "/commonsearch.aspx") {
 				lowRawShell := strings.ToLower(rawHTML)
 				if strings.Contains(lowPath, "/datalet.aspx") &&
@@ -2544,7 +2615,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	// 2. Soft-404 check (unambiguous 404/not-found <title> even with >= 120 words of nav chrome, OR HTTP 2xx/404/410 with compact < 120-word body & 404/not-found title/H1 or < 60-word not-found body)
 	if (status >= 200 && status < 300) || status == 404 || status == 410 {
 		trimmedTitle := strings.TrimSpace(title)
-		if trimmedTitle != "" && reUnambiguousErrorTitleCSGo.MatchString(trimmedTitle) {
+		if trimmedTitle != "" && (reUnambiguousErrorTitleCSGo.MatchString(trimmedTitle) || strings.EqualFold(trimmedTitle, "Page not found | AppFolio")) {
 			return ContentStateResult{
 				State:      "soft_404",
 				Reason:     "HTTP " + strconv.Itoa(status) + " response has an unambiguous 404/Not Found <title>.",
@@ -2552,10 +2623,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
-	if ((status >= 200 && status < 300) || status == 401 || status == 404 || status == 410 || (status >= 500 && status <= 599)) && words < 120 {
+	if ((status >= 200 && status < 300) || status == 400 || status == 401 || status == 403 || status == 404 || status == 410 || (status >= 500 && status <= 599)) && words < 120 {
 		if rawHTML != "" && (isAPIErrorJSONShellCSGo(rawHTML) || isXMLShortErrorShellCSGo(rawHTML) || isStatusIOErrorJSONBody(rawHTML)) {
 			errState := "soft_404"
-			if status >= 500 {
+			if status >= 500 || status == 403 {
 				errState = "temporarily_unavailable"
 			}
 			return ContentStateResult{
@@ -2618,6 +2689,34 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				State:      "temporarily_unavailable",
 				Reason:     "HTTP 2xx response is a temporary maintenance / unavailable notice; retry later.",
 				Confidence: 0.85,
+			}
+		}
+	}
+	if ((status >= 200 && status < 300) || status == 403 || status == 429 || status == 445) && rawHTML != "" && words < 120 &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		anubisCandidate := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		if hasAnubisPoWMarkersCSGo(anubisCandidate) {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "Anubis proof-of-work anti-bot challenge interstitial.",
+				Confidence: 0.92,
+			}
+		}
+	}
+	if status >= 200 && status < 300 && rawHTML != "" && words < 40 &&
+		reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+		lowCF := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		if strings.Contains(lowCF, "enable javascript and cookies to continue") ||
+			strings.Contains(lowCF, "challenges.cloudflare.com/turnstile") ||
+			strings.Contains(lowCF, "cf-turnstile") ||
+			strings.Contains(lowCF, "_cf_chl_opt") ||
+			strings.Contains(lowCF, "challenge-platform") ||
+			strings.Contains(lowCF, "checking your browser") {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response is a Cloudflare challenge interstitial.",
+				Confidence: 0.92,
 			}
 		}
 	}
@@ -2720,7 +2819,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			visLoginText := html.UnescapeString(stripTagsQuoteAwareCSGo(capStringBytesUTF8CSGo(cleanVisibleHTML, 32_768), 32_768))
 			hasLoginGateCopy = reLoginGateCopyCSGo.MatchString(visLoginText)
 		}
-		hasBodyOrModalPassword := hasPasswordInput && (words < 65 || hasLoginGateHeading || hasNonHeaderPasswordInputCSGo(cleanVisibleHTML) || indexFoldASCIICSGo(cleanVisibleHTML, "mets-field") >= 0)
+		hasBodyOrModalPassword := hasPasswordInput && (words < 65 || hasLoginGateHeading || (hasNonHeaderPasswordInputCSGo(cleanVisibleHTML) && (indexFoldASCIICSGo(cleanVisibleHTML, "mets-field") >= 0 || hasDivWithClassSubstrCSGo(cleanVisibleHTML, "loginwindow"))))
 		if hasLoginGateCopy || hasBodyOrModalPassword ||
 			(hasLoginGateHeading && words < 20 && (cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 25) && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))) {
 			return ContentStateResult{
@@ -2728,6 +2827,15 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Reason:     "Content is gated behind an authentication / sign-in wall.",
 				Confidence: 0.90,
 			}
+		}
+	}
+	if (status < 400 || status == 401) && rawHTML != "" && words < 40 &&
+		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) &&
+		isWildApricotLoginOnlyShellCSGo(rawHTML) {
+		return ContentStateResult{
+			State:      "login_wall",
+			Reason:     "Wild Apricot login-only gadget shell without public member or event content.",
+			Confidence: 0.90,
 		}
 	}
 	if status == 403 && words < 40 &&
@@ -2814,8 +2922,34 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 		}
+		if words < 30 {
+			lowRawRoute := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			if strings.EqualFold(strings.TrimSpace(title), "Route Tracking") &&
+				(strings.Contains(lowRawRoute, `id="root"`) || strings.Contains(lowRawRoute, `id='root'`)) &&
+				!strings.Contains(lowRawRoute, "trackingnumber") &&
+				!strings.Contains(lowRawRoute, "tracking_number") &&
+				!strings.Contains(lowRawRoute, "checkpoints") &&
+				!strings.Contains(lowRawRoute, "trackingstatus") &&
+				!strings.Contains(lowRawRoute, "deliverystatus") &&
+				!strings.Contains(lowRawRoute, "ordernumber") &&
+				!strings.Contains(lowRawRoute, "order_number") &&
+				!strings.Contains(lowRawRoute, "courierslug") &&
+				countWordsFromHTMLCSGo(cleanVisibleHTML) < 30 {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unrendered Route Tracking CSR shell without hydrated tracking or order payload.",
+					Confidence: 0.90,
+				}
+			}
+		}
 		if words < 20 {
 			lowRaw := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
+			boundedRawHTML := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+			hasRichLD := hasRichSchemaJSONLDCSGo(boundedRawHTML)
+			hasMetaFrag := (strings.Contains(lowRaw, `name="fragment"`) || strings.Contains(lowRaw, `name='fragment'`)) &&
+				(strings.Contains(lowRaw, `content="!"`) || strings.Contains(lowRaw, `content='!'`))
+			hasNotPrerender := strings.Contains(lowRaw, "isnotprerender=!1")
+			hasEmptyChamberMn := isChamberMasterEmptyMnContentCSGo(boundedRawHTML)
 			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") && strings.Contains(lowRaw, "incapsula incident id") {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
@@ -2866,7 +3000,9 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `<div class="layout"></div>`) ||
 				strings.Contains(lowRaw, `<div class='layout'></div>`) ||
 				((strings.Contains(lowRaw, `class="layout"`) || strings.Contains(lowRaw, `class='layout'`)) && strings.Contains(lowRaw, `<script`)) ||
-				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`))
+				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`)) ||
+				((hasMetaFrag || hasNotPrerender) && !hasRichLD && !strings.Contains(lowRaw, "<table") && !strings.Contains(lowRaw, "<article")) ||
+				hasEmptyChamberMn
 			if hasSpaMarker {
 				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {
 					return ContentStateResult{

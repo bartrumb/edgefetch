@@ -912,6 +912,31 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.freshteam.com":        true,
 	"*.homerun.co":           true,
 	"*.healthcaresource.com": true,
+	// Wave 3 B2 Category E
+	"*.chambermaster.com": true,
+	"*.growthzoneapp.com": true,
+	"*.wildapricot.org":   true,
+	"*.memberclicks.net":  true,
+	"*.site-ym.com":       true,
+	// Wave 3 B2 Categories F/G/H
+	"*.appfolio.com":       true,
+	"*.managebuilding.com": true,
+	"*.propertyware.com":   true,
+	"*.rentmanager.com":    true,
+	"*.rentcafe.com":       true,
+	"*.entrata.com":        true,
+	"*.realpage.com":       true,
+	"*.idxbroker.com":      true,
+	"*.popmenu.com":        true,
+	"*.getbento.com":       true,
+	"*.q4web.com":          true,
+	"*.prowly.com":         true,
+	"*.prezly.com":         true,
+	// Wave 3 B2 Category I
+	"*.aftership.com": true,
+	"*.narvar.com":    true,
+	"*.gorgias.help":  true,
+	"*.reamaze.com":   true,
 }
 
 var reservedCoreATSDomainsGo = map[string]bool{
@@ -4964,6 +4989,9 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave3GovTextMode(ext.TextMode) {
 		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3PropRestIRTextMode(ext.TextMode) {
+		return FormatWave3PropRestIRTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5773,6 +5801,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3JobsPublicJSONMode(ext.JSONMode) {
 		return FormatWave3JobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CommunityJSONMode(ext.JSONMode) {
+		return FormatWave3CommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3PropRestIRJSONMode(ext.JSONMode) {
+		return FormatWave3PropRestIRJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
+		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

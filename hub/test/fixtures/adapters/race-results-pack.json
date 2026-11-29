@@ -1,0 +1,37 @@
+{
+  "adapterId": "race-results-pack",
+  "mode": "html",
+  "inputUrl": "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026",
+  "mockPayload": "<!doctype html><html><head><title>9th Annual Homewood Holiday 5k - Baltimore, MD</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Event\",\"name\":\"9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026\",\"url\":\"https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026\",\"startDate\":\"2026-12-06T09:15:00-05:00\",\"location\":{\"@type\":\"Place\",\"name\":\"Johns Hopkins Homewood Field\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"111 W. University Parkway\",\"addressLocality\":\"Baltimore\",\"addressRegion\":\"MD\",\"postalCode\":\"21210\"}},\"description\":\"Festive holiday 5k race through Baltimore.\"}</script></head><body><h1>9th Annual Homewood Holiday 5k</h1></body></html>",
+  "expectTitleIncludes": "9th Annual Homewood Holiday 5k",
+  "expectMarkdownIncludes": [
+    "Race Results Pack",
+    "2026-12-06",
+    "Johns Hopkins Homewood Field",
+    "Baltimore, MD, 21210"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>We're unable to find the page you're looking for.</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.active.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Site Under Maintenance</h1><p>Race results are temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-csr-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.athlinks.com/event/382820",
+      "payload": "<!doctype html><html lang=\"en\"><head><meta name=\"fragment\" content=\"!\"/><title>Athlinks</title><script>isNotPrerender=!1</script></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

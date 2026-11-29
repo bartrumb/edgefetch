@@ -1,0 +1,36 @@
+{
+  "adapterId": "wild-apricot",
+  "mode": "html",
+  "inputUrl": "https://www.ndshp.org/event-6925405",
+  "mockPayload": "<!doctype html><html><head><title>North Dakota Society of Health-System Pharmacists - Dakota Night ASHP Mid-Year Clinical Meeting</title><meta property=\"og:site_name\" content=\"NDSHP\"></head><body><div class=\"WaGadgetLoginButton\"><a href=\"/sys/login\">Log in</a></div><h1>Wrong document context!</h1><h1>Dakota Night ASHP Mid-Year Clinical Meeting</h1><div class=\"WaGadgetEvents WaGadgetEventsStateDetails\" id=\"idEvent6925405\"><p>Annual clinical networking reception for North Dakota pharmacists and pharmacy residents.</p><a href=\"/event-6925405\">Event Details</a></div></body></html>",
+  "expectTitleIncludes": "Dakota Night ASHP Mid-Year Clinical Meeting",
+  "expectMarkdownIncludes": [
+    "Wild Apricot",
+    "Dakota Night ASHP Mid-Year Clinical Meeting",
+    "Annual clinical networking reception"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ndshp.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><div class=\"WaGadgetContent\">Error</div></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>Site is temporarily unavailable due to maintenance.</p></body></html>"
+    },
+    {
+      "name": "login-gated-shell",
+      "status": 200,
+      "finalUrl": "https://www.ndshp.org/sys/login",
+      "payload": "<!doctype html><html><head><title>Sign In | NDSHP</title></head><body><div class=\"WaGadgetLoginButton\"><form action=\"/sys/login\"><input type=\"password\" name=\"password\"/></form><p>Members only. Please sign in to continue.</p></div></body></html>"
+    }
+  ]
+}

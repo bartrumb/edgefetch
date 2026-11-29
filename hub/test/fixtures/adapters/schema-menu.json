@@ -1,0 +1,35 @@
+{
+  "adapterId": "schema-menu",
+  "mode": "html",
+  "inputUrl": "https://www.chilis.com/menu",
+  "mockPayload": "<!doctype html><html><head><title>Menu | Chili's</title><meta property=\"og:site_name\" content=\"Chili's Grill & Bar\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Menu\",\"name\":\"Chili's Menu\",\"hasMenuSection\":[{\"@type\":\"MenuSection\",\"name\":\"Appetizers\",\"hasMenuItem\":[{\"@type\":\"MenuItem\",\"name\":\"Skillet Queso\",\"description\":\"Warm beef queso with tortilla chips\",\"offers\":{\"@type\":\"Offer\",\"price\":\"11.29\",\"priceCurrency\":\"USD\"}}]}]}]}</script></head><body><h1>Chili's Menu</h1></body></html>",
+  "expectTitleIncludes": "Chili's Menu",
+  "expectMarkdownIncludes": [
+    "Chili's Grill & Bar",
+    "Skillet Queso",
+    "USD 11.29"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.chilis.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

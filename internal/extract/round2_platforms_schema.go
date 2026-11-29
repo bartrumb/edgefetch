@@ -387,8 +387,16 @@ func round2Offers(v any) (string, string) {
 	return strings.Join(prices, "; "), link
 }
 
+var round2EventExclusive = map[string]bool{"product": true, "productgroup": true, "recipe": true}
+
 func round2RunSchemaEvent(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
+	if wave3SchemaIsExcludedEventHost(base.String()) {
+		return nil
+	}
 	ld := round2CollectLD(rawHTML, false)
+	if len(ld.ofType(round2EventExclusive)) > 0 {
+		return nil
+	}
 	events := ld.ofType(eventTypesSchemaGo)
 	if len(events) == 0 {
 		return nil
@@ -477,10 +485,22 @@ func round2RunSchemaEvent(rawHTML string, base *url.URL, extractorID string) *De
 		Total: round2Total(len(events)), Returned: round2Total(len(recs)), Truncated: wave2dDevBoolPtr(len(events) > len(recs))}
 }
 
-// ── #236 Schema.org LocalBusiness (and subtypes) ─────────────────────────────────────────────
+var round2LBExtraSubtypes = map[string]bool{
+	"autorepair": true, "foodestablishment": true, "bakery": true, "cafeorcoffeeshop": true,
+	"barorpub": true, "dentist": true, "attorney": true, "legalservice": true,
+	"realestateagent": true, "sportsactivitylocation": true, "professionalservice": true,
+}
 
-var round2LBExclusive = map[string]bool{"product": true, "jobposting": true, "recipe": true, "newsarticle": true,
-	"blogposting": true, "article": true, "reportagenewsarticle": true}
+var round2LBExclusive = map[string]bool{
+	"product": true, "productgroup": true, "jobposting": true, "recipe": true,
+	"newsarticle": true, "blogposting": true, "article": true, "reportagenewsarticle": true,
+	"car": true, "vehicle": true, "motorcycle": true, "motorizedbicycle": true,
+	"course": true, "courseinstance": true, "educationaloccupationalprogram": true,
+	"dataset": true, "datacatalog": true,
+	"softwareapplication": true, "webapplication": true, "mobileapplication": true,
+	"medicalcondition": true, "drug": true, "physician": true, "medicalclinic": true, "medicalwebpage": true,
+	"menu": true, "menusection": true, "menuitem": true,
+}
 
 func round2Hours(lb map[string]any) []string {
 	var out []string
@@ -507,14 +527,28 @@ func round2Hours(lb map[string]any) []string {
 }
 
 func round2RunSchemaLocalBusiness(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
+	if wave3SchemaHasCommercePlatformMarkers(rawHTML) {
+		return nil
+	}
 	ld := round2CollectLD(rawHTML, false)
 	if len(ld.ofType(round2LBExclusive)) > 0 || len(ld.ofType(eventTypesSchemaGo)) > 0 {
 		return nil
+	}
+	for _, n := range ld.nodes {
+		if m, ok := n["hasMenu"].(map[string]any); ok && len(m) > 0 {
+			return nil
+		}
+		if arr, ok := n["hasMenu"].([]any); ok && len(arr) > 0 {
+			return nil
+		}
 	}
 	var lb map[string]any
 	lbType := ""
 	for _, n := range ld.nodes {
 		t := round2HasType(n, localBusinessTypesSchemaGo)
+		if t == "" {
+			t = round2HasType(n, round2LBExtraSubtypes)
+		}
 		if t == "" {
 			for _, raw := range normalizeSchemaTypesSchemaGo(n["@type"]) {
 				low := strings.ToLower(raw)
@@ -524,7 +558,8 @@ func round2RunSchemaLocalBusiness(rawHTML string, base *url.URL, extractorID str
 				}
 			}
 		}
-		if t != "" && round2Plain(n["name"], 10) != "" && n["address"] != nil {
+		hasContactOrHours := n["address"] != nil || n["telephone"] != nil || n["openingHours"] != nil || n["openingHoursSpecification"] != nil || n["geo"] != nil
+		if t != "" && round2Plain(n["name"], 10) != "" && hasContactOrHours {
 			lb, lbType = n, t
 			break
 		}

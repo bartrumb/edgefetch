@@ -1,0 +1,35 @@
+{
+  "adapterId": "popmenu",
+  "mode": "html",
+  "inputUrl": "https://samplebistro.popmenu.com/menu",
+  "mockPayload": "<!doctype html><html><head><title>Dinner Menu | Sample Bistro</title><meta property=\"og:site_name\" content=\"Sample Bistro\"></head><body><h1>Dinner Menu</h1><div class=\"pop-menu\"><div class=\"pm-menu-item\"><h3 class=\"item-title\">Wood-Fired Margherita Pizza</h3><span class=\"item-price\">$18.50</span><p class=\"item-description\">San Marzano tomatoes, fresh mozzarella, basil.</p></div></div></body></html>",
+  "expectTitleIncludes": "Dinner Menu",
+  "expectMarkdownIncludes": [
+    "Sample Bistro",
+    "Wood-Fired Margherita Pizza",
+    "$18.50"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Menu Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://samplebistro.popmenu.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

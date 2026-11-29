@@ -1,0 +1,35 @@
+{
+  "adapterId": "schema-localbusiness",
+  "mode": "html",
+  "inputUrl": "https://www.apple.com/retail/fifthavenue/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Apple Fifth Avenue - Apple Store - Apple</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Store\",\"name\":\"Apple Fifth Avenue\",\"description\":\"Visit Apple Fifth Avenue on Fifth Avenue in New York for Genius Bar support, Today at Apple sessions, and device pickup.\",\"telephone\":\"(212) 336-1440\",\"priceRange\":\"$$$\",\"url\":\"https://www.apple.com/retail/fifthavenue/\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"767 Fifth Avenue\",\"addressLocality\":\"New York\",\"addressRegion\":\"NY\",\"postalCode\":\"10153\",\"addressCountry\":\"US\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":40.76383,\"longitude\":-73.97296},\"openingHoursSpecification\":[{\"@type\":\"OpeningHoursSpecification\",\"dayOfWeek\":[\"Monday\",\"Tuesday\",\"Wednesday\",\"Thursday\",\"Friday\",\"Saturday\",\"Sunday\"],\"opens\":\"00:00\",\"closes\":\"23:59\"}],\"makesOffer\":[\"Genius Bar\",\"Today at Apple\",\"Apple Pickup\"]}</script></head><body><main><h1>Apple Fifth Avenue</h1></main></body></html>",
+  "expectTitleIncludes": "Apple Fifth Avenue",
+  "expectMarkdownIncludes": [
+    "767 Fifth Avenue, New York, NY, 10153, US",
+    "(212) 336-1440",
+    "40.76383, -73.97296",
+    "## Amenities"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Cannot Be Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-or-block",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\"></div></body></html>"
+    },
+    {
+      "name": "empty-locator-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to view store details.</noscript></body></html>"
+    }
+  ]
+}

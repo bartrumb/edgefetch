@@ -1,0 +1,37 @@
+{
+  "adapterId": "lemmy",
+  "mode": "twin",
+  "inputUrl": "https://lemmy.world/post/54926010",
+  "expectedFetchUrl": "https://lemmy.world/api/v3/post?id=54926010",
+  "mockPayload": "{\"post_view\":{\"post\":{\"id\":54926010,\"name\":\"Lost Art [PizzaCake]\",\"url\":\"https://example.org/art.webp\",\"body\":\"Source link inside post body.\",\"published\":\"2026-11-27T19:02:23.319418Z\"},\"creator\":{\"name\":\"Gormadt\",\"display_name\":\"Gormadt\"},\"community\":{\"name\":\"comics\"},\"counts\":{\"score\":142,\"comments\":19}}}",
+  "expectTitleIncludes": "Lost Art [PizzaCake]",
+  "expectMarkdownIncludes": [
+    "Lemmy",
+    "!comics",
+    "Gormadt",
+    "Source link inside post body."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"couldnt_find_post\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://lemmy.world/error",
+      "payload": "{\"error\":\"couldnt_find_post\"}"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>Lemmy instance is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-comments-json",
+      "status": 200,
+      "payload": "{\"comments\":[]}"
+    }
+  ]
+}

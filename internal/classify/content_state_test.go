@@ -367,3 +367,105 @@ func TestClassifyContentStateWave3B1Remediations(t *testing.T) {
 		t.Fatalf("generic 80w header-only password page got %q (%s), want active", got.State, got.Reason)
 	}
 }
+
+func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
+	// 1. Anubis PoW: encoded apostrophe &#39; / &#x27; + id="anubis_version" / id="anubis_challenge" / /.within.website/x/xess/
+	anubisRaw := `<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"><script id="anubis_version" type="application/json">"v1.27.0"</script><script id="anubis_challenge" type="application/json">{"challenge":"abc"}</script></head><body><p>Making sure you&#39;re not a bot!</p></body></html>`
+	if wm := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 445, RawHTML: anubisRaw}); wm == nil || wm.Category != "challenge" {
+		t.Fatalf("Anubis PoW encoded &#39; WAF check got %+v, want challenge", wm)
+	}
+	if cs := ClassifyContentStateFull(ContentStateInput{Status: 445, URL: "https://gehirneimer.de/", RawHTML: anubisRaw, Markdown: ""}); cs.State != "temporarily_unavailable" {
+		t.Fatalf("Anubis PoW 445 ContentState got %q (%s), want temporarily_unavailable", cs.State, cs.Reason)
+	}
+	anubisHex := `<!doctype html><html><head><title>Making sure you&#x27;re not a bot!</title><script id="anubis_challenge" type="application/json">{}</script></head><body><p>Making sure you&#x27;re not a bot!</p></body></html>`
+	if wm := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: 200, RawHTML: anubisHex}); wm == nil || wm.Category != "challenge" {
+		t.Fatalf("Anubis PoW &#x27; 200 WAF check got %+v, want challenge", wm)
+	}
+
+	// 2. CSR SPA shells: <meta name="fragment" content="!"> / isNotPrerender=!1 + thin body, and Route Tracking 1KB shell
+	athlinksShell := `<!doctype html><html lang="en"><head><meta name="fragment" content="!"/><title>Athlinks</title><script>isNotPrerender=!1</script></head><body><div id="mount"></div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{Status: 200, URL: "https://www.athlinks.com/event/382820", RawHTML: athlinksShell, Markdown: ""}); cs.State != "empty_shell" {
+		t.Fatalf("Athlinks CSR meta fragment shell got %q (%s), want empty_shell", cs.State, cs.Reason)
+	}
+	routeShell := `<!doctype html><html><head><title>Route Tracking</title><script defer src="https://tracking.route.com/static/js/main.js"></script></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{Status: 200, URL: "https://tracking.route.com/", Title: "Route Tracking", RawHTML: routeShell, Markdown: ""}); cs.State != "empty_shell" {
+		t.Fatalf("Route Tracking 1KB empty CSR shell got %q (%s), want empty_shell", cs.State, cs.Reason)
+	}
+
+	// 3. AppFolio /page-not-found-sub soft 404 (both redirect and title)
+	appFolio404HTML := `<!doctype html><html><head><title>Page not found | AppFolio</title></head><body><h1>Page not found</h1><p>The page you requested could not be found.</p></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://lapmg.appfolio.com/listings/detail/missing",
+		FinalURL: "https://www.appfolio.com/page-not-found-sub",
+		RawHTML:  appFolio404HTML,
+		Markdown: "Page not found",
+	}); cs.State != "soft_404" {
+		t.Fatalf("AppFolio /page-not-found-sub got %q (%s), want soft_404", cs.State, cs.Reason)
+	}
+
+	// 4. Empty JSON containers & error JSON shells: Q4 GetPressReleaseListResult / GetEventListResult, Boost 403, GraphQL errors, Searchanise invalid key
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"q4-press-empty", 200, `{"GetPressReleaseListResult":[]}`},
+		{"q4-event-empty", 200, `{"GetEventListResult":[]}`},
+		{"boost-403", 403, `{"message":"403 Forbidden: "}`},
+		{"graphql-error", 401, `{"errors":[{"message":"Unauthorized storefront access token"}],"data":{}}`},
+		{"searchanise-error", 400, `{"error":"Invalid API key"}`},
+	} {
+		if cs := ClassifyContentStateFull(ContentStateInput{Status: tc.status, URL: "https://api.example.com/feed", RawHTML: tc.body, Markdown: ""}); cs.State == "active" {
+			t.Fatalf("%s must not classify as active (got %q)", tc.name, cs.State)
+		}
+	}
+
+	// 5. ChamberMaster empty mn-content & Wild Apricot /sys/login / WaGadgetLoginButton-only shells
+	cmEmpty := `<!doctype html><html><head><title>Directory</title></head><body><div class="mn-content">  </div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{Status: 200, URL: "https://chamber.example.org/list/", RawHTML: cmEmpty, Markdown: ""}); cs.State != "empty_shell" {
+		t.Fatalf("ChamberMaster empty mn-content got %q (%s), want empty_shell", cs.State, cs.Reason)
+	}
+	waLoginOnly := `<!doctype html><html><head><title>Members</title></head><body><div class="WaGadgetLoginButton"><a href="/sys/login">Member Login</a></div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{Status: 200, URL: "https://club.wildapricot.org/sys/login", FinalURL: "https://club.wildapricot.org/sys/login", RawHTML: waLoginOnly, Markdown: "Member Login"}); cs.State != "login_wall" {
+		t.Fatalf("Wild Apricot /sys/login got %q (%s), want login_wall", cs.State, cs.Reason)
+	}
+	// Positive control: Wild Apricot with public WaGadgetEvents stays active
+	waPublic := `<!doctype html><html><head><title>Annual Conference</title></head><body><div class="WaGadgetLoginButton"><a href="/sys/login">Log in</a></div><div class="WaGadgetEvents"><h1>Annual Conference</h1><p>Full agenda and speaker lineup for the statewide association conference in June.</p></div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.ndshp.org/event-6925405",
+		FinalURL: "https://www.ndshp.org/event-6925405",
+		Title:    "Annual Conference",
+		RawHTML:  waPublic,
+		Markdown: "# Annual Conference\n\nFull agenda and speaker lineup for the statewide association conference in June.",
+	}); cs.State != "active" {
+		t.Fatalf("Wild Apricot public WaGadgetEvents got %q (%s), want active", cs.State, cs.Reason)
+	}
+
+	// 6. Finding 10: HTTP 200 Cloudflare "Just a moment..." + challenge copy (<40w) and Anubis PoW (45w, <120w) -> temporarily_unavailable
+	cf200 := `<!doctype html><html><head><title>Just a moment...</title></head><body><p>Enable JavaScript and cookies to continue</p></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://protected.example.com/",
+		FinalURL: "https://protected.example.com/",
+		Title:    "Just a moment...",
+		RawHTML:  cf200,
+		Markdown: "Enable JavaScript and cookies to continue",
+	}); cs.State != "temporarily_unavailable" {
+		t.Fatalf("HTTP 200 Cloudflare Just a moment... got %q (%s), want temporarily_unavailable", cs.State, cs.Reason)
+	}
+
+	anubis45wBody := "Making sure you&#39;re not a bot! Please wait while your browser solves a brief proof-of-work verification challenge before accessing this site. JavaScript is required to complete Anubis verification and proceed to the requested community repository page automatically."
+	anubis45wHTML := `<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"><script id="anubis_version" type="application/json">"v1.27.0"</script></head><body><p>` + anubis45wBody + `</p></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://git.example.org/",
+		FinalURL: "https://git.example.org/",
+		Title:    "Making sure you're not a bot!",
+		RawHTML:  anubis45wHTML,
+		Markdown: anubis45wBody,
+	}); cs.State != "temporarily_unavailable" {
+		t.Fatalf("HTTP 200 Anubis PoW (45w) got %q (%s), want temporarily_unavailable", cs.State, cs.Reason)
+	}
+}

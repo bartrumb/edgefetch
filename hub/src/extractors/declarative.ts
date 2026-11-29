@@ -591,7 +591,15 @@ export type DeclarativeJsonMode =
   | 'bullhorn_joborder_json'
   | 'staffing_ats_json'
   | 'manatal_jobs_json'
-  | 'smb_ats_json';
+  | 'smb_ats_json'
+  | 'runsignup_json'
+  | 'bikereg_json'
+  | 'lemmy_json'
+  | 'peertube_json'
+  | 'fediverse_pack_json'
+  | 'q4_ir_json'
+  | 'shopify_filter_apps_json'
+  | 'rebuy_searchanise_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -622,7 +630,9 @@ export interface DeclarativeExtractSpec {
     | 'edge_cloud_changelog_xml'
     | 'fhfa_hpi_csv'
     | 'public_share_csv'
-    | 'boarddocs_text';
+    | 'boarddocs_text'
+    | 'ir_portal_rss_xml'
+    | 'company_newsroom_rss_xml';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -921,7 +931,44 @@ export type DeclarativeHtmlMode =
   | 'staffing_ats_pack_html'
   | 'smb_ats_full_html'
   | 'edu_job_boards_html'
-  | 'healthcare_careers_html';
+  | 'healthcare_careers_html'
+  | 'schema_recipe_html'
+  | 'schema_event_html'
+  | 'schema_localbusiness_html'
+  | 'schema_vehicle_html'
+  | 'schema_faq_howto_html'
+  | 'schema_dataset_html'
+  | 'schema_software_app_html'
+  | 'schema_medical_html'
+  | 'chambermaster_growthzone_html'
+  | 'wild_apricot_html'
+  | 'association_ams_html'
+  | 'runsignup_html'
+  | 'bikereg_usacycling_html'
+  | 'race_results_pack_html'
+  | 'lemmy_html'
+  | 'peertube_html'
+  | 'fediverse_pack_html'
+  | 'appfolio_listings_html'
+  | 'pm_listing_widgets_html'
+  | 'multifamily_portals_html'
+  | 'idx_broker_showcase_html'
+  | 'popmenu_html'
+  | 'bentobox_html'
+  | 'square_toast_menu_html'
+  | 'schema_menu_html'
+  | 'q4_ir_html'
+  | 'ir_portal_pack_html'
+  | 'company_newsrooms_html'
+  | 'shopify_storefront_graphql_html'
+  | 'shopify_hydrogen_html'
+  | 'recharge_bold_subscriptions_html'
+  | 'shopify_filter_apps_html'
+  | 'rebuy_searchanise_html'
+  | 'aftership_tracking_html'
+  | 'branded_tracking_pack_html'
+  | 'gorgias_reamaze_html'
+  | 'klaviyo_attentive_forms_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

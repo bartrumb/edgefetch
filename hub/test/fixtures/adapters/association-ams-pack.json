@@ -1,0 +1,35 @@
+{
+  "adapterId": "association-ams-pack",
+  "mode": "html",
+  "inputUrl": "https://www.austinaptassoc.com/events",
+  "mockPayload": "<!doctype html><html><head><title>Events - Austin Apartment Association</title><meta property=\"og:site_name\" content=\"Austin Apartment Association\"><link rel=\"stylesheet\" href=\"/novi-core-assets/site.css\"></head><body><h1>Events</h1><div class=\"novi-content-wrapper\"><div class=\"event-list-container\"><a href=\"/events/2026-annual-trade-show\">2026 Annual Trade Show &amp; Expo</a><p>Connect with multifamily property managers and suppliers across Central Texas.</p></div></div></body></html>",
+  "expectTitleIncludes": "Austin Apartment Association",
+  "expectMarkdownIncludes": [
+    "Novi AMS",
+    "2026 Annual Trade Show",
+    "multifamily property managers"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.austinaptassoc.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><div class=\"novi-content-wrapper\">Error</div></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Site Maintenance</h1><p>This portal is temporarily unavailable due to scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

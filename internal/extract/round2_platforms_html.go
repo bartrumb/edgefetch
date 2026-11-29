@@ -336,7 +336,9 @@ func round2RunCourseLeaf(rawHTML string, base *url.URL, extractorID string) *Dec
 // ── #242 ChamberMaster / GrowthZone member directories ───────────────────────────────────────
 
 func round2IsChamberMaster(rawHTML string) bool {
-	return round2HasFold(rawHTML, "gz-") && round2HasFold(rawHTML, "chambermaster", "growthzone", "mni.hit.")
+	return (round2HasFold(rawHTML, "gz-") && round2HasFold(rawHTML, "chambermaster", "growthzone", "mni.hit.")) ||
+		round2HasFold(rawHTML, `class="gz-card`, `class='gz-card`, `class="gz-list-card`, `class="gz-results-card`) ||
+		round2HasFold(rawHTML, "mn-content", "mn-module-content", "mn-directory-list")
 }
 
 func round2ChamberAddress(n *HTMLNode) string {
@@ -357,6 +359,9 @@ func round2ChamberAddress(n *HTMLNode) string {
 
 func round2RunChamberMaster(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
 	if !round2IsChamberMaster(rawHTML) {
+		return nil
+	}
+	if strings.HasPrefix(strings.ToLower(base.Path), "/login") {
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, round2MaxHTMLBytes)
@@ -455,6 +460,32 @@ func round2RunChamberMaster(rawHTML string, base *url.URL, extractorID string) *
 			rec["membershipLevel"] = v
 		}
 		recs = append(recs, rec)
+	}
+	if len(recs) == 0 {
+		for _, sel := range []string{"div.mn-listing", "div.mn-event", "div.gz-events-card", "div.gz-card"} {
+			for _, m := range doc.Select(sel, 100) {
+				if len(recs) >= round2MaxRecords {
+					break
+				}
+				a := m.First("a[href]")
+				if a == nil {
+					continue
+				}
+				name := SanitizeSchemaPlainField(a.Text(), 200)
+				if name == "" {
+					continue
+				}
+				rec := map[string]any{"name": name}
+				if href := round2Abs(base, a.AttrOrEmpty("href")); href != "" {
+					rec["url"] = href
+					links = append(links, href)
+				}
+				if summary := SanitizeSchemaPlainField(m.Text("p"), 240); summary != "" {
+					rec["address"] = summary
+				}
+				recs = append(recs, rec)
+			}
+		}
 	}
 	if len(recs) == 0 {
 		return nil

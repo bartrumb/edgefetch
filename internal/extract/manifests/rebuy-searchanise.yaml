@@ -1,0 +1,44 @@
+# Shared Go + TypeScript Declarative Site Adapter: Rebuy & Searchanise (#266)
+id: rebuy-searchanise
+name: "Rebuy & Searchanise Storefront APIs"
+category: commerce-social
+description: "Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.com JSON results; companion HTML mode yields so shopify_html is never preempted."
+domains:
+  - rebuyengine.com
+  - www.rebuyengine.com
+  - searchserverapi.com
+  - www.searchserverapi.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3"
+
+routes:
+  - match:
+      anyOf:
+        - hosts:
+            - rebuyengine.com
+            - www.rebuyengine.com
+          pathPrefix: /api/v1/
+        - hosts:
+            - searchserverapi.com
+            - www.searchserverapi.com
+          pathEquals:
+            - /getresults
+            - /getwidgets
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    extract:
+      jsonMode: rebuy_searchanise_json
+
+htmlRoutes:
+  - id: rebuy-searchanise
+    match:
+      exactSegments: false
+    mode: rebuy_searchanise_html

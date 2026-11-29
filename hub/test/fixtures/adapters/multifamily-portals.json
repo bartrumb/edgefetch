@@ -1,0 +1,35 @@
+{
+  "adapterId": "multifamily-portals",
+  "mode": "html",
+  "inputUrl": "https://www.canvasatmidlothian.com/",
+  "mockPayload": "<!doctype html><html><head><title>Floor Plans | Canvas at Midlothian</title><meta name=\"generator\" content=\"Jonah Systems\"><meta property=\"og:site_name\" content=\"Canvas at Midlothian\"></head><body><h1>Floor Plans</h1><div class=\"floorplan-details__toggle\"><h2 class=\"floorplan-name\">The Oakwood</h2><div class=\"lease-term-wrap__item\">$1,725/mo | 2 Bed | 2 Bath | 1,080 sq ft</div><a href=\"/floorplans/oakwood\">View Floor Plan</a></div></body></html>",
+  "expectTitleIncludes": "Floor Plans",
+  "expectMarkdownIncludes": [
+    "Canvas at Midlothian",
+    "The Oakwood",
+    "$1,725"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.canvasatmidlothian.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>This portal is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

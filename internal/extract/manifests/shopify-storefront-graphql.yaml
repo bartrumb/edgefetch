@@ -2,9 +2,10 @@
 id: shopify-storefront-graphql
 name: Shopify Storefront API (Tokenless GraphQL)
 category: commerce-social
-description: "Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) with Shopify's documented tokenless access for one product by handle: shop name, vendor, type, price range, options, every variant (SKU, price, compare-at price, availability), and collections. No access token is read from the page or sent."
+description: "Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) with Shopify's documented tokenless access for one product by handle (plus same-origin page-key companion discovery on storefronts embedding Storefront API tokens): shop name, vendor, type, price range, options, every variant (SKU, price, compare-at price, availability), and collections."
 domains:
   - www.tentree.com
+  - www.henryrose.com
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 1000

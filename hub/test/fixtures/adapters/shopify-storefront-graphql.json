@@ -20,6 +20,17 @@
       "name": "maintenance-or-block",
       "status": 503,
       "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "graphql-throttled-errors",
+      "status": 200,
+      "payload": "{\"errors\":[{\"message\":\"Throttled\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://henryrose.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
     }
   ]
 }

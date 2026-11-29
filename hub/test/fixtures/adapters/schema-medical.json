@@ -1,0 +1,37 @@
+{
+  "adapterId": "schema-medical",
+  "mode": "html",
+  "inputUrl": "https://my.clevelandclinic.org/health/diseases/6424-asthma",
+  "mockPayload": "<!doctype html><html><head><title>Asthma: Types, Causes, Symptoms, Diagnosis & Treatment</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"MedicalWebPage\",\"mainEntityOfPage\":\"MedicalCondition\",\"name\":\"Asthma\",\"headline\":\"Asthma: Types, Causes, Symptoms, Diagnosis & Treatment\",\"description\":\"Asthma is a condition that causes your airways to swell, narrow and fill with mucus.\",\"medicalSpecialty\":\"Pulmonology\",\"signOrSymptom\":[{\"@type\":\"MedicalSymptom\",\"name\":\"Wheezing\"},{\"@type\":\"MedicalSymptom\",\"name\":\"Shortness of breath\"}],\"possibleTreatment\":{\"@type\":\"MedicalTherapy\",\"name\":\"Inhaled corticosteroids\"},\"dateModified\":\"2026-03-30T20:48:10Z\",\"publisher\":{\"@type\":\"Organization\",\"name\":\"Cleveland Clinic\"}}</script></head><body><h1>Asthma</h1></body></html>",
+  "expectTitleIncludes": "Asthma",
+  "expectMarkdownIncludes": [
+    "MedicalWebPage",
+    "Pulmonology",
+    "Wheezing",
+    "Inhaled corticosteroids",
+    "Cleveland Clinic"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://my.clevelandclinic.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

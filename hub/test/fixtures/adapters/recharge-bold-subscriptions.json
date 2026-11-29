@@ -1,0 +1,36 @@
+{
+  "adapterId": "recharge-bold-subscriptions",
+  "mode": "html",
+  "inputUrl": "https://us.whogivesacrap.org/products/100-recycled-toilet-paper-jumbo-rolls",
+  "mockPayload": "<!doctype html><html><head><title>100% Recycled Toilet Paper Jumbo Rolls | Who Gives A Crap</title><meta property=\"og:site_name\" content=\"Who Gives A Crap\"><script src=\"https://static.rechargecdn.com/assets/js/widget.min.js?shop=getgoodgoods-usa.myshopify.com\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"100% Recycled Toilet Paper Jumbo Rolls\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Who Gives A Crap\"},\"sku\":\"WGAC-TP-48\",\"description\":\"48 double-length 3-ply recycled toilet paper rolls.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"52.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>100% Recycled Toilet Paper Jumbo Rolls</h1><div data-one-time-only=\"false\" selling_plans_size=\"14\"><variant-purchase-selector><option value=\"sub-4w\">Deliver every 4 weeks - Save 10%</option><option value=\"sub-8w\">Deliver every 8 weeks - Save 10%</option></variant-purchase-selector></div><script>var prod={\"selling_plan_groups\":[{\"name\":\"Subscribe & Save\",\"selling_plans\":[{\"name\":\"Every 4 Weeks\",\"description\":\"Save 10% on recurring deliveries\"}]}]};</script></body></html>",
+  "expectTitleIncludes": "100% Recycled Toilet Paper Jumbo Rolls",
+  "expectMarkdownIncludes": [
+    "Recharge",
+    "Who Gives A Crap",
+    "USD 52.00",
+    "Every 4 Weeks"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Product Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://us.whogivesacrap.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Storefront temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

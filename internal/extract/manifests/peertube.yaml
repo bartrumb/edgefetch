@@ -1,0 +1,89 @@
+# Shared Go + TypeScript Declarative Site Adapter: PeerTube (#249)
+id: peertube
+name: "PeerTube Federated Video Platform (Universal Engine)"
+category: commerce-social
+description: "Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) and /api/v1/videos/* endpoints via JSON API with VideoObject HTML fallback."
+domains:
+  - video.blender.org
+  - tilvids.com
+  - framatube.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6"
+  - "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6"
+  - "https://tilvids.com/api/v1/videos/6PsLUGoGiV9isoaHmht6Eu"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - api
+        - v1
+        - videos
+        - param: videoId
+          charset: url_seg
+          minLen: 8
+          maxLen: 64
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: peertube_json
+  - match:
+      exactSegments: true
+      pathSegments:
+        - api
+        - v1
+        - videos
+        - param: videoId
+          charset: url_seg
+          minLen: 8
+          maxLen: 64
+        - captions
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: peertube_json
+  - match:
+      exactSegments: true
+      pathSegments:
+        - w
+        - param: videoId
+          charset: url_seg
+          minLen: 8
+          maxLen: 64
+    twin:
+      fetchUrl: "https://{host}/api/v1/videos/{videoId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: peertube_json
+  - match:
+      exactSegments: true
+      pathSegments:
+        - videos
+        - watch
+        - param: videoId
+          charset: url_seg
+          minLen: 8
+          maxLen: 64
+    twin:
+      fetchUrl: "https://{host}/api/v1/videos/{videoId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: peertube_json
+
+htmlRoutes:
+  - id: peertube
+    match:
+      exactSegments: false
+    mode: peertube_html

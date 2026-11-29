@@ -122,6 +122,14 @@ var (
 	reEmptyDivAppIDCSGo          = newLazyRegexp(`(?is)<div\b[^>]*\bid\s*=\s*["']application["'][^>]*>\s*</div>`)
 )
 
+// matchJSRedirectShellCSGo runs reJSRedirectShellCSGo only when its mandatory literal "location" is present.
+func matchJSRedirectShellCSGo(window string) []string {
+	if indexFoldASCIICSGo(window, "location") < 0 {
+		return nil
+	}
+	return reJSRedirectShellCSGo.FindStringSubmatch(window)
+}
+
 func capStringBytesUTF8CSGo(s string, maxBytes int) string {
 	if len(s) <= maxBytes {
 		return s
@@ -3126,6 +3134,26 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	} else if rawHTML != "" && strings.TrimSpace(title) == "" {
 		title = extractRawTitle(capStringBytesUTF8CSGo(rawHTML, 32_768))
 	}
+	// cleanVisibleHTML is fixed from here on; several shell heuristics below ask whether it has a non-empty <h1>, so
+	// scan it at most once instead of once per heuristic (each scan is O(N) over up to maxHTMLScanCharsCSGo bytes).
+	cleanH1State := 0 // 0 = not yet scanned, 1 = no <h1>, 2 = non-empty <h1>
+	cleanHasNonEmptyH1 := func() bool {
+		if cleanH1State == 0 {
+			cleanH1State = 1
+			if hasNonEmptyH1CSGo(cleanVisibleHTML) {
+				cleanH1State = 2
+			}
+		}
+		return cleanH1State == 2
+	}
+	// Same for the visible-HTML word count, which many thin-shell heuristics consult.
+	cleanWordCount := -1
+	cleanVisibleWordCount := func() int {
+		if cleanWordCount < 0 {
+			cleanWordCount = countWordsFromHTMLCSGo(cleanVisibleHTML)
+		}
+		return cleanWordCount
+	}
 
 	topProse := capStringBytesUTF8CSGo(proseOnly, 900)
 	topSlice := title + "\n" + topProse
@@ -3268,7 +3296,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Confidence: 0.92,
 			}
 		}
-		if words < 40 && countWordsFromHTMLCSGo(cleanVisibleHTML) < 40 {
+		if words < 40 && cleanVisibleWordCount() < 40 {
 			lowBlockTitle := strings.ToLower(strings.TrimSpace(title))
 			if lowBlockTitle == "blocked" ||
 				strings.HasPrefix(lowBlockTitle, "warning: blocked") ||
@@ -3286,7 +3314,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 		}
-		if words < 25 && countWordsFromHTMLCSGo(cleanVisibleHTML) < 25 {
+		if words < 25 && cleanVisibleWordCount() < 25 {
 			lowVisibleCS := strings.ToLower(cleanVisibleHTML)
 			if strings.Contains(lowF5, "bot-need-challenge") || strings.Contains(lowVisibleCS, "bot-need-challenge") {
 				return ContentStateResult{
@@ -3307,7 +3335,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		if strings.Contains(lowF5, "/__meb_verify") ||
 			strings.Contains(lowF5, "/_fs-ch-") ||
-			(countWordsFromHTMLCSGo(cleanVisibleHTML) < 80 && hasHashcashPoWMarkersCSGo(lowF5)) ||
+			(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowF5)) ||
 			(strings.EqualFold(strings.TrimSpace(title), "verifying your browser") &&
 				(strings.Contains(lowF5, "verify") || strings.Contains(lowF5, "challenge"))) {
 			return ContentStateResult{
@@ -3329,7 +3357,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowChallengeRaw, "kp_uidz") ||
 				strings.Contains(lowChallengeRaw, "_incapsula_resource") ||
 				strings.Contains(lowChallengeRaw, "x-amzn-waf-action") ||
-				(countWordsFromHTMLCSGo(cleanVisibleHTML) < 80 && hasHashcashPoWMarkersCSGo(lowChallengeRaw)) ||
+				(cleanVisibleWordCount() < 80 && hasHashcashPoWMarkersCSGo(lowChallengeRaw)) ||
 				reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
@@ -3426,7 +3454,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 		hasBodyOrModalPassword := hasPasswordInput && (words < 65 || hasLoginGateHeading || (hasNonHeaderPasswordInputCSGo(cleanVisibleHTML) && (indexFoldASCIICSGo(cleanVisibleHTML, "mets-field") >= 0 || hasDivWithClassSubstrCSGo(cleanVisibleHTML, "loginwindow"))))
 		if hasLoginGateCopy || hasBodyOrModalPassword ||
-			(hasLoginGateHeading && words < 20 && (cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 25) && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))) {
+			(hasLoginGateHeading && words < 20 && (cleanVisibleHTML == "" || cleanVisibleWordCount() < 25) && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))) {
 			return ContentStateResult{
 				State:      "login_wall",
 				Reason:     "Content is gated behind an authentication / sign-in wall.",
@@ -3445,7 +3473,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 	if status == 403 && words < 40 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) &&
-		(cleanVisibleHTML == "" || countWordsFromHTMLCSGo(cleanVisibleHTML) < 40) {
+		(cleanVisibleHTML == "" || cleanVisibleWordCount() < 40) {
 		return ContentStateResult{
 			State:      "temporarily_unavailable",
 			Reason:     "HTTP 403 response has an empty or WAF-only body without page content.",
@@ -3581,7 +3609,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 			lowVisApp := strings.ToLower(visApp)
 			hasArtOrTableApp := strings.Contains(lowVisApp, "<article") || strings.Contains(lowVisApp, "<table")
-			if !hasArtOrTableApp && !hasNonEmptyH1CSGo(visApp) && reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(visApp, 262_144)) {
+			if !hasArtOrTableApp && indexFoldASCIICSGo(visApp, "<app-root") >= 0 && !hasNonEmptyH1CSGo(visApp) && reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(visApp, 262_144)) {
 				return ContentStateResult{
 					State:      "empty_shell",
 					Reason:     "Unhydrated Angular <app-root></app-root> CSR shell without rendered content.",
@@ -3595,7 +3623,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		if !hasRichSchemaJSONLDCSGo(boundedRaw110) {
 			lowClean110 := strings.ToLower(cleanVisibleHTML)
 			hasArtOrTable := strings.Contains(lowClean110, "<article") || strings.Contains(lowClean110, "<table")
-			hasH1 := hasNonEmptyH1CSGo(cleanVisibleHTML)
+			hasH1 := cleanHasNonEmptyH1()
 			headSample64 := capStringBytesUTF8CSGo(rawHTML, 65_536)
 			if words < 80 && !hasArtOrTable && !hasH1 && strings.Contains(headSample64, "<!-- layout: page-react.html -->") {
 				return ContentStateResult{
@@ -3604,7 +3632,8 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.88,
 				}
 			}
-			if reEmptyItemListingContainerCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) &&
+			if indexFoldASCIICSGo(cleanVisibleHTML, "item-listing-container") >= 0 &&
+				reEmptyItemListingContainerCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) &&
 				(indexFoldASCIICSGo(boundedRaw110, "ko.hoganTemplateEngine") >= 0 ||
 					strings.Contains(lowClean110, "there are no items matching the current filter")) {
 				return ContentStateResult{
@@ -3637,11 +3666,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			boundedRawIframe := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
 			skipIframeEmptyShell := false
 			if !isIcims {
-				if hasRichSchemaJSONLDCSGo(boundedRawIframe) && (words >= 15 || countWordsFromHTMLCSGo(cleanVisibleHTML) >= 25) {
+				if hasRichSchemaJSONLDCSGo(boundedRawIframe) && (words >= 15 || cleanVisibleWordCount() >= 25) {
 					skipIframeEmptyShell = true
-				} else if isMediaOnlyIframeHostsCSGo(iframeShell.WidgetHosts) && (words >= 15 || countWordsFromHTMLCSGo(cleanVisibleHTML) >= 35 || hasNonEmptyH1CSGo(cleanVisibleHTML)) {
+				} else if isMediaOnlyIframeHostsCSGo(iframeShell.WidgetHosts) && (words >= 15 || cleanVisibleWordCount() >= 35 || cleanHasNonEmptyH1()) {
 					skipIframeEmptyShell = true
-				} else if words >= 20 && countWordsFromHTMLCSGo(cleanVisibleHTML) >= 80 && hasNonEmptyH1CSGo(cleanVisibleHTML) && !hasATSWidgetHostCSGo(iframeShell.WidgetHosts, iframeShell.IframeSrcs) {
+				} else if words >= 20 && cleanVisibleWordCount() >= 80 && cleanHasNonEmptyH1() && !hasATSWidgetHostCSGo(iframeShell.WidgetHosts, iframeShell.IframeSrcs) {
 					skipIframeEmptyShell = true
 				}
 			}
@@ -3670,7 +3699,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRawSF, "lightning-formatted-rich-text") ||
 				strings.Contains(lowRawSF, `"techarticle"`) ||
 				hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
-			if isAuraErrorOrLoad && isAuraPlatform && !hasHydratedSF && countWordsFromHTMLCSGo(cleanVisibleHTML) < 40 {
+			if isAuraErrorOrLoad && isAuraPlatform && !hasHydratedSF && cleanVisibleWordCount() < 40 {
 				return ContentStateResult{
 					State:      "empty_shell",
 					Reason:     "Unhydrated Salesforce Aura CSR loading/error shell without article content.",
@@ -3678,10 +3707,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 		}
-		if words < 30 {
+		// Title gate first: lower-casing the whole bounded document is only worth it for a "Route Tracking" page.
+		if words < 30 && strings.EqualFold(strings.TrimSpace(title), "Route Tracking") {
 			lowRawRoute := strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo))
-			if strings.EqualFold(strings.TrimSpace(title), "Route Tracking") &&
-				(strings.Contains(lowRawRoute, `id="root"`) || strings.Contains(lowRawRoute, `id='root'`)) &&
+			if (strings.Contains(lowRawRoute, `id="root"`) || strings.Contains(lowRawRoute, `id='root'`)) &&
 				!strings.Contains(lowRawRoute, "trackingnumber") &&
 				!strings.Contains(lowRawRoute, "tracking_number") &&
 				!strings.Contains(lowRawRoute, "checkpoints") &&
@@ -3690,7 +3719,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				!strings.Contains(lowRawRoute, "ordernumber") &&
 				!strings.Contains(lowRawRoute, "order_number") &&
 				!strings.Contains(lowRawRoute, "courierslug") &&
-				countWordsFromHTMLCSGo(cleanVisibleHTML) < 30 {
+				cleanVisibleWordCount() < 30 {
 				return ContentStateResult{
 					State:      "empty_shell",
 					Reason:     "Unrendered Route Tracking CSR shell without hydrated tracking or order payload.",
@@ -3707,7 +3736,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			hasNotPrerender := strings.Contains(lowRaw, "isnotprerender=!1")
 			hasEmptyChamberMn := isChamberMasterEmptyMnContentCSGo(boundedRawHTML)
 			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") &&
-				(strings.Contains(lowRaw, "incapsula incident id") || countWordsFromHTMLCSGo(cleanVisibleHTML) == 0) {
+				(strings.Contains(lowRaw, "incapsula incident id") || cleanVisibleWordCount() == 0) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
 					Reason:     "Imperva/Incapsula challenge interstitial.",
@@ -3730,7 +3759,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.90,
 				}
 			}
-			if countWordsFromHTMLCSGo(cleanVisibleHTML) <= 5 && strings.Contains(lowRaw, "x-amzn-waf-action") {
+			if cleanVisibleWordCount() <= 5 && strings.Contains(lowRaw, "x-amzn-waf-action") {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
 					Reason:     "AWS WAF challenge interstitial.",
@@ -3755,11 +3784,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `<div id='main'></div>`) ||
 				strings.Contains(lowRaw, `<div id="application"></div>`) ||
 				strings.Contains(lowRaw, `<div id='application'></div>`) ||
-				reEmptyDivAppIDCSGo.MatchString(capStringBytesUTF8CSGo(lowRaw, 65_536)) ||
+				(strings.Contains(lowRaw, "application") && reEmptyDivAppIDCSGo.MatchString(capStringBytesUTF8CSGo(lowRaw, 65_536))) ||
 				(strings.TrimSpace(title) == "" && (strings.Contains(lowRaw, `id="cr-portal-title"`) || strings.Contains(lowRaw, `id='cr-portal-title'`))) ||
 				((strings.Contains(lowRaw, `id="mount_0_0"`) || strings.Contains(lowRaw, `id='mount_0_0'`)) && !hasRichLD) ||
 				(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !hasRichLD) ||
-				(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) || !hasNonEmptyH1CSGo(cleanVisibleHTML))) ||
+				(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) || !cleanHasNonEmptyH1())) ||
 				strings.Contains(lowRaw, `<hts-root`) ||
 				strings.Contains(lowRaw, `<ui-view`) ||
 				strings.Contains(lowRaw, `<ng-view`) ||
@@ -3777,7 +3806,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 			if hasSpaMarker {
-				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {
+				if cleanVisibleWordCount() < 15 {
 					return ContentStateResult{
 						State:      "empty_shell",
 						Reason:     "Unrendered SPA HTML shell with < 15 visible words.",
@@ -3786,13 +3815,16 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 			if words < 10 &&
-				countWordsFromHTMLCSGo(cleanVisibleHTML) < 10 &&
+				cleanVisibleWordCount() < 10 &&
 				!hasRichLD &&
-				!hasNonEmptyH1CSGo(cleanVisibleHTML) &&
+				!cleanHasNonEmptyH1() &&
 				!strings.Contains(lowRaw, "<article") &&
 				!strings.Contains(lowRaw, "<table") &&
 				strings.Contains(lowRaw, "<script") {
-				if jm := reJSRedirectShellCSGo.FindStringSubmatch(capStringBytesUTF8CSGo(rawHTML, 32_768)); len(jm) >= 3 {
+				// reJSRedirectShellCSGo requires the literal "location"; the fold-insensitive probe skips the submatch engine on
+				// script-heavy shells with no redirect (adversarial unclosed <script> floods otherwise scan all 32 KiB).
+				jsWindow := capStringBytesUTF8CSGo(rawHTML, 32_768)
+				if jm := matchJSRedirectShellCSGo(jsWindow); len(jm) >= 3 {
 					target := strings.ToLower(strings.TrimSpace(jm[1] + jm[2]))
 					if strings.Contains(target, "login") || strings.Contains(target, "signin") || strings.Contains(target, "sign-in") || strings.Contains(target, "sso") || strings.Contains(target, "auth") {
 						return ContentStateResult{
@@ -3811,7 +3843,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			lowTitleShell := strings.ToLower(strings.TrimSpace(title))
 			if (lowTitleShell == "job details" || lowTitleShell == "careers" || lowTitleShell == "job posting" || lowTitleShell == "loading" || lowTitleShell == "loading...") &&
 				words < 5 &&
-				countWordsFromHTMLCSGo(cleanVisibleHTML) <= 6 &&
+				cleanVisibleWordCount() <= 6 &&
 				!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 				return ContentStateResult{
 					State:      "empty_shell",
@@ -3820,7 +3852,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 			if words < 5 &&
-				countWordsFromHTMLCSGo(cleanVisibleHTML) <= 6 &&
+				cleanVisibleWordCount() <= 6 &&
 				!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) &&
 				strings.Contains(lowRaw, "<form") &&
 				!strings.Contains(lowRaw, "<table") &&

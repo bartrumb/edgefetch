@@ -2,6 +2,22 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.31] - 2026-11-29
+
+### Fixed
+- Browser renders keep content inside web components built with Salesforce LWC "synthetic shadow". The page saver read each shadow root through the browser's built-in `childNodes`, which such pages override, so the component came out empty. `salesforce-knowledge` now returns the full help article (description, resolution, steps, additional resources) instead of a cut-off summary, and `waitSelector` can now wait for content inside open shadow roots. This fix runs on worker nodes, so update them to 2.8.31 (#144).
+- `hardware-farm-specs` on Harbor Freight:
+  - Product pages extract the product's own specification list, not the competitor comparison table.
+  - A retired product URL that redirects only inside the page's app data is reported as `soft_404` naming the new URL, instead of the header navigation being returned as the product.
+  - Site navigation lists are no longer presented as page content on any site (#144).
+- `bosch-ebike-help` returns Bosch eBike error codes (code, severity, component, description and remedy for each system generation) from the help center's public error-code endpoint, instead of the help center's landing text (#144).
+
+### Added
+- Both hubs (Cloudflare and `edgefetch --mode=hub`) serve the EdgeFetch raven icon at `/favicon.ico`, `/favicon.png` and `/apple-touch-icon.png`, the admin pages link it, and MCP `serverInfo` advertises it as an icon on protocol 2025-11-25 and later (#144).
+
+### Changed
+- `SCRAPE_PIPELINE_VERSION` is now 40, so cached derived pages are rebuilt on first use (#144).
+
 ## [2.8.30] - 2026-11-28
 
 ### Fixed

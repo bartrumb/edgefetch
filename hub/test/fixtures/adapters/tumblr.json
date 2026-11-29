@@ -1,0 +1,46 @@
+{
+  "adapterId": "tumblr",
+  "mode": "html",
+  "inputUrl": "https://www.tumblr.com/staff",
+  "mockPayload": "<!doctype html><html><head><title>Tumblr Staff | Tumblr</title><meta property=\"og:title\" content=\"Tumblr Staff\"><meta property=\"og:description\" content=\"Official announcements, product updates, and community highlights from Tumblr.\"><meta property=\"og:url\" content=\"https://www.tumblr.com/staff\"><script>window['___INITIAL_STATE___'] = {\"PeeprRoute\":{\"blog\":{\"name\":\"staff\",\"title\":\"Tumblr Staff\",\"description\":\"Official announcements and product updates from Tumblr.\",\"url\":\"https://www.tumblr.com/staff\"},\"timeline\":{\"elements\":[{\"idString\":\"828009069026721792\",\"summary\":\"Premium features update for creators\",\"date\":\"2026-11-20 14:30:00 GMT\",\"postUrl\":\"https://www.tumblr.com/staff/828009069026721792/premium-just-got-better\"}]}}};</script></head><body><main><h1>Tumblr Staff</h1></main></body></html>",
+  "expectTitleIncludes": "Tumblr Staff",
+  "expectMarkdownIncludes": [
+    "staff",
+    "Official announcements and product updates from Tumblr.",
+    "Premium features update for creators"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Not Found | Tumblr</title></head><body><h1>There's nothing here.</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.tumblr.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "pow-hashcash-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Tumblr</title><script>window.HASHCASH_CONFIG = {\"difficulty\":20};</script><script src=\"/__challenge/challenge.js\"></script></head><body></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Tumblr</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "api-unauthorized-401",
+      "status": 401,
+      "inputUrl": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts",
+      "payload": "{\"meta\":{\"status\":401,\"msg\":\"Unauthorized\"},\"response\":[],\"errors\":[{\"title\":\"Unauthorized\",\"code\":0}]}"
+    }
+  ]
+}

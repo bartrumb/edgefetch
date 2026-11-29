@@ -1,0 +1,43 @@
+{
+  "adapterId": "igdb",
+  "mode": "twin",
+  "inputUrl": "https://www.igdb.com/games/portal-2",
+  "expectedFetchUrl": "https://api.igdb.com/v4/games",
+  "mockPayload": "[{\"id\":72,\"name\":\"Portal 2\",\"slug\":\"portal-2\",\"rating\":91.8,\"rating_count\":3400,\"summary\":\"Sequel to the acclaimed Portal (2007), featuring a co-op campaign and physics-based puzzle chambers.\",\"genres\":[{\"id\":9,\"name\":\"Puzzle\"},{\"id\":5,\"name\":\"Shooter\"}],\"platforms\":[{\"id\":6,\"name\":\"PC (Microsoft Windows)\"},{\"id\":14,\"name\":\"Mac\"}],\"url\":\"https://www.igdb.com/games/portal-2\"}]",
+  "expectTitleIncludes": "Portal 2",
+  "expectMarkdownIncludes": [
+    "72",
+    "91.8",
+    "Puzzle, Shooter",
+    "PC (Microsoft Windows)"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-results-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"message\":\"Authorization Failure\"}"
+    },
+    {
+      "name": "cloudflare-challenge-html",
+      "status": 403,
+      "inputUrl": "https://www.igdb.com/games/missing",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">cf-mitigated challenge</div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.igdb.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

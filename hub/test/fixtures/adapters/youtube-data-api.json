@@ -1,0 +1,43 @@
+{
+  "adapterId": "youtube-data-api",
+  "mode": "twin",
+  "inputUrl": "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ",
+  "expectedFetchUrl": "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ",
+  "mockPayload": "{\"kind\":\"youtube#videoListResponse\",\"items\":[{\"kind\":\"youtube#video\",\"id\":\"dQw4w9WgXcQ\",\"snippet\":{\"publishedAt\":\"2009-10-25T06:57:33Z\",\"channelId\":\"UCuAXFkgsw1L7xaCfnd5JJOw\",\"title\":\"Rick Astley - Never Gonna Give You Up (Official Music Video)\",\"description\":\"The official video for Never Gonna Give You Up by Rick Astley.\",\"channelTitle\":\"Rick Astley\",\"tags\":[\"rick astley\",\"never gonna give you up\",\"official\"]},\"contentDetails\":{\"duration\":\"PT3M33S\"},\"statistics\":{\"viewCount\":\"1600000000\",\"likeCount\":\"18000000\",\"commentCount\":\"2350000\"}}],\"pageInfo\":{\"totalResults\":1,\"resultsPerPage\":1}}",
+  "expectTitleIncludes": "Rick Astley - Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "dQw4w9WgXcQ",
+    "Rick Astley",
+    "3:33 (PT3M33S)",
+    "1600000000",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-403-permission-denied",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":403,\"message\":\"Method doesn't allow unregistered callers (callers without established identity).\",\"status\":\"PERMISSION_DENIED\"}}"
+    },
+    {
+      "name": "empty-items-404",
+      "status": 404,
+      "payload": "{\"kind\":\"youtube#videoListResponse\",\"items\":[],\"pageInfo\":{\"totalResults\":0,\"resultsPerPage\":0}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.googleapis.com/error",
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>YouTube</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

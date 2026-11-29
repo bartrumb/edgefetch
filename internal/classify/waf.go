@@ -316,7 +316,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
 			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) {
+			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) ||
+			hasHashcashPoWMarkersCSGo(scrubbedLower) {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",

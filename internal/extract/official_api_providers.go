@@ -409,6 +409,132 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Aliases:          []string{"s2", "SEMANTIC_SCHOLAR_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "x-api-key"},
 	},
+	"gs1-us-datahub": {
+		Provider:         "gs1-us-datahub",
+		EnvKeyName:       "GS1_US_API_KEY",
+		VaultProvider:    "gs1-us-datahub",
+		Aliases:          []string{"gs1-us", "GS1_US_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"open-icecat": {
+		Provider:         "open-icecat",
+		EnvKeyName:       "ICECAT_API_TOKEN",
+		VaultProvider:    "open-icecat",
+		Aliases:          []string{"icecat", "ICECAT_API_TOKEN", "ICECAT_APP_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "app_key"},
+	},
+	"upcitemdb-barcodelookup": {
+		Provider:         "upcitemdb-barcodelookup",
+		EnvKeyName:       "UPCITEMDB_API_KEY",
+		VaultProvider:    "upcitemdb-barcodelookup",
+		Aliases:          []string{"upcitemdb", "UPCITEMDB_API_KEY", "barcodelookup", "BARCODELOOKUP_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "user_key"},
+	},
+	"tmdb": {
+		Provider:         "tmdb",
+		EnvKeyName:       "TMDB_API_KEY",
+		VaultProvider:    "tmdb",
+		Aliases:          []string{"TMDB_API_KEY", "TMDB_READ_ACCESS_TOKEN"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
+	},
+	"discogs": {
+		Provider:         "discogs",
+		EnvKeyName:       "DISCOGS_API_TOKEN",
+		VaultProvider:    "discogs",
+		Aliases:          []string{"DISCOGS_API_TOKEN", "DISCOGS_TOKEN"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Discogs token="},
+	},
+	"podcast-index": {
+		Provider:         "podcast-index",
+		EnvKeyName:       "PODCASTINDEX_API_KEY",
+		VaultProvider:    "podcast-index",
+		Aliases:          []string{"podcastindex", "PODCASTINDEX_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "X-Auth-Key"},
+	},
+	"spotify-web-api": {
+		Provider:         "spotify-web-api",
+		EnvKeyName:       "SPOTIFY_ACCESS_TOKEN",
+		VaultProvider:    "spotify-web-api",
+		Aliases:          []string{"spotify", "SPOTIFY_ACCESS_TOKEN", "SPOTIFY_API_TOKEN"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"setlist-lastfm": {
+		Provider:         "setlist-lastfm",
+		EnvKeyName:       "SETLISTFM_API_KEY",
+		VaultProvider:    "setlist-lastfm",
+		Aliases:          []string{"setlistfm", "setlist.fm", "SETLISTFM_API_KEY", "lastfm", "LASTFM_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "x-api-key"},
+	},
+	"igdb": {
+		Provider:         "igdb",
+		EnvKeyName:       "TWITCH_API_TOKEN",
+		VaultProvider:    "igdb",
+		Aliases:          []string{"TWITCH_API_TOKEN", "IGDB_API_TOKEN", "twitch"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"nasdaq-data-link": {
+		Provider:         "nasdaq-data-link",
+		EnvKeyName:       "NASDAQ_DATA_LINK_API_KEY",
+		VaultProvider:    "nasdaq-data-link",
+		Aliases:          []string{"quandl", "NASDAQ_DATA_LINK_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
+	},
+	"market-quotes-pack": {
+		Provider:         "market-quotes-pack",
+		EnvKeyName:       "ALPHAVANTAGE_API_KEY",
+		VaultProvider:    "market-quotes-pack",
+		Aliases:          []string{"alphavantage", "ALPHAVANTAGE_API_KEY", "polygon", "POLYGON_API_KEY", "massive", "MASSIVE_API_KEY", "tiingo", "TIINGO_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "apikey"},
+	},
+	"ffiec-cdr": {
+		Provider:         "ffiec-cdr",
+		EnvKeyName:       "FFIEC_CDR_API_TOKEN",
+		VaultProvider:    "ffiec-cdr",
+		Aliases:          []string{"FFIEC_CDR_API_TOKEN", "FFIEC_CDR_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"youtube-data-api": {
+		Provider:         "youtube-data-api",
+		EnvKeyName:       "YOUTUBE_DATA_API_KEY",
+		VaultProvider:    "youtube-data-api",
+		Aliases:          []string{"youtube", "YOUTUBE_DATA_API_KEY", "YOUTUBE_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
+	},
+	"threads-api": {
+		Provider:         "threads-api",
+		EnvKeyName:       "THREADS_ACCESS_TOKEN",
+		VaultProvider:    "threads-api",
+		Aliases:          []string{"threads", "THREADS_ACCESS_TOKEN", "THREADS_API_TOKEN"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"tumblr": {
+		Provider:         "tumblr",
+		EnvKeyName:       "TUMBLR_API_KEY",
+		VaultProvider:    "tumblr",
+		Aliases:          []string{"TUMBLR_API_KEY", "TUMBLR_CONSUMER_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
+	},
+	"farcaster-hub": {
+		Provider:         "farcaster-hub",
+		EnvKeyName:       "NEYNAR_API_KEY",
+		VaultProvider:    "farcaster-hub",
+		Aliases:          []string{"neynar", "NEYNAR_API_KEY", "FARCASTER_HUB_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "x-api-key"},
+	},
+	"product-hunt": {
+		Provider:         "product-hunt",
+		EnvKeyName:       "PRODUCTHUNT_API_TOKEN",
+		VaultProvider:    "product-hunt",
+		Aliases:          []string{"producthunt", "PRODUCTHUNT_API_TOKEN", "PRODUCT_HUNT_API_TOKEN"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"substack-notes-beehiiv": {
+		Provider:         "substack-notes-beehiiv",
+		EnvKeyName:       "BEEHIIV_API_KEY",
+		VaultProvider:    "substack-notes-beehiiv",
+		Aliases:          []string{"beehiiv", "BEEHIIV_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
 }
 
 // NormalizeAPIKeyUserID normalizes a Hub API-key vault user identifier.
@@ -579,6 +705,62 @@ func resolveWave3ProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host str
 				Aliases:          []string{"fedex", "FEDEX_ACCESS_TOKEN", "FEDEX_API_KEY"},
 				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
 			}
+		}
+	}
+	if base.Provider == "upcitemdb-barcodelookup" && (host == "api.barcodelookup.com" || strings.HasSuffix(host, ".barcodelookup.com")) {
+		return OfficialAPIKeyProviderSpec{
+			Provider:         "barcodelookup",
+			EnvKeyName:       "BARCODELOOKUP_API_KEY",
+			VaultProvider:    "barcodelookup",
+			Aliases:          []string{"barcodelookup", "BARCODELOOKUP_API_KEY"},
+			DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
+		}
+	}
+	if base.Provider == "setlist-lastfm" && (host == "ws.audioscrobbler.com" || strings.HasSuffix(host, ".audioscrobbler.com")) {
+		return OfficialAPIKeyProviderSpec{
+			Provider:         "lastfm",
+			EnvKeyName:       "LASTFM_API_KEY",
+			VaultProvider:    "lastfm",
+			Aliases:          []string{"lastfm", "last.fm", "LASTFM_API_KEY"},
+			DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
+		}
+	}
+	if base.Provider == "market-quotes-pack" {
+		if host == "www.alphavantage.co" || host == "alphavantage.co" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "alphavantage",
+				EnvKeyName:       "ALPHAVANTAGE_API_KEY",
+				VaultProvider:    "alphavantage",
+				Aliases:          []string{"alphavantage", "ALPHAVANTAGE_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "apikey"},
+			}
+		}
+		if host == "api.polygon.io" || host == "api.massive.com" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "polygon",
+				EnvKeyName:       "POLYGON_API_KEY",
+				VaultProvider:    "polygon",
+				Aliases:          []string{"polygon", "massive", "POLYGON_API_KEY", "MASSIVE_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+			}
+		}
+		if host == "api.tiingo.com" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "tiingo",
+				EnvKeyName:       "TIINGO_API_KEY",
+				VaultProvider:    "tiingo",
+				Aliases:          []string{"tiingo", "TIINGO_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Token "},
+			}
+		}
+	}
+	if base.Provider == "substack-notes-beehiiv" && host == "api.beehiiv.com" {
+		return OfficialAPIKeyProviderSpec{
+			Provider:         "beehiiv",
+			EnvKeyName:       "BEEHIIV_API_KEY",
+			VaultProvider:    "beehiiv",
+			Aliases:          []string{"beehiiv", "BEEHIIV_API_KEY"},
+			DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
 		}
 	}
 	return base

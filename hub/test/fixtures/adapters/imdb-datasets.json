@@ -1,0 +1,44 @@
+{
+  "adapterId": "imdb-datasets",
+  "mode": "twin",
+  "inputUrl": "https://datasets.imdbws.com/title.ratings.tsv.gz",
+  "expectedFetchUrl": "https://datasets.imdbws.com/title.ratings.tsv.gz",
+  "mockPayload": "tconst\taverageRating\tnumVotes\ntt0000001\t5.7\t2244\ntt0000002\t5.5\t308\ntt0000003\t6.5\t2286\n",
+  "expectTitleIncludes": "title.ratings.tsv.gz",
+  "expectMarkdownIncludes": [
+    "IMDb Non-Commercial Datasets",
+    "nonCommercialLicense: true",
+    "tt0000001",
+    "5.7",
+    "2244"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-nosuchkey",
+      "status": 404,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>"
+    },
+    {
+      "name": "access-denied-403",
+      "status": 403,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.imdb.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-tsv",
+      "status": 200,
+      "inputUrl": "https://data.imdb.com/non-commercial-datasets/",
+      "payload": "<!doctype html><html><head><title>IMDb Datasets</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

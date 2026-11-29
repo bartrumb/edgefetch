@@ -659,7 +659,37 @@ export type DeclarativeJsonMode =
   | 'ifixit_json'
   | 'cpsc_ebike_incidents_json'
   | 'reverb_listing_json'
-  | 'reverb_search_json';
+  | 'reverb_search_json'
+  | 'gs1_us_json'
+  | 'open_icecat_json'
+  | 'upcitemdb_json'
+  | 'barcodelookup_json'
+  | 'wikidata_gtin_sparql_json'
+  | 'energy_star_json'
+  | 'fcc_test_report_json'
+  | 'tmdb_json'
+  | 'tvmaze_json'
+  | 'musicbrainz_json'
+  | 'coverart_archive_json'
+  | 'discogs_json'
+  | 'podcast_index_json'
+  | 'spotify_api_json'
+  | 'spotify_oembed_json'
+  | 'setlist_fm_json'
+  | 'lastfm_json'
+  | 'steam_store_json'
+  | 'igdb_json'
+  | 'nasdaq_data_link_json'
+  | 'market_quotes_json'
+  | 'sec_xbrl_frames_json'
+  | 'ffiec_cdr_json'
+  | 'youtube_data_api_json'
+  | 'threads_api_json'
+  | 'tumblr_api_json'
+  | 'farcaster_hub_json'
+  | 'nostr_relay_json'
+  | 'product_hunt_json'
+  | 'beehiiv_api_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -708,7 +738,10 @@ export interface DeclarativeExtractSpec {
     | 'exploit_db_csv'
     | 'exploit_db_rss'
     | 'gerrit_json'
-    | 'apis_guru_list_bounded';
+    | 'apis_guru_list_bounded'
+    | 'opengtindb_text'
+    | 'imdb_datasets_tsv'
+    | 'fed_h15_csv';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -1134,7 +1167,37 @@ export type DeclarativeHtmlMode =
   | 'peer_resale_fashion_html'
   | 'local_classifieds_html'
   | 'creator_digital_stores_html'
-  | 'chairish_1stdibs_html';
+  | 'chairish_1stdibs_html'
+  | 'gs1_us_html'
+  | 'open_icecat_html'
+  | 'upcitemdb_barcodelookup_html'
+  | 'open_product_wikidata_html'
+  | 'energy_star_html'
+  | 'fcc_test_report_html'
+  | 'fcc_id_html'
+  | 'prop65_warnings_html'
+  | 'tmdb_html'
+  | 'imdb_datasets_html'
+  | 'tvmaze_html'
+  | 'musicbrainz_html'
+  | 'discogs_html'
+  | 'podcast_index_html'
+  | 'spotify_html'
+  | 'setlist_lastfm_html'
+  | 'steam_store_html'
+  | 'igdb_html'
+  | 'bandcamp_html'
+  | 'genius_lyrics_html'
+  | 'fed_h15_html'
+  | 'msrb_emma_html'
+  | 'ffiec_cdr_html'
+  | 'threads_html'
+  | 'tumblr_html'
+  | 'farcaster_html'
+  | 'nostr_njump_html'
+  | 'product_hunt_html'
+  | 'substack_notes_html'
+  | 'patreon_public_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

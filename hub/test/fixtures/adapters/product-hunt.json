@@ -1,0 +1,49 @@
+{
+  "adapterId": "product-hunt",
+  "mode": "twin",
+  "inputUrl": "https://api.producthunt.com/v2/api/graphql",
+  "expectedFetchUrl": "https://api.producthunt.com/v2/api/graphql",
+  "mockPayload": "{\"data\":{\"posts\":{\"edges\":[{\"node\":{\"id\":\"482910\",\"name\":\"EdgeFetch CLI\",\"tagline\":\"Fast web extraction for AI agents\",\"description\":\"Convert public pages and APIs into clean Markdown and structured records.\",\"votesCount\":642,\"commentsCount\":48,\"url\":\"https://www.producthunt.com/posts/edgefetch-cli\",\"website\":\"https://edgefetch.dev\",\"createdAt\":\"2026-11-28T08:00:00Z\",\"topics\":{\"edges\":[{\"node\":{\"name\":\"Developer Tools\"}}]},\"makers\":[{\"name\":\"Alex Rivera\",\"username\":\"arivera\"}]}}]}}}",
+  "expectTitleIncludes": "EdgeFetch CLI",
+  "expectMarkdownIncludes": [
+    "Fast web extraction for AI agents",
+    "642",
+    "Developer Tools",
+    "Alex Rivera"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"errors\":[{\"error\":\"invalid_oauth_token\",\"error_description\":\"The access token is invalid\"}]}"
+    },
+    {
+      "name": "empty-posts-edges",
+      "status": 404,
+      "payload": "{\"data\":{\"posts\":{\"edges\":[]}}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.producthunt.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-html",
+      "status": 403,
+      "inputUrl": "https://www.producthunt.com/posts/claude-3-5-sonnet",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-turnstile\">cf-mitigated challenge</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.producthunt.com/posts/claude-3-5-sonnet",
+      "payload": "<!doctype html><html><head><title>Product Hunt</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

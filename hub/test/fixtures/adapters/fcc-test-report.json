@@ -1,0 +1,42 @@
+{
+  "adapterId": "fcc-test-report",
+  "mode": "html",
+  "inputUrl": "https://apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm?mode=Exhibits&RequestTimeout=500&calledFromFrame=N&application_id=123456&fcc_id=BCG-E3542A",
+  "mockPayload": "<!doctype html><html><head><title>FCC OET Equipment Authorization - FCC ID BCG-E3542A</title></head><body><main><h1>FCC OET Equipment Authorization: FCC ID BCG-E3542A</h1><table><tr><th>Applicant</th><td>Apple Inc.</td></tr><tr><th>Equipment Class</th><td>DTS - Digital Transmission System</td></tr><tr><th>Frequency Range</th><td>2402 - 2480 MHz</td></tr><tr><th>Grant Date</th><td>2024-09-10</td></tr></table><section><h2>Exhibits</h2><a href=\"https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9001\">Test Report PDF</a><a href=\"https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9002\">RF Exposure Info</a></section></main></body></html>",
+  "expectTitleIncludes": "FCC ID BCG-E3542A",
+  "expectMarkdownIncludes": [
+    "`BCG-E3542A`",
+    "Apple Inc.",
+    "2402 - 2480 MHz",
+    "Test Report PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "akamai-access-denied-403",
+      "status": 403,
+      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access \"http://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm\" on this server.</p><p>Reference #18.1234abcd</p></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apps.fcc.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-search-form-shell",
+      "status": 200,
+      "inputUrl": "https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm",
+      "payload": "<!doctype html><html><head><title>OET Equipment Authorization Search</title></head><body><main><h1>Generic Search</h1><form action=\"GenericSearch.cfm\"><input type=\"text\" name=\"fcc_id\"/></form></main></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "adapterId": "tvmaze",
+  "mode": "twin",
+  "inputUrl": "https://www.tvmaze.com/shows/1/under-the-dome",
+  "expectedFetchUrl": "https://api.tvmaze.com/shows/1?embed=episodes",
+  "mockPayload": "{\"id\":1,\"url\":\"https://www.tvmaze.com/shows/1/under-the-dome\",\"name\":\"Under the Dome\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Drama\",\"Science-Fiction\",\"Thriller\"],\"status\":\"Ended\",\"runtime\":60,\"premiered\":\"2013-06-24\",\"ended\":\"2015-09-10\",\"rating\":{\"average\":6.5},\"network\":{\"id\":2,\"name\":\"CBS\"},\"externals\":{\"imdb\":\"tt1553656\"},\"summary\":\"<p>Under the Dome is the story of a small town that is suddenly and inexplicably sealed off from the rest of the world by an enormous transparent dome.</p>\",\"_embedded\":{\"episodes\":[{\"id\":1,\"name\":\"Pilot\",\"season\":1,\"number\":1,\"airdate\":\"2013-06-24\"},{\"id\":2,\"name\":\"The Fire\",\"season\":1,\"number\":2,\"airdate\":\"2013-07-01\"}]}}",
+  "expectTitleIncludes": "Under the Dome",
+  "expectMarkdownIncludes": [
+    "2013-06-24",
+    "CBS",
+    "tt1553656",
+    "S1E1",
+    "Pilot"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"name\":\"Not Found\",\"message\":\"Page not found.\",\"code\":0,\"status\":404}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.tvmaze.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found | TVmaze</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.tvmaze.com/shows",
+      "payload": "<!doctype html><html><head><title>TVmaze</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

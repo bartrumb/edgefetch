@@ -1,0 +1,50 @@
+{
+  "adapterId": "nostr-relays",
+  "mode": "twin",
+  "inputUrl": "https://nos.lol/",
+  "expectedFetchUrl": "https://nos.lol/",
+  "mockPayload": "{\"relay\":\"https://nos.lol/\",\"nip11\":{\"name\":\"nos.lol\",\"description\":\"A public Nostr relay running strfry.\",\"pubkey\":\"f86e7c5a1f0b1234567890abcdef1234567890abcdef1234567890abcdef1234\",\"contact\":\"mailto:admin@nos.lol\",\"supported_nips\":[1,2,4,9,11,12,15,16,20,22,28,33,40],\"software\":\"https://github.com/hoytech/strfry\",\"version\":\"1.0.0\",\"limitation\":{\"max_message_length\":65536,\"max_subscriptions\":20,\"auth_required\":false,\"payment_required\":false}},\"events\":[{\"id\":\"aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff66667777888899990000\",\"pubkey\":\"1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff\",\"created_at\":1732838400,\"kind\":1,\"tags\":[[\"t\",\"nostr\"],[\"r\",\"https://nos.lol/\"]],\"content\":\"Hello Nostr! <script>alert(1)</script> Testing bounded NIP-01 REQ extraction.\",\"sig\":\"deadbeef\"}]}",
+  "expectTitleIncludes": "nos.lol",
+  "expectMarkdownIncludes": [
+    "strfry",
+    "1, 2, 4, 9, 11",
+    "Recent Nostr Events",
+    "Hello Nostr!",
+    "Testing bounded NIP-01 REQ extraction."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "empty-nip11-object",
+      "status": 404,
+      "payload": "{}"
+    },
+    {
+      "name": "empty-spa-shell-njump",
+      "status": 200,
+      "inputUrl": "https://njump.me/nevent1qqsmissing000",
+      "payload": "<!doctype html><html><head><title>njump</title></head><body><div id=\"app\"></div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://njump.me/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Event not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "njump-not-found-404",
+      "status": 404,
+      "inputUrl": "https://njump.me/nevent1qqsmissing000",
+      "payload": "<!doctype html><html><head><title>Event not found | njump</title></head><body><h1>Event not found</h1></body></html>"
+    }
+  ]
+}

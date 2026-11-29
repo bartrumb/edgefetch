@@ -590,3 +590,149 @@ func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
 		}
 	}
 }
+
+func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
+	// 1. HASHCASH_CONFIG PoW interstitials (HTTP 200 / 403 / 429) must classify as challenge / temporarily_unavailable
+	powCases := []struct {
+		name     string
+		status   int
+		url      string
+		title    string
+		rawHTML  string
+		markdown string
+	}{
+		{
+			name:     "patreon-hashcash-200",
+			status:   200,
+			url:      "https://www.patreon.com/creators/example",
+			title:    "Patreon",
+			rawHTML:  `<!doctype html><html><head><title>Patreon</title><script>window.HASHCASH_CONFIG = { difficulty: 4 };</script></head><body><p>Verifying your browser before redirecting...</p></body></html>`,
+			markdown: "Verifying your browser before redirecting...",
+		},
+		{
+			name:     "genius-hashcash-challenge-js-200",
+			status:   200,
+			url:      "https://genius.com/Example-lyrics",
+			title:    "Genius",
+			rawHTML:  `<!doctype html><html><head><title>Genius</title><script>var HASHCASH_CONFIG = {"difficulty":20};</script><script src="/__challenge/challenge.js"></script></head><body><p>Please wait while we verify your session.</p></body></html>`,
+			markdown: "Please wait while we verify your session.",
+		},
+		{
+			name:     "nos-lol-hashcash-403-45w",
+			status:   403,
+			url:      "https://nos.lol/",
+			title:    "Verification",
+			rawHTML:  `<!doctype html><html><head><title>Verification</title><script>const HASHCASH_CONFIG = {"difficulty":16};</script><script src="/__challenge/challenge.js"></script></head><body><p>` + strings.Repeat("Browser proof of work verification step required. ", 7) + `</p></body></html>`,
+			markdown: strings.Repeat("Browser proof of work verification step required. ", 7),
+		},
+		{
+			name:     "hashcash-429-45w",
+			status:   429,
+			url:      "https://example.org/protected",
+			title:    "Rate Limit Challenge",
+			rawHTML:  `<!doctype html><html><head><title>Rate Limit Challenge</title><script>window.HASHCASH_CONFIG = {"difficulty":12};</script></head><body><p>` + strings.Repeat("Please wait while proof of work completes. ", 7) + `</p></body></html>`,
+			markdown: strings.Repeat("Please wait while proof of work completes. ", 7),
+		},
+	}
+
+	for _, tc := range powCases {
+		waf := ClassifyWAFAndChallengeFull(WAFChallengeInput{
+			Status:   tc.status,
+			URL:      tc.url,
+			Title:    tc.title,
+			RawHTML:  tc.rawHTML,
+			Markdown: tc.markdown,
+		})
+		if waf == nil || waf.Category != "challenge" || waf.Vendor != "generic" {
+			t.Fatalf("%s: ClassifyWAFAndChallengeFull got %+v, want vendor=generic category=challenge", tc.name, waf)
+		}
+		cs := ClassifyContentStateFull(ContentStateInput{
+			Status:   tc.status,
+			URL:      tc.url,
+			FinalURL: tc.url,
+			Title:    tc.title,
+			RawHTML:  tc.rawHTML,
+			Markdown: tc.markdown,
+		})
+		if cs.State != "temporarily_unavailable" {
+			t.Fatalf("%s: ClassifyContentStateFull got %q (%s), want temporarily_unavailable", tc.name, cs.State, cs.Reason)
+		}
+	}
+
+	// 2. Negative anti-FP controls for HASHCASH_CONFIG: short prose mention (no JS assignment) and >=120-word blog with <pre><code>
+	shortProseHTML := `<!doctype html><html><head><title>PoW Note</title></head><body><p>Tumblr uses HASHCASH_CONFIG for rate limiting.</p><script src="/app.js"></script></body></html>`
+	shortProseMD := "Tumblr uses HASHCASH_CONFIG for rate limiting."
+	if got := ClassifyWAFAndChallengeFull(WAFChallengeInput{
+		Status:   200,
+		URL:      "https://blog.example.com/pow-note",
+		Title:    "PoW Note",
+		RawHTML:  shortProseHTML,
+		Markdown: shortProseMD,
+	}); got != nil {
+		t.Fatalf("short prose HASHCASH_CONFIG mention must NOT false-positive in ClassifyWAFAndChallengeFull, got %+v", got)
+	}
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://blog.example.com/pow-note",
+		FinalURL: "https://blog.example.com/pow-note",
+		Title:    "PoW Note",
+		RawHTML:  shortProseHTML,
+		Markdown: shortProseMD,
+	}); cs.State != "active" {
+		t.Fatalf("short prose HASHCASH_CONFIG mention got state=%q (%s), want active", cs.State, cs.Reason)
+	}
+
+	longBlogBody := strings.Repeat("Hashcash proof-of-work challenges protect public web endpoints from automated abuse without relying on invasive third-party tracking cookies or visual puzzles. ", 16)
+	longBlogHTML := `<!doctype html><html><head><title>Hashcash Proof of Work Guide</title></head><body><article><h1>Hashcash Proof of Work Guide</h1><p>` + longBlogBody + `</p><pre><code>window.HASHCASH_CONFIG = { difficulty: 4 };</code></pre></article></body></html>`
+	longBlogMD := "# Hashcash Proof of Work Guide\n\n" + longBlogBody + "\n\n```\nwindow.HASHCASH_CONFIG = { difficulty: 4 };\n```\n"
+	if got := ClassifyWAFAndChallengeFull(WAFChallengeInput{
+		Status:   200,
+		URL:      "https://docs.example.com/hashcash",
+		Title:    "Hashcash Proof of Work Guide",
+		RawHTML:  longBlogHTML,
+		Markdown: longBlogMD,
+	}); got != nil {
+		t.Fatalf(">=120-word blog with <pre><code> HASHCASH_CONFIG must NOT false-positive in ClassifyWAFAndChallengeFull, got %+v", got)
+	}
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://docs.example.com/hashcash",
+		FinalURL: "https://docs.example.com/hashcash",
+		Title:    "Hashcash Proof of Work Guide",
+		RawHTML:  longBlogHTML,
+		Markdown: longBlogMD,
+	}); cs.State != "active" {
+		t.Fatalf(">=120-word blog with <pre><code> HASHCASH_CONFIG got state=%q (%s), want active", cs.State, cs.Reason)
+	}
+
+	// 3. energystar #main[data-basepath] empty shell WITH >= 15 words in <header><nav> chrome -> empty_shell
+	energyStarEmptyHTML := `<!doctype html><html><head><title>ENERGY STAR Certified Products</title></head><body>` +
+		`<header><nav><a href="/products">Products</a> <a href="/about">About ENERGY STAR</a> <a href="/buildings">Buildings &amp; Plants</a> <a href="/partner">Partner Resources</a> <a href="/rebates">Rebates &amp; Tax Credits</a> <a href="/support">Help Center &amp; Contact Us</a></nav></header>` +
+		`<div id="main" data-basepath="/productfinder"></div>` +
+		`<script src="/productfinder/bundle.js"></script></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.energystar.gov/productfinder/product/certified-appliances/",
+		FinalURL: "https://www.energystar.gov/productfinder/product/certified-appliances/",
+		Title:    "ENERGY STAR Certified Products",
+		RawHTML:  energyStarEmptyHTML,
+		Markdown: "",
+	}); cs.State != "empty_shell" {
+		t.Fatalf("energystar empty #main[data-basepath] with >=15 nav words got state=%q (%s), want empty_shell", cs.State, cs.Reason)
+	}
+
+	// 4. energystar hydrated #main[data-basepath] -> active
+	energyStarHydratedHTML := `<!doctype html><html><head><title>Model ABC - ENERGY STAR</title></head><body>` +
+		`<header><nav><a href="/products">Products</a> <a href="/about">About ENERGY STAR</a> <a href="/buildings">Buildings &amp; Plants</a></nav></header>` +
+		`<div id="main" data-basepath="/productfinder"><h1>Model ABC</h1><p>Certified appliance details and annual energy consumption specifications.</p></div></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.energystar.gov/productfinder/product/certified-appliances/details/123",
+		FinalURL: "https://www.energystar.gov/productfinder/product/certified-appliances/details/123",
+		Title:    "Model ABC - ENERGY STAR",
+		RawHTML:  energyStarHydratedHTML,
+		Markdown: "# Model ABC\n\nCertified appliance details and annual energy consumption specifications.",
+	}); cs.State != "active" {
+		t.Fatalf("energystar hydrated #main[data-basepath] got state=%q (%s), want active", cs.State, cs.Reason)
+	}
+}

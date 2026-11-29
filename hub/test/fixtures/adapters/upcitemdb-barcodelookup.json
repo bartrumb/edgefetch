@@ -1,0 +1,43 @@
+{
+  "adapterId": "upcitemdb-barcodelookup",
+  "mode": "twin",
+  "inputUrl": "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155",
+  "expectedFetchUrl": "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155",
+  "mockPayload": "{\"code\":\"OK\",\"total\":1,\"offset\":0,\"items\":[{\"ean\":\"0012000161155\",\"title\":\"LIFEWTR Purified Water, pH Balanced with Electrolytes For Taste, 23.7 Fl Oz\",\"description\":\"LIFEWTR is a purified water, pH balanced with electrolytes added for taste.\",\"upc\":\"012000161155\",\"brand\":\"LIFEWTR\",\"model\":\"700mL\",\"category\":\"Food, Beverages & Tobacco > Beverages > Water\",\"lowest_recorded_price\":1.29,\"highest_recorded_price\":4.99,\"offers\":[{\"merchant\":\"Example Mart\",\"price\":1.99,\"currency\":\"USD\",\"condition\":\"New\",\"link\":\"https://www.upcitemdb.com/upc/012000161155\"}]}]}",
+  "expectTitleIncludes": "LIFEWTR Purified Water",
+  "expectMarkdownIncludes": [
+    "0012000161155",
+    "LIFEWTR",
+    "700mL",
+    "1.99 USD"
+  ],
+  "negativeCases": [
+    {
+      "name": "invalid-upc-400",
+      "status": 400,
+      "payload": "{\"code\":\"INVALID_UPC\",\"message\":\"Not a valid UPC code\"}"
+    },
+    {
+      "name": "empty-items-404",
+      "status": 404,
+      "payload": "{\"code\":\"OK\",\"total\":0,\"items\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.upcitemdb.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "barcodelookup-cf-challenge",
+      "status": 403,
+      "inputUrl": "https://www.barcodelookup.com/012000161155",
+      "payload": "<!doctype html><html><head><title>Barcode Lookup Security Verification</title></head><body><div class=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    }
+  ]
+}

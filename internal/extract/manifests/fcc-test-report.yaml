@@ -1,0 +1,34 @@
+# Shared Go + TypeScript Declarative Site Adapter: FCC OET Equipment Authorization & Test Reports (#373)
+id: fcc-test-report
+name: FCC OET Equipment Authorization & Test Reports
+category: public-records
+description: "Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-report exhibit links on apps.fcc.gov while strictly rejecting Akamai Access Denied and empty search form shells."
+domains:
+  - apps.fcc.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://apps.fcc.gov/oetcf/eas/reports/GenericSearch.cfm"
+
+routes:
+  - match:
+      hosts:
+        - apps.fcc.gov
+      pathPrefix: /oetcf/eas/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: fcc_test_report_json
+
+htmlRoutes:
+  - id: fcc-test-report
+    match:
+      hosts:
+        - apps.fcc.gov
+      pathPrefix: /oetcf/eas/
+      exactSegments: false
+    mode: fcc_test_report_html

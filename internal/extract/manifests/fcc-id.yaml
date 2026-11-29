@@ -11,7 +11,7 @@ exampleUrls:
 
 htmlRoutes:
   - id: fcc-id
-    mode: dom
+    mode: fcc_id_html
     match:
       exactSegments: false
       reservedFirstSegment:
@@ -30,29 +30,3 @@ htmlRoutes:
           optional: true
           minLen: 1
           maxLen: 120
-    vars:
-      title:
-        cssText:
-          - h1
-          - title
-        metaKeys:
-          - og:title
-        trim: true
-      summary:
-        cssText:
-          - "main p"
-          - "article p"
-        minLen: 20
-        sliceMax: 400
-        trim: true
-    requireVars:
-      - title
-      - summary
-    titleTemplate: "{title}"
-    descriptionVar: summary
-    introVar: summary
-    bullets:
-      - label: FCC ID
-        template: "`{grantee}`"
-    appendCurrentMdDelta:
-      minExtraChars: 0

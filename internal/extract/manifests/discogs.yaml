@@ -1,0 +1,127 @@
+# Shared Go + TypeScript Declarative Site Adapter: Discogs (#379)
+id: discogs
+name: Discogs Music Database & Marketplace
+category: commerce-social
+description: "Public and optionally keyed Discogs REST API adapter for releases, masters, artists, labels, and catalog search, with www.discogs.com HTML fallback and Cloudflare challenge rejection."
+domains:
+  - api.discogs.com
+  - www.discogs.com
+  - discogs.com
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.discogs.com/releases/249504"
+  - "https://api.discogs.com/masters/1000"
+  - "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up"
+
+routes:
+  - match:
+      hosts:
+        - api.discogs.com
+      anyOf:
+        - pathPrefix: /releases/
+        - pathPrefix: /masters/
+        - pathPrefix: /artists/
+        - pathPrefix: /labels/
+        - pathPrefix: /database/search
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: discogs_json
+
+  - match:
+      hosts:
+        - www.discogs.com
+        - discogs.com
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - release
+        - param: discogsId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.discogs.com/releases/{discogsId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: discogs_json
+
+  - match:
+      hosts:
+        - www.discogs.com
+        - discogs.com
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - master
+        - param: discogsId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.discogs.com/masters/{discogsId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: discogs_json
+
+  - match:
+      hosts:
+        - www.discogs.com
+        - discogs.com
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - artist
+        - param: discogsId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.discogs.com/artists/{discogsId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: discogs_json
+
+  - match:
+      hosts:
+        - www.discogs.com
+        - discogs.com
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - label
+        - param: discogsId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.discogs.com/labels/{discogsId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: discogs_json
+
+htmlRoutes:
+  - id: discogs
+    match:
+      hosts:
+        - www.discogs.com
+        - discogs.com
+      exactSegments: false
+    mode: discogs_html

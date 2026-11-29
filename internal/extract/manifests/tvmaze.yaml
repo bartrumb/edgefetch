@@ -1,0 +1,80 @@
+# Shared Go + TypeScript Declarative Site Adapter: TVmaze (#377)
+id: tvmaze
+name: TVmaze TV Shows & Episodes
+category: commerce-social
+description: "Public TVmaze REST API adapter for TV shows, embedded episodes, people, and schedule data, with www.tvmaze.com HTML fallback."
+domains:
+  - api.tvmaze.com
+  - www.tvmaze.com
+  - tvmaze.com
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.tvmaze.com/shows/1?embed=episodes"
+  - "https://www.tvmaze.com/shows/1/under-the-dome"
+
+routes:
+  - match:
+      hosts:
+        - api.tvmaze.com
+      anyOf:
+        - pathPrefix: /shows/
+        - pathPrefix: /episodes/
+        - pathPrefix: /people/
+        - pathPrefix: /search/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: tvmaze_json
+
+  - match:
+      hosts:
+        - www.tvmaze.com
+        - tvmaze.com
+      anyOf:
+        - exactSegments: true
+          pathSegments:
+            - shows
+            - param: showId
+              charset: digits
+              minLen: 1
+              maxLen: 12
+        - exactSegments: true
+          pathSegments:
+            - shows
+            - param: showId
+              charset: digits
+              minLen: 1
+              maxLen: 12
+            - param: showSlug
+              charset: url_seg
+              reserved:
+                - episodes
+                - seasons
+                - cast
+                - crew
+                - characters
+                - gallery
+                - news
+              minLen: 1
+              maxLen: 120
+    twin:
+      fetchUrl: "https://api.tvmaze.com/shows/{showId}?embed=episodes"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: tvmaze_json
+
+htmlRoutes:
+  - id: tvmaze
+    match:
+      hosts:
+        - www.tvmaze.com
+        - tvmaze.com
+      exactSegments: false
+    mode: tvmaze_html

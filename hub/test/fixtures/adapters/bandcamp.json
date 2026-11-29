@@ -1,0 +1,36 @@
+{
+  "adapterId": "bandcamp",
+  "mode": "html",
+  "inputUrl": "https://c418.bandcamp.com/album/minecraft-volume-alpha",
+  "mockPayload": "<!doctype html><html><head><title>Minecraft - Volume Alpha | C418</title><meta name=\"bc-page-properties\" content=\"{&quot;item_type&quot;:&quot;a&quot;,&quot;item_id&quot;:3250798038}\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"MusicAlbum\",\"name\":\"Minecraft - Volume Alpha\",\"byArtist\":{\"@type\":\"MusicGroup\",\"name\":\"C418\"},\"datePublished\":\"04 Mar 2011 00:00:00 GMT\",\"keywords\":[\"ambient\",\"electronic\",\"soundtrack\"]}</script></head><body><div id=\"pgBd\" data-tralbum=\"{&quot;artist&quot;:&quot;C418&quot;,&quot;album_release_date&quot;:&quot;04 Mar 2011 00:00:00 GMT&quot;,&quot;current&quot;:{&quot;title&quot;:&quot;Minecraft - Volume Alpha&quot;,&quot;minimum_price&quot;:7.0,&quot;currency&quot;:&quot;USD&quot;,&quot;about&quot;:&quot;Official Minecraft soundtrack volume alpha.&quot;},&quot;trackinfo&quot;:[{&quot;track_num&quot;:1,&quot;title&quot;:&quot;Key&quot;,&quot;duration&quot;:65.0},{&quot;track_num&quot;:2,&quot;title&quot;:&quot;Door&quot;,&quot;duration&quot;:111.0},{&quot;track_num&quot;:18,&quot;title&quot;:&quot;Sweden&quot;,&quot;duration&quot;:215.0}]}\"><h1>Minecraft - Volume Alpha</h1></div></body></html>",
+  "expectTitleIncludes": "Minecraft - Volume Alpha",
+  "expectMarkdownIncludes": [
+    "C418",
+    "7.00 USD",
+    "Sweden",
+    "ambient, electronic, soundtrack"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Bandcamp</title></head><body><h2>Sorry, that something isn't here.</h2></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bandcamp.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Bandcamp</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

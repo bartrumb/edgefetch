@@ -1,0 +1,42 @@
+{
+  "adapterId": "market-quotes-pack",
+  "mode": "twin",
+  "inputUrl": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM",
+  "expectedFetchUrl": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM",
+  "mockPayload": "{\"Global Quote\":{\"01. symbol\":\"IBM\",\"02. open\":\"221.5000\",\"03. high\":\"224.1000\",\"04. low\":\"220.8000\",\"05. price\":\"223.4500\",\"06. volume\":\"3412500\",\"07. latest trading day\":\"2026-11-27\",\"08. previous close\":\"221.1000\",\"09. change\":\"2.3500\",\"10. change percent\":\"1.0629%\"}}",
+  "expectTitleIncludes": "IBM Global Quote",
+  "expectMarkdownIncludes": [
+    "`IBM`",
+    "223.4500",
+    "2026-11-27",
+    "1.0629%"
+  ],
+  "negativeCases": [
+    {
+      "name": "alphavantage-rate-limit-note",
+      "status": 200,
+      "payload": "{\"Information\":\"Thank you for using Alpha Vantage! Our standard API rate limit is 25 requests per day.\"}"
+    },
+    {
+      "name": "http-404-error-message",
+      "status": 404,
+      "payload": "{\"Error Message\":\"Invalid API call. Please retry or visit the documentation.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.alphavantage.co/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

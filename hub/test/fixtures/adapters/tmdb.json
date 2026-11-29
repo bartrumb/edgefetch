@@ -1,0 +1,44 @@
+{
+  "adapterId": "tmdb",
+  "mode": "twin",
+  "inputUrl": "https://www.themoviedb.org/movie/550",
+  "expectedFetchUrl": "https://api.themoviedb.org/3/movie/550",
+  "mockPayload": "{\"id\":550,\"title\":\"Fight Club\",\"original_title\":\"Fight Club\",\"tagline\":\"Mischief. Mayhem. Soap.\",\"release_date\":\"1999-10-15\",\"runtime\":139,\"status\":\"Released\",\"vote_average\":8.438,\"vote_count\":29120,\"imdb_id\":\"tt0137523\",\"genres\":[{\"id\":18,\"name\":\"Drama\"},{\"id\":53,\"name\":\"Thriller\"}],\"overview\":\"A ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy.\",\"homepage\":\"https://www.foxmovies.com/movies/fight-club\"}",
+  "expectTitleIncludes": "Fight Club",
+  "expectMarkdownIncludes": [
+    "550",
+    "1999-10-15",
+    "139 min",
+    "Drama, Thriller",
+    "tt0137523"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"success\":false,\"status_code\":34,\"status_message\":\"The resource you requested could not be found.\"}"
+    },
+    {
+      "name": "invalid-api-key-401",
+      "status": 401,
+      "payload": "{\"status_code\":7,\"status_message\":\"Invalid API key: You must be granted a valid key.\",\"success\":false}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.themoviedb.org/error",
+      "payload": "<!doctype html><html><head><title>Oops! We can't find the page you're looking for — TMDB</title></head><body><h1>Oops! We can't find the page</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.themoviedb.org/movie",
+      "payload": "<!doctype html><html><head><title>The Movie Database (TMDB)</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

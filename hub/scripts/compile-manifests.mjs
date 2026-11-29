@@ -414,6 +414,40 @@ export const VALID_HTML_MODES = new Set([
   'local_classifieds_html',
   'creator_digital_stores_html',
   'chairish_1stdibs_html',
+  // Wave 3 B6 Category Q (Product Identity & GTIN #368-#374 + fcc-id enrichment)
+  'gs1_us_html',
+  'open_icecat_html',
+  'upcitemdb_barcodelookup_html',
+  'open_product_wikidata_html',
+  'energy_star_html',
+  'fcc_test_report_html',
+  'fcc_id_html',
+  'prop65_warnings_html',
+  // Wave 3 B6 Category R (Media, Entertainment & Lyrics #375-#386)
+  'tmdb_html',
+  'imdb_datasets_html',
+  'tvmaze_html',
+  'musicbrainz_html',
+  'discogs_html',
+  'podcast_index_html',
+  'spotify_html',
+  'setlist_lastfm_html',
+  'steam_store_html',
+  'igdb_html',
+  'bandcamp_html',
+  'genius_lyrics_html',
+  // Wave 3 B6 Category S (Finance & Market Data #387-#392)
+  'fed_h15_html',
+  'msrb_emma_html',
+  'ffiec_cdr_html',
+  // Wave 3 B6 Category T (Open Social & Creator #393-#400)
+  'threads_html',
+  'tumblr_html',
+  'farcaster_html',
+  'nostr_njump_html',
+  'product_hunt_html',
+  'substack_notes_html',
+  'patreon_public_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -621,6 +655,8 @@ const APPROVED_WILDCARD_DOMAIN_PATTERNS = new Set([
   '*.craigslist.org',
   '*.gumroad.com',
   '*.lemonsqueezy.com',
+  // Wave 3 B6 Category R
+  '*.bandcamp.com',
 ]);
 
 const RESERVED_CORE_ATS_DOMAINS = new Set([

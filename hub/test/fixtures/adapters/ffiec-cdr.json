@@ -1,0 +1,37 @@
+{
+  "adapterId": "ffiec-cdr",
+  "mode": "html",
+  "inputUrl": "https://cdr.ffiec.gov/public/ManageFacsimiles.aspx",
+  "mockPayload": "<!doctype html><html><head><title>FFIEC Central Data Repository - View or Download Data</title></head><body><main><h1>FFIEC Central Data Repository: View or Download Data</h1><form><select name=\"ctl00$MainContentHolder$ReportTypeDropDown\"><option value=\"Call\">Call Reports -- Single Period</option><option value=\"UBPR\">Uniform Bank Performance Report (UBPR)</option></select><select name=\"ctl00$MainContentHolder$ReportPeriodDropDown\"><option value=\"2026-09-30\">2026-09-30</option><option value=\"2026-06-30\">2026-06-30</option></select></form><table><thead><tr><th>RSSD ID</th><th>Institution Name</th><th>City</th><th>State</th></tr></thead><tbody><tr><td>480228</td><td>JPMorgan Chase Bank, National Association</td><td>Columbus</td><td>OH</td></tr></tbody></table><a href=\"https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx\">Download Bulk Data</a></main></body></html>",
+  "expectTitleIncludes": "FFIEC Central Data Repository",
+  "expectMarkdownIncludes": [
+    "Call Reports -- Single Period",
+    "2026-09-30",
+    "480228",
+    "JPMorgan Chase Bank",
+    "DownloadBulkData.aspx"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Resource Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error-aspx",
+      "status": 200,
+      "finalUrl": "https://cdr.ffiec.gov/public/Error.aspx",
+      "payload": "<!doctype html><html><head><title>Runtime Error</title></head><body><h1>Server Error in '/' Application</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Site Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FFIEC CDR</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

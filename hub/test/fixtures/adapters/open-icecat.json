@@ -1,0 +1,44 @@
+{
+  "adapterId": "open-icecat",
+  "mode": "twin",
+  "inputUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772",
+  "expectedFetchUrl": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772",
+  "mockPayload": "{\"msg\":\"OK\",\"data\":{\"GeneralInfo\":{\"IcecatId\":32928991,\"Title\":\"Saeco CA6705/60 milk circuit cleaner\",\"Brand\":\"Saeco\",\"BrandInfo\":{\"BrandName\":\"Saeco\"},\"BrandPartCode\":\"CA6705/60\",\"GTIN\":[\"8710103792772\"],\"Category\":{\"Name\":{\"Value\":\"Coffee Maker Accessories\"}},\"ReleaseDate\":\"2016-05-10\",\"SummaryDescription\":{\"ShortSummaryDescription\":\"Saeco CA6705/60 milk circuit cleaner protects milk circuits against clogging.\"},\"ProductPicture\":{\"HighPic\":\"https://images.icecat.biz/img/norm/high/32928991-4510.jpg\"}},\"FeaturesGroups\":[{\"FeatureGroup\":{\"Name\":{\"Value\":\"Technical details\"}},\"Features\":[{\"Feature\":{\"Name\":{\"Value\":\"Quantity per pack\"}},\"PresentationValue\":\"6 pc(s)\"}]}]}}",
+  "expectTitleIncludes": "Saeco CA6705/60",
+  "expectMarkdownIncludes": [
+    "32928991",
+    "8710103792772",
+    "Saeco",
+    "CA6705/60",
+    "6 pc(s)"
+  ],
+  "negativeCases": [
+    {
+      "name": "brand-restricted-404",
+      "status": 404,
+      "payload": "{\"StatusCode\":14,\"Code\":404,\"Error\":\"Brand is restricted for openicecat-live\"}"
+    },
+    {
+      "name": "gtin-not-found-400",
+      "status": 400,
+      "payload": "{\"StatusCode\":16,\"Code\":400,\"Message\":\"GTIN not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://icecat.biz/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "nextjs-error-html",
+      "status": 404,
+      "inputUrl": "https://icecat.biz/en/p/missing/item.html",
+      "payload": "<!doctype html><html><head><title>Icecat</title></head><body><div id=\"__next\">__next_error__</div></body></html>"
+    }
+  ]
+}

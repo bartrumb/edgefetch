@@ -2812,7 +2812,28 @@ func navigateAndWait(
 
 func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector string, maxWait time.Duration) error {
 	selJSON, _ := json.Marshal(selector)
-	expr := fmt.Sprintf(`Boolean(document.querySelector(%s))`, string(selJSON))
+	// Light DOM first; then pierce open (native or LWC synthetic) shadow roots, since web-component content such as
+	// Salesforce <c-hc-knowledge-article> sections is invisible to document.querySelector. The walk visits each
+	// element once per poll and is capped, so it stays linear and bounded on untrusted pages.
+	expr := fmt.Sprintf(`Boolean(document.querySelector(%[1]s)) || (() => {
+		try {
+			const sel = %[1]s;
+			const stack = [document];
+			let seen = 0;
+			while (stack.length) {
+				const scope = stack.pop();
+				const els = scope.querySelectorAll("*");
+				for (let i = 0; i < els.length; i++) {
+					if (++seen > 50000) return false;
+					const sr = els[i].shadowRoot;
+					if (!sr) continue;
+					if (sr.querySelector(sel)) return true;
+					stack.push(sr);
+				}
+			}
+		} catch {}
+		return false;
+	})()`, string(selJSON))
 	deadline := time.Now().Add(maxWait)
 	for time.Now().Before(deadline) {
 		ok, err := evalBool(ctx, cdp, sessionID, expr)
@@ -4397,7 +4418,17 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 				if (sr) {
 					const wrapper = document.createElement("div");
 					setAttrFn.call(wrapper, "data-shadow-root", "open");
-					const srKids = childNodesGetter ? childNodesGetter.call(sr) : [];
+					let srKids = childNodesGetter ? childNodesGetter.call(sr) : [];
+					// LWC synthetic shadow (Salesforce Experience Cloud / Aura) returns a DocumentFragment-backed
+					// SyntheticShadowRoot whose real DOM is empty: its children are exposed only through the root's own
+					// childNodes accessor (the Node.prototype getter reads the empty native fragment). Fall back to it
+					// when the prototype getter yields nothing; shadow roots are not form-clobberable.
+					if (!srKids || srKids.length === 0) {
+						try {
+							const own = sr.childNodes;
+							if (own && typeof own.length === "number" && own.length > 0) srKids = own;
+						} catch {}
+					}
 					for (let i = 0; i < srKids.length; i++) {
 						const c = cloneClean(srKids[i], nowInBody, childClosedDetails);
 						if (c) appendChildFn.call(wrapper, c);

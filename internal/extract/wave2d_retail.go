@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
 const (
@@ -2916,13 +2918,80 @@ func wave2dRetailExtractHarborFreightApolloLD(rawHTML string) wave2dRetailProduc
 	return out
 }
 
+// wave2dRetailHarborFreightSpecRows reads Harbor Freight's own specification list: the `#productSpecificationsWrap`
+// <dl> (DOM order, original label case), else the Product JSON-LD `additionalProperty` PropertyValue list. Product
+// pages also embed a "tale of the tape" HERCULES-vs-competitor comparison <table>, which is never this product's spec
+// sheet, so the generic first-<table> fallback is only used when no such comparison table is present.
+func wave2dRetailHarborFreightSpecRows(doc *HTMLDoc, ld wave2dRetailProductLD) ([][]string, []map[string]any) {
+	var specRows [][]string
+	var specRecs []map[string]any
+	seen := make(map[string]bool)
+	addSpec := func(k, v string) {
+		k = SanitizeSchemaPlainField(k, 100)
+		v = SanitizeSchemaPlainField(v, 400)
+		if k == "" || v == "" || len(k) > 80 {
+			return
+		}
+		lk := strings.ToLower(k)
+		// The "CA Residents" row is a Prop 65 warning link, not a specification.
+		if seen[lk] || lk == "ca residents" || strings.Contains(strings.ToLower(v), "prop 65") {
+			return
+		}
+		seen[lk] = true
+		specRows = append(specRows, []string{k, v})
+		if len(specRecs) < wave2dRetailMaxRecords-1 {
+			specRecs = append(specRecs, map[string]any{"type": "spec", "name": k, "value": v})
+		}
+	}
+
+	dts := doc.Select("#productSpecificationsWrap dt", 120)
+	dds := doc.Select("#productSpecificationsWrap dd", 120)
+	if len(dts) > 0 && len(dts) == len(dds) {
+		for i := range dts {
+			addSpec(dts[i].Text(), dds[i].Text())
+		}
+	}
+	if len(specRows) == 0 && ld.raw != nil {
+		if props, ok := ld.raw["additionalProperty"].([]any); ok {
+			for i, p := range props {
+				if i >= 120 {
+					break
+				}
+				if pm, okP := p.(map[string]any); okP {
+					addSpec(wave2dRetailPlain(pm["name"], 100), wave2dRetailPlain(pm["value"], 400))
+				}
+			}
+		}
+	}
+	if len(specRows) == 0 && doc.First("table.tale-of-tape-table") == nil {
+		return wave2dRetailExtractSpecRows(doc, false)
+	}
+	return specRows, specRecs
+}
+
+func wave2dRetailIsHarborFreightHost(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "harborfreight.com" || h == "www.harborfreight.com"
+}
+
 func wave2dRetailRunHardwareFarmSpecsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	ld := wave2dRetailExtractProductLD(ctx.rawHTML)
 	if !ld.found {
+		// A retired/renamed product URL answers HTTP 200 with a site shell whose real 301 lives in
+		// `__APOLLO_STATE__`; that shell is not this product and must not be formatted as one.
+		if _, _, redirected := classify.ApolloRouteSoftRedirect(ctx.rawHTML); redirected {
+			return nil
+		}
 		ld = wave2dRetailExtractHarborFreightApolloLD(ctx.rawHTML)
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2dRetailMaxHTMLBytes)
-	specRows, specRecs := wave2dRetailExtractSpecRows(doc, false)
+	var specRows [][]string
+	var specRecs []map[string]any
+	if wave2dRetailIsHarborFreightHost(ctx.host) {
+		specRows, specRecs = wave2dRetailHarborFreightSpecRows(doc, ld)
+	} else {
+		specRows, specRecs = wave2dRetailExtractSpecRows(doc, false)
+	}
 	if ld.found {
 		return wave2dRetailBuildProductResult("hardware-farm-specs", extractorID, ctx.baseURL, ld, specRows, specRecs, nil)
 	}

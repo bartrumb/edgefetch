@@ -59,7 +59,8 @@ export type DeclarativeCharset =
   | 'arxiv_id'
   | 'leading_digits_slug'
   | 'brew_id'
-  | 'cpsc_recall_num';
+  | 'cpsc_recall_num'
+  | 'hex';
 
 export type DeclarativeParamTransform =
   | 'lower'
@@ -573,7 +574,8 @@ export type DeclarativeJsonMode =
   | 'strava_segments_json'
   | 'speakerdeck_oembed_json'
   | 'typeform_json'
-  | 'calendly_booking_json';
+  | 'calendly_booking_json'
+  | 'bosch_ebike_error_code_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;

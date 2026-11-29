@@ -178,7 +178,7 @@ func (m *Manager) HandleAdminTrackerListRefresh(w http.ResponseWriter, r *http.R
 func (m *Manager) CheckHubUpdateStatus(ctx context.Context, agents []FleetAgentVersion) UpdateStatus {
 	curVer := strings.TrimPrefix(strings.TrimSpace(m.cfg.HubVersion), "v")
 	if curVer == "" {
-		curVer = "2.8.29"
+		curVer = "2.8.30"
 	}
 	disRaw := strings.ToLower(strings.TrimSpace(m.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")))
 	if m.cfg.DisableUpdateCheck || disRaw == "1" || disRaw == "true" || disRaw == "yes" || disRaw == "on" {
@@ -291,6 +291,10 @@ func compareSemverSimple(a, b string) int {
 	return strings.Compare(ma[4], mb[4])
 }
 
+// IconLinkTags points every hub HTML page at the hub's own unauthenticated raven icon routes
+// (/favicon.png, /apple-touch-icon.png). Both are same-origin, so the pages' default-src 'self' CSP allows them.
+const IconLinkTags = `<link rel="icon" type="image/png" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">`
+
 func writeHTML(w http.ResponseWriter, isHTTPS bool, status int, body string) {
 	ApplySecurityHeaders(w, isHTTPS)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -325,7 +329,7 @@ func renderOAuthConsentHTML(v oauthConsentView) string {
 	if v.HasSession {
 		authBlock = `<p>Authenticated as <strong>@` + html.EscapeString(v.SignedInUser) + `</strong>.</p>`
 	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Authorize MCP Access — ` + html.EscapeString(v.ServiceName) + `</title></head><body><main>` +
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>Authorize MCP Access — ` + html.EscapeString(v.ServiceName) + `</title></head><body><main>` +
 		`<h1>Connect MCP client to ` + html.EscapeString(v.ServiceName) + `?</h1>` +
 		`<p>Client: <code>` + html.EscapeString(v.ClientName) + `</code> &middot; Redirect: <code>` + html.EscapeString(v.RedirectURI) + `</code></p>` +
 		`<ul>` + scopeItems.String() + `</ul>` + ghLink +
@@ -349,7 +353,7 @@ func renderAdminLoginHTML(serviceName, errMsg string, ghEnabled, ownerTokenEnabl
 	if ownerTokenEnabled {
 		tokForm = `<form method="post" action="/admin/login"><label for="token">Caller Token</label><input id="token" name="token" type="password" required autocomplete="current-password"><button type="submit">Open Control Center</button></form>`
 	}
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>` + html.EscapeString(serviceName) + ` — Admin Sign In</title></head><body><main><h1>` + html.EscapeString(serviceName) + `</h1>` + errBanner + ghBtn + tokForm + `</main></body></html>`
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>` + html.EscapeString(serviceName) + ` — Admin Sign In</title></head><body><main><h1>` + html.EscapeString(serviceName) + `</h1>` + errBanner + ghBtn + tokForm + `</main></body></html>`
 }
 
 func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role string) string {
@@ -357,7 +361,7 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 	escViewer := html.EscapeString(viewer + " (" + role + ")")
 	escCmd := html.EscapeString("claude mcp add --transport http " + mcpSlug + " " + origin + "/mcp")
 	csrfJSON, _ := json.Marshal(csrf)
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title></head><body>` +
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title></head><body>` +
 		`<header><h1>` + escService + `</h1><span>` + escViewer + `</span>` +
 		`<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="` + escCSRF + `"><button type="submit">Sign Out</button></form></header>` +
 		`<main><p><code>` + escCmd + `</code></p><pre id="state-view">Loading /admin/api/state...</pre></main>` +
@@ -366,7 +370,7 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 }
 
 func renderGitHubErrorHTML(serviceName, title, msg string) string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>` + html.EscapeString(title) + ` — ` + html.EscapeString(serviceName) + `</title></head><body><main><h1>` + html.EscapeString(title) + `</h1><div class="err">` + html.EscapeString(msg) + `</div><a href="/admin">Back to Sign In</a></main></body></html>`
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<title>` + html.EscapeString(title) + ` — ` + html.EscapeString(serviceName) + `</title></head><body><main><h1>` + html.EscapeString(title) + `</h1><div class="err">` + html.EscapeString(msg) + `</div><a href="/admin">Back to Sign In</a></main></body></html>`
 }
 
 // ValidateFederatedMcpServerURL validates a 3rd-party HTTPS MCP server URL via internal/mcpfed.

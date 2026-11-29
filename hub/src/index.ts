@@ -217,6 +217,7 @@ import {
   type SearchRequestPayload,
 } from './web-search';
 import { listRegisteredAdapters } from './extractors/registry';
+import { handleFaviconRoute } from './favicon';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
 import {
   buildCapabilities,
@@ -1919,6 +1920,8 @@ export default {
       }
       const openApiRes = handleOpenApiRoute(request, url, HUB_VERSION);
       if (openApiRes) return openApiRes;
+      const faviconRes = handleFaviconRoute(request, url);
+      if (faviconRes) return faviconRes;
       const botRes = await handleBotTransparencyRoutes(request, url, env, HUB_VERSION);
       if (botRes) return botRes;
       if (url.pathname === '/agent/ws') {

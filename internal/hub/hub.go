@@ -477,6 +477,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleOpenAPI(w, r)
 		return
 
+	case faviconForPath(r.URL.Path) != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+		serveFavicon(w, r, faviconForPath(r.URL.Path))
+		return
+
 	case (r.URL.Path == "/.well-known/http-message-signatures-directory" || r.URL.Path == "/.well-known/edgefetch-bot.json") &&
 		(r.Method == http.MethodGet || r.Method == http.MethodHead):
 		s.handleBotTransparencyRoutes(w, r)
@@ -1725,6 +1729,8 @@ func (s *Server) serveDesktopLaunchpad(w http.ResponseWriter, r *http.Request) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>EdgeFetch %s — Local Desktop MCP Launchpad</title>
   <style>
     :root { color-scheme: dark; }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -593,6 +593,47 @@ test('M3-9 (Item #8): sram-docs & bosch-ebike-help strip data:image/dodo-error, 
   assert.ok(smd.includes('Error 503 Guide'));
   assert.ok(smd.includes('Verify the rear wheel spoke magnet alignment'));
   assert.equal(smd.includes('Error loading'), false);
+});
+
+test('M3-9b: bosch-ebike-help error-code pages scrape the keyless /v2/error_code JSON twin (never /api/*, never SPA landing text)', async () => {
+  resetIsolateBudgetForTests();
+  // help.bosch-ebike.com/<lang>/help-center/error/<code> 302s to the hash-routed SPA shell; the error code itself
+  // only exists in GET /v2/error_code (robots.txt disallows /api/* only). Captured body in the adapter fixture.
+  const fx = JSON.parse(readFileSync(resolve('test/fixtures/adapters/bosch-ebike-help.json'), 'utf8')) as {
+    inputUrl: string;
+    expectedFetchUrl: string;
+    mockPayload: string;
+  };
+  const fetched: string[] = [];
+  const res = await executeScrapeCall({
+    payload: { url: fx.inputUrl, formats: ['markdown'] },
+    env: {},
+    executeHubFetch: async (_target, rawBody) => {
+      const req = JSON.parse(rawBody) as { requests: Array<{ url: string }> };
+      const u = req.requests[0]!.url;
+      fetched.push(u);
+      return okFetchReply(u, 'application/json', fx.mockPayload);
+    },
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(fetched, [fx.expectedFetchUrl]);
+  assert.equal(fetched.some((u) => u.includes('/api/')), false, 'must NEVER call /api/* on help.bosch-ebike.com');
+  assert.equal(res.body.extractorId, 'bosch-ebike-help');
+  const md = String(res.body.markdown ?? '');
+  assert.ok(md.includes('6A0004'));
+  assert.ok(md.includes('Remove the PowerMore battery and restart your eBike.'));
+  assert.ok(md.includes('Allow the battery to slowly warm up to room temperature.'));
+  assert.equal(md.includes('Any questions?'), false);
+  assert.equal(md.includes('Rate your experience'), false);
+  const records = res.body.records as Array<Record<string, unknown>>;
+  assert.equal(records?.length, 2);
+  assert.deepEqual(
+    records.map((r) => [r.generation, r.code, r.severity]),
+    [
+      ['BES2', '6A0004', 'ERROR'],
+      ['BES3', '6A0004', 'CRITICAL_ERROR'],
+    ],
+  );
 });
 
 test('M3-10 (Item #9): backfillProductFromRecord normalizes "Not in stock" to OutOfStock before InStock & resolves ctx.finalUrl', () => {

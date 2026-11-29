@@ -1,0 +1,58 @@
+# Shared Go + TypeScript Declarative Site Adapter: MITRE CWE & CAPEC (#318)
+id: mitre-cwe-capec
+name: MITRE CWE & CAPEC Weaknesses and Attack Patterns
+category: developer
+description: "Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML definitions from cwe.mitre.org and capec.mitre.org."
+domains:
+  - cwe-api.mitre.org
+  - cwe.mitre.org
+  - capec.mitre.org
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"
+  - "https://cwe.mitre.org/data/definitions/79.html"
+  - "https://capec.mitre.org/data/definitions/1.html"
+
+routes:
+  - match:
+      hosts:
+        - cwe-api.mitre.org
+      exactSegments: false
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: mitre_cwe_json
+
+  - match:
+      hosts:
+        - cwe.mitre.org
+      exactSegments: true
+      pathSegments:
+        - data
+        - definitions
+        - param: cweId
+          charset: digits
+          stripSuffix: .html
+          minLen: 1
+          maxLen: 8
+    twin:
+      fetchUrl: "https://cwe-api.mitre.org/api/v1/cwe/weakness/{cweId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: mitre_cwe_json
+
+htmlRoutes:
+  - id: mitre-cwe-capec
+    match:
+      hosts:
+        - cwe.mitre.org
+        - capec.mitre.org
+      exactSegments: false
+    mode: mitre_cwe_capec_html

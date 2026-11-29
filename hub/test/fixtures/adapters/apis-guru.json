@@ -1,0 +1,38 @@
+{
+  "adapterId": "apis-guru",
+  "mode": "twin",
+  "inputUrl": "https://api.apis.guru/v2/list.json",
+  "expectedFetchUrl": "https://api.apis.guru/v2/list.json",
+  "mockPayload": "{\"github.com\":{\"preferred\":\"1.1.4\",\"versions\":{\"1.1.4\":{\"info\":{\"title\":\"GitHub v3 REST API\"},\"swaggerUrl\":\"https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json\"}}},\"stripe.com\":{\"preferred\":\"2022-11-15\",\"versions\":{\"2022-11-15\":{\"info\":{\"title\":\"Stripe API\"},\"swaggerUrl\":\"https://api.apis.guru/v2/specs/stripe.com/2022-11-15/openapi.json\"}}},\"truncated.example.org\":{\"preferred\":\"1.0.0\",\"versions\":{\"1.0.0\":{\"info\":{\"title\":\"TRUNCATED_AT_RANGE",
+  "expectTitleIncludes": "APIs.guru Directory Index",
+  "expectMarkdownIncludes": [
+    "github.com",
+    "GitHub v3 REST API",
+    "stripe.com",
+    "Stripe API"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.apis.guru/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-json-object",
+      "status": 200,
+      "inputUrl": "https://api.apis.guru/v2/metrics.json",
+      "payload": "{}"
+    }
+  ]
+}

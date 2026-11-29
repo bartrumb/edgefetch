@@ -1,0 +1,37 @@
+{
+  "adapterId": "mitre-attack",
+  "mode": "twin",
+  "inputUrl": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json",
+  "expectedFetchUrl": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json",
+  "mockPayload": "{\"type\":\"bundle\",\"id\":\"bundle--5560d822-f044-42ab-b68c-0a997eb0fd3f\",\"objects\":[{\"type\":\"x-mitre-collection\",\"id\":\"x-mitre-collection--1f5f1533-f617-4ca8-9ab4-6a02367fa019\",\"name\":\"Enterprise ATT&CK\",\"description\":\"MITRE ATT&CK Enterprise Matrix STIX 2.1 collection.\",\"x_mitre_version\":\"16.1\",\"modified\":\"2026-10-31T14:00:00.000Z\"},{\"type\":\"attack-pattern\",\"id\":\"attack-pattern--7385dfaf-6886-4229-9ecd-6fd678040830\",\"name\":\"Command and Scripting Interpreter\",\"description\":\"Adversaries may abuse command and script interpreters to execute commands.\",\"x_mitre_platforms\":[\"Linux\",\"macOS\",\"Windows\"],\"external_references\":[{\"source_name\":\"mitre-attack\",\"external_id\":\"T1059\",\"url\":\"https://attack.mitre.org/techniques/T1059\"}]},{\"type\":\"attack-pattern\",\"id\":\"attack-pattern--truncated-tail",
+  "expectTitleIncludes": "Enterprise ATT&CK (v16.1)",
+  "expectMarkdownIncludes": [
+    "T1059",
+    "Command and Scripting Interpreter",
+    "Linux, macOS, Windows"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404: Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://attack.mitre.org/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found | MITRE ATT&CK</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Service temporarily unavailable for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://attack.mitre.org/techniques/T1059/",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

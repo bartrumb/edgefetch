@@ -1,0 +1,54 @@
+# Shared Go + TypeScript Declarative Site Adapter: NASA ADS (#308)
+id: nasa-ads
+name: NASA Astrophysics Data System (ADS)
+category: research-health
+description: "Official keyed NASA ADS API adapter (NASA_ADS_API_KEY via Authorization: Bearer) for astronomy/physics literature search and bibcodes, with ui.adsabs.harvard.edu HTML fallback and AWS WAF shell guard."
+domains:
+  - api.adsabs.harvard.edu
+  - ui.adsabs.harvard.edu
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author"
+  - "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"
+
+routes:
+  - match:
+      hosts:
+        - api.adsabs.harvard.edu
+      pathPrefix: /v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: nasa_ads_json
+
+  - match:
+      hosts:
+        - ui.adsabs.harvard.edu
+      exactSegments: false
+      pathSegments:
+        - abs
+        - param: bibcode
+          charset: url_seg
+          minLen: 10
+          maxLen: 32
+    twin:
+      fetchUrl: "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:{bibcode}&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: nasa_ads_json
+
+htmlRoutes:
+  - id: nasa-ads
+    match:
+      hosts:
+        - ui.adsabs.harvard.edu
+      exactSegments: false
+    mode: nasa_ads_html

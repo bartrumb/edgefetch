@@ -1,0 +1,38 @@
+{
+  "adapterId": "doe-osti",
+  "mode": "twin",
+  "inputUrl": "https://www.osti.gov/biblio/1800000",
+  "expectedFetchUrl": "https://www.osti.gov/api/v1/records/1800000",
+  "mockPayload": "[{\"osti_id\":\"1800000\",\"title\":\"Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid\",\"doi\":\"10.1103/physrevlett.125.036601\",\"publication_date\":\"2020-07-14T00:00:00Z\",\"journal_name\":\"Physical Review Letters\",\"publisher\":\"American Physical Society (APS)\",\"product_type\":\"Journal Article\",\"authors\":[\"Ma, Meng K. [Princeton Univ., NJ (United States)]\",\"Shayegan, M. [Princeton Univ., NJ (United States)]\"],\"research_orgs\":[\"Princeton Univ., NJ (United States)\"],\"sponsor_orgs\":[\"USDOE Office of Science (SC)\"],\"description\":\"Measurements of the temperature vs filling phase diagram for two-dimensional hole Wigner solid melting.\",\"links\":[{\"rel\":\"citation\",\"href\":\"https://www.osti.gov/biblio/1800000\"}]}]",
+  "expectTitleIncludes": "Thermal and Quantum Melting Phase Diagrams",
+  "expectMarkdownIncludes": [
+    "1800000",
+    "10.1103/physrevlett.125.036601",
+    "Physical Review Letters",
+    "Princeton Univ."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "[]"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.osti.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.osti.gov/biblio/0",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

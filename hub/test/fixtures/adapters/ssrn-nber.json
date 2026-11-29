@@ -1,0 +1,42 @@
+{
+  "adapterId": "ssrn-nber",
+  "mode": "html",
+  "inputUrl": "https://www.nber.org/papers/w30000",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Macroeconomic Effects of Supply Chain Disruptions | NBER</title><meta name=\"citation_title\" content=\"Macroeconomic Effects of Supply Chain Disruptions\"><meta name=\"citation_author\" content=\"Alice Economist\"><meta name=\"citation_author\" content=\"Bob Researcher\"><meta name=\"citation_publication_date\" content=\"2022/04/25\"><meta name=\"citation_doi\" content=\"10.3386/w30000\"><meta name=\"citation_technical_report_number\" content=\"w30000\"><meta name=\"citation_pdf_url\" content=\"https://www.nber.org/system/files/working_papers/w30000/w30000.pdf\"></head><body><main><h1>Macroeconomic Effects of Supply Chain Disruptions</h1><div class=\"page-header__intro\"><p>We develop a multi-sector general equilibrium model to quantify how input bottlenecks propagate across international supply chains and affect aggregate inflation.</p></div></main></body></html>",
+  "expectTitleIncludes": "Macroeconomic Effects of Supply Chain Disruptions",
+  "expectMarkdownIncludes": [
+    "w30000",
+    "Alice Economist",
+    "10.3386/w30000",
+    "2022-04-25"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | NBER</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.nber.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "ssrn-cloudflare-challenge",
+      "status": 403,
+      "inputUrl": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

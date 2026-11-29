@@ -1004,6 +1004,25 @@ export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unkn
   }
 }
 
+function trimTrailingIncompleteUtf8(bytes: Uint8Array): Uint8Array {
+  const n = bytes.byteLength;
+  if (n === 0) return bytes;
+  let i = n - 1;
+  while (i >= 0 && n - i <= 3 && (bytes[i]! & 0xc0) === 0x80) {
+    i--;
+  }
+  if (i < 0) return bytes;
+  const b = bytes[i]!;
+  let expectedLen = 1;
+  if ((b & 0xe0) === 0xc0) expectedLen = 2;
+  else if ((b & 0xf0) === 0xe0) expectedLen = 3;
+  else if ((b & 0xf8) === 0xf0) expectedLen = 4;
+  if (expectedLen > 1 && n - i < expectedLen) {
+    return bytes.subarray(0, i);
+  }
+  return bytes;
+}
+
 export function encodeBodyForWire(
   bytes: Uint8Array,
   contentType?: string,
@@ -1446,6 +1465,7 @@ export async function cloudflareOverflowFetch(
       ifNoneMatch?: string;
       ifModifiedSince?: string;
       maxBytes?: number;
+      allowTruncatedStream?: boolean;
       userAgentProfile?: string;
       minIntervalMs?: number;
       blockCrossOriginRedirects?: boolean;
@@ -1877,8 +1897,15 @@ export async function cloudflareOverflowFetch(
         aggregateBatchBytes += bytes.byteLength;
 
         const isPaymentRequired = resp.status === 402;
+        const allowTruncated =
+          Boolean(r.allowTruncatedStream) &&
+          truncated &&
+          resp.status >= 200 &&
+          resp.status < 300;
         const decodedPreview =
-          !truncated && bytes.byteLength <= 98_304 ? new TextDecoder('utf-8', { fatal: false }).decode(bytes) : '';
+          (!truncated || allowTruncated) && bytes.byteLength <= 98_304
+            ? new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+            : '';
         if (resp.status === 403 && bytes.byteLength <= 512 && /^\s*forbidden redirect target:/i.test(decodedPreview)) {
           results.push({
             id: r.id,
@@ -1899,13 +1926,15 @@ export async function cloudflareOverflowFetch(
           !truncated && !isPaymentRequired
             ? classifyWafAndChallenge({ status: resp.status, headers: resp.headers, rawBody: decodedPreview })
             : null;
+        const bodyBytesForWire =
+          allowTruncated && !hasBinaryControlBytes(bytes) ? trimTrailingIncompleteUtf8(bytes) : bytes;
         const encodedBody =
           isPaymentRequired
             ? !truncated && bytes.byteLength <= 65_536
               ? encodeBodyForWire(bytes, respCt)
               : undefined
-            : includeBody && !truncated
-              ? encodeBodyForWire(bytes, respCt)
+            : includeBody && (!truncated || allowTruncated)
+              ? encodeBodyForWire(bodyBytesForWire, respCt)
               : undefined;
         const isNotModified = resp.status === 304 && Boolean(callerIfNoneMatch || callerIfModifiedSince);
         const isAutoKindSkip =
@@ -1917,7 +1946,7 @@ export async function cloudflareOverflowFetch(
         // HTTP 402 MUST ALWAYS surface as `payment_required` (status 402) even if an untrusted origin sent an oversized `> maxBytes` body (`x402_7.mjs`)!
         const outcome = isPaymentRequired
           ? 'payment_required'
-          : truncated
+          : truncated && !allowTruncated
             ? 'error'
             : wafMatch || cfMitigated
               ? 'challenge'

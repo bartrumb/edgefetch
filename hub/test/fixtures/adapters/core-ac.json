@@ -1,0 +1,44 @@
+{
+  "adapterId": "core-ac",
+  "mode": "twin",
+  "inputUrl": "https://api.core.ac.uk/v3/works/11689643",
+  "expectedFetchUrl": "https://api.core.ac.uk/v3/works/11689643",
+  "mockPayload": "{\"id\":11689643,\"title\":\"Solar Energy Conversion Systems in Distributed Grids\",\"doi\":\"10.1016/j.solener.2020.01.001\",\"publishedDate\":\"2020-02-01T00:00:00\",\"yearPublished\":2020,\"publisher\":\"Elsevier\",\"downloadUrl\":\"https://core.ac.uk/download/pdf/11689643.pdf\",\"authors\":[{\"name\":\"Elena Vance\"},{\"name\":\"Marcus Sterling\"}],\"abstract\":\"This study evaluates photovoltaic grid integration and battery dispatch under high renewable penetration.\"}",
+  "expectTitleIncludes": "Solar Energy Conversion Systems in Distributed Grids",
+  "expectMarkdownIncludes": [
+    "11689643",
+    "Elena Vance",
+    "10.1016/j.solener.2020.01.001",
+    "2020-02-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Work not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://core.ac.uk/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-html",
+      "status": 403,
+      "inputUrl": "https://core.ac.uk/works/11689643",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Enable JavaScript and cookies to continue</div></body></html>"
+    },
+    {
+      "name": "empty-nextjs-shell",
+      "status": 200,
+      "inputUrl": "https://core.ac.uk/works/11689643",
+      "payload": "<!doctype html><html><head><title>CORE</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

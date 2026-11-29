@@ -1,0 +1,37 @@
+{
+  "adapterId": "first-epss",
+  "mode": "twin",
+  "inputUrl": "https://api.first.org/data/v1/epss?cve=CVE-2024-3094",
+  "expectedFetchUrl": "https://api.first.org/data/v1/epss?cve=CVE-2024-3094",
+  "mockPayload": "{\"status\":\"OK\",\"status-code\":200,\"version\":\"1.0\",\"access\":\"public\",\"total\":1,\"offset\":0,\"limit\":100,\"data\":[{\"cve\":\"CVE-2024-3094\",\"epss\":\"0.942100000\",\"percentile\":\"0.999500000\",\"date\":\"2026-11-28\"}]}",
+  "expectTitleIncludes": "FIRST EPSS",
+  "expectMarkdownIncludes": [
+    "CVE-2024-3094",
+    "0.94210",
+    "99.95%",
+    "2026-11-28"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"ERROR\",\"status-code\":404,\"message\":\"CVE not found\",\"data\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.first.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><p>Service is down for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-epss-data",
+      "status": 200,
+      "payload": "{\"status\":\"OK\",\"status-code\":200,\"total\":0,\"data\":[]}"
+    }
+  ]
+}

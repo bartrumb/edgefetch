@@ -33,6 +33,7 @@ import {
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
   selectRawBodyForContentState,
+  sliceToPolicyMaxFetchBytes,
 } from './twin-transport';
 import type { McpVaultStore } from './mcp-vault';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
@@ -300,6 +301,7 @@ export interface ExtractedDocument {
   truncated?: boolean;
   nextCursor?: string;
   inertiaHydrated?: boolean;
+  authoritative?: boolean;
   warnings?: string[];
   markdown: string;
   text: string;
@@ -459,6 +461,11 @@ export function extractHtmlDocument(
     stripHiddenSubtrees = false,
   } = optsObj;
 
+  let boundedRawHtml = String(rawHtml ?? '');
+  if (baseUrl && boundedRawHtml.length > 1_048_576) {
+    boundedRawHtml = sliceToPolicyMaxFetchBytes(boundedRawHtml, resolveAdapterPolicyForUrl(baseUrl).maxFetchBytes);
+  }
+
   const rawDoc = callCoreWasmRaw<{
     doc: {
       title?: string;
@@ -479,6 +486,7 @@ export function extractHtmlDocument(
       truncated?: boolean;
       nextCursor?: string;
       inertiaHydrated?: boolean;
+      authoritative?: boolean;
       markdown?: string;
       text?: string;
       links?: string[];
@@ -496,7 +504,7 @@ export function extractHtmlDocument(
       redactPii: Boolean(redactPii),
       ...(stripHiddenSubtrees ? { stripHiddenSubtrees: true } : {}),
     },
-    String(rawHtml ?? ''),
+    boundedRawHtml,
   ).doc;
 
   if (rawDoc.extractorId) {
@@ -522,6 +530,7 @@ export function extractHtmlDocument(
     ...(rawDoc.truncated ? { truncated: true } : {}),
     ...(rawDoc.nextCursor ? { nextCursor: rawDoc.nextCursor } : {}),
     ...(rawDoc.inertiaHydrated ? { inertiaHydrated: true } : {}),
+    ...(rawDoc.authoritative ? { authoritative: true } : {}),
     markdown: rawDoc.markdown ?? '',
     text: rawDoc.text ?? '',
     links: rawDoc.links ?? [],
@@ -4347,6 +4356,8 @@ export async function executeScrapeCall(params: {
         ...(maxPagesCap ? { maxPages: maxPagesCap } : {}),
         ...(hostAdapterPolicy.userAgentProfile ? { userAgentProfile: hostAdapterPolicy.userAgentProfile } : {}),
         ...(hostAdapterPolicy.minIntervalMs ? { minIntervalMs: hostAdapterPolicy.minIntervalMs } : {}),
+        ...(hostAdapterPolicy.maxFetchBytes && !rawBase64Requested ? { maxBytes: hostAdapterPolicy.maxFetchBytes } : {}),
+        ...(hostAdapterPolicy.allowTruncatedStream && !rawBase64Requested ? { allowTruncatedStream: true } : {}),
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
       },
@@ -6635,6 +6646,11 @@ export async function executeScrapeCall(params: {
     };
   };
 
+  if (!isPdfResponse && !rawBase64Explicit && rawBodyStr.length > 1_048_576) {
+    const finalPolicy = finalUrl === normalizedUrl ? hostAdapterPolicy : resolveAdapterPolicyForUrl(finalUrl);
+    rawBodyStr = sliceToPolicyMaxFetchBytes(rawBodyStr, finalPolicy.maxFetchBytes);
+  }
+
   // Step 1 + Step 2: Over-budget (> 4 MiB) raw bodies NEVER enter Worker WASM or get truncated before sanitization.
   // Offload to a connected Go node (`target: 'agent'`) when available, or store the raw artifact and return a clear warning.
   const rawBodyOverBudget =
@@ -7392,7 +7408,10 @@ export async function executeScrapeCall(params: {
       : '';
   };
 
+  const isAuthoritativeAdapter = Boolean(extracted?.authoritative);
+
   if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7475,6 +7494,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7546,6 +7566,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7570,6 +7591,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7594,6 +7616,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7625,6 +7648,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7652,7 +7676,7 @@ export async function executeScrapeCall(params: {
 
   // Tier 1A: Universal Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
   let universalSchemaDoc: UniversalSchemaOrgResult | null =
-    !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
+    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
       ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
       : null;
   if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && isHtmlBody && !isPdfResponse) {
@@ -7753,7 +7777,7 @@ export async function executeScrapeCall(params: {
   // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
   // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
   const adapterEmittedRecords = Boolean(extracted?.extractorId && extracted.records && extracted.records.length > 0);
-  if (!detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
+  if (!isAuthoritativeAdapter && !detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
     if (extracted?.inertiaHydrated && extracted.markdown.trim()) {
       ssrHydrated = {
         ...(extracted.title ? { title: extracted.title } : {}),
@@ -7818,13 +7842,15 @@ export async function executeScrapeCall(params: {
   let hydratedFromJobPostingJsonLd = false;
   const shouldInspectJobPostingJsonLd =
     isHtmlBody &&
-    /JobPosting/i.test(rawBodyStr) &&
-    (checkPromptInjection || (!hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(extracted?.markdown ?? '') < 50));
+    (checkPromptInjection ||
+      (!isAuthoritativeAdapter && !hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(extracted?.markdown ?? '') < 50)) &&
+    /JobPosting/i.test(rawBodyStr);
   const rawJobLdInspection = shouldInspectJobPostingJsonLd
     ? inspectRawJobPostingJsonLdLinear(rawBodyStr)
     : { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
   let rawJsonLdStringsForPiCheck = checkPromptInjection ? rawJobLdInspection.rawDecodedStringsForPiCheck : '';
   if (
+    !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !customShopifyDoc &&
@@ -7858,21 +7884,10 @@ export async function executeScrapeCall(params: {
     !hydratedFromJobPostingJsonLd &&
     countTextWords(extracted?.markdown ?? '') < 20 &&
     !/JobPosting/i.test(rawBodyStr);
-  const preRenderClosedCheck = isHtmlBody
-    ? classifyContentState({
-        status: typeof item.status === 'number' ? item.status : 200,
-        url: normalizedUrl,
-        finalUrl,
-        title: extracted?.title,
-        markdown: extracted?.markdown ?? '',
-        rawHtml: rawBodyStr,
-        rendered: false,
-        nowMs: now,
-      })
-    : null;
   const hasThinExternalIframe =
-    isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
@@ -7885,11 +7900,20 @@ export async function executeScrapeCall(params: {
     !ytWatchStaticMeta &&
     extracted?.extractorId !== 'nfpa' &&
     !isDeadWorkdayJobShell &&
-    preRenderClosedCheck?.state !== 'closed_posting' &&
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
     target !== 'container' &&
-    (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe)
+    (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
+    classifyContentState({
+      status: typeof item.status === 'number' ? item.status : 200,
+      url: normalizedUrl,
+      finalUrl,
+      title: extracted?.title,
+      markdown: extracted?.markdown ?? '',
+      rawHtml: rawBodyStr,
+      rendered: false,
+      nowMs: now,
+    }).state !== 'closed_posting'
   ) {
     try {
       const autoBrowserRes = await executeHubFetch(
@@ -8193,7 +8217,7 @@ export async function executeScrapeCall(params: {
 
   // P4: Extract structured schema.org `JobPosting` JSON-LD on HTML pages and surface key facts (pay, workplace, location) at the top.
   const htmlJobPosting: StructuredJobPosting | null =
-    !hasCustomContentScoping && isHtmlBody
+    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody
       ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '')
       : null;
 
@@ -8359,6 +8383,7 @@ export async function executeScrapeCall(params: {
   const bodyWordsBeforeRescue = countTextWords(rawCleanMarkdown);
   const metaDescWords = prelimDescription ? countTextWords(prelimDescription) : 0;
   if (
+    !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -8386,8 +8411,9 @@ export async function executeScrapeCall(params: {
   // Ethical Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
   // even after SSR hydration + local browser attempt, provided there is NO WAF challenge, login wall, soft-404, or closed posting!
   const isThinIframeShellAfterLocal =
-    isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    !isAuthoritativeAdapter &&
     registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -8662,6 +8688,7 @@ export async function executeScrapeCall(params: {
     isHtml: isHtmlBody,
     isPdf: isPdfResponse,
     isOriginMarkdown,
+    isAuthoritativeAdapter,
   });
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: itemStatusForState,

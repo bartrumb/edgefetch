@@ -1,0 +1,43 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "twin",
+  "inputUrl": "https://bundlephobia.com/api/size?package=lodash@4.17.21",
+  "expectedFetchUrl": "https://bundlephobia.com/api/size?package=lodash@4.17.21",
+  "mockPayload": "{\"name\":\"lodash\",\"version\":\"4.17.21\",\"size\":71680,\"gzip\":24650,\"dependencyCount\":0,\"hasJSModule\":false,\"description\":\"Lodash modular utilities.\",\"repository\":\"https://github.com/lodash/lodash\"}",
+  "expectTitleIncludes": "lodash@4.17.21 Bundle Size (Bundlephobia)",
+  "expectMarkdownIncludes": [
+    "70.00 KiB",
+    "24.07 KiB",
+    "Lodash modular utilities."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"PackageNotFoundError\",\"message\":\"The package you were looking for doesn't exist.\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bundlephobia.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "packagephobia-vercel-429-checkpoint",
+      "status": 429,
+      "inputUrl": "https://packagephobia.com/result?p=lodash",
+      "payload": "<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>Failed to verify your browser.</p></body></html>"
+    },
+    {
+      "name": "empty-next-spa-shell",
+      "status": 200,
+      "inputUrl": "https://bundlephobia.com/package/missing",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

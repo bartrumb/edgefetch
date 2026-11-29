@@ -1,0 +1,43 @@
+{
+  "adapterId": "gerrit",
+  "mode": "twin",
+  "inputUrl": "https://review.opendev.org/changes/1010181/detail",
+  "expectedFetchUrl": "https://review.opendev.org/changes/1010181/detail",
+  "mockPayload": ")]}'\n{\"id\":\"openstack%2Fnova~master~I0123456789abcdef\",\"project\":\"openstack/nova\",\"branch\":\"master\",\"topic\":\"bug/2050000\",\"change_id\":\"I0123456789abcdef\",\"subject\":\"Fix scheduler race in placement allocation\",\"status\":\"MERGED\",\"created\":\"2026-11-10 14:22:01.000000000\",\"updated\":\"2026-11-12 08:45:19.000000000\",\"insertions\":42,\"deletions\":7,\"_number\":1010181,\"owner\":{\"name\":\"OpenDev Contributor\",\"username\":\"opendev-ci\"},\"messages\":[{\"date\":\"2026-11-12 08:45:19.000000000\",\"author\":{\"name\":\"Zuul\"},\"message\":\"Change has been successfully merged\"}]}",
+  "expectTitleIncludes": "Change 1010181: Fix scheduler race in placement allocation",
+  "expectMarkdownIncludes": [
+    "openstack/nova",
+    "MERGED",
+    "+42 / -7",
+    "2026-11-12"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "Not found: 99999999"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://review.opendev.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "polygerrit-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Gerrit Code Review</title></head><body><gr-app id=\"app\"></gr-app></body></html>"
+    },
+    {
+      "name": "xssi-empty-array",
+      "status": 200,
+      "inputUrl": "https://review.opendev.org/changes/?q=status:merged",
+      "payload": ")]}'\n[]"
+    }
+  ]
+}

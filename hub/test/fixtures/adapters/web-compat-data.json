@@ -1,0 +1,39 @@
+{
+  "adapterId": "web-compat-data",
+  "mode": "twin",
+  "inputUrl": "https://api.webstatus.dev/v1/features/aborting",
+  "expectedFetchUrl": "https://api.webstatus.dev/v1/features/aborting",
+  "mockPayload": "{\"feature_id\":\"aborting\",\"name\":\"AbortController and AbortSignal\",\"baseline\":{\"status\":\"widely\",\"low_date\":\"2019-03-25\",\"high_date\":\"2021-09-25\"},\"browser_implementations\":{\"chrome\":{\"status\":\"available\",\"version\":\"66\",\"date\":\"2018-04-17\"},\"firefox\":{\"status\":\"available\",\"version\":\"57\",\"date\":\"2017-11-14\"},\"safari\":{\"status\":\"available\",\"version\":\"12.1\",\"date\":\"2019-03-25\"}},\"spec\":{\"links\":[{\"link\":\"https://dom.spec.whatwg.org/#interface-abortcontroller\"}]}}",
+  "expectTitleIncludes": "AbortController and AbortSignal (Web Platform Status)",
+  "expectMarkdownIncludes": [
+    "aborting",
+    "widely",
+    "2019-03-25",
+    "2021-09-25",
+    "chrome"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":404,\"message\":\"feature not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.webstatus.dev/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-caniuse-spa-shell",
+      "status": 200,
+      "inputUrl": "https://caniuse.com/nonexistent-feature",
+      "payload": "<!doctype html><html><head><title>Can I use... Support tables for HTML5, CSS3, etc</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

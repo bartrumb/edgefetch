@@ -1,0 +1,61 @@
+# Shared Go + TypeScript Declarative Site Adapter: Bitbucket Cloud (#327)
+id: bitbucket-cloud
+name: Bitbucket Cloud
+category: developer
+description: "Extracts repository, pull request, and issue metadata from Bitbucket Cloud REST 2.0 JSON endpoints and bitbucket.org repository URLs with CSR SPA shell guards."
+domains:
+  - api.bitbucket.org
+  - bitbucket.org
+auth_mode: pub
+exampleUrls:
+  - "https://api.bitbucket.org/2.0/repositories/atlassian/aui"
+  - "https://bitbucket.org/atlassian/aui"
+
+routes:
+  - match:
+      hosts:
+        - api.bitbucket.org
+      pathPrefix: /2.0/repositories/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: bitbucket_json
+
+  - match:
+      hosts:
+        - bitbucket.org
+      exactSegments: true
+      pathSegments:
+        - param: ws
+          charset: pkg
+          reserved:
+            - account
+            - dashboard
+            - repo
+            - product
+            - features
+            - enterprise
+            - blog
+            - plans
+            - security
+            - support
+        - param: repo
+          charset: pkg
+    twin:
+      fetchUrl: "https://api.bitbucket.org/2.0/repositories/{ws}/{repo}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: bitbucket_json
+
+htmlRoutes:
+  - id: bitbucket-cloud
+    match:
+      hosts:
+        - bitbucket.org
+      exactSegments: false
+    mode: bitbucket_html

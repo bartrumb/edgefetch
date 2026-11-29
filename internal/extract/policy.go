@@ -19,12 +19,14 @@ var AllowlistedUserAgentProfiles = map[string]string{
 
 // AdapterPolicy describes per-adapter politeness, User-Agent profile, host pacing, concurrency, strict robots, and cache TTL rules.
 type AdapterPolicy struct {
-	AdapterID        string `json:"adapterId,omitempty"`
-	UserAgentProfile string `json:"userAgentProfile,omitempty"`
-	MinIntervalMs    int    `json:"minIntervalMs,omitempty"`
-	MaxCacheTtlMs    int    `json:"maxCacheTtlMs,omitempty"`
-	MaxConcurrent    int    `json:"maxConcurrent,omitempty"`
-	StrictRobots     bool   `json:"strictRobots,omitempty"`
+	AdapterID            string `json:"adapterId,omitempty"`
+	UserAgentProfile     string `json:"userAgentProfile,omitempty"`
+	MinIntervalMs        int    `json:"minIntervalMs,omitempty"`
+	MaxCacheTtlMs        int    `json:"maxCacheTtlMs,omitempty"`
+	MaxConcurrent        int    `json:"maxConcurrent,omitempty"`
+	StrictRobots         bool   `json:"strictRobots,omitempty"`
+	MaxFetchBytes        int    `json:"maxFetchBytes,omitempty"`
+	AllowTruncatedStream bool   `json:"allowTruncatedStream,omitempty"`
 }
 
 // IsValidUserAgentHeaderValue verifies that a User-Agent string is 1..256 printable ASCII characters.
@@ -130,6 +132,48 @@ func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 			AdapterID:     "os-package-pack",
 			MinIntervalMs: 2000,
 			StrictRobots:  true,
+		}
+	case h == "dblp.org" || h == "www.dblp.org":
+		return AdapterPolicy{
+			AdapterID:     "dblp",
+			MinIntervalMs: 4000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "medrxiv.org" || h == "www.medrxiv.org":
+		return AdapterPolicy{
+			AdapterID:     "biorxiv-medrxiv",
+			MinIntervalMs: 7000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "zenodo.org" || h == "www.zenodo.org" ||
+		h == "osf.io" || h == "www.osf.io":
+		return AdapterPolicy{
+			AdapterID:     "research-repo-pack",
+			MinIntervalMs: 10000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "datadryad.org" || h == "www.datadryad.org":
+		return AdapterPolicy{
+			AdapterID:     "research-repo-pack",
+			MinIntervalMs: 5000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "papers.ssrn.com":
+		return AdapterPolicy{
+			AdapterID:     "ssrn-nber",
+			MinIntervalMs: 5000,
+			MaxConcurrent: 1,
+			StrictRobots:  true,
+		}
+	case h == "bgp.he.net":
+		return AdapterPolicy{
+			AdapterID:            "bgp-asn",
+			MaxFetchBytes:        1_048_576,
+			AllowTruncatedStream: true,
 		}
 	default:
 		return AdapterPolicy{}
@@ -248,6 +292,10 @@ func ResolveAdapterPolicyByID(adapterID string) AdapterPolicy {
 			pol.MinIntervalMs = 2000
 		}
 		pol.StrictRobots = true
+	}
+	if id == "bgp-asn" {
+		pol.MaxFetchBytes = 1_048_576
+		pol.AllowTruncatedStream = true
 	}
 	return pol
 }

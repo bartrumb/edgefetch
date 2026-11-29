@@ -1,0 +1,30 @@
+# Shared Go + TypeScript Declarative Site Adapter: MTB Geometry Brands (#353)
+id: mtb-geometry-brands
+name: "MTB Geometry Brands (Yeti, Ibis, Pivot, Transition, Revel)"
+category: commerce-social
+description: "Extracts mountain bike geometry tables, Nuxt hydration data, suspension travel, and build kits from Yeti, Ibis, Pivot, Transition, and Revel."
+domains:
+  - yeticycles.com
+  - www.yeticycles.com
+  - ibiscycles.com
+  - www.ibiscycles.com
+  - pivotcycles.com
+  - www.pivotcycles.com
+  - transitionbikes.com
+  - www.transitionbikes.com
+  - revelbikes.com
+  - www.revelbikes.com
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://yeticycles.com/en-us/bikes/sb140"
+  - "https://www.ibiscycles.com/bikes/ripmo"
+  - "https://www.pivotcycles.com/en/bikes/shuttle-ampd"
+  - "https://www.transitionbikes.com/Bikes/Sentinel"
+  - "https://revelbikes.com/products/rascal-sram-eagle-90-kit-2026"
+
+htmlRoutes:
+  - id: mtb-geometry-brands
+    match:
+      exactSegments: false
+    mode: mtb_geometry_brands_html

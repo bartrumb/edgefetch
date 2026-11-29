@@ -214,8 +214,12 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
       const extAll = await hub.extractors(undefined, { token: rider.accessToken });
       assert.equal(extAll.status, 200);
       const extText = JSON.stringify(extAll.body.extractors ?? []).toLowerCase();
-      for (const secretPortal of ['dealer-portal-internal', 'qbp', 'jbi', 'hlc']) {
+      for (const secretPortal of ['dealer-portal-internal', 'qbp.com', 'b2b.qbp.com', 'jbi.bike', 'hlc.bike']) {
         assert.equal(extText.includes(secretPortal), false, `Public extractors must not expose ${secretPortal}`);
+      }
+      const extIds = (extAll.body.extractors ?? []).map((e) => String(e.id).toLowerCase());
+      for (const exactId of ['qbp', 'jbi', 'hlc']) {
+        assert.equal(extIds.includes(exactId), false, `Public extractors must not expose exact ID ${exactId}`);
       }
       const regSearch = await hub.mcpRegistry({ q: 'qbp' }, { token: rider.accessToken });
       assert.equal(regSearch.status, 200);

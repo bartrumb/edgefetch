@@ -30,9 +30,12 @@ import {
   decodeWireItemBodyText,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
+  fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
+  runNostrNip11AndNip01AfterHubFetch,
   selectRawBodyForContentState,
+  sliceToPolicyMaxFetchBytes,
 } from './twin-transport';
 import type { McpVaultStore } from './mcp-vault';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
@@ -124,6 +127,7 @@ import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
+  isSchemeDowngradeError,
   isSsrfBlockedError,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
@@ -242,6 +246,7 @@ export { isSameApiEndpointOriginAndPath } from './api-keys';
 export {
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
+  fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
 };
@@ -300,6 +305,9 @@ export interface ExtractedDocument {
   truncated?: boolean;
   nextCursor?: string;
   inertiaHydrated?: boolean;
+  unhydratedCsrShell?: boolean;
+  authoritative?: boolean;
+  skipOverlayEnrichment?: boolean;
   warnings?: string[];
   markdown: string;
   text: string;
@@ -459,6 +467,11 @@ export function extractHtmlDocument(
     stripHiddenSubtrees = false,
   } = optsObj;
 
+  let boundedRawHtml = String(rawHtml ?? '');
+  if (baseUrl && boundedRawHtml.length > 1_048_576) {
+    boundedRawHtml = sliceToPolicyMaxFetchBytes(boundedRawHtml, resolveAdapterPolicyForUrl(baseUrl).maxFetchBytes);
+  }
+
   const rawDoc = callCoreWasmRaw<{
     doc: {
       title?: string;
@@ -479,6 +492,9 @@ export function extractHtmlDocument(
       truncated?: boolean;
       nextCursor?: string;
       inertiaHydrated?: boolean;
+      unhydratedCsrShell?: boolean;
+      authoritative?: boolean;
+      skipOverlayEnrichment?: boolean;
       markdown?: string;
       text?: string;
       links?: string[];
@@ -496,7 +512,7 @@ export function extractHtmlDocument(
       redactPii: Boolean(redactPii),
       ...(stripHiddenSubtrees ? { stripHiddenSubtrees: true } : {}),
     },
-    String(rawHtml ?? ''),
+    boundedRawHtml,
   ).doc;
 
   if (rawDoc.extractorId) {
@@ -522,6 +538,9 @@ export function extractHtmlDocument(
     ...(rawDoc.truncated ? { truncated: true } : {}),
     ...(rawDoc.nextCursor ? { nextCursor: rawDoc.nextCursor } : {}),
     ...(rawDoc.inertiaHydrated ? { inertiaHydrated: true } : {}),
+    ...(rawDoc.unhydratedCsrShell ? { unhydratedCsrShell: true } : {}),
+    ...(rawDoc.authoritative ? { authoritative: true } : {}),
+    ...(rawDoc.skipOverlayEnrichment ? { skipOverlayEnrichment: true } : {}),
     markdown: rawDoc.markdown ?? '',
     text: rawDoc.text ?? '',
     links: rawDoc.links ?? [],
@@ -3138,6 +3157,24 @@ function parsePolite5xxRetryDelayMs(rawRetryAfter: string | undefined, nowMs: nu
   return 200;
 }
 
+const SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE =
+  /fetch failed|the operation was aborted due to timeout|\btimed out\b|\btimeout\b|\beconnreset\b|\betimedout\b|\beconnrefused\b|\bepipe\b|\behostunreach\b|\benetunreach\b|socket hang up|connection reset|premature close|other side closed|\bund_err_/i;
+
+function isTransientSocketOrTimeoutProblem(problem: string): boolean {
+  if (!problem) return false;
+  if (
+    isDnsNotFoundError(undefined, problem) ||
+    isSsrfBlockedError(undefined, problem) ||
+    isSchemeDowngradeError(undefined, problem) ||
+    /maxseconds budget exhausted|robots\.txt|content-signal|disallowed|redirect loop|more than \d+ redirects|cross_origin_redirect_blocked/i.test(
+      problem,
+    )
+  ) {
+    return false;
+  }
+  return SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE.test(problem);
+}
+
 async function runPdfOcrFallback(params: {
   url: string;
   ocrParam: 'auto' | 'always';
@@ -3391,6 +3428,7 @@ export async function executeScrapeCall(params: {
   tracer?: RequestTracer | TraceContext;
   apiKeyVaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
+  webSocketFactory?: (wssUrl: string) => WebSocket;
 }): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
@@ -4347,6 +4385,8 @@ export async function executeScrapeCall(params: {
         ...(maxPagesCap ? { maxPages: maxPagesCap } : {}),
         ...(hostAdapterPolicy.userAgentProfile ? { userAgentProfile: hostAdapterPolicy.userAgentProfile } : {}),
         ...(hostAdapterPolicy.minIntervalMs ? { minIntervalMs: hostAdapterPolicy.minIntervalMs } : {}),
+        ...(hostAdapterPolicy.maxFetchBytes && !rawBase64Requested ? { maxBytes: hostAdapterPolicy.maxFetchBytes } : {}),
+        ...(hostAdapterPolicy.allowTruncatedStream && !rawBase64Requested ? { allowTruncatedStream: true } : {}),
         ...(Object.keys(mergedHeaders).length > 0 ? { headers: mergedHeaders } : {}),
         ...(inlineActions.length > 0 ? { interact: { actions: inlineActions } } : {}),
       },
@@ -5186,11 +5226,65 @@ export async function executeScrapeCall(params: {
             formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
           }
         }
+      } else if (
+        registryTwin.id === 'nostr-relays' &&
+        callCoreWasm<{ enabled?: boolean }>('nostr_prepare_nip01', { url: normalizedUrl, ...(selfHost ? { selfHost } : {}) }).enabled
+      ) {
+        const nip11Url = `${parsedUrl.origin}/`;
+        activeFetchUrl = nip11Url;
+        const twinPolicy = resolveAdapterPolicyForUrl(nip11Url);
+        const twinMinIntervalMs = Math.max(registryTwin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
+        const twinRes = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: 45,
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+            },
+            requests: [
+              buildTwinHubRequestSpec({
+                requestId: `twin-${registryTwin.id}`,
+                twin: { ...registryTwin, fetchUrl: nip11Url },
+                fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
+              }),
+            ],
+          }),
+          site,
+          `${source}:extractor:${registryTwin.id}`,
+          retentionMode,
+          true,
+          collectionId,
+        );
+        twinVia = twinRes.via;
+        twinDispatchStatus = twinRes.status;
+        if (twinRes.status === 200) {
+          const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
+          twinItem = twinParsed.results?.[0];
+          const nostrOut = await runNostrNip11AndNip01AfterHubFetch({
+            normalizedUrl,
+            nip11Url,
+            nostrHost: parsedUrl.hostname.toLowerCase().replace(/\.+$/, ''),
+            twinId: registryTwin.id,
+            twinItem,
+            twinMinIntervalMs,
+            selfHost,
+            sleepFn,
+            webSocketFactory: params.webSocketFactory,
+          });
+          if (nostrOut.trusted) {
+            formatted = nostrOut.formatted;
+          } else if (twinItem && twinItem.outcome !== 'ok') {
+            reusedTwinFetchRes = twinRes;
+          }
+        }
       } else {
         const twinRes = await executeHubFetch(
           target,
           JSON.stringify({
-            maxSeconds: 30,
+            maxSeconds: 45,
             options: {
               includeBody: true,
               respectRobots: true,
@@ -5985,35 +6079,65 @@ export async function executeScrapeCall(params: {
   };
   let item: Record<string, unknown> = parsedReply.results?.[0] ?? {};
 
-  // Polite 1-retry on transient origin HTTP `502`/`503`/`504` (NEVER on WAF challenges, robots/SSRF/DNS blocks, or Retry-After > 2s!)
-  if (
+  // Polite 1-retry on transient origin HTTP `502`/`503`/`504` OR transient read-only GET/HEAD socket error / timeout
+  // (`outcome === 'error' && status === 0`, NEVER on WAF challenges, robots/SSRF/DNS blocks, 4xx, or Retry-After > 2s!)
+  const itemStatusNum = Number(item.status ?? 0);
+  const reqMethodUpper = String((fetchCall.requests[0] as { method?: string } | undefined)?.method ?? 'GET')
+    .trim()
+    .toUpperCase();
+  const isReadOnlyGetOrHead = reqMethodUpper === 'GET' || reqMethodUpper === 'HEAD';
+  const isTransient5xxCandidate =
     item.outcome !== 'ok' &&
-    (item.status === 502 || item.status === 503 || item.status === 504) &&
-    timeoutMsOpt > 1_000
-  ) {
+    (itemStatusNum === 502 || itemStatusNum === 503 || itemStatusNum === 504) &&
+    timeoutMsOpt > 1_000;
+  const isTransientSocketCandidate =
+    isReadOnlyGetOrHead &&
+    item.outcome === 'error' &&
+    itemStatusNum === 0 &&
+    item.transientRetried !== true &&
+    item.truncated !== true &&
+    timeoutMsOpt >= 1_500;
+
+  if (isTransient5xxCandidate || isTransientSocketCandidate) {
     const firstProb = String(item.problem ?? '');
     const firstRawBody = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
     const firstWaf =
       (item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
-      classifyWafAndChallenge({ status: Number(item.status), rawBody: firstRawBody });
+      classifyWafAndChallenge({ status: itemStatusNum, rawBody: firstRawBody });
     const isRobotsOrPolicyBlock =
       item.outcome === 'challenge' ||
       item.outcome === 'robots_disallowed' ||
       item.outcome === 'content_signal_disallowed' ||
       item.outcome === 'skip' ||
+      item.outcome === 'blocked' ||
+      item.outcome === 'dns_not_found' ||
+      item.outcome === 'not_tried' ||
       Boolean(firstWaf) ||
       /robots\.txt|content-signal/i.test(firstProb) ||
       isDnsNotFoundError(item.outcome, firstProb) ||
-      isSsrfBlockedError(item.outcome, firstProb);
-    const itemHdrs =
-      item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
-        ? (item.headers as Record<string, string | undefined>)
-        : undefined;
-    const rawRetryAfterHdr =
-      typeof item.retryAfter === 'string' && item.retryAfter.trim()
-        ? item.retryAfter
-        : (itemHdrs?.['retry-after'] ?? itemHdrs?.['Retry-After'] ?? fetchResUsed.retryAfter);
-    const retryDelayMs = !isRobotsOrPolicyBlock ? parsePolite5xxRetryDelayMs(rawRetryAfterHdr, now) : null;
+      isSsrfBlockedError(item.outcome, firstProb, item.blockedReason) ||
+      isSchemeDowngradeError(item.outcome, firstProb, item.blockedReason);
+    let retryDelayMs: number | null = null;
+    if (!isRobotsOrPolicyBlock) {
+      if (isTransient5xxCandidate) {
+        const itemHdrs =
+          item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
+            ? (item.headers as Record<string, string | undefined>)
+            : undefined;
+        const rawRetryAfterHdr =
+          typeof item.retryAfter === 'string' && item.retryAfter.trim()
+            ? item.retryAfter
+            : (itemHdrs?.['retry-after'] ?? itemHdrs?.['Retry-After'] ?? fetchResUsed.retryAfter);
+        retryDelayMs = parsePolite5xxRetryDelayMs(rawRetryAfterHdr, now);
+      } else if (isTransientSocketCandidate && isTransientSocketOrTimeoutProblem(firstProb)) {
+        const politeMs = Math.max(1_000, hostAdapterPolicy.minIntervalMs ?? 0);
+        const checkNow = params.now ?? Date.now();
+        const remainingBudgetMs = now + timeoutMsOpt - checkNow;
+        if (politeMs + 500 <= remainingBudgetMs) {
+          retryDelayMs = politeMs;
+        }
+      }
+    }
     if (retryDelayMs !== null) {
       if (retryDelayMs > 0) {
         await sleepFn(retryDelayMs);
@@ -6022,7 +6146,7 @@ export async function executeScrapeCall(params: {
         target,
         JSON.stringify(fetchCall),
         site,
-        `${source}:retry-5xx`,
+        isTransient5xxCandidate ? `${source}:retry-5xx` : `${source}:retry-transient`,
         retentionMode,
         true,
         collectionId,
@@ -6634,6 +6758,11 @@ export async function executeScrapeCall(params: {
       },
     };
   };
+
+  if (!isPdfResponse && !rawBase64Explicit && rawBodyStr.length > 1_048_576) {
+    const finalPolicy = finalUrl === normalizedUrl ? hostAdapterPolicy : resolveAdapterPolicyForUrl(finalUrl);
+    rawBodyStr = sliceToPolicyMaxFetchBytes(rawBodyStr, finalPolicy.maxFetchBytes);
+  }
 
   // Step 1 + Step 2: Over-budget (> 4 MiB) raw bodies NEVER enter Worker WASM or get truncated before sanitization.
   // Offload to a connected Go node (`target: 'agent'`) when available, or store the raw artifact and return a clear warning.
@@ -7392,7 +7521,12 @@ export async function executeScrapeCall(params: {
       : '';
   };
 
+  const isAuthoritativeAdapter = Boolean(extracted?.authoritative);
+  const skipOverlayEnrichment = Boolean(extracted?.skipOverlayEnrichment);
+
   if (
+    !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7475,6 +7609,8 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7546,6 +7682,8 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7570,6 +7708,8 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7594,6 +7734,8 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7625,6 +7767,7 @@ export async function executeScrapeCall(params: {
       }
     }
   } else if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7652,7 +7795,7 @@ export async function executeScrapeCall(params: {
 
   // Tier 1A: Universal Schema.org JSON-LD (`FAQPage`, `QAPage`, `DiscussionForumPosting`, `ItemList`, `Article`, `Event`, `SoftwareApplication`, `Dataset`)
   let universalSchemaDoc: UniversalSchemaOrgResult | null =
-    !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
+    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc
       ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
       : null;
   if (detectOnlyJsonLdOnly && !universalSchemaDoc?.markdown && isHtmlBody && !isPdfResponse) {
@@ -7753,7 +7896,7 @@ export async function executeScrapeCall(params: {
   // A site adapter that already emitted structured records (e.g. a commerce product from JSON-LD) is the
   // authoritative content: keyless SSR-hydration prose (site chrome, CSS, class strings) must not replace it.
   const adapterEmittedRecords = Boolean(extracted?.extractorId && extracted.records && extracted.records.length > 0);
-  if (!detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
+  if (!isAuthoritativeAdapter && !detectOnlyJsonLdOnly && !hasCustomContentScoping && isHtmlBody && !isPdfResponse && !customShopifyDoc && !cmsTwinDoc && !hydratedFromUniversalSchema) {
     if (extracted?.inertiaHydrated && extracted.markdown.trim()) {
       ssrHydrated = {
         ...(extracted.title ? { title: extracted.title } : {}),
@@ -7818,13 +7961,15 @@ export async function executeScrapeCall(params: {
   let hydratedFromJobPostingJsonLd = false;
   const shouldInspectJobPostingJsonLd =
     isHtmlBody &&
-    /JobPosting/i.test(rawBodyStr) &&
-    (checkPromptInjection || (!hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(extracted?.markdown ?? '') < 50));
+    (checkPromptInjection ||
+      (!isAuthoritativeAdapter && !hasCustomContentScoping && !customShopifyDoc && !ssrHydrated && countTextWords(extracted?.markdown ?? '') < 50)) &&
+    /JobPosting/i.test(rawBodyStr);
   const rawJobLdInspection = shouldInspectJobPostingJsonLd
     ? inspectRawJobPostingJsonLdLinear(rawBodyStr)
     : { descriptionHtml: '', rawDecodedStringsForPiCheck: '' };
   let rawJsonLdStringsForPiCheck = checkPromptInjection ? rawJobLdInspection.rawDecodedStringsForPiCheck : '';
   if (
+    !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !customShopifyDoc &&
@@ -7858,21 +8003,10 @@ export async function executeScrapeCall(params: {
     !hydratedFromJobPostingJsonLd &&
     countTextWords(extracted?.markdown ?? '') < 20 &&
     !/JobPosting/i.test(rawBodyStr);
-  const preRenderClosedCheck = isHtmlBody
-    ? classifyContentState({
-        status: typeof item.status === 'number' ? item.status : 200,
-        url: normalizedUrl,
-        finalUrl,
-        title: extracted?.title,
-        markdown: extracted?.markdown ?? '',
-        rawHtml: rawBodyStr,
-        rendered: false,
-        nowMs: now,
-      })
-    : null;
   const hasThinExternalIframe =
-    isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(extracted?.markdown ?? '') < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    !isAuthoritativeAdapter &&
     !detectOnlyJsonLdOnly &&
     registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
@@ -7883,13 +8017,22 @@ export async function executeScrapeCall(params: {
     !ssrHydrated &&
     !hydratedFromJobPostingJsonLd &&
     !ytWatchStaticMeta &&
-    extracted?.extractorId !== 'nfpa' &&
+    !extracted?.extractorId &&
     !isDeadWorkdayJobShell &&
-    preRenderClosedCheck?.state !== 'closed_posting' &&
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
     target !== 'container' &&
-    (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe)
+    (isThinScriptedPage(rawBodyStr, extracted?.markdown ?? '') || hasThinExternalIframe) &&
+    classifyContentState({
+      status: typeof item.status === 'number' ? item.status : 200,
+      url: normalizedUrl,
+      finalUrl,
+      title: extracted?.title,
+      markdown: extracted?.markdown ?? '',
+      rawHtml: rawBodyStr,
+      rendered: false,
+      nowMs: now,
+    }).state !== 'closed_posting'
   ) {
     try {
       const autoBrowserRes = await executeHubFetch(
@@ -8193,7 +8336,7 @@ export async function executeScrapeCall(params: {
 
   // P4: Extract structured schema.org `JobPosting` JSON-LD on HTML pages and surface key facts (pay, workplace, location) at the top.
   const htmlJobPosting: StructuredJobPosting | null =
-    !hasCustomContentScoping && isHtmlBody
+    !isAuthoritativeAdapter && !hasCustomContentScoping && isHtmlBody
       ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '')
       : null;
 
@@ -8359,11 +8502,13 @@ export async function executeScrapeCall(params: {
   const bodyWordsBeforeRescue = countTextWords(rawCleanMarkdown);
   const metaDescWords = prelimDescription ? countTextWords(prelimDescription) : 0;
   if (
+    !isAuthoritativeAdapter &&
     !hasCustomContentScoping &&
     isHtmlBody &&
     !isPdfResponse &&
     !customShopifyDoc &&
     !ssrHydrated &&
+    !extracted?.unhydratedCsrShell &&
     bodyWordsBeforeRescue < 50 &&
     prelimDescription &&
     metaDescWords >= 18 &&
@@ -8386,8 +8531,9 @@ export async function executeScrapeCall(params: {
   // Ethical Heavy-SPA Fallback (`Crawl4AI` / `Firecrawl`) when a `200 OK` `<script>` or external-iframe SPA shell remained thin (`< 50` words)
   // even after SSR hydration + local browser attempt, provided there is NO WAF challenge, login wall, soft-404, or closed posting!
   const isThinIframeShellAfterLocal =
-    isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
+    !isAuthoritativeAdapter && isHtmlBody && !customShopifyDoc && countTextWords(rawCleanMarkdown) < 50 && hasExternalOrWidgetIframeLinear(rawBodyStr).found;
   if (
+    !isAuthoritativeAdapter &&
     registryTwin?.id !== 'walmart' &&
     isHtmlBody &&
     !isPdfResponse &&
@@ -8662,6 +8808,7 @@ export async function executeScrapeCall(params: {
     isHtml: isHtmlBody,
     isPdf: isPdfResponse,
     isOriginMarkdown,
+    isAuthoritativeAdapter,
   });
   const contentStateCheck: { state: ContentState; reason?: string } = classifyContentState({
     status: itemStatusForState,

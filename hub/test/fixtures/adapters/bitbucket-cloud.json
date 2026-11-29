@@ -1,0 +1,38 @@
+{
+  "adapterId": "bitbucket-cloud",
+  "mode": "twin",
+  "inputUrl": "https://bitbucket.org/atlassian/aui",
+  "expectedFetchUrl": "https://api.bitbucket.org/2.0/repositories/atlassian/aui",
+  "mockPayload": "{\"type\":\"repository\",\"full_name\":\"atlassian/aui\",\"name\":\"aui\",\"scm\":\"git\",\"is_private\":false,\"description\":\"Atlassian User Interface (AUI) is a tailor-made front-end library for creating a user interface according to the Atlassian Design Guidelines.\",\"language\":\"javascript\",\"size\":84210560,\"created_on\":\"2012-03-08T05:18:10.000000+00:00\",\"updated_on\":\"2026-11-12T09:15:22.000000+00:00\",\"mainbranch\":{\"name\":\"master\",\"type\":\"branch\"},\"owner\":{\"display_name\":\"Atlassian\",\"username\":\"atlassian\"},\"project\":{\"name\":\"AUI\"},\"links\":{\"html\":{\"href\":\"https://bitbucket.org/atlassian/aui\"}}}",
+  "expectTitleIncludes": "atlassian/aui",
+  "expectMarkdownIncludes": [
+    "Atlassian",
+    "javascript",
+    "master",
+    "2026-11-12"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"type\":\"error\",\"error\":{\"message\":\"Repository atlassian/does-not-exist not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bitbucket.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-bitbucket-csr-shell",
+      "status": 200,
+      "inputUrl": "https://bitbucket.org/account/signin",
+      "payload": "<!doctype html><html><head><title>Bitbucket</title><meta id=\"bb-bootstrap\"></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

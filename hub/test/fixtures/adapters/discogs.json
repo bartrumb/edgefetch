@@ -1,0 +1,45 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://api.discogs.com/releases/249504",
+  "expectedFetchUrl": "https://api.discogs.com/releases/249504",
+  "mockPayload": "{\"id\":249504,\"title\":\"Never Gonna Give You Up\",\"artists_sort\":\"Rick Astley\",\"year\":1987,\"released\":\"1987-07-27\",\"country\":\"UK\",\"genres\":[\"Electronic\",\"Pop\"],\"styles\":[\"Synth-pop\"],\"labels\":[{\"name\":\"RCA\",\"catno\":\"PB 41447\"}],\"lowest_price\":1.99,\"num_for_sale\":42,\"uri\":\"https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up\",\"tracklist\":[{\"position\":\"A\",\"title\":\"Never Gonna Give You Up\",\"duration\":\"3:32\"},{\"position\":\"B\",\"title\":\"Never Gonna Give You Up (Instrumental)\",\"duration\":\"3:30\"}]}",
+  "expectTitleIncludes": "Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "249504",
+    "Rick Astley",
+    "1987",
+    "Synth-pop",
+    "RCA (PB 41447)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Release not found.\"}"
+    },
+    {
+      "name": "cloudflare-challenge-html",
+      "status": 403,
+      "inputUrl": "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">cf-mitigated challenge</div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.discogs.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.discogs.com/release/missing",
+      "payload": "<!doctype html><html><head><title>Discogs</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

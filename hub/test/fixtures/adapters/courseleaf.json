@@ -13,12 +13,23 @@
     {
       "name": "http-404",
       "status": 404,
-      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
     },
     {
-      "name": "maintenance-or-block",
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://catalog.unc.edu/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
       "status": 503,
-      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Catalog is temporarily unavailable. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
     }
   ]
 }

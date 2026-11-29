@@ -1,0 +1,35 @@
+# Shared Go + TypeScript Declarative Site Adapter: FFIEC Central Data Repository (#392)
+id: ffiec-cdr
+name: FFIEC Central Data Repository (CDR)
+category: finance
+description: "Extracts FFIEC CDR Call Report and UBPR public web pages on cdr.ffiec.gov/public/ and optional ffieccdr.azure-api.us/public/ JSON metadata (routed via universalEngine so azure-api.us PSL private suffix is never claimed in domains)."
+domains:
+  - cdr.ffiec.gov
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://cdr.ffiec.gov/public/ManageFacsimiles.aspx"
+  - "https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx"
+
+routes:
+  - match:
+      hosts:
+        - ffieccdr.azure-api.us
+      pathPrefix: /public/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: ffiec_cdr_json
+
+htmlRoutes:
+  - id: ffiec-cdr
+    match:
+      hosts:
+        - cdr.ffiec.gov
+      pathPrefix: /public/
+    mode: ffiec_cdr_html

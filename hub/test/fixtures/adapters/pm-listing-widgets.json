@@ -1,0 +1,35 @@
+{
+  "adapterId": "pm-listing-widgets",
+  "mode": "html",
+  "inputUrl": "https://portland.managebuilding.com/Resident/public/rentals",
+  "mockPayload": "<!doctype html><html><head><title>Rentals | Portland Property Group</title><meta property=\"og:site_name\" content=\"Portland Property Group\"></head><body><h1>Available Rentals</h1><div class=\"rentals-filter\"></div><div class=\"featured-listing\"><a href=\"/Resident/public/rentals/4412\"><h2 class=\"featured-listing__title\">742 NW Flanders St, Unit 3B</h2></a><p>$1,895 / month | 2 Bed | 1 Bath | 860 sq ft</p></div></body></html>",
+  "expectTitleIncludes": "Rentals",
+  "expectMarkdownIncludes": [
+    "Buildium",
+    "742 NW Flanders St, Unit 3B",
+    "$1,895"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://portland.managebuilding.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This portal is temporarily unavailable. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><script src=\"/bundle.js\"></script></body></html>"
+    }
+  ]
+}

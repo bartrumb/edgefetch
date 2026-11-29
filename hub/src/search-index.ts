@@ -1560,6 +1560,7 @@ export async function executeExtractCall(params: {
       status: number;
       cached: boolean;
       title?: string;
+      extractorId?: string;
       markdown?: string;
       jobPosting?: StructuredJobPosting;
       contentState?: ContentState;
@@ -1906,6 +1907,8 @@ export async function executeExtractCall(params: {
         ...(blockTrackersOpt !== undefined ? { blockTrackers: blockTrackersOpt } : {}),
         ...(itemPolicy.userAgentProfile ? { userAgentProfile: itemPolicy.userAgentProfile } : {}),
         ...(itemPolicy.minIntervalMs ? { minIntervalMs: itemPolicy.minIntervalMs } : {}),
+        ...(itemPolicy.maxFetchBytes ? { maxBytes: itemPolicy.maxFetchBytes } : {}),
+        ...(itemPolicy.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
         ...(hasNormalizedCallerHeaders ? { headers: normalizedCallerHeaders } : {}),
         formats: ['markdown'],
         onlyMainContent: true,
@@ -2420,6 +2423,15 @@ export async function executeExtractCall(params: {
       let rawBodyStr = decodedWire.rawBodyStr;
       const effectiveBodyEncoding = decodedWire.decodedFromBase64 ? 'utf-8' : r.bodyEncoding;
       let finalUrl = resolveValidatedFinalUrl(r.finalUrl, item.url, selfHost);
+      if (rawBodyStr.length > 1_048_576) {
+        const finalPol = resolveAdapterPolicyForUrl(finalUrl);
+        if (finalPol.maxFetchBytes && finalPol.maxFetchBytes > 0 && rawBodyStr.length > finalPol.maxFetchBytes) {
+          let end = finalPol.maxFetchBytes;
+          const last = rawBodyStr.charCodeAt(end - 1);
+          if (last >= 0xd800 && last <= 0xdbff) end--;
+          rawBodyStr = rawBodyStr.slice(0, end);
+        }
+      }
       if (
         r.markdownOverBudget === true ||
         (rawBodyStr.length > MAX_WASM_INPUT_BYTES) ||
@@ -2572,6 +2584,7 @@ export async function executeExtractCall(params: {
               status: typeof r.status === 'number' ? r.status : 200,
               cached: false,
               title: twinOut.title,
+              extractorId: twinSpec.id,
               contentState: twinState.state,
               markdown: redactPii ? redactPiiText(sanitizedTwin) : sanitizedTwin,
               truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
@@ -2757,8 +2770,10 @@ export async function executeExtractCall(params: {
       const structuredDoc = icsDoc || feedDoc || jsonDoc || csvDoc || patchDoc || srcDoc;
       let md: string;
       let title: string | undefined;
+      let extractorId: string | undefined;
       let jobPosting: StructuredJobPosting | undefined;
       let contentSource: 'meta-description' | 'ssr-hydration' | undefined;
+      let isAuthoritativeAdapter = false;
 
       if (isVcard) {
         const vc = formatVcardToMarkdown(rawBodyStr);
@@ -2784,9 +2799,11 @@ export async function executeExtractCall(params: {
               }
             : undefined;
 
+        isAuthoritativeAdapter = Boolean(extracted?.authoritative);
         const isJsonLdOnlyItem = detectOnlyJsonLdByUrl.has(item.url);
         let platformCompDoc: { extractorId: string; title: string; markdown: string } | null = null;
         if (
+          !isAuthoritativeAdapter &&
           !platformCompDoc &&
           !isJsonLdOnlyItem &&
           isHtml &&
@@ -2855,6 +2872,7 @@ export async function executeExtractCall(params: {
             fetchBoundedTwin: fetchBoundedForExtract,
           });
           if (compRes && compRes.doc.markdown.trim()) {
+            extractorId = compRes.extractorId;
             setActiveSpanAttribute('edgefetch.adapter_id', compRes.extractorId, activeTracer ?? undefined);
             platformCompDoc = {
               extractorId: compRes.extractorId,
@@ -2864,7 +2882,7 @@ export async function executeExtractCall(params: {
           }
         }
         let universalSchema =
-          !platformCompDoc && isHtml && !isPdf && (isJsonLdOnlyItem || countExtractWords(extracted?.markdown ?? '') < 80)
+          !isAuthoritativeAdapter && !platformCompDoc && isHtml && !isPdf && (isJsonLdOnlyItem || countExtractWords(extracted?.markdown ?? '') < 80)
             ? extractUniversalSchemaOrg(rawBodyStr, finalUrl, htmlFragToMd)
             : null;
         if (isJsonLdOnlyItem && !universalSchema?.markdown && isHtml && !isPdf) {
@@ -2897,7 +2915,7 @@ export async function executeExtractCall(params: {
 
         // R6 v2: SSR Hydration State Recovery (`__NEXT_DATA__`, linear RSC, Nuxt 3 `devalue`, Remix, Apollo, Angular, Wix) before falling back to Chromium!
         const ssrHydrated =
-          !platformCompDoc && !isJsonLdOnlyItem && isHtml && !isPdf && !schemaUpgraded && countExtractWords(extracted?.markdown ?? '') < 80
+          !isAuthoritativeAdapter && !platformCompDoc && !isJsonLdOnlyItem && isHtml && !isPdf && !schemaUpgraded && countExtractWords(extracted?.markdown ?? '') < 80
             ? recoverSsrHydrationContent(rawBodyStr, finalUrl, htmlFragToMd)
             : null;
         if (
@@ -2910,8 +2928,10 @@ export async function executeExtractCall(params: {
 
         // P3: Automatic browser switch on thin / filter-only scripted HTML pages (`renderedVia: "browser-auto"`).
         if (
+          !isAuthoritativeAdapter &&
           !platformCompDoc &&
           !isJsonLdOnlyItem &&
+          !extracted?.extractorId &&
           isHtml &&
           !contentSource &&
           !schemaUpgraded &&
@@ -2983,7 +3003,7 @@ export async function executeExtractCall(params: {
           Array.isArray(r.capturedJson) && r.capturedJson.length > 0
             ? distillCapturedJsonResponses(r.capturedJson, finalUrl)
             : null;
-        const jp = isHtml ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '') : null;
+        const jp = !isAuthoritativeAdapter && isHtml ? extractJobPostingJsonLd(rawBodyStr, finalUrl, extracted?.markdown ?? '') : null;
         if (jp) jobPosting = jp;
 
         const rawCandidateMd =
@@ -2994,9 +3014,9 @@ export async function executeExtractCall(params: {
             ? [extracted?.markdown ?? '', cdpDistilled.markdown].filter(Boolean).join('\n\n')
             : undefined) ||
           (isHtml ? extracted?.markdown : undefined) ||
-          (typeof r.markdown === 'string' && r.markdown ? r.markdown : '') ||
+          (!isHtml && typeof r.markdown === 'string' && r.markdown ? r.markdown : '') ||
           extracted?.markdown ||
-          rawBodyStr;
+          (isHtml ? '' : rawBodyStr);
         const stripped = stripYamlFrontmatter(rawCandidateMd);
         const decodedBody = decodeMarkdownEntities(stripped.body);
         let cleaned = sanitizeAndRedactExtractMarkdown(decodedBody, finalUrl, redactPii);
@@ -3032,12 +3052,13 @@ export async function executeExtractCall(params: {
         const desc = extracted?.description;
         const mdWords = countExtractWords(md);
         const descWords = desc ? countExtractWords(desc) : 0;
-        if (!platformCompDoc && isHtml && !isPdf && mdWords < 50 && desc && descWords >= 18 && descWords > mdWords * 2) {
+        if (!isAuthoritativeAdapter && !platformCompDoc && isHtml && !isPdf && mdWords < 50 && desc && descWords >= 18 && descWords > mdWords * 2) {
           const rawRescued = [title ? `# ${title}` : '', desc].filter(Boolean).join('\n\n');
           md = sanitizeAndRedactExtractMarkdown(decodeMarkdownEntities(rawRescued), finalUrl, redactPii);
           contentSource = 'meta-description';
         }
         if (!platformCompDoc && extracted?.extractorId) {
+          extractorId = extracted.extractorId;
           setActiveSpanAttribute('edgefetch.adapter_id', extracted.extractorId, activeTracer ?? undefined);
         }
       }
@@ -3049,6 +3070,7 @@ export async function executeExtractCall(params: {
         status: itemStatusForState,
         isHtml,
         isPdf,
+        isAuthoritativeAdapter,
       });
       let stateRes = classifyContentState({
         status: itemStatusForState,
@@ -3062,6 +3084,7 @@ export async function executeExtractCall(params: {
       });
 
       if (
+        !isAuthoritativeAdapter &&
         !detectOnlyJsonLdByUrl.has(item.url) &&
         isHtml &&
         !isPdf &&
@@ -3109,6 +3132,7 @@ export async function executeExtractCall(params: {
         status: typeof r.status === 'number' ? r.status : 200,
         cached: false,
         ...(title ? { title } : {}),
+        ...(extractorId ? { extractorId } : {}),
         ...(jobPosting ? { jobPosting } : {}),
         contentState: stateRes.state,
         ...(contentSource ? { contentSource } : {}),
@@ -3246,6 +3270,7 @@ export async function executeExtractCall(params: {
         status: entry.status,
         cached: entry.cached,
         ...(safeFinalTitle ? { title: safeFinalTitle } : {}),
+        ...(entry.extractorId ? { extractorId: entry.extractorId } : {}),
         ...(entry.contentState ? { contentState: entry.contentState } : {}),
         ...(entry.contentSource ? { contentSource: entry.contentSource } : {}),
         ...(entry.waybackSnapshotUrl ? { waybackSnapshotUrl: entry.waybackSnapshotUrl, waybackTimestamp: entry.waybackTimestamp } : {}),
@@ -3294,6 +3319,7 @@ export async function executeExtractCall(params: {
       status: entry.status,
       cached: entry.cached,
       ...(safeFinalTitle ? { title: safeFinalTitle } : {}),
+      ...(entry.extractorId ? { extractorId: entry.extractorId } : {}),
       ...(entry.contentState ? { contentState: entry.contentState } : {}),
       ...(entry.contentSource ? { contentSource: entry.contentSource } : {}),
       ...(entry.waybackSnapshotUrl ? { waybackSnapshotUrl: entry.waybackSnapshotUrl, waybackTimestamp: entry.waybackTimestamp } : {}),

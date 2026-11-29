@@ -1,0 +1,43 @@
+{
+  "adapterId": "podcast-index",
+  "mode": "twin",
+  "inputUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666",
+  "expectedFetchUrl": "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666",
+  "mockPayload": "{\"status\":\"true\",\"feed\":{\"id\":920666,\"title\":\"Podcasting 2.0\",\"url\":\"https://mp3s.nashownotes.com/pc20rss.xml\",\"link\":\"https://podcastindex.org/\",\"author\":\"Adam Curry & Dave Jones\",\"ownerName\":\"Podcast Index LLC\",\"description\":\"Keeping podcasting open and independent.\",\"language\":\"en\",\"episodeCount\":195,\"itunesId\":1533880442,\"categories\":{\"55\":\"News\",\"102\":\"Technology\"}},\"description\":\"Found matching feed.\"}",
+  "expectTitleIncludes": "Podcasting 2.0",
+  "expectMarkdownIncludes": [
+    "920666",
+    "Adam Curry",
+    "195",
+    "https://mp3s.nashownotes.com/pc20rss.xml"
+  ],
+  "negativeCases": [
+    {
+      "name": "missing-auth-401",
+      "status": 401,
+      "payload": "{\"status\":\"false\",\"description\":\"Authorization header value either not set or blank.\"}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"false\",\"description\":\"Feed not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://podcastindex.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://podcastindex.org/",
+      "payload": "<!doctype html><html><head><title>Podcast Index</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

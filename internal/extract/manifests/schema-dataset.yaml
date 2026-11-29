@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Universal Schema.org Dataset (#239)
+id: schema-dataset
+name: "Schema.org Dataset & DataCatalog"
+category: research-health
+description: "Universal Schema.org extractor for Dataset and DataCatalog JSON-LD including DataDownload distributions, license, creator, and temporal/spatial coverage."
+domains:
+  - registry.opendata.aws
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://registry.opendata.aws/noaa-goes/"
+
+htmlRoutes:
+  - id: schema-dataset
+    match:
+      exactSegments: false
+    mode: schema_dataset_html

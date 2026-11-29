@@ -41,12 +41,14 @@ type FindRelevantAdaptersInput struct {
 }
 
 type indexedAdapterEntry struct {
-	item         AdapterCatalogItem
-	idLower      string
-	idSpaced     string
-	nameLower    string
-	searchable   string
-	cleanDomains []string
+	item             AdapterCatalogItem
+	idLower          string
+	idSpaced         string
+	nameLower        string
+	searchable       string
+	cleanDomains     []string
+	idNameTokens     map[string]bool
+	searchableTokens map[string]bool
 }
 
 var categoryIntentKeywords = map[string][]string{
@@ -117,10 +119,27 @@ var builtInATSCoreCatalog = []AdapterCatalogItem{
 var (
 	reStripHTTPScheme = newLazyRegexp(`https?://`)
 	reTokenSplit      = newLazyRegexp(`[^a-z0-9._-]+`)
+	reBoundarySplit   = newLazyRegexp(`[^a-z0-9]+`)
+
+	shortTokenAdapterAliases = map[string]string{
+		"yc": "ycombinator",
+		"hn": "hackernews",
+	}
 
 	defaultCatalogOnce   sync.Once
 	cachedIndexedCatalog []indexedAdapterEntry
 )
+
+func buildBoundaryTokenSet(s string) map[string]bool {
+	parts := reBoundarySplit.Split(strings.ToLower(s), -1)
+	set := make(map[string]bool, len(parts))
+	for _, p := range parts {
+		if p != "" {
+			set[p] = true
+		}
+	}
+	return set
+}
 
 func buildIndexedEntry(a AdapterCatalogItem) indexedAdapterEntry {
 	idLower := strings.ToLower(a.ID)
@@ -136,12 +155,14 @@ func buildIndexedEntry(a AdapterCatalogItem) indexedAdapterEntry {
 		}
 	}
 	return indexedAdapterEntry{
-		item:         a,
-		idLower:      idLower,
-		idSpaced:     strings.ReplaceAll(idLower, "-", " "),
-		nameLower:    nameLower,
-		searchable:   searchable,
-		cleanDomains: cleanDoms,
+		item:             a,
+		idLower:          idLower,
+		idSpaced:         strings.ReplaceAll(idLower, "-", " "),
+		nameLower:        nameLower,
+		searchable:       searchable,
+		cleanDomains:     cleanDoms,
+		idNameTokens:     buildBoundaryTokenSet(idLower + " " + nameLower),
+		searchableTokens: buildBoundaryTokenSet(searchable),
 	}
 }
 
@@ -281,7 +302,16 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 		}
 
 		for _, tok := range qTokens {
-			if len(tok) < 3 && tok != "yc" && tok != "hn" {
+			if len(tok) < 3 {
+				aliasID, ok := shortTokenAdapterAliases[tok]
+				if !ok {
+					continue
+				}
+				if entry.idNameTokens[tok] || entry.idLower == aliasID {
+					score += 6
+				} else if entry.searchableTokens[tok] {
+					score += 2.5
+				}
 				continue
 			}
 			if strings.Contains(entry.idLower, tok) || strings.Contains(entry.nameLower, tok) {

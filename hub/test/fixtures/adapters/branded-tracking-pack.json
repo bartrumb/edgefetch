@@ -1,0 +1,36 @@
+{
+  "adapterId": "branded-tracking-pack",
+  "mode": "html",
+  "inputUrl": "https://tracking.narvar.com/asics/tracking",
+  "mockPayload": "<!doctype html><html><head><title>ASICS Order Tracking | Narvar</title><script src=\"https://sutro-cdn.domain-track.prod20.narvar.com/_next/static/app.js\"></script><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"retailerName\":\"ASICS\",\"trackingNumber\":\"9400111899223344556677\",\"carrier\":\"USPS\",\"status\":\"In Transit\",\"tracking\":{\"checkpoints\":[{\"time\":\"2026-11-27\",\"location\":\"Newark, NJ\",\"message\":\"Departed USPS Regional Facility\"}]}}}}</script></head><body><h1>ASICS Order Tracking</h1></body></html>",
+  "expectTitleIncludes": "ASICS Order Tracking",
+  "expectMarkdownIncludes": [
+    "Narvar",
+    "ASICS",
+    "9400111899223344556677",
+    "Newark, NJ"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Tracking Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://tracking.narvar.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "route-empty-csr-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Route Tracking</title><script defer src=\"https://tracking.route.com/static/js/main.js\"></script></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "adapterId": "edx-coursera",
+  "mode": "twin",
+  "inputUrl": "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/",
+  "expectedFetchUrl": "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/",
+  "mockPayload": "{\"id\":\"course-v1:HarvardX+CS50+X\",\"name\":\"CS50's Introduction to Computer Science\",\"number\":\"CS50\",\"org\":\"HarvardX\",\"effort\":\"10-20 hours per week\",\"pacing\":\"self\",\"start\":\"2026-01-01T00:00:00Z\",\"short_description\":\"An introduction to the intellectual enterprises of computer science and the art of programming.\"}",
+  "expectTitleIncludes": "CS50's Introduction to Computer Science",
+  "expectMarkdownIncludes": [
+    "HarvardX",
+    "CS50",
+    "edX",
+    "art of programming"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://courses.edx.org/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>edX is temporarily unavailable due to scheduled maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

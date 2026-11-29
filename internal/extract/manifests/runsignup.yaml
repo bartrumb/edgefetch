@@ -1,0 +1,64 @@
+# Shared Go + TypeScript Declarative Site Adapter: RunSignup (#245)
+id: runsignup
+name: "RunSignup Races & Events"
+category: commerce-social
+description: "Extracts RunSignup race listings and single race event details from public /Rest/races and /Rest/race/{raceId} JSON APIs plus /Race/ SportsEvent HTML fallback."
+domains:
+  - runsignup.com
+  - www.runsignup.com
+universalEngine: false
+auth_mode: pub
+exampleUrls:
+  - "https://runsignup.com/Rest/races?format=json&events=T&page=1&results_per_page=2"
+  - "https://runsignup.com/Rest/race/68640?format=json"
+  - "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+
+routes:
+  - match:
+      hosts:
+        - runsignup.com
+        - www.runsignup.com
+      exactSegments: true
+      pathSegments:
+        - Rest
+        - races
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: runsignup_json
+  - match:
+      hosts:
+        - runsignup.com
+        - www.runsignup.com
+      exactSegments: true
+      pathSegments:
+        - Rest
+        - race
+        - param: raceId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: runsignup_json
+
+htmlRoutes:
+  - id: runsignup
+    match:
+      hosts:
+        - runsignup.com
+        - www.runsignup.com
+      pathPrefix: /Race/
+      exactSegments: false
+    mode: runsignup_html

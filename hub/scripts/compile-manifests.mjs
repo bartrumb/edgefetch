@@ -248,6 +248,206 @@ export const VALID_HTML_MODES = new Set([
   'finra_brokercheck_html',
   'pacer_case_locator_html',
   'state_court_portals_html',
+  // Wave 3 B1 Category A (Local Gov #202-#216, deduplicated with #140)
+  'govdelivery_html',
+  'municipal_cms_html',
+  'boarddocs_html',
+  'civicclerk_html',
+  'primegov_html',
+  'agenda_portal_html',
+  'accela_html',
+  'tyler_energov_html',
+  'opengov_html',
+  'public_bid_html',
+  'arcgis_hub_html',
+  'junar_tyler_html',
+  // Wave 3 B1 Category B (Education #217-#225, deduplicated with #140)
+  'finalsite_html',
+  'blackboard_wcm_html',
+  'edlio_thrillshare_html',
+  'acalog_html',
+  'coursedog_html',
+  'canvas_public_html',
+  'edx_coursera_html',
+  'schema_course_html',
+  // Wave 3 B1 Category C (Public/Staffing Jobs #226-#233)
+  'neogov_html',
+  'bullhorn_portal_html',
+  'taleo_full_html',
+  'paradox_olivia_html',
+  'staffing_ats_pack_html',
+  'smb_ats_full_html',
+  'edu_job_boards_html',
+  'healthcare_careers_html',
+  // Wave 3 B2 Category D (Universal Schema.org #237-#241, deduplicated with #140)
+  'schema_vehicle_html',
+  'schema_faq_howto_html',
+  'schema_dataset_html',
+  'schema_software_app_html',
+  'schema_medical_html',
+  // Wave 3 B2 Category E (Community #243-#250, deduplicated with #140)
+  'wild_apricot_html',
+  'association_ams_html',
+  'runsignup_html',
+  'bikereg_usacycling_html',
+  'race_results_pack_html',
+  'lemmy_html',
+  'peertube_html',
+  'fediverse_pack_html',
+  // Wave 3 B2 Categories F/G/H (Property, Restaurant & IR/Newsrooms #251-#261)
+  'appfolio_listings_html',
+  'pm_listing_widgets_html',
+  'multifamily_portals_html',
+  'idx_broker_showcase_html',
+  'popmenu_html',
+  'bentobox_html',
+  'square_toast_menu_html',
+  'schema_menu_html',
+  'q4_ir_html',
+  'ir_portal_pack_html',
+  'company_newsrooms_html',
+  // Wave 3 B2 Category I (Store Add-Ons #263-#270, deduplicated with #140)
+  'shopify_hydrogen_html',
+  'recharge_bold_subscriptions_html',
+  'shopify_filter_apps_html',
+  'rebuy_searchanise_html',
+  'aftership_tracking_html',
+  'branded_tracking_pack_html',
+  'gorgias_reamaze_html',
+  'klaviyo_attentive_forms_html',
+  // Wave 3 B3 Category J (Trade, Tariffs & Sanctions #271-#278)
+  'usitc_hts_html',
+  'cbp_cross_html',
+  'census_foreign_trade_html',
+  'ustr_301_html',
+  'trade_gov_csl_html',
+  'ofac_html',
+  'bis_entity_list_html',
+  'import_alerts_fda_aphis_html',
+  // Wave 3 B3 Category K1 (Regulators & Enforcement #279-#288)
+  'dol_enforcement_html',
+  'osha_establishment_html',
+  'nlrb_cases_html',
+  'eeoc_litigation_html',
+  'ftc_cases_html',
+  'fcc_ecfs_html',
+  'fcc_uls_html',
+  'ferc_nrc_dockets_html',
+  'financial_regulators_html',
+  'oversight_gov_html',
+  // Wave 3 B3 Category K2 (Reports, Health, Price Transparency & Tracking #289-#300)
+  'gao_reports_html',
+  'cbo_html',
+  'everycrs_html',
+  'gov_wp_newsroom_html',
+  'gsa_site_scanning_html',
+  'va_facilities_html',
+  'healthcare_gov_html',
+  'cms_price_transparency_html',
+  'medicaid_nadac_html',
+  'usps_docs_html',
+  'sba_dsbs_loans_html',
+  // Wave 3 B4 Category L (Research & Scholarly #301-#314)
+  'semantic_scholar_html',
+  'unpaywall_html',
+  'core_ac_html',
+  'orcid_html',
+  'ror_html',
+  'dblp_html',
+  'biorxiv_medrxiv_html',
+  'nasa_ads_html',
+  'nih_reporter_html',
+  'nsf_awards_html',
+  'doe_osti_html',
+  'research_repo_pack_html',
+  'datacite_html',
+  'ssrn_nber_html',
+  // Wave 3 B4 Category M (Security & Vulnerability Intelligence #315-#326)
+  'cisa_kev_html',
+  'mitre_attack_html',
+  'mitre_cwe_capec_html',
+  'cve_org_html',
+  'cisa_advisories_html',
+  'exploit_db_html',
+  'cert_transparency_html',
+  'bgp_he_html',
+  // Wave 3 B4 Category N (Developer Infrastructure #327-#340)
+  'bitbucket_html',
+  'sourceforge_launchpad_html',
+  'bugzilla_html',
+  'jira_public_html',
+  'wordpress_plugin_html',
+  'vscode_marketplace_html',
+  'chrome_web_store_html',
+  'artifact_hub_html',
+  'puppet_forge_html',
+  'apis_guru_html',
+  'endoflife_html',
+  'caniuse_html',
+  'bundle_packagephobia_html',
+  // Wave 3 B5 Category O1 (Bike Components & Help #341-#349)
+  'fox_ridefox_html',
+  'park_tool_html',
+  'ifixit_html',
+  'ebike_drive_systems_html',
+  'specialized_turbo_support_html',
+  'bicycle_tire_specs_html',
+  'wheel_hub_specs_html',
+  'bicycle_brake_docs_html',
+  'suspension_cockpit_compat_html',
+  // Wave 3 B5 Category O2 (Bike & E-Bike OEMs, Geometry & Compliance #350-#358)
+  'cargo_ebike_oems_html',
+  'us_ebike_oems_html',
+  'qbp_frame_brands_html',
+  'mtb_geometry_brands_html',
+  'geometrygeeks_99spokes_html',
+  'sheldon_brown_html',
+  'ul_product_iq_html',
+  'e_bike_state_laws_html',
+  'cpsc_ebike_incidents_html',
+  // Wave 3 B5 Category P (Resale & Marketplaces #359-#367)
+  'pinkbike_buysell_html',
+  'used_bikes_shopify_html',
+  'bicycle_blue_book_html',
+  'back_market_swappa_html',
+  'peer_resale_fashion_html',
+  'local_classifieds_html',
+  'creator_digital_stores_html',
+  'chairish_1stdibs_html',
+  // Wave 3 B6 Category Q (Product Identity & GTIN #368-#374 + fcc-id enrichment)
+  'gs1_us_html',
+  'open_icecat_html',
+  'upcitemdb_barcodelookup_html',
+  'open_product_wikidata_html',
+  'energy_star_html',
+  'fcc_test_report_html',
+  'fcc_id_html',
+  'prop65_warnings_html',
+  // Wave 3 B6 Category R (Media, Entertainment & Lyrics #375-#386)
+  'tmdb_html',
+  'imdb_datasets_html',
+  'tvmaze_html',
+  'musicbrainz_html',
+  'discogs_html',
+  'podcast_index_html',
+  'spotify_html',
+  'setlist_lastfm_html',
+  'steam_store_html',
+  'igdb_html',
+  'bandcamp_html',
+  'genius_lyrics_html',
+  // Wave 3 B6 Category S (Finance & Market Data #387-#392)
+  'fed_h15_html',
+  'msrb_emma_html',
+  'ffiec_cdr_html',
+  // Wave 3 B6 Category T (Open Social & Creator #393-#400)
+  'threads_html',
+  'tumblr_html',
+  'farcaster_html',
+  'nostr_njump_html',
+  'product_hunt_html',
+  'substack_notes_html',
+  'patreon_public_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -395,6 +595,68 @@ const APPROVED_WILDCARD_DOMAIN_PATTERNS = new Set([
   '*.zendesk.com',
   '*.giant-bicycles.com',
   '*.liv-cycling.com',
+  // Wave 3 B1 Category A
+  '*.civicclerk.com',
+  '*.primegov.com',
+  '*.escribemeetings.com',
+  '*.novusagenda.com',
+  '*.civicweb.net',
+  '*.opengov.com',
+  '*.bonfirehub.com',
+  '*.hub.arcgis.com',
+  '*.opendata.arcgis.com',
+  '*.opendatasoft.com',
+  '*.junar.com',
+  // Wave 3 B1 Category B
+  '*.edlio.com',
+  '*.apptegy.us',
+  '*.sites.thrillshare.com',
+  '*.acalog.com',
+  '*.coursedog.com',
+  '*.instructure.com',
+  // Wave 3 B1 Category C
+  '*.governmentjobs.com',
+  '*.schooljobs.com',
+  '*.bullhornstaffing.com',
+  '*.taleo.net',
+  '*.paradox.ai',
+  '*.jobdiva.com',
+  '*.ceipal.com',
+  '*.zohorecruit.com',
+  '*.freshteam.com',
+  '*.homerun.co',
+  '*.healthcaresource.com',
+  // Wave 3 B2 Category E
+  '*.chambermaster.com',
+  '*.growthzoneapp.com',
+  '*.wildapricot.org',
+  '*.memberclicks.net',
+  '*.site-ym.com',
+  // Wave 3 B2 Categories F/G/H
+  '*.appfolio.com',
+  '*.managebuilding.com',
+  '*.propertyware.com',
+  '*.rentmanager.com',
+  '*.rentcafe.com',
+  '*.entrata.com',
+  '*.realpage.com',
+  '*.idxbroker.com',
+  '*.popmenu.com',
+  '*.getbento.com',
+  '*.q4web.com',
+  '*.prowly.com',
+  '*.prezly.com',
+  // Wave 3 B2 Category I
+  '*.aftership.com',
+  '*.narvar.com',
+  '*.gorgias.help',
+  '*.reamaze.com',
+  // Wave 3 B5 Category P
+  '*.craigslist.org',
+  '*.gumroad.com',
+  '*.lemonsqueezy.com',
+  // Wave 3 B6 Category R
+  '*.bandcamp.com',
 ]);
 
 const RESERVED_CORE_ATS_DOMAINS = new Set([
@@ -434,11 +696,27 @@ const APPROVED_SAP_ATS_EXACT_EXEMPTIONS = Object.freeze(
     'enterprise-ats:jobs.jobvite.com',
     'gem-ats:jobs.gem.com',
     'ukg-paylocity-dover:jobs.dover.com',
+    'paradox-olivia:jobs.mchire.com',
+    'staffing-ats-pack:jobs.crelate.com',
+    'smb-ats-full:jobs.manatal.com',
+    'edu-job-boards:jobs.chronicle.com',
   ]),
 );
 
 function isExemptSapAtsExactClaim(wildOwnerId, wildPat, exactOwnerId, exactDom) {
   return wildOwnerId === 'sap-rmk-jibe' && wildPat === 'jobs.*.com' && APPROVED_SAP_ATS_EXACT_EXEMPTIONS.has(`${exactOwnerId}:${exactDom}`);
+}
+
+const APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS = Object.freeze(
+  new Set([
+    'cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov',
+    'cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov',
+  ]),
+);
+
+function isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom) {
+  const pair = [ownerA, ownerB].sort().join('|');
+  return APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS.has(`${pair}:${exactDom}`);
 }
 
 const SCHEMA_KEYS = {
@@ -1087,7 +1365,11 @@ export function validateManifestSet(manifestEntries) {
         wildcardClaims.push({ id: obj.id, pattern: normDomain });
       } else {
         const prevExactOwner = exactOwners.get(normDomain);
-        if (prevExactOwner && prevExactOwner !== obj.id) {
+        if (
+          prevExactOwner &&
+          prevExactOwner !== obj.id &&
+          !isExemptPathDisjointExactClaim(prevExactOwner, obj.id, normDomain)
+        ) {
           throw new Error(
             `${label}: duplicate domain "${normDomain}" overlaps claim by manifest "${prevExactOwner}" (M2)`,
           );

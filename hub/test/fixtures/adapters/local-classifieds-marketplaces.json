@@ -1,0 +1,48 @@
+{
+  "adapterId": "local-classifieds-marketplaces",
+  "mode": "html",
+  "inputUrl": "https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk",
+  "mockPayload": "<!doctype html><html><head><title>Wahoo KICKR Core Direct Drive Smart Trainer - bicycles - craigslist</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Wahoo KICKR Core Direct Drive Smart Trainer\",\"offers\":{\"@type\":\"Offer\",\"price\":\"520\",\"priceCurrency\":\"USD\",\"availableAtOrFrom\":{\"@type\":\"Place\",\"name\":\"San Francisco, CA\"}}}</script></head><body><h1 class=\"postingtitle\"><span id=\"titletextonly\">Wahoo KICKR Core Direct Drive Smart Trainer</span> - <span class=\"price\">$520</span></h1><section id=\"postingbody\">QR Code Link to This Post\nLightly used Wahoo KICKR Core smart trainer with 11-speed cassette included.</section><p class=\"attrgroup\"><span>condition: like new</span><span>make / manufacturer: Wahoo</span></p></body></html>",
+  "expectTitleIncludes": "Wahoo KICKR Core",
+  "expectMarkdownIncludes": [
+    "520.00 USD",
+    "San Francisco, CA",
+    "condition: like new",
+    "11-speed cassette"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>This posting has been deleted</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.craigslist.org/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "craigslist-blocked",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>blocked</title></head><body><p>Your request has been blocked.</p></body></html>"
+    },
+    {
+      "name": "facebook-login-wall",
+      "status": 200,
+      "inputUrl": "https://www.facebook.com/marketplace/sanfrancisco/bicycles",
+      "payload": "<!doctype html><html><head><title>Log in to Facebook</title></head><body><h1>Log in to Facebook</h1><form id=\"login_form\"><input type=\"text\" name=\"email\"/><input type=\"password\" name=\"pass\"/></form></body></html>"
+    },
+    {
+      "name": "facebook-empty-csr-shell",
+      "status": 200,
+      "inputUrl": "https://www.facebook.com/marketplace/sanfrancisco/bicycles",
+      "payload": "<!doctype html><html><head><title>Bicycles for sale in San Francisco, California | Facebook Marketplace</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Facebook Marketplace\"}</script></head><body><noscript>Please enable JavaScript to view Facebook Marketplace.</noscript><div id=\"mount_0_0\"></div></body></html>"
+    }
+  ]
+}

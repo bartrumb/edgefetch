@@ -1,0 +1,43 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://api.manatal.com/open/v3/career-page/manatal/jobs/",
+  "expectedFetchUrl": "https://api.manatal.com/open/v3/career-page/manatal/jobs/",
+  "mockPayload": "{\"count\":2,\"next\":null,\"previous\":null,\"results\":[{\"id\":2883259,\"hash\":\"L9Y69V66\",\"organization_name\":\"Manatal\",\"position_name\":\"Senior Backend Engineer\",\"city\":\"Bangkok\",\"state\":\"\",\"country\":\"Thailand\",\"is_remote\":true,\"contract_details\":\"Full-time\",\"created_at\":\"2026-11-15T08:00:00Z\",\"description\":\"<p>Build scalable recruitment APIs in Python and Go.</p>\"},{\"id\":2883260,\"hash\":\"K4P19Z11\",\"organization_name\":\"Manatal\",\"position_name\":\"Product Designer\",\"city\":\"Remote\",\"state\":\"\",\"country\":\"Global\",\"is_remote\":true,\"contract_details\":\"Full-time\",\"created_at\":\"2026-11-16T08:00:00Z\",\"description\":\"<p>Craft candidate workflow experiences.</p>\"}]}",
+  "expectTitleIncludes": "Manatal — Open Roles",
+  "expectMarkdownIncludes": [
+    "Senior Backend Engineer",
+    "Product Designer",
+    "2026-11-15",
+    "Remote"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.manatal.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-results-json",
+      "status": 200,
+      "payload": "{\"count\":0,\"next\":null,\"previous\":null,\"results\":[]}"
+    },
+    {
+      "name": "homerun-404-redirect-shell",
+      "status": 200,
+      "finalUrl": "https://404.homerun.co/vacancies/jobs/homerun",
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Vacancy not found</h1></body></html>"
+    }
+  ]
+}

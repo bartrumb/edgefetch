@@ -1,0 +1,38 @@
+{
+  "adapterId": "jira-public",
+  "mode": "twin",
+  "inputUrl": "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000",
+  "expectedFetchUrl": "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000",
+  "mockPayload": "{\"id\":\"256000\",\"key\":\"MDEV-30000\",\"fields\":{\"summary\":\"Optimize InnoDB adaptive hash index contention\",\"issuetype\":{\"name\":\"Bug\"},\"status\":{\"name\":\"Closed\"},\"priority\":{\"name\":\"Major\"},\"resolution\":{\"name\":\"Fixed\"},\"project\":{\"key\":\"MDEV\",\"name\":\"MariaDB Server\"},\"reporter\":{\"displayName\":\"MariaDB Engineer\"},\"created\":\"2023-01-15T10:20:00.000+0000\",\"updated\":\"2026-11-01T16:40:00.000+0000\",\"description\":\"Reduce latch contention on multi-core ARM64 workloads.\",\"comment\":{\"comments\":[{\"created\":\"2026-11-01T16:40:00.000+0000\",\"author\":{\"displayName\":\"Reviewer\"},\"body\":\"Merged into 11.4.\"}]}}}",
+  "expectTitleIncludes": "[MDEV-30000] Optimize InnoDB adaptive hash index contention",
+  "expectMarkdownIncludes": [
+    "MariaDB Server",
+    "Closed (Fixed)",
+    "Major",
+    "2026-11-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorMessages\":[\"Issue Does Not Exist\"],\"errors\":{}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://jira.mariadb.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "login-wall-or-401",
+      "status": 200,
+      "inputUrl": "https://jira.mariadb.org/browse/MDEV-99999",
+      "payload": "<!doctype html><html><head><title>Log in - Jira</title><meta name=\"application-name\" content=\"JIRA\"></head><body><form id=\"login-form\"><p>Log in to Jira to view this issue.</p></form></body></html>"
+    }
+  ]
+}

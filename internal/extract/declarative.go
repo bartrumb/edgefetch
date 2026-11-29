@@ -818,6 +818,73 @@ func (m *DeclarativeTwinMatch) EffectiveMaxBytes() int {
 	return 4 << 20
 }
 
+// AllowCrossOriginRedirects reports whether this twin route is vetted to follow a trusted cross-origin CDN/S3 redirect.
+func (m *DeclarativeTwinMatch) AllowCrossOriginRedirects() bool {
+	if m == nil {
+		return false
+	}
+	id := m.AdapterID
+	if id == "" {
+		id = m.ID
+	}
+	if (id == "ofac-sdn" || m.ID == "ofac-sdn") && isOfacSdnTrustedSourceURLGo(m.FetchURL) {
+		return true
+	}
+	if (id == "musicbrainz-coverart" || m.ID == "musicbrainz-coverart") && isCoverArtArchiveSourceURLGo(m.FetchURL) {
+		return true
+	}
+	return false
+}
+
+// AllowTruncatedStream reports whether a bounded streaming prefix (`maxBytes < 4 MiB` for text twins, or `cms-price-transparency` / `web-compat-data`) may be formatted when truncated.
+func (m *DeclarativeTwinMatch) AllowTruncatedStream() bool {
+	if m == nil {
+		return false
+	}
+	mb := m.EffectiveMaxBytes()
+	if mb <= 0 || mb > (4<<20) {
+		return false
+	}
+	id := m.AdapterID
+	if id == "" {
+		id = m.ID
+	}
+	if m.Kind == classify.KindText {
+		return id != "us-cfr-govinfo" && m.ID != "us-cfr-govinfo" && mb < (4<<20)
+	}
+	return id == "cms-price-transparency" || m.ID == "cms-price-transparency" || id == "web-compat-data" || m.ID == "web-compat-data"
+}
+
+// IsDomainSpecificExtractorID reports whether extractorID is a domain-specific adapter that preempts generic custom-domain storefront overlay enrichment.
+func IsDomainSpecificExtractorID(extractorID string) bool {
+	id := strings.ToLower(strings.TrimSpace(extractorID))
+	if id == "" || strings.HasPrefix(id, "schema-") {
+		return false
+	}
+	switch id {
+	case "shopify",
+		"woocommerce",
+		"bigcommerce-store",
+		"squarespace-commerce",
+		"sfcc-demandware",
+		"shopware-magento",
+		"shopify-hydrogen",
+		"shopify-storefront-graphql",
+		"shopify-filter-apps",
+		"aem",
+		"arc-xp",
+		"townnews-blox",
+		"brightspot",
+		"hubspot-cms",
+		"wordpress-vip-newspack",
+		"headless-commerce",
+		"headless-cms-delivery":
+		return false
+	default:
+		return true
+	}
+}
+
 type declarativeWildcard struct {
 	kind    string // "suffix", "prefix", or "infix"
 	pattern string
@@ -881,6 +948,68 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.zendesk.com":        true,
 	"*.giant-bicycles.com": true,
 	"*.liv-cycling.com":    true,
+	// Wave 3 B1 Category A
+	"*.civicclerk.com":      true,
+	"*.primegov.com":        true,
+	"*.escribemeetings.com": true,
+	"*.novusagenda.com":     true,
+	"*.civicweb.net":        true,
+	"*.opengov.com":         true,
+	"*.bonfirehub.com":      true,
+	"*.hub.arcgis.com":      true,
+	"*.opendata.arcgis.com": true,
+	"*.opendatasoft.com":    true,
+	"*.junar.com":           true,
+	// Wave 3 B1 Category B
+	"*.edlio.com":             true,
+	"*.apptegy.us":            true,
+	"*.sites.thrillshare.com": true,
+	"*.acalog.com":            true,
+	"*.coursedog.com":         true,
+	"*.instructure.com":       true,
+	// Wave 3 B1 Category C
+	"*.governmentjobs.com":   true,
+	"*.schooljobs.com":       true,
+	"*.bullhornstaffing.com": true,
+	"*.taleo.net":            true,
+	"*.paradox.ai":           true,
+	"*.jobdiva.com":          true,
+	"*.ceipal.com":           true,
+	"*.zohorecruit.com":      true,
+	"*.freshteam.com":        true,
+	"*.homerun.co":           true,
+	"*.healthcaresource.com": true,
+	// Wave 3 B2 Category E
+	"*.chambermaster.com": true,
+	"*.growthzoneapp.com": true,
+	"*.wildapricot.org":   true,
+	"*.memberclicks.net":  true,
+	"*.site-ym.com":       true,
+	// Wave 3 B2 Categories F/G/H
+	"*.appfolio.com":       true,
+	"*.managebuilding.com": true,
+	"*.propertyware.com":   true,
+	"*.rentmanager.com":    true,
+	"*.rentcafe.com":       true,
+	"*.entrata.com":        true,
+	"*.realpage.com":       true,
+	"*.idxbroker.com":      true,
+	"*.popmenu.com":        true,
+	"*.getbento.com":       true,
+	"*.q4web.com":          true,
+	"*.prowly.com":         true,
+	"*.prezly.com":         true,
+	// Wave 3 B2 Category I
+	"*.aftership.com": true,
+	"*.narvar.com":    true,
+	"*.gorgias.help":  true,
+	"*.reamaze.com":   true,
+	// Wave 3 B5 Category P
+	"*.craigslist.org":   true,
+	"*.gumroad.com":      true,
+	"*.lemonsqueezy.com": true,
+	// Wave 3 B6 Category R
+	"*.bandcamp.com": true,
 }
 
 var reservedCoreATSDomainsGo = map[string]bool{
@@ -905,6 +1034,22 @@ var approvedSAPATSExactExemptionsGo = map[string]bool{
 	"enterprise-ats:jobs.jobvite.com":         true,
 	"gem-ats:jobs.gem.com":                    true,
 	"ukg-paylocity-dover:jobs.dover.com":      true,
+	"paradox-olivia:jobs.mchire.com":          true,
+	"staffing-ats-pack:jobs.crelate.com":      true,
+	"smb-ats-full:jobs.manatal.com":           true,
+	"edu-job-boards:jobs.chronicle.com":       true,
+}
+
+var approvedPathDisjointExactExemptionsGo = map[string]bool{
+	"cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov":     true,
+	"cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov": true,
+}
+
+func isExemptPathDisjointExactClaimGo(ownerA, ownerB, exactDom string) bool {
+	if ownerA > ownerB {
+		ownerA, ownerB = ownerB, ownerA
+	}
+	return approvedPathDisjointExactExemptionsGo[ownerA+"|"+ownerB+":"+exactDom]
 }
 
 func claimedRegistrableDomainsGo(domains []string) map[string]bool {
@@ -1489,7 +1634,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 				wildcardOwners[normDom] = m.ID
 				wildcardClaims = append(wildcardClaims, domainClaim{id: m.ID, pattern: normDom})
 			} else {
-				if prev, exists := exactOwners[normDom]; exists && prev != m.ID {
+				if prev, exists := exactOwners[normDom]; exists && prev != m.ID && !isExemptPathDisjointExactClaimGo(prev, m.ID, normDom) {
 					return fmt.Errorf("manifest %q duplicate domain %q overlaps claim by %q (H7)", m.ID, normDom, prev)
 				}
 				for _, prevWild := range wildcardClaims {
@@ -2284,136 +2429,6 @@ func (m *DeclarativeTwinMatch) ValidateRedirectTarget(finalURL string) bool {
 	return false
 }
 
-func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string, params map[string]string) (string, bool) {
-	twin := route.Twin
-	var candidate string
-	if twin.FetchURL == "{requestUrl}" {
-		cloned := *u
-		cloned.Fragment = ""
-		cloned.User = nil
-		cloned.Host = host
-		if twin.OverridePathIf != nil {
-			cleanCur := strings.TrimRight(cloned.Path, "/")
-			if cleanCur == "" {
-				cleanCur = "/"
-			}
-			for _, mp := range twin.OverridePathIf.MatchPaths {
-				want := strings.TrimRight(mp, "/")
-				if want == "" {
-					want = "/"
-				}
-				if strings.EqualFold(cleanCur, want) {
-					cloned.Path = twin.OverridePathIf.NewPath
-					cloned.RawPath = ""
-					break
-				}
-			}
-		}
-		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
-			q := cloned.Query()
-			queryModified := false
-			for k, v := range twin.DefaultQueryParams {
-				if q.Get(k) == "" {
-					q.Set(k, v)
-					queryModified = true
-				}
-			}
-			for k, v := range twin.SetQueryParams {
-				if q.Get(k) != v || len(q[k]) != 1 {
-					q.Set(k, v)
-					queryModified = true
-				}
-			}
-			if queryModified {
-				keys := make([]string, 0, len(q))
-				for k := range q {
-					keys = append(keys, k)
-				}
-				sort.Slice(keys, func(i, j int) bool {
-					if keys[i] == "ss" && keys[j] == "in_iframe" {
-						return true
-					}
-					if keys[i] == "in_iframe" && keys[j] == "ss" {
-						return false
-					}
-					return keys[i] < keys[j]
-				})
-				var qParts []string
-				for _, k := range keys {
-					ek := url.QueryEscape(k)
-					for _, v := range q[k] {
-						qParts = append(qParts, ek+"="+url.QueryEscape(v))
-					}
-				}
-				cloned.RawQuery = strings.Join(qParts, "&")
-			}
-		}
-		candidate = cloned.String()
-	} else {
-		rawSet := make(map[string]bool, len(twin.RawPathParams))
-		for _, rp := range twin.RawPathParams {
-			rawSet[rp] = true
-		}
-		candidate = expandTemplate(twin.FetchURL, func(key string) string {
-			switch key {
-			case "host":
-				return host
-			case "origin":
-				return "https://" + host
-			case "baseCleanUrl":
-				return "https://" + host + strings.TrimRight(u.Path, "/")
-			}
-			val := params[key]
-			if rawSet[key] {
-				return encodeSafeSubpath(val)
-			}
-			return encodeURIComponent(val)
-		})
-	}
-	if !isSafePublicTwinURL(candidate) {
-		return "", false
-	}
-	return candidate, true
-}
-
-func normalizeDeclarativeAccept(kind, rawAccept string) string {
-	if kind != "text" {
-		if strings.TrimSpace(rawAccept) == "" {
-			return "application/json"
-		}
-		return strings.TrimSpace(rawAccept)
-	}
-	trimmed := strings.ToLower(strings.TrimSpace(rawAccept))
-	if isAllowedGoKindTextAcceptGo(trimmed) {
-		return trimmed
-	}
-	for _, rawPart := range strings.Split(trimmed, ",") {
-		primary := strings.TrimSpace(strings.SplitN(rawPart, ";", 2)[0])
-		if isAllowedGoKindTextAcceptGo(primary) {
-			return primary
-		}
-	}
-	return "text/plain"
-}
-
-func isAllowedGoKindTextAcceptGo(mime string) bool {
-	switch mime {
-	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
-		return true
-	default:
-		return false
-	}
-}
-
-func isSafePublicHostnameGo(h string) bool {
-	return IsSafePublicHostname(h)
-}
-
-// IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
-func IsSafeDeclarativeTwinURL(raw string) bool {
-	return isSafePublicTwinURL(raw)
-}
-
 var (
 	reWorkdayHostTenantGo     = newLazyRegexp(`^([a-z0-9-]+)\.(?:wd\d+\.)?(myworkday(?:jobs|site)\.com)$`)
 	reTwinRedirectErrorPathGo = newLazyRegexp(`(?i)(?:^|/)(?:errors?|40[34](?:-page)?|not-?found|page-?not-?found(?:-sub)?|notfound|sorrypages?)(?:\.[a-z0-9]{1,8})?(?:/|$)`)
@@ -2599,6 +2614,146 @@ func ValidateTwinRedirectFull(twinID, initialFetchURL, finalURL, selfHost string
 		}
 	}
 	return false, errorPage
+}
+
+func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string, params map[string]string) (string, bool) {
+	twin := route.Twin
+	var candidate string
+	if twin.FetchURL == "{requestUrl}" {
+		cloned := *u
+		cloned.Fragment = ""
+		cloned.User = nil
+		cloned.Host = host
+		if twin.OverridePathIf != nil {
+			cleanCur := strings.TrimRight(cloned.Path, "/")
+			if cleanCur == "" {
+				cleanCur = "/"
+			}
+			for _, mp := range twin.OverridePathIf.MatchPaths {
+				want := strings.TrimRight(mp, "/")
+				if want == "" {
+					want = "/"
+				}
+				if strings.EqualFold(cleanCur, want) {
+					cloned.Path = twin.OverridePathIf.NewPath
+					cloned.RawPath = ""
+					break
+				}
+			}
+		}
+		if len(twin.DefaultQueryParams) > 0 || len(twin.SetQueryParams) > 0 {
+			q := cloned.Query()
+			queryModified := false
+			for k, v := range twin.DefaultQueryParams {
+				if q.Get(k) == "" {
+					q.Set(k, v)
+					queryModified = true
+				}
+			}
+			for k, v := range twin.SetQueryParams {
+				var toDelete []string
+				for existingKey := range q {
+					if existingKey != k && strings.EqualFold(existingKey, k) {
+						toDelete = append(toDelete, existingKey)
+					}
+				}
+				for _, dk := range toDelete {
+					q.Del(dk)
+					queryModified = true
+				}
+				if q.Get(k) != v || len(q[k]) != 1 {
+					q.Set(k, v)
+					queryModified = true
+				}
+			}
+			if queryModified {
+				keys := make([]string, 0, len(q))
+				for k := range q {
+					keys = append(keys, k)
+				}
+				sort.Slice(keys, func(i, j int) bool {
+					if keys[i] == "ss" && keys[j] == "in_iframe" {
+						return true
+					}
+					if keys[i] == "in_iframe" && keys[j] == "ss" {
+						return false
+					}
+					return keys[i] < keys[j]
+				})
+				var qParts []string
+				for _, k := range keys {
+					ek := url.QueryEscape(k)
+					for _, v := range q[k] {
+						qParts = append(qParts, ek+"="+url.QueryEscape(v))
+					}
+				}
+				cloned.RawQuery = strings.Join(qParts, "&")
+			}
+		}
+		candidate = cloned.String()
+	} else {
+		rawSet := make(map[string]bool, len(twin.RawPathParams))
+		for _, rp := range twin.RawPathParams {
+			rawSet[rp] = true
+		}
+		candidate = expandTemplate(twin.FetchURL, func(key string) string {
+			switch key {
+			case "host":
+				return host
+			case "origin":
+				return "https://" + host
+			case "baseCleanUrl":
+				return "https://" + host + strings.TrimRight(u.Path, "/")
+			}
+			val := params[key]
+			if rawSet[key] {
+				return encodeSafeSubpath(val)
+			}
+			return encodeURIComponent(val)
+		})
+	}
+	if !isSafePublicTwinURL(candidate) {
+		return "", false
+	}
+	return candidate, true
+}
+
+func normalizeDeclarativeAccept(kind, rawAccept string) string {
+	if kind != "text" {
+		if strings.TrimSpace(rawAccept) == "" {
+			return "application/json"
+		}
+		return strings.TrimSpace(rawAccept)
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(rawAccept))
+	if isAllowedGoKindTextAcceptGo(trimmed) {
+		return trimmed
+	}
+	for _, rawPart := range strings.Split(trimmed, ",") {
+		primary := strings.TrimSpace(strings.SplitN(rawPart, ";", 2)[0])
+		if isAllowedGoKindTextAcceptGo(primary) {
+			return primary
+		}
+	}
+	return "text/plain"
+}
+
+func isAllowedGoKindTextAcceptGo(mime string) bool {
+	switch mime {
+	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+		return true
+	default:
+		return false
+	}
+}
+
+func isSafePublicHostnameGo(h string) bool {
+	return IsSafePublicHostname(h)
+}
+
+// IsSafeDeclarativeTwinURL reports whether raw is a safe public HTTPS declarative twin URL.
+func IsSafeDeclarativeTwinURL(raw string) bool {
+	return isSafePublicTwinURL(raw)
 }
 
 // FormatJSONWithExtractSpec formats a raw JSON/Inertia twin payload against an explicit DeclarativeExtractSpec and route params.
@@ -3496,6 +3651,9 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			} else if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
+			if qp.Charset == "cpsc_query_term" {
+				val = strings.TrimSpace(val)
+			}
 			transformed := applyParamTransformGo(val, qp.Transform)
 			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
@@ -3580,6 +3738,18 @@ func validateDeclarativeParam(val, charset string, allowValues, reserved []strin
 		for i := 0; i < len(val); i++ {
 			b := val[i]
 			if !isASCIIAlnum(b) && b != '-' {
+				return false
+			}
+		}
+		return true
+	case "cpsc_query_term":
+		trimmed := strings.TrimSpace(val)
+		if len(trimmed) < minLen || len(trimmed) > maxLen || strings.Contains(trimmed, "..") {
+			return false
+		}
+		for i := 0; i < len(trimmed); i++ {
+			b := trimmed[i]
+			if !isASCIIAlnum(b) && b != '.' && b != '_' && b != '~' && b != '-' && b != ' ' {
 				return false
 			}
 		}
@@ -4926,6 +5096,36 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave2dSportsMiscTextMode(ext.TextMode) {
 		return FormatWave2dSportsMiscTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3GovTextMode(ext.TextMode) {
+		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3PropRestIRTextMode(ext.TextMode) {
+		return FormatWave3PropRestIRTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3TradeTextMode(ext.TextMode) {
+		return FormatWave3TradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsHealthTextMode(ext.TextMode) {
+		return FormatWave3RegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3ScholarlyTextMode(ext.TextMode) {
+		return FormatWave3ScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if isWave3SecurityIntelTextMode(ext.TextMode) {
+		return formatWave3SecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3DevInfraTextMode(ext.TextMode) {
+		return FormatWave3DevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3GTINIdentityTextMode(ext.TextMode) {
+		return FormatWave3GTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3MediaLyricsTextMode(ext.TextMode) {
+		return FormatWave3MediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3FinanceTextMode(ext.TextMode) {
+		return FormatWave3FinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5726,6 +5926,63 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2UpgradedJSONMode(ext.JSONMode) {
 		return FormatWave2UpgradedJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3GovJSONMode(ext.JSONMode) {
+		return FormatWave3GovJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3EduJSONMode(ext.JSONMode) {
+		return FormatWave3EduJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3JobsPublicJSONMode(ext.JSONMode) {
+		return FormatWave3JobsPublicJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CommunityJSONMode(ext.JSONMode) {
+		return FormatWave3CommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3PropRestIRJSONMode(ext.JSONMode) {
+		return FormatWave3PropRestIRJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
+		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3TradeJSONMode(ext.JSONMode) {
+		return FormatWave3TradeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsJSONMode(ext.JSONMode) {
+		return FormatWave3RegulatorsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3RegulatorsHealthJSONMode(ext.JSONMode) {
+		return FormatWave3RegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3ScholarlyJSONMode(ext.JSONMode) {
+		return FormatWave3ScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if isWave3SecurityIntelJSONMode(ext.JSONMode) {
+		return formatWave3SecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3DevInfraJSONMode(ext.JSONMode) {
+		return FormatWave3DevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
+		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CyclingOEMsJSONMode(ext.JSONMode) {
+		return FormatWave3CyclingOEMsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3ResaleJSONMode(ext.JSONMode) {
+		return FormatWave3ResaleJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
+		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3MediaLyricsJSONMode(ext.JSONMode) {
+		return FormatWave3MediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3FinanceJSONMode(ext.JSONMode) {
+		return FormatWave3FinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3SocialCreatorJSONMode(ext.JSONMode) {
+		return FormatWave3SocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

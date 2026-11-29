@@ -119,6 +119,34 @@ export function isSsrfBlockedError(outcome: unknown, problem: unknown, blockedRe
   );
 }
 
+const TRANSIENT_SOCKET_OR_TIMEOUT_RE =
+  /fetch failed|the operation was aborted due to timeout|\btimed out\b|\btimeout\b|\beconnreset\b|\betimedout\b|\beconnrefused\b|\bepipe\b|\behostunreach\b|\benetunreach\b|socket hang up|connection reset|premature close|other side closed|\bund_err_/i;
+
+function isRetryableTransientFetchError(err: unknown, scrubbedMsg: string): boolean {
+  const errObj = err && typeof err === 'object' ? (err as { name?: unknown; code?: unknown; cause?: unknown }) : null;
+  const causeObj =
+    errObj?.cause && typeof errObj.cause === 'object'
+      ? (errObj.cause as { code?: unknown; message?: unknown })
+      : null;
+  const errCode = typeof errObj?.code === 'string' ? errObj.code : '';
+  const causeCode = typeof causeObj?.code === 'string' ? causeObj.code : '';
+  const causeMsg = typeof causeObj?.message === 'string' ? scrubResolverIpFromError(causeObj.message) : '';
+  const diag = [scrubbedMsg, errCode, causeCode, causeMsg].filter(Boolean).join(' ');
+  if (
+    isDnsNotFoundError(undefined, diag) ||
+    isSsrfBlockedError(undefined, diag) ||
+    isSchemeDowngradeError(undefined, diag) ||
+    /maxseconds budget exhausted|robots\.txt|content-signal|disallowed/i.test(diag)
+  ) {
+    return false;
+  }
+  const errName = typeof errObj?.name === 'string' ? errObj.name : '';
+  if (errName === 'TimeoutError' || errName === 'AbortError') {
+    return true;
+  }
+  return TRANSIENT_SOCKET_OR_TIMEOUT_RE.test(diag);
+}
+
 function isUnreservedAsciiByte(b: number): boolean {
   return (
     (b >= 0x41 && b <= 0x5a) || // A-Z
@@ -1004,6 +1032,25 @@ export function decodeBase64TextWireBody(base64Body: unknown, contentType?: unkn
   }
 }
 
+function trimTrailingIncompleteUtf8(bytes: Uint8Array): Uint8Array {
+  const n = bytes.byteLength;
+  if (n === 0) return bytes;
+  let i = n - 1;
+  while (i >= 0 && n - i <= 3 && (bytes[i]! & 0xc0) === 0x80) {
+    i--;
+  }
+  if (i < 0) return bytes;
+  const b = bytes[i]!;
+  let expectedLen = 1;
+  if ((b & 0xe0) === 0xc0) expectedLen = 2;
+  else if ((b & 0xf0) === 0xe0) expectedLen = 3;
+  else if ((b & 0xf8) === 0xf0) expectedLen = 4;
+  if (expectedLen > 1 && n - i < expectedLen) {
+    return bytes.subarray(0, i);
+  }
+  return bytes;
+}
+
 export function encodeBodyForWire(
   bytes: Uint8Array,
   contentType?: string,
@@ -1446,6 +1493,7 @@ export async function cloudflareOverflowFetch(
       ifNoneMatch?: string;
       ifModifiedSince?: string;
       maxBytes?: number;
+      allowTruncatedStream?: boolean;
       userAgentProfile?: string;
       minIntervalMs?: number;
       blockCrossOriginRedirects?: boolean;
@@ -1504,6 +1552,7 @@ export async function cloudflareOverflowFetch(
 
     let curUrlStr = r.url ?? '';
     let finished = false;
+    let transientRetried = false;
 
     for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
       let parsedUrl: URL;
@@ -1696,6 +1745,9 @@ export async function cloudflareOverflowFetch(
           ? r.ifModifiedSince.trim()
           : undefined;
         const callerContentType = isPrintableAsciiHeaderValue(r.contentType) ? r.contentType.trim() : undefined;
+        const callerRange = readCallerHeaderCaseInsensitive(r.headers, 'range');
+        const safeRedirectRange =
+          callerRange && /^bytes=\d*-\d*(?:,\s*\d*-\d*)*$/i.test(callerRange) ? callerRange : undefined;
 
         let reqMethod = 'GET';
         let reqBody: string | undefined;
@@ -1708,8 +1760,9 @@ export async function cloudflareOverflowFetch(
         let activeSignal!: AbortSignal;
         let cfMitigated: string | undefined;
 
-        // 3-strikes adaptive backoff on non-challenge HTTP 429 responses (up to 3 total attempts per hop).
-        for (let strike = 1; strike <= 3; strike++) {
+        // 3-strikes adaptive backoff on non-challenge HTTP 429 responses + polite single transient GET/HEAD retry.
+        let strike429 = 0;
+        for (let attempt = 1; attempt <= 4; attempt++) {
           const strikeRemainingMs = budgetDeadlineAt - Date.now();
           if (strikeRemainingMs <= 0) {
             throw new Error('maxSeconds budget exhausted');
@@ -1725,6 +1778,9 @@ export async function cloudflareOverflowFetch(
           headers.delete('set-cookie');
           if (callerAcceptLang) {
             headers.set('accept-language', callerAcceptLang);
+          }
+          if (hop > 0 && safeRedirectRange) {
+            headers.set('range', safeRedirectRange);
           }
           if (hop === 0) {
             if (callerIfNoneMatch) headers.set('if-none-match', callerIfNoneMatch);
@@ -1784,19 +1840,44 @@ export async function cloudflareOverflowFetch(
             }
           }
 
-          resp = await fetchFn(parsedUrl.toString(), {
-            method: reqMethod,
-            headers,
-            ...(reqBody !== undefined ? { body: reqBody } : {}),
-            redirect: 'manual',
-            signal: activeSignal,
-          });
+          try {
+            resp = await fetchFn(parsedUrl.toString(), {
+              method: reqMethod,
+              headers,
+              ...(reqBody !== undefined ? { body: reqBody } : {}),
+              redirect: 'manual',
+              signal: activeSignal,
+            });
+          } catch (fetchErr) {
+            const errAtMs = Date.now();
+            hostLastDone.set(host, errAtMs);
+            if (policyMinIntervalMs > 0) recordProcessHostFetch(host, errAtMs);
+            const rawFetchErrMsg = scrubResolverIpFromError(
+              fetchErr instanceof Error ? fetchErr.message : String(fetchErr),
+            );
+            const retryWaitMs = Math.max(1_000, effectivePause);
+            if (
+              !transientRetried &&
+              (reqMethod === 'GET' || reqMethod === 'HEAD') &&
+              isRetryableTransientFetchError(fetchErr, rawFetchErrMsg) &&
+              errAtMs + retryWaitMs + 500 <= budgetDeadlineAt
+            ) {
+              transientRetried = true;
+              await sleepFn(retryWaitMs);
+              const afterSleepMs = Date.now();
+              hostLastDone.set(host, afterSleepMs);
+              if (policyMinIntervalMs > 0) recordProcessHostFetch(host, afterSleepMs);
+              continue;
+            }
+            throw fetchErr;
+          }
           const doneAtMs = Date.now();
           hostLastDone.set(host, doneAtMs);
           if (policyMinIntervalMs > 0) recordProcessHostFetch(host, doneAtMs);
           cfMitigated = resp.headers.get('cf-mitigated') ?? undefined;
 
-          if (resp.status === 429 && !cfMitigated && strike < 3) {
+          if (resp.status === 429 && !cfMitigated && strike429 < 2) {
+            strike429++;
             const hdrWaf = classifyWafAndChallenge({ status: 429, headers: resp.headers });
             if (!hdrWaf) {
               const now429 = Date.now();
@@ -1805,7 +1886,7 @@ export async function cloudflareOverflowFetch(
               const waitMs =
                 exactRetryMs !== null && exactRetryMs > 0
                   ? exactRetryMs + jitterMs
-                  : strike === 1
+                  : strike429 === 1
                     ? 4_000
                     : 10_000;
               if (now429 + waitMs + 1_500 < budgetDeadlineAt) {
@@ -1877,8 +1958,15 @@ export async function cloudflareOverflowFetch(
         aggregateBatchBytes += bytes.byteLength;
 
         const isPaymentRequired = resp.status === 402;
+        const allowTruncated =
+          Boolean(r.allowTruncatedStream) &&
+          truncated &&
+          resp.status >= 200 &&
+          resp.status < 300;
         const decodedPreview =
-          !truncated && bytes.byteLength <= 98_304 ? new TextDecoder('utf-8', { fatal: false }).decode(bytes) : '';
+          (!truncated || allowTruncated) && bytes.byteLength <= 98_304
+            ? new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+            : '';
         if (resp.status === 403 && bytes.byteLength <= 512 && /^\s*forbidden redirect target:/i.test(decodedPreview)) {
           results.push({
             id: r.id,
@@ -1899,13 +1987,15 @@ export async function cloudflareOverflowFetch(
           !truncated && !isPaymentRequired
             ? classifyWafAndChallenge({ status: resp.status, headers: resp.headers, rawBody: decodedPreview })
             : null;
+        const bodyBytesForWire =
+          allowTruncated && !hasBinaryControlBytes(bytes) ? trimTrailingIncompleteUtf8(bytes) : bytes;
         const encodedBody =
           isPaymentRequired
             ? !truncated && bytes.byteLength <= 65_536
               ? encodeBodyForWire(bytes, respCt)
               : undefined
-            : includeBody && !truncated
-              ? encodeBodyForWire(bytes, respCt)
+            : includeBody && (!truncated || allowTruncated)
+              ? encodeBodyForWire(bodyBytesForWire, respCt)
               : undefined;
         const isNotModified = resp.status === 304 && Boolean(callerIfNoneMatch || callerIfModifiedSince);
         const isAutoKindSkip =
@@ -1917,7 +2007,7 @@ export async function cloudflareOverflowFetch(
         // HTTP 402 MUST ALWAYS surface as `payment_required` (status 402) even if an untrusted origin sent an oversized `> maxBytes` body (`x402_7.mjs`)!
         const outcome = isPaymentRequired
           ? 'payment_required'
-          : truncated
+          : truncated && !allowTruncated
             ? 'error'
             : wafMatch || cfMitigated
               ? 'challenge'
@@ -2011,6 +2101,7 @@ export async function cloudflareOverflowFetch(
             status: 0,
             outcome: 'error',
             problem: rawErrMsg,
+            ...(transientRetried ? { transientRetried: true } : {}),
             durationMs: Date.now() - reqStart,
           });
         }

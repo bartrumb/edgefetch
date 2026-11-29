@@ -1,0 +1,37 @@
+{
+  "adapterId": "bgp-asn",
+  "mode": "twin",
+  "inputUrl": "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335",
+  "expectedFetchUrl": "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335",
+  "mockPayload": "{\"status\":\"ok\",\"status_code\":200,\"data\":{\"type\":\"as\",\"resource\":\"13335\",\"block\":{\"resource\":\"13172-14195\",\"desc\":\"ARIN AS13172-AS14195\",\"name\":\"Administered by ARIN\"},\"holder\":\"CLOUDFLARENET - Cloudflare, Inc.\",\"announced\":true}}",
+  "expectTitleIncludes": "AS13335",
+  "expectMarkdownIncludes": [
+    "CLOUDFLARENET",
+    "Administered by ARIN",
+    "true"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"status_code\":404,\"data\":{}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://stat.ripe.net/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>RIPEstat is undergoing scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "invalid-asn-html",
+      "status": 200,
+      "inputUrl": "https://bgp.he.net/AS999999999",
+      "payload": "<!doctype html><html><head><title>AS999999999 - bgp.he.net</title></head><body><div id=\"content\">Invalid AS</div></body></html>"
+    }
+  ]
+}

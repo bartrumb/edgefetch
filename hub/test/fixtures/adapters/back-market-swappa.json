@@ -1,0 +1,42 @@
+{
+  "adapterId": "back-market-swappa",
+  "mode": "html",
+  "inputUrl": "https://swappa.com/buy/apple-iphone-14",
+  "mockPayload": "<!doctype html><html><head><title>Apple iPhone 14 Used &amp; Refurbished | Swappa</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Apple iPhone 14 (Unlocked)\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Apple\"},\"sku\":\"SWP-IP14-128\",\"description\":\"Refurbished unlocked Apple iPhone 14 tested and verified.\",\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":\"4.8\",\"reviewCount\":\"312\"},\"offers\":{\"@type\":\"AggregateOffer\",\"lowPrice\":\"349\",\"highPrice\":\"499\",\"priceCurrency\":\"USD\",\"offerCount\":\"42\"}}</script></head><body><main><h1>Apple iPhone 14 (Unlocked)</h1><table><tr><td>Storage</td><td>128 GB</td></tr><tr><td>Display</td><td>6.1-inch Super Retina XDR</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Apple iPhone 14",
+  "expectMarkdownIncludes": [
+    "Apple",
+    "349.00 - 499.00 USD",
+    "42",
+    "128 GB"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Product Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://swappa.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "backmarket-bot-need-challenge",
+      "status": 403,
+      "inputUrl": "https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568",
+      "payload": "{\"errors\":[{\"code\":\"bot-need-challenge\",\"message\":\"Forbidden\",\"challengePath\":\"/testchallengepage\"}]}"
+    },
+    {
+      "name": "cloudflare-just-a-moment",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"challenge-platform\">Checking your browser...</div></body></html>"
+    }
+  ]
+}

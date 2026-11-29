@@ -16,17 +16,14 @@ type WAFMatch struct {
 }
 
 var (
-	reWafScriptDataStrip = newLazyRegexp(`(?is)<script\b[^>]*(?:type\s*=\s*["']application/(?:ld\+)?json["']|id\s*=\s*["']__(?:NEXT|NUXT)_DATA__["'])[^>]*>.*?</script>`)
-	reWafCodeQuoteStrip  = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style)>`)
-	reWafAllScriptsStrip = newLazyRegexp(`(?is)<script\b[^>]*>.*?</script>`)
-	reWafHTMLComments    = newLazyRegexp(`(?is)<!--.*?-->`)
-	reWafAnyTag          = newLazyRegexp(`(?s)<[^>]+>`)
-	reWafTitle           = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	reWafMainOrArticle   = newLazyRegexp(`(?is)<(?:main|article)\b[^>]*>(.*?)</(?:main|article)>`)
-	reWafSubheadings     = newLazyRegexp(`(?is)<h[23]\b[^>]*>.*?</h[23]>`)
-	reWafNavBlock        = newLazyRegexp(`(?is)<nav\b[^>]*>(.*?)</nav>`)
-	reWafNavAnchor       = newLazyRegexp(`(?is)<a\b[^>]*\bhref\s*=`)
-	reWafSchemaRichType  = newLazyRegexp(`(?is)<script\b[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>[^<]*"@type"\s*:\s*(?:\[[^\]]*)?["'](?:Article|TechArticle|NewsArticle|BlogPosting|ScholarlyArticle|JobPosting|Product|SoftwareSourceCode|FAQPage|APIReference)["']`)
+	reWafHTMLComments   = newLazyRegexp(`(?is)<!--.*?-->`)
+	reWafAnyTag         = newLazyRegexp(`(?s)<[^>]+>`)
+	reWafTitle          = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
+	reWafMainOrArticle  = newLazyRegexp(`(?is)<(?:main|article)\b[^>]*>(.*?)</(?:main|article)>`)
+	reWafSubheadings    = newLazyRegexp(`(?is)<h[23]\b[^>]*>.*?</h[23]>`)
+	reWafNavBlock       = newLazyRegexp(`(?is)<nav\b[^>]*>(.*?)</nav>`)
+	reWafNavAnchor      = newLazyRegexp(`(?is)<a\b[^>]*\bhref\s*=`)
+	reWafSchemaRichType = newLazyRegexp(`(?is)<script\b[^>]*type\s*=\s*["']application/ld\+json["'][^>]*>[^<]*"@type"\s*:\s*(?:\[[^\]]*)?["'](?:Article|TechArticle|NewsArticle|BlogPosting|ScholarlyArticle|JobPosting|Product|SoftwareSourceCode|FAQPage|APIReference)["']`)
 
 	reCloudflareTitle = newLazyRegexp(`(?i)^\s*(?:just a moment\.{0,3}|attention required!\s*\|\s*cloudflare|ddos-guard|checking your browser)\s*$`)
 	reGenericTitle    = newLazyRegexp(`(?i)^\s*(?:verify you are human|human verification|pardon our interruption|access to this page has been denied|bot verification|security check)\s*$`)
@@ -52,7 +49,7 @@ func extractRawTitle(raw string) string {
 // as challenges even if they embed a footer reCAPTCHA/hCaptcha or discuss WAFs/Turnstile in prose!
 func hasStructuralContentVeto(status int, rawHTML string) (veto bool, visibleWords int) {
 	noComments := reWafHTMLComments.ReplaceAllString(rawHTML, " ")
-	visibleClean := reWafAllScriptsStrip.ReplaceAllString(reWafCodeQuoteStrip.ReplaceAllString(noComments, " "), " ")
+	visibleClean := stripWafDropBlocksLinearCSGo(noComments, true, false)
 	visibleWords = countPlainWords(visibleClean)
 
 	if status < 200 || status >= 300 {
@@ -183,7 +180,7 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, and SSR hydration JSON before body pattern matching ---
-	scrubbed := reWafCodeQuoteStrip.ReplaceAllString(reWafScriptDataStrip.ReplaceAllString(rawStr, " "), " ")
+	scrubbed := stripWafDropBlocksLinearCSGo(stripWafDropBlocksLinearCSGo(rawStr, false, true), false, false)
 	scrubbedLower := strings.ToLower(scrubbed)
 	title := extractRawTitle(scrubbed)
 	serverHdr := ""
@@ -316,7 +313,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
 			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) {
+			(strings.Contains(scrubbedLower, "making sure you're not a bot") && strings.Contains(scrubbedLower, "anubis")) ||
+			hasHashcashPoWMarkersCSGo(scrubbedLower) {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -324,6 +322,15 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 				Signals:    []string{"dom:js-pow-interstitial"},
 				Summary:    "JavaScript / proof-of-work anti-bot interstitial",
 			}
+		}
+	}
+
+	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)
+	if status == 406 && len(body) <= 16_384 {
+		hasAzureHdr := header != nil && (headerGet(header, "x-azure-ref") != "" || headerGet(header, "x-fd-healthprobe") != "")
+		vis := stripWafDropBlocksLinearCSGo(stripHTMLCommentsLinearCSGo(rawStr), true, false)
+		if m := detectAzure406WafBlockCSGo(string(body), vis, hasAzureHdr); m != nil {
+			return m
 		}
 	}
 

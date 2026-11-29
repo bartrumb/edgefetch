@@ -1,0 +1,42 @@
+{
+  "adapterId": "nasdaq-data-link",
+  "mode": "twin",
+  "inputUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5",
+  "expectedFetchUrl": "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5",
+  "mockPayload": "{\"dataset\":{\"id\":120140,\"dataset_code\":\"GDP\",\"database_code\":\"FRED\",\"name\":\"Gross Domestic Product\",\"description\":\"Gross Domestic Product, Billions of Dollars, Quarterly\",\"frequency\":\"quarterly\",\"type\":\"Time Series\",\"oldest_available_date\":\"1947-01-01\",\"newest_available_date\":\"2026-07-01\",\"column_names\":[\"Date\",\"Value\"],\"data\":[[\"2026-07-01\",29354.321],[\"2026-04-01\",29016.714]]}}",
+  "expectTitleIncludes": "Gross Domestic Product",
+  "expectMarkdownIncludes": [
+    "FRED/GDP",
+    "quarterly",
+    "2026-07-01",
+    "29354.321"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-quandl-error",
+      "status": 404,
+      "payload": "{\"quandl_error\":{\"code\":\"QECx02\",\"message\":\"You have submitted an incorrect Quandl code.\"}}"
+    },
+    {
+      "name": "incapsula-waf-403",
+      "status": 403,
+      "payload": "<html><head><title>Request Rejected</title></head><body><iframe id=\"main-iframe\" src=\"/_Incapsula_Resource?CWUDNSAI=23\"></iframe></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.nasdaq.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

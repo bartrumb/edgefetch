@@ -1,0 +1,38 @@
+{
+  "adapterId": "sourceforge-launchpad",
+  "mode": "twin",
+  "inputUrl": "https://sourceforge.net/projects/sevenzip/",
+  "expectedFetchUrl": "https://sourceforge.net/rest/p/sevenzip",
+  "mockPayload": "{\"shortname\":\"sevenzip\",\"name\":\"7-Zip\",\"short_description\":\"A free file archiver for extremely high compression.\",\"creation_date\":\"2002-02-27\",\"status\":\"active\",\"url\":\"https://sourceforge.net/projects/sevenzip/\",\"external_homepage\":\"https://www.7-zip.org/\",\"categories\":{\"topic\":[{\"fullname\":\"Archiving\"}],\"license\":[{\"fullname\":\"GNU Library or Lesser General Public License version 2.0 (LGPLv2)\"}]},\"developers\":[{\"name\":\"Igor Pavlov\",\"username\":\"ipavlov\"}]}",
+  "expectTitleIncludes": "7-Zip",
+  "expectMarkdownIncludes": [
+    "sevenzip",
+    "2002-02-27",
+    "Igor Pavlov",
+    "https://www.7-zip.org/"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Whoops, we couldn't find that page</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://sourceforge.net/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://launchpad.net/nonexistent-project",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

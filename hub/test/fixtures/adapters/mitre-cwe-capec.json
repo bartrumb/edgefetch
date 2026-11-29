@@ -1,0 +1,42 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "twin",
+  "inputUrl": "https://cwe-api.mitre.org/api/v1/cwe/weakness/79",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/weakness/79",
+  "mockPayload": "{\"Weaknesses\":[{\"ID\":\"79\",\"Name\":\"Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\",\"Abstraction\":\"Base\",\"Structure\":\"Simple\",\"Status\":\"Stable\",\"Description\":\"The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.\",\"LikelihoodOfExploit\":\"High\",\"PotentialMitigations\":[{\"Phase\":[\"Implementation\"],\"Description\":\"Use context-aware output encoding when rendering untrusted input.\"}]}]}",
+  "expectTitleIncludes": "CWE-79: Improper Neutralization of Input During Web Page Generation",
+  "expectMarkdownIncludes": [
+    "CWE-79",
+    "High",
+    "context-aware output encoding"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Weakness not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://cwe.mitre.org/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found | MITRE CWE</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>CWE portal is under scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-weaknesses-array",
+      "status": 200,
+      "payload": "{\"Weaknesses\":[]}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://cwe.mitre.org/data/definitions/79.html",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

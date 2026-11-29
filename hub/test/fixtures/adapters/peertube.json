@@ -1,0 +1,37 @@
+{
+  "adapterId": "peertube",
+  "mode": "twin",
+  "inputUrl": "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6",
+  "expectedFetchUrl": "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6",
+  "mockPayload": "{\"id\":59309,\"uuid\":\"eb2c8482-d8aa-4e21-893f-868d1df60869\",\"shortUUID\":\"v3kudnbEWnLVG5Fzormny6\",\"url\":\"https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869\",\"name\":\"PAINT features + Bye 2026 - Blender Today LIVE #294\",\"description\":\"Weekly Blender development show from Amsterdam.\",\"duration\":2712,\"views\":4210,\"likes\":315,\"publishedAt\":\"2026-11-25T16:00:00.000Z\",\"channel\":{\"displayName\":\"Blender Today\"},\"category\":{\"label\":\"Science & Technology\"},\"licence\":{\"label\":\"CC-BY\"}}",
+  "expectTitleIncludes": "PAINT features + Bye 2026",
+  "expectMarkdownIncludes": [
+    "PeerTube",
+    "Blender Today",
+    "CC-BY",
+    "Weekly Blender development show"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Video not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://video.blender.org/error",
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>PeerTube node is down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-captions-json",
+      "status": 200,
+      "payload": "{\"total\":0,\"data\":[]}"
+    }
+  ]
+}

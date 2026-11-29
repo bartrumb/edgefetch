@@ -1,0 +1,31 @@
+# Shared Go + TypeScript Declarative Site Adapter: SEC EDGAR XBRL Frames & Company Facts (#390)
+id: sec-xbrl-frames
+name: "SEC EDGAR XBRL Frames & Company Facts"
+category: finance
+description: "Extracts data.sec.gov XBRL frames, companyconcept, and bounded companyfacts JSON feeds via universalEngine to avoid duplicating sec-edgar.yaml domain claims."
+domains:
+  - efts.sec.gov
+universalEngine: true
+auth_mode: pub
+user_agent_profile: sec-edgar
+min_interval_ms: 200
+exampleUrls:
+  - "https://data.sec.gov/api/xbrl/frames/us-gaap/AccountsPayableCurrent/USD/CY2023Q4I.json"
+  - "https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/AccountsPayableCurrent.json"
+  - "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json"
+
+routes:
+  - match:
+      hosts:
+        - data.sec.gov
+      anyOf:
+        - pathPrefix: /api/xbrl/frames/
+        - pathPrefix: /api/xbrl/companyconcept/
+        - pathPrefix: /api/xbrl/companyfacts/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: sec_xbrl_frames_json

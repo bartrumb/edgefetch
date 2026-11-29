@@ -1,0 +1,35 @@
+{
+  "adapterId": "ir-portal-pack",
+  "mode": "twin",
+  "inputUrl": "https://ir.bowheadspecialty.com/news-events/press-releases/rss",
+  "expectedFetchUrl": "https://ir.bowheadspecialty.com/news-events/press-releases/rss",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Bowhead Specialty Press Releases</title><link>https://ir.bowheadspecialty.com/</link><item><title>Bowhead Specialty Announces Third Quarter 2026 Results</title><link>https://ir.bowheadspecialty.com/news-events/press-releases/detail/102/q3-2026-results</link><pubDate>Wed, 04 Nov 2026 21:00:00 GMT</pubDate><description>Gross written premiums grew 21.4% year-over-year.</description></item></channel></rss>",
+  "expectTitleIncludes": "Bowhead Specialty Press Releases",
+  "expectMarkdownIncludes": [
+    "Bowhead Specialty Announces Third Quarter 2026 Results",
+    "Gross written premiums grew 21.4%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ir.bowheadspecialty.com/error",
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-rss-shell",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Bowhead Specialty Press Releases</title></channel></rss>"
+    }
+  ]
+}

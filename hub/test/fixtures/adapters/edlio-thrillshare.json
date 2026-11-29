@@ -1,0 +1,35 @@
+{
+  "adapterId": "edlio-thrillshare",
+  "mode": "html",
+  "inputUrl": "https://www.worldcompassacademy.com/apps/news/",
+  "mockPayload": "<!doctype html><html><head><title>News | World Compass Academy</title><meta property=\"og:site_name\" content=\"World Compass Academy\"><script src=\"https://cdn.edliocdn.com/app.js\"></script></head><body><h1>School News &amp; Announcements</h1><div class=\"news-article\"><a href=\"/apps/news/article/2041\">Science Fair Winners Announced</a><p>Congratulations to all middle school STEM finalists.</p></div></body></html>",
+  "expectTitleIncludes": "School News",
+  "expectMarkdownIncludes": [
+    "World Compass Academy",
+    "Edlio",
+    "Science Fair Winners Announced"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.worldcompassacademy.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><div class=\"news-article\">Error</div></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Under Maintenance</h1><p>Portal is temporarily unavailable. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__nuxt\"></div><script src=\"/nuxt.js\"></script></body></html>"
+    }
+  ]
+}

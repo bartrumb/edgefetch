@@ -64,9 +64,13 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"changelog-roadmap-pack":   true,
 		"dealer-locator-pack":      true,
 		"ecwid":                    true,
+		"fcc-test-report":          true,
+		"ffiec-cdr":                true,
+		"granicus-govdelivery":     true,
 		"hcl-websphere-commerce":   true,
 		"hubspot-cms":              true,
 		"klevu":                    true,
+		"laserfiche-weblink":       true,
 		"medusa":                   true,
 		"midmarket-career-portals": true,
 		"nces-ipeds":               true,
@@ -77,7 +81,10 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"sap-commerce-occ":         true,
 		"spree-solidus":            true,
 		"state-sos-business":       true,
+		"taleo-full":               true,
+		"tyler-energov":            true,
 		"weather-gov":              true,
+		"wordpress-org-plugins":    true,
 		"yext-locator":             true,
 	}
 	validCats := map[string]bool{
@@ -1979,5 +1986,17 @@ func TestSetQueryParamsPreservesOrderWhenMatching(t *testing.T) {
 	}
 	if strings.Count(mDup.FetchURL, "format=") != 1 || !strings.Contains(mDup.FetchURL, "format=jsonv2") {
 		t.Fatalf("expected duplicate format param normalized to single format=jsonv2, got %q", mDup.FetchURL)
+	}
+
+	// Case-variant query param (e.g. ?EMAIL=alice@example.com on Unpaywall) MUST be stripped and replaced by canonical key.
+	upperEmail := "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?EMAIL=alice@example.com"
+	mEmail, okEmail := ResolveDeclarativeTwin(upperEmail)
+	if !okEmail || mEmail == nil {
+		t.Fatalf("expected declarative twin for %s", upperEmail)
+	}
+	if strings.Contains(strings.ToLower(mEmail.FetchURL), "alice") ||
+		strings.Contains(mEmail.FetchURL, "EMAIL=") ||
+		!strings.Contains(mEmail.FetchURL, "email=bot%40edgefetch.dev") {
+		t.Fatalf("expected ?EMAIL= stripped and replaced with email=bot@edgefetch.dev, got %q", mEmail.FetchURL)
 	}
 }

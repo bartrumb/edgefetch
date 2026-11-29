@@ -1788,6 +1788,10 @@ func collectTechDocPDFLinksDeclHTML(doc *HTMLDoc, base *url.URL) []string {
 }
 
 func runSramDocsExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
+	trimmed := strings.TrimLeft(ctx.rawHTML, "\ufeff \t\r\n")
+	if trimmed == "" || trimmed[0] == '{' || trimmed[0] == '[' || strings.IndexByte(trimmed, '<') < 0 || strings.IndexByte(trimmed, '>') < 0 {
+		return nil
+	}
 	bounded := truncateUTF8SafeFullDocGo(ctx.rawHTML, HardMaxHTMLDocChars)
 	cleaned := stripDataImageURIsDeclHTML(bounded)
 	cleaned = stripDropTagsLinearDeclHTML(cleaned, map[string]bool{

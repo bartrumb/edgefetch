@@ -1,0 +1,66 @@
+# Shared Go + TypeScript Declarative Site Adapter: Granicus GovDelivery (#202)
+id: granicus-govdelivery
+name: Granicus GovDelivery Public Bulletins
+category: public-records
+description: "Extracts public government bulletins and optional RSS feeds from Granicus GovDelivery without rewriting HTML bulletins to .rss."
+domains:
+  - content.govdelivery.com
+  - public.govdelivery.com
+auth_mode: pub
+exampleUrls:
+  - "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"
+
+routes:
+  - match:
+      pathSuffix: .rss
+      pathPrefix: /accounts/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+      maxBytes: 2097152
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - rss
+          - channel
+        itemTag: item
+        channelTitleFallbackParam: host
+        titleTemplate: "{channelTitle} ({itemCount})"
+        limit: 25
+        collectLinkVar: itemLink
+        emitTotals: true
+        itemVars:
+          title:
+            tags: [title]
+            default: Bulletin
+          itemLink:
+            tags: [link]
+          pubDate:
+            tags: [pubDate]
+            sliceMax: 24
+            default: "-"
+          desc:
+            tags: [description]
+            sliceMax: 180
+            default: "-"
+        recordFields:
+          title: "{title}"
+          url: "{itemLink}"
+          publishedAt: "{pubDate}"
+          description: "{desc}"
+          source: granicus-govdelivery
+        columns:
+          - header: Bulletin
+            template: "[{title}]({itemLink})"
+          - header: Published
+            template: "{pubDate}"
+          - header: Summary
+            template: "{desc}"
+
+htmlRoutes:
+  - id: granicus-govdelivery
+    match:
+      exactSegments: false
+    mode: govdelivery_html

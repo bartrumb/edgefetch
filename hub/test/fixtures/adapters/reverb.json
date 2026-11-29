@@ -1,0 +1,44 @@
+{
+  "adapterId": "reverb",
+  "mode": "twin",
+  "inputUrl": "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black",
+  "expectedFetchUrl": "https://api.reverb.com/api/listings/36356670",
+  "mockPayload": "{\"id\":36356670,\"make\":\"Fender\",\"model\":\"Stratocaster Knob Set\",\"finish\":\"Black\",\"year\":\"2023\",\"title\":\"Fender Stratocaster Knob Set - Black\",\"shop_name\":\"Tone Vault Music\",\"description\":\"<p>Genuine Fender Stratocaster control knob set in black.</p>\",\"condition\":{\"display_name\":\"Brand New\"},\"price\":{\"amount\":\"14.99\",\"currency\":\"USD\",\"display\":\"$14.99\"},\"shipping\":{\"rate\":{\"amount\":\"5.00\",\"currency\":\"USD\"}},\"categories\":[{\"full_name\":\"Parts / Knobs\"}],\"inventory\":8,\"state\":{\"slug\":\"live\",\"description\":\"Live\"},\"upc\":\"885978102037\",\"location\":{\"display_location\":\"Nashville, TN, United States\"},\"_links\":{\"web\":{\"href\":\"https://reverb.com/item/36356670-fender-stratocaster-knob-set-black\"}}}",
+  "expectTitleIncludes": "Fender Stratocaster Knob Set",
+  "expectMarkdownIncludes": [
+    "36356670",
+    "Fender",
+    "Brand New",
+    "14.99 USD",
+    "Tone Vault Music",
+    "885978102037"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Listing not found\"}"
+    },
+    {
+      "name": "missing-accept-version-400",
+      "status": 400,
+      "payload": "{\"message\":\"Accept-Version header is required\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://reverb.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Something went wrong</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Reverb</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

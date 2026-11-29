@@ -1,0 +1,36 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "twin",
+  "inputUrl": "https://mauicounty.portal.civicclerk.com/",
+  "expectedFetchUrl": "https://mauicounty.api.civicclerk.com/v1/Events?$top=25",
+  "mockPayload": "{\"@odata.context\":\"https://mauicounty.api.civicclerk.com/v1/$metadata#Events\",\"value\":[{\"id\":1023,\"eventName\":\"County Council Regular Meeting\",\"eventDescription\":\"Regular Council meeting for County of Maui.\",\"eventDate\":\"2026-12-04T09:00:00Z\",\"startDateTime\":\"2026-12-04T09:00:00Z\",\"isPublished\":true,\"agendaId\":5512,\"agendaName\":\"Regular Agenda\",\"categoryName\":\"County Council\",\"mediaSourcePath\":\"https://mauicounty.api.civicclerk.com/v1/Meetings/1023/Files/5512\"}]}",
+  "expectTitleIncludes": "County Council Regular Meeting",
+  "expectMarkdownIncludes": [
+    "County Council Regular Meeting",
+    "2026-12-04T09:00:00Z",
+    "Regular Agenda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Event not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://mauicounty.api.civicclerk.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-odata-value",
+      "status": 200,
+      "payload": "{\"@odata.context\":\"https://mauicounty.api.civicclerk.com/v1/$metadata#Events\",\"value\":[]}"
+    }
+  ]
+}

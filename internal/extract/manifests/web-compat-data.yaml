@@ -1,0 +1,91 @@
+# Shared Go + TypeScript Declarative Site Adapter: Web Compatibility Data (#339)
+id: web-compat-data
+name: Web Compatibility & Baseline Data
+category: developer
+description: "Extracts browser compatibility and Web Platform Baseline data from api.webstatus.dev, @mdn/browser-compat-data, caniuse-db, web-features JSON, and caniuse.com HTML."
+domains:
+  - api.webstatus.dev
+  - caniuse.com
+  - www.caniuse.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json"
+  - "https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json"
+  - "https://api.webstatus.dev/v1/features/aborting"
+  - "https://cdn.jsdelivr.net/npm/web-features/data.json"
+  - "https://caniuse.com/css-grid"
+
+routes:
+  - match:
+      hosts:
+        - api.webstatus.dev
+      pathPrefix: /v1/features/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: web_compat_json
+
+  - match:
+      hosts:
+        - raw.githubusercontent.com
+      pathPrefix: /mdn/browser-compat-data/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: web_compat_json
+
+  - match:
+      hosts:
+        - raw.githubusercontent.com
+      pathPrefix: /Fyrd/caniuse/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: web_compat_json
+
+  - match:
+      hosts:
+        - cdn.jsdelivr.net
+      exactSegments: true
+      pathEquals:
+        - /npm/web-features/data.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/json
+      headers:
+        Range: bytes=0-524287
+      maxBytes: 1048576
+    extract:
+      textMode: web_compat_json
+
+htmlRoutes:
+  - id: web-compat-data
+    match:
+      hosts:
+        - caniuse.com
+        - www.caniuse.com
+      exactSegments: true
+      pathSegments:
+        - param: feature
+          charset: pkg
+          reserved:
+            - ciu
+            - feeds
+            - about
+            - usage-table
+            - compare
+            - index
+    mode: caniuse_html

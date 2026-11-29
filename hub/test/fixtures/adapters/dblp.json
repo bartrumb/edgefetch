@@ -1,0 +1,43 @@
+{
+  "adapterId": "dblp",
+  "mode": "twin",
+  "inputUrl": "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2",
+  "expectedFetchUrl": "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2",
+  "mockPayload": "{\"result\":{\"hits\":{\"@total\":\"1\",\"hit\":[{\"info\":{\"title\":\"Attention Is All You Need.\",\"authors\":{\"author\":[{\"text\":\"Ashish Vaswani\"},{\"text\":\"Noam Shazeer\"}]},\"venue\":\"NIPS\",\"year\":\"2017\",\"key\":\"conf/nips/VaswaniSPUJGKP17\",\"ee\":\"https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html\",\"url\":\"https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17\"}}]}}}",
+  "expectTitleIncludes": "DBLP Search Results",
+  "expectMarkdownIncludes": [
+    "Attention Is All You Need",
+    "Ashish Vaswani",
+    "NIPS",
+    "2017"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://dblp.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "anubis-pow-challenge",
+      "status": 202,
+      "inputUrl": "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html",
+      "payload": "<!doctype html><html><head><title>Making sure you're not a bot!</title><script id=\"anubis_version\" type=\"application/json\">\"v1.27.0\"</script><script id=\"anubis_challenge\" type=\"application/json\">{\"challenge\":\"abc\"}</script></head><body><h1>Making sure you're not a bot!</h1></body></html>"
+    },
+    {
+      "name": "empty-hits-json",
+      "status": 200,
+      "payload": "{\"result\":{\"hits\":{\"@total\":\"0\",\"hit\":[]}}}"
+    }
+  ]
+}

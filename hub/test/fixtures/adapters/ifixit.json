@@ -1,0 +1,38 @@
+{
+  "adapterId": "ifixit",
+  "mode": "twin",
+  "inputUrl": "https://www.ifixit.com/api/2.0/guides/41537",
+  "expectedFetchUrl": "https://www.ifixit.com/api/2.0/guides/41537",
+  "mockPayload": "{\"guideid\":41537,\"title\":\"Bicycle Chain Replacement\",\"category\":\"Bicycle\",\"subject\":\"Bicycle Chain\",\"difficulty\":\"Moderate\",\"time_required\":\"15 - 30 minutes\",\"summary\":\"Replace a worn bicycle chain using a chain tool and master link pliers.\",\"url\":\"https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537\",\"tools\":[{\"text\":\"Chain Tool\"},{\"text\":\"Master Link Pliers\"}],\"parts\":[{\"text\":\"11-Speed Bicycle Chain\"}],\"steps\":[{\"stepid\":1,\"title\":\"Remove Old Chain\",\"lines\":[{\"text_raw\":\"Shift onto the smallest cog and open the quick link with master link pliers.\"}]},{\"stepid\":2,\"title\":\"Size and Install New Chain\",\"lines\":[{\"text_raw\":\"Match link count to the old chain and thread through the derailleur cage.\"}]}]}",
+  "expectTitleIncludes": "Bicycle Chain Replacement",
+  "expectMarkdownIncludes": [
+    "41537",
+    "Moderate",
+    "Chain Tool",
+    "11-Speed Bicycle Chain",
+    "Remove Old Chain"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":true,\"message\":\"Guide not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ifixit.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is temporarily unavailable due to scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

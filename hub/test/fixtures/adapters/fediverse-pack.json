@@ -1,0 +1,37 @@
+{
+  "adapterId": "fediverse-pack",
+  "mode": "twin",
+  "inputUrl": "https://misskey.io/notes/au4n1wud00cl0t3s",
+  "expectedFetchUrl": "https://misskey.io/api/notes/show",
+  "mockPayload": "{\"id\":\"au4n1wud00cl0t3s\",\"createdAt\":\"2026-11-29T00:01:36.133Z\",\"user\":{\"name\":\"Test User\",\"username\":\"testuser\",\"host\":null},\"text\":\"Hello from Misskey fediverse note!\",\"visibility\":\"public\",\"reactionCount\":15}",
+  "expectTitleIncludes": "@testuser@misskey.io",
+  "expectMarkdownIncludes": [
+    "Misskey",
+    "@testuser@misskey.io",
+    "Hello from Misskey fediverse note!"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"message\":\"No such note.\",\"code\":\"NO_SUCH_NOTE\",\"id\":\"972a\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://misskey.io/error",
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>Misskey server is under maintenance.</p></body></html>"
+    },
+    {
+      "name": "anubis-pow-shell",
+      "status": 200,
+      "inputUrl": "https://gehirneimer.de/",
+      "payload": "<!doctype html><html lang=\"en\"><head><title>Making sure you're not a bot!</title><script id=\"anubis_version\" type=\"application/json\">\"v1.27.0\"</script></head><body><p>Making sure you're not a bot! Protected by Anubis.</p></body></html>"
+    }
+  ]
+}

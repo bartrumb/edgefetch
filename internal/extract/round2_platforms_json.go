@@ -302,7 +302,61 @@ func round2FormatODSDataset(parsed any, host string) *DeclarativeFormattedDoc {
 	metas, _ := obj["metas"].(map[string]any)
 	def, _ := metas["default"].(map[string]any)
 	if id == "" || def == nil {
-		return nil
+		results, hasList := obj["results"].([]any)
+		if !hasList || len(results) == 0 {
+			return nil
+		}
+		var recs []map[string]any
+		var sb strings.Builder
+		totalF, _ := jsonValueToFloat(obj["total_count"])
+		total := max(int(totalF), len(results))
+		title := host + " Opendatasoft catalog"
+		sb.WriteString("# " + round2Inline(title) + "\n\n")
+		round2Bullet(&sb, "Portal", "`"+host+"` (Opendatasoft)")
+		round2Bullet(&sb, "Datasets", round2Countf("%d total (showing %d)", total, min(len(results), round2MaxRecords)))
+		sb.WriteString("\n")
+		round2TableHeader(&sb, []string{"Dataset", "Dataset ID", "Publisher", "Modified"})
+		for _, el := range results {
+			if len(recs) >= round2MaxRecords {
+				break
+			}
+			dm, ok := el.(map[string]any)
+			if !ok {
+				continue
+			}
+			did := round2Plain(dm["dataset_id"], 160)
+			dmetas, _ := dm["metas"].(map[string]any)
+			ddef, _ := dmetas["default"].(map[string]any)
+			if did == "" || ddef == nil {
+				continue
+			}
+			dt := round2Plain(ddef["title"], 240)
+			if dt == "" {
+				dt = did
+			}
+			dp := round2Plain(ddef["publisher"], 160)
+			dmMod := round2Plain(ddef["modified"], 40)
+			round2TableRow(&sb, []string{round2Cell(dt), "`" + did + "`", round2Cell(dp), round2Cell(sliceRunesMax(dmMod, 10))})
+			rec := map[string]any{"datasetId": did, "title": dt}
+			if dp != "" {
+				rec["publisher"] = dp
+			}
+			if dmMod != "" {
+				rec["modified"] = dmMod
+			}
+			recs = append(recs, rec)
+		}
+		if len(recs) == 0 {
+			return nil
+		}
+		return &DeclarativeFormattedDoc{
+			Title:     title,
+			Markdown:  sb.String(),
+			Records:   recs,
+			Total:     round2Total(total),
+			Returned:  round2Total(len(recs)),
+			Truncated: wave2dDevBoolPtr(total > len(recs)),
+		}
 	}
 	title := round2Plain(def["title"], 300)
 	if title == "" {
@@ -387,6 +441,9 @@ func round2FormatTaleo(parsed any, host string, params map[string]string) *Decla
 		return nil
 	}
 	if unavailable, _ := obj["careerSectionUnAvailable"].(bool); unavailable {
+		return nil
+	}
+	if len(reqs) == 0 {
 		return nil
 	}
 	total := len(reqs)
@@ -497,7 +554,71 @@ func round2FormatShopifyStorefront(parsed any, host string) *DeclarativeFormatte
 	data, _ := obj["data"].(map[string]any)
 	prod, _ := data["product"].(map[string]any)
 	if prod == nil {
-		return nil
+		prodConn, _ := data["products"].(map[string]any)
+		colTitle := ""
+		if prodConn == nil {
+			if col, ok := data["collection"].(map[string]any); ok {
+				colTitle = round2Plain(col["title"], 200)
+				prodConn, _ = col["products"].(map[string]any)
+			}
+		}
+		if prodConn == nil {
+			return nil
+		}
+		pNodes := wave3StoreExtractGraphQLNodes(prodConn)
+		if len(pNodes) == 0 {
+			return nil
+		}
+		var recs []map[string]any
+		var links []string
+		var sb strings.Builder
+		docTitle := "Shopify Storefront Catalog"
+		if colTitle != "" {
+			docTitle = colTitle + " — Storefront Catalog"
+		}
+		sb.WriteString("# " + round2Inline(docTitle) + "\n\n")
+		round2Bullet(&sb, "Store", "`"+host+"`")
+		sb.WriteString("\n")
+		round2TableHeader(&sb, []string{"Product", "Vendor", "Price", "Handle"})
+		for _, p := range pNodes {
+			if len(recs) >= round2MaxRecords {
+				break
+			}
+			pt := round2Plain(p["title"], 200)
+			if pt == "" {
+				continue
+			}
+			ph := round2Plain(p["handle"], 160)
+			pv := round2Plain(p["vendor"], 120)
+			pu := wave2dDevValidHTTPS(jsonScalarToString(p["onlineStoreUrl"]))
+			if pu == "" && ph != "" && host != "" {
+				pu = "https://" + host + "/products/" + url.PathEscape(ph)
+			}
+			pp := ""
+			if pr, ok := p["priceRange"].(map[string]any); ok {
+				pp = round2Money(pr["minVariantPrice"])
+			}
+			if pu != "" {
+				links = append(links, pu)
+			}
+			round2TableRow(&sb, []string{round2Link(pt, pu), round2Cell(pv), round2Cell(pp), round2Cell(ph)})
+			rec := map[string]any{"title": pt, "handle": ph}
+			if pv != "" {
+				rec["vendor"] = pv
+			}
+			if pp != "" {
+				rec["price"] = pp
+			}
+			if pu != "" {
+				rec["url"] = pu
+			}
+			recs = append(recs, rec)
+		}
+		if len(recs) == 0 {
+			return nil
+		}
+		return &DeclarativeFormattedDoc{Title: docTitle, Markdown: sb.String(), Links: links, Records: recs,
+			Total: round2Total(len(pNodes)), Returned: round2Total(len(recs)), Truncated: wave2dDevBoolPtr(len(pNodes) > len(recs))}
 	}
 	title := round2Plain(prod["title"], 300)
 	if title == "" {
@@ -576,14 +697,13 @@ func round2FormatShopifyStorefront(parsed any, host string) *DeclarativeFormatte
 	}
 	var variants []map[string]any
 	if vs, ok := prod["variants"].(map[string]any); ok {
-		nodes, _ := vs["nodes"].([]any)
-		if len(nodes) > 0 {
+		vNodes := wave3StoreExtractGraphQLNodes(vs)
+		if len(vNodes) > 0 {
 			sb.WriteString("\n## Variants\n\n")
 			round2TableHeader(&sb, []string{"Variant", "SKU", "Price", "Compare At", "Available"})
 		}
-		for _, n := range nodes {
-			vm, ok := n.(map[string]any)
-			if !ok || len(variants) >= round2MaxRecords {
+		for _, vm := range vNodes {
+			if len(variants) >= round2MaxRecords {
 				continue
 			}
 			vt := round2Plain(vm["title"], 160)

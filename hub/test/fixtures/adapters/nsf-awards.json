@@ -1,0 +1,43 @@
+{
+  "adapterId": "nsf-awards",
+  "mode": "twin",
+  "inputUrl": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346",
+  "expectedFetchUrl": "https://api.nsf.gov/services/v1/awards/2535346.json",
+  "mockPayload": "{\"response\":{\"award\":[{\"id\":\"2535346\",\"agency\":\"NSF\",\"title\":\"EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway\",\"awardeeName\":\"University of Nebraska-Lincoln\",\"awardeeCity\":\"LINCOLN\",\"awardeeStateCode\":\"NE\",\"pdPIName\":\"Brigitte Tenhumberg\",\"fundsObligatedAmt\":\"1749000\",\"date\":\"08/25/2026\",\"startDate\":\"03/15/2027\",\"expDate\":\"02/28/2030\",\"fundProgramName\":\"EGF-EPSCoR Graduate Fellowship\",\"abstractText\":\"The National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.\"}]}}",
+  "expectTitleIncludes": "EPSCoR Graduate Fellowship Program",
+  "expectMarkdownIncludes": [
+    "2535346",
+    "University of Nebraska-Lincoln",
+    "Brigitte Tenhumberg",
+    "$1,749,000"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"response\":{\"award\":[]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.nsf.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-award-array-200",
+      "status": 200,
+      "payload": "{\"response\":{\"award\":[]}}"
+    },
+    {
+      "name": "empty-csr-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.nsf.gov/awardsearch/",
+      "payload": "<!doctype html><html lang=\"en\"><head><title>Award Details - NSF Award Search</title></head><body><app-root></app-root><script src=\"main.js\" type=\"module\"></script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "adapterId": "sec-xbrl-frames",
+  "mode": "twin",
+  "inputUrl": "https://data.sec.gov/api/xbrl/frames/us-gaap/AccountsPayableCurrent/USD/CY2023Q4I.json",
+  "expectedFetchUrl": "https://data.sec.gov/api/xbrl/frames/us-gaap/AccountsPayableCurrent/USD/CY2023Q4I.json",
+  "mockPayload": "{\"taxonomy\":\"us-gaap\",\"tag\":\"AccountsPayableCurrent\",\"ccp\":\"CY2023Q4I\",\"uom\":\"USD\",\"label\":\"Accounts Payable, Current\",\"description\":\"Carrying value as of the balance sheet date of liabilities incurred.\",\"pts\":3909,\"data\":[{\"accn\":\"0000320193-24-000006\",\"cik\":320193,\"entityName\":\"Apple Inc.\",\"loc\":\"US-CA\",\"end\":\"2023-12-30\",\"val\":58146000000},{\"accn\":\"0000789019-24-000008\",\"cik\":789019,\"entityName\":\"MICROSOFT CORP\",\"loc\":\"US-WA\",\"end\":\"2023-12-31\",\"val\":17697000000}]}",
+  "expectTitleIncludes": "Accounts Payable, Current",
+  "expectMarkdownIncludes": [
+    "us-gaap",
+    "AccountsPayableCurrent",
+    "CY2023Q4I",
+    "Apple Inc.",
+    "58146000000"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-s3-nosuchkey",
+      "status": 404,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.sec.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SEC</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

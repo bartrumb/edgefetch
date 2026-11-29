@@ -1,0 +1,37 @@
+{
+  "adapterId": "ul-product-iq",
+  "mode": "html",
+  "inputUrl": "https://iq.ul.com/",
+  "mockPayload": "<!doctype html><html><head><title>UL iQ Certification Directory</title><meta name=\"description\" content=\"UL iQ certification directory for UL 2849 and UL 2271 e-bike electrical systems.\"></head><body><main><h1>UL iQ Micromobility Certifications</h1><p>Certified to ANSI/CAN/UL 2849 and UL 2271 under File E512345 (CCN: QGNS).</p><table><thead><tr><th>File Number</th><th>Standard</th><th>Company</th><th>Rating</th></tr></thead><tbody><tr><td>E512345</td><td>UL 2849</td><td>Acme Drive Systems</td><td>48V E-Bike System</td></tr><tr><td>E529876</td><td>UL 2271</td><td>Acme Battery Co</td><td>500 Wh Li-Ion Pack</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "UL iQ",
+  "expectMarkdownIncludes": [
+    "UL 2849",
+    "UL 2271",
+    "E512345",
+    "QGNS"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://iq.ul.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "ul-prospector-blocked",
+      "status": 403,
+      "inputUrl": "https://productiq.ulprospector.com/",
+      "payload": "<!doctype html><html><head><title>Warning: Blocked - UL Prospector</title></head><body><h1>Access Denied</h1><p>Warning: Blocked - UL Prospector</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

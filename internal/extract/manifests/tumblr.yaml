@@ -1,0 +1,52 @@
+# Shared Go + TypeScript Declarative Site Adapter: Tumblr (#395)
+id: tumblr
+name: Tumblr Blogs & Posts
+category: commerce-social
+description: "Extracts Tumblr blog info and posts via official api.tumblr.com/v2/blog/ JSON (TUMBLR_API_KEY) and www.tumblr.com SSR HTML (___INITIAL_STATE___ + og:*), avoiding PoW-gated *.tumblr.com subdomains."
+domains:
+  - api.tumblr.com
+  - www.tumblr.com
+auth_mode: key
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://www.tumblr.com/staff"
+  - "https://www.tumblr.com/staff/828009069026721792/premium-just-got-better"
+  - "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"
+
+routes:
+  - match:
+      hosts:
+        - api.tumblr.com
+      pathPrefix: /v2/blog/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: tumblr_api_json
+
+htmlRoutes:
+  - id: tumblr
+    match:
+      hosts:
+        - www.tumblr.com
+      reservedFirstSegment:
+        - dashboard
+        - liked
+        - search
+        - login
+        - register
+        - settings
+        - explore
+        - following
+        - activity
+        - inbox
+        - help
+        - policy
+        - privacy
+        - terms
+      exactSegments: false
+    mode: tumblr_html

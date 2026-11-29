@@ -1,0 +1,39 @@
+# Shared Go + TypeScript Declarative Site Adapter: OFAC SDN Sanctions List & Actions (#276)
+id: ofac-sdn
+name: OFAC SDN Sanctions List & Actions
+category: public-records
+description: "Bounded Range-streaming XML scanner for OFAC SDN.XML (<= 2 MiB) plus recent-actions and sanctions program HTML extraction on ofac.treasury.gov."
+domains:
+  - sanctionslistservice.ofac.treas.gov
+  - ofac.treasury.gov
+auth_mode: pub
+exampleUrls:
+  - "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML"
+  - "https://ofac.treasury.gov/recent-actions"
+
+routes:
+  - match:
+      hosts:
+        - sanctionslistservice.ofac.treas.gov
+      exactSegments: true
+      pathEquals:
+        - /api/PublicationPreview/exports/SDN.XML
+        - /api/PublicationPreview/exports/CONS_PRIM.XML
+        - /api/PublicationPreview/exports/SDN_ENHANCED.XML
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/xml
+      headers:
+        Range: bytes=0-2097151
+      maxBytes: 2097152
+    extract:
+      textMode: ofac_sdn_xml
+
+htmlRoutes:
+  - id: ofac-sdn
+    match:
+      hosts:
+        - ofac.treasury.gov
+      exactSegments: false
+    mode: ofac_html

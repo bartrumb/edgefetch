@@ -2087,6 +2087,15 @@ func extractSquareOnlineHTML(rawURL, rawHTML, slice string) *PostFetchSiteResult
 	if !hasMarker {
 		return nil
 	}
+	// Yield Square restaurant / online-menu verticals to #257 square-toast-menu (`square_toast_menu_html`).
+	if strings.Contains(rawHTML, `"selectedVertical":"restaurant"`) ||
+		strings.Contains(rawHTML, `"selectedVertical": "restaurant"`) ||
+		strings.Contains(rawHTML, `"quick-serve-restaurant"`) ||
+		strings.Contains(rawHTML, "/shop/online-menu/") ||
+		strings.Contains(rawURL, "/shop/online-menu/") ||
+		strings.Contains(rawHTML, `"Online Menu"`) {
+		return nil
+	}
 	if res := extractGenericCommerceProductHTML(rawURL, rawHTML, "square-online"); res != nil {
 		return res
 	}

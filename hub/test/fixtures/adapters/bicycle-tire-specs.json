@@ -1,0 +1,38 @@
+{
+  "adapterId": "bicycle-tire-specs",
+  "mode": "html",
+  "inputUrl": "https://www.maxxis.com/us/tire/minion-dhf/",
+  "mockPayload": "<!doctype html><html><head><title>Minion DHF - Maxxis Tires</title><meta name=\"description\" content=\"The standard by which all aggressive trail and enduro tires are measured.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Maxxis Minion DHF\",\"sku\":\"TB00090100\",\"gtin13\":\"4717784035123\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Maxxis\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"98.00\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Minion DHF</h1><p>Available in 60 TPI and 120 TPI casings with 3C MaxxTerra and 3C MaxxGrip compounds, Foldable bead, Tubeless Ready (TR). Reference SKU 25-145 excluded from ETRTO.</p><table><thead><tr><th>Size</th><th>ETRTO</th><th>TPI</th><th>Bead</th><th>Weight</th><th>Compound</th></tr></thead><tbody><tr><td>29 x 2.50</td><td>63-622</td><td>60 TPI</td><td>Foldable</td><td>1015 g</td><td>3C MaxxTerra</td></tr><tr><td>27.5 x 2.50</td><td>63-584</td><td>120 TPI</td><td>Foldable</td><td>965 g</td><td>3C MaxxGrip</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Minion DHF",
+  "expectMarkdownIncludes": [
+    "63-622",
+    "63-584",
+    "29 x 2.50",
+    "60 TPI",
+    "3C MaxxTerra",
+    "Foldable"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.maxxis.com/error",
+      "payload": "<!doctype html><html><head><title>Kenda Tire | Corporate | Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is temporarily unavailable due to scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/bundle.js\"></script></body></html>"
+    }
+  ]
+}

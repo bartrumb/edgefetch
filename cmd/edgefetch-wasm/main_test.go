@@ -133,6 +133,29 @@ func TestWasmReactorExportsRoundTrip(t *testing.T) {
 	if strLen == 0 || strings.Contains(string(wasmOutBuf[:strLen]), "<script") || !strings.HasPrefix(string(wasmOutBuf[:strLen]), "Hi") {
 		t.Fatalf("unexpected efCallRawStr output: %q", string(wasmOutBuf[:strLen]))
 	}
+
+	// post_extract_html via efCallRaw with htmlByteLen meta-pair split
+	paradoxHTML := `<!doctype html><html><head><title>Account Manager II | FedEx Careers</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Account Manager II","hiringOrganization":{"@type":"Organization","name":"FedEx"},"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Memphis","addressRegion":"TN","addressCountry":"US"}},"description":"Manage enterprise shipping accounts across regional territories."}</script><script>window.oliviaChatConfig = {"clientId":"fedex"};</script></head><body><h1>Account Manager II</h1></body></html>`
+	curMD := "# Account Manager II"
+	postMeta := `{"op":"post_extract_html","meta":{"baseUrl":"https://careers.fedex.com/account-manager-ii/job/P25-397759-1","htmlByteLen":` + strconv.Itoa(len(paradoxHTML)) + `}}`
+	_ = efInPtr(uint32(len(postMeta) + len(paradoxHTML) + len(curMD)))
+	copy(wasmInBuf, postMeta)
+	copy(wasmInBuf[len(postMeta):], paradoxHTML)
+	copy(wasmInBuf[len(postMeta)+len(paradoxHTML):], curMD)
+	postLen := efCallRaw(uint32(len(postMeta)), uint32(len(postMeta)+len(paradoxHTML)+len(curMD)))
+	if postLen == 0 || !strings.Contains(string(wasmOutBuf[:postLen]), `"ok":true`) || !strings.Contains(string(wasmOutBuf[:postLen]), `"extractorId":"paradox-olivia"`) {
+		t.Fatalf("unexpected post_extract_html efCallRaw output: %q", string(wasmOutBuf[:postLen]))
+	}
+	// Non-matching page via post_extract_html raw meta-pair returns ok:false
+	emptyHTML := `<!doctype html><html><head><title>Blank</title></head><body><p>Nothing special here.</p></body></html>`
+	negMeta := `{"op":"post_extract_html","meta":{"baseUrl":"https://example.org/plain","htmlByteLen":` + strconv.Itoa(len(emptyHTML)) + `}}`
+	_ = efInPtr(uint32(len(negMeta) + len(emptyHTML)))
+	copy(wasmInBuf, negMeta)
+	copy(wasmInBuf[len(negMeta):], emptyHTML)
+	negLen := efCallRaw(uint32(len(negMeta)), uint32(len(negMeta)+len(emptyHTML)))
+	if negLen == 0 || !strings.Contains(string(wasmOutBuf[:negLen]), `"ok":false`) {
+		t.Fatalf("expected post_extract_html ok:false for non-matching page, got: %q", string(wasmOutBuf[:negLen]))
+	}
 }
 
 func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {

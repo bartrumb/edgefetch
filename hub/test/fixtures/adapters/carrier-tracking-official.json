@@ -1,0 +1,36 @@
+{
+  "adapterId": "carrier-tracking-official",
+  "mode": "twin",
+  "inputUrl": "https://apis.usps.com/tracking/v3/tracking/9400111899223344556677",
+  "expectedFetchUrl": "https://apis.usps.com/tracking/v3/tracking/9400111899223344556677",
+  "mockPayload": "{\"trackingNumber\":\"9400111899223344556677\",\"statusCategory\":\"Delivered\",\"status\":\"Delivered, In/At Mailbox\",\"statusSummary\":\"Your item was delivered in or at the mailbox at 1:14 pm on November 26, 2026 in WASHINGTON, DC 20260.\",\"mailClass\":\"USPS Ground Advantage\",\"expectedDeliveryDate\":\"2026-11-26\",\"trackingEvents\":[{\"eventType\":\"Delivered, In/At Mailbox\",\"eventTimestamp\":\"2026-11-26T13:14:00-05:00\",\"eventCity\":\"WASHINGTON\",\"eventState\":\"DC\",\"eventZIP\":\"20260\"}]}",
+  "expectTitleIncludes": "USPS Tracking: 9400111899223344556677",
+  "expectMarkdownIncludes": [
+    "9400111899223344556677",
+    "Delivered, In/At Mailbox",
+    "WASHINGTON, DC, 20260"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"error\":{\"code\":\"401\",\"message\":\"Missing or malformed access token.\",\"errors\":[{\"title\":\"invalid_token\"}]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apis.usps.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><p>Scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "tracking-not-found",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"404\",\"message\":\"Tracking number not found\"}}"
+    }
+  ]
+}

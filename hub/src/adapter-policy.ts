@@ -16,6 +16,7 @@ export const USER_AGENT_PROFILES: Readonly<Record<string, string>> = {
   openstreetmap: 'EdgeFetch/2.7 (bot@edgefetch.dev; osm-polite-client)',
   'sec-edgar': 'EdgeFetch/2.7 (bot@edgefetch.dev; sec-edgar-client)',
   usajobs: 'EdgeFetch/2.7 (bot@edgefetch.dev; usajobs-client)',
+  musicbrainz: 'EdgeFetch/2.7 (bot@edgefetch.dev; musicbrainz-client)',
 };
 
 export interface AdapterPolicy {
@@ -25,6 +26,8 @@ export interface AdapterPolicy {
   maxCacheTtlMs?: number;
   maxConcurrent?: number;
   strictRobots?: boolean;
+  maxFetchBytes?: number;
+  allowTruncatedStream?: boolean;
 }
 
 export function isValidUserAgentHeaderValue(ua: string): boolean {

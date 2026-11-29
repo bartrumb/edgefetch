@@ -1,0 +1,36 @@
+{
+  "adapterId": "healthcare-gov-marketplace",
+  "mode": "twin",
+  "inputUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/search",
+  "expectedFetchUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/search",
+  "mockPayload": "{\"plans\":[{\"id\":\"11512NC0100020\",\"name\":\"Blue Advantage Silver 3500\",\"metal_level\":\"Silver\",\"type\":\"EPO\",\"premium\":412.5,\"premium_w_credit\":124.2,\"issuer\":{\"name\":\"Blue Cross and Blue Shield of North Carolina\"}}],\"total\":1}",
+  "expectTitleIncludes": "HealthCare.gov Marketplace Plans",
+  "expectMarkdownIncludes": [
+    "11512NC0100020",
+    "Blue Advantage Silver 3500",
+    "Silver"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-no-key",
+      "status": 401,
+      "payload": "{\"message\":\"No API key found in request\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://marketplace.api.healthcare.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>System Maintenance</title></head><body><p>HealthCare.gov is undergoing scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-plans",
+      "status": 200,
+      "payload": "{\"plans\":[]}"
+    }
+  ]
+}

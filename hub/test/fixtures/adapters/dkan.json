@@ -1,8 +1,8 @@
 {
   "adapterId": "dkan",
   "mode": "twin",
-  "inputUrl": "https://data.medicaid.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
-  "expectedFetchUrl": "https://data.medicaid.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
+  "inputUrl": "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
+  "expectedFetchUrl": "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
   "mockPayload": "{\"results\":[{\"utilization_type\":\"FFSU\",\"state\":\"AK\",\"ndc\":\"00002010102\",\"labeler_code\":\"00002\",\"product_code\":\"0101\",\"package_size\":\"02\",\"year\":\"1991\",\"quarter\":\"4\",\"suppression_used\":\"true\",\"product_name\":\"AMMONIUM C\",\"units_reimbursed\":null,\"number_of_prescriptions\":null,\"total_amount_reimbursed\":null,\"medicaid_amount_reimbursed\":null,\"non_medicaid_amount_reimbursed\":null},{\"utilization_type\":\"FFSU\",\"state\":\"AK\",\"ndc\":\"00002026002\",\"labeler_code\":\"00002\",\"product_code\":\"0260\",\"package_size\":\"02\",\"year\":\"1991\",\"quarter\":\"4\",\"suppression_used\":\"true\",\"product_name\":\"DELTALIN  \",\"units_reimbursed\":null,\"number_of_prescriptions\":null,\"total_amount_reimbursed\":null,\"medicaid_amount_reimbursed\":null,\"non_medicaid_amount_reimbursed\":null},{\"utilization_type\":\"FFSU\",\"state\":\"AK\",\"ndc\":\"00002032702\",\"labeler_code\":\"00002\",\"product_code\":\"0327\",\"package_size\":\"02\",\"year\":\"1991\",\"quarter\":\"4\",\"suppression_used\":\"true\",\"product_name\":\"V-CILLIN K\",\"units_reimbursed\":null,\"number_of_prescriptions\":null,\"total_amount_reimbursed\":null,\"medicaid_amount_reimbursed\":null,\"non_medicaid_amount_reimbursed\":null}],\"count\":2476814,\"schema\":{\"13d1f0b9-d8c1-5a73-92f7-fd249d8e4b2b\":{\"fields\":{\"utilization_type\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Utilization Type\"},\"state\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"State\"},\"ndc\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"NDC\"},\"labeler_code\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Labeler Code\"},\"product_code\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Product Code\"},\"package_size\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Package Size\"},\"year\":{\"type\":\"int\",\"mysql_type\":\"int\",\"description\":\"Year\"},\"quarter\":{\"type\":\"int\",\"mysql_type\":\"int\",\"description\":\"Quarter\"},\"suppression_used\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Suppression Used\"},\"product_name\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Product Name\"},\"units_reimbursed\":{\"type\":\"numeric\",\"precision\":\"14\",\"scale\":\"3\",\"mysql_type\":\"decimal\",\"description\":\"Units Reimbursed\"},\"number_of_prescriptions\":{\"type\":\"int\",\"mysql_type\":\"int\",\"description\":\"Number of Prescriptions\"},\"total_amount_reimbursed\":{\"type\":\"numeric\",\"precision\":\"14\",\"scale\":\"2\",\"mysql_type\":\"decimal\",\"description\":\"Total Amount Reimbursed\"},\"medicaid_amount_reimbursed\":{\"type\":\"numeric\",\"precision\":\"12\",\"scale\":\"2\",\"mysql_type\":\"decimal\",\"description\":\"Medicaid Amount Reimbursed\"},\"non_medicaid_amount_reimbursed\":{\"type\":\"numeric\",\"precision\":\"12\",\"scale\":\"2\",\"mysql_type\":\"decimal\",\"description\":\"Non Medicaid Amount Reimbursed\"}}}},\"query\":{\"limit\":3,\"resources\":[{\"id\":\"13d1f0b9-d8c1-5a73-92f7-fd249d8e4b2b\",\"alias\":\"t\"}],\"offset\":0,\"count\":true,\"results\":true,\"schema\":true,\"keys\":true,\"format\":\"json\",\"rowIds\":false,\"properties\":[\"utilization_type\",\"state\",\"ndc\",\"labeler_code\",\"product_code\",\"package_size\",\"year\",\"quarter\",\"suppression_used\",\"product_name\",\"units_reimbursed\",\"number_of_prescriptions\",\"total_amount_reimbursed\",\"medicaid_amount_reimbursed\",\"non_medicaid_amount_reimbursed\"]}}\n",
   "expectMarkdownIncludes": [
     "2476814 total",
@@ -16,9 +16,20 @@
       "payload": "{\"message\":\"Not found\",\"status\":404}"
     },
     {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.healthcare.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
       "name": "maintenance-or-block",
       "status": 503,
       "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-dataset-array",
+      "status": 200,
+      "payload": "[]"
     }
   ]
 }

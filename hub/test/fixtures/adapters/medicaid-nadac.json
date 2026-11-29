@@ -1,0 +1,36 @@
+{
+  "adapterId": "medicaid-nadac",
+  "mode": "twin",
+  "inputUrl": "https://data.medicaid.gov/dataset/fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+  "expectedFetchUrl": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+  "mockPayload": "{\"@type\":\"dcat:Dataset\",\"identifier\":\"fbb83258-11c7-47f5-8b18-5f8e79f7e704\",\"title\":\"NADAC (National Average Drug Acquisition Cost) 2026\",\"description\":\"Weekly National Average Drug Acquisition Cost pricing file for covered outpatient drugs.\",\"modified\":\"2026-11-25\",\"publisher\":{\"data\":{\"name\":\"Center for Medicaid and CHIP Services\"}},\"distribution\":[{\"data\":{\"format\":\"csv\",\"downloadURL\":\"https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-11-25-2026.csv\"}}]}",
+  "expectTitleIncludes": "NADAC",
+  "expectMarkdownIncludes": [
+    "fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+    "National Average Drug Acquisition Cost",
+    "Center for Medicaid and CHIP Services"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.medicaid.gov/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Under maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-dkan-react-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>CMS Medicaid Data</title><meta property=\"og:title\" content=\"CMS Medicaid Data\"/></head><body><div id=\"root\"></div><script src=\"/static/js/main.js\"></script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "adapterId": "geometrygeeks-99spokes",
+  "mode": "html",
+  "inputUrl": "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/",
+  "mockPayload": "<!doctype html><html><head><title>Geometry Details: Specialized Stumpjumper EVO 2021</title><meta name=\"description\" content=\"Frame geometry table for Specialized Stumpjumper EVO 2021 across S1-S6 sizes.\"></head><body><main><h1>Specialized Stumpjumper EVO 2021</h1><table class=\"table table-condensed table-hover table-striped bike-geometry-table\"><thead><tr><th>Metric</th><th>S2</th><th>S3</th><th>S4</th></tr></thead><tbody><tr><td>Reach</td><td>425</td><td>448</td><td>475</td></tr><tr><td>Stack</td><td>611</td><td>620</td><td>629</td></tr><tr><td>Head Angle</td><td>64.5</td><td>64.5</td><td>64.5</td></tr><tr><td>Seat Angle</td><td>76.9</td><td>76.9</td><td>76.9</td></tr><tr><td>Chainstay</td><td>438</td><td>438</td><td>443</td></tr><tr><td>Wheelbase</td><td>1192</td><td>1218</td><td>1253</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Specialized Stumpjumper EVO 2021",
+  "expectMarkdownIncludes": [
+    "Reach",
+    "448",
+    "Stack",
+    "620",
+    "Wheelbase",
+    "1253"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://geometrygeeks.bike/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-waf-block",
+      "status": 403,
+      "inputUrl": "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp",
+      "payload": "<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1><p>You are unable to access 99spokes.com</p></body></html>"
+    },
+    {
+      "name": "empty-next-spa-shell",
+      "status": 200,
+      "inputUrl": "https://99spokes.com/bikes/specialized/2024/stumpjumper-comp",
+      "payload": "<!doctype html><html><head><title>99 Spokes</title></head><body><div id=\"__next\"></div><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{}}}</script></body></html>"
+    }
+  ]
+}

@@ -83,29 +83,29 @@ jobs:
       # Budgets are unchanged and no test is dropped: each runs in exactly one of the two steps.
       - name: Run tests with ThreadSanitizer race detector (-race) & coverage
         env:
-          CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms)$'
+          CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms|TestWave3CommunityNegativeShellsAndPerfBudget|TestWave3CyclingComponentsM7PerfBudget|TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestWave3CyclingOEMsM7RegressionsAndPerfBudget|TestWave3DevInfraHTMLAndCWSScan|TestWave3DevM7StreamingAndLatencyFixes|TestWave3EduM7CanvasFalsePositiveAndEdlioLatency|TestWave3FinanceM7SECCompanyFactsStreamingLatency|TestWave3GovM7PreemptionsAndLatency|TestWave3JobsM7ParadoxOliviaLatency|TestWave3ResaleM7RegressionsAndPerfBudget|TestWave3SecurityIntelHTMLExtractorsAndFixtures|TestWave3SocialCreatorFixturesGoldenAndNegativeShells|TestWave3StoreAddonsPreemptionAnd2MBPerfBudget|TestM3MultiPassEntitySanitizeMarkdownAndPerf)$'
         run: go test -v -race -count=1 -skip "$CPU_BUDGET_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
         env:
-          CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms)$'
+          CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms|TestWave3CommunityNegativeShellsAndPerfBudget|TestWave3CyclingComponentsM7PerfBudget|TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestWave3CyclingOEMsM7RegressionsAndPerfBudget|TestWave3DevInfraHTMLAndCWSScan|TestWave3DevM7StreamingAndLatencyFixes|TestWave3EduM7CanvasFalsePositiveAndEdlioLatency|TestWave3FinanceM7SECCompanyFactsStreamingLatency|TestWave3GovM7PreemptionsAndLatency|TestWave3JobsM7ParadoxOliviaLatency|TestWave3ResaleM7RegressionsAndPerfBudget|TestWave3SecurityIntelHTMLExtractorsAndFixtures|TestWave3SocialCreatorFixturesGoldenAndNegativeShells|TestWave3StoreAddonsPreemptionAnd2MBPerfBudget|TestM3MultiPassEntitySanitizeMarkdownAndPerf)$'
         run: |
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract | tee cpu-budget.log
-          test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 4
+          test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 19
 
       - name: Run native Go fuzzing smoke suite
         run: |
-          go test -fuzz=FuzzRobotsParseAndMatch -fuzztime=2s ./internal/politeness
-          go test -fuzz=FuzzParseRetryAfter -fuzztime=2s ./internal/politeness
-          go test -fuzz=FuzzIsPublicIP -fuzztime=2s ./internal/politeness
-          go test -fuzz=FuzzClassify -fuzztime=2s ./internal/classify
-          go test -fuzz=FuzzExtractHTML -fuzztime=2s ./internal/extract
-          go test -fuzz=FuzzParseLlmsTxt -fuzztime=2s ./internal/extract
-          go test -fuzz=FuzzExtractPDFPureGo -fuzztime=2s ./internal/extract
-          go test -fuzz=FuzzDeclarativeFormat -fuzztime=2s ./internal/extract
-          go test -fuzz=FuzzBotAuthVerifyRequest -fuzztime=2s ./internal/botauth
-          go test -fuzz=FuzzValidateCustomHeaders -fuzztime=2s ./internal/crawl
-          go test -fuzz=FuzzPublicHTTPS -fuzztime=2s ./internal/crawl
+          go test -run '^FuzzRobotsParseAndMatch$' -fuzz=FuzzRobotsParseAndMatch -fuzztime=2s ./internal/politeness
+          go test -run '^FuzzParseRetryAfter$' -fuzz=FuzzParseRetryAfter -fuzztime=2s ./internal/politeness
+          go test -run '^FuzzIsPublicIP$' -fuzz=FuzzIsPublicIP -fuzztime=2s ./internal/politeness
+          go test -run '^FuzzClassify$' -fuzz=FuzzClassify -fuzztime=2s ./internal/classify
+          go test -run '^FuzzExtractHTML$' -fuzz=FuzzExtractHTML -fuzztime=2s ./internal/extract
+          go test -run '^FuzzParseLlmsTxt$' -fuzz=FuzzParseLlmsTxt -fuzztime=2s ./internal/extract
+          go test -run '^FuzzExtractPDFPureGo$' -fuzz=FuzzExtractPDFPureGo -fuzztime=2s ./internal/extract
+          go test -run '^FuzzDeclarativeFormat$' -fuzz=FuzzDeclarativeFormat -fuzztime=2s ./internal/extract
+          go test -run '^FuzzBotAuthVerifyRequest$' -fuzz=FuzzBotAuthVerifyRequest -fuzztime=2s ./internal/botauth
+          go test -run '^FuzzValidateCustomHeaders$' -fuzz=FuzzValidateCustomHeaders -fuzztime=2s ./internal/crawl
+          go test -run '^FuzzPublicHTTPS$' -fuzz=FuzzPublicHTTPS -fuzztime=2s ./internal/crawl
 
       - name: Run allocation microbenchmarks & WASI WebAssembly build check
         run: |

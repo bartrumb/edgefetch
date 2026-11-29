@@ -1,0 +1,35 @@
+{
+  "adapterId": "eeoc-litigation",
+  "mode": "html",
+  "inputUrl": "https://www.eeoc.gov/newsroom/boss-man-tacos-pay-42000-eeoc-sexual-harassment-suit",
+  "mockPayload": "<!doctype html><html><head><title>Boss Man Tacos to Pay $42,000 in EEOC Sexual Harassment Suit | U.S. Equal Employment Opportunity Commission</title><meta name=\"description\" content=\"EEOC enforcement litigation release.\"></head><body><main class=\"usa-section\" id=\"main-content\"><article class=\"usa-prose press_release\"><div class=\"press-release__site-subheading\"><span class=\"press-release__site-subheading-label\">Press Release</span> 11-25-2026</div><h1><span>Boss Man Tacos to Pay $42,000 in EEOC Sexual Harassment Suit</span></h1><p>The U.S. Equal Employment Opportunity Commission announced that Boss Man Tacos will pay $42,000 and furnish significant equitable relief to settle a federal sexual harassment and retaliation lawsuit filed under Title VII of the Civil Rights Act.</p><p><a href=\"/newsroom/eeoc-litigation-updates\">More EEOC Litigation Releases</a></p></article></main></body></html>",
+  "expectTitleIncludes": "Boss Man Tacos to Pay $42,000 in EEOC Sexual Harassment Suit",
+  "expectMarkdownIncludes": [
+    "EEOC",
+    "$42,000",
+    "11-25-2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | U.S. Equal Employment Opportunity Commission</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.eeoc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+# Shared Go + TypeScript Declarative Site Adapter: HealthCare.gov Marketplace API (#295)
+id: healthcare-gov-marketplace
+name: "HealthCare.gov Marketplace API"
+category: research-health
+description: "CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan Detail API (HEALTHCARE_GOV_API_KEY) with healthcare.gov HTML fallback."
+domains:
+  - marketplace.api.healthcare.gov
+  - www.healthcare.gov
+  - healthcare.gov
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://marketplace.api.healthcare.gov/api/v1/plans/search"
+  - "https://marketplace.api.healthcare.gov/api/v1/states"
+  - "https://www.healthcare.gov/glossary/affordable-care-act/"
+
+routes:
+  - match:
+      hosts:
+        - marketplace.api.healthcare.gov
+      pathPrefix: /api/v1/plans/search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"household":{"income":52000,"people":[{"age":30,"aptc_eligible":true,"uses_tobacco":false}]},"market":"Individual","place":{"zipcode":"27360","state":"NC","countyfips":"37057"},"year":2026}'
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: healthcare_marketplace_json
+
+  - match:
+      hosts:
+        - marketplace.api.healthcare.gov
+      anyOf:
+        - pathPrefix: /api/v1/states
+        - pathPrefix: /api/v1/counties/
+        - pathPrefix: /api/v1/plans/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: GET
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: healthcare_marketplace_json
+
+htmlRoutes:
+  - id: healthcare-gov-marketplace
+    match:
+      hosts:
+        - www.healthcare.gov
+        - healthcare.gov
+      exactSegments: false
+    mode: healthcare_gov_html

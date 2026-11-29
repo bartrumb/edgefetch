@@ -1,0 +1,109 @@
+# Shared Go + TypeScript Declarative Site Adapter: Research Repository Pack (#312)
+id: research-repo-pack
+name: Open Research Repositories (Zenodo, Figshare, Dryad, OSF)
+category: research-health
+description: "Extracts open datasets and research artifacts from Zenodo (/records HTML, direct /api/records), Figshare (API + /articles upgrade), Dryad (API + /dataset HTML), and OSF (HTML + direct api.osf.io) while honoring robots.txt disallows."
+domains:
+  - zenodo.org
+  - www.zenodo.org
+  - api.figshare.com
+  - figshare.com
+  - www.figshare.com
+  - datadryad.org
+  - www.datadryad.org
+  - api.osf.io
+  - osf.io
+  - www.osf.io
+auth_mode: pub
+min_interval_ms: 5000
+strict_robots: true
+exampleUrls:
+  - "https://zenodo.org/records/24485086"
+  - "https://api.figshare.com/v2/articles/35148283"
+  - "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625"
+  - "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625"
+
+routes:
+  - match:
+      hosts:
+        - zenodo.org
+        - www.zenodo.org
+      pathPrefix: /api/records/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: research_repo_pack_json
+
+  - match:
+      hosts:
+        - api.figshare.com
+      pathPrefix: /v2/articles/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: research_repo_pack_json
+
+  - match:
+      hosts:
+        - figshare.com
+        - www.figshare.com
+      pathPrefix: /articles/
+      scanSegment:
+        scanLast: true
+        param: articleId
+        charset: digits
+        minLen: 4
+        maxLen: 16
+    twin:
+      fetchUrl: "https://api.figshare.com/v2/articles/{articleId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: research_repo_pack_json
+
+  - match:
+      hosts:
+        - datadryad.org
+        - www.datadryad.org
+      pathPrefix: /api/v2/datasets/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: research_repo_pack_json
+
+  - match:
+      hosts:
+        - api.osf.io
+      pathPrefix: /v2/nodes/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: research_repo_pack_json
+
+htmlRoutes:
+  - id: research-repo-pack
+    match:
+      hosts:
+        - zenodo.org
+        - www.zenodo.org
+        - figshare.com
+        - www.figshare.com
+        - datadryad.org
+        - www.datadryad.org
+        - osf.io
+        - www.osf.io
+      exactSegments: false
+    mode: research_repo_pack_html

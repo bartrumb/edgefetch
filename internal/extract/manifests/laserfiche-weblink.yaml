@@ -5,6 +5,9 @@ category: public-records
 description: "Universal Laserfiche WebLink adapter for city and county records portals. DocView.aspx and Browse.aspx links that carry id and repo (as WebLink share links do) upgrade to the anonymous JSON services the viewer itself calls: document name, folder path, template, created/modified dates, page count and metadata fields, or a folder listing with links. No cookies or login are used; the CookieCheck redirect only guards the HTML shell."
 domains:
   - cc-publicdocs.santa-ana.org
+  - records.hawaiicounty.gov
+  - docs.southbendin.gov
+  - weblink.winterspringsfl.org
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 3000

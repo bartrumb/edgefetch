@@ -1,0 +1,133 @@
+# Shared Go + TypeScript Declarative Site Adapter: NeoGov GovernmentJobs & SchoolJobs (#226)
+id: neogov
+name: "NeoGov GovernmentJobs & SchoolJobs"
+category: jobs
+description: "Extracts structured public-sector job feeds and postings from NeoGov GovernmentJobs and SchoolJobs RSS/JSON/HTML while strictly honoring robots.txt."
+domains:
+  - governmentjobs.com
+  - www.governmentjobs.com
+  - "*.governmentjobs.com"
+  - schooljobs.com
+  - www.schooljobs.com
+  - "*.schooljobs.com"
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://www.governmentjobs.com/careers/lacounty/rss"
+  - "https://www.governmentjobs.com/careers/lacounty"
+  - "https://www.schooljobs.com/careers/lausd"
+
+routes:
+  # 1. NeoGov RSS job feeds (/careers/<agency>/rss or *.rss)
+  - match:
+      anyOf:
+        - hosts:
+            - governmentjobs.com
+            - www.governmentjobs.com
+            - "*.governmentjobs.com"
+            - schooljobs.com
+            - www.schooljobs.com
+            - "*.schooljobs.com"
+          pathSuffix: /rss
+          exactSegments: false
+        - hosts:
+            - governmentjobs.com
+            - www.governmentjobs.com
+            - "*.governmentjobs.com"
+            - schooljobs.com
+            - www.schooljobs.com
+            - "*.schooljobs.com"
+          pathSuffix: .rss
+          exactSegments: false
+    twin:
+      id: neogov-rss
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - rss
+          - channel
+        itemTag: item
+        titleTemplate: "NeoGov Public Sector Jobs ({itemCount})"
+        emptyText: "No open positions currently listed."
+        limit: 50
+        requireItemVar: jTitle
+        collectLinkVar: jLink
+        emitTotals: true
+        itemVars:
+          jTitle:
+            tags: [title]
+          jLink:
+            tags: [link]
+          dept:
+            tags: [category, department]
+            default: "-"
+          loc:
+            tags: [location]
+            default: "-"
+          pubDate:
+            tags: [pubDate]
+            sliceMax: 16
+            default: "-"
+        recordFields:
+          title: "{jTitle}"
+          url: "{jLink}"
+          department: "{dept}"
+          location: "{loc}"
+          postedAt: "{pubDate}"
+          source: neogov
+        columns:
+          - header: Role
+            template: "[{jTitle}]({jLink})"
+          - header: Department
+            template: "{dept}"
+          - header: Location
+            template: "{loc}"
+          - header: Published
+            template: "{pubDate}"
+
+  # 2. NeoGov JSON endpoints (/api/... or *.json)
+  - match:
+      anyOf:
+        - hosts:
+            - governmentjobs.com
+            - www.governmentjobs.com
+            - "*.governmentjobs.com"
+            - schooljobs.com
+            - www.schooljobs.com
+            - "*.schooljobs.com"
+          pathPrefix: /api/
+          exactSegments: false
+        - hosts:
+            - governmentjobs.com
+            - www.governmentjobs.com
+            - "*.governmentjobs.com"
+            - schooljobs.com
+            - www.schooljobs.com
+            - "*.schooljobs.com"
+          pathSuffix: .json
+          exactSegments: false
+    twin:
+      id: neogov-json
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: neogov_json
+
+htmlRoutes:
+  - id: neogov
+    mode: neogov_html
+    match:
+      hosts:
+        - governmentjobs.com
+        - www.governmentjobs.com
+        - "*.governmentjobs.com"
+        - schooljobs.com
+        - www.schooljobs.com
+        - "*.schooljobs.com"
+      exactSegments: false

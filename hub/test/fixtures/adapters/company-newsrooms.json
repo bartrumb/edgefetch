@@ -1,0 +1,35 @@
+{
+  "adapterId": "company-newsrooms",
+  "mode": "twin",
+  "inputUrl": "https://residence.prowly.com/rss",
+  "expectedFetchUrl": "https://residence.prowly.com/rss",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Residence Newsroom</title><link>https://residence.prowly.com/</link><item><title>Residence Launches New Architecture Anthology</title><link>https://residence.prowly.com/12345-architecture-anthology</link><pubDate>Tue, 10 Nov 2026 10:00:00 +0000</pubDate><description>Annual hardcover volume highlighting Nordic residential design.</description></item></channel></rss>",
+  "expectTitleIncludes": "Residence Newsroom",
+  "expectMarkdownIncludes": [
+    "Residence Launches New Architecture Anthology",
+    "Nordic residential design"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://residence.prowly.com/error",
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This newsroom is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-rss-shell",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Residence Newsroom</title></channel></rss>"
+    }
+  ]
+}

@@ -93,4 +93,30 @@ func TestWave2bCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
 	if !strings.Contains(scrubbed, "limit=25") {
 		t.Fatalf("ScrubTwinURLSecrets dropped non-secret query param: %q", scrubbed)
 	}
+
+	// 7. M7 preemption guard: domain-specific ExistingExtractorIDs must suppress companion discovery (aem, shopify-storefront-graphql),
+	//    while generic platform fallbacks (shopify, aem, schema-*) continue allowing companion discovery.
+	aemAndStorefrontHTML := `<!doctype html><html><head><link rel="stylesheet" href="/etc.clientlibs/site.css"/><script>const storefrontAccessToken = "c6f547549c3f539b991db94e4c0fb111";</script></head><body><div class="aem-Grid"></div></body></html>`
+	for _, domainSpecificID := range []string{
+		"gs1-us-datahub",
+		"recharge-bold-subscriptions",
+		"suspension-cockpit-compat",
+		"bicycle-brake-docs",
+		"cargo-ebike-oems",
+		"arc-xp",
+		"smartetailing",
+	} {
+		if suppressed := DiscoverPlatformCompanionTwin(aemAndStorefrontHTML, PlatformTwinDiscoveryInput{
+			PageURL:             "https://www.example.com/products/widget",
+			ExistingExtractorID: domainSpecificID,
+		}); suppressed.Matched {
+			t.Fatalf("expected domain-specific ExistingExtractorID=%q to suppress companion twin, got %+v", domainSpecificID, suppressed)
+		}
+	}
+	if genericShopify := DiscoverPlatformCompanionTwin(aemAndStorefrontHTML, PlatformTwinDiscoveryInput{
+		PageURL:             "https://www.example.com/products/widget",
+		ExistingExtractorID: "shopify",
+	}); !genericShopify.Matched || genericShopify.AdapterID != "shopify-storefront-graphql" {
+		t.Fatalf("expected generic ExistingExtractorID=shopify to keep shopify-storefront-graphql companion discovery working, got %+v", genericShopify)
+	}
 }

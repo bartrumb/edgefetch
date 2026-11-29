@@ -1,0 +1,38 @@
+{
+  "adapterId": "vendor-csaf",
+  "mode": "twin",
+  "inputUrl": "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json",
+  "expectedFetchUrl": "https://security.access.redhat.com/data/csaf/v2/advisories/2026/rhsa-2026_88339.json",
+  "mockPayload": "{\"document\":{\"category\":\"csaf_security_advisory\",\"csaf_version\":\"2.0\",\"title\":\"Red Hat Security Advisory: openssl security update\",\"aggregate_severity\":{\"text\":\"Important\"},\"publisher\":{\"name\":\"Red Hat Product Security\",\"namespace\":\"https://access.redhat.com\"},\"tracking\":{\"id\":\"RHSA-2026:88339\",\"status\":\"final\",\"current_release_date\":\"2026-11-20T10:00:00Z\"},\"notes\":[{\"category\":\"summary\",\"text\":\"An update for openssl is now available for Red Hat Enterprise Linux 9.\"}]},\"vulnerabilities\":[{\"cve\":\"CVE-2026-10001\",\"title\":\"openssl: buffer overread in TLS handshake\",\"cwe\":{\"id\":\"CWE-125\"},\"scores\":[{\"cvss_v3\":{\"baseScore\":7.5}}]}]}",
+  "expectTitleIncludes": "RHSA-2026:88339",
+  "expectMarkdownIncludes": [
+    "Red Hat Product Security",
+    "Important",
+    "CVE-2026-10001",
+    "7.5",
+    "CWE-125"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"CSAF advisory not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://security.access.redhat.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Service temporarily unavailable for maintenance.</p></body></html>"
+    },
+    {
+      "name": "okta-auth-error-html",
+      "status": 410,
+      "payload": "<!doctype html><html><head><title>CAE-XAUTH-ERR</title></head><body><h1>REAUTH REQUIRED</h1></body></html>"
+    }
+  ]
+}

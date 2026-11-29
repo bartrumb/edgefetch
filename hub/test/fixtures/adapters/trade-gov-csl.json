@@ -1,0 +1,43 @@
+{
+  "adapterId": "trade-gov-csl",
+  "mode": "twin",
+  "inputUrl": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+  "expectedFetchUrl": "https://data.trade.gov/consolidated_screening_list/v1/search?q=example",
+  "mockPayload": "{\"total\":1,\"offset\":0,\"results\":[{\"id\":\"el-10023\",\"entity_number\":\"10023\",\"name\":\"EXAMPLE MICROELECTRONICS CORP.\",\"type\":\"Entity\",\"source\":\"Entity List (EL) - Bureau of Industry and Security\",\"programs\":[\"EAR\"],\"alt_names\":[\"Example Electronics Co.\"],\"addresses\":[{\"address\":\"100 High Tech Rd\",\"city\":\"Shenzhen\",\"country\":\"CN\"}],\"source_information_url\":\"https://www.bis.gov/regulations/ear/744\"}]}",
+  "expectTitleIncludes": "Trade.gov CSL Search: example",
+  "expectMarkdownIncludes": [
+    "EXAMPLE MICROELECTRONICS CORP.",
+    "Entity List (EL)",
+    "EAR",
+    "CN"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{ \"statusCode\": 404, \"message\": \"Resource not found\" }"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.trade.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This service is undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "missing-subscription-key-401",
+      "status": 401,
+      "payload": "{ \"statusCode\": 401, \"message\": \"Access denied due to missing subscription key. Make sure to include subscription key when making requests to an API.\" }"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.trade.gov/consolidated-screening-list",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

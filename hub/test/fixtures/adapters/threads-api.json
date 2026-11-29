@@ -1,0 +1,42 @@
+{
+  "adapterId": "threads-api",
+  "mode": "twin",
+  "inputUrl": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography",
+  "expectedFetchUrl": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography",
+  "mockPayload": "{\"id\":\"17841400000000001\",\"username\":\"edgefetch_dev\",\"name\":\"EdgeFetch Developer\",\"threads_biography\":\"Open web extraction, structured records, and protocol adapters.\"}",
+  "expectTitleIncludes": "EdgeFetch Developer",
+  "expectMarkdownIncludes": [
+    "17841400000000001",
+    "@edgefetch_dev",
+    "Open web extraction, structured records, and protocol adapters."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"error\":{\"message\":\"Invalid OAuth access token\",\"type\":\"OAuthException\",\"code\":190}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"message\":\"Unsupported get request.\",\"code\":100}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.threads.net/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell-threads-html",
+      "status": 200,
+      "inputUrl": "https://www.threads.net/@threads",
+      "payload": "<!doctype html><html><head><title>Threads</title></head><body><div id=\"root\"></div><div id=\"splash-screen\"></div></body></html>"
+    }
+  ]
+}

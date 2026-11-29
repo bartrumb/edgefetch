@@ -1,0 +1,39 @@
+{
+  "adapterId": "fed-h15-datadownload",
+  "mode": "twin",
+  "inputUrl": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn",
+  "expectedFetchUrl": "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn",
+  "mockPayload": "\"Series Description\",\"Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis\"\n\"Unit:\",\"Percent:_Per_Year\"\n\"Multiplier:\",\"1\"\n\"Currency:\",\"NA\"\n\"Unique Identifier:\",\"H15/H15/RIFLGFCY10_N.B\"\n\"Time Period\",\"RIFLGFCY10_N.B\"\n2026-11-23,4.25\n2026-11-24,4.28\n2026-11-25,4.22\n",
+  "expectTitleIncludes": "Federal Reserve H.15",
+  "expectMarkdownIncludes": [
+    "H15/H15/RIFLGFCY10_N.B",
+    "Percent:_Per_Year",
+    "2026-11-23",
+    "4.25",
+    "2026-11-25",
+    "4.22"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found - Federal Reserve</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.federalreserve.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Request Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "unsupported-html-response",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Data Download Program</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

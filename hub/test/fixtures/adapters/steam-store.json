@@ -1,0 +1,45 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://store.steampowered.com/app/620/Portal_2/",
+  "expectedFetchUrl": "https://store.steampowered.com/api/appdetails?appids=620",
+  "mockPayload": "{\"620\":{\"success\":true,\"data\":{\"type\":\"game\",\"name\":\"Portal 2\",\"steam_appid\":620,\"is_free\":false,\"short_description\":\"The Perpetual Testing Initiative has been expanded to allow you to design co-op puzzles for you and your friends!\",\"developers\":[\"Valve\"],\"publishers\":[\"Valve\"],\"price_overview\":{\"currency\":\"USD\",\"initial\":999,\"final\":999,\"discount_percent\":0,\"final_formatted\":\"$9.99\"},\"genres\":[{\"id\":\"1\",\"description\":\"Action\"},{\"id\":\"25\",\"description\":\"Adventure\"}],\"release_date\":{\"coming_soon\":false,\"date\":\"Apr 18, 2011\"},\"metacritic\":{\"score\":95}}}}",
+  "expectTitleIncludes": "Portal 2",
+  "expectMarkdownIncludes": [
+    "620",
+    "Valve",
+    "$9.99",
+    "Action, Adventure",
+    "95"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-appdetails-false",
+      "status": 404,
+      "payload": "{\"99999999\":{\"success\":false}}"
+    },
+    {
+      "name": "appreviews-html-homepage-redirect",
+      "status": 200,
+      "inputUrl": "https://store.steampowered.com/appreviews/620?json=1",
+      "payload": "<!doctype html><html><head><title>Welcome to Steam</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://store.steampowered.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://store.steampowered.com/app/620/agecheck",
+      "payload": "<!doctype html><html><head><title>Steam Store</title></head><body><div id=\"app\"></div><div class=\"app_agegate\"></div></body></html>"
+    }
+  ]
+}

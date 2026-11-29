@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: BentoBox (#256)
+id: bentobox
+name: "BentoBox Restaurant Menus & Venues"
+category: commerce-social
+description: "Extracts restaurant menus, sections, items, prices, and FoodEstablishment metadata from BentoBox (getbento.com) sites and custom restaurant domains."
+domains:
+  - getbento.com
+  - www.getbento.com
+  - "*.getbento.com"
+  - www.gramercytavern.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.gramercytavern.com/dining-room-menu/"
+  - "https://www.getbento.com/"
+
+htmlRoutes:
+  - id: bentobox
+    match:
+      exactSegments: false
+    mode: bentobox_html

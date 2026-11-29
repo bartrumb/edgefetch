@@ -712,15 +712,23 @@ describe('Tier 1 Part 2 — Internal-Only Dealer Hook & Closed-API Refusals', ()
       }
     }
 
-    // 3. GET /v1/extractors
+    // 3. GET /v1/extractors (Option A: allow public consumer #352 qbp-frame-brands, never internal dealer portal/domains or exact IDs)
     const exRes = await hub.extractors();
     assert.equal(exRes.status, 200);
     const exSerialized = JSON.stringify(exRes.body).toLowerCase();
-    for (const needle of internalNeedles) {
+    for (const needle of ['dealer-portal-internal', 'qbp.com', 'b2b.qbp.com', 'jbi.bike', 'hlc.bike']) {
       assert.equal(
         exSerialized.includes(needle),
         false,
         `Public /v1/extractors must NEVER expose "${needle}"`,
+      );
+    }
+    const exIds = (exRes.body?.extractors ?? []).map((e) => String(e.id).toLowerCase());
+    for (const exactId of ['qbp', 'jbi', 'hlc']) {
+      assert.equal(
+        exIds.includes(exactId),
+        false,
+        `Public /v1/extractors must NEVER expose exact ID "${exactId}"`,
       );
     }
 

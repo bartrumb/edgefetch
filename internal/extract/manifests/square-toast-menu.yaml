@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: Square Online Restaurant & Toast Menus (#257)
+# NOTE: Deliberately claims order.toasttab.com (never toasttab.com / www.toasttab.com / *.toasttab.com)
+#       and runs universally via universalEngine: true for *.square.site restaurant verticals (square.site is a private PSL suffix).
+id: square-toast-menu
+name: "Square Online Restaurant & Toast Online Ordering Menus"
+category: commerce-social
+description: "Extracts Square Online restaurant __BOOTSTRAP_STATE__ menus and Toast order.toasttab.com online ordering menus while rejecting Cloudflare challenges and empty shells."
+domains:
+  - order.toasttab.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 2000
+max_concurrent: 1
+exampleUrls:
+  - "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR"
+  - "https://rinconmx-restaurant.square.site/"
+
+htmlRoutes:
+  - id: square-toast-menu
+    match:
+      exactSegments: false
+    mode: square_toast_menu_html

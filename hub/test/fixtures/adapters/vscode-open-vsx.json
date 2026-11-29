@@ -1,0 +1,38 @@
+{
+  "adapterId": "vscode-open-vsx",
+  "mode": "twin",
+  "inputUrl": "https://open-vsx.org/api/esbenp/prettier-vscode",
+  "expectedFetchUrl": "https://open-vsx.org/api/esbenp/prettier-vscode",
+  "mockPayload": "{\"namespace\":\"esbenp\",\"name\":\"prettier-vscode\",\"version\":\"11.0.0\",\"displayName\":\"Prettier - Code formatter\",\"description\":\"Code formatter using prettier\",\"license\":\"MIT\",\"downloadCount\":5420000,\"averageRating\":4.6,\"timestamp\":\"2026-10-28T11:30:00Z\",\"publishedBy\":{\"loginName\":\"esbenp\"},\"repository\":\"https://github.com/prettier/prettier-vscode\",\"files\":{\"download\":\"https://open-vsx.org/api/esbenp/prettier-vscode/11.0.0/file/esbenp.prettier-vscode-11.0.0.vsix\"}}",
+  "expectTitleIncludes": "Prettier - Code formatter",
+  "expectMarkdownIncludes": [
+    "esbenp.prettier-vscode",
+    "11.0.0",
+    "MIT",
+    "5420000"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Extension esbenp.missing not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://open-vsx.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-marketplace-shell",
+      "status": 200,
+      "inputUrl": "https://marketplace.visualstudio.com/items?itemName=missing.ext",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

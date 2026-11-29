@@ -1,0 +1,38 @@
+{
+  "adapterId": "artifact-hub",
+  "mode": "twin",
+  "inputUrl": "https://artifacthub.io/packages/helm/ingress-nginx/ingress-nginx",
+  "expectedFetchUrl": "https://artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx",
+  "mockPayload": "{\"package_id\":\"00000000-0000-0000-0000-000000000001\",\"name\":\"ingress-nginx\",\"display_name\":\"ingress-nginx\",\"category_display_name\":\"Networking\",\"description\":\"Ingress controller for Kubernetes using NGINX as a reverse proxy and load balancer\",\"version\":\"4.11.3\",\"app_version\":\"1.11.3\",\"license\":\"Apache-2.0\",\"stars\":1450,\"home_url\":\"https://kubernetes.github.io/ingress-nginx/\",\"repository\":{\"name\":\"ingress-nginx\",\"organization_display_name\":\"Kubernetes\",\"url\":\"https://kubernetes.github.io/ingress-nginx\"},\"readme\":\"# ingress-nginx\\n\\nNGINX Ingress Controller.\"}",
+  "expectTitleIncludes": "ingress-nginx",
+  "expectMarkdownIncludes": [
+    "4.11.3",
+    "1.11.3",
+    "Apache-2.0",
+    "Kubernetes"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://artifacthub.io/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-csr-shell",
+      "status": 200,
+      "inputUrl": "https://artifacthub.io/packages/search",
+      "payload": "<!doctype html><html><head><title>Artifact Hub</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

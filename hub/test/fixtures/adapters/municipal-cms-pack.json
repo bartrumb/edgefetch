@@ -1,0 +1,35 @@
+{
+  "adapterId": "municipal-cms-pack",
+  "mode": "html",
+  "inputUrl": "https://www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php",
+  "mockPayload": "<!doctype html><html><head><title>City Council Meetings - Maple Valley WA</title><link rel=\"stylesheet\" href=\"/revize/plugins/setup/css/revize.css\"><meta name=\"description\" content=\"Maple Valley City Council agendas and approved minutes.\"></head><body><main id=\"main\"><h1>City Council Meetings, Agendas and Minutes</h1><p>Access official Maple Valley City Council meeting packets, schedules, and approved minutes.</p><a href=\"/revize/plugins/document_center/files/council_agenda_2026_11.pdf\">November 2026 Council Agenda</a></main></body></html>",
+  "expectTitleIncludes": "City Council Meetings, Agendas and Minutes",
+  "expectMarkdownIncludes": [
+    "revize",
+    "Maple Valley City Council",
+    "November 2026 Council Agenda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.maplevalleywa.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

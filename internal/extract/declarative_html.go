@@ -4635,6 +4635,230 @@ func firstNonWhitespaceByteDeclHTML(s string) byte {
 	return 0
 }
 
+func hasHTMLTagPrefixDeclHTML(lower string, prefix string) bool {
+	off := 0
+	for {
+		idx := strings.Index(lower[off:], prefix)
+		if idx < 0 {
+			return false
+		}
+		end := off + idx + len(prefix)
+		if end < len(lower) {
+			next := lower[end]
+			if next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\n' || next == '\r' {
+				return true
+			}
+		}
+		off = end
+	}
+}
+
+func hasEmptyAppOrDivMountDeclHTML(probe, probeLower string) bool {
+	if strings.Contains(probeLower, `data-ng-app="app.main"`) || strings.Contains(probeLower, `data-ng-app='app.main'`) {
+		return true
+	}
+	if strings.Contains(probeLower, "loading_container") {
+		cachedGtLC := -1
+		offLC := 0
+		for offLC < len(probeLower) {
+			idx := strings.Index(probeLower[offLC:], "loading_container")
+			if idx < 0 {
+				break
+			}
+			mPos := offLC + idx
+			offLC = mPos + len("loading_container")
+			k := mPos - 1
+			for k >= 0 && probeLower[k] != '<' && probeLower[k] != '>' {
+				k--
+			}
+			if k < 0 || probeLower[k] != '<' {
+				continue
+			}
+			if cachedGtLC < mPos {
+				gtRel := strings.IndexByte(probeLower[mPos:], '>')
+				if gtRel < 0 {
+					break
+				}
+				cachedGtLC = mPos + gtRel
+			}
+			if strings.IndexByte(probeLower[k+1:cachedGtLC], '<') >= 0 {
+				continue
+			}
+			attrStart := k + 1
+			for attrStart < cachedGtLC && !isHTMLWsByteDeclHTML(probeLower[attrStart]) && probeLower[attrStart] != '/' {
+				attrStart++
+			}
+			if attrStart < cachedGtLC && attrHasTokenLinearDeclHTML(probe[attrStart:cachedGtLC], "class", "loading_container") {
+				return true
+			}
+		}
+	}
+	for _, customTag := range []string{"app-root", "hts-root"} {
+		openNeedle := "<" + customTag
+		closeNeedle := "</" + customTag + ">"
+		cachedGt := -1
+		off := 0
+		for off < len(probeLower) {
+			idx := strings.Index(probeLower[off:], openNeedle)
+			if idx < 0 {
+				break
+			}
+			tagStart := off + idx
+			afterName := tagStart + len(openNeedle)
+			if afterName >= len(probeLower) {
+				break
+			}
+			nc := probeLower[afterName]
+			if nc == '>' || nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+				if cachedGt < afterName {
+					gtRel := strings.IndexByte(probeLower[afterName:], '>')
+					if gtRel < 0 {
+						break
+					}
+					cachedGt = afterName + gtRel
+				}
+				if ltRel := strings.IndexByte(probeLower[afterName:cachedGt], '<'); ltRel >= 0 {
+					off = afterName + ltRel
+					continue
+				}
+				innerStart := cachedGt + 1
+				trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+				if strings.HasPrefix(trimmedRest, closeNeedle) {
+					return true
+				}
+				off = innerStart
+				continue
+			}
+			off = afterName
+		}
+	}
+	cachedGtDiv := -1
+	off := 0
+	for off < len(probeLower) {
+		idx := strings.Index(probeLower[off:], "<div")
+		if idx < 0 {
+			break
+		}
+		tagStart := off + idx
+		afterName := tagStart + 4
+		if afterName >= len(probeLower) {
+			break
+		}
+		nc := probeLower[afterName]
+		if nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+			if cachedGtDiv < afterName {
+				gtRel := strings.IndexByte(probeLower[afterName:], '>')
+				if gtRel < 0 {
+					break
+				}
+				cachedGtDiv = afterName + gtRel
+			}
+			if ltRel := strings.IndexByte(probeLower[afterName:cachedGtDiv], '<'); ltRel >= 0 {
+				off = afterName + ltRel
+				continue
+			}
+			attrStr := probe[afterName:cachedGtDiv]
+			if idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id"); hasID {
+				switch strings.ToLower(strings.TrimSpace(idVal)) {
+				case "root", "app", "application", "__next", "react-root":
+					innerStart := cachedGtDiv + 1
+					trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+					if strings.HasPrefix(trimmedRest, "</div>") {
+						return true
+					}
+				}
+			}
+			off = cachedGtDiv + 1
+			continue
+		}
+		off = afterName
+	}
+	return false
+}
+
+// IsObviousUnhydratedCSRShell reports whether rawHTML is an empty client-side SPA mount shell without SSR or JSON-LD content.
+func IsObviousUnhydratedCSRShell(rawHTML string) bool {
+	if rawHTML == "" {
+		return false
+	}
+	firstByte := firstNonWhitespaceByteDeclHTML(rawHTML)
+	if firstByte == 0 || firstByte == '{' || firstByte == '[' {
+		return false
+	}
+	if strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+		return false
+	}
+	probe := rawHTML
+	if len(probe) > 262_144 {
+		probe = probe[:262_144]
+	}
+	probeLower := strings.ToLower(probe)
+	if !hasEmptyAppOrDivMountDeclHTML(probe, probeLower) {
+		return false
+	}
+	fullLower := probeLower
+	if len(rawHTML) > len(probe) {
+		fullLower = strings.ToLower(rawHTML)
+	}
+	if hasHTMLTagPrefixDeclHTML(fullLower, "<article") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<main") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<table") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<h1") {
+		return false
+	}
+	for _, marker := range []string{
+		"application/ld+json",
+		"application/json",
+		"__next_data__",
+		"__next_f",
+		"__nuxt__",
+		"__remixcontext",
+		"__initial_state__",
+		"__bootstrap_state__",
+		"__preloaded_state__",
+		"__apollo_state__",
+		"__relay_bootstrap",
+		"data-react-helmet",
+		"shopify.shop",
+		"woocommerce",
+		"storefrontaccesstoken",
+		"klaviyo",
+		"attn.tv",
+	} {
+		if strings.Contains(fullLower, marker) {
+			return false
+		}
+	}
+	return true
+}
+
+func isBgpHeNetBaseURLGo(baseURL string) bool {
+	if baseURL == "" || !strings.Contains(strings.ToLower(baseURL), "bgp.he.net") {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return false
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") == "bgp.he.net"
+}
+
+func trimBgpHeNetTruncatedHTMLGo(rawHTML string) string {
+	sliced := rawHTML
+	if len(sliced) > 1_048_576 {
+		sliced = truncateUTF8SafeFullDocGo(sliced, 1_048_576)
+	}
+	if lastOpen := strings.LastIndex(sliced, "<!--"); lastOpen >= 0 && !strings.Contains(sliced[lastOpen+4:], "-->") {
+		sliced = sliced[:lastOpen]
+	}
+	if strings.HasSuffix(sliced, "<!-") {
+		sliced = sliced[:len(sliced)-3]
+	} else if strings.HasSuffix(sliced, "<!") {
+		sliced = sliced[:len(sliced)-2]
+	}
+	return sliced
+}
+
 func applyDeclarativeHTMLExtractorLazy(
 	rawHTML, baseURL, currentMD string,
 	getCurrentMD func() string,
@@ -4659,6 +4883,9 @@ func applyDeclarativeHTMLExtractorLazy(
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	if host == "" {
 		return nil, false
+	}
+	if host == "bgp.he.net" {
+		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
 	}
 
 	reg := loadRegistry()
@@ -4708,7 +4935,7 @@ func applyDeclarativeHTMLExtractorLazy(
 		}
 	}
 	hostMatchedCount := len(candidates)
-	if !explicitOwnerHost {
+	if !explicitOwnerHost && strings.Contains(rawHTML, "</") && !IsObviousUnhydratedCSRShell(rawHTML) {
 		for _, uEng := range reg.universal {
 			push(uEng)
 		}

@@ -1,0 +1,52 @@
+# Shared Go + TypeScript Declarative Site Adapter: Company Newsrooms (#261)
+id: company-newsrooms
+name: "Company Newsrooms (Prowly / Prezly / Cision)"
+category: commerce-social
+description: "Extracts corporate newsrooms and RSS/Atom press release feeds from Prowly, Prezly, and Cision PR portals."
+domains:
+  - news.cision.com
+  - multimedia.cision.com
+  - "*.prowly.com"
+  - "*.prezly.com"
+  - press.brusselsairlines.com
+universalEngine: true
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://residence.prowly.com/rss"
+  - "https://residence.prowly.com/"
+  - "https://press.brusselsairlines.com/feed"
+  - "https://news.cision.com/tietoevry"
+
+routes:
+  - match:
+      hosts:
+        - news.cision.com
+        - multimedia.cision.com
+        - "*.prowly.com"
+        - "*.prezly.com"
+        - press.brusselsairlines.com
+      anyOf:
+        - pathEquals:
+            - /rss
+            - /feed
+            - /rss.xml
+            - /feed.xml
+        - pathSuffix: /rss
+        - pathSuffix: /feed
+        - pathSuffix: .rss
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+      maxBytes: 2097152
+    extract:
+      textMode: company_newsroom_rss_xml
+
+htmlRoutes:
+  - id: company-newsrooms
+    match:
+      exactSegments: false
+    mode: company_newsrooms_html

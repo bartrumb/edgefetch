@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: NLRB Cases (#281)
+id: nlrb-cases
+name: National Labor Relations Board Cases & Dockets
+category: public-records
+description: "Extracts NLRB unfair labor practice and representation case metadata, docket activity rows, and decision links from nlrb.gov."
+domains:
+  - www.nlrb.gov
+  - nlrb.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.nlrb.gov/case/13-CA-394913"
+  - "https://www.nlrb.gov/case/10-CA-400063"
+
+htmlRoutes:
+  - id: nlrb-cases
+    match:
+      exactSegments: false
+    mode: nlrb_cases_html

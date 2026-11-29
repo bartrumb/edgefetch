@@ -5,7 +5,6 @@ category: public-records
 description: Upgrades public ArcGIS REST FeatureServer/MapServer layer URLs to ?f=json metadata, geometry type, spatial reference, and field schemas.
 domains:
   - services.arcgis.com
-  - "*.arcgis.com"
 universalEngine: true
 exampleUrls:
   - https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/2020_Census_State_Apportionment/FeatureServer/0

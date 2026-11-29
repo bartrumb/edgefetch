@@ -1,0 +1,32 @@
+# Shared Go + TypeScript Declarative Site Adapter: Canvas LMS Public Courses (#223)
+# NOTE: Avoid https://canvas.instructure.com/ root (503 maintenance); classify SAML SSO redirects as login_wall.
+id: canvas-public-courses
+name: "Canvas LMS Public Courses"
+category: public-records
+description: "Extracts public Instructure Canvas LMS courses via /api/v1/courses JSON and public syllabus HTML while classifying SAML SSO redirects as login_wall and 503 maintenance shells as non-active."
+domains:
+  - "*.instructure.com"
+universalEngine: true
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://mit.instructure.com/search/all_courses"
+  - "https://mit.instructure.com/api/v1/courses/694"
+
+routes:
+  - match:
+      pathPrefix: /api/v1/courses
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: canvas_course_json
+
+htmlRoutes:
+  - id: canvas-public-courses
+    match:
+      exactSegments: false
+    mode: canvas_public_html

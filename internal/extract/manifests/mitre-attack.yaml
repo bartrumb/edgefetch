@@ -1,0 +1,55 @@
+# Shared Go + TypeScript Declarative Site Adapter: MITRE ATT&CK (#317)
+id: mitre-attack
+name: MITRE ATT&CK STIX & Knowledge Base
+category: developer
+description: "Range-bounded linear STIX 2.1 bundle prefix scanner on GitHub raw attack-stix-data plus static HTML extractor for attack.mitre.org techniques, tactics, groups, and software."
+domains:
+  - attack.mitre.org
+  - www.attack.mitre.org
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://attack.mitre.org/techniques/T1059/"
+  - "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"
+  - "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"
+
+routes:
+  - match:
+      hosts:
+        - raw.githubusercontent.com
+      exactSegments: true
+      pathEquals:
+        - /mitre-attack/attack-stix-data/master/index.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: mitre_attack_index_json
+
+  - match:
+      hosts:
+        - raw.githubusercontent.com
+      exactSegments: false
+      pathPrefix: /mitre-attack/attack-stix-data/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/json
+      headers:
+        Range: bytes=0-524287
+      maxBytes: 1048576
+    extract:
+      textMode: mitre_attack_stix_bundle
+
+htmlRoutes:
+  - id: mitre-attack
+    match:
+      hosts:
+        - attack.mitre.org
+        - www.attack.mitre.org
+      exactSegments: false
+    mode: mitre_attack_html

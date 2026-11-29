@@ -1,0 +1,24 @@
+# Shared Go + TypeScript Declarative Site Adapter: BIS Entity List & EAR (#277)
+id: bis-entity-list
+name: BIS Export Administration Regulations & Entity List
+category: public-records
+description: "Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidance and enforcement press releases from www.bis.gov, bis.gov, and media.bis.gov."
+domains:
+  - www.bis.gov
+  - bis.gov
+  - media.bis.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.bis.gov/about-bis"
+  - "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
+  - "https://www.bis.gov/press-release/bis-reaches-administrative-enforcement-settlement-lambda-research-corporation"
+
+htmlRoutes:
+  - id: bis-entity-list
+    match:
+      hosts:
+        - www.bis.gov
+        - bis.gov
+        - media.bis.gov
+      exactSegments: false
+    mode: bis_entity_list_html

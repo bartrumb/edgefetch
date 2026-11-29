@@ -1,0 +1,39 @@
+{
+  "adapterId": "schema-vehicle",
+  "mode": "html",
+  "inputUrl": "https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility",
+  "mockPayload": "<!doctype html><html><head><title>Used 2024 Toyota Highlander Platinum | Honda of Seattle</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"AutoDealer\",\"@id\":\"https://www.hondaofseattle.com/#autodealer\",\"name\":\"Honda of Seattle\",\"telephone\":\"(206) 382-8800\"},{\"@type\":[\"Product\",\"Vehicle\"],\"name\":\"Used 2024 Toyota Highlander Platinum\",\"description\":\"Used 2024 Toyota Highlander Platinum for sale in Seattle, WA.\",\"url\":\"https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility\",\"vehicleIdentificationNumber\":\"5TDKDRBH0RS544979\",\"vehicleModelDate\":\"2024\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Toyota\"},\"model\":\"Highlander\",\"mileageFromOdometer\":{\"@type\":\"QuantitativeValue\",\"value\":92020,\"unitCode\":\"SMI\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"33688\",\"priceCurrency\":\"USD\",\"seller\":{\"@id\":\"https://www.hondaofseattle.com/#autodealer\"}}}]}</script></head><body><h1>Used 2024 Toyota Highlander Platinum</h1></body></html>",
+  "expectTitleIncludes": "Used 2024 Toyota Highlander Platinum",
+  "expectMarkdownIncludes": [
+    "5TDKDRBH0RS544979",
+    "Toyota",
+    "Highlander",
+    "2024",
+    "92020 mi",
+    "33688 USD",
+    "Honda of Seattle"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Vehicle Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.hondaofseattle.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>Site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "adapterId": "wheel-hub-specs",
+  "mode": "html",
+  "inputUrl": "https://www.dtswiss.com/en/components/hubs-and-rws/hubs-mtb/350",
+  "mockPayload": "<!doctype html><html><head><title>350 | DT Swiss</title><meta name=\"description\" content=\"DT Swiss 350 MTB hub with 36T Ratchet SL engagement, 148mm Boost O.L.D., and Center Lock rotor mount.\"><script src=\"/cdn-cgi/challenge-platform/scripts/jsd/main.js\"></script></head><body><main><h1>DT Swiss 350 Rear Hub</h1><p>Equipped with 36T Ratchet SL engagement, 148 mm Boost spacing, 28H / 32H spoke drilling, XD and Micro Spline freehub compatibility, and Center Lock mount.</p><table><thead><tr><th>Attribute</th><th>Spec</th></tr></thead><tbody><tr><td>Axle System</td><td>12 mm Thru Axle 148 mm Boost</td></tr><tr><td>Freehub</td><td>SRAM XD / Shimano Micro Spline</td></tr><tr><td>Brake Interface</td><td>Center Lock</td></tr><tr><td>Holes</td><td>28H / 32H</td></tr></tbody></table><a href=\"https://www.dtswiss.com/pmt/00/00/00/00/00/00/00/10/00/00/00/85/8/MAN_WXD10000000858S_WEB_EN_001.pdf\">DT Swiss 350 Technical Manual PDF</a></main></body></html>",
+  "expectTitleIncludes": "DT Swiss 350 Rear Hub",
+  "expectMarkdownIncludes": [
+    "148",
+    "36T",
+    "XD",
+    "Micro Spline",
+    "Center Lock",
+    "Technical Manual PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.dtswiss.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is down for maintenance and temporarily unavailable. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div id=\"cf-browser-verification\">Enable JavaScript and cookies to continue</div></body></html>"
+    }
+  ]
+}

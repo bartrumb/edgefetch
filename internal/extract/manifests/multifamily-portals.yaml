@@ -1,0 +1,24 @@
+# Shared Go + TypeScript Declarative Site Adapter: Multifamily Portals (#253)
+id: multifamily-portals
+name: "Multifamily Apartment Portals (RentCafe / Entrata / RealPage / Jonah)"
+category: commerce-social
+description: "Extracts apartment floor plans, square footage, and lease pricing from RentCafe, Entrata, RealPage, and Jonah Systems multifamily portals while honoring Disallow: /*.ashx."
+domains:
+  - "*.rentcafe.com"
+  - "*.entrata.com"
+  - "*.realpage.com"
+  - www.canvasatmidlothian.com
+  - canvasatmidlothian.com
+  - www.junction49.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.junction49.com/floor-plans/"
+
+htmlRoutes:
+  - id: multifamily-portals
+    match:
+      exactSegments: false
+    mode: multifamily_portals_html

@@ -1,0 +1,33 @@
+# Shared Go + TypeScript Declarative Site Adapter: Tyler EnerGov (#210)
+id: tyler-energov
+name: Tyler Technologies EnerGov SelfService
+category: public-records
+description: "Extracts public permit, plan, and license records from Tyler EnerGov SelfService APIs and SSR HTML while rejecting empty AngularJS shells and WAF challenges."
+domains:
+  - energovweb.capecoral.gov
+  - energovcss.miamibeachfl.gov
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
+  - "https://energovcss.miamibeachfl.gov/energovprod/selfservice/"
+
+routes:
+  - match:
+      anyOf:
+        - pathPrefix: /EnerGov_Prod/SelfService/api/
+        - pathPrefix: /EnerGovProd/selfservice/api/
+        - pathPrefix: /energovprod/selfservice/api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    extract:
+      jsonMode: tyler_energov_json
+
+htmlRoutes:
+  - id: tyler-energov
+    match:
+      exactSegments: false
+    mode: tyler_energov_html

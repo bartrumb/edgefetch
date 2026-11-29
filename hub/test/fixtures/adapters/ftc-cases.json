@@ -1,0 +1,36 @@
+{
+  "adapterId": "ftc-cases",
+  "mode": "html",
+  "inputUrl": "https://www.ftc.gov/legal-library/browse/cases-proceedings/banned-debt-collectors",
+  "mockPayload": "<!doctype html><html><head><title>Banned Debt Collectors | Federal Trade Commission</title><meta name=\"description\" content=\"Federal Trade Commission Legal Library list of banned debt collectors.\"></head><body><main role=\"main\" id=\"main-content\"><h1>Legal Library: Banned Debt Collectors</h1><div class=\"field--name-field-matter-number\"><strong>Matter Number:</strong> <span>192 3088</span></div><div class=\"field--name-field-last-updated\">Last Updated: <time datetime=\"2026-10-14T12:00:00Z\">October 14, 2026</time></div><p>The Federal Trade Commission maintains a public Legal Library directory of individuals and companies banned from the debt collection industry by federal court order.</p><article class=\"node--type-case\"><a href=\"/legal-library/browse/cases-proceedings/1923088-phantom-recovery-llc\">Phantom Recovery LLC Enforcement Action</a></article></main></body></html>",
+  "expectTitleIncludes": "Banned Debt Collectors",
+  "expectMarkdownIncludes": [
+    "Federal Trade Commission",
+    "192 3088",
+    "October 14, 2026",
+    "Phantom Recovery LLC"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Federal Trade Commission</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ftc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

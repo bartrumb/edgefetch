@@ -1,0 +1,36 @@
+{
+  "adapterId": "schema-faq-howto",
+  "mode": "html",
+  "inputUrl": "https://yoast.com/features/structured-data/faq-block/",
+  "mockPayload": "<!doctype html><html><head><title>FAQ block - Yoast SEO Feature</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":[\"WebPage\",\"FAQPage\"],\"name\":\"FAQ block - Yoast SEO Feature\",\"description\":\"Craft structured FAQ pages.\",\"mainEntity\":[{\"@id\":\"https://yoast.com/features/structured-data/faq-block/#q1\"},{\"@id\":\"https://yoast.com/features/structured-data/faq-block/#q2\"}]},{\"@type\":\"Question\",\"@id\":\"https://yoast.com/features/structured-data/faq-block/#q1\",\"name\":\"Do I need to know how to code to use the FAQ block?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"No. You add the block from the WordPress editor and Yoast SEO handles the structured data.\"}},{\"@type\":\"Question\",\"@id\":\"https://yoast.com/features/structured-data/faq-block/#q2\",\"name\":\"Does the FAQ block emit valid JSON-LD?\",\"acceptedAnswer\":{\"@type\":\"Answer\",\"text\":\"Yes, it generates Schema.org FAQPage markup automatically.\"}}]}</script></head><body><h1>FAQ block</h1></body></html>",
+  "expectTitleIncludes": "FAQ block",
+  "expectMarkdownIncludes": [
+    "FAQPage",
+    "Do I need to know how to code to use the FAQ block?",
+    "WordPress editor",
+    "Does the FAQ block emit valid JSON-LD?"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://yoast.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is temporarily unavailable due to scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div><script src=\"/next.js\"></script></body></html>"
+    }
+  ]
+}

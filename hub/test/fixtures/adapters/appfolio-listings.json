@@ -1,0 +1,35 @@
+{
+  "adapterId": "appfolio-listings",
+  "mode": "html",
+  "inputUrl": "https://lapmg.appfolio.com/listings",
+  "mockPayload": "<!doctype html><html><head><title>Rental Listings</title><meta property=\"og:site_name\" content=\"Los Angeles Property Management Group\"></head><body><h1>Available Rental Listings</h1><div class=\"js-listing-item listing-item\"><h2 class=\"listing-item__title\"><a class=\"js-link-to-detail\" href=\"/listings/detail/11111111-2222-3333-4444-555555555555\">1234 Sunset Blvd #204, Los Angeles, CA 90026</a></h2><div class=\"listing-item__info\">$2,450/mo | 2 bd | 1 ba | 920 sq ft</div></div></body></html>",
+  "expectTitleIncludes": "Rental Listings",
+  "expectMarkdownIncludes": [
+    "Los Angeles Property Management Group",
+    "1234 Sunset Blvd #204",
+    "$2,450"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-page-not-found-sub",
+      "status": 200,
+      "finalUrl": "https://www.appfolio.com/page-not-found-sub",
+      "payload": "<!doctype html><html><head><title>Page not found | AppFolio</title></head><body><h1>Page not found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

@@ -33,7 +33,6 @@ export type FetchBoundedTwinFn = (params: {
 const ZENDESK_ARTICLE_TWIN_RE = /^https:\/\/([^/]+)\/api\/v2\/help_center\/([a-z0-9-]+)\/articles\/(\d+)\.json(?:\?|$)/i;
 const DOCKER_HUB_REPO_TWIN_RE = /^https:\/\/hub\.docker\.com\/v2\/repositories\/([^/]+)\/([^/]+)\/?$/i;
 const GOVINFO_DETAILS_PATH_RE = /^\/app\/details\/([A-Za-z0-9_.-]{4,120})(?:\/([A-Za-z0-9_.-]{4,160}))?\/?$/;
-const SAFERPRODUCTS_RECALL_PATH_RE = /^\/restwebservices\/recall(?:\/.*)?$/i;
 const CPSC_RECALL_NUM_RE = /Recall\s*(?:Number|No\.?|#)\s*:?\s*(?:<[^>]{0,60}>|\s|\*|`)*([0-9]{2}-?[0-9]{2,5})/i;
 
 const ZENDESK_ATTACHMENTS_EXTRACT_SPEC: DeclarativeExtractSpec = {
@@ -69,72 +68,36 @@ function stripLeadingMarkdownHeading(md: string): string {
 
 /**
  * Pre-fetch guard blocking unfiltered `saferproducts.gov/RestWebServices/Recall` dumps (> 25 MiB)
- * that lack a valid bounded `RecallNumber` query parameter.
+ * that lack a valid bounded `RecallNumber`, `ProductType`, or `ProductDescription` query parameter.
  */
 export function checkUnboundedTwinEndpointGuard(
   parsedUrl: URL,
   normalizedUrl: string,
 ): { status: number; via: string; body: Record<string, unknown> } | null {
   const hostLower = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
-  if (hostLower === 'www.saferproducts.gov' || hostLower === 'saferproducts.gov') {
-    let decodedPath = parsedUrl.pathname;
-    try {
-      for (let pass = 0; pass < 2; pass++) {
-        const next = decodeURIComponent(decodedPath);
-        if (next === decodedPath) break;
-        decodedPath = next;
-      }
-    } catch {
-      return {
-        status: 422,
-        via: 'hub',
-        body: {
-          ok: false,
-          success: false,
-          url: normalizedUrl,
-          finalUrl: normalizedUrl,
-          outcome: 'skip',
-          code: 'UNBOUNDED_ENDPOINT_BLOCKED',
-          error: 'unbounded_endpoint_blocked',
-          message:
-            'Malformed percent-encoding on saferproducts.gov endpoint.',
-        },
-      };
-    }
-    const normPath = decodedPath.replace(/[\\/]+/g, '/').toLowerCase();
-    if (SAFERPRODUCTS_RECALL_PATH_RE.test(normPath)) {
-      const recallMatches: string[] = [];
-      for (const [k, v] of parsedUrl.searchParams.entries()) {
-        if (k.toLowerCase() === 'recallnumber') {
-          recallMatches.push(v.trim());
-        }
-      }
-      const rawRecallNum = recallMatches.length === 1 ? recallMatches[0]! : '';
-      const strippedRecallNum = rawRecallNum.replace(/-/g, '');
-      if (
-        recallMatches.length !== 1 ||
-        !/^[A-Za-z0-9-]{2,24}$/.test(rawRecallNum) ||
-        !/^[A-Za-z0-9]{2,24}$/.test(strippedRecallNum)
-      ) {
-        return {
-          status: 422,
-          via: 'hub',
-          body: {
-            ok: false,
-            success: false,
-            url: normalizedUrl,
-            finalUrl: normalizedUrl,
-            outcome: 'skip',
-            code: 'UNBOUNDED_ENDPOINT_BLOCKED',
-            error: 'unbounded_endpoint_blocked',
-            message:
-              'Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber query parameter (e.g., ?RecallNumber=24123).',
-          },
-        };
-      }
-    }
+  if (hostLower !== 'www.saferproducts.gov' && hostLower !== 'saferproducts.gov') {
+    return null;
   }
-  return null;
+  const guard = callCoreWasm<{ blocked: boolean; message?: string }>('check_unbounded_twin_guard', {
+    url: parsedUrl.toString(),
+  });
+  if (!guard.blocked) return null;
+  return {
+    status: 422,
+    via: 'hub',
+    body: {
+      ok: false,
+      success: false,
+      url: normalizedUrl,
+      finalUrl: normalizedUrl,
+      outcome: 'skip',
+      code: 'UNBOUNDED_ENDPOINT_BLOCKED',
+      error: 'unbounded_endpoint_blocked',
+      message:
+        guard.message ||
+        'Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber, ProductType, or ProductDescription query parameter (e.g., ?RecallNumber=24123).',
+    },
+  };
 }
 
 /**

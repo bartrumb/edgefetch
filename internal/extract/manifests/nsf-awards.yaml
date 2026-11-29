@@ -1,0 +1,62 @@
+# Shared Go + TypeScript Declarative Site Adapter: NSF Awards (#310)
+id: nsf-awards
+name: National Science Foundation (NSF) Awards
+category: research-health
+description: "Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts from api.nsf.gov JSON with awardsearch SPA shell guards."
+domains:
+  - api.nsf.gov
+  - www.nsf.gov
+  - nsf.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.nsf.gov/services/v1/awards/2535346.json"
+  - "https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2"
+  - "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"
+
+routes:
+  - match:
+      hosts:
+        - api.nsf.gov
+      pathPrefix: /services/v1/awards
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: nsf_awards_json
+
+  - match:
+      hosts:
+        - www.nsf.gov
+        - nsf.gov
+      exactSegments: true
+      pathEquals:
+        - /awardsearch/showAward
+        - /awardsearch/showAward/
+        - /awardsearch/show-award
+        - /awardsearch/show-award/
+      queryParams:
+        - name: AWD_ID
+          param: awardId
+          charset: digits
+          minLen: 5
+          maxLen: 12
+    twin:
+      fetchUrl: "https://api.nsf.gov/services/v1/awards/{awardId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: nsf_awards_json
+
+htmlRoutes:
+  - id: nsf-awards
+    match:
+      hosts:
+        - www.nsf.gov
+        - nsf.gov
+      pathPrefix: /awardsearch/
+      exactSegments: false
+    mode: nsf_awards_html

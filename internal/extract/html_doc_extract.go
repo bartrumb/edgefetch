@@ -60,6 +60,9 @@ type ExtractedDocumentFull struct {
 	Returned                 *int             `json:"returned,omitempty"`
 	NextCursor               string           `json:"nextCursor,omitempty"`
 	InertiaHydrated          bool             `json:"inertiaHydrated,omitempty"`
+	UnhydratedCSRShell       bool             `json:"unhydratedCsrShell,omitempty"`
+	Authoritative            bool             `json:"authoritative,omitempty"`
+	SkipOverlayEnrichment    bool             `json:"skipOverlayEnrichment,omitempty"`
 	Markdown                 string           `json:"markdown"`
 	RawSanitizedMarkdown     string           `json:"rawSanitizedMarkdown,omitempty"`
 	Text                     string           `json:"text,omitempty"`
@@ -6273,6 +6276,9 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	if opts.MaxScanChars > scanCap {
 		scanCap = opts.MaxScanChars
 	}
+	if !opts.IsFragment && isBgpHeNetBaseURLGo(baseURL) {
+		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
+	}
 	boundedRawHTML := truncateUTF8SafeFullDocGo(rawHTML, scanCap)
 	if strings.IndexByte(boundedRawHTML, 0) >= 0 {
 		boundedRawHTML = strings.ReplaceAll(boundedRawHTML, "\x00", "")
@@ -7939,37 +7945,43 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	if siteTruncated != nil && *siteTruncated {
 		truncated = true
 	}
+	authoritativeAdapter := extractorID == "browser-addons-amo-cws"
+	skipOverlay := authoritativeAdapter || IsDomainSpecificExtractorID(extractorID)
+	unhydratedShell := !opts.IsFragment && IsObviousUnhydratedCSRShell(boundedRawHTML)
 	return ExtractedDocumentFull{
-		Title:                title,
-		Description:          description,
-		Author:               author,
-		PublishedTime:        publishedTime,
-		ModifiedTime:         modifiedTime,
-		SiteName:             siteName,
-		WordCount:            wordCount,
-		Language:             language,
-		Favicon:              favicon,
-		OGImage:              ogImage,
-		CanonicalURL:         canonicalURL,
-		MarkdownAlternateURL: markdownAlternateURL,
-		RobotsMeta:           robotsMeta,
-		ExtractorID:          extractorID,
-		Records:              siteRecords,
-		Total:                siteTotal,
-		Returned:             siteReturned,
-		NextCursor:           siteNextCursor,
-		InertiaHydrated:      inertiaHydrated,
-		Markdown:             finalMD,
-		RawSanitizedMarkdown: rawSanitizedMD,
-		Text:                 plainText,
-		Links:                links,
-		Images:               images,
-		Branding:             branding,
-		StructuredData:       jsonLdEntities,
-		TotalChars:           totalChars,
-		ReturnedChars:        returnedChars,
-		Truncated:            truncated,
-		NextOffset:           nextOffset,
+		Title:                 title,
+		Description:           description,
+		Author:                author,
+		PublishedTime:         publishedTime,
+		ModifiedTime:          modifiedTime,
+		SiteName:              siteName,
+		WordCount:             wordCount,
+		Language:              language,
+		Favicon:               favicon,
+		OGImage:               ogImage,
+		CanonicalURL:          canonicalURL,
+		MarkdownAlternateURL:  markdownAlternateURL,
+		RobotsMeta:            robotsMeta,
+		ExtractorID:           extractorID,
+		Records:               siteRecords,
+		Total:                 siteTotal,
+		Returned:              siteReturned,
+		NextCursor:            siteNextCursor,
+		UnhydratedCSRShell:    unhydratedShell,
+		Authoritative:         authoritativeAdapter,
+		SkipOverlayEnrichment: skipOverlay,
+		InertiaHydrated:       inertiaHydrated,
+		Markdown:              finalMD,
+		RawSanitizedMarkdown:  rawSanitizedMD,
+		Text:                  plainText,
+		Links:                 links,
+		Images:                images,
+		Branding:              branding,
+		StructuredData:        jsonLdEntities,
+		TotalChars:            totalChars,
+		ReturnedChars:         returnedChars,
+		Truncated:             truncated,
+		NextOffset:            nextOffset,
 	}
 }
 

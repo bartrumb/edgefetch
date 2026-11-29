@@ -5,10 +5,13 @@ category: commerce-social
 description: "Universal Schema.org Recipe JSON-LD extractor for any recipe site: ingredients, numbered steps (HowToStep/HowToSection), prep/cook/total times, yield, cuisine, rating, and nutrition. Resolves @graph @id author references."
 domains:
   - www.budgetbytes.com
+  - sallysbakingaddiction.com
 universalEngine: true
 auth_mode: html
+strict_robots: true
 exampleUrls:
   - "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"
+  - "https://sallysbakingaddiction.com/chewy-chocolate-chip-cookies/"
 
 htmlRoutes:
   - id: schema-recipe

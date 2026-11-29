@@ -1,0 +1,36 @@
+{
+  "adapterId": "sba-dsbs-loans",
+  "mode": "twin",
+  "inputUrl": "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002",
+  "expectedFetchUrl": "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002",
+  "mockPayload": "{\"@type\":\"dcat:Dataset\",\"identifier\":\"SBA-OCA-CKAN-002\",\"title\":\"7(a) & 504 FOIA Loan Data\",\"description\":\"Loan-level 7(a) and 504 FOIA data published by the SBA Office of Capital Access via DKAN.\",\"modified\":\"2026-10-31\",\"publisher\":{\"data\":{\"name\":\"U.S. Small Business Administration\"}},\"distribution\":[{\"data\":{\"format\":\"csv\",\"downloadURL\":\"https://data.sba.gov/sites/default/files/foia-7a-fy2020-present.csv\"}}]}",
+  "expectTitleIncludes": "7(a) & 504 FOIA Loan Data",
+  "expectMarkdownIncludes": [
+    "SBA-OCA-CKAN-002",
+    "Small Business Administration",
+    "foia-7a-fy2020-present.csv"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.sba.gov/error",
+      "payload": "<!doctype html><html><head><title>Page not found | SBA open data</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-react-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>SBA Small Business Search</title></head><body><div id=\"root\"></div><script src=\"/static/js/main.5f8aeefa.js\"></script></body></html>"
+    }
+  ]
+}

@@ -158,7 +158,7 @@ func round2Fingerprint(mode, rawHTML string) bool {
 	case "chambermaster_html":
 		return round2IsChamberMaster(rawHTML)
 	case "laserfiche_missing_repo_html":
-		return round2IsLaserficheCookieError(rawHTML)
+		return round2IsLaserficheCookieError(rawHTML) || round2HasFold(rawHTML, "crawlerprerender")
 	default:
 		return hasJSONLDScriptToken(rawHTML)
 	}

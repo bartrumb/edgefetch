@@ -1,0 +1,36 @@
+{
+  "adapterId": "gov-wordpress-newsrooms",
+  "mode": "twin",
+  "inputUrl": "https://news.va.gov/wp-json/wp/v2/posts?per_page=1",
+  "expectedFetchUrl": "https://news.va.gov/wp-json/wp/v2/posts?per_page=1",
+  "mockPayload": "[{\"id\":151377,\"date\":\"2026-11-24T15:30:00\",\"slug\":\"memphis-veterans-received-help-claims-clinic\",\"link\":\"https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/\",\"title\":{\"rendered\":\"Memphis Veterans received help at VA claims clinic\"},\"excerpt\":{\"rendered\":\"<p>More than 400 Veterans received benefits assistance during the three-day clinic.</p>\"},\"content\":{\"rendered\":\"<p>More than 400 Veterans received benefits assistance during the three-day claims clinic in Memphis.</p>\"}}]",
+  "expectTitleIncludes": "Memphis Veterans received help",
+  "expectMarkdownIncludes": [
+    "Veterans Affairs",
+    "151377",
+    "400 Veterans"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"rest_no_route\",\"message\":\"No route was found matching the URL and request method.\",\"data\":{\"status\":404}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://news.va.gov/error",
+      "payload": "<!doctype html><html><head><title>Error 403</title></head><body><h1>Access Denied</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Briefly unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

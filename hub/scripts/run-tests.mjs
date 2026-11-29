@@ -102,6 +102,12 @@ const suiteSpecs = [
   ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
   ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
   ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],
+  ['test/wave3-b1-gov-edu-jobs.test.ts', 'wave3-b1-gov-edu-jobs.test.mjs'],
+  ['test/wave3-b2-schema-community-store.test.ts', 'wave3-b2-schema-community-store.test.mjs'],
+  ['test/wave3-b3-trade-regulators.test.ts', 'wave3-b3-trade-regulators.test.mjs'],
+  ['test/wave3-b4-research-security-dev.test.ts', 'wave3-b4-research-security-dev.test.mjs'],
+  ['test/wave3-b5-cycling-resale.test.ts', 'wave3-b5-cycling-resale.test.mjs'],
+  ['test/wave3-b6-gtin-media-finance-social.test.ts', 'wave3-b6-gtin-media-finance-social.test.mjs'],
   ['test/mcp-part2-wave2e.test.ts', 'mcp-part2-wave2e.test.mjs'],
   ['test/wave2-security-fixes.test.ts', 'wave2-security-fixes.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
@@ -115,7 +121,14 @@ try {
   // pushed the core files' wall-clock perf budgets (e.g. SEC-AUDIT-5 M4) over on 4-vCPU CI runners.
   const isAdapterSuite = (outName) =>
     outName.startsWith('wave2') || outName.startsWith('wave3') || outName === 'mcp-part2-wave2e.test.mjs';
-  const nodeTestFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => !isAdapterSuite(o)).map(([, o]) => join(dir, o));
+  // security-audit holds unscaled wall-clock budgets (SEC-AUDIT-5 M4: 350ms for 40k unclosed tags). Even beside the
+  // other core files, the test-file parallelism on a 4-vCPU runner moved M4's best-of-5 between ~300ms and ~460ms
+  // for the same commit, so it runs in its own pass with no other test file competing for CPU. Budgets are unchanged.
+  const isPerfIsolated = (outName) => outName === 'security-audit.test.mjs';
+  const nodeTestFiles = wave2Only
+    ? []
+    : suiteSpecs.filter(([, o]) => !isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
+  const perfIsolatedFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
   const adapterSuiteFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isAdapterSuite(o)).map(([, o]) => join(dir, o));
   const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
   const wave2Dir = resolve('test/e2e-wave2');
@@ -178,6 +191,12 @@ try {
           env: childEnv,
         },
       );
+      if (perfIsolatedFiles.length > 0) {
+        execFileSync(process.execPath, ['--test', '--test-concurrency=1', '--test-force-exit', ...perfIsolatedFiles], {
+          stdio: 'inherit',
+          env: childEnv,
+        });
+      }
       execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
         stdio: 'inherit',
         env: childEnv,
@@ -210,7 +229,7 @@ try {
   if (coverageEnabled && !wave2Only) {
     collectAndPrintCoverage({
       hubRoot: resolve('.'),
-      bundles: nodeTestFiles,
+      bundles: [...nodeTestFiles, ...perfIsolatedFiles],
       covDir,
       jsonOutPath,
       includeSdk,

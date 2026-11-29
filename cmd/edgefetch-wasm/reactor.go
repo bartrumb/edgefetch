@@ -1170,22 +1170,24 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return map[string]any{"matched": false}, nil
 		}
 		out := map[string]any{
-			"matched":              true,
-			"id":                   m.ID,
-			"adapterId":            m.AdapterID,
-			"fetchUrl":             m.FetchURL,
-			"kind":                 string(m.Kind),
-			"accept":               m.Accept,
-			"rawAccept":            m.RawAccept(),
-			"maxBytes":             m.EffectiveMaxBytes(),
-			"commerceMode":         m.CommerceMode(),
-			"requiresPageKeyOptIn": m.RequiresPageKeyOptIn,
-			"authMode":             m.AuthMode,
-			"userAgentProfile":     m.UserAgentProfile,
-			"minIntervalMs":        m.MinIntervalMs,
-			"maxCacheTtlMs":        m.MaxCacheTtlMs,
-			"maxConcurrent":        m.MaxConcurrent,
-			"strictRobots":         m.StrictRobots,
+			"matched":                   true,
+			"id":                        m.ID,
+			"adapterId":                 m.AdapterID,
+			"fetchUrl":                  m.FetchURL,
+			"kind":                      string(m.Kind),
+			"accept":                    m.Accept,
+			"rawAccept":                 m.RawAccept(),
+			"maxBytes":                  m.EffectiveMaxBytes(),
+			"commerceMode":              m.CommerceMode(),
+			"requiresPageKeyOptIn":      m.RequiresPageKeyOptIn,
+			"authMode":                  m.AuthMode,
+			"userAgentProfile":          m.UserAgentProfile,
+			"minIntervalMs":             m.MinIntervalMs,
+			"maxCacheTtlMs":             m.MaxCacheTtlMs,
+			"maxConcurrent":             m.MaxConcurrent,
+			"strictRobots":              m.StrictRobots,
+			"allowCrossOriginRedirects": m.AllowCrossOriginRedirects(),
+			"allowTruncatedStream":      m.AllowTruncatedStream(),
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
@@ -1341,22 +1343,24 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return map[string]any{"matched": false}, nil
 		}
 		out := map[string]any{
-			"matched":              true,
-			"id":                   m.ID,
-			"adapterId":            m.AdapterID,
-			"fetchUrl":             m.FetchURL,
-			"kind":                 string(m.Kind),
-			"accept":               m.Accept,
-			"rawAccept":            m.RawAccept(),
-			"maxBytes":             m.EffectiveMaxBytes(),
-			"commerceMode":         m.CommerceMode(),
-			"requiresPageKeyOptIn": m.RequiresPageKeyOptIn,
-			"authMode":             m.AuthMode,
-			"userAgentProfile":     m.UserAgentProfile,
-			"minIntervalMs":        m.MinIntervalMs,
-			"maxCacheTtlMs":        m.MaxCacheTtlMs,
-			"maxConcurrent":        m.MaxConcurrent,
-			"strictRobots":         m.StrictRobots,
+			"matched":                   true,
+			"id":                        m.ID,
+			"adapterId":                 m.AdapterID,
+			"fetchUrl":                  m.FetchURL,
+			"kind":                      string(m.Kind),
+			"accept":                    m.Accept,
+			"rawAccept":                 m.RawAccept(),
+			"maxBytes":                  m.EffectiveMaxBytes(),
+			"commerceMode":              m.CommerceMode(),
+			"requiresPageKeyOptIn":      m.RequiresPageKeyOptIn,
+			"authMode":                  m.AuthMode,
+			"userAgentProfile":          m.UserAgentProfile,
+			"minIntervalMs":             m.MinIntervalMs,
+			"maxCacheTtlMs":             m.MaxCacheTtlMs,
+			"maxConcurrent":             m.MaxConcurrent,
+			"strictRobots":              m.StrictRobots,
+			"allowCrossOriginRedirects": m.AllowCrossOriginRedirects(),
+			"allowTruncatedStream":      m.AllowTruncatedStream(),
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
@@ -2053,6 +2057,52 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return nil, err
 		}
 		return map[string]any{"url": extract.ScrubTwinURLSecrets(p.URL)}, nil
+
+	case "check_unbounded_twin_guard":
+		var p struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		blocked, msg := extract.CheckUnboundedTwinEndpointGuard(p.URL)
+		if !blocked {
+			return map[string]any{"blocked": false}, nil
+		}
+		return map[string]any{"blocked": true, "message": msg}, nil
+
+	case "nostr_prepare_nip01":
+		var p struct {
+			URL       string `json:"url"`
+			SelfHost  string `json:"selfHost"`
+			SubID     string `json:"subId"`
+			MaxEvents int    `json:"maxEvents"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return extract.PrepareNostrNIP01(p.URL, p.SelfHost, p.SubID, p.MaxEvents), nil
+
+	case "nostr_format_nip01":
+		var p struct {
+			OrigURL   string   `json:"origUrl"`
+			RelayURL  string   `json:"relayUrl"`
+			SubID     string   `json:"subId"`
+			NIP11Raw  string   `json:"nip11Raw"`
+			Frames    []string `json:"frames"`
+			MaxEvents int      `json:"maxEvents"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if p.Frames != nil && len(p.NIP11Raw) == 0 && p.RelayURL == "" {
+			return map[string]any{"events": extract.ParseNostrNIP01Frames(p.SubID, p.Frames, p.MaxEvents)}, nil
+		}
+		doc, ok := extract.FormatNostrNIP01Frames(p.OrigURL, p.RelayURL, p.SubID, p.NIP11Raw, p.Frames, p.MaxEvents)
+		if !ok || doc == nil {
+			return map[string]any{"ok": false}, nil
+		}
+		return map[string]any{"ok": true, "doc": doc}, nil
 
 	case "refine_blocked_map":
 		var p classify.RefineBlockedMapInput

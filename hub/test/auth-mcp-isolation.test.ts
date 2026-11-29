@@ -6267,7 +6267,8 @@ test('BugHunt #2, #3, #4, #8, #9, #11, #12, #15 & Animated Counters: end-to-end 
   // #11: `find_extractors` query "CVE" does NOT pad unrelated developer adapters (Apple App Store / crates.io)
   const cveMatches = findRelevantAdapters({ query: 'CVE', limit: 10 });
   assert.ok(cveMatches.length >= 1);
-  assert.ok(cveMatches[0]?.id === 'nist-nvd' || cveMatches[0]?.id === 'osv-cve');
+  assert.ok(cveMatches[0]?.id === 'cve-org' || cveMatches[0]?.id === 'nist-nvd' || cveMatches[0]?.id === 'osv-cve');
+  assert.ok(cveMatches.some((m) => m.id === 'nist-nvd'));
   for (const m of cveMatches) {
     assert.notEqual(m.id, 'apple-app-store');
     assert.notEqual(m.id, 'crates-io');

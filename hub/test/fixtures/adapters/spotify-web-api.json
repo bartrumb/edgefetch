@@ -1,0 +1,42 @@
+{
+  "adapterId": "spotify-web-api",
+  "mode": "twin",
+  "inputUrl": "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk",
+  "expectedFetchUrl": "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk",
+  "mockPayload": "{\"html\":\"<iframe style=\\\"border-radius: 12px\\\" width=\\\"100%\\\" height=\\\"152\\\" src=\\\"https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk\\\"></iframe>\",\"iframe_url\":\"https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk\",\"width\":456,\"height\":152,\"version\":\"1.0\",\"provider_name\":\"Spotify\",\"provider_url\":\"https://spotify.com\",\"type\":\"rich\",\"title\":\"The Joe Rogan Experience\",\"thumbnail_url\":\"https://i.scdn.co/image/ab6765630000ba8a1234567890abcdef\"}",
+  "expectTitleIncludes": "The Joe Rogan Experience",
+  "expectMarkdownIncludes": [
+    "Spotify",
+    "https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk"
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401-api",
+      "status": 401,
+      "inputUrl": "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk",
+      "payload": "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"status\":404,\"message\":\"Non existing id\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://open.spotify.com/error",
+      "payload": "<!doctype html><html><head><title>Page not found</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-encore-shell",
+      "status": 200,
+      "inputUrl": "https://open.spotify.com/track/missing",
+      "payload": "<!doctype html><html><head><title>Spotify</title></head><body><div id=\"main\"><div id=\"root\"></div></div><noscript>Enable JavaScript to run Spotify.</noscript></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "adapterId": "coursedog",
+  "mode": "html",
+  "inputUrl": "https://catalog.pratt.edu/courses",
+  "mockPayload": "<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><meta property=\"og:site_name\" content=\"Pratt Institute\"><link rel=\"preconnect\" href=\"https://static.catalog.prod.coursedog.com\"><script id=\"__NUXT_DATA__\" type=\"application/json\">[{\"code\":1,\"longName\":2,\"description\":3},\"ARCH-101\",\"Architectural Design I\",\"Introduction to spatial composition and tectonic systems.\"]</script></head><body><h1>Courses</h1><main><a href=\"/courses/ARCH-101\">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings across Pratt Institute.</p></main></body></html>",
+  "expectTitleIncludes": "Courses",
+  "expectMarkdownIncludes": [
+    "Pratt Institute",
+    "Coursedog",
+    "ARCH-101",
+    "Architectural Design I"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://catalog.pratt.edu/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>Coursedog catalog is temporarily unavailable. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__nuxt\"></div><script src=\"/entry.js\"></script></body></html>"
+    }
+  ]
+}

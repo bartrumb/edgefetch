@@ -1,0 +1,42 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "html",
+  "inputUrl": "https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html",
+  "mockPayload": "<!doctype html><html><head><title>Motionless in White Setlist at Mobile Civic Center, Mobile | setlist.fm</title></head><body><main><div class=\"setlistHeadline\"><h1>Motionless in White at Mobile Civic Center, Mobile, AL, USA</h1></div><div class=\"dateBlock\">Sep 23 2023</div><ol class=\"songsList\"><li class=\"setlistParts song\"><div class=\"songPart\"><a class=\"songLabel\">Meltdown</a></div></li><li class=\"setlistParts song\"><div class=\"songPart\"><a class=\"songLabel\">Sign of Life</a></div></li><li class=\"setlistParts song\"><div class=\"songPart\"><a class=\"songLabel\">Eternally Yours</a></div></li></ol></main></body></html>",
+  "expectTitleIncludes": "Motionless in White",
+  "expectMarkdownIncludes": [
+    "Meltdown",
+    "Sign of Life",
+    "Eternally Yours",
+    "Sep 23 2023"
+  ],
+  "negativeCases": [
+    {
+      "name": "fastly-challenge-lastfm",
+      "status": 200,
+      "inputUrl": "https://www.last.fm/music/Nirvana",
+      "payload": "<!doctype html><html><head><title>Client Challenge</title><script src=\"/_fs-ch-1T1wmsGaOgGaSxcX/assets/challenge.js\"></script></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | setlist.fm</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.setlist.fm/error",
+      "payload": "<!doctype html><html><head><title>Whitelabel Error Page</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>setlist.fm</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

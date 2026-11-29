@@ -1,0 +1,38 @@
+{
+  "adapterId": "schema-software-app",
+  "mode": "html",
+  "inputUrl": "https://code.visualstudio.com/",
+  "mockPayload": "<!doctype html><html><head><title>Visual Studio Code - Code Editing. Redefined</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":\"Visual Studio Code\",\"softwareVersion\":\"1.148\",\"offers\":{\"@type\":\"Offer\",\"price\":\"0\",\"priceCurrency\":\"USD\"},\"applicationCategory\":\"DeveloperApplication\",\"description\":\"Visual Studio Code is a free, open source code editor.\",\"operatingSystem\":\"Mac, Linux, Windows\",\"downloadUrl\":\"https://code.visualstudio.com/download\",\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":\"4.8\",\"ratingCount\":\"4200\"},\"author\":{\"@type\":\"Organization\",\"name\":\"Microsoft\"}}</script></head><body><h1>Visual Studio Code</h1></body></html>",
+  "expectTitleIncludes": "Visual Studio Code",
+  "expectMarkdownIncludes": [
+    "1.148",
+    "Mac, Linux, Windows",
+    "DeveloperApplication",
+    "0 USD",
+    "Microsoft",
+    "https://code.visualstudio.com/download"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://code.visualstudio.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

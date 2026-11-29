@@ -1,0 +1,37 @@
+{
+  "adapterId": "bicycle-brake-docs",
+  "mode": "html",
+  "inputUrl": "https://magura.com/product/mt7-pro/",
+  "mockPayload": "<!doctype html><html><head><title>MAGURA MT7 PRO disc brake</title><meta name=\"description\" content=\"4-piston hydraulic disc brake using Magura Royal Blood mineral oil and 2.0mm Storm HC rotors.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"MAGURA MT7 PRO\",\"sku\":\"2701944\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Magura\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"249.00\",\"priceCurrency\":\"EUR\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>MAGURA MT7 PRO</h1><p>4-piston Post Mount hydraulic caliper engineered for Royal Blood Mineral Oil, 180 mm / 203 mm / 220 mm Storm HC and MDR-P rotors (2.0 mm thickness).</p><table><thead><tr><th>Parameter</th><th>Specification</th></tr></thead><tbody><tr><td>Pistons</td><td>4-piston</td></tr><tr><td>Brake Fluid</td><td>Royal Blood Mineral Oil</td></tr><tr><td>Recommended Rotors</td><td>180 mm, 203 mm, 220 mm (2.0 mm)</td></tr><tr><td>Pad Type</td><td>8.P / 8.R / 9.P</td></tr></tbody></table><a href=\"https://magura.com/media/manuals/mt7-bleed-manual.pdf\">MAGURA MT7 Service & Bleed Manual PDF</a></main></body></html>",
+  "expectTitleIncludes": "MAGURA MT7 PRO",
+  "expectMarkdownIncludes": [
+    "4-piston",
+    "Mineral Oil",
+    "203",
+    "2.0",
+    "Bleed Manual PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://magura.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Server Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is temporarily unavailable due to scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

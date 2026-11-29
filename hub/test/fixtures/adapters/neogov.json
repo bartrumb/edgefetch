@@ -1,0 +1,36 @@
+{
+  "adapterId": "neogov",
+  "mode": "html",
+  "inputUrl": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>Senior Civil Engineer | County of Los Angeles</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"JobPosting\",\"title\":\"Senior Civil Engineer\",\"hiringOrganization\":{\"@type\":\"Organization\",\"name\":\"County of Los Angeles\"},\"jobLocation\":{\"@type\":\"Place\",\"address\":{\"@type\":\"PostalAddress\",\"addressLocality\":\"Los Angeles\",\"addressRegion\":\"CA\",\"addressCountry\":\"US\"}},\"employmentType\":\"FULL_TIME\",\"datePosted\":\"2026-11-20\",\"description\":\"<p>Lead structural design and capital infrastructure inspections for county public works projects.</p>\"}</script></head><body><h1>Senior Civil Engineer</h1><div id=\"job-description\"><p>Lead structural design and capital infrastructure inspections for county public works projects.</p></div></body></html>",
+  "expectTitleIncludes": "Senior Civil Engineer",
+  "expectMarkdownIncludes": [
+    "County of Los Angeles",
+    "Los Angeles, CA, US",
+    "2026-11-20",
+    "capital infrastructure inspections"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 - Page Not Found</title></head><body><h1>Job Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.governmentjobs.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>System Under Maintenance</h1><p>Please check back later.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Job Details</title></head><body><div id=\"root\"><h1>Job Details</h1></div></body></html>"
+    }
+  ]
+}

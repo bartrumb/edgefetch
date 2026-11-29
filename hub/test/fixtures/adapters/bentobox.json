@@ -1,0 +1,35 @@
+{
+  "adapterId": "bentobox",
+  "mode": "html",
+  "inputUrl": "https://www.gramercytavern.com/dining-room-menu/",
+  "mockPayload": "<!doctype html><html><head><title>Menu | Gramercy Tavern</title><meta property=\"og:site_name\" content=\"Gramercy Tavern\"><script src=\"https://assets.getbento.com/bento-analytics.js\"></script></head><body><h1>Dining Room Menu</h1><section class=\"menu-section\"><h2 class=\"menu-section__header\">First Courses</h2><div class=\"menu-item\"><p class=\"menu-item__heading--name\">Roasted Maitake Mushrooms</p><p class=\"menu-item__details--description\">Brioche, egg yolk, smoked bone marrow</p><p class=\"menu-item__details--price\">$28</p></div></section></body></html>",
+  "expectTitleIncludes": "Dining Room Menu",
+  "expectMarkdownIncludes": [
+    "First Courses",
+    "Roasted Maitake Mushrooms",
+    "$28"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.gramercytavern.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This site is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

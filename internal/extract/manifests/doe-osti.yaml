@@ -1,0 +1,57 @@
+# Shared Go + TypeScript Declarative Site Adapter: DOE OSTI (#311)
+id: doe-osti
+name: DOE OSTI.GOV Technical Reports & Records
+category: research-health
+description: "Extracts U.S. Department of Energy scientific and technical records from www.osti.gov/api/v1/records (handling both top-level JSON arrays and objects) and /biblio/<id> HTML fallback."
+domains:
+  - www.osti.gov
+  - osti.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.osti.gov/api/v1/records/1800000"
+  - "https://www.osti.gov/api/v1/records?q=solar&rows=2"
+  - "https://www.osti.gov/biblio/1800000"
+
+routes:
+  - match:
+      hosts:
+        - www.osti.gov
+        - osti.gov
+      pathPrefix: /api/v1/records
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: doe_osti_json
+
+  - match:
+      hosts:
+        - www.osti.gov
+        - osti.gov
+      exactSegments: true
+      pathSegments:
+        - biblio
+        - param: ostiId
+          charset: digits
+          minLen: 3
+          maxLen: 16
+    twin:
+      fetchUrl: "https://www.osti.gov/api/v1/records/{ostiId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: doe_osti_json
+
+htmlRoutes:
+  - id: doe-osti
+    match:
+      hosts:
+        - www.osti.gov
+        - osti.gov
+      pathPrefix: /biblio/
+      exactSegments: false
+    mode: doe_osti_html

@@ -1,0 +1,36 @@
+{
+  "adapterId": "usps-addresses",
+  "mode": "twin",
+  "inputUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC",
+  "expectedFetchUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=475%20L%27Enfant%20Plaza%20SW&city=Washington&state=DC",
+  "mockPayload": "{\"firm\":\"USPS HEADQUARTERS\",\"address\":{\"streetAddress\":\"475 LENFANT PLZ SW\",\"city\":\"WASHINGTON\",\"state\":\"DC\",\"ZIPCode\":\"20260\",\"ZIPPlus4\":\"0004\"},\"additionalInfo\":{\"deliveryPoint\":\"99\",\"carrierRoute\":\"C000\",\"DPVConfirmation\":\"Y\",\"business\":\"Y\",\"vacant\":\"N\"}}",
+  "expectTitleIncludes": "475 LENFANT PLZ SW",
+  "expectMarkdownIncludes": [
+    "20260-0004",
+    "WASHINGTON, DC",
+    "DPV Confirmation"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-invalid-token",
+      "status": 401,
+      "payload": "{\"apiVersion\":\"/addresses/v3/\",\"error\":{\"code\":\"401\",\"message\":\"Missing or malformed access token.\",\"errors\":[{\"title\":\"invalid_token\"}]}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://apis.usps.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>USPS API maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

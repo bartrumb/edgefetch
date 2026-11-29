@@ -1,0 +1,35 @@
+{
+  "adapterId": "bis-entity-list",
+  "mode": "html",
+  "inputUrl": "https://www.bis.gov/regulations/ear/744",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>EAR Part 744 | Bureau of Industry and Security</title><meta name=\"description\" content=\"Export Administration Regulations Part 744 End-User and End-Use Controls including the Entity List (Supplement No. 4).\"><link rel=\"canonical\" href=\"https://www.bis.gov/regulations/ear/744\"></head><body><main><h1>Export Administration Regulations Part 744 (End-User &amp; Entity List)</h1><p>Part 744 of the Export Administration Regulations establishes end-use and end-user based controls, including the BIS Entity List in Supplement No. 4 to Part 744.</p><a href=\"https://www.bis.gov/regulations/ear/774\">Commerce Control List (Part 774)</a></main></body></html>",
+  "expectTitleIncludes": "Export Administration Regulations Part 744",
+  "expectMarkdownIncludes": [
+    "Part 744",
+    "Entity List",
+    "Supplement No. 4"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html lang=\"en\"><head><title>Page not found | Bureau of Industry and Security</title><meta property=\"og:url\" content=\"https://media.bis.gov//404\"></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.bis.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>BIS portal is down for scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-nextjs-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div><noscript>JavaScript required.</noscript></body></html>"
+    }
+  ]
+}

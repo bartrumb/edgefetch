@@ -19,12 +19,12 @@ test: vet
 	go test -v -race -cover ./...
 
 fuzz:
-	go test -fuzz=FuzzRobotsParseAndMatch -fuzztime=3s ./internal/politeness
-	go test -fuzz=FuzzParseRetryAfter -fuzztime=3s ./internal/politeness
-	go test -fuzz=FuzzIsPublicIP -fuzztime=3s ./internal/politeness
-	go test -fuzz=FuzzClassify -fuzztime=3s ./internal/classify
-	go test -fuzz=FuzzExtractHTML -fuzztime=3s ./internal/extract
-	go test -fuzz=FuzzParseLlmsTxt -fuzztime=3s ./internal/extract
+	go test -run '^FuzzRobotsParseAndMatch$$' -fuzz=FuzzRobotsParseAndMatch -fuzztime=3s ./internal/politeness
+	go test -run '^FuzzParseRetryAfter$$' -fuzz=FuzzParseRetryAfter -fuzztime=3s ./internal/politeness
+	go test -run '^FuzzIsPublicIP$$' -fuzz=FuzzIsPublicIP -fuzztime=3s ./internal/politeness
+	go test -run '^FuzzClassify$$' -fuzz=FuzzClassify -fuzztime=3s ./internal/classify
+	go test -run '^FuzzExtractHTML$$' -fuzz=FuzzExtractHTML -fuzztime=3s ./internal/extract
+	go test -run '^FuzzParseLlmsTxt$$' -fuzz=FuzzParseLlmsTxt -fuzztime=3s ./internal/extract
 
 bench:
 	go test -bench=. -benchmem ./...

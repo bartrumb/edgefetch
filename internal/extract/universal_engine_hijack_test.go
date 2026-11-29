@@ -69,8 +69,9 @@ func TestStatusPagePackHTMLStillHandlesUnclaimedFingerprintedHosts(t *testing.T)
 		}
 	}
 
-	instatusHTML := `<!doctype html><html><head><title>Deno Status</title><meta name="generator" content="instatus"></head><body>` +
-		`<h1>Deno Status</h1><div class="component"><span class="name">Deploy</span><span class="status">Operational</span></div></body></html>`
+	// Root element shape taken from the live deno.instatus.com capture (`<div class="skin skin-instatus">`).
+	instatusHTML := `<!doctype html><html><head><title>Deno Status</title></head><body><div class="skin skin-instatus">` +
+		`<h1>Deno Status</h1><div class="component"><span class="name">Deploy</span><span class="status">Operational</span></div></div></body></html>`
 	resI, okI := ApplyDeclarativeHTMLExtractor(instatusHTML, "https://status.deno-like.example/", "", nil)
 	if !okI || resI == nil || resI.ExtractorID != "status-page-pack" || !strings.Contains(resI.Markdown, "Deploy") {
 		t.Fatalf("expected status-page-pack on unclaimed Instatus page, got ok=%v res=%+v", okI, resI)
@@ -94,5 +95,63 @@ func TestUniversalEngineDeclaringHostStillRunsAlongsideExplicitOwner(t *testing.
 	}
 	if !strings.Contains(res.Markdown, "Platform Engineer") {
 		t.Fatalf("sap-rmk-jibe markdown missing role: %q", res.Markdown)
+	}
+}
+
+// Trimmed live captures (2026-11-29) of every host status-page-pack declares. Each one must carry a fingerprint
+// from statusPagePackFingerprintsLower, and the extraction outcome is pinned in both directions: the four pages that
+// produced a status-page-pack result on origin/main before the fingerprint tightening still do (byte-identical
+// Markdown was verified against the untrimmed captures), and the two that produced none still produce none.
+func TestStatusPagePackHTMLLiveCaptureFingerprints(t *testing.T) {
+	cases := []struct {
+		fixture   string
+		url       string
+		wantID    string // "" = pinned: no declarative result today (update deliberately if extraction support lands)
+		wantFirst string
+		wantRecs  int
+	}{
+		{"status_page_pack_deno_instatus.html", "https://deno.instatus.com/", "status-page-pack", "# deno - Status Page", 1},
+		{"status_page_pack_status_instatus.html", "https://status.instatus.com/", "status-page-pack", "# Instatus - Status Page", 1},
+		{"status_page_pack_status_raycast.html", "https://status.raycast.com/", "status-page-pack", "# All services are online", 5},
+		{"status_page_pack_demo_cachethq.html", "https://demo.cachethq.io/", "status-page-pack", "# Past Incidents", 2},
+		{"status_page_pack_status_betterstack.html", "https://status.betterstack.com/", "", "", 0},
+		{"status_page_pack_status_gitlab.html", "https://status.gitlab.com/", "", "", 0},
+	}
+	for _, tc := range cases {
+		raw, err := os.ReadFile("testdata/" + tc.fixture)
+		if err != nil {
+			t.Fatalf("read %s: %v", tc.fixture, err)
+		}
+		html := string(raw)
+		probe := html
+		if len(probe) > 150_000 {
+			probe = probe[:150_000]
+		}
+		if !hasStatusPagePackFingerprint(probe) {
+			t.Errorf("%s: live capture carries no status-page-pack fingerprint", tc.fixture)
+		}
+		// The same page on a host nobody declares reaches the universal sweep and must give the same outcome.
+		for _, u := range []string{tc.url, "https://status.unclaimed-host.example/"} {
+			res, ok := ApplyDeclarativeHTMLExtractor(html, u, "", nil)
+			if tc.wantID == "" {
+				if ok && res != nil && res.ExtractorID == "status-page-pack" {
+					t.Errorf("%s @ %s: pinned no-result changed, got md=%q", tc.fixture, u, res.Markdown)
+				}
+				continue
+			}
+			if !ok || res == nil || res.ExtractorID != tc.wantID {
+				t.Errorf("%s @ %s: want extractor %s, got ok=%v res=%+v", tc.fixture, u, tc.wantID, ok, res)
+				continue
+			}
+			if first := strings.SplitN(res.Markdown, "\n", 2)[0]; first != tc.wantFirst {
+				t.Errorf("%s @ %s: first line = %q, want %q", tc.fixture, u, first, tc.wantFirst)
+			}
+			if len(res.Records) != tc.wantRecs {
+				t.Errorf("%s @ %s: records = %d, want %d", tc.fixture, u, len(res.Records), tc.wantRecs)
+			}
+		}
+	}
+	if hasStatusPagePackFingerprint(loadPackagistMonologFixture(t)) {
+		t.Fatalf("packagist fixture must stay fingerprint-negative")
 	}
 }

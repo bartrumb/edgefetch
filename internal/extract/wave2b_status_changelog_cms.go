@@ -558,34 +558,25 @@ func formatCachetListJSON(items []any, origURL string) (*DeclarativeFormattedDoc
 	return doc, true
 }
 
-// statusPagePackFingerprintsLower are platform-owned markers (asset hosts, generator tags, platform CSS
-// namespaces, "Powered by" footers) emitted by hosted Instatus, Better Stack / Better Uptime, Status.io and
-// Cachet status pages. A bare brand mention or outbound link (e.g. a README sponsor link to betterstack.com on
-// a packagist.org package page) or the word "status" is never enough: universal engines see arbitrary hosts.
+// statusPagePackFingerprintsLower are platform-owned markers (skin classes, status-page asset paths, platform
+// element ids, "Powered by" footer links) taken from live captures of the pack's declared hosts and pinned by
+// testdata/status_page_pack_*.html (TestStatusPagePackHTMLLiveCaptureFingerprints). A bare brand mention or
+// outbound link (e.g. a README sponsor link to betterstack.com on a packagist.org package page), an og:title
+// naming the brand, or the word "status" is never enough: universal engines see arbitrary hosts.
 var statusPagePackFingerprintsLower = []string{
-	// Instatus
-	`content="instatus`,
-	"powered by instatus",
-	"cdn.instatus.com",
-	"dashboard.instatus.com",
-	"instatus.com/?utm",
-	// Better Stack / Better Uptime
-	"betteruptime.com",
-	"uptime.betterstack.com",
+	// Instatus (deno.instatus.com, status.instatus.com): `<div class="skin skin-instatus">` page root and the
+	// footer `href="https://instatus.com/?utm_source=status-page&amp;utm_medium=powered-by"`.
+	"skin-instatus",
+	"instatus.com/?utm_source=status-page",
+	// Better Stack (status.betterstack.com, status.raycast.com): status-page asset path on the platform CDN and
+	// the `status-page__` BEM namespace.
+	"incidents.betterstack.com/assets/status_pages",
 	"status-page__",
-	"powered by better stack",
-	"powered by better uptime",
-	`content="better stack`,
-	`content="better uptime`,
-	// Status.io
-	"cdn.status.io",
+	// Status.io (status.gitlab.com): `//static.status.io/public/statuspage/...` assets and `statusio_*` element ids.
+	"static.status.io/",
 	"statusio_",
-	"statusio-",
-	"powered by status.io",
-	// Cachet
-	"cachethq",
-	`content="cachet`,
-	"powered by cachet",
+	// Cachet (demo.cachethq.io and self-hosted installs): footer `Powered by <a href="https://cachethq.io" ...>`.
+	`powered by <a href="https://cachethq.io`,
 }
 
 // hasStatusPagePackFingerprint reports whether probe (already byte-capped by the caller) carries a hosted

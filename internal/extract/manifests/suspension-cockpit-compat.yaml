@@ -1,0 +1,26 @@
+# Shared Go + TypeScript Declarative Site Adapter: Suspension & Cockpit Compatibility (#349)
+id: suspension-cockpit-compat
+name: Suspension & Cockpit Compatibility Specs
+category: commerce-social
+description: "Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, and fitment tables from Wolf Tooth, Ohlins, PUSH Industries, and Cane Creek."
+domains:
+  - wolftoothcomponents.com
+  - www.wolftoothcomponents.com
+  - ohlins.com
+  - www.ohlins.com
+  - pushindustries.com
+  - www.pushindustries.com
+  - canecreek.com
+  - www.canecreek.com
+auth_mode: html
+exampleUrls:
+  - "https://www.wolftoothcomponents.com/collections/chainrings"
+  - "https://www.ohlins.com/en-us/bicycle"
+  - "https://www.pushindustries.com/products/elevensix"
+  - "https://www.canecreek.com/collections/headsets"
+
+htmlRoutes:
+  - id: suspension-cockpit-compat
+    match:
+      exactSegments: false
+    mode: suspension_cockpit_compat_html

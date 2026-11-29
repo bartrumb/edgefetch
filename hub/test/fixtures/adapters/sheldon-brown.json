@@ -1,0 +1,35 @@
+{
+  "adapterId": "sheldon-brown",
+  "mode": "html",
+  "inputUrl": "https://www.sheldonbrown.com/gloss_e-f.html",
+  "mockPayload": "<!doctype html><html><head><title>Sheldon Brown's Bicycle Glossary E - F</title><meta name=\"description\" content=\"A glossary of bicycle technical terms including ETRTO tire sizing and gearing.\"></head><body><main><h2>Sheldon Brown's Bicycle Glossary E - F</h2><dl><dt>ETRTO</dt><dd>European Tyre and Rim Technical Organisation sizing such as 37-622 (700x35c).</dd><dt>Fixed Gear</dt><dd>A drivetrain with no freewheel mechanism so pedals turn whenever the rear wheel turns.</dd></dl><table><thead><tr><th>ISO / ETRTO</th><th>Traditional Size</th><th>Bead Seat Diameter</th></tr></thead><tbody><tr><td>25-622</td><td>700 x 25C</td><td>622 mm</td></tr><tr><td>37-622</td><td>700 x 35C</td><td>622 mm</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Sheldon Brown",
+  "expectMarkdownIncludes": [
+    "ETRTO",
+    "622 mm",
+    "Fixed Gear"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.sheldonbrown.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

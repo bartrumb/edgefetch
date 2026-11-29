@@ -1,0 +1,36 @@
+{
+  "adapterId": "bicycle-blue-book",
+  "mode": "html",
+  "inputUrl": "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017",
+  "mockPayload": "<!doctype html><html><head><title>2017 All-City Macho King LTD - Bicycle Blue Book</title><meta name=\"description\" content=\"Valuation and specifications for the 2017 All-City Macho King LTD cyclocross bike.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"2017 All-City Macho King LTD\"}</script></head><body><main><h1>2017 All-City Macho King LTD</h1><section><div>Original MSRP $3,399</div><div>Previous used estimate $1,084 - $1,115</div><div>Trade-in Value $680</div><div>12-month projected trend 8 %</div></section></main></body></html>",
+  "expectTitleIncludes": "2017 All-City Macho King LTD",
+  "expectMarkdownIncludes": [
+    "$3399",
+    "$1084 - $1115",
+    "$680",
+    "8%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.bicyclebluebook.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Something went wrong</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Bicycle Blue Book</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

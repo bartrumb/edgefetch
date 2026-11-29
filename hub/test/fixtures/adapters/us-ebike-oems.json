@@ -1,0 +1,36 @@
+{
+  "adapterId": "us-ebike-oems",
+  "mode": "html",
+  "inputUrl": "https://www.gazellebikes.com/en-us/models/gazelle-arroyo",
+  "mockPayload": "<!doctype html><html><head><title>Gazelle Arroyo C8 Elite | Gazelle Bikes</title><meta name=\"description\" content=\"Class 1 step-through electric bike with Bosch Performance Line motor and 500 Wh battery.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Gazelle Arroyo C8 HM Elite\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Gazelle\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"3999\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Gazelle Arroyo C8 HM Elite</h1><p>Class 1 e-bike (20 mph pedal assist), 500 Wh integrated battery, Bosch Performance Line 65 Nm motor.</p><table><thead><tr><th>Spec</th><th>Detail</th></tr></thead><tbody><tr><td>Class</td><td>Class 1 (20 mph)</td></tr><tr><td>Battery</td><td>500 Wh Bosch PowerTube</td></tr><tr><td>Motor</td><td>Bosch Performance Line 65 Nm</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Gazelle Arroyo C8 HM Elite",
+  "expectMarkdownIncludes": [
+    "Gazelle",
+    "Class 1",
+    "500 Wh",
+    "Bosch Performance Line"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.gazellebikes.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Something went wrong</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Temporarily Unavailable</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"app\"></div><script src=\"/bundle.js\"></script></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "adapterId": "cpsc-ebike-incidents",
+  "mode": "twin",
+  "inputUrl": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle",
+  "expectedFetchUrl": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle",
+  "mockPayload": "[{\"RecallID\":11058,\"RecallNumber\":\"25110\",\"RecallDate\":\"2025-04-17T00:00:00\",\"LastPublishDate\":\"2025-04-17T00:00:00\",\"Title\":\"Buzz Bicycles Cerana T2 E-Trike Recall\",\"Description\":\"The lithium-ion battery pack can overheat and ignite, posing fire and burn hazards.\",\"URL\":\"https://www.cpsc.gov/Recalls/2025/Buzz-Bicycles-Recalls-Cerana-T2-Electric-Trikes\",\"Products\":[{\"Name\":\"Buzz Bicycles Cerana T2 E-Trike\",\"Type\":\"Electric Bicycles\"}],\"Hazards\":[{\"Name\":\"Fire and burn hazards from lithium-ion battery\"}],\"Injuries\":[{\"Name\":\"Two thermal runaway incidents reported\"}],\"Manufacturers\":[{\"Name\":\"Huffy Corporation\"}]}]",
+  "expectTitleIncludes": "CPSC SaferProducts Micromobility & E-Bike Reports (1 of 1)",
+  "expectMarkdownIncludes": [
+    "25110",
+    "Buzz Bicycles Cerana T2 E-Trike",
+    "Huffy Corporation",
+    "Fire and burn hazards"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-saferproducts-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"Message\":\"No HTTP resource was found that matches the request URI.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.saferproducts.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    }
+  ]
+}

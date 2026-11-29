@@ -1,0 +1,37 @@
+{
+  "adapterId": "fox-ridefox",
+  "mode": "html",
+  "inputUrl": "https://tech.ridefox.com/bike/search/code/DKC6",
+  "mockPayload": "<!doctype html><html><head><title>2019 FACTORY SERIES FLOAT | Bike Tech Help Center | FOX</title><meta name=\"description\" content=\"FOX 2019 Factory Series 36 FLOAT fork specifications, tune ID DKC6, and 125-hour service intervals.\"></head><body><main><h1>2019 FACTORY SERIES FLOAT</h1><p>Tune ID: DKC6 - 36, K, FLOAT, 29in, F-S, 160, Grip 2, HSC, LSC, HSR, LSR, Matte Blk, Kabolt 110, 44mm Rake.</p><dl><dt>Model Year</dt><dd>2019</dd><dt>Chassis</dt><dd>36 Factory Series</dd><dt>Travel</dt><dd>160 mm</dd><dt>Damper</dt><dd>GRIP2</dd><dt>Service Interval</dt><dd>Every 125 hours or annually</dd></dl><table><thead><tr><th>Rider Weight (lbs)</th><th>Air Pressure (psi)</th><th>LSR Clicks Out</th></tr></thead><tbody><tr><td>160-170</td><td>82</td><td>8</td></tr><tr><td>170-180</td><td>87</td><td>7</td></tr></tbody></table><a href=\"https://tech.ridefox.com/bike/service-procedures/860/36mm-bath-oil-volume-chart.pdf\">36mm Bath Oil Volume Chart PDF</a></main></body></html>",
+  "expectTitleIncludes": "2019 FACTORY SERIES FLOAT",
+  "expectMarkdownIncludes": [
+    "DKC6",
+    "GRIP2",
+    "125 hours",
+    "82",
+    "36mm Bath Oil Volume Chart PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found | FOX</title></head><body><h1>404 Not Found</h1><p>Tune code not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://tech.ridefox.com/error",
+      "payload": "<!doctype html><html><head><title>Error | FOX</title></head><body><h1>Error</h1><p>An unexpected error occurred.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>FOX Bike Tech Help Center is down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>FOX</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

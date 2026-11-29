@@ -1,0 +1,42 @@
+{
+  "adapterId": "qbp-frame-brands",
+  "mode": "html",
+  "inputUrl": "https://www.salsacycles.com/products/fargo-32-steel-frameset",
+  "mockPayload": "<!doctype html><html><head><title>Fargo Steel Frameset | Salsa Cycles</title><meta name=\"description\" content=\"Drop-bar 29er adventure touring steel frame with Alternator dropouts.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Fargo Steel Frameset\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Salsa\"},\"sku\":\"FM8042\",\"offers\":{\"@type\":\"Offer\",\"price\":\"1199\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Fargo Steel Frameset</h1><table><thead><tr><th>Geometry</th><th>SM</th><th>MD</th><th>LG</th></tr></thead><tbody><tr><td>Reach (mm)</td><td>375</td><td>385</td><td>395</td></tr><tr><td>Stack (mm)</td><td>610</td><td>625</td><td>640</td></tr><tr><td>Head Tube Angle</td><td>69.0</td><td>69.0</td><td>69.0</td></tr><tr><td>Chainstay (mm)</td><td>455</td><td>455</td><td>455</td></tr><tr><td>Wheelbase (mm)</td><td>1088</td><td>1101</td><td>1114</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Fargo Steel Frameset",
+  "expectMarkdownIncludes": [
+    "Salsa",
+    "Reach (mm)",
+    "385",
+    "Wheelbase (mm)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Uh Oh! Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://surlybikes.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "retired-brand-minimal-notice",
+      "status": 410,
+      "finalUrl": "https://www.retiredbrandresources.com/all-city",
+      "payload": "<!doctype html><html><head><title>All-City Cycles | Retired Brand Resources</title></head><body><main><h1>All-City Cycles</h1><p>This brand has been retired. Warranty support resources remain available.</p></main></body></html>"
+    }
+  ]
+}

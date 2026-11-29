@@ -2058,6 +2058,19 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"url": extract.ScrubTwinURLSecrets(p.URL)}, nil
 
+	case "check_unbounded_twin_guard":
+		var p struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		blocked, msg := extract.CheckUnboundedTwinEndpointGuard(p.URL)
+		if !blocked {
+			return map[string]any{"blocked": false}, nil
+		}
+		return map[string]any{"blocked": true, "message": msg}, nil
+
 	case "refine_blocked_map":
 		var p classify.RefineBlockedMapInput
 		if err := json.Unmarshal(env.Payload, &p); err != nil {

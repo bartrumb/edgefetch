@@ -1,0 +1,38 @@
+{
+  "adapterId": "ebike-drive-systems",
+  "mode": "html",
+  "inputUrl": "https://mahle-smartbike.com/x20/",
+  "mockPayload": "<!doctype html><html><head><title>X20 System | MAHLE SmartBike Systems</title><meta name=\"description\" content=\"Ultra-lightweight 3.2 kg rear hub e-bike drive system with 55 Nm equivalent torque and 236 Wh internal battery.\"></head><body><main><h1>X20 System</h1><p>The MAHLE X20 drive system delivers 55 Nm torque from a 250 W rear hub motor paired with a 236 Wh or 350 Wh internal battery at 36 V.</p><table><thead><tr><th>Specification</th><th>Value</th></tr></thead><tbody><tr><td>Max Torque</td><td>55 Nm</td></tr><tr><td>Rated Power</td><td>250 W</td></tr><tr><td>Battery Capacity</td><td>236 Wh / 350 Wh</td></tr><tr><td>System Weight</td><td>3.2 kg</td></tr></tbody></table><a href=\"https://mahle-smartbike.com/wp-content/uploads/x20-user-manual.pdf\">X20 User Manual PDF</a></main></body></html>",
+  "expectTitleIncludes": "X20 System",
+  "expectMarkdownIncludes": [
+    "55",
+    "250",
+    "236",
+    "3.2 kg",
+    "X20 User Manual PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://mahle-smartbike.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is down for maintenance. Please check back later.</p></body></html>"
+    },
+    {
+      "name": "empty-aura-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.qore-system.de/",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><script src=\"/aura/salesforce/aura.js\"></script></body></html>"
+    }
+  ]
+}

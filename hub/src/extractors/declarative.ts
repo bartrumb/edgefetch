@@ -60,7 +60,8 @@ export type DeclarativeCharset =
   | 'leading_digits_slug'
   | 'brew_id'
   | 'cpsc_recall_num'
-  | 'hex';
+  | 'hex'
+  | 'cpsc_query_term';
 
 export type DeclarativeParamTransform =
   | 'lower'
@@ -654,7 +655,11 @@ export type DeclarativeJsonMode =
   | 'endoflife_json'
   | 'web_compat_json'
   | 'bundlephobia_json'
-  | 'packagephobia_json';
+  | 'packagephobia_json'
+  | 'ifixit_json'
+  | 'cpsc_ebike_incidents_json'
+  | 'reverb_listing_json'
+  | 'reverb_search_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -1103,7 +1108,33 @@ export type DeclarativeHtmlMode =
   | 'apis_guru_html'
   | 'endoflife_html'
   | 'caniuse_html'
-  | 'bundle_packagephobia_html';
+  | 'bundle_packagephobia_html'
+  | 'fox_ridefox_html'
+  | 'park_tool_html'
+  | 'ifixit_html'
+  | 'ebike_drive_systems_html'
+  | 'specialized_turbo_support_html'
+  | 'bicycle_tire_specs_html'
+  | 'wheel_hub_specs_html'
+  | 'bicycle_brake_docs_html'
+  | 'suspension_cockpit_compat_html'
+  | 'cargo_ebike_oems_html'
+  | 'us_ebike_oems_html'
+  | 'qbp_frame_brands_html'
+  | 'mtb_geometry_brands_html'
+  | 'geometrygeeks_99spokes_html'
+  | 'sheldon_brown_html'
+  | 'ul_product_iq_html'
+  | 'e_bike_state_laws_html'
+  | 'cpsc_ebike_incidents_html'
+  | 'pinkbike_buysell_html'
+  | 'used_bikes_shopify_html'
+  | 'bicycle_blue_book_html'
+  | 'back_market_swappa_html'
+  | 'peer_resale_fashion_html'
+  | 'local_classifieds_html'
+  | 'creator_digital_stores_html'
+  | 'chairish_1stdibs_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;

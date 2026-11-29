@@ -40,6 +40,14 @@ routes:
 
   - match:
       hosts:
+        - rdap.verisign.com
+        - rdap.arin.net
+        - rdap.apnic.net
+        - rdap.db.ripe.net
+        - rdap.ripe.net
+        - rdap.lacnic.net
+        - rdap.afrinic.net
+        - rdap.org
         - "rdap.*"
         - "*.rdap.org"
         - pubapi.registry.google
@@ -49,6 +57,24 @@ routes:
         - pathPrefix: /ip/
         - pathPrefix: /autnum/
         - pathPrefix: /entity/
+        - pathContainsSegment: domain
+        - pathContainsSegment: ip
+        - pathContainsSegment: autnum
+        - pathContainsSegment: entity
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/rdap+json, application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: rdap_json
+
+  - match:
+      excludeHosts:
+        - data.iana.org
+      exactSegments: false
+      pathPrefix: /rdap/
+      anyOf:
         - pathContainsSegment: domain
         - pathContainsSegment: ip
         - pathContainsSegment: autnum

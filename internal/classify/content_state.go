@@ -90,10 +90,10 @@ var (
 
 	reClosedPostingCSGo            = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
 	reSoft404H1CSGo                = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|(?:page|job|post(?:ing)?|plugin|module|extension)\s+not\s+found|item\s+not\s+available|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
+	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|(?:page|job|post(?:ing)?|plugin|module|extension)\s+not\s+found|item\s+not\s+available|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist|this\s+posting\s+has\s+been\s+(?:deleted|removed)|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
 	reNotFound404StatusHeadingCSGo = newLazyRegexp(`(?i)\bnot\s+found\b`)
 	reUnambiguousErrorTitleCSGo    = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
-	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page|this\s+item\s+is\s+no\s+longer\s+available|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
+	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page|this\s+item\s+is\s+no\s+longer\s+available|this\s+posting\s+has\s+been\s+(?:deleted|removed)|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
 	reForumStatusSoft404CSGo       = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
 	reStatusPageNotFoundJSONCSGo   = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
 	reMetaErrorPageDescCSGo        = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
@@ -2327,7 +2327,9 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 				hasProblemIdentity = true
 				ls := strings.ToLower(s)
 				if lk == "message" && len(obj) <= 2 &&
-					(strings.HasPrefix(strings.TrimSpace(ls), "403 forbidden") || strings.HasPrefix(strings.TrimSpace(ls), "401 unauthorized")) {
+					(strings.HasPrefix(strings.TrimSpace(ls), "403 forbidden") ||
+						strings.HasPrefix(strings.TrimSpace(ls), "401 unauthorized") ||
+						strings.HasPrefix(strings.TrimSpace(ls), "missing authentication token")) {
 					hasErr = true
 				}
 				if reNotFoundBodyCSGo.MatchString(s) ||
@@ -2798,6 +2800,43 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Confidence: 0.92,
 			}
 		}
+		if words < 40 && countWordsFromHTMLCSGo(cleanVisibleHTML) < 40 {
+			lowBlockTitle := strings.ToLower(strings.TrimSpace(title))
+			if lowBlockTitle == "blocked" ||
+				strings.HasPrefix(lowBlockTitle, "warning: blocked") ||
+				lowBlockTitle == "forbidden" ||
+				strings.HasPrefix(lowBlockTitle, "forbidden - ") ||
+				strings.HasPrefix(lowBlockTitle, "403 forbidden") ||
+				lowBlockTitle == "access denied" ||
+				strings.HasPrefix(lowBlockTitle, "access denied - ") ||
+				strings.HasPrefix(lowBlockTitle, "access denied |") ||
+				strings.HasPrefix(lowBlockTitle, "request blocked") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP " + strconv.Itoa(status) + " response is a soft-block / access-denied page.",
+					Confidence: 0.90,
+				}
+			}
+		}
+		if words < 25 && countWordsFromHTMLCSGo(cleanVisibleHTML) < 25 {
+			lowVisibleCS := strings.ToLower(cleanVisibleHTML)
+			if strings.Contains(lowF5, "bot-need-challenge") || strings.Contains(lowVisibleCS, "bot-need-challenge") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP " + strconv.Itoa(status) + " response is an anti-bot challenge interstitial (bot-need-challenge).",
+					Confidence: 0.90,
+				}
+			}
+			if (strings.Contains(lowF5, "missing authentication token") || strings.Contains(lowVisibleCS, "missing authentication token") || strings.Contains(strings.ToLower(proseOnly), "missing authentication token")) &&
+				!strings.Contains(lowF5, "<article") &&
+				!strings.Contains(lowF5, "<table") {
+				return ContentStateResult{
+					State:      "temporarily_unavailable",
+					Reason:     "HTTP " + strconv.Itoa(status) + " thin response is a Missing Authentication Token gateway error shell.",
+					Confidence: 0.90,
+				}
+			}
+		}
 	}
 	if (status == 503 || status == 402 || status == 403 || status == 406 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
@@ -3120,6 +3159,8 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `id='__next'`) ||
 				strings.Contains(lowRaw, `id="__nuxt"`) ||
 				strings.Contains(lowRaw, `id='__nuxt'`) ||
+				((strings.Contains(lowRaw, `id="mount_0_0"`) || strings.Contains(lowRaw, `id='mount_0_0'`)) && !hasRichLD) ||
+				(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !hasRichLD) ||
 				strings.Contains(lowRaw, `<app-root`) ||
 				strings.Contains(lowRaw, `<hts-root`) ||
 				strings.Contains(lowRaw, `<ui-view`) ||

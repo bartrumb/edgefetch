@@ -469,3 +469,124 @@ func TestClassifyContentStateWave3B2NegativeShells(t *testing.T) {
 		t.Fatalf("HTTP 200 Anubis PoW (45w) got %q (%s), want temporarily_unavailable", cs.State, cs.Reason)
 	}
 }
+
+func TestClassifyContentStateWave3B5HardenedShells(t *testing.T) {
+	cases := []struct {
+		name      string
+		status    int
+		url       string
+		title     string
+		rawHTML   string
+		markdown  string
+		wantNot   string
+		wantExact string
+	}{
+		{
+			name:      "facebook-bare-mount_0_0-without-noscript",
+			status:    200,
+			url:       "https://www.facebook.com/marketplace/item/123",
+			title:     "Facebook Marketplace",
+			rawHTML:   `<!doctype html><html><head><title>Facebook Marketplace</title></head><body><div id="mount_0_0"></div></body></html>`,
+			markdown:  "",
+			wantExact: "empty_shell",
+		},
+		{
+			name:      "egain-loading_container-without-app",
+			status:    200,
+			url:       "https://support.specialized.com/kb/sp_en-us/home",
+			title:     "",
+			rawHTML:   `<!doctype html><html><head><title></title><script>function parseLaunchParams(){}</script></head><body><p class="loading_container">Loading...</p></body></html>`,
+			markdown:  "Loading...",
+			wantExact: "empty_shell",
+		},
+		{
+			name:      "craigslist-deleted-posting-200",
+			status:    200,
+			url:       "https://sfbay.craigslist.org/sfc/bik/d/123.html",
+			title:     "craigslist | deleted",
+			rawHTML:   `<!doctype html><html><head><title>craigslist | deleted</title></head><body><h2>This posting has been deleted by its author.</h2></body></html>`,
+			markdown:  "This posting has been deleted by its author.",
+			wantExact: "soft_404",
+		},
+		{
+			name:      "craigslist-blocked-title-200",
+			status:    200,
+			url:       "https://sfbay.craigslist.org/sfc/bik/d/123.html",
+			title:     "blocked",
+			rawHTML:   `<!doctype html><html><head><title>blocked</title></head><body><p>Your request has been blocked.</p></body></html>`,
+			markdown:  "Your request has been blocked.",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "ul-prospector-warning-blocked-200",
+			status:    200,
+			url:       "https://productiq.ulprospector.com/",
+			title:     "Warning: Blocked - UL Prospector",
+			rawHTML:   `<!doctype html><html><head><title>Warning: Blocked - UL Prospector</title></head><body><h1>Access Denied</h1><p>Warning: Blocked - UL Prospector</p></body></html>`,
+			markdown:  "Access Denied",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "depop-forbidden-title-200",
+			status:    200,
+			url:       "https://www.depop.com/category/mens/",
+			title:     "Forbidden - Depop",
+			rawHTML:   `<!doctype html><html><head><title>Forbidden - Depop</title></head><body><h1>403 Forbidden</h1></body></html>`,
+			markdown:  "403 Forbidden",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "bot-need-challenge-html-200",
+			status:    200,
+			url:       "https://www.backmarket.com/en-us/p/item/123",
+			title:     "Challenge",
+			rawHTML:   `<!doctype html><html><head><title>Challenge</title></head><body><div>bot-need-challenge</div></body></html>`,
+			markdown:  "bot-need-challenge",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "missing-authentication-token-html-200",
+			status:    200,
+			url:       "https://support.specialized.com/api/item",
+			title:     "",
+			rawHTML:   `<!doctype html><html><body><pre>{"message":"Missing Authentication Token"}</pre></body></html>`,
+			markdown:  "```\n{\"message\":\"Missing Authentication Token\"}\n```",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "missing-authentication-token-json-403",
+			status:    403,
+			url:       "https://api.example.com/v1/item",
+			title:     "",
+			rawHTML:   `{"message":"Missing Authentication Token"}`,
+			markdown:  "",
+			wantExact: "temporarily_unavailable",
+		},
+		{
+			name:      "positive-article-discussing-deleted-and-blocks-stays-active",
+			status:    200,
+			url:       "https://docs.example.com/troubleshooting",
+			title:     "Troubleshooting HTTP Error Responses in API Gateways",
+			rawHTML:   `<!doctype html><html><head><title>Troubleshooting HTTP Error Responses in API Gateways</title></head><body><article><h1>Troubleshooting HTTP Error Responses in API Gateways</h1><p>When building resilient web scrapers and API clients, engineers frequently encounter responses such as Missing Authentication Token from AWS API Gateway, bot-need-challenge anti-bot signals, loading_container placeholders in eGain support portals, and phrases like this posting has been deleted on classifieds sites. Understanding the difference between a real technical article and a thin negative shell requires checking word counts, structured JSON-LD metadata, and DOM density carefully so documentation pages remain active while genuine error shells are filtered cleanly across production pipelines. Furthermore, monitoring status codes alongside semantic content signals ensures high precision and zero false rejections across diverse web platforms and developer documentation portals.</p></article></body></html>`,
+			markdown:  "Troubleshooting HTTP Error Responses in API Gateways. When building resilient web scrapers and API clients, engineers frequently encounter responses such as Missing Authentication Token from AWS API Gateway, bot-need-challenge anti-bot signals, loading_container placeholders in eGain support portals, and phrases like this posting has been deleted on classifieds sites. Understanding the difference between a real technical article and a thin negative shell requires checking word counts, structured JSON-LD metadata, and DOM density carefully so documentation pages remain active while genuine error shells are filtered cleanly across production pipelines. Furthermore, monitoring status codes alongside semantic content signals ensures high precision and zero false rejections across diverse web platforms and developer documentation portals.",
+			wantExact: "active",
+		},
+	}
+
+	for _, tc := range cases {
+		res := ClassifyContentStateFull(ContentStateInput{
+			Status:   tc.status,
+			URL:      tc.url,
+			FinalURL: tc.url,
+			Title:    tc.title,
+			RawHTML:  tc.rawHTML,
+			Markdown: tc.markdown,
+		})
+		if tc.wantExact != "" && res.State != tc.wantExact {
+			t.Fatalf("%s: got state=%q (%s), want %q", tc.name, res.State, res.Reason, tc.wantExact)
+		}
+		if tc.wantNot != "" && res.State == tc.wantNot {
+			t.Fatalf("%s: got state=%q (%s), must not be %q", tc.name, res.State, res.Reason, tc.wantNot)
+		}
+	}
+}

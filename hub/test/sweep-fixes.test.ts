@@ -200,3 +200,58 @@ test('SWEEP-3: a self-twin API URL whose dispatch fails transiently returns a re
   assert.equal(ok.status, 200);
   assert.equal(ok.body.extractorId, 'searchspring');
 });
+
+test('SWEEP-4: scrape spans record the target host and why a registry twin fell back to generic (never the host on private scrapes)', async () => {
+  const { RequestTracer } = await import('../src/otel.ts');
+  const crateJson = JSON.stringify({
+    crate: { id: 'serde', name: 'serde', description: 'A generic serialization/deserialization framework', max_version: '1.0.229', downloads: 1 },
+    versions: [{ num: '1.0.229', license: 'MIT OR Apache-2.0', features: {} }],
+  });
+  const fetchWith = (twinOutcome: 'ok' | 'not_found') => async (_t: unknown, rawCall: string) => {
+    const req = (JSON.parse(rawCall) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+    const isApi = req.url.includes('/api/v1/crates/');
+    const ok = !isApi || twinOutcome === 'ok';
+    return {
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [
+          {
+            id: req.id,
+            url: req.url,
+            finalUrl: req.url,
+            status: ok ? 200 : 404,
+            outcome: ok ? 'ok' : 'not_found',
+            contentType: isApi ? 'application/json' : 'text/html; charset=utf-8',
+            body: isApi ? (ok ? crateJson : '{"errors":[{"detail":"Not Found"}]}') : '<html><head><title>serde</title></head><body><main><h1>serde</h1><p>Generic page text for the crate.</p></main></body></html>',
+          },
+        ],
+      }),
+    };
+  };
+  const run = async (twinOutcome: 'ok' | 'not_found', userId?: string) => {
+    const t = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
+    await t.withSpan('edgefetch.scrape', async () => {
+      await executeScrapeCall({
+        payload: { url: 'https://crates.io/crates/serde', maxAgeMs: 0, discoverLlmsTxt: false },
+        env: {},
+        ...(userId ? { userId } : {}),
+        executeHubFetch: fetchWith(twinOutcome),
+        selfHost: 'hub.example.com',
+      });
+    });
+    return t.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes ?? {};
+  };
+
+  const fellBack = await run('not_found');
+  assert.equal(fellBack['edgefetch.target_host'], 'crates.io');
+  assert.equal(fellBack['edgefetch.adapter_fallback'], 'crates-io:twin_not_found');
+
+  const twinOk = await run('ok');
+  assert.equal(twinOk['edgefetch.target_host'], 'crates.io');
+  assert.equal(twinOk['edgefetch.adapter_id'], 'crates-io');
+  assert.equal(twinOk['edgefetch.adapter_fallback'], undefined, 'a successful twin records no fallback reason');
+
+  const privateRun = await run('ok', 'alice');
+  assert.equal(privateRun['edgefetch.target_host'], undefined, 'private scrapes never record the target host');
+});

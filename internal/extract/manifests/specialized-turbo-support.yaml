@@ -1,0 +1,18 @@
+# Shared Go + TypeScript Declarative Site Adapter: Specialized Turbo Support (#345)
+id: specialized-turbo-support
+name: Specialized Turbo E-Bike Support
+category: developer
+description: "Extracts rendered Turbo e-bike support and diagnostic KB articles on support.specialized.com while strictly rejecting unhydrated eGain JS launcher shells and 403 gateway responses."
+domains:
+  - support.specialized.com
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://support.specialized.com/kb/sp_en-us/home"
+
+htmlRoutes:
+  - id: specialized-turbo-support
+    match:
+      exactSegments: false
+    mode: specialized_turbo_support_html

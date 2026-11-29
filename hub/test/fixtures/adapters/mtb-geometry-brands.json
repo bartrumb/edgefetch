@@ -1,0 +1,36 @@
+{
+  "adapterId": "mtb-geometry-brands",
+  "mode": "html",
+  "inputUrl": "https://www.ibiscycles.com/bikes/ripmo",
+  "mockPayload": "<!doctype html><html><head><title>Ripmo V3 | Ibis Cycles</title><meta name=\"description\" content=\"150mm rear travel all-mountain trail bike with DW-Link suspension.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Ibis Ripmo V3 XT\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Ibis\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"6499\",\"priceCurrency\":\"USD\"}}</script></head><body><main><h1>Ibis Ripmo V3</h1><table><thead><tr><th>Geometry</th><th>SM</th><th>MD</th><th>LG</th><th>XL</th></tr></thead><tbody><tr><td>Reach</td><td>450</td><td>475</td><td>500</td><td>525</td></tr><tr><td>Stack</td><td>615</td><td>624</td><td>633</td><td>642</td></tr><tr><td>Head Tube Angle</td><td>64.5</td><td>64.5</td><td>64.5</td><td>64.5</td></tr><tr><td>Wheelbase</td><td>1205</td><td>1233</td><td>1261</td><td>1290</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Ibis Ripmo V3",
+  "expectMarkdownIncludes": [
+    "Ibis",
+    "Reach",
+    "475",
+    "Wheelbase"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404</title></head><body><h1>404</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://yeticycles.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Site Maintenance</title></head><body><h1>Under Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><script src=\"/_nuxt/app.js\"></script></body></html>"
+    }
+  ]
+}

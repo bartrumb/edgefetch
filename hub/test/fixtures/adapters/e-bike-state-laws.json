@@ -1,0 +1,37 @@
+{
+  "adapterId": "e-bike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://www.revisor.mn.gov/statutes/cite/169.222",
+  "mockPayload": "<!doctype html><html><head><title>Sec. 169.222 MN Statutes</title><meta name=\"description\" content=\"Minnesota Statutes section 169.222 governing electric-assisted bicycles (Class 1, Class 2, Class 3).\"></head><body><main><article><h1>169.222 OPERATION OF BICYCLES AND ELECTRIC-ASSISTED BICYCLES</h1><p>Under Minn. Stat. § 169.222, a Class 1 electric-assisted bicycle provides assistance only when the rider is pedaling up to 20 mph; a Class 2 provides throttle-actuated assistance up to 20 mph; a Class 3 provides assistance up to 28 mph with a 750W maximum motor.</p></article></main></body></html>",
+  "expectTitleIncludes": "169.222",
+  "expectMarkdownIncludes": [
+    "Minnesota",
+    "Class 1",
+    "Class 3",
+    "https://www.law.cornell.edu/cfr/text/16/part-1512",
+    "https://legiscan.com/MN/legislation"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Error Page</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ncsl.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error Page</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

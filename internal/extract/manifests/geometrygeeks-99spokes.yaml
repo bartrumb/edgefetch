@@ -1,0 +1,20 @@
+# Shared Go + TypeScript Declarative Site Adapter: Geometry Geeks & 99 Spokes (#354)
+id: geometrygeeks-99spokes
+name: "Geometry Geeks & 99 Spokes"
+category: commerce-social
+description: "Extracts bicycle geometry tables (reach, stack, HTA, STA, chainstay, wheelbase) and component specs from Geometry Geeks and 99 Spokes while rejecting Cloudflare WAF blocks and empty shells."
+domains:
+  - geometrygeeks.bike
+  - www.geometrygeeks.bike
+  - 99spokes.com
+  - www.99spokes.com
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://geometrygeeks.bike/bike/specialized-stumpjumper-evo-2021/"
+
+htmlRoutes:
+  - id: geometrygeeks-99spokes
+    match:
+      exactSegments: false
+    mode: geometrygeeks_99spokes_html

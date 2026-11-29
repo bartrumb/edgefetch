@@ -1,0 +1,79 @@
+# Shared Go + TypeScript Declarative Site Adapter: CPSC SaferProducts E-Bike & Micromobility Incidents (#358)
+id: cpsc-ebike-incidents
+name: "CPSC SaferProducts E-Bike & Micromobility Incidents"
+category: public-records
+description: "Bounded SaferProducts.gov ProductType/ProductDescription JSON and PublicSearch HTML extractor for bicycle, e-bike, and battery incidents (path/query-disjoint from cpsc-recalls RecallNumber queries)."
+domains:
+  - saferproducts.gov
+  - www.saferproducts.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
+  - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike"
+
+routes:
+  # Bounded SaferProducts REST lookup by ProductType (disjoint from cpsc-recalls RecallNumber)
+  - match:
+      hosts:
+        - www.saferproducts.gov
+        - saferproducts.gov
+      pathEquals:
+        - /RestWebServices/Recall
+        - /RestWebServices/Recall/
+      queryParams:
+        - names:
+            - ProductType
+            - productType
+            - producttype
+            - PRODUCTTYPE
+          param: productType
+          charset: cpsc_query_term
+          minLen: 2
+          maxLen: 60
+    twin:
+      fetchUrl: "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType={productType}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: cpsc_ebike_incidents_json
+
+  # Bounded SaferProducts REST lookup by ProductDescription (disjoint from cpsc-recalls RecallNumber)
+  - match:
+      hosts:
+        - www.saferproducts.gov
+        - saferproducts.gov
+      pathEquals:
+        - /RestWebServices/Recall
+        - /RestWebServices/Recall/
+      queryParams:
+        - names:
+            - ProductDescription
+            - productDescription
+            - productdescription
+            - PRODUCTDESCRIPTION
+          param: productDesc
+          charset: cpsc_query_term
+          minLen: 2
+          maxLen: 80
+    twin:
+      fetchUrl: "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription={productDesc}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: cpsc_ebike_incidents_json
+
+htmlRoutes:
+  - id: cpsc-ebike-incidents
+    match:
+      hosts:
+        - www.saferproducts.gov
+        - saferproducts.gov
+      anyOf:
+        - pathEquals:
+            - /PublicSearch
+            - /PublicSearch/
+        - pathPrefix: /PublicSearch/
+    mode: cpsc_ebike_incidents_html

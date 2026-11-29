@@ -33,6 +33,8 @@ routes:
         - help.bigcartel.com
         - developers.bigcartel.com
         - blog.bigcartel.com
+        - upway.co
+        - www.upway.co
       anyOf:
         - pathEquals:
             - /products.json
@@ -53,6 +55,9 @@ routes:
 
   # 2. Explicit /products/<handle>.js Ajax endpoint on any domain
   - match:
+      excludeHosts:
+        - upway.co
+        - www.upway.co
       pathSuffix: .js
       scanSegment:
         afterLiteral: products
@@ -70,6 +75,9 @@ routes:
 
   # 3. Explicit /products/<handle>.json on any domain OR /products/<handle> on *.myshopify.com
   - match:
+      excludeHosts:
+        - upway.co
+        - www.upway.co
       anyOf:
         - pathSuffix: .json
           scanSegment:

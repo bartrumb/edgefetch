@@ -1,0 +1,23 @@
+# Shared Go + TypeScript Declarative Site Adapter: Frame & Touring Bike Brands (#352)
+id: qbp-frame-brands
+name: "Frame & Touring Bike Brands (Surly, Salsa, All-City)"
+category: commerce-social
+description: "Extracts public bicycle frame specifications, axle/tire clearance, and geometry tables from Surly, Salsa, and All-City public brand sites."
+domains:
+  - surlybikes.com
+  - www.surlybikes.com
+  - salsacycles.com
+  - www.salsacycles.com
+  - allcitycycles.com
+  - www.allcitycycles.com
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://surlybikes.com/collections/karate-monkey"
+  - "https://www.salsacycles.com/products/fargo-32-steel-frameset"
+
+htmlRoutes:
+  - id: qbp-frame-brands
+    match:
+      exactSegments: false
+    mode: qbp_frame_brands_html

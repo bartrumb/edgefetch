@@ -1,0 +1,34 @@
+# Shared Go + TypeScript Declarative Site Adapter: Bicycle Tire Specs (#346)
+id: bicycle-tire-specs
+name: Bicycle Tire Technical Specifications
+category: commerce-social
+description: "Extracts ISO 5775 validated ETRTO sizes, imperial/French tire sizes, TPI, compound, bead, weight, and tubeless specs from Maxxis, Schwalbe, Continental, WTB, Kenda, and Teravail."
+domains:
+  - maxxis.com
+  - www.maxxis.com
+  - schwalbe.com
+  - www.schwalbe.com
+  - schwalbetires.com
+  - www.schwalbetires.com
+  - continental-tires.com
+  - www.continental-tires.com
+  - wtb.com
+  - www.wtb.com
+  - kendatire.com
+  - bicycle.kendatire.com
+  - teravail.com
+  - www.teravail.com
+auth_mode: html
+exampleUrls:
+  - "https://www.maxxis.com/us/tire/minion-dhf/"
+  - "https://www.schwalbetires.com/Magic-Mary-11654598.01"
+  - "https://www.wtb.com/products/vigilante"
+  - "https://www.teravail.com/products/cannonball-gen-2-tire"
+  - "https://www.continental-tires.com/products/bicycle/tires/grand-prix-5000/"
+  - "https://bicycle.kendatire.com/en-us/find-a-tire/"
+
+htmlRoutes:
+  - id: bicycle-tire-specs
+    match:
+      exactSegments: false
+    mode: bicycle_tire_specs_html

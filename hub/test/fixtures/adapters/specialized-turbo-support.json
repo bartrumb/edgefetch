@@ -1,0 +1,41 @@
+{
+  "adapterId": "specialized-turbo-support",
+  "mode": "html",
+  "inputUrl": "https://support.specialized.com/kb/sp_en-us/turbo-battery-diagnostics",
+  "mockPayload": "<!doctype html><html><head><title>Turbo Battery Diagnostics | Specialized Rider Care</title><meta name=\"description\" content=\"Diagnostic LED codes and MasterMind TCU battery troubleshooting for Specialized Turbo e-bikes.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"TechArticle\",\"headline\":\"Turbo Battery Diagnostics\",\"dateModified\":\"2026-10-15\",\"author\":{\"@type\":\"Organization\",\"name\":\"Specialized Rider Care\"}}</script></head><body><nav aria-label=\"breadcrumb\"><a href=\"/kb/sp_en-us/home\">Support</a><a href=\"/kb/sp_en-us/turbo\">Turbo E-Bikes</a></nav><article class=\"kb-article\"><h1>Turbo Battery Diagnostics</h1><p>Check the MasterMind TCU display and battery LED bar to identify fault codes on Turbo Levo and Turbo Vado models.</p><table><thead><tr><th>LED Code</th><th>Meaning</th><th>Action</th></tr></thead><tbody><tr><td>Red Flashing (Top)</td><td>Communication Fault</td><td>Inspect Rosenberger harness connector</td></tr><tr><td>Amber Solid</td><td>Thermal Protection</td><td>Allow battery to reach 10-40C</td></tr></tbody></table></article></body></html>",
+  "expectTitleIncludes": "Turbo Battery Diagnostics",
+  "expectMarkdownIncludes": [
+    "MasterMind TCU",
+    "Communication Fault",
+    "Rosenberger harness"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Article Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://support.specialized.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>Down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "egain-unhydrated-js-shell",
+      "status": 200,
+      "inputUrl": "https://support.specialized.com/kb/sp_en-us/home",
+      "payload": "<!doctype html><html><head><title></title><script>var egGlobal={};function parseLaunchParams(){}function saveParamsAndLoadPage(){}</script></head><body><div id=\"app\"></div><p class=\"loading_container\"><span>.</span><span>.</span><span>.</span></p></body></html>"
+    },
+    {
+      "name": "api-gateway-403",
+      "status": 403,
+      "payload": "{\"message\":\"Missing Authentication Token\"}"
+    }
+  ]
+}

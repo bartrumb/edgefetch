@@ -1,0 +1,36 @@
+{
+  "adapterId": "park-tool",
+  "mode": "html",
+  "inputUrl": "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment",
+  "mockPayload": "<!doctype html><html><head><title>Rear Derailleur Adjustment | Park Tool</title><meta name=\"description\" content=\"Step-by-step rear derailleur H-limit, L-limit, indexing, and B-tension adjustment guide.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"HowTo\",\"name\":\"Rear Derailleur Adjustment\",\"totalTime\":\"PT20M\",\"tool\":[{\"@type\":\"HowToTool\",\"name\":\"Phillips Screwdriver\"},{\"@type\":\"HowToTool\",\"name\":\"Hex Wrench Set\"}],\"step\":[{\"@type\":\"HowToStep\",\"text\":\"Shift the rear derailleur to the smallest cog.\"},{\"@type\":\"HowToStep\",\"text\":\"Set the H-limit screw so the guide pulley aligns with the outer edge of the smallest cog.\"}]}</script></head><body><article><h1>Rear Derailleur Adjustment</h1><ul class=\"tools-needed\"><li>Phillips Screwdriver</li><li>4mm / 5mm Hex Wrench</li><li>DAG-3 Derailleur Hanger Alignment Gauge</li></ul><ol class=\"repair-steps\"><li>Shift the chain to the smallest rear cog and release cable tension.</li><li>Adjust the H-limit screw until the upper pulley aligns with the outer edge of the smallest cog.</li><li>Attach the cable, set barrel adjuster tension, and test indexing across the cassette.</li></ol></article></body></html>",
+  "expectTitleIncludes": "Rear Derailleur Adjustment",
+  "expectMarkdownIncludes": [
+    "Tools Needed",
+    "DAG-3 Derailleur Hanger Alignment Gauge",
+    "Repair Steps",
+    "H-limit screw"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found | Park Tool</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.parktool.com/error",
+      "payload": "<!doctype html><html><head><title>Error | Park Tool</title></head><body><h1>Error</h1><p>Something went wrong.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is temporarily unavailable due to scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div><script src=\"/_next/main.js\"></script></body></html>"
+    }
+  ]
+}

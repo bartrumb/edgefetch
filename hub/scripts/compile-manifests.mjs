@@ -385,6 +385,35 @@ export const VALID_HTML_MODES = new Set([
   'endoflife_html',
   'caniuse_html',
   'bundle_packagephobia_html',
+  // Wave 3 B5 Category O1 (Bike Components & Help #341-#349)
+  'fox_ridefox_html',
+  'park_tool_html',
+  'ifixit_html',
+  'ebike_drive_systems_html',
+  'specialized_turbo_support_html',
+  'bicycle_tire_specs_html',
+  'wheel_hub_specs_html',
+  'bicycle_brake_docs_html',
+  'suspension_cockpit_compat_html',
+  // Wave 3 B5 Category O2 (Bike & E-Bike OEMs, Geometry & Compliance #350-#358)
+  'cargo_ebike_oems_html',
+  'us_ebike_oems_html',
+  'qbp_frame_brands_html',
+  'mtb_geometry_brands_html',
+  'geometrygeeks_99spokes_html',
+  'sheldon_brown_html',
+  'ul_product_iq_html',
+  'e_bike_state_laws_html',
+  'cpsc_ebike_incidents_html',
+  // Wave 3 B5 Category P (Resale & Marketplaces #359-#367)
+  'pinkbike_buysell_html',
+  'used_bikes_shopify_html',
+  'bicycle_blue_book_html',
+  'back_market_swappa_html',
+  'peer_resale_fashion_html',
+  'local_classifieds_html',
+  'creator_digital_stores_html',
+  'chairish_1stdibs_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -588,6 +617,10 @@ const APPROVED_WILDCARD_DOMAIN_PATTERNS = new Set([
   '*.narvar.com',
   '*.gorgias.help',
   '*.reamaze.com',
+  // Wave 3 B5 Category P
+  '*.craigslist.org',
+  '*.gumroad.com',
+  '*.lemonsqueezy.com',
 ]);
 
 const RESERVED_CORE_ATS_DOMAINS = new Set([
@@ -636,6 +669,18 @@ const APPROVED_SAP_ATS_EXACT_EXEMPTIONS = Object.freeze(
 
 function isExemptSapAtsExactClaim(wildOwnerId, wildPat, exactOwnerId, exactDom) {
   return wildOwnerId === 'sap-rmk-jibe' && wildPat === 'jobs.*.com' && APPROVED_SAP_ATS_EXACT_EXEMPTIONS.has(`${exactOwnerId}:${exactDom}`);
+}
+
+const APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS = Object.freeze(
+  new Set([
+    'cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov',
+    'cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov',
+  ]),
+);
+
+function isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom) {
+  const pair = [ownerA, ownerB].sort().join('|');
+  return APPROVED_PATH_DISJOINT_EXACT_EXEMPTIONS.has(`${pair}:${exactDom}`);
 }
 
 const SCHEMA_KEYS = {
@@ -1284,7 +1329,11 @@ export function validateManifestSet(manifestEntries) {
         wildcardClaims.push({ id: obj.id, pattern: normDomain });
       } else {
         const prevExactOwner = exactOwners.get(normDomain);
-        if (prevExactOwner && prevExactOwner !== obj.id) {
+        if (
+          prevExactOwner &&
+          prevExactOwner !== obj.id &&
+          !isExemptPathDisjointExactClaim(prevExactOwner, obj.id, normDomain)
+        ) {
           throw new Error(
             `${label}: duplicate domain "${normDomain}" overlaps claim by manifest "${prevExactOwner}" (M2)`,
           );

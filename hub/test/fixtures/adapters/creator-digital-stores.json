@@ -1,0 +1,37 @@
+{
+  "adapterId": "creator-digital-stores",
+  "mode": "html",
+  "inputUrl": "https://geoimgr.gumroad.com/l/geoimgr",
+  "mockPayload": "<!doctype html><html><head><title>GeoImgr Pro License | Gumroad</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"GeoImgr Pro License\",\"sku\":\"TdVwG\",\"description\":\"Geotag photos and write EXIF GPS metadata in bulk.\",\"brand\":{\"@type\":\"Brand\",\"name\":\"GeoImgr\"},\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":\"4.8\",\"ratingCount\":\"192\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"12.9\",\"priceCurrency\":\"USD\"}}</script></head><body><main><h1>GeoImgr Pro License</h1></main></body></html>",
+  "expectTitleIncludes": "GeoImgr Pro License",
+  "expectMarkdownIncludes": [
+    "GeoImgr",
+    "12.90 USD",
+    "4.8 (192 ratings)",
+    "TdVwG"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Product not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://gumroad.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "inputUrl": "https://payhip.com/b/sample",
+      "payload": "<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1></body></html>"
+    }
+  ]
+}

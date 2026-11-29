@@ -1,0 +1,19 @@
+# Shared Go + TypeScript Declarative Site Adapter: UL Product iQ & UL iQ (#356)
+id: ul-product-iq
+name: "UL Product iQ & UL iQ Certifications"
+category: public-records
+description: "Extracts UL 2849 / UL 2271 e-bike and battery certification listings from iq.ul.com and UL Product iQ (disjoint from ul.com owned by cpsc-ebike-battery) while rejecting blocked/WAF shells."
+domains:
+  - iq.ul.com
+  - productiq.ulprospector.com
+  - iq.ulprospector.com
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://iq.ul.com/"
+
+htmlRoutes:
+  - id: ul-product-iq
+    match:
+      exactSegments: false
+    mode: ul_product_iq_html

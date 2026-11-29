@@ -1,0 +1,36 @@
+{
+  "adapterId": "pinkbike-buysell",
+  "mode": "html",
+  "inputUrl": "https://www.pinkbike.com/buysell/3890123/",
+  "mockPayload": "<!doctype html><html><head><title>2023 Santa Cruz Bronson CC X01 - Pinkbike BuySell</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"2023 Santa Cruz Bronson CC X01\",\"description\":\"Excellent condition mixed-wheel enduro mountain bike, size Large.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"4250\",\"priceCurrency\":\"USD\",\"itemCondition\":\"https://schema.org/UsedCondition\",\"seller\":{\"@type\":\"Person\",\"name\":\"trailrider_pnw\"}}}</script></head><body><main id=\"buysell-container\"><h1>2023 Santa Cruz Bronson CC X01</h1><div class=\"buysell-price\">$4,250 USD</div><dl><dt>Frame Size</dt><dd>Large</dd><dt>Wheel Size</dt><dd>Mullet 29/27.5</dd><dt>Location</dt><dd>Bellingham, WA</dd></dl></main></body></html>",
+  "expectTitleIncludes": "2023 Santa Cruz Bronson CC X01",
+  "expectMarkdownIncludes": [
+    "4250.00 USD",
+    "UsedCondition",
+    "trailrider_pnw",
+    "Bellingham, WA"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Listing not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.pinkbike.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1><p>Cloudflare Ray ID: 8a1b2c3d</p></body></html>"
+    }
+  ]
+}

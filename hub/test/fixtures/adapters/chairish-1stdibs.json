@@ -1,0 +1,38 @@
+{
+  "adapterId": "chairish-1stdibs",
+  "mode": "html",
+  "inputUrl": "https://www.1stdibs.com/furniture/seating/armchairs/pair-vintage-red-1970s-vico-magistretti-carimate-armchairs-chair-cassina-2pc/id-f_53095452/",
+  "mockPayload": "<!doctype html><html><head><title>Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs | 1stDibs</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs\",\"sku\":\"id-f_53095452\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Cassina\"},\"material\":\"Beechwood, Straw\",\"description\":\"Pair of Italian mid-century Carimate armchairs designed by Vico Magistretti for Cassina.\",\"offers\":[{\"@type\":\"Offer\",\"price\":\"3850\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\",\"itemCondition\":\"https://schema.org/UsedCondition\"},{\"@type\":\"Offer\",\"price\":\"3550\",\"priceCurrency\":\"EUR\",\"availability\":\"https://schema.org/InStock\",\"itemCondition\":\"https://schema.org/UsedCondition\"}]}</script></head><body><main><h1>Pair of Vintage Red 1970s Vico Magistretti Carimate Armchairs</h1><dl><dt>Dimensions</dt><dd>H 29.5 in x W 23 in x D 19.5 in</dd><dt>Condition</dt><dd>Good vintage wear consistent with age and use</dd></dl></main></body></html>",
+  "expectTitleIncludes": "Vico Magistretti Carimate Armchairs",
+  "expectMarkdownIncludes": [
+    "Cassina",
+    "3850.00 USD",
+    "3550.00",
+    "EUR",
+    "H 29.5 in x W 23 in x D 19.5 in",
+    "UsedCondition"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.chairish.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Chairish</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

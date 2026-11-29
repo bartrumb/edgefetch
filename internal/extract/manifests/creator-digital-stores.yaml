@@ -1,0 +1,61 @@
+# Shared Go + TypeScript Declarative Site Adapter: Creator Digital Stores (#366)
+id: creator-digital-stores
+name: Gumroad, Lemon Squeezy, Payhip & Sellfy
+category: commerce-social
+description: "Extracts digital product pricing, ratings, creator info, and descriptions from Gumroad, Lemon Squeezy, Payhip, and Sellfy storefronts via JSON-LD, OpenGraph, and DOM fallback."
+domains:
+  - gumroad.com
+  - www.gumroad.com
+  - "*.gumroad.com"
+  - lemonsqueezy.com
+  - www.lemonsqueezy.com
+  - "*.lemonsqueezy.com"
+  - payhip.com
+  - www.payhip.com
+  - sellfy.com
+  - www.sellfy.com
+universalEngine: true
+auth_mode: html
+min_interval_ms: 1500
+strict_robots: true
+exampleUrls:
+  - "https://geoimgr.gumroad.com/l/geoimgr"
+  - "https://gumroad.com/discover"
+
+htmlRoutes:
+  - id: creator-digital-stores
+    match:
+      hosts:
+        - gumroad.com
+        - www.gumroad.com
+        - "*.gumroad.com"
+        - lemonsqueezy.com
+        - www.lemonsqueezy.com
+        - "*.lemonsqueezy.com"
+        - payhip.com
+        - www.payhip.com
+        - sellfy.com
+        - www.sellfy.com
+      anyOf:
+        - pathPrefix: /l/
+        - pathPrefix: /buy/
+        - pathPrefix: /checkout/buy/
+        - pathPrefix: /b/
+        - pathPrefix: /p/
+        - pathEquals:
+            - /discover
+        - pathPrefix: /discover/
+    mode: creator_digital_stores_html
+
+  - id: creator-digital-stores
+    match:
+      anyOf:
+        - hostSubdomain:
+            suffix: .sellfy.store
+            param: storeSub
+          pathPrefix: /p/
+        - hostSubdomain:
+            suffix: .sellfy.store
+            param: storeSub
+          pathPrefix: /buy/
+    mode: creator_digital_stores_html

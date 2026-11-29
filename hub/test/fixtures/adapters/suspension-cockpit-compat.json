@@ -1,0 +1,36 @@
+{
+  "adapterId": "suspension-cockpit-compat",
+  "mode": "html",
+  "inputUrl": "https://www.canecreek.com/collections/headsets",
+  "mockPayload": "<!doctype html><html><head><title>Headsets & SHIS Fitment | Cane Creek</title><meta name=\"description\" content=\"Cane Creek 40 and Hellbender 70 headsets supporting IS41, IS42, IS52, ZS44, and ZS56 SHIS standards.\"></head><body><main><h1>Cane Creek Headsets & SHIS Compatibility</h1><p>Use SHIS upper and lower codes (IS41/28.6, ZS44/28.6, ZS56/40, IS52/40) to match tapered 1.5 steerers and 31.8 mm / 35 mm stems.</p><table><thead><tr><th>SHIS Code</th><th>Type</th><th>Head Tube ID (mm)</th></tr></thead><tbody><tr><td>IS41/28.6</td><td>Integrated Upper</td><td>41.1</td></tr><tr><td>ZS44/28.6</td><td>ZeroStack Upper</td><td>44.0</td></tr><tr><td>ZS56/40</td><td>ZeroStack Lower</td><td>56.0</td></tr></tbody></table><a href=\"https://www.canecreek.com/wp-content/uploads/SHIS-Headset-Fitment-Guide.pdf\">SHIS Headset Fitment Guide PDF</a></main></body></html>",
+  "expectTitleIncludes": "Cane Creek Headsets",
+  "expectMarkdownIncludes": [
+    "IS41",
+    "ZS44",
+    "ZS56",
+    "SHIS Headset Fitment Guide PDF"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.canecreek.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1><p>Down for maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

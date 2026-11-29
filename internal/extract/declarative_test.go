@@ -78,6 +78,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"spree-solidus":            true,
 		"state-sos-business":       true,
 		"weather-gov":              true,
+		"wordpress-org-plugins":    true,
 		"yext-locator":             true,
 	}
 	validCats := map[string]bool{

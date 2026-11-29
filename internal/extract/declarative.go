@@ -1004,6 +1004,10 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.narvar.com":    true,
 	"*.gorgias.help":  true,
 	"*.reamaze.com":   true,
+	// Wave 3 B5 Category P
+	"*.craigslist.org":   true,
+	"*.gumroad.com":      true,
+	"*.lemonsqueezy.com": true,
 }
 
 var reservedCoreATSDomainsGo = map[string]bool{
@@ -1032,6 +1036,18 @@ var approvedSAPATSExactExemptionsGo = map[string]bool{
 	"staffing-ats-pack:jobs.crelate.com":      true,
 	"smb-ats-full:jobs.manatal.com":           true,
 	"edu-job-boards:jobs.chronicle.com":       true,
+}
+
+var approvedPathDisjointExactExemptionsGo = map[string]bool{
+	"cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov":     true,
+	"cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov": true,
+}
+
+func isExemptPathDisjointExactClaimGo(ownerA, ownerB, exactDom string) bool {
+	if ownerA > ownerB {
+		ownerA, ownerB = ownerB, ownerA
+	}
+	return approvedPathDisjointExactExemptionsGo[ownerA+"|"+ownerB+":"+exactDom]
 }
 
 func claimedRegistrableDomainsGo(domains []string) map[string]bool {
@@ -1616,7 +1632,7 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 				wildcardOwners[normDom] = m.ID
 				wildcardClaims = append(wildcardClaims, domainClaim{id: m.ID, pattern: normDom})
 			} else {
-				if prev, exists := exactOwners[normDom]; exists && prev != m.ID {
+				if prev, exists := exactOwners[normDom]; exists && prev != m.ID && !isExemptPathDisjointExactClaimGo(prev, m.ID, normDom) {
 					return fmt.Errorf("manifest %q duplicate domain %q overlaps claim by %q (H7)", m.ID, normDom, prev)
 				}
 				for _, prevWild := range wildcardClaims {
@@ -3633,6 +3649,9 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 			} else if !validateDeclarativeParam(val, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
 			}
+			if qp.Charset == "cpsc_query_term" {
+				val = strings.TrimSpace(val)
+			}
 			transformed := applyParamTransformGo(val, qp.Transform)
 			if qp.Transform == "strip_dashes" && !validateDeclarativeParam(transformed, qp.Charset, qp.AllowValues, nil, qp.MinLen, qp.MaxLen) {
 				return nil, false
@@ -3717,6 +3736,18 @@ func validateDeclarativeParam(val, charset string, allowValues, reserved []strin
 		for i := 0; i < len(val); i++ {
 			b := val[i]
 			if !isASCIIAlnum(b) && b != '-' {
+				return false
+			}
+		}
+		return true
+	case "cpsc_query_term":
+		trimmed := strings.TrimSpace(val)
+		if len(trimmed) < minLen || len(trimmed) > maxLen || strings.Contains(trimmed, "..") {
+			return false
+		}
+		for i := 0; i < len(trimmed); i++ {
+			b := trimmed[i]
+			if !isASCIIAlnum(b) && b != '.' && b != '_' && b != '~' && b != '-' && b != ' ' {
 				return false
 			}
 		}
@@ -5920,6 +5951,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3DevInfraJSONMode(ext.JSONMode) {
 		return FormatWave3DevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
+		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3CyclingOEMsJSONMode(ext.JSONMode) {
+		return FormatWave3CyclingOEMsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3ResaleJSONMode(ext.JSONMode) {
+		return FormatWave3ResaleJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

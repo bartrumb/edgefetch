@@ -18,6 +18,9 @@ exampleUrls:
 
 routes:
   - match:
+      excludeHosts:
+        - offerup.com
+        - www.offerup.com
       exactSegments: true
       pathSegments:
         - api
@@ -31,6 +34,9 @@ routes:
     extract:
       jsonMode: lemmy_json
   - match:
+      excludeHosts:
+        - offerup.com
+        - www.offerup.com
       exactSegments: true
       pathSegments:
         - api
@@ -45,6 +51,9 @@ routes:
     extract:
       jsonMode: lemmy_json
   - match:
+      excludeHosts:
+        - offerup.com
+        - www.offerup.com
       exactSegments: true
       pathSegments:
         - api
@@ -58,6 +67,9 @@ routes:
     extract:
       jsonMode: lemmy_json
   - match:
+      excludeHosts:
+        - offerup.com
+        - www.offerup.com
       exactSegments: false
       pathSegments:
         - post
@@ -73,6 +85,9 @@ routes:
     extract:
       jsonMode: lemmy_json
   - match:
+      excludeHosts:
+        - offerup.com
+        - www.offerup.com
       exactSegments: true
       pathSegments:
         - c

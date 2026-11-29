@@ -1,0 +1,36 @@
+{
+  "adapterId": "cargo-ebike-oems",
+  "mode": "html",
+  "inputUrl": "https://www.ternbicycles.com/en/bikes/473/gsd",
+  "mockPayload": "<!doctype html><html><head><title>GSD: Electric Cargo Bike | Tern Bicycles</title><meta name=\"description\" content=\"Tern GSD electric cargo bike with 200 kg GVWR and Bosch Cargo Line motor.\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Tern GSD S10\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Tern\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"5499\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><main><h1>Tern GSD S10</h1><p>Bosch Cargo Line 85 Nm motor, DualBattery 1000 Wh capacity, GVWR: 200 kg (440 lbs).</p><table><thead><tr><th>Specification</th><th>Value</th></tr></thead><tbody><tr><td>Max Gross Vehicle Weight</td><td>200 kg (440 lb)</td></tr><tr><td>Battery</td><td>500 Wh / 1000 Wh</td></tr><tr><td>Motor</td><td>Bosch Cargo Line 85 Nm</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Tern GSD S10",
+  "expectMarkdownIncludes": [
+    "Tern",
+    "200 kg",
+    "Bosch Cargo Line",
+    "5499.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.ternbicycles.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1><p>Page unavailable.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

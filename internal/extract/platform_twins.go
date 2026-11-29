@@ -164,6 +164,116 @@ func ScrubTwinURLSecrets(rawURL string) string {
 	return u.String()
 }
 
+func isValidCpscRecallNumGo(s string) bool {
+	if len(s) < 2 || len(s) > 24 {
+		return false
+	}
+	strippedLen := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '-' {
+			continue
+		}
+		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
+			strippedLen++
+			continue
+		}
+		return false
+	}
+	return strippedLen >= 2 && strippedLen <= 24
+}
+
+func isValidCpscQueryTermGo(s string, maxLen int) bool {
+	if len(s) < 2 || len(s) > maxLen || strings.Contains(s, "..") {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+			c == '.' || c == '_' || c == '~' || c == ' ' || c == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+// CheckUnboundedTwinEndpointGuard blocks unfiltered saferproducts.gov/RestWebServices/Recall dumps (> 25 MiB)
+// that lack a valid bounded RecallNumber, ProductType, or ProductDescription query parameter.
+func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message string) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return false, ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host != "www.saferproducts.gov" && host != "saferproducts.gov" {
+		return false, ""
+	}
+	decodedPath := u.EscapedPath()
+	if decodedPath == "" {
+		decodedPath = u.Path
+	}
+	for pass := 0; pass < 2; pass++ {
+		next, pErr := url.PathUnescape(decodedPath)
+		if pErr != nil {
+			return true, "Malformed percent-encoding on saferproducts.gov endpoint."
+		}
+		if next == decodedPath {
+			break
+		}
+		decodedPath = next
+	}
+	var normBuf strings.Builder
+	prevSlash := false
+	for i := 0; i < len(decodedPath); i++ {
+		c := decodedPath[i]
+		if c == '/' || c == '\\' {
+			if !prevSlash {
+				normBuf.WriteByte('/')
+				prevSlash = true
+			}
+			continue
+		}
+		prevSlash = false
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		normBuf.WriteByte(c)
+	}
+	normPath := normBuf.String()
+	if normPath != "/restwebservices/recall" && !strings.HasPrefix(normPath, "/restwebservices/recall/") {
+		return false, ""
+	}
+	q, qErr := url.ParseQuery(u.RawQuery)
+	if qErr != nil {
+		return true, "Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber, ProductType, or ProductDescription query parameter (e.g., ?RecallNumber=24123)."
+	}
+	var recallMatches, productTypeMatches, productDescMatches []string
+	for k, vals := range q {
+		switch strings.ToLower(k) {
+		case "recallnumber":
+			for _, v := range vals {
+				recallMatches = append(recallMatches, strings.TrimSpace(v))
+			}
+		case "producttype":
+			for _, v := range vals {
+				productTypeMatches = append(productTypeMatches, strings.TrimSpace(v))
+			}
+		case "productdescription":
+			for _, v := range vals {
+				productDescMatches = append(productDescMatches, strings.TrimSpace(v))
+			}
+		}
+	}
+	hasValidRecall := len(recallMatches) == 1 && isValidCpscRecallNumGo(recallMatches[0])
+	hasValidType := len(recallMatches) == 0 && len(productTypeMatches) == 1 && isValidCpscQueryTermGo(productTypeMatches[0], 60)
+	hasValidDesc := len(recallMatches) == 0 && len(productDescMatches) == 1 && isValidCpscQueryTermGo(productDescMatches[0], 80)
+	if !hasValidRecall && !hasValidType && !hasValidDesc {
+		return true, "Unfiltered saferproducts.gov/RestWebServices/Recall endpoint exceeds 25 MiB and requires a bounded RecallNumber, ProductType, or ProductDescription query parameter (e.g., ?RecallNumber=24123)."
+	}
+	return false, ""
+}
+
 func validatePlatformCandidateURL(adapterID, rawCandidate, pageHost, selfHost string) string {
 	trimmed := strings.TrimSpace(rawCandidate)
 	if trimmed == "" || !IsSafeDeclarativeTwinURL(trimmed) {

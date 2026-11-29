@@ -1,0 +1,48 @@
+{
+  "adapterId": "peer-resale-fashion",
+  "mode": "html",
+  "inputUrl": "https://poshmark.com/listing/ANTHROPOLOGIE-Saturday-Sunday-Annika-2Piece-Waffle-Knit-Lounge-Set-2X-6a67deaeb6af921bbc5288a4",
+  "mockPayload": "<!doctype html><html><head><title>Anthropologie Saturday Sunday Waffle Knit Lounge Set | Poshmark</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Anthropologie Saturday Sunday Waffle Knit Lounge Set\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Anthropologie\"},\"description\":\"Two-piece waffle knit lounge set in heather grey, size 2X.\",\"offers\":{\"@type\":\"Offer\",\"price\":\"48\",\"priceCurrency\":\"USD\",\"itemCondition\":\"https://schema.org/UsedCondition\",\"seller\":{\"@type\":\"Person\",\"name\":\"closet_finds_co\"}}}</script><script>window.__INITIAL_STATE__ = {\"$_listing\":{\"listing\":{\"title\":\"Anthropologie Saturday Sunday Waffle Knit Lounge Set\",\"brand\":\"Anthropologie\",\"size\":\"2X\",\"price_amount\":{\"val\":\"48.00\",\"currency_code\":\"USD\"}}}};</script></head><body><main><h1>Anthropologie Saturday Sunday Waffle Knit Lounge Set</h1></main></body></html>",
+  "expectTitleIncludes": "Anthropologie Saturday Sunday Waffle Knit Lounge Set",
+  "expectMarkdownIncludes": [
+    "Anthropologie",
+    "2X",
+    "48.00 USD",
+    "closet_finds_co"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>Item not found</title></head><body><h1>Item not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://poshmark.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "depop-forbidden",
+      "status": 403,
+      "inputUrl": "https://www.depop.com/category/mens/",
+      "payload": "<!doctype html><html><head><title>Forbidden - Depop</title></head><body><h1>403 Forbidden</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge",
+      "status": 403,
+      "inputUrl": "https://www.mercari.com/us/category/1/",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><div class=\"cf-browser-verification\">Checking your browser...</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Poshmark</title></head><body><div id=\"app\"></div></body></html>"
+    }
+  ]
+}

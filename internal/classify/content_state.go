@@ -1835,6 +1835,23 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		}
 	}
 
+	// 0b. Apollo / Magento PWA Studio client-side route redirect shell (HTTP 200 site chrome whose
+	// `__APOLLO_STATE__` route entity carries a 3xx `redirect_code` to a different product URL).
+	// A page that still carries its own Product/Article-class JSON-LD is real content and keeps its state.
+	if status >= 200 && status < 300 && rawHTML != "" {
+		if from, to, ok := ApolloRouteSoftRedirect(rawHTML); ok && !hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
+			target := to
+			if finU, err := url.Parse(strings.TrimSpace(finalURL)); err == nil && finU.Host != "" && finU.Scheme != "" {
+				target = finU.Scheme + "://" + finU.Host + to
+			}
+			return ContentStateResult{
+				State:      "soft_404",
+				Reason:     "Client-side route redirect shell: " + from + " now redirects to " + target + " (no page content served at the requested URL).",
+				Confidence: 0.93,
+			}
+		}
+	}
+
 	boundedMD := capStringBytesUTF8CSGo(markdown, maxHTMLScanCharsCSGo)
 	withoutFences := stripMarkdownFencesOnlyCSGo(boundedMD)
 	if strings.Contains(withoutFences, "</") {

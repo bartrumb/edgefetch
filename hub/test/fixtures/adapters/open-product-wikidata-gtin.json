@@ -1,0 +1,43 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "twin",
+  "inputUrl": "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000",
+  "expectedFetchUrl": "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000",
+  "mockPayload": "error=0\n---\nasin=\nname=Fineliner\ndetailname=Stabilo point 88 Fineliner 0.4mm\nvendor=Schwan-STABILO\nmaincat=Bürobedarf\nsubcat=Schreibgeräte\norigin=Deutschland\ndescr=Classic hexagonal fineliner pen.\n---",
+  "expectTitleIncludes": "Stabilo point 88",
+  "expectMarkdownIncludes": [
+    "4006381333931",
+    "Schwan-STABILO",
+    "Deutschland",
+    "fineliner"
+  ],
+  "negativeCases": [
+    {
+      "name": "opengtindb-error-1",
+      "status": 200,
+      "payload": "error=1\n---\n"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://opengtindb.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://opengtindb.org/",
+      "payload": "<!doctype html><html><head><title>OpenGTINdb</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

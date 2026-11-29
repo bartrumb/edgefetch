@@ -1,0 +1,22 @@
+# Shared Go + TypeScript Declarative Site Adapter: California Proposition 65 Warnings (#374)
+id: prop65-warnings
+name: California Proposition 65 Chemical List & Warnings
+category: public-records
+description: "Extracts California OEHHA Proposition 65 chemical lists and p65warnings.ca.gov chemical fact sheets while rejecting Incapsula WAF challenge shells and error pages."
+domains:
+  - oehha.ca.gov
+  - www.oehha.ca.gov
+  - p65warnings.ca.gov
+  - www.p65warnings.ca.gov
+auth_mode: html
+min_interval_ms: 1500
+strict_robots: true
+exampleUrls:
+  - "https://oehha.ca.gov/proposition-65/proposition-65-list"
+  - "https://www.p65warnings.ca.gov/fact-sheets/acrylamide"
+
+htmlRoutes:
+  - id: prop65-warnings
+    match:
+      exactSegments: false
+    mode: prop65_warnings_html

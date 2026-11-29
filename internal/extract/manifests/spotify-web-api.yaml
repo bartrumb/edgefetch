@@ -1,0 +1,51 @@
+# Shared Go + TypeScript Declarative Site Adapter: Spotify Web API & Open oEmbed (#381)
+id: spotify-web-api
+name: Spotify Web API & Open oEmbed
+category: commerce-social
+description: "Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public open.spotify.com oEmbed JSON and JSON-LD / OpenGraph / music:* HTML extraction."
+domains:
+  - api.spotify.com
+  - open.spotify.com
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"
+  - "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
+  - "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"
+
+routes:
+  - match:
+      hosts:
+        - api.spotify.com
+      pathPrefix: /v1/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: spotify_api_json
+
+  - match:
+      hosts:
+        - open.spotify.com
+      pathEquals:
+        - /oembed
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 524288
+    extract:
+      jsonMode: spotify_oembed_json
+
+htmlRoutes:
+  - id: spotify-web-api
+    match:
+      hosts:
+        - open.spotify.com
+      exactSegments: false
+    mode: spotify_html

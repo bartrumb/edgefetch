@@ -1,0 +1,59 @@
+# Shared Go + TypeScript Declarative Site Adapter: Substack Notes & Beehiiv API (#399)
+id: substack-notes-beehiiv
+name: Substack Notes & Beehiiv v2 API
+category: commerce-social
+description: "Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) and Substack creator profiles/notes on substack.com (preloads-json), avoiding *.beehiiv.com overlap with newsletter-archives."
+domains:
+  - api.beehiiv.com
+  - substack.com
+  - www.substack.com
+auth_mode: key
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://substack.com/@hamish"
+  - "https://substack.com/@hamish/note/c-696062135"
+  - "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts"
+
+routes:
+  - match:
+      hosts:
+        - api.beehiiv.com
+      pathPrefix: /v2/publications/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: beehiiv_api_json
+
+htmlRoutes:
+  - id: substack-notes-beehiiv
+    match:
+      hosts:
+        - substack.com
+        - www.substack.com
+      anyOf:
+        - exactSegments: true
+          pathSegments:
+            - param: handle
+              charset: at_handle
+              minLen: 2
+              maxLen: 80
+        - exactSegments: true
+          pathSegments:
+            - param: handle
+              charset: at_handle
+              minLen: 2
+              maxLen: 80
+            - note
+            - param: noteId
+              charset: url_seg
+              minLen: 1
+              maxLen: 80
+        - pathEquals:
+            - /notes
+            - /notes/
+    mode: substack_notes_html

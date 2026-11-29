@@ -79,6 +79,7 @@ var (
 	reCloudflareTitleFullCSGo       = newLazyRegexp(`(?i)^(?:just a moment\.{0,3}|attention required!\s*\|\s*cloudflare|ddos-guard|checking your browser)$`)
 	reGenericChallengeTitleFullCSGo = newLazyRegexp(`(?i)^(?:verify you are human|human verification|pardon our interruption|access to this page has been denied|bot verification|security check|vercel security checkpoint)$`)
 	reAkamaiRefFullCSGo             = newLazyRegexp(`(?i)reference\s*#18\.[0-9a-f]{4,}\.[0-9]{6,}`)
+	reHashcashConfigAssignCSGo      = newLazyRegexp(`(?i)(?:window\.|\b(?:var|let|const)\s+)hashcash_config\b|\bhashcash_config\s*=`)
 
 	reNonContentIframeHostCSGo = newLazyRegexp(`(?i)(?:googletagmanager\.com|doubleclick\.net|googlesyndication\.com|google-analytics\.com|facebook\.com/tr|challenges\.cloudflare\.com|recaptcha|hcaptcha|captcha-delivery\.com|_incapsula_resource|js\.stripe\.com|newrelic\.com|demdex\.net)`)
 	reIframeSkipSchemeCSGo     = newLazyRegexp(`(?i)^(?:about:blank|javascript:|data:)`)
@@ -965,7 +966,8 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
 			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			hasAnubisPoWMarkersCSGo(strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(noComments, " "))) {
+			hasAnubisPoWMarkersCSGo(strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(noComments, " "))) ||
+			hasHashcashPoWMarkersCSGo(scrubbedLower) {
 			return &WAFMatch{
 				Vendor:     "generic",
 				Category:   "challenge",
@@ -2008,6 +2010,20 @@ func hasAnubisPoWMarkersCSGo(lowerBody string) bool {
 			strings.Contains(lowerBody, `id="anubis_challenge"`) || strings.Contains(lowerBody, `id='anubis_challenge'`))
 }
 
+func hasHashcashPoWMarkersCSGo(lowerBody string) bool {
+	if lowerBody == "" {
+		return false
+	}
+	if strings.Contains(lowerBody, "/__challenge/challenge.js") {
+		return true
+	}
+	if !strings.Contains(lowerBody, "<script") || !strings.Contains(lowerBody, "hashcash_config") {
+		return false
+	}
+	return strings.Contains(lowerBody, "window.hashcash_config") ||
+		reHashcashConfigAssignCSGo.MatchString(lowerBody)
+}
+
 func isChamberMasterEmptyMnContentCSGo(rawHTML string) bool {
 	if !hasDivWithClassSubstrCSGo(rawHTML, "mn-content") {
 		return false
@@ -2024,6 +2040,31 @@ func isChamberMasterEmptyMnContentCSGo(rawHTML string) bool {
 		}
 		return false
 	})
+}
+
+func isEmptyMainDataBasepathShellCSGo(rawHTML string) bool {
+	if (indexFoldASCIICSGo(rawHTML, `id="main"`) < 0 && indexFoldASCIICSGo(rawHTML, `id='main'`) < 0) ||
+		indexFoldASCIICSGo(rawHTML, "data-basepath=") < 0 {
+		return false
+	}
+	matchedOpenTag := false
+	hasNonEmpty := hasNonEmptyElementMatchingCSGo(rawHTML, func(tagLower, attrs string) bool {
+		if tagLower != "div" && tagLower != "main" && tagLower != "section" {
+			return false
+		}
+		if indexFoldASCIICSGo(attrs, "data-basepath") < 0 {
+			return false
+		}
+		if strings.ToLower(readSimpleTagAttrCSGo(attrs, "id")) != "main" {
+			return false
+		}
+		if readSimpleTagAttrCSGo(attrs, "data-basepath") == "" && indexFoldASCIICSGo(attrs, "data-basepath=") < 0 {
+			return false
+		}
+		matchedOpenTag = true
+		return true
+	})
+	return matchedOpenTag && !hasNonEmpty
 }
 
 func isWildApricotLoginOnlyShellCSGo(rawHTML string) bool {
@@ -2320,6 +2361,18 @@ func isAPIErrorJSONShellCSGo(raw string) bool {
 		if lk == "status" {
 			if num, ok := v.(float64); ok && num >= 400 && num <= 599 {
 				hasProblemStatus = true
+			}
+		}
+		if lk == "information" || lk == "note" {
+			if s, ok := v.(string); ok && len(obj) == 1 {
+				ls := strings.ToLower(s)
+				if strings.Contains(ls, "rate limit") ||
+					strings.Contains(ls, "api key") ||
+					strings.Contains(ls, "alpha vantage") ||
+					strings.Contains(ls, "call frequency") {
+					hasProblemIdentity = true
+					hasErr = true
+				}
 			}
 		}
 		if lk == "type" || lk == "title" || lk == "message" || lk == "detail" || lk == "description" {
@@ -2837,6 +2890,17 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				}
 			}
 		}
+		if strings.Contains(lowF5, "/__meb_verify") ||
+			strings.Contains(lowF5, "/_fs-ch-") ||
+			(countWordsFromHTMLCSGo(cleanVisibleHTML) < 80 && hasHashcashPoWMarkersCSGo(lowF5)) ||
+			(strings.EqualFold(strings.TrimSpace(title), "verifying your browser") &&
+				(strings.Contains(lowF5, "verify") || strings.Contains(lowF5, "challenge"))) {
+			return ContentStateResult{
+				State:      "temporarily_unavailable",
+				Reason:     "HTTP " + strconv.Itoa(status) + " response is a browser proof-of-work verification challenge.",
+				Confidence: 0.92,
+			}
+		}
 	}
 	if (status == 503 || status == 402 || status == 403 || status == 406 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
@@ -2850,6 +2914,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowChallengeRaw, "kp_uidz") ||
 				strings.Contains(lowChallengeRaw, "_incapsula_resource") ||
 				strings.Contains(lowChallengeRaw, "x-amzn-waf-action") ||
+				(countWordsFromHTMLCSGo(cleanVisibleHTML) < 80 && hasHashcashPoWMarkersCSGo(lowChallengeRaw)) ||
 				reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
@@ -3003,6 +3068,24 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
+	if status >= 200 && status < 300 && words < 10 {
+		trimmedRaw := strings.TrimSpace(rawHTML)
+		if trimmedRaw == "" {
+			trimmedRaw = strings.TrimSpace(proseOnly)
+		}
+		if trimmedRaw != "" &&
+			strings.HasPrefix(trimmedRaw, "error=") &&
+			!strings.HasPrefix(trimmedRaw, "error=0\n") &&
+			!strings.HasPrefix(trimmedRaw, "error=0\r") &&
+			trimmedRaw != "error=0" &&
+			!strings.Contains(trimmedRaw, "<") {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "OpenGTINdb query returned a non-zero error status without product data.",
+				Confidence: 0.90,
+			}
+		}
+	}
 	if status >= 200 && status < 300 && words < 80 {
 		if strings.Contains(proseOnly, "No matching KEV entry found for ") {
 			return ContentStateResult{
@@ -3115,7 +3198,8 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				(strings.Contains(lowRaw, `content="!"`) || strings.Contains(lowRaw, `content='!'`))
 			hasNotPrerender := strings.Contains(lowRaw, "isnotprerender=!1")
 			hasEmptyChamberMn := isChamberMasterEmptyMnContentCSGo(boundedRawHTML)
-			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") && strings.Contains(lowRaw, "incapsula incident id") {
+			if words == 0 && strings.Contains(lowRaw, "_incapsula_resource") &&
+				(strings.Contains(lowRaw, "incapsula incident id") || countWordsFromHTMLCSGo(cleanVisibleHTML) == 0) {
 				return ContentStateResult{
 					State:      "temporarily_unavailable",
 					Reason:     "Imperva/Incapsula challenge interstitial.",
@@ -3159,6 +3243,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `id='__next'`) ||
 				strings.Contains(lowRaw, `id="__nuxt"`) ||
 				strings.Contains(lowRaw, `id='__nuxt'`) ||
+				strings.Contains(lowRaw, `<div id="main"></div>`) ||
+				strings.Contains(lowRaw, `<div id='main'></div>`) ||
+				strings.Contains(lowRaw, `<div id="application"></div>`) ||
+				strings.Contains(lowRaw, `<div id='application'></div>`) ||
 				((strings.Contains(lowRaw, `id="mount_0_0"`) || strings.Contains(lowRaw, `id='mount_0_0'`)) && !hasRichLD) ||
 				(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !hasRichLD) ||
 				strings.Contains(lowRaw, `<app-root`) ||
@@ -3171,6 +3259,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`)) ||
 				((hasMetaFrag || hasNotPrerender) && !hasRichLD && !strings.Contains(lowRaw, "<table") && !strings.Contains(lowRaw, "<article")) ||
 				hasEmptyChamberMn
+			if words < 15 && !hasRichLD && isEmptyMainDataBasepathShellCSGo(boundedRawHTML) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unrendered SPA container (#main[data-basepath]) with empty inner content.",
+					Confidence: 0.88,
+				}
+			}
 			if hasSpaMarker {
 				if countWordsFromHTMLCSGo(cleanVisibleHTML) < 15 {
 					return ContentStateResult{
@@ -3188,6 +3283,19 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				return ContentStateResult{
 					State:      "empty_shell",
 					Reason:     "Generic unrendered ATS/portal shell heading with <= 6 visible words and no structured data.",
+					Confidence: 0.88,
+				}
+			}
+			if words < 5 &&
+				countWordsFromHTMLCSGo(cleanVisibleHTML) <= 6 &&
+				!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) &&
+				strings.Contains(lowRaw, "<form") &&
+				!strings.Contains(lowRaw, "<table") &&
+				!strings.Contains(lowRaw, "<article") &&
+				(strings.Contains(lowRaw, "genericsearch.cfm") || strings.Contains(lowTitleShell, "search")) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Empty unsubmitted search form shell with <= 6 visible words and no results.",
 					Confidence: 0.88,
 				}
 			}

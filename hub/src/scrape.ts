@@ -30,8 +30,10 @@ import {
   decodeWireItemBodyText,
   evaluateTwinResponseRedirect,
   executeKeyedTwinOfficialFetch,
+  fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
+  runNostrNip11AndNip01AfterHubFetch,
   selectRawBodyForContentState,
   sliceToPolicyMaxFetchBytes,
 } from './twin-transport';
@@ -243,6 +245,7 @@ export { isSameApiEndpointOriginAndPath } from './api-keys';
 export {
   decodeBase64ArchiveMagicPrefix,
   decodeBoundedGzipTsvFromBase64,
+  fetchNostrRelayNip01Events,
   isTrustedTwinRedirectUrl,
   isTwinRedirectedToErrorPage,
 };
@@ -3400,6 +3403,7 @@ export async function executeScrapeCall(params: {
   tracer?: RequestTracer | TraceContext;
   apiKeyVaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
+  webSocketFactory?: (wssUrl: string) => WebSocket;
 }): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runScrape = async (): Promise<{ status: number; body: Record<string, unknown>; via: string; retryAfter?: string }> => {
@@ -5195,6 +5199,60 @@ export async function executeScrapeCall(params: {
           twinItem = keyOut.item;
           if (twinBody.trim().length > 0) {
             formatted = registryTwin.formatTwin(twinBody, normalizedUrl, htmlFragToMd);
+          }
+        }
+      } else if (
+        registryTwin.id === 'nostr-relays' &&
+        callCoreWasm<{ enabled?: boolean }>('nostr_prepare_nip01', { url: normalizedUrl, ...(selfHost ? { selfHost } : {}) }).enabled
+      ) {
+        const nip11Url = `${parsedUrl.origin}/`;
+        activeFetchUrl = nip11Url;
+        const twinPolicy = resolveAdapterPolicyForUrl(nip11Url);
+        const twinMinIntervalMs = Math.max(registryTwin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
+        const twinRes = await executeHubFetch(
+          target,
+          JSON.stringify({
+            maxSeconds: 30,
+            options: {
+              includeBody: true,
+              respectRobots: true,
+              maxBytes: registryTwin.maxBytes ?? MAX_WASM_INPUT_BYTES,
+              maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
+            },
+            requests: [
+              buildTwinHubRequestSpec({
+                requestId: `twin-${registryTwin.id}`,
+                twin: { ...registryTwin, fetchUrl: nip11Url },
+                fallbackUaProfile: hostAdapterPolicy.userAgentProfile,
+              }),
+            ],
+          }),
+          site,
+          `${source}:extractor:${registryTwin.id}`,
+          retentionMode,
+          true,
+          collectionId,
+        );
+        twinVia = twinRes.via;
+        twinDispatchStatus = twinRes.status;
+        if (twinRes.status === 200) {
+          const twinParsed = JSON.parse(twinRes.bodyText) as { results?: Array<Record<string, unknown>> };
+          twinItem = twinParsed.results?.[0];
+          const nostrOut = await runNostrNip11AndNip01AfterHubFetch({
+            normalizedUrl,
+            nip11Url,
+            nostrHost: parsedUrl.hostname.toLowerCase().replace(/\.+$/, ''),
+            twinId: registryTwin.id,
+            twinItem,
+            twinMinIntervalMs,
+            selfHost,
+            sleepFn,
+            webSocketFactory: params.webSocketFactory,
+          });
+          if (nostrOut.trusted) {
+            formatted = nostrOut.formatted;
+          } else if (twinItem && twinItem.outcome !== 'ok') {
+            reusedTwinFetchRes = twinRes;
           }
         }
       } else {

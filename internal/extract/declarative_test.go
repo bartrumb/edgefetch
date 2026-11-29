@@ -64,6 +64,8 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"changelog-roadmap-pack":   true,
 		"dealer-locator-pack":      true,
 		"ecwid":                    true,
+		"fcc-test-report":          true,
+		"ffiec-cdr":                true,
 		"hcl-websphere-commerce":   true,
 		"hubspot-cms":              true,
 		"klevu":                    true,

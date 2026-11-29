@@ -1,0 +1,43 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "twin",
+  "inputUrl": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+  "expectedFetchUrl": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+  "mockPayload": "{\"images\":[{\"approved\":true,\"back\":false,\"comment\":\"Front cover\",\"edit\":10234567,\"front\":true,\"id\":1234567890,\"image\":\"https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/1234567890.jpg\",\"types\":[\"Front\"]}],\"release\":\"https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd\"}",
+  "expectTitleIncludes": "Cover Art Archive",
+  "expectMarkdownIncludes": [
+    "76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+    "Front",
+    "1234567890"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "pow-meb-verify-challenge",
+      "status": 200,
+      "inputUrl": "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+      "payload": "<!doctype html><html><head><title>Verifying your browser</title></head><body><form action=\"/__meb_verify\" method=\"post\"><input type=\"hidden\" name=\"challenge\" value=\"pow\"/><noscript>JavaScript is required to verify your browser.</noscript></form></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://coverartarchive.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://musicbrainz.org/release/missing",
+      "payload": "<!doctype html><html><head><title>MusicBrainz</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

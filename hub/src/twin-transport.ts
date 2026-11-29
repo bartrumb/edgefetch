@@ -15,8 +15,14 @@ import {
   resolveOfficialApiProviderSpecForUrl,
   scrubSecretFromText,
 } from './api-keys';
-import { findRegisteredAdapterById, type SiteExtractorTwin } from './extractors/registry';
-import { decodeBase64TextWireBody, validatePublicHttpsTargetUrl } from './overflow';
+import { findRegisteredAdapterById, type SiteExtractorTwin, type TwinFormattedDoc } from './extractors/registry';
+import { isSafePublicHttpsUrl } from './mcp-registry';
+import {
+  decodeBase64TextWireBody,
+  getProcessHostLastFetchAt,
+  recordProcessHostFetch,
+  validatePublicHttpsTargetUrl,
+} from './overflow';
 import { classifyWafAndChallenge, type WafClassification } from './waf';
 import { callCoreWasm, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 
@@ -463,4 +469,214 @@ export function sliceToPolicyMaxFetchBytes(raw: string, maxFetchBytes?: number):
   const last = raw.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end--;
   return raw.slice(0, end);
+}
+
+export async function fetchNostrRelayNip01Events(params: {
+  url: string;
+  selfHost?: string;
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxEvents?: number;
+  webSocketFactory?: (wssUrl: string) => WebSocket;
+}): Promise<
+  | { ok: true; wssUrl: string; subId: string; frames: string[]; events: unknown[] }
+  | { ok: false; reason: string; events: [] }
+> {
+  const safe = isSafePublicHttpsUrl(params.url, params.selfHost);
+  if (!safe.ok) {
+    return { ok: false, reason: safe.reason, events: [] };
+  }
+  const timeoutMs = Math.min(5_000, Math.max(100, Math.floor(params.timeoutMs ?? 5_000)));
+  const maxBytes = Math.min(512 * 1024, Math.max(1024, Math.floor(params.maxBytes ?? 512 * 1024)));
+  const maxEvents = Math.min(20, Math.max(1, Math.floor(params.maxEvents ?? 20)));
+  const subId = `ef-${crypto.randomUUID().slice(0, 12)}`;
+  const plan = callCoreWasm<{
+    ok: boolean;
+    reason?: string;
+    wssUrl?: string;
+    reqFrame?: string;
+    closeFrame?: string;
+  }>('nostr_prepare_nip01', {
+    url: params.url,
+    ...(params.selfHost ? { selfHost: params.selfHost } : {}),
+    subId,
+    maxEvents,
+  });
+  if (!plan.ok || !plan.wssUrl || !plan.reqFrame || !plan.closeFrame) {
+    return { ok: false, reason: plan.reason || 'invalid_nostr_url', events: [] };
+  }
+
+  let ws: WebSocket | null = null;
+  try {
+    ws = params.webSocketFactory
+      ? params.webSocketFactory(plan.wssUrl)
+      : typeof globalThis.WebSocket === 'function'
+        ? new globalThis.WebSocket(plan.wssUrl)
+        : null;
+  } catch {
+    ws = null;
+  }
+  if (!ws) {
+    return { ok: false, reason: 'websocket_unavailable', events: [] };
+  }
+
+  const encoder = new TextEncoder();
+  const frames: string[] = [];
+  let eventFramesSeen = 0;
+  let totalBytes = 0;
+  const eosePrefix = `["EOSE","${subId}"`;
+  const closedPrefix = `["CLOSED","${subId}"`;
+  const eventPrefix = `["EVENT","${subId}"`;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    let sentClose = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!sentClose && ws && ws.readyState === 1) {
+        sentClose = true;
+        try {
+          ws.send(plan.closeFrame!);
+        } catch {
+          // ignore
+        }
+      }
+      if (ws && (ws.readyState === 0 || ws.readyState === 1)) {
+        try {
+          ws.close(1000);
+        } catch {
+          // ignore
+        }
+      }
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+
+    const onOpen = () => {
+      if (settled || !ws) return;
+      try {
+        ws.send(plan.reqFrame!);
+      } catch {
+        finish();
+      }
+    };
+    const onMessage = (ev: { data?: unknown }) => {
+      if (settled) return;
+      const data = ev?.data;
+      let msgBytes = 0;
+      let text = '';
+      if (typeof data === 'string') {
+        msgBytes = encoder.encode(data).byteLength;
+        text = data;
+      } else if (data instanceof ArrayBuffer) {
+        msgBytes = data.byteLength;
+        text = new TextDecoder().decode(data);
+      } else if (ArrayBuffer.isView(data)) {
+        msgBytes = data.byteLength;
+        text = new TextDecoder().decode(data);
+      }
+      totalBytes += msgBytes;
+      if (totalBytes > maxBytes) {
+        finish();
+        return;
+      }
+      if (!text) return;
+      const compact = text.replace(/\s+/g, '');
+      if (compact.startsWith(eosePrefix)) {
+        finish();
+        return;
+      }
+      if (compact.startsWith(closedPrefix)) {
+        sentClose = true;
+        finish();
+        return;
+      }
+      if (frames.length < maxEvents * 2 + 8) {
+        frames.push(text);
+        if (compact.startsWith(eventPrefix)) {
+          eventFramesSeen++;
+          if (eventFramesSeen >= maxEvents) {
+            finish();
+          }
+        }
+      } else {
+        finish();
+      }
+    };
+
+    if (typeof ws.addEventListener === 'function') {
+      ws.addEventListener('open', onOpen);
+      ws.addEventListener('message', onMessage as EventListener);
+      ws.addEventListener('error', finish);
+      ws.addEventListener('close', finish);
+    } else {
+      ws.onopen = onOpen;
+      ws.onmessage = onMessage as (ev: MessageEvent) => void;
+      ws.onerror = finish;
+      ws.onclose = finish;
+    }
+    if (ws.readyState === 1) {
+      onOpen();
+    }
+  });
+
+  const parsedEvents =
+    frames.length > 0
+      ? (callCoreWasm<{ events?: unknown[] }>('nostr_format_nip01', { subId, frames, maxEvents }).events ?? [])
+      : [];
+  return { ok: true, wssUrl: plan.wssUrl, subId, frames, events: parsedEvents };
+}
+
+export async function runNostrNip11AndNip01AfterHubFetch(params: {
+  normalizedUrl: string;
+  nip11Url: string;
+  nostrHost: string;
+  twinId: string;
+  twinItem: Record<string, unknown> | undefined;
+  twinMinIntervalMs: number;
+  selfHost?: string;
+  sleepFn: (ms: number) => Promise<void>;
+  webSocketFactory?: (wssUrl: string) => WebSocket;
+}): Promise<{ trusted: boolean; formatted: TwinFormattedDoc | null }> {
+  const { normalizedUrl, nip11Url, nostrHost, twinId, twinItem, twinMinIntervalMs, selfHost, sleepFn, webSocketFactory } = params;
+  const nip11Raw =
+    typeof twinItem?.body === 'string' && twinItem.bodyEncoding !== 'base64' ? twinItem.body : '';
+  const trusted =
+    Boolean(twinItem && twinItem.outcome === 'ok') &&
+    isTrustedTwinRedirectUrl(twinId, nip11Url, twinItem!, selfHost) &&
+    !isTwinRedirectedToErrorPage(nip11Url, twinItem);
+  if (!twinItem || twinItem.outcome !== 'ok' || !trusted) {
+    return { trusted, formatted: null };
+  }
+  if (twinMinIntervalMs > 0) {
+    const prevDone = getProcessHostLastFetchAt(nostrHost);
+    if (prevDone !== undefined) {
+      const wait = prevDone + twinMinIntervalMs - Date.now();
+      if (wait > 0) {
+        await sleepFn(wait);
+      }
+    }
+  }
+  const wsRes = await fetchNostrRelayNip01Events({
+    url: normalizedUrl,
+    selfHost,
+    timeoutMs: 5_000,
+    maxBytes: 512 * 1024,
+    maxEvents: 20,
+    webSocketFactory,
+  });
+  if (twinMinIntervalMs > 0 && getProcessHostLastFetchAt(nostrHost) !== undefined) {
+    recordProcessHostFetch(nostrHost, Date.now());
+  }
+  const fmtRes = callCoreWasm<{ ok: boolean; doc?: TwinFormattedDoc }>('nostr_format_nip01', {
+    origUrl: normalizedUrl,
+    relayUrl: nip11Url,
+    subId: wsRes.ok ? wsRes.subId : '',
+    nip11Raw,
+    frames: wsRes.ok ? wsRes.frames : [],
+    maxEvents: 20,
+  });
+  return { trusted: true, formatted: fmtRes.ok && fmtRes.doc ? fmtRes.doc : null };
 }

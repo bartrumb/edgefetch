@@ -1,0 +1,63 @@
+# Shared Go + TypeScript Declarative Site Adapter: IGDB (#384)
+id: igdb
+name: IGDB (Internet Game Database)
+category: commerce-social
+description: "Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CLIENT_ID) for game metadata, ratings, genres, and platforms, with igdb.com HTML fallback."
+domains:
+  - api.igdb.com
+  - www.igdb.com
+  - igdb.com
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.igdb.com/games/portal-2"
+  - "https://api.igdb.com/v4/games"
+
+routes:
+  - match:
+      hosts:
+        - api.igdb.com
+      pathPrefix: /v4/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: text/plain
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: igdb_json
+
+  - match:
+      hosts:
+        - www.igdb.com
+        - igdb.com
+      exactSegments: true
+      pathSegments:
+        - games
+        - param: slug
+          charset: slug
+          minLen: 1
+          maxLen: 160
+    twin:
+      fetchUrl: "https://api.igdb.com/v4/games"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: text/plain
+      requestBody: "fields name,slug,summary,rating,rating_count,first_release_date,genres.name,platforms.name,involved_companies.company.name,url; where slug = \"{slug}\"; limit 1;"
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: igdb_json
+
+htmlRoutes:
+  - id: igdb
+    match:
+      hosts:
+        - www.igdb.com
+        - igdb.com
+      exactSegments: false
+    mode: igdb_html

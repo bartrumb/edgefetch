@@ -1008,6 +1008,8 @@ var approvedWildcardDomainPatternsGo = map[string]bool{
 	"*.craigslist.org":   true,
 	"*.gumroad.com":      true,
 	"*.lemonsqueezy.com": true,
+	// Wave 3 B6 Category R
+	"*.bandcamp.com": true,
 }
 
 var reservedCoreATSDomainsGo = map[string]bool{
@@ -5115,6 +5117,15 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave3DevInfraTextMode(ext.TextMode) {
 		return FormatWave3DevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3GTINIdentityTextMode(ext.TextMode) {
+		return FormatWave3GTINIdentityTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3MediaLyricsTextMode(ext.TextMode) {
+		return FormatWave3MediaLyricsTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3FinanceTextMode(ext.TextMode) {
+		return FormatWave3FinanceTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5960,6 +5971,18 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3ResaleJSONMode(ext.JSONMode) {
 		return FormatWave3ResaleJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
+		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3MediaLyricsJSONMode(ext.JSONMode) {
+		return FormatWave3MediaLyricsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3FinanceJSONMode(ext.JSONMode) {
+		return FormatWave3FinanceJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3SocialCreatorJSONMode(ext.JSONMode) {
+		return FormatWave3SocialCreatorJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

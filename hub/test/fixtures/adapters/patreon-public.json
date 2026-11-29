@@ -1,0 +1,41 @@
+{
+  "adapterId": "patreon-public",
+  "mode": "html",
+  "inputUrl": "https://www.patreon.com/cw/Kurzgesagt",
+  "mockPayload": "<!doctype html><html><head><title>Kurzgesagt | Patreon</title><meta property=\"og:title\" content=\"Kurzgesagt | Patreon\"><meta property=\"og:description\" content=\"Creating animated science explainers and educational videos.\"><script id=\"structured-data\" type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"ProfilePage\",\"mainEntity\":{\"@type\":\"Organization\",\"name\":\"Kurzgesagt\",\"description\":\"Creating animated science explainers and educational videos.\",\"url\":\"https://www.patreon.com/cw/Kurzgesagt\",\"interactionStatistic\":[{\"@type\":\"InteractionCounter\",\"userInteractionCount\":24500}]}}</script><script>self.__next_f.push([1,\"1a:{\\\"creation_name\\\":\\\"animated science videos\\\",\\\"patron_count\\\":24500,\\\"title\\\":\\\"Behind the Scenes: Black Holes\\\",\\\"published_at\\\":\\\"2026-11-15T12:00:00Z\\\",\\\"url\\\":\\\"https://www.patreon.com/posts/behind-the-scenes-12345678\\\"}\"]);</script></head><body><main><h1>Kurzgesagt</h1></main></body></html>",
+  "expectTitleIncludes": "Kurzgesagt",
+  "expectMarkdownIncludes": [
+    "Creating animated science explainers and educational videos.",
+    "24500",
+    "animated science videos",
+    "Behind the Scenes: Black Holes"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Patreon</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.patreon.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "login-gate",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Log in | Patreon</title></head><body><h1>Log in to Patreon</h1><form id=\"login_form\"><input type=\"email\"/></form></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Patreon</title></head><body><div id=\"__next\"></div><div id=\"renderPageContentWrapper\"></div></body></html>"
+    }
+  ]
+}

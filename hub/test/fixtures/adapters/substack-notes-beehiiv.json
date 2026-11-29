@@ -1,0 +1,41 @@
+{
+  "adapterId": "substack-notes-beehiiv",
+  "mode": "html",
+  "inputUrl": "https://substack.com/@hamish",
+  "mockPayload": "<!doctype html><html><head><title>Hamish McKenzie | Substack</title><meta property=\"og:title\" content=\"Hamish McKenzie\"><meta property=\"og:description\" content=\"Co-founder at Substack writing about independent publishing.\"><script id=\"preloads-json\" type=\"application/json\">{\"publicProfile\":{\"name\":\"Hamish McKenzie\",\"handle\":\"hamish\",\"bio\":\"Co-founder at Substack writing about independent publishing.\",\"subscriberCountString\":\"12K subscribers\"},\"notes\":[{\"url\":\"https://substack.com/@hamish/note/c-696062135\",\"comment\":{\"id\":\"696062135\",\"name\":\"Hamish McKenzie\",\"handle\":\"hamish\",\"date\":\"2026-11-22T18:10:00Z\",\"body\":\"Independent writers thrive when they own the direct relationship with readers.\"}}]}</script></head><body><main><h1>Hamish McKenzie</h1></main></body></html>",
+  "expectTitleIncludes": "Hamish McKenzie",
+  "expectMarkdownIncludes": [
+    "@hamish",
+    "12K subscribers",
+    "Independent writers thrive when they own the direct relationship with readers."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Substack</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://substack.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Substack</title></head><body><div id=\"root\"></div><div id=\"entry\"></div></body></html>"
+    },
+    {
+      "name": "beehiiv-api-401",
+      "status": 401,
+      "inputUrl": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts",
+      "payload": "{\"status\":401,\"statusText\":\"Unauthorized\",\"errors\":[{\"message\":\"INVALID_API_KEY\"}]}"
+    }
+  ]
+}

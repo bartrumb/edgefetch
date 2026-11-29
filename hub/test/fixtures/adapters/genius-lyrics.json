@@ -1,0 +1,48 @@
+{
+  "adapterId": "genius-lyrics",
+  "mode": "html",
+  "inputUrl": "https://genius.com/Rick-astley-never-gonna-give-you-up-lyrics",
+  "mockPayload": "<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | Genius Lyrics</title><script>window.__PRELOADED_STATE__ = {\"songPage\":{\"song\":12345},\"entities\":{\"songs\":{\"12345\":{\"title\":\"Never Gonna Give You Up\",\"artistNames\":\"Rick Astley\",\"releaseDateForDisplay\":\"July 27, 1987\",\"album\":{\"name\":\"Whenever You Need Somebody\"}}},\"referents\":{\"1\":{\"fragment\":\"We're no strangers to love\",\"annotationText\":\"Opening line introducing the narrator's commitment.\"}}}};</script></head><body><main><h1>Never Gonna Give You Up</h1><div data-lyrics-container=\"true\">[Verse 1]<br>We're no strangers to love<br>You know the rules and so do I</div><div data-lyrics-container=\"true\">[Chorus]<br>Never gonna give you up<br>Never gonna let you down</div></main></body></html>",
+  "expectTitleIncludes": "Rick Astley - Never Gonna Give You Up",
+  "expectMarkdownIncludes": [
+    "Rick Astley",
+    "Whenever You Need Somebody",
+    "We're no strangers to love",
+    "Never gonna give you up",
+    "Opening line introducing"
+  ],
+  "negativeCases": [
+    {
+      "name": "cloudflare-genius-shell",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Genius</title></head><body><div id=\"challenge-platform\">cf-mitigated</div></body></html>"
+    },
+    {
+      "name": "genius-title-without-lyrics-container",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Genius</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found | Genius</title></head><body><h1>We couldn't find that</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://genius.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.musixmatch.com/lyrics/Rick-Astley/Missing",
+      "payload": "<!doctype html><html><head><title>Musixmatch</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

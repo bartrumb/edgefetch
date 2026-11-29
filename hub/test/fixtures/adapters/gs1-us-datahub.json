@@ -1,0 +1,44 @@
+{
+  "adapterId": "gs1-us-datahub",
+  "mode": "twin",
+  "inputUrl": "https://api.gs1us.org/gtins/0012000161155",
+  "expectedFetchUrl": "https://api.gs1us.org/gtins/0012000161155",
+  "mockPayload": "{\"gtin\":\"0012000161155\",\"companyName\":\"PepsiCo, Inc.\",\"brandName\":\"LIFEWTR\",\"gln\":\"0012000000008\",\"gs1CompanyPrefix\":\"0012000\",\"gtinStatus\":\"ACTIVE\",\"productDescription\":\"LIFEWTR Purified Water 700mL Bottle\",\"gpcCategoryName\":\"Bottled Water\",\"targetMarket\":\"US\"}",
+  "expectTitleIncludes": "0012000161155",
+  "expectMarkdownIncludes": [
+    "0012000161155",
+    "PepsiCo, Inc.",
+    "LIFEWTR",
+    "0012000",
+    "ACTIVE"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"statusCode\":404,\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.gs1us.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Something went wrong</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"statusCode\":401,\"message\":\"Unauthorized: invalid API key\"}"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.gs1us.org/tools/gs1-company-database-gepir",
+      "payload": "<!doctype html><html><head><title>GS1 US</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

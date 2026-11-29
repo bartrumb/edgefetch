@@ -684,3 +684,38 @@ func TestKasada403And429AndTurnstile403Classification(t *testing.T) {
 		t.Fatalf("expected 403 login form to classify login_wall, got %+v", login403)
 	}
 }
+
+func TestClassifyWAFHashcashPoWInterstitialsAndAntiFP(t *testing.T) {
+	// Positive PoW cases on HTTP 200
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{
+			name: "window.HASHCASH_CONFIG",
+			body: `<!doctype html><html><head><title>Patreon</title><script>window.HASHCASH_CONFIG = { difficulty: 4 };</script></head><body><p>Verifying your browser before redirecting...</p></body></html>`,
+		},
+		{
+			name: "/__challenge/challenge.js",
+			body: `<!doctype html><html><head><title>Verification</title><script src="/__challenge/challenge.js"></script></head><body><p>Please wait while we verify your request.</p></body></html>`,
+		},
+	} {
+		m := ClassifyWAF(200, http.Header{"Content-Type": []string{"text/html"}}, []byte(tc.body))
+		if m == nil || m.Vendor != "generic" || m.Category != "challenge" {
+			t.Fatalf("%s: ClassifyWAF got %+v, want vendor=generic category=challenge", tc.name, m)
+		}
+	}
+
+	// Negative anti-FP controls
+	shortProse := `<!doctype html><html><head><title>PoW Note</title></head><body><p>Tumblr uses HASHCASH_CONFIG for rate limiting.</p><script src="/app.js"></script></body></html>`
+	if got := ClassifyWAF(200, http.Header{"Content-Type": []string{"text/html"}}, []byte(shortProse)); got != nil {
+		t.Fatalf("short prose HASHCASH_CONFIG mention must NOT trigger ClassifyWAF, got %+v", got)
+	}
+
+	longBlog := `<!doctype html><html><head><title>Hashcash Guide</title></head><body><article><h1>Hashcash Guide</h1><p>` +
+		strings.Repeat("Hashcash proof-of-work challenges protect public endpoints without tracking cookies or visual captchas. ", 16) +
+		`</p><pre><code>window.HASHCASH_CONFIG = { difficulty: 4 };</code></pre></article></body></html>`
+	if got := ClassifyWAF(200, http.Header{"Content-Type": []string{"text/html"}}, []byte(longBlog)); got != nil {
+		t.Fatalf(">=120-word blog with <pre><code> HASHCASH_CONFIG must NOT trigger ClassifyWAF, got %+v", got)
+	}
+}

@@ -1,0 +1,42 @@
+{
+  "adapterId": "msrb-emma",
+  "mode": "html",
+  "inputUrl": "https://emma.msrb.org/Security/Details/A1B2C3D4E5",
+  "mockPayload": "<!doctype html><html><head><title>State of California General Obligation Bond - MSRB EMMA</title></head><body><main><h1>State of California General Obligation Bond, Series 2025A</h1><dl><dt>CUSIP</dt><dd>13063D2M4</dd><dt>Issuer</dt><dd>State of California</dd><dt>Coupon Rate</dt><dd>5.00%</dd><dt>Maturity Date</dt><dd>2035-10-01</dd><dt>Par Amount</dt><dd>$150,000,000</dd></dl><table><thead><tr><th>Trade Date</th><th>Price</th><th>Yield</th><th>Amount</th></tr></thead><tbody><tr><td>2026-11-24</td><td>106.45</td><td>4.12%</td><td>$250,000</td></tr></tbody></table><a href=\"https://emma.msrb.org/ER123456.pdf\">Official Statement PDF</a></main></body></html>",
+  "expectTitleIncludes": "State of California General Obligation Bond",
+  "expectMarkdownIncludes": [
+    "`13063D2M4`",
+    "5.00%",
+    "2035-10-01",
+    "$150,000,000",
+    "106.45"
+  ],
+  "negativeCases": [
+    {
+      "name": "awselb-403-waf",
+      "status": 403,
+      "payload": "<html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr><center>awselb/2.0</center></body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Security Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://emma.msrb.org/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>MSRB EMMA</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

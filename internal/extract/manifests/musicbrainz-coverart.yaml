@@ -1,0 +1,66 @@
+# Shared Go + TypeScript Declarative Site Adapter: MusicBrainz & Cover Art Archive (#378)
+id: musicbrainz-coverart
+name: MusicBrainz & Cover Art Archive
+category: commerce-social
+description: "Polite MusicBrainz WS2 JSON and Cover Art Archive release JSON adapter (1 req/s+ pacing, max_concurrent: 1, musicbrainz User-Agent profile) with MusicBrainz HTML fallback and PoW challenge rejection."
+domains:
+  - musicbrainz.org
+  - coverartarchive.org
+auth_mode: pub
+user_agent_profile: musicbrainz
+min_interval_ms: 2000
+max_concurrent: 1
+exampleUrls:
+  - "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd"
+  - "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json"
+  - "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd"
+
+routes:
+  - match:
+      hosts:
+        - musicbrainz.org
+      pathPrefix: /ws/2/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      setQueryParams:
+        fmt: json
+      maxBytes: 2097152
+    extract:
+      jsonMode: musicbrainz_json
+
+  - match:
+      hosts:
+        - coverartarchive.org
+      anyOf:
+        - exactSegments: true
+          pathSegments:
+            - release
+            - param: mbid
+              charset: alnum_dash
+              minLen: 36
+              maxLen: 36
+        - exactSegments: true
+          pathSegments:
+            - release-group
+            - param: mbid
+              charset: alnum_dash
+              minLen: 36
+              maxLen: 36
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: coverart_archive_json
+
+htmlRoutes:
+  - id: musicbrainz-coverart
+    match:
+      hosts:
+        - musicbrainz.org
+      exactSegments: false
+    mode: musicbrainz_html

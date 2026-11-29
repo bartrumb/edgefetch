@@ -1,0 +1,58 @@
+# Shared Go + TypeScript Declarative Site Adapter: Setlist.fm & Last.fm (#382)
+id: setlist-lastfm
+name: Setlist.fm & Last.fm Music Metadata
+category: commerce-social
+description: "Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection."
+domains:
+  - api.setlist.fm
+  - www.setlist.fm
+  - setlist.fm
+  - ws.audioscrobbler.com
+  - www.last.fm
+  - last.fm
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html"
+  - "https://api.setlist.fm/rest/1.0/setlist/3ba45068"
+  - "https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json"
+
+routes:
+  - match:
+      hosts:
+        - api.setlist.fm
+      pathPrefix: /rest/1.0/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: setlist_fm_json
+
+  - match:
+      hosts:
+        - ws.audioscrobbler.com
+      pathPrefix: /2.0
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: lastfm_json
+
+htmlRoutes:
+  - id: setlist-lastfm
+    match:
+      hosts:
+        - www.setlist.fm
+        - setlist.fm
+        - www.last.fm
+        - last.fm
+      exactSegments: false
+    mode: setlist_lastfm_html

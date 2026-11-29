@@ -1,0 +1,43 @@
+{
+  "adapterId": "farcaster-hub",
+  "mode": "twin",
+  "inputUrl": "https://fnames.farcaster.xyz/transfers?fid=3",
+  "expectedFetchUrl": "https://fnames.farcaster.xyz/transfers?fid=3",
+  "mockPayload": "{\"transfers\":[{\"id\":3,\"timestamp\":1675209600,\"username\":\"dwr\",\"owner\":\"0x8773442740c17c9d0f0b87022c722f9a136206ed\",\"from\":0,\"to\":3}]}",
+  "expectTitleIncludes": "Farcaster Name Transfers",
+  "expectMarkdownIncludes": [
+    "dwr",
+    "0x8773442740c17c9d0f0b87022c722f9a136206ed",
+    "2023-02-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-402-neynar-key-required",
+      "status": 402,
+      "inputUrl": "https://hub-api.neynar.com/v1/castsByFid?fid=3&pageSize=5",
+      "payload": "{\"code\":\"PaymentRequired\",\"message\":\"X-PAYMENT header or API key required\"}"
+    },
+    {
+      "name": "empty-transfers-404",
+      "status": 404,
+      "payload": "{\"transfers\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://farcaster.xyz/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell-html",
+      "status": 200,
+      "inputUrl": "https://farcaster.xyz/dwr",
+      "payload": "<!doctype html><html><head><title>Farcaster</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

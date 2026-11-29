@@ -1,0 +1,41 @@
+{
+  "adapterId": "prop65-warnings",
+  "mode": "html",
+  "inputUrl": "https://www.p65warnings.ca.gov/fact-sheets/acrylamide",
+  "mockPayload": "<!doctype html><html><head><title>Acrylamide - Proposition 65 Warnings</title></head><body><main><h1>Acrylamide</h1><dl><dt>CAS Number</dt><dd>79-06-1</dd><dt>Type of Toxicity</dt><dd>Cancer, Male Reproductive, Developmental</dd><dt>Date Listed</dt><dd>1990-01-01</dd></dl><p>Acrylamide is listed under California Proposition 65 as known to the State to cause cancer and reproductive harm. It can form in starchy foods cooked at high temperatures.</p></main></body></html>",
+  "expectTitleIncludes": "Acrylamide",
+  "expectMarkdownIncludes": [
+    "79-06-1",
+    "Cancer, Male Reproductive, Developmental",
+    "1990-01-01",
+    "Proposition 65"
+  ],
+  "negativeCases": [
+    {
+      "name": "incapsula-waf-shell",
+      "status": 200,
+      "payload": "<html><head><META NAME=\"robots\" CONTENT=\"noindex,nofollow\"><script src=\"/_Incapsula_Resource?SWJIYLWA=719d34d31c8e3a6e6fffd425f7e032f3\"></script></head><body> </body></html>"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Chemical not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.p65warnings.ca.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Prop 65</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "adapterId": "energy-star",
+  "mode": "twin",
+  "inputUrl": "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2",
+  "expectedFetchUrl": "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2",
+  "mockPayload": "[{\"pd_id\":\"2406498\",\"energy_star_partner\":\"LG Electronics, Inc.\",\"brand_name\":\"LG\",\"model_name\":\"LRYXC2606S\",\"model_number\":\"LRYXC2606S\",\"annual_energy_use_kwh_yr\":\"589\",\"date_certified\":\"2024-02-15\"}]",
+  "expectTitleIncludes": "ENERGY STAR: LG LRYXC2606S",
+  "expectMarkdownIncludes": [
+    "2406498",
+    "LG Electronics, Inc.",
+    "LRYXC2606S",
+    "2024-02-15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Dataset not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.energystar.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "unhydrated-productfinder-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.energystar.gov/productfinder/product/certified-residential-refrigerators/details/2406498",
+      "payload": "<!doctype html><html><head><title>ENERGY STAR</title></head><body><div id=\"main\" data-basepath=\"/productfinder/productfinder/api\" data-environment=\"PRODUCTION\"></div></body></html>"
+    }
+  ]
+}

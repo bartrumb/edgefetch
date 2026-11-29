@@ -39,6 +39,7 @@ import {
   isPrivateRequestPayload,
   sanitizeStorageUserId,
 } from './storage';
+import { mcpServerIcons } from './favicon';
 import { classifyWafAndChallenge, refineBlockedInfo } from './waf';
 import { checkAndRecordWikipediaArticleQuota, parseWikipediaArticleUrl } from './wikipedia';
 
@@ -305,6 +306,18 @@ export interface McpServerDeps {
   tracer?: RequestTracer;
   allowedOrigins?: readonly string[];
   selfHost?: string;
+  /** Hub public origin (set per request by handleMcpRequest); advertises the raven `/favicon.png` in serverInfo.icons. */
+  publicOrigin?: string;
+}
+
+/** First MCP revision whose Implementation object defines `icons` (2025-11-25). ISO dates compare as strings. */
+const MCP_ICONS_MIN_PROTOCOL_VERSION = '2025-11-25';
+
+/** MCP Implementation object; `icons` only for revisions that define it, so older clients see the shape they expect. */
+function mcpServerInfo(deps: McpServerDeps, withIcons: boolean): Record<string, unknown> {
+  const info: Record<string, unknown> = { name: deps.serverName, version: deps.serverVersion };
+  if (withIcons && deps.publicOrigin) info.icons = mcpServerIcons(deps.publicOrigin);
+  return info;
 }
 
 export type McpHandlerOptions = McpServerDeps;
@@ -2878,7 +2891,7 @@ async function dispatchRpcMessage(
     ? {
         resultType: 'complete' as const,
         _meta: {
-          'io.modelcontextprotocol/serverInfo': { name: deps.serverName, version: deps.serverVersion },
+          'io.modelcontextprotocol/serverInfo': mcpServerInfo(deps, true),
         },
       }
     : {};
@@ -2892,7 +2905,7 @@ async function dispatchRpcMessage(
           supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
           capabilities: { tools: { listChanged: false } },
           _meta: {
-            'io.modelcontextprotocol/serverInfo': { name: deps.serverName, version: deps.serverVersion },
+            'io.modelcontextprotocol/serverInfo': mcpServerInfo(deps, true),
           },
           instructions: MCP_INSTRUCTIONS,
           ttlMs: 60_000,
@@ -2936,7 +2949,7 @@ async function dispatchRpcMessage(
         body: jsonRpcResult(id, {
           protocolVersion,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: deps.serverName, version: deps.serverVersion },
+          serverInfo: mcpServerInfo(deps, protocolVersion >= MCP_ICONS_MIN_PROTOCOL_VERSION),
           instructions: MCP_INSTRUCTIONS,
         }),
       };
@@ -3267,7 +3280,11 @@ function isMcpRpcResponsePrivate(body: Record<string, unknown>): boolean {
 
 export async function handleMcpRequest(request: Request, url: URL, deps: McpServerDeps): Promise<Response> {
   const origin = url.origin;
-  const resolvedDeps: McpServerDeps = deps.selfHost ? deps : { ...deps, selfHost: url.hostname };
+  const resolvedDeps: McpServerDeps = {
+    ...deps,
+    selfHost: deps.selfHost || url.hostname,
+    publicOrigin: deps.publicOrigin || origin,
+  };
   if (!isAllowedMcpOrigin(request.headers.get('origin'), origin, resolvedDeps.allowedOrigins)) {
     return Response.json({ error: 'forbidden_origin' }, { status: 403 });
   }

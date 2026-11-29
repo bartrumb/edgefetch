@@ -3359,6 +3359,14 @@ func validateDeclarativeParam(val, charset string, allowValues, reserved []strin
 			}
 		}
 		return true
+	case "hex":
+		for i := 0; i < len(val); i++ {
+			b := val[i]
+			if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')) {
+				return false
+			}
+		}
+		return true
 	case "cpsc_recall_num":
 		for i := 0; i < len(val); i++ {
 			b := val[i]
@@ -5500,6 +5508,9 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave2dSportsMiscJSONMode(ext.JSONMode) {
 		return FormatWave2dSportsMiscJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsBoschEbikeErrorCodeJSONMode(ext.JSONMode) {
+		return FormatBoschEbikeErrorCodeJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

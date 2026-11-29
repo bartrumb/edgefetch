@@ -168,14 +168,19 @@ jobs:
           echo "internal/extract test prebuild: $(( $(date +%s) - start )) s"
       - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests with V8 coverage
         run: node scripts/run-tests.mjs --coverage --include-sdk
-      - name: Run Wave 2 adapter & MCP E2E tiers (Tiers 1-5)
-        # Not covered by run-tests.mjs without --wave2-only; v2.8.29 merged with two of these failing unseen.
-        run: node scripts/run-tests.mjs --wave2-only
       - name: Run uninstrumented npm test (exact release/tag-gate parity)
         run: npm test
       - name: Run Opt-In Error Telemetry Collector tests
         working-directory: .
         run: node --test telemetry/test/collector.test.ts
+      - name: Run Wave 2 adapter & MCP E2E tiers (Tiers 1-5)
+        # Not covered by run-tests.mjs without --wave2-only; v2.8.29 merged with two of these failing unseen.
+        # Runs after the wall-clock-budgeted suites: these tiers start many Miniflare/workerd instances and exit with
+        # --test-force-exit, and when it ran just before `npm test` the Round 10 S1/S2 budgets (which pass in the
+        # earlier coverage run of the same job) failed there in two consecutive PRs.
+        run: |
+          node scripts/run-tests.mjs --wave2-only
+          echo "workerd processes still running after the Wave 2 tiers:"; pgrep -af workerd || echo "(none)"
       - run: npm run type-check
       - run: npm run deploy:dry
       - name: Run Extraction & Token-Efficiency Fidelity Benchmark

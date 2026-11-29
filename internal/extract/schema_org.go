@@ -661,7 +661,8 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 			}
 		}
 
-		if fallbackItemList == nil && (lowerSet["itemlist"] || lowerSet["collectionpage"] || lowerSet["searchresultspage"]) {
+		if fallbackItemList == nil && (lowerSet["itemlist"] || lowerSet["collectionpage"] || lowerSet["searchresultspage"]) &&
+			!isSiteNavigationItemListSchemaGo(entity) {
 			matchedType := "ItemList"
 			for _, t := range types {
 				lt := strings.ToLower(t)
@@ -1613,6 +1614,46 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 		out.Total = len(stepRecords)
 	}
 	return out
+}
+
+// isSiteNavigationItemListSchemaGo reports whether an ItemList's elements are all `SiteNavigationElement` entries:
+// site-wide header/footer menus (Store Locator, Deals, Coupons, ...) that retail themes emit on every page, including
+// redirect and error shells. Such a list is site chrome, never the page's own content.
+func isSiteNavigationItemListSchemaGo(obj map[string]any) bool {
+	elems, ok := obj["itemListElement"].([]any)
+	if !ok {
+		if me, okMe := obj["mainEntity"].(map[string]any); okMe {
+			elems, ok = me["itemListElement"].([]any)
+		}
+	}
+	if !ok || len(elems) == 0 {
+		return false
+	}
+	nav := 0
+	for i, el := range elems {
+		if i >= 250 {
+			break
+		}
+		if el == nil {
+			continue
+		}
+		m, isMap := el.(map[string]any)
+		if !isMap {
+			return false
+		}
+		isNav := false
+		for _, t := range normalizeSchemaTypesSchemaGo(m["@type"]) {
+			if strings.EqualFold(t, "SiteNavigationElement") {
+				isNav = true
+				break
+			}
+		}
+		if !isNav {
+			return false
+		}
+		nav++
+	}
+	return nav > 0
 }
 
 func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *UniversalSchemaOrgResult {

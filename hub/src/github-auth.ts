@@ -17,6 +17,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import * as oauth from 'oauth4webapi';
 import { MIN_TOKEN_LENGTH, sameBytes } from './auth';
+import { ICON_LINK_TAGS } from './favicon';
 import {
   escapeHtml,
   formatCookie,
@@ -725,6 +726,7 @@ function renderGitHubAuthErrorHtml(serviceName = 'EdgeFetch Hub', title: string,
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${ICON_LINK_TAGS}
   <title>${escapeHtml(title)} — ${escapeHtml(serviceName)}</title>
   <style>
     :root { color-scheme: dark light; }

@@ -107,6 +107,7 @@ const suiteSpecs = [
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
+  ['test/favicon.test.ts', 'favicon.test.mjs'],
 ];
 
 try {

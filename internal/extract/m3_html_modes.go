@@ -2079,6 +2079,24 @@ func runBoschHelpExtractorDeclHTML(ctx *htmlExtractContextDeclHTML, extractorID 
 		"dodo-service-include__error": true,
 		"cookie-banner":               true,
 	}, HardMaxHTMLDocChars)
+	// The Help Center is a hash-routed SPA (server paths redirect to /#/help-center/...). Both the static
+	// shell and a browser render captured before the topic tiles load contain only dodo-service-include
+	// chrome: the loading spinner, the "Scheduled maintenance" placeholder, the help-center search header,
+	// "Other contents" quick links, the generic "Any questions?" contact stage and the "Rate your experience"
+	// feedback CTA. None of it is page content, so strip it; a shell with nothing else left yields no adapter
+	// result instead of landing text. Every one of these blocks carries the Bosch "ebds" design-system classes,
+	// so a single substring gate keeps non-Bosch / hostile inputs on the original single strip pass.
+	if strings.Contains(cleaned, "ebds") {
+		cleaned = stripTagsByClassLinearDeclHTML(cleaned, map[string]bool{
+			"dodo-service-include__loading":     true,
+			"dodo-service-include__maintenance": true,
+			"app-header":                        true,
+			"app-tile-loading":                  true,
+			"app-other-contents":                true,
+			"ebds-stage-generic__container":     true,
+			"ebweb-feedback-cta":                true,
+		}, HardMaxHTMLDocChars)
+	}
 
 	doc := ParseHTMLDoc(cleaned, HardMaxHTMLDocChars)
 	title := extractRawTitleBySelectorsDeclHTML(

@@ -196,7 +196,7 @@ function assertNoActiveHtmlOrJsLinksOutsideCode(md: string, contextLabel: string
 
 async function runRound6StreamASubtests(t: TestContext): Promise<void> {
 await t.test('R6-H1 & M9: Indented/list/blockquote code fence desync, backslash code-span false positive, fence header cost, and SCRAPE_PIPELINE_VERSION = 37', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 38);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 39);
 
   // 1. Indented fence dedent & top-level 1..3 space fence normalization (`r6A/h1.mjs`, `r6A/h1diff.mjs`)
   const h1IndentJs = fin(' ```\nx\n ```\n[k](javascript:alert(1))');
@@ -2286,8 +2286,8 @@ function buildGeneratedAdversarialMarkdownCorpus(): Array<{ id: string; md: stri
 }
 
 test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPage NEVER falls back to < v37 cached Markdown', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 38);
-  assert.equal(STORAGE_PIPELINE_VERSION, 38);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 39);
+  assert.equal(STORAGE_PIPELINE_VERSION, 39);
   assert.equal(SCRAPE_PIPELINE_VERSION, STORAGE_PIPELINE_VERSION);
 
   const bucket = new MemoryR2Bucket();
@@ -2365,11 +2365,11 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   if (rederivedRes.ok) {
     assert.equal(rederivedRes.page.content, `Re-derived v33 from ${rawBytes.byteLength}B raw: &lt;svg onload=1>`);
   }
-  const persistedV33 = await bucket.get(`derived/38/markdown/${written.contentSha256}`);
-  assert.ok(persistedV33, 're-derived v38 Markdown must be persisted at derived/38/markdown/<sha>');
+  const persistedV33 = await bucket.get(`derived/39/markdown/${written.contentSha256}`);
+  assert.ok(persistedV33, 're-derived v39 Markdown must be persisted at derived/39/markdown/<sha>');
 
-  // 1. `executeScrapeCall` with `maxAgeMs: 60_000` MUST ignore v30 cached document and fetch fresh v38!
-  await bucket.delete(`derived/38/markdown/${written.contentSha256}`);
+  // 1. `executeScrapeCall` with `maxAgeMs: 60_000` MUST ignore v30 cached document and fetch fresh v39!
+  await bucket.delete(`derived/39/markdown/${written.contentSha256}`);
   let liveFetched = 0;
   const scrapeRes = await executeScrapeCall({
     payload: { url: 'https://cache-v30.example.com/', maxAgeMs: 60_000 },
@@ -2388,13 +2388,13 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
     },
   });
   assert.equal(scrapeRes.status, 200);
-  assert.equal(liveFetched, 1, 'v30 scrape cache entry MUST be invalidated after bump to v38');
-  assert.equal(scrapeRes.body.pipelineVersion, 38);
+  assert.equal(liveFetched, 1, 'v30 scrape cache entry MUST be invalidated after bump to v39');
+  assert.equal(scrapeRes.body.pipelineVersion, 39);
 
-  // 2. `readArtifactPage` sanitizes unhardened `v38` document on cache miss and caches per sha!
+  // 2. `readArtifactPage` sanitizes unhardened `v39` document on cache miss and caches per sha!
   await bucket.put(
-    `derived/38/markdown/${written.contentSha256}`,
-    '> ```html\n<img src=x onerror=1>\n> ```\n\nfresh v38 <img src=x onerror=1> and `Vec<T>`',
+    `derived/39/markdown/${written.contentSha256}`,
+    '> ```html\n<img src=x onerror=1>\n> ```\n\nfresh v39 <img src=x onerror=1> and `Vec<T>`',
   );
   const hitV33 = await readArtifactPage({
     bucket: bucket as unknown as R2Bucket,
@@ -2404,7 +2404,7 @@ test('Round 8 (1): SCRAPE_PIPELINE_VERSION === 37 single source & readArtifactPa
   assert.equal(hitV33.ok, true);
   if (hitV33.ok) {
     auditZeroLiveXssAcrossSixMarkdownDialects(hitV33.page.content, 'readArtifactPage:wholeDocResanitize');
-    assert.ok(hitV33.page.content.endsWith('fresh v38 &lt;img src=x onerror=1> and `Vec&lt;T>`'));
+    assert.ok(hitV33.page.content.endsWith('fresh v39 &lt;img src=x onerror=1> and `Vec&lt;T>`'));
   }
 });
 
@@ -4270,8 +4270,8 @@ test('Round 9 (H2 & Mediums): Destination <10ms up to 1MiB, Storage v32 clamping
   }
 
   // 2. Storage `SCRAPE_PIPELINE_VERSION === 37`, clamping `pipelineVersion < 37`, and `< 5ms` per-page O(window) slicing on `1 MiB` doc!
-  assert.equal(SCRAPE_PIPELINE_VERSION, 38);
-  assert.equal(STORAGE_PIPELINE_VERSION, 38);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 39);
+  assert.equal(STORAGE_PIPELINE_VERSION, 39);
 
   const bucket = new MemoryR2Bucket();
   const staleSha = 'a'.repeat(64);
@@ -4777,8 +4777,8 @@ function assertStrictS1ProseSafety(sanitizedMd: string, label: string, allowPdfM
 }
 
 test('Round 10 (S1): < restorer removed, SCRAPE_PIPELINE_VERSION === 37, every prose < escaped, and 512 KiB `<a>` runs in < 25 ms', () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 38);
-  assert.equal(STORAGE_PIPELINE_VERSION, 38);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 39);
+  assert.equal(STORAGE_PIPELINE_VERSION, 39);
 
   // 1. Confirm `escapeResidualLtPreservingSafeCodeSpansLinear` and false dialect-agreement comment are completely gone
   assert.equal('escapeResidualLtPreservingSafeCodeSpansLinear' in scrapeAdvancedExports, false);
@@ -4889,15 +4889,12 @@ test('Round 10 (S2): Fence container depth cap (< 30 ms on 512 KiB-2 MiB nested 
     ['deep-bq-512KiB+', deepSingleLineBq512k],
     ['fastpath-zero-containers-1MiB', oneMiBPlainFences],
   ] as const) {
-    let bestMs = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const t0 = performance.now();
-      const res = recognizeAndHardenMarkdownFences(doc, { harden: true });
-      const dt = performance.now() - t0;
-      assert.ok(res.hardened.length > 0);
-      if (dt < bestMs) bestMs = dt;
-    }
-    assert.ok(bestMs < 30 * covMul, `S2 recognizeAndHardenMarkdownFences(${name}) took ${bestMs.toFixed(2)}ms (expected < 30ms)`);
+    // Same 30 ms budget (x covMul under coverage only); best of up to 5 samples via the shared helper absorbs
+    // single-sample runner noise (31.5 ms was seen once on a 4-vCPU CI runner with this code unchanged).
+    const res = assertFastUnscaledSync(`S2 recognizeAndHardenMarkdownFences(${name})`, 30 * covMul, () =>
+      recognizeAndHardenMarkdownFences(doc, { harden: true }),
+    );
+    assert.ok(res.hardened.length > 0);
   }
 
   // Fail-closed escaping of fences at/beyond `MAX_MD_CONTAINER_DEPTH = 32`

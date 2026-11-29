@@ -76,6 +76,7 @@ const suiteSpecs = [
   ['test/telemetry-openapi-traces.test.ts', 'telemetry-openapi-traces.test.mjs'],
   ['test/wasm-memory-budget.test.ts', 'wasm-memory-budget.test.mjs'],
   ['test/m7-core-regressions.test.ts', 'm7-core-regressions.test.mjs'],
+  ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
   ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],

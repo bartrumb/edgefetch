@@ -149,6 +149,8 @@ jobs:
         working-directory: hub
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          # Round 8/9 Go/TS parity tests run `go test ./internal/extract` mid-suite; on a build-cache miss that compile starves the wall-clock perf budgets (see ci.yml).
+          (cd .. && go test -count=1 -run '^$' ./internal/extract)
           npm test
           npm run type-check
           node scripts/compile-manifests.mjs

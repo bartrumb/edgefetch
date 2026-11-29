@@ -2,6 +2,25 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.33] - 2026-11-29
+
+### Added
+- About 200 new site and platform adapters:
+  - US public-sector platforms: CivicPlus agendas, Laserfiche WebLink folders and documents, DKAN and Opendatasoft open-data catalogs, CourseLeaf course catalogs, Taleo job boards and ChamberMaster/GrowthZone member directories.
+  - Schema.org Recipe, Event and LocalBusiness pages on any site.
+  - Shopify Storefront products, through Shopify's documented tokenless access.
+  - Further batches covering local government and education, public and staffing job boards, community and store add-ons, trade, tariff and regulator data, research, security and developer infrastructure, cycling, e-bike and resale sites, and GTIN, media, finance and social sources (#140, #156).
+- The seven remaining blocked-scrape ("detect-only") Wave 2 entries are now real adapters: Costco/Sam's Club, dining reservations, FINRA BrokerCheck, NCAA/ESPN, PACER case locator, state court portals and Target (#149).
+
+### Changed
+- Page-key API twins are on by default. Set `allowPageKeyTwins: false` on a request, or `EDGEFETCH_ALLOW_PAGE_KEY_TWINS=0`, to turn them off (#149).
+- Official API provider handling (endpoint routing, auth headers and secret redaction in upstream responses) now runs in the Go core, which the Worker calls through WASM. The adapter-ID allowlist for telemetry is generated from the compiled manifests instead of being maintained by hand (#149).
+- The test harness for post-fetch HTML adapters now uses the same Go selection logic as production (#148).
+- `SCRAPE_PIPELINE_VERSION` is now 42, so cached derived pages are rebuilt on first use (#156).
+
+### Fixed
+- Content-state classification no longer repeats whole-page scans for each new shell heuristic. On large or adversarial pages it is back to its previous speed (#156).
+
 ## [2.8.32] - 2026-11-29
 
 ### Fixed

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	stdhtml "html"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -29,7 +30,6 @@ var (
 	wave3ResaleRxTitleTag      = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
 	wave3ResaleRxMetaTag       = newLazyRegexp(`(?is)<meta\b[^>]*>`)
 	wave3ResaleRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
-	wave3ResaleRxInitState     = newLazyRegexp(`(?is)window\.__INITIAL_STATE__\s*=\s*(\{.*?\})\s*;?\s*</script>`)
 	wave3ResaleRxBBBPriceRange = newLazyRegexp(`\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*[-\x{2013}\x{2014}]\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	wave3ResaleRxBBBMSRP       = newLazyRegexp(`(?i)(?:original\s+msrp|msrp)\s*:?\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	wave3ResaleRxBBBTradeIn    = newLazyRegexp(`(?i)trade[- ]?in(?:\s+value)?\s*:?\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
@@ -348,31 +348,15 @@ func wave3ResaleIsGenericTitle(title string) bool {
 }
 
 func wave3ResaleContainsASCIIFold(haystack, needleLower string) bool {
-	n := len(needleLower)
-	if n == 0 {
-		return true
+	return indexFoldASCIIExtract(haystack, needleLower) >= 0
+}
+
+func wave3ResaleSlimHTMLForDOM(rawHTML string, maxBytes int) string {
+	slim := stripScriptsAndStylesDeclHTML(rawHTML)
+	if maxBytes > 0 && len(slim) > maxBytes {
+		slim = truncateUTF8SafeFullDocGo(slim, maxBytes)
 	}
-	if len(haystack) < n {
-		return false
-	}
-	limit := len(haystack) - n
-	for i := 0; i <= limit; i++ {
-		matched := true
-		for j := 0; j < n; j++ {
-			hc := haystack[i+j]
-			if hc >= 'A' && hc <= 'Z' {
-				hc += 32
-			}
-			if hc != needleLower[j] {
-				matched = false
-				break
-			}
-		}
-		if matched {
-			return true
-		}
-	}
-	return false
+	return slim
 }
 
 func wave3ResaleExtractTitleBounded(rawHTML string) string {
@@ -477,12 +461,14 @@ func wave3ResaleHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower strin
 		strings.Contains(rawLower, "__next_data__") ||
 		strings.Contains(rawLower, "__initial_state__") ||
 		strings.Contains(rawLower, "postingbody") ||
-		strings.Contains(rawLower, "buysell")
+		strings.Contains(rawLower, "buysell") ||
+		(strings.Contains(rawLower, "data-page=") && (strings.Contains(rawLower, "&quot;props&quot;") || strings.Contains(rawLower, `"props"`)))
 	if !hasRichMarkers && len(rawHTML) > 65536 {
 		tail := rawHTML[65536:]
 		hasRichMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
 			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
+			indexFoldASCIIExtract(tail, "application/ld+json") >= 0 ||
+			(indexFoldASCIIExtract(tail, "data-page=") >= 0 && (indexFoldASCIIExtract(tail, `"props"`) >= 0 || indexFoldASCIIExtract(tail, "&quot;props&quot;") >= 0))
 	}
 	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "cf-turnstile")) &&
 		len(rawHTML) < 16384 && !hasRichMarkers {
@@ -921,24 +907,152 @@ func wave3ResaleExtractNextDataObj(rawHTML string) map[string]any {
 	return obj
 }
 
+func wave3ResaleExtractBalancedJSONField(src, key string) (string, bool) {
+	needle := `"` + key + `"`
+	pos := 0
+	for pos < len(src) {
+		rel := strings.Index(src[pos:], needle)
+		if rel < 0 {
+			return "", false
+		}
+		after := pos + rel + len(needle)
+		for after < len(src) && (src[after] == ' ' || src[after] == '\t' || src[after] == '\r' || src[after] == '\n') {
+			after++
+		}
+		if after < len(src) && src[after] == ':' {
+			if raw, _, ok := ExtractBalancedJSONAt(src, after+1, 512*1024); ok {
+				return raw, true
+			}
+		}
+		pos += rel + len(needle)
+	}
+	return "", false
+}
+
 func wave3ResaleExtractInitStateObj(rawHTML string) map[string]any {
-	if !strings.Contains(rawHTML, "__INITIAL_STATE__") && !wave3ResaleContainsASCIIFold(rawHTML, "__initial_state__") {
+	idx := indexFoldASCIIExtract(rawHTML, "window.__initial_state__")
+	if idx < 0 {
 		return nil
 	}
-	m := wave3ResaleRxInitState.FindStringSubmatch(rawHTML)
-	if len(m) < 2 {
+	rawJSON, _, ok := ExtractBalancedJSONAt(rawHTML, idx+len("window.__INITIAL_STATE__"), 1_200_000)
+	if !ok || rawJSON == "" || rawJSON[0] != '{' {
 		return nil
 	}
-	raw := strings.TrimSpace(m[1])
-	if raw == "" || raw[0] != '{' {
+
+	// Fast bounded path for Poshmark's $_listing.listing without full-tree 500KB JSON decode.
+	if subRaw, okSub := wave3ResaleExtractBalancedJSONField(rawJSON, "$_listing"); okSub {
+		if lstRaw, okLst := wave3ResaleExtractBalancedJSONField(subRaw, "listing"); okLst {
+			if parsedLst, okParse := decodeJSONWithNumbers([]byte(lstRaw)); okParse {
+				if lstMap, okMap := parsedLst.(map[string]any); okMap {
+					return map[string]any{"$_listing": map[string]any{"listing": lstMap}}
+				}
+			}
+		}
+	}
+
+	// Streaming top-level key decoder fallback (skips unrelated Vuex/Redux state).
+	dec := json.NewDecoder(strings.NewReader(rawJSON))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
 		return nil
 	}
-	parsed, ok := decodeJSONWithNumbers([]byte(raw))
-	if !ok {
+	if d, okD := tok.(json.Delim); !okD || d != '{' {
 		return nil
 	}
-	obj, _ := parsed.(map[string]any)
-	return obj
+	out := make(map[string]any)
+	for dec.More() {
+		kTok, errK := dec.Token()
+		if errK != nil {
+			break
+		}
+		key, _ := kTok.(string)
+		var valRaw json.RawMessage
+		if errV := dec.Decode(&valRaw); errV != nil {
+			break
+		}
+		if key == "$_listing" || key == "listing" {
+			if parsed, okP := decodeJSONWithNumbers(valRaw); okP {
+				out[key] = parsed
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func wave3ResaleTitleFromURLSlug(itemURL string) string {
+	u, err := url.Parse(strings.TrimSpace(itemURL))
+	if err != nil {
+		return ""
+	}
+	p := strings.Trim(u.Path, "/")
+	if p == "" {
+		return ""
+	}
+	if idx := strings.LastIndexByte(p, '/'); idx >= 0 {
+		p = p[idx+1:]
+	}
+	for _, ext := range []string{".html", ".htm", ".php"} {
+		if strings.HasSuffix(strings.ToLower(p), ext) {
+			p = p[:len(p)-len(ext)]
+			break
+		}
+	}
+	if strings.Contains(p, "%") {
+		if unesc, uErr := url.PathUnescape(p); uErr == nil {
+			p = unesc
+		}
+	}
+	p = strings.NewReplacer("-", " ", "_", " ").Replace(p)
+	tokens := strings.Fields(p)
+	if len(tokens) == 0 {
+		return ""
+	}
+	// Drop trailing Poshmark-style hex ID (e.g. 6a67deaeb6af921bbc5288a4) or numeric ID when descriptive words precede it.
+	if len(tokens) >= 2 {
+		last := tokens[len(tokens)-1]
+		isHex := len(last) >= 12
+		isDigits := len(last) >= 4
+		for i := 0; i < len(last); i++ {
+			c := last[i]
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+				isHex = false
+			}
+			if c < '0' || c > '9' {
+				isDigits = false
+			}
+		}
+		if isHex || isDigits {
+			tokens = tokens[:len(tokens)-1]
+		}
+	}
+	joined := strings.Join(tokens, " ")
+	hasAlpha := false
+	hasUpper := false
+	for i := 0; i < len(joined); i++ {
+		c := joined[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+			hasAlpha = true
+		}
+		if c >= 'A' && c <= 'Z' {
+			hasUpper = true
+		}
+	}
+	if !hasAlpha {
+		return ""
+	}
+	low := strings.ToLower(joined)
+	switch low {
+	case "listing", "item", "product", "women", "men", "category", "discover":
+		return ""
+	}
+	if !hasUpper {
+		joined = wave3ResaleCapitalizeWords(joined)
+	}
+	return SanitizeSchemaPlainField(joined, 200)
 }
 
 func wave3ResaleExtractItemList(ldObjs []map[string]any, baseURL string) ([]map[string]any, [][]string, []string) {
@@ -1002,11 +1116,19 @@ func wave3ResaleExtractItemList(ldObjs []map[string]any, baseURL string) ([]map[
 			if sub, okSub := el["item"].(map[string]any); okSub && sub != nil {
 				target = sub
 			}
-			title := wave3ResaleFirstNonEmpty(wave3ResalePlain(target["name"], 200), wave3ResalePlain(el["name"], 200))
 			itemURL := wave3ResaleFirstNonEmpty(
 				SanitizeSchemaHTTPSURL(wave3ResaleStringVal(target["url"]), baseURL),
 				SanitizeSchemaHTTPSURL(wave3ResaleStringVal(el["url"]), baseURL),
 			)
+			title := wave3ResaleFirstNonEmpty(
+				wave3ResalePlain(target["name"], 200),
+				wave3ResalePlain(el["name"], 200),
+				wave3ResalePlain(target["alternateName"], 200),
+				wave3ResalePlain(el["alternateName"], 200),
+			)
+			if title == "" && itemURL != "" {
+				title = wave3ResaleTitleFromURLSlug(itemURL)
+			}
 			var price, cur, cond string
 			if offers := wave3ResaleParseOffers(target["offers"], baseURL); len(offers) > 0 {
 				price = wave3ResaleFirstNonEmpty(offers[0].Price, offers[0].LowPrice)
@@ -1471,7 +1593,8 @@ func wave3ResaleExtractUsedBikesHTML(rawHTML, baseURL, urlLower, extractorID str
 	var doc *HTMLDoc
 	ensureDoc := func() *HTMLDoc {
 		if doc == nil {
-			doc = ParseHTMLDoc(rawHTML, wave3ResaleMaxHTMLBytes)
+			slim := wave3ResaleSlimHTMLForDOM(rawHTML, 512*1024)
+			doc = ParseHTMLDoc(slim, 512*1024)
 		}
 		return doc
 	}
@@ -1887,7 +2010,8 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 	var doc *HTMLDoc
 	ensureDoc := func() *HTMLDoc {
 		if doc == nil {
-			doc = ParseHTMLDoc(rawHTML, wave3ResaleMaxHTMLBytes)
+			slim := wave3ResaleSlimHTMLForDOM(rawHTML, 512*1024)
+			doc = ParseHTMLDoc(slim, 512*1024)
 		}
 		return doc
 	}
@@ -1967,6 +2091,39 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 		}
 	}
 
+	if len(recsList) == 0 && strings.Contains(strings.ToLower(baseURL), "poshmark.com") {
+		if d := ensureDoc(); d != nil {
+			var rows [][]string
+			var recs []map[string]any
+			var links []string
+			seen := make(map[string]bool)
+			for _, card := range d.Select(".tile, [data-et-name='listing'], .card--small", wave3ResaleMaxRecords) {
+				href := SanitizeSchemaHTTPSURL(card.AttrOf("a[href*='/listing/'], a[href]", "href"), baseURL)
+				ct := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".tile__title, .title__condition__container a, a[href*='/listing/']")), 200)
+				if ct == "" && href != "" {
+					ct = wave3ResaleTitleFromURLSlug(href)
+				}
+				if ct == "" {
+					continue
+				}
+				cp := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".p--t--1, .fw--bold, .price")), 48)
+				rows = append(rows, []string{escapeDeclMarkdownBrackets(ct), wave3ResaleFirstNonEmpty(cp, "-"), "-"})
+				rec := map[string]any{"title": ct}
+				if cp != "" {
+					rec["price"] = cp
+				}
+				if href != "" {
+					rec["url"] = href
+					wave3ResaleAddLink(&links, seen, href, baseURL)
+				}
+				recs = append(recs, rec)
+			}
+			if len(recs) > 0 {
+				recsList, listRows, listLinks = recs, rows, links
+			}
+		}
+	}
+
 	if len(recsList) > 0 {
 		if title == "" {
 			title = "Peer Resale Fashion Listings"
@@ -2012,7 +2169,8 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 	var doc *HTMLDoc
 	ensureDoc := func() *HTMLDoc {
 		if doc == nil {
-			doc = ParseHTMLDoc(rawHTML, wave3ResaleMaxHTMLBytes)
+			slim := wave3ResaleSlimHTMLForDOM(rawHTML, 512*1024)
+			doc = ParseHTMLDoc(slim, 512*1024)
 		}
 		return doc
 	}
@@ -2254,11 +2412,222 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 
 // ── #366 Creator Digital Stores (`creator_digital_stores_html`) ──────────────────────────────────
 
+func wave3ResaleExtractInertiaPageProps(rawHTML string) map[string]any {
+	pos := 0
+	for pos < len(rawHTML) {
+		rel := indexFoldASCIIExtract(rawHTML[pos:], "data-page=")
+		if rel < 0 {
+			return nil
+		}
+		idx := pos + rel + len("data-page=")
+		for idx < len(rawHTML) && (rawHTML[idx] == ' ' || rawHTML[idx] == '\t') {
+			idx++
+		}
+		if idx >= len(rawHTML) {
+			return nil
+		}
+		quote := rawHTML[idx]
+		if quote != '"' && quote != '\'' {
+			pos = idx + 1
+			continue
+		}
+		valStart := idx + 1
+		maxEnd := valStart + 512*1024
+		if maxEnd > len(rawHTML) {
+			maxEnd = len(rawHTML)
+		}
+		valEnd := -1
+		for i := valStart; i < maxEnd; i++ {
+			if rawHTML[i] == quote {
+				valEnd = i
+				break
+			}
+		}
+		if valEnd < 0 {
+			return nil
+		}
+		rawVal := strings.TrimSpace(rawHTML[valStart:valEnd])
+		var jsonStr string
+		if strings.HasPrefix(rawVal, "{") || strings.HasPrefix(rawVal, "&quot;") || strings.HasPrefix(rawVal, "&#") {
+			jsonStr = strings.TrimSpace(stdhtml.UnescapeString(rawVal))
+		} else {
+			// Inertia v2 <script data-page="app" type="application/json">{...}</script>
+			gt := strings.IndexByte(rawHTML[valEnd:], '>')
+			if gt >= 0 {
+				bodyStart := valEnd + gt + 1
+				if rawJSON, _, ok := ExtractBalancedJSONAt(rawHTML, bodyStart, 512*1024); ok {
+					jsonStr = rawJSON
+				}
+			}
+		}
+		if strings.HasPrefix(jsonStr, "{") {
+			if parsed, ok := decodeJSONWithNumbers([]byte(jsonStr)); ok {
+				if obj, okObj := parsed.(map[string]any); okObj {
+					if props, okP := obj["props"].(map[string]any); okP {
+						return props
+					}
+					return obj
+				}
+			}
+		}
+		pos = valEnd + 1
+	}
+	return nil
+}
+
+func wave3ResaleInertiaProductFields(pm map[string]any, baseURL string) (name, creator, price, cur, itemURL, desc string, ok bool) {
+	if pm == nil {
+		return
+	}
+	name = wave3ResaleFirstNonEmpty(wave3ResalePlain(pm["name"], 200), wave3ResalePlain(pm["title"], 200))
+	if name == "" {
+		return
+	}
+	creator = wave3ResaleFirstNonEmpty(
+		wave3ResalePlain(wave3ResaleNestedMap(pm, "seller")["name"], 100),
+		wave3ResalePlain(wave3ResaleNestedMap(pm, "creator")["name"], 100),
+		wave3ResalePlain(pm["seller_name"], 100),
+		wave3ResalePlain(pm["creator_name"], 100),
+	)
+	if s := wave3ResaleNestedMap(pm, "seller"); s != nil && creator == "" {
+		creator = wave3ResalePlain(s["username"], 100)
+	}
+	curHint := wave3ResaleFirstNonEmpty(wave3ResaleStringVal(pm["currency_code"]), wave3ResaleStringVal(pm["currency"]), "USD")
+	if cents, okC := wave3ResaleFloatVal(pm["price_cents"]); okC && cents >= 0 {
+		_, price, cur = wave3ResaleFormatPrice(cents/100.0, curHint)
+	}
+	if price == "" {
+		for _, pk := range []string{"price_formatted", "formatted_price", "price"} {
+			if pv := pm[pk]; pv != nil {
+				_, price, cur = wave3ResaleFormatPrice(pv, curHint)
+				if price != "" {
+					break
+				}
+			}
+		}
+	}
+	itemURL = wave3ResaleFirstNonEmpty(
+		SanitizeSchemaHTTPSURL(wave3ResaleStringVal(pm["url"]), baseURL),
+		SanitizeSchemaHTTPSURL(wave3ResaleStringVal(pm["short_url"]), baseURL),
+	)
+	if itemURL == "" {
+		if perm := wave3ResalePlain(pm["permalink"], 120); perm != "" && strings.Contains(strings.ToLower(baseURL), "gumroad.com") {
+			itemURL = SanitizeSchemaHTTPSURL("https://gumroad.com/l/"+strings.TrimPrefix(perm, "/"), baseURL)
+		}
+	}
+	desc = wave3ResaleFirstNonEmpty(wave3ResalePlain(pm["description"], 600), wave3ResalePlain(pm["summary"], 600))
+	ok = price != "" || itemURL != "" || creator != ""
+	return
+}
+
+func wave3ResaleExtractInertiaCreatorProducts(rawHTML, baseURL string) ([]map[string]any, [][]string, []string) {
+	if indexFoldASCIIExtract(rawHTML, "data-page=") < 0 {
+		return nil, nil, nil
+	}
+	props := wave3ResaleExtractInertiaPageProps(rawHTML)
+	if props == nil {
+		return nil, nil, nil
+	}
+	var recs []map[string]any
+	var rows [][]string
+	var links []string
+	seenURL := make(map[string]bool)
+	seenTitle := make(map[string]bool)
+
+	pushProd := func(pm map[string]any) {
+		if len(recs) >= wave3ResaleMaxRecords {
+			return
+		}
+		name, creator, price, cur, itemURL, desc, ok := wave3ResaleInertiaProductFields(pm, baseURL)
+		if !ok {
+			return
+		}
+		dedupKey := itemURL
+		if dedupKey == "" {
+			dedupKey = strings.ToLower(name)
+		}
+		if seenTitle[dedupKey] {
+			return
+		}
+		seenTitle[dedupKey] = true
+		priceCell := "-"
+		if price != "" {
+			priceCell = price
+			if cur != "" {
+				priceCell += " " + cur
+			}
+		}
+		creatorCell := wave3ResaleFirstNonEmpty(creator, "-")
+		rows = append(rows, []string{escapeDeclMarkdownBrackets(name), priceCell, escapeDeclMarkdownBrackets(creatorCell)})
+		rec := map[string]any{"title": name}
+		if creator != "" {
+			rec["creator"] = creator
+		}
+		if price != "" {
+			rec["price"] = price
+		}
+		if cur != "" {
+			rec["currency"] = cur
+		}
+		if desc != "" {
+			rec["description"] = desc
+		}
+		if itemURL != "" {
+			rec["url"] = itemURL
+			wave3ResaleAddLink(&links, seenURL, itemURL, baseURL)
+		}
+		recs = append(recs, rec)
+	}
+
+	var walk func(v any, depth int)
+	walk = func(v any, depth int) {
+		if depth > 4 || len(recs) >= wave3ResaleMaxRecords {
+			return
+		}
+		switch tv := v.(type) {
+		case map[string]any:
+			for _, k := range []string{"products", "curated_products", "recommended_products", "featured_products", "search_results", "sections", "items", "results", "product"} {
+				if sub, exists := tv[k]; exists {
+					walk(sub, depth+1)
+				}
+			}
+			if _, hasName := tv["name"]; hasName {
+				pushProd(tv)
+			} else if _, hasTitle := tv["title"]; hasTitle {
+				pushProd(tv)
+			}
+		case []any:
+			for _, el := range tv {
+				if len(recs) >= wave3ResaleMaxRecords {
+					break
+				}
+				if em, ok := el.(map[string]any); ok {
+					pushProd(em)
+					if len(recs) < wave3ResaleMaxRecords {
+						if subProds, okSP := em["products"].([]any); okSP {
+							walk(subProds, depth+1)
+						}
+					}
+				}
+			}
+		}
+	}
+	walk(props, 0)
+	return recs, rows, links
+}
+
 func wave3ResaleExtractCreatorStoresHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 24)
 	prod := wave3ResaleExtractJSONLDProduct(ldObjs)
 	recsList, listRows, listLinks := wave3ResaleExtractItemList(ldObjs, baseURL)
-	doc := ParseHTMLDoc(rawHTML, wave3ResaleStdHTMLMaxBytes)
+	var inertiaRecs []map[string]any
+	var inertiaRows [][]string
+	var inertiaLinks []string
+	if prod == nil && len(recsList) == 0 {
+		inertiaRecs, inertiaRows, inertiaLinks = wave3ResaleExtractInertiaCreatorProducts(rawHTML, baseURL)
+	}
+	slim := wave3ResaleSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slim, 512*1024)
 	title := wave3ResaleExtractTitle(doc, rawHTML)
 
 	ogPrice := wave3ResaleFirstNonEmpty(
@@ -2348,6 +2717,20 @@ func wave3ResaleExtractCreatorStoresHTML(rawHTML, baseURL, extractorID string) *
 			Markdown:    md,
 			Links:       listLinks,
 			Records:     recsList,
+		}
+	}
+
+	if len(inertiaRecs) > 0 {
+		if title == "" {
+			title = "Creator Digital Products"
+		}
+		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Product", "Price", "Creator"}, inertiaRows)
+		return &DeclarativePostFetchResult{
+			ExtractorID: extractorID,
+			Title:       title,
+			Markdown:    md,
+			Links:       inertiaLinks,
+			Records:     inertiaRecs,
 		}
 	}
 

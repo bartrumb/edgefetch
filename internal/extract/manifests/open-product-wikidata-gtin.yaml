@@ -10,7 +10,7 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"
+  - "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20%3FitemLabel%20%3Fgtin%20WHERE%20%7B%20%3Fitem%20wdt%3AP3962%20%3Fgtin%20.%20SERVICE%20wikibase%3Alabel%20%7B%20bd%3AserviceParam%20wikibase%3Alanguage%20%22en%22.%20%7D%20%7D%20LIMIT%205"
 
 routes:
   - match:

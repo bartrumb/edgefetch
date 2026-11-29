@@ -464,6 +464,13 @@ func wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower string) 
 	if wave3ScholarlyIsNegativeURL(urlLower) {
 		return true
 	}
+	rawLower := asciiLowerExtractString(rawHTML)
+	hasRealBodyMarkers := hasJSONLDScriptToken(rawHTML) ||
+		strings.Contains(rawLower, "<h1") ||
+		strings.Contains(rawLower, "<article") ||
+		strings.Contains(rawLower, "<table") ||
+		strings.Contains(rawLower, `name="citation_title"`) ||
+		strings.Contains(rawLower, `name='citation_title'`)
 	for _, marker := range []string{
 		"cf-browser-verification",
 		"cf-turnstile",
@@ -477,8 +484,6 @@ func wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower string) 
 		"making sure you're not a bot!",
 		"vercel security checkpoint",
 		"we're verifying your browser",
-		"x-amzn-waf",
-		"awswaf",
 		"errors.edgesuite.net",
 		"error from cloudfront",
 		"the request could not be satisfied",
@@ -500,6 +505,10 @@ func wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower string) 
 			return true
 		}
 	}
+	if len(rawHTML) < 16384 && !hasRealBodyMarkers &&
+		(strings.Contains(probeLower, "x-amzn-waf") || strings.Contains(probeLower, "awswaf")) {
+		return true
+	}
 	title := extractTitleLinearQuick(rawHTML)
 	if wave3ScholarlyIsNegativeTitle(title) {
 		return true
@@ -507,13 +516,6 @@ func wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower string) 
 	if canon := strings.ToLower(extractMetaContentDeclHTML(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
 		return true
 	}
-	rawLower := asciiLowerExtractString(rawHTML)
-	hasRealBodyMarkers := hasJSONLDScriptToken(rawHTML) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, `name="citation_title"`) ||
-		strings.Contains(rawLower, `name='citation_title'`)
 	if (strings.Contains(rawLower, "<app-root></app-root>") || strings.Contains(rawLower, "<app-root ")) &&
 		!hasRealBodyMarkers {
 		return true
@@ -3891,10 +3893,87 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 			pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(ld["datePublished"]))
 		}
 		if desc == "" {
-			desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(wave3ScholarlyStringVal(ld["description"])), 3500)
+			rawDesc := wave3ScholarlyStringVal(ld["description"])
+			if rawDesc == "" {
+				if dArr, okArr := ld["description"].([]any); okArr {
+					var parts []string
+					for _, item := range dArr {
+						if s := wave3ScholarlyCleanText(wave3ScholarlyStringVal(item)); s != "" {
+							parts = append(parts, s)
+						}
+					}
+					rawDesc = strings.Join(parts, "\n\n")
+				}
+			}
+			if rawDesc != "" {
+				desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(rawDesc), 3500)
+			}
 		}
 		if doi == "" {
 			doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(ld["identifier"]))
+			if doi == "" {
+				if idObj, okID := ld["identifier"].(map[string]any); okID {
+					doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(
+						wave3ScholarlyStringVal(idObj["value"]),
+						wave3ScholarlyStringVal(idObj["url"]),
+					))
+				}
+			}
+			if doi == "" {
+				doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(
+					wave3ScholarlyStringVal(ld["@id"]),
+					wave3ScholarlyStringVal(ld["url"]),
+				))
+			}
+		}
+		if len(authors) == 0 {
+			addAuthor := func(rawName string) {
+				if len(authors) >= 16 {
+					return
+				}
+				if clean := SanitizeSchemaPlainField(rawName, 100); clean != "" {
+					for _, existing := range authors {
+						if strings.EqualFold(existing, clean) {
+							return
+						}
+					}
+					authors = append(authors, clean)
+				}
+			}
+			extractCreatorVal := func(val any) {
+				switch cv := val.(type) {
+				case string:
+					addAuthor(cv)
+				case map[string]any:
+					name := wave3ScholarlyStringVal(cv["name"])
+					if name == "" {
+						given := wave3ScholarlyStringVal(cv["givenName"])
+						family := wave3ScholarlyStringVal(cv["familyName"])
+						name = strings.TrimSpace(given + " " + family)
+					}
+					addAuthor(name)
+				case []any:
+					for _, item := range cv {
+						switch iv := item.(type) {
+						case string:
+							addAuthor(iv)
+						case map[string]any:
+							name := wave3ScholarlyStringVal(iv["name"])
+							if name == "" {
+								given := wave3ScholarlyStringVal(iv["givenName"])
+								family := wave3ScholarlyStringVal(iv["familyName"])
+								name = strings.TrimSpace(given + " " + family)
+							}
+							addAuthor(name)
+						}
+					}
+				}
+			}
+			if ld["creator"] != nil {
+				extractCreatorVal(ld["creator"])
+			} else if ld["author"] != nil {
+				extractCreatorVal(ld["author"])
+			}
 		}
 	}
 

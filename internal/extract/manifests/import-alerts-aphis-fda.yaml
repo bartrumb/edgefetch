@@ -10,7 +10,7 @@ domains:
   - aphis.usda.gov
 auth_mode: pub
 exampleUrls:
-  - "https://www.accessdata.fda.gov/cms_ia/importalert_190.html"
+  - "https://www.accessdata.fda.gov/cms_ia/importalert_3.html"
   - "https://www.accessdata.fda.gov/cms_ia/ialist.html"
   - "https://www.aphis.usda.gov/plant-imports"
   - "https://www.aphis.usda.gov/trade-management-manuals"

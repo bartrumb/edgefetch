@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func wave3JobsTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
@@ -267,6 +268,18 @@ func TestWave3JobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 	if raw, ok := RunWave3JobsPublicHTMLMode("taleo_full_html", talDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"); !ok || !strings.Contains(raw, "Municipal Budget Analyst") {
 		t.Fatalf("taleo_full_html jobdetail.ftl failed: ok=%v raw=%s", ok, raw)
 	}
+	talFillListHTML := `<!doctype html><html><head><title>All Jobs</title><script>api.fillList('requisitionListInterface', 'listRequisition', ['false','false','false','209551','ATTORNEY - EXCLUDED','209551','ATTORNEY - EXCLUDED','209551','209551','209551','209551','209551','%24119,472','Nov 27, 2026','416856-1']);</script></head><body><table id="requisitionListInterface"></table></body></html>`
+	if raw, ok := RunWave3JobsPublicHTMLMode("taleo_full_html", talFillListHTML, "https://chicago.taleo.net/careersection/100/joblist.ftl"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "jobdetail.ftl?job=209551") {
+		t.Fatalf("taleo_full_html joblist.ftl fillList failed: ok=%v raw=%s", ok, raw)
+	}
+	talFillDetailHTML := `<!doctype html><html><head><title></title><script>api.fillList('requisitionDescriptionInterface', 'descRequisition', ['209551','true','209551','false','Submission for the position: ATTORNEY - EXCLUDED','false','209551','false','true','ATTORNEY - EXCLUDED','416856-1','416856-1','!*!%3Cp%3ERepresent%20city%20departments%20in%20procurement%20matters.%3C%2Fp%3E','!*!%3Cp%3ERepresent%20city%20departments%20in%20procurement%20matters.%3C%2Fp%3E','!*!%3Cp%3EJuris%20Doctorate%20required.%3C%2Fp%3E','!*!%3Cp%3EJuris%20Doctorate%20required.%3C%2Fp%3E','Nov 27, 2026, 9:00:38 AM','Nov 27, 2026, 9:00:38 AM','Dec 11, 2026, 11:59:00 PM','Dec 11, 2026, 11:59:00 PM','00','00','%24119,472','%24119,472','Yearly','Yearly']);</script></head><body></body></html>`
+	if raw, ok := RunWave3JobsPublicHTMLMode("taleo_full_html", talFillDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=209551"); !ok || !strings.Contains(raw, "ATTORNEY - EXCLUDED") || !strings.Contains(raw, "procurement matters") || !strings.Contains(raw, "2026-11-27") {
+		t.Fatalf("taleo_full_html descRequisition fillList failed: ok=%v raw=%s", ok, raw)
+	}
+	talBlankSearchHTML := `<!doctype html><html><head><title>Job Search - Basic Search</title><script>api.fillList('requisitionListInterface', 'listRequisition', []);</script></head><body><form id="ftlform"><table id="requisitionListInterface"></table></form></body></html>`
+	if raw, ok := RunWave3JobsPublicHTMLMode("taleo_full_html", talBlankSearchHTML, "https://chicago.taleo.net/careersection/100/jobsearch.ftl"); ok {
+		t.Fatalf("taleo_full_html must reject blank jobsearch.ftl form, got %s", raw)
+	}
 
 	// #229 Paradox Olivia: __NEXT_DATA__ board + non-Paradox universal isolation
 	paradoxNext := `<!doctype html><html><head><title>McDonald's Careers</title><script src="https://cdn.paradox.ai/olivia.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"jobs":[{"title":"Crew Member","location":"Chicago, IL","employmentType":"Part-Time","url":"https://jobs.mchire.com/job/101"}]}}}</script></head><body><div id="__next"></div></body></html>`
@@ -452,5 +465,29 @@ func TestWave3JobsHealthcareCareersDoesNotHijackParadoxOlivia(t *testing.T) {
 	strayHTML := `<!doctype html><html><head><title>Software Engineer | Example Corp</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Software Engineer","description":"Build backend APIs."}</script></head><body><h1>Software Engineer</h1><footer>Integrates with symplr scheduling</footer></body></html>`
 	if raw, ok := RunWave3JobsPublicHTMLMode("healthcare_careers_html", strayHTML, "https://jobs.examplecorp.org/role/42"); ok {
 		t.Fatalf("healthcare_careers_html must NOT match arbitrary host with stray symplr text: %s", raw)
+	}
+}
+
+func TestWave3JobsM7ParadoxOliviaLatency(t *testing.T) {
+	descHTML := strings.Repeat(`<p>Package Handler loads and unloads packages safely in a fast-paced warehouse environment.</p><ul><li>Lift up to 50 lbs</li><li>Weekly pay</li></ul>`, 60)
+	ldJSON, _ := json.Marshal(map[string]any{
+		"@context":           "https://schema.org",
+		"@type":              "JobPosting",
+		"title":              "Warehouse Package Handler",
+		"hiringOrganization": map[string]any{"@type": "Organization", "name": "FedEx"},
+		"jobLocation":        map[string]any{"@type": "Place", "address": map[string]any{"addressLocality": "Memphis", "addressRegion": "TN", "addressCountry": "US"}},
+		"employmentType":     "PART_TIME",
+		"datePosted":         "2026-11-20",
+		"description":        descHTML,
+	})
+	paradoxHTML := `<!doctype html><html><head><title>Warehouse Package Handler - FedEx</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">` + string(ldJSON) + `</script></head><body><h1>Warehouse Package Handler</h1>` + strings.Repeat("<div>nav</div>", 5000) + `</body></html>`
+	start := time.Now()
+	raw, ok := RunWave3JobsPublicHTMLMode("paradox_olivia_html", paradoxHTML, "https://careers.fedex.com/jobs/12345")
+	elapsed := time.Since(start)
+	if !ok || !strings.Contains(raw, "Warehouse Package Handler") || !strings.Contains(raw, "Weekly pay") {
+		t.Fatalf("paradox_olivia_html latency test failed: ok=%v", ok)
+	}
+	if elapsed > 25*time.Millisecond {
+		t.Fatalf("paradox_olivia_html exceeded 25ms latency budget: %v", elapsed)
 	}
 }

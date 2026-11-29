@@ -11,6 +11,7 @@ domains:
   - app.leg.wa.gov
   - leg.colorado.gov
   - www.leg.colorado.gov
+  - content.leg.colorado.gov
 auth_mode: html
 min_interval_ms: 1000
 exampleUrls:

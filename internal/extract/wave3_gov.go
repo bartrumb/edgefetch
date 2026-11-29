@@ -442,6 +442,9 @@ func wave3GovHasCommonNegativeShell(rawHTML, probeLower, baseURL, urlLower strin
 			strings.Contains(probeLower, `<div id="app"></div>`) ||
 			strings.Contains(probeLower, `<div id="__next"></div>`) ||
 			strings.Contains(probeLower, `<app-root></app-root>`)) &&
+		!strings.Contains(probeLower, "__og_zeus_global_vars") &&
+		!strings.Contains(probeLower, "reporting-classic-app") &&
+		!strings.Contains(probeLower, "window.gon") &&
 		!hasJSONLDScriptToken(rawHTML) &&
 		!strings.Contains(probeLower, "<h1") &&
 		!strings.Contains(probeLower, "<article") &&
@@ -735,53 +738,67 @@ func wave3GovExtractLinks(frag, baseURL string, maxLinks int) []struct{ Text, UR
 }
 
 func wave3GovExtractBalancedJSONAfterNeedle(src, needle string, maxScan int) map[string]any {
-	idx := strings.Index(src, needle)
-	if idx < 0 {
-		return nil
-	}
-	after := idx + len(needle)
-	openRel := strings.IndexByte(src[after:], '{')
-	if openRel < 0 {
-		return nil
-	}
-	openIdx := after + openRel
-	depth := 0
-	inStr := false
-	esc := false
-	endCap := openIdx + maxScan
-	if endCap > len(src) {
-		endCap = len(src)
-	}
-	for i := openIdx; i < endCap; i++ {
-		ch := src[i]
-		if inStr {
-			if esc {
-				esc = false
-			} else if ch == '\\' {
-				esc = true
-			} else if ch == '"' {
-				inStr = false
-			}
-			continue
+	var emptyFallback map[string]any
+	offset := 0
+	for attempt := 0; attempt < 6 && offset < len(src); attempt++ {
+		rel := strings.Index(src[offset:], needle)
+		if rel < 0 {
+			break
 		}
-		switch ch {
-		case '"':
-			inStr = true
-		case '{':
-			depth++
-		case '}':
-			depth--
-			if depth == 0 {
-				parsed, ok := decodeJSONWithNumbers([]byte(src[openIdx : i+1]))
-				if !ok {
-					return nil
+		after := offset + rel + len(needle)
+		openRel := strings.IndexByte(src[after:], '{')
+		if openRel < 0 {
+			break
+		}
+		openIdx := after + openRel
+		depth := 0
+		inStr := false
+		esc := false
+		endCap := openIdx + maxScan
+		if endCap > len(src) {
+			endCap = len(src)
+		}
+		matchedEnd := -1
+		for i := openIdx; i < endCap; i++ {
+			ch := src[i]
+			if inStr {
+				if esc {
+					esc = false
+				} else if ch == '\\' {
+					esc = true
+				} else if ch == '"' {
+					inStr = false
 				}
-				obj, _ := parsed.(map[string]any)
-				return obj
+				continue
+			}
+			switch ch {
+			case '"':
+				inStr = true
+			case '{':
+				depth++
+			case '}':
+				depth--
+				if depth == 0 {
+					matchedEnd = i
+					if parsed, ok := decodeJSONWithNumbers([]byte(src[openIdx : i+1])); ok {
+						if obj, _ := parsed.(map[string]any); obj != nil {
+							if len(obj) > 0 {
+								return obj
+							}
+							if emptyFallback == nil {
+								emptyFallback = obj
+							}
+						}
+					}
+				}
+			}
+			if matchedEnd >= 0 {
+				break
 			}
 		}
+		offset = after
 	}
-	return nil
+	return emptyFallback
 }
 
 func wave3GovHasType(obj map[string]any, wanted ...string) bool {
@@ -926,30 +943,124 @@ func wave3GovMDCell(s string) string {
 
 // ── #202 Granicus GovDelivery (`govdelivery_html`) ───────────────────────────────────────────────
 
+func wave3GovExtractGovDeliveryBodyFrag(slimHTML string) string {
+	for _, id := range []string{"bulletin_body", "bulletin_content", "shared_bulletin"} {
+		if frag := wave3GovExtractByID(slimHTML, "div", id); frag != "" {
+			return frag
+		}
+	}
+	for _, cls := range []string{"bulletin_body", "bulletin_content"} {
+		if frag := wave3GovExtractByClassSub(slimHTML, "div", cls); frag != "" {
+			return frag
+		}
+	}
+	// Email HTML inside #bulletin_body / #bulletin_content frequently contains unclosed <div> tags
+	// that cause balanced-div depth matching to reach EOF. Slice boundedly up to bulletin_footer / </body>.
+	for _, id := range []string{"bulletin_body", "bulletin_content", "shared_bulletin"} {
+		open, ok := findOpenTagLinearDeclHTML(slimHTML, "div", func(attrStr string) bool {
+			v, okID := getAttrValueLinearDeclHTML(attrStr, "id")
+			return okID && strings.EqualFold(strings.TrimSpace(v), id)
+		}, 0)
+		if !ok || open.selfClosing || open.openEnd >= len(slimHTML) {
+			continue
+		}
+		tail := slimHTML[open.openEnd:]
+		if len(tail) > 262_144 {
+			tail = truncateUTF8SafeFullDocGo(tail, 262_144)
+		}
+		endIdx := len(tail)
+		for _, stopNeedle := range []string{`id="bulletin_footer"`, `id='bulletin_footer'`, `class="bulletin_footer"`, `class='bulletin_footer'`, "</body", "</html"} {
+			if idx := indexFoldASCIIExtract(tail, stopNeedle); idx >= 0 && idx < endIdx {
+				if lt := strings.LastIndexByte(tail[:idx], '<'); lt >= 0 {
+					endIdx = lt
+				} else {
+					endIdx = idx
+				}
+			}
+		}
+		if endIdx > 0 {
+			return tail[:endIdx]
+		}
+	}
+	if mFrag, okM := findElementInnerLinearDeclHTML(slimHTML, "main", nil, 0); okM && strings.TrimSpace(mFrag) != "" {
+		return mFrag
+	}
+	if aFrag, okA := findElementInnerLinearDeclHTML(slimHTML, "article", nil, 0); okA && strings.TrimSpace(aFrag) != "" {
+		return aFrag
+	}
+	// Email-style GovDelivery templates wrap the entire bulletin inside a layout <table>.
+	bestTable := ""
+	pos := 0
+	for i := 0; i < 8 && pos < len(slimHTML); i++ {
+		openT, okT := findOpenTagLinearDeclHTML(slimHTML, "table", nil, pos)
+		if !okT {
+			break
+		}
+		if openT.selfClosing {
+			pos = openT.openEnd
+			continue
+		}
+		innerT, okInner := findElementInnerLinearDeclHTML(slimHTML, "table", nil, openT.index)
+		if okInner && len(innerT) > len(bestTable) {
+			bestTable = innerT
+		}
+		pos = openT.openEnd
+		if okInner {
+			pos = openT.openEnd + len(innerT)
+		}
+	}
+	if len(strings.Fields(wave3GovCleanText(bestTable))) >= 5 {
+		return bestTable
+	}
+	if bFrag, okB := findElementInnerLinearDeclHTML(slimHTML, "body", nil, 0); okB {
+		return bFrag
+	}
+	return ""
+}
+
 func wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
+	headProbe := rawHTML
+	if len(headProbe) > 131_072 {
+		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
+	}
+	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
+	if len(slimHTML) > 393_216 {
+		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 393_216)
+	}
+
 	subjFrag := wave3GovFirstNonEmpty(
-		wave3GovExtractByClassSub(rawHTML, "h1", "bulletin_subject"),
-		wave3GovExtractByClassSub(rawHTML, "div", "bulletin_subject"),
+		wave3GovExtractByClassSub(slimHTML, "h1", "bulletin_subject"),
+		wave3GovExtractByClassSub(slimHTML, "div", "bulletin_subject"),
 	)
-	h1 := wave3GovFirstNonEmpty(wave3GovCleanText(subjFrag), wave3GovExtractH1(rawHTML))
-	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(rawHTML, "og:title"), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
+	h1 := wave3GovFirstNonEmpty(wave3GovCleanText(subjFrag), wave3GovExtractH1(slimHTML))
+	if h1 != "" && wave3GovIsGenericTitle(h1) {
+		h1 = ""
+	}
+	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(headProbe, "og:title"), wave3GovCleanText(extractTitleLinearQuick(headProbe)))
 	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
 		return nil
 	}
 
-	bodyFrag := wave3GovFirstNonEmpty(
-		wave3GovExtractByID(rawHTML, "div", "bulletin_body"),
-		wave3GovExtractByID(rawHTML, "div", "bulletin_content"),
-		wave3GovExtractByID(rawHTML, "div", "shared_bulletin"),
-	)
-	bodyMD := wave3GovFragToMD(bodyFrag, baseURL)
+	bodyFrag := wave3GovExtractGovDeliveryBodyFrag(slimHTML)
+	var bodyMD string
+	if strings.TrimSpace(bodyFrag) != "" {
+		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+bodyFrag+"</body></html>", FullExtractOptions{
+			BaseURL:                 baseURL,
+			OnlyMainContent:         false,
+			IncludeImages:           false,
+			IsFragment:              false,
+			SkipUniversalExtractors: true,
+			SkipPlainText:           true,
+		})
+		bodyMD = strings.TrimSpace(doc.Markdown)
+	}
 	if len(strings.Fields(bodyMD)) < 5 {
 		return nil
 	}
 
-	headerFrag := wave3GovExtractByID(rawHTML, "div", "bulletin_header")
+	headerFrag := wave3GovExtractByID(slimHTML, "div", "bulletin_header")
 	headerTxt := wave3GovCleanText(headerFrag)
-	pubDate := wave3GovRxDateLike.FindString(headerTxt + " " + wave3GovCleanText(wave3GovExtractByID(rawHTML, "div", "bulletin_footer")))
+	pubDate := wave3GovRxDateLike.FindString(headerTxt + " " + wave3GovCleanText(wave3GovExtractByID(slimHTML, "div", "bulletin_footer")))
 
 	var links []string
 	seen := make(map[string]bool)
@@ -986,7 +1097,7 @@ func wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID st
 	return &DeclarativePostFetchResult{
 		ExtractorID:   extractorID,
 		Title:         title,
-		Description:   wave3GovExtractMeta(rawHTML, "description"),
+		Description:   wave3GovExtractMeta(headProbe, "description"),
 		PublishedTime: pubDate,
 		Markdown:      md.String(),
 		Links:         links,
@@ -1003,31 +1114,63 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 	if strings.Contains(probeLower, "opencities") || strings.Contains(probeLower, "visioninternet") {
 		platform = "opencities"
 	}
-	h1 := wave3GovExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(rawHTML, "og:title"), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
+	headProbe := rawHTML
+	if len(headProbe) > 131_072 {
+		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
+	}
+	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
+	if len(slimHTML) > 786_432 {
+		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 786_432)
+	}
+
+	ogTitle := wave3GovExtractMeta(headProbe, "og:title")
+	pageTitle := wave3GovCleanText(extractTitleLinearQuick(headProbe))
+	h1 := wave3GovExtractH1(slimHTML)
+	if h1 != "" {
+		if wave3GovIsNegativeTitle(h1) {
+			return nil
+		}
+		if wave3GovIsGenericTitle(h1) {
+			h1 = ""
+		}
+	}
+	title := wave3GovFirstNonEmpty(h1, ogTitle, pageTitle)
 	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
 		return nil
 	}
 
-	bodyFrag := wave3GovFirstNonEmpty(
-		wave3GovExtractByID(rawHTML, "div", "post"),
-		wave3GovExtractByID(rawHTML, "main", "main"),
-		wave3GovExtractByClassSub(rawHTML, "div", "document-center"),
-		wave3GovExtractByClassSub(rawHTML, "div", "main-content"),
-	)
+	var bodyFrag string
+	if bodyFrag = wave3GovExtractByID(slimHTML, "div", "main-content"); bodyFrag == "" {
+		if bodyFrag = wave3GovExtractByID(slimHTML, "div", "main"); bodyFrag == "" {
+			if bodyFrag = wave3GovExtractByID(slimHTML, "div", "post"); bodyFrag == "" {
+				if bodyFrag = wave3GovExtractByID(slimHTML, "main", "main"); bodyFrag == "" {
+					if bodyFrag = wave3GovExtractByClassSub(slimHTML, "div", "document-center"); bodyFrag == "" {
+						bodyFrag = wave3GovExtractByClassSub(slimHTML, "div", "main-content")
+					}
+				}
+			}
+		}
+	}
 	if bodyFrag == "" {
-		if mFrag, okM := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); okM {
+		if mFrag, okM := findElementInnerLinearDeclHTML(slimHTML, "main", nil, 0); okM {
 			bodyFrag = mFrag
-		} else if aFrag, okA := findElementInnerLinearDeclHTML(rawHTML, "article", nil, 0); okA {
+		} else if aFrag, okA := findElementInnerLinearDeclHTML(slimHTML, "article", nil, 0); okA {
 			bodyFrag = aFrag
 		}
+	}
+	if len(bodyFrag) > 80*1024 {
+		bodyFrag = truncateUTF8SafeFullDocGo(bodyFrag, 80*1024)
 	}
 	bodyMD := wave3GovFragToMD(bodyFrag, baseURL)
 
 	var recs []map[string]any
 	var links []string
 	seen := make(map[string]bool)
-	for _, lk := range wave3GovExtractLinks(wave3GovFirstNonEmpty(bodyFrag, rawHTML), baseURL, 40) {
+	linkSource := bodyFrag
+	if linkSource == "" {
+		linkSource = slimHTML
+	}
+	for _, lk := range wave3GovExtractLinks(linkSource, baseURL, 40) {
 		lowU := strings.ToLower(lk.URL)
 		if strings.HasSuffix(lowU, ".pdf") || strings.Contains(lowU, "document_center") ||
 			strings.Contains(lowU, "agenda") || strings.Contains(lowU, "minutes") ||
@@ -1047,13 +1190,14 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 		return nil
 	}
 
+	desc := wave3GovExtractMeta(headProbe, "description")
 	var md strings.Builder
 	md.WriteString("# ")
 	md.WriteString(title)
 	md.WriteString("\n\n- **CMS Platform**: ")
 	md.WriteString(platform)
 	md.WriteByte('\n')
-	if desc := wave3GovExtractMeta(rawHTML, "description"); desc != "" {
+	if desc != "" {
 		md.WriteString("- **Summary**: ")
 		md.WriteString(desc)
 		md.WriteByte('\n')
@@ -1082,7 +1226,7 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3GovExtractMeta(rawHTML, "description"),
+		Description: desc,
 		Markdown:    md.String(),
 		Links:       links,
 		Records:     capped,
@@ -1960,8 +2104,26 @@ func wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID string
 	var links []string
 	seen := make(map[string]bool)
 
-	if strings.Contains(rawHTML, "window.gon") || strings.Contains(rawHTML, "window.__data") || strings.Contains(rawHTML, "__OG_ZEUS_GLOBAL_VARS") {
-		if gon := wave3GovExtractBalancedJSONAfterNeedle(rawHTML, "window.gon", 262144); gon != nil {
+	hasGonAssign := strings.Contains(rawHTML, "window.gon =") || strings.Contains(rawHTML, "window.gon=")
+	hasOpenGovMarkers := hasGonAssign ||
+		strings.Contains(rawHTML, "window.__data") ||
+		strings.Contains(rawHTML, "__OG_ZEUS_GLOBAL_VARS") ||
+		strings.Contains(rawHTML, "reporting-classic-app")
+	if hasOpenGovMarkers {
+		var gon map[string]any
+		if strings.Contains(rawHTML, "window.gon =") {
+			gon = wave3GovExtractBalancedJSONAfterNeedle(rawHTML, "window.gon =", 262144)
+		}
+		if gon == nil && strings.Contains(rawHTML, "window.gon=") {
+			gon = wave3GovExtractBalancedJSONAfterNeedle(rawHTML, "window.gon=", 262144)
+		}
+		if gon == nil && strings.Contains(rawHTML, "window.__data =") {
+			gon = wave3GovExtractBalancedJSONAfterNeedle(rawHTML, "window.__data =", 262144)
+		}
+		if gon == nil && strings.Contains(rawHTML, "window.__data=") {
+			gon = wave3GovExtractBalancedJSONAfterNeedle(rawHTML, "window.__data=", 262144)
+		}
+		if gon != nil {
 			entityName = wave3GovFirstNonEmpty(
 				wave3GovPlain(getByDotPath(gon, "entity.name"), 180),
 				wave3GovPlain(getByDotPath(gon, "site.name"), 180),
@@ -1991,27 +2153,47 @@ func wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID string
 	}
 
 	h1 := wave3GovExtractH1(rawHTML)
+	if h1 != "" && wave3GovIsNegativeTitle(h1) {
+		return nil
+	}
+	ogTitle := wave3GovExtractMeta(rawHTML, "og:title")
 	desc = wave3GovExtractMeta(rawHTML, "description")
-	title := wave3GovFirstNonEmpty(entityName, h1, wave3GovExtractMeta(rawHTML, "og:title"), rawTitle)
+	if wave3GovIsNegativeTitle(ogTitle) || wave3GovIsNegativeTitle(desc) {
+		return nil
+	}
+	title := wave3GovFirstNonEmpty(entityName, h1, ogTitle, rawTitle)
+	if title == "" && (hasOpenGovMarkers || strings.Contains(strings.ToLower(baseURL), "opengov.com")) {
+		if descTitle := wave3GovPlain(desc, 140); descTitle != "" && !wave3GovIsGenericTitle(descTitle) {
+			title = descTitle
+		} else if host := wave3GovHostFromURL(baseURL); host != "" {
+			title = "OpenGov Transparency — " + host
+		}
+	}
 	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
 		return nil
 	}
 
-	bodyMD := wave3GovFragToMD(wave3GovFirstNonEmpty(wave3GovExtractByID(rawHTML, "main", "main"), wave3GovExtractByID(rawHTML, "div", "App")), baseURL)
-	if len(recs) == 0 && entityName == "" && len(strings.Fields(bodyMD)) < 15 {
-		return nil
-	}
-	if len(recs) == 0 {
-		recs = append(recs, map[string]any{
-			"source": "opengov-portals",
-			"title":  title,
-			"url":    baseURL,
-		})
-	}
 	for _, lk := range wave3GovExtractLinks(rawHTML, baseURL, 25) {
 		if strings.Contains(strings.ToLower(lk.URL), "opengov.com") {
 			wave3GovAddLink(&links, seen, lk.URL, baseURL)
 		}
+	}
+
+	bodyMD := wave3GovFragToMD(wave3GovFirstNonEmpty(wave3GovExtractByID(rawHTML, "main", "main"), wave3GovExtractByID(rawHTML, "div", "App")), baseURL)
+	hasTransparencySignal := hasOpenGovMarkers && (desc != "" || len(links) > 0 || strings.Contains(strings.ToLower(baseURL), "/transparency"))
+	if len(recs) == 0 && entityName == "" && len(strings.Fields(bodyMD)) < 15 && !hasTransparencySignal {
+		return nil
+	}
+	if len(recs) == 0 {
+		rec := map[string]any{
+			"source": "opengov-portals",
+			"title":  title,
+			"url":    baseURL,
+		}
+		if desc != "" {
+			rec["description"] = desc
+		}
+		recs = append(recs, rec)
 	}
 
 	var md strings.Builder

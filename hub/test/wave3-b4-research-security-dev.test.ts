@@ -591,8 +591,8 @@ test('Wave 3 B4 Cat M: CISA separation, CVE Rule 7 & Vue CSR guard, STIX/CSV bou
   const stixUrl = 'https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json';
   const stixTwin = resolveSiteExtractorTwin(stixUrl);
   assert.ok(stixTwin && stixTwin.id === 'mitre-attack');
-  assert.equal(stixTwin.headers?.Range, 'bytes=0-2097151');
-  assert.equal(stixTwin.maxBytes, 2097152);
+  assert.equal(stixTwin.headers?.Range, 'bytes=0-524287');
+  assert.equal(stixTwin.maxBytes, 1048576);
   const stixPrefixBody =
     '{"type":"bundle","id":"bundle--1","objects":[{"type":"x-mitre-collection","name":"Enterprise ATT&CK","x_mitre_version":"16.1"},{"type":"attack-pattern","name":"PowerShell","external_references":[{"source_name":"mitre-attack","external_id":"T1059.001"}]},{"type":"attack-pattern","name":"TRUNCATED_AT_RANGE';
   const stixScrape = await executeScrapeCall({

@@ -556,3 +556,30 @@ func TestWave3ScholarlyUTF8SafeDescriptionTruncation(t *testing.T) {
 		t.Fatalf("expected truncated description suffix '...', got %q", doc.Description)
 	}
 }
+
+func TestWave3ScholarlyDryadJSONLDRepoPack(t *testing.T) {
+	// #312 research-repo-pack Dryad page with @id DOI, []any description, and creator (no citation_* meta tags)
+	dryadHTML := `<!doctype html><html><head><title>Cenozoic marine diversification</title><meta property="og:title" content="Cenozoic marine diversification"><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","@id":"https://doi.org/10.5061/dryad.7rh4625","url":"https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625","name":"Cenozoic marine diversification","description":["Over the Cenozoic, marine biodiversity shifted dramatically.","Includes fossil occurrence tables."],"creator":[{"@type":"Person","name":"Jane Paleontologist"},{"@type":"Person","givenName":"Alan","familyName":"Grant"}]}</script></head><body><h1>Cenozoic marine diversification</h1></body></html>`
+	declRes, okDecl := ApplyDeclarativeHTMLExtractor(dryadHTML, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "", nil)
+	if !okDecl || declRes == nil || declRes.ExtractorID != "research-repo-pack" {
+		t.Fatalf("expected research-repo-pack on Dryad without schema-dataset preemption, got ok=%v res=%+v", okDecl, declRes)
+	}
+	if !strings.Contains(declRes.Markdown, "10.5061/dryad.7rh4625") ||
+		!strings.Contains(declRes.Markdown, "Jane Paleontologist") ||
+		!strings.Contains(declRes.Markdown, "Alan Grant") ||
+		!strings.Contains(declRes.Markdown, "Over the Cenozoic") {
+		t.Fatalf("Dryad extracted markdown missing expected DOI/authors/description:\n%s", declRes.Markdown)
+	}
+
+	// #312 research-repo-pack Dryad page with passive AWS WAF jsapi.js script + real body markers MUST still extract cleanly
+	dryadWithPassiveWAF := `<!doctype html><html><head><title>Distinct predatory behaviors in sabertooth cats</title><script type="text/javascript" src="https://16077a4ae659.us-west-2.captcha-sdk.awswaf.com/16077a4ae659/jsapi.js" defer></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"Dataset","@id":"https://doi.org/10.5061/dryad.7rh4625","url":"https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625","name":"Distinct predatory behaviors in scimitar- and dirk-toothed sabertooth cats","description":["Morphological dataset and supplementary tables."],"creator":[{"@type":"Person","name":"Jane Paleontologist"}]}</script></head><body><h1>Distinct predatory behaviors in scimitar- and dirk-toothed sabertooth cats</h1></body></html>`
+	wafRes, okWaf := ApplyDeclarativeHTMLExtractor(dryadWithPassiveWAF, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "", nil)
+	if !okWaf || wafRes == nil || wafRes.ExtractorID != "research-repo-pack" {
+		t.Fatalf("expected research-repo-pack on Dryad with passive awswaf jsapi.js + body markers, got ok=%v res=%+v", okWaf, wafRes)
+	}
+	// Thin <16KB AWS WAF challenge shell without real body markers MUST still be rejected
+	thinWAF := `<!doctype html><html><head><title>Verification</title><script src="https://16077a4ae659.us-west-2.captcha-sdk.awswaf.com/16077a4ae659/jsapi.js"></script></head><body><div id="challenge"></div></body></html>`
+	if negRes := Wave3ScholarlyRunHTML("research_repo_pack_html", thinWAF, "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625", "research-repo-pack"); negRes != nil {
+		t.Fatalf("expected thin awswaf shell without body markers to be rejected, got %+v", negRes)
+	}
+}

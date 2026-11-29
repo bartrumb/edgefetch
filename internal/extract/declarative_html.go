@@ -4658,67 +4658,118 @@ func hasEmptyAppOrDivMountDeclHTML(probe, probeLower string) bool {
 		return true
 	}
 	if strings.Contains(probeLower, "loading_container") {
-		if _, ok := findOpenTagLinearDeclHTML(probe, "", func(attrStr string) bool {
-			return attrHasTokenLinearDeclHTML(attrStr, "class", "loading_container")
-		}, len(probe)); ok {
-			return true
+		cachedGtLC := -1
+		offLC := 0
+		for offLC < len(probeLower) {
+			idx := strings.Index(probeLower[offLC:], "loading_container")
+			if idx < 0 {
+				break
+			}
+			mPos := offLC + idx
+			offLC = mPos + len("loading_container")
+			k := mPos - 1
+			for k >= 0 && probeLower[k] != '<' && probeLower[k] != '>' {
+				k--
+			}
+			if k < 0 || probeLower[k] != '<' {
+				continue
+			}
+			if cachedGtLC < mPos {
+				gtRel := strings.IndexByte(probeLower[mPos:], '>')
+				if gtRel < 0 {
+					break
+				}
+				cachedGtLC = mPos + gtRel
+			}
+			if strings.IndexByte(probeLower[k+1:cachedGtLC], '<') >= 0 {
+				continue
+			}
+			attrStart := k + 1
+			for attrStart < cachedGtLC && !isHTMLWsByteDeclHTML(probeLower[attrStart]) && probeLower[attrStart] != '/' {
+				attrStart++
+			}
+			if attrStart < cachedGtLC && attrHasTokenLinearDeclHTML(probe[attrStart:cachedGtLC], "class", "loading_container") {
+				return true
+			}
 		}
 	}
 	for _, customTag := range []string{"app-root", "hts-root"} {
 		openNeedle := "<" + customTag
 		closeNeedle := "</" + customTag + ">"
+		cachedGt := -1
 		off := 0
-		for {
+		for off < len(probeLower) {
 			idx := strings.Index(probeLower[off:], openNeedle)
 			if idx < 0 {
 				break
 			}
 			tagStart := off + idx
 			afterName := tagStart + len(openNeedle)
-			if afterName < len(probeLower) {
-				nc := probeLower[afterName]
-				if nc == '>' || nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+			if afterName >= len(probeLower) {
+				break
+			}
+			nc := probeLower[afterName]
+			if nc == '>' || nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+				if cachedGt < afterName {
 					gtRel := strings.IndexByte(probeLower[afterName:], '>')
-					if gtRel >= 0 && strings.IndexByte(probeLower[afterName:afterName+gtRel], '<') < 0 {
-						innerStart := afterName + gtRel + 1
-						trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
-						if strings.HasPrefix(trimmedRest, closeNeedle) {
-							return true
-						}
+					if gtRel < 0 {
+						break
 					}
+					cachedGt = afterName + gtRel
 				}
+				if ltRel := strings.IndexByte(probeLower[afterName:cachedGt], '<'); ltRel >= 0 {
+					off = afterName + ltRel
+					continue
+				}
+				innerStart := cachedGt + 1
+				trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+				if strings.HasPrefix(trimmedRest, closeNeedle) {
+					return true
+				}
+				off = innerStart
+				continue
 			}
 			off = afterName
 		}
 	}
+	cachedGtDiv := -1
 	off := 0
-	for {
+	for off < len(probeLower) {
 		idx := strings.Index(probeLower[off:], "<div")
 		if idx < 0 {
 			break
 		}
 		tagStart := off + idx
 		afterName := tagStart + 4
-		if afterName < len(probeLower) {
-			nc := probeLower[afterName]
-			if nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+		if afterName >= len(probeLower) {
+			break
+		}
+		nc := probeLower[afterName]
+		if nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+			if cachedGtDiv < afterName {
 				gtRel := strings.IndexByte(probeLower[afterName:], '>')
-				if gtRel >= 0 && strings.IndexByte(probeLower[afterName:afterName+gtRel], '<') < 0 {
-					attrStr := probe[afterName : afterName+gtRel]
-					if idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id"); hasID {
-						switch strings.ToLower(strings.TrimSpace(idVal)) {
-						case "root", "app", "application", "__next", "react-root":
-							innerStart := afterName + gtRel + 1
-							trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
-							if strings.HasPrefix(trimmedRest, "</div>") {
-								return true
-							}
-						}
+				if gtRel < 0 {
+					break
+				}
+				cachedGtDiv = afterName + gtRel
+			}
+			if ltRel := strings.IndexByte(probeLower[afterName:cachedGtDiv], '<'); ltRel >= 0 {
+				off = afterName + ltRel
+				continue
+			}
+			attrStr := probe[afterName:cachedGtDiv]
+			if idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id"); hasID {
+				switch strings.ToLower(strings.TrimSpace(idVal)) {
+				case "root", "app", "application", "__next", "react-root":
+					innerStart := cachedGtDiv + 1
+					trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+					if strings.HasPrefix(trimmedRest, "</div>") {
+						return true
 					}
-					off = afterName + gtRel + 1
-					continue
 				}
 			}
+			off = cachedGtDiv + 1
+			continue
 		}
 		off = afterName
 	}
@@ -4884,7 +4935,7 @@ func applyDeclarativeHTMLExtractorLazy(
 		}
 	}
 	hostMatchedCount := len(candidates)
-	if !explicitOwnerHost && !IsObviousUnhydratedCSRShell(rawHTML) {
+	if !explicitOwnerHost && strings.Contains(rawHTML, "</") && !IsObviousUnhydratedCSRShell(rawHTML) {
 		for _, uEng := range reg.universal {
 			push(uEng)
 		}

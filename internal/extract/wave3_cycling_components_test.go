@@ -401,3 +401,49 @@ func TestWave3CyclingComponentsFixturesParity(t *testing.T) {
 		}
 	}
 }
+
+func TestWave3CyclingComponentsM7PerfBudget(t *testing.T) {
+	registerWave3CyclingComponentsHTMLModes()
+	scriptBloat := `<script>` + strings.Repeat(`window.__themeData={a:1,b:"chainring"};`, 15000) + `</script>`
+	styleBloat := `<style>` + strings.Repeat(`.product-card{display:flex;padding:8px;}`, 15000) + `</style>`
+	svgBloat := `<svg>` + strings.Repeat(`<path d="M1 1 L20 20"/>`, 15000) + `</svg>`
+
+	// 1. suspension-cockpit-compat (wolftoothcomponents.com ~1.6MB bloated HTML) -> < 25ms
+	wtBloated := `<!doctype html><html><head><title>Drop-Stop Chainrings | Wolf Tooth</title><script type="application/ld+json">{"@type":"Product","name":"Wolf Tooth Drop-Stop Chainring","brand":{"@type":"Brand","name":"Wolf Tooth"},"offers":{"@type":"Offer","price":"79.95","priceCurrency":"USD"}}</script>` + styleBloat + `</head><body>` + svgBloat + scriptBloat + `<main><h1>Wolf Tooth Drop-Stop Chainrings</h1><p>Fits 104 BCD and 110 BCD cranks; IS41 headset compatibility.</p></main></body></html>`
+	t0 := time.Now()
+	wtRes := Wave3CyclingComponentsRunHTML("suspension_cockpit_compat_html", wtBloated, "https://www.wolftoothcomponents.com/collections/chainrings", "suspension-cockpit-compat")
+	wtElapsed := time.Since(t0)
+	if wtRes == nil || !strings.Contains(wtRes.Markdown, "104 BCD") || !strings.Contains(wtRes.Markdown, "IS41") {
+		t.Fatalf("wolftooth bloated HTML extraction failed: %+v", wtRes)
+	}
+	if wtElapsed > 25*time.Millisecond {
+		t.Fatalf("wolftooth bloated HTML took %v (>25ms budget)", wtElapsed)
+	}
+
+	// 2. bicycle-tire-specs (continental-tires.com bloated HTML) -> < 25ms
+	contiBloated := `<!doctype html><html><head><title>Grand Prix 5000 S TR | Continental</title><script type="application/ld+json">{"@type":"Product","name":"Continental Grand Prix 5000 S TR","brand":{"@type":"Brand","name":"Continental"}}</script>` + styleBloat + `</head><body>` + svgBloat + scriptBloat + `<main><h1>Grand Prix 5000 S TR</h1><p>BlackChili compound, 220 TPI, Tubeless Ready, ETRTO 28-622 (700x28C).</p></main></body></html>`
+	t1 := time.Now()
+	ctRes := Wave3CyclingComponentsRunHTML("bicycle_tire_specs_html", contiBloated, "https://www.continental-tires.com/products/b2c/bicycle/tires/grand-prix-5000-s-tr/", "bicycle-tire-specs")
+	ctElapsed := time.Since(t1)
+	if ctRes == nil || !strings.Contains(ctRes.Markdown, "28-622") || !strings.Contains(ctRes.Markdown, "BlackChili") {
+		t.Fatalf("continental bloated HTML extraction failed: %+v", ctRes)
+	}
+	if ctElapsed > 25*time.Millisecond {
+		t.Fatalf("continental bloated HTML took %v (>25ms budget)", ctElapsed)
+	}
+
+	// 3. suspension-cockpit-compat (pushindustries.com Shopify+Shogun shell with Product JSON-LD + var meta)
+	pushHTML := `<!doctype html><html><head><title>ELEVENSIX (S-Series) | PUSH Industries</title><meta name="description" content=""/><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"ELEVENSIX (S-Series)","brand":{"@type":"Brand","name":"PUSH Industries"},"description":"<div class=\"shogun-root\"> </div>","offers":{"@type":"Offer","priceCurrency":"USD","price":1300.0,"availability":"http://schema.org/InStock"}}</script><script>var meta = {"product":{"id":12345,"type":"ELEVENSIX Rear Shock","vendor":"PUSH Industries"}};</script></head><body><h1>ELEVENSIX (S-Series)</h1><div class="shogun-root"></div></body></html>`
+	pushRes := Wave3CyclingComponentsRunHTML("suspension_cockpit_compat_html", pushHTML, "https://www.pushindustries.com/products/elevensix", "suspension-cockpit-compat")
+	if pushRes == nil || pushRes.ExtractorID != "suspension-cockpit-compat" ||
+		!strings.Contains(pushRes.Markdown, "PUSH Industries") ||
+		!strings.Contains(pushRes.Markdown, "1300.00") ||
+		!strings.Contains(pushRes.Markdown, "ELEVENSIX Rear Shock") {
+		t.Fatalf("suspension-cockpit-compat failed on Shopify+Shogun Product JSON-LD page: %+v", pushRes)
+	}
+	// Negative page without Product JSON-LD / specs MUST still return nil
+	pushEmpty := `<!doctype html><html><head><title>Empty Page</title></head><body><h1>Empty Page</h1><div class="shogun-root"></div></body></html>`
+	if negPush := Wave3CyclingComponentsRunHTML("suspension_cockpit_compat_html", pushEmpty, "https://www.pushindustries.com/products/empty", "suspension-cockpit-compat"); negPush != nil {
+		t.Fatalf("suspension-cockpit-compat must return nil without Product JSON-LD or specs, got: %+v", negPush)
+	}
+}

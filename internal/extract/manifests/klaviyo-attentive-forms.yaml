@@ -5,12 +5,13 @@ category: commerce-social
 description: "Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer metadata, and Attentive tag metadata without submitting forms; yields on product/article pages."
 domains:
   - www.getcasely.com
+  - www.klaviyo.com
   - static.klaviyo.com
   - cdn.attn.tv
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://www.getcasely.com/"
+  - "https://www.klaviyo.com/"
 
 htmlRoutes:
   - id: klaviyo-attentive-forms

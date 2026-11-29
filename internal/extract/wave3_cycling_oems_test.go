@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
 func wave3CyclingResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
@@ -413,5 +415,84 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 		if tm, ok := wave3CyclingResolveManifest(t, incM, bad); ok || tm != nil {
 			t.Fatalf("cpsc-ebike-incidents must reject invalid query %q, got %+v", bad, tm)
 		}
+	}
+}
+
+func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
+	registerWave3CyclingOEMsHTMLModes()
+
+	// 1. cargo-ebike-oems (r-m.de): concise product page with Brand+Price bullets & YouTube iframe MUST include body prose (>= 50 words, active)
+	rmHTML := `<!doctype html><html><head><title>Nevo5 | Riese &amp; Müller</title><meta name="description" content="Comfort step-through cargo and touring e-bike."><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Nevo5 GT touring","brand":{"@type":"Brand","name":"Riese & Müller"},"offers":{"@type":"Offer","price":"5499","priceCurrency":"EUR"}}</script></head><body><main><h1>Nevo5 GT touring</h1><p>The Nevo5 GT touring combines an upright riding position with integrated battery capacity and rugged cargo racks for daily commuting and weekend tours across mixed terrain. Its rigid frame geometry provides stable handling even when loaded with groceries, child seats, or pannier bags.</p><iframe src="https://www.youtube.com/embed/demo"></iframe></main></body></html>`
+	rmRes := Wave3CyclingOEMsRunHTML("cargo_ebike_oems_html", rmHTML, "https://www.r-m.de/en-en/bikes/nevo5/", "cargo-ebike-oems")
+	if rmRes == nil || !strings.Contains(rmRes.Markdown, "upright riding position") || len(strings.Fields(rmRes.Markdown)) < 50 {
+		t.Fatalf("r-m.de cargo_ebike_oems_html must include body prose (>=50 words), got: %+v", rmRes)
+	}
+	csRM := classify.ClassifyContentStateFull(classify.ContentStateInput{
+		Status:   200,
+		RawHTML:  rmHTML,
+		Markdown: rmRes.Markdown,
+		URL:      "https://www.r-m.de/en-en/bikes/nevo5/",
+		FinalURL: "https://www.r-m.de/en-en/bikes/nevo5/",
+		Title:    rmRes.Title,
+	})
+	if csRM.State != "active" {
+		t.Fatalf("r-m.de product page must classify as active, got %q (%s)", csRM.State, csRM.Reason)
+	}
+
+	// 2. e-bike-state-laws: redirect host content.leg.colorado.gov
+	coHTML := `<!doctype html><html><head><title>Electric Bicycles | Colorado General Assembly</title><meta name="description" content="Colorado Class 1, Class 2, and Class 3 e-bike definitions under C.R.S. § 42-1-102."></head><body><main><h1>Electric Bicycles</h1><p>Colorado defines Class 1, Class 2, and Class 3 electrical assisted bicycles under C.R.S. § 42-1-102 with a 750W motor limit and 28 mph assisted speed cap.</p></main></body></html>`
+	coRes := Wave3CyclingOEMsRunHTML("e_bike_state_laws_html", coHTML, "https://content.leg.colorado.gov/content/electric-bicycles", "e-bike-state-laws")
+	if coRes == nil || !strings.Contains(coRes.Markdown, "Colorado") || !strings.Contains(coRes.Markdown, "42-1-102") {
+		t.Fatalf("e_bike_state_laws_html failed on content.leg.colorado.gov: %+v", coRes)
+	}
+
+	// 3. mtb-geometry-brands (yeticycles.com): 400KB __NUXT_DATA__ + <script>/<svg>/<style> bloat MUST extract under 25ms
+	var nuxtItems []string
+	for i := 0; i < 6500; i++ {
+		nuxtItems = append(nuxtItems, `"padding_token_value_`+strconv.Itoa(i)+`"`)
+	}
+	nuxtData := `[{"data":1},` + strings.Join(nuxtItems, ",") + `,{"reach":485,"stack":628,"headTubeAngle":64.5,"seatTubeAngle":77.2,"chainstay":436,"wheelbase":1242}]`
+	yetiBloated := `<!doctype html><html><head><title>SB140 | Yeti Cycles</title><meta name="description" content="Yeti SB140 trail bike."><script type="application/ld+json">{"@type":"Product","name":"Yeti SB140","brand":{"@type":"Brand","name":"Yeti Cycles"},"offers":{"@type":"Offer","price":"6200","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".cls{color:#000;}", 4000) + `</style></head><body><svg>` + strings.Repeat(`<path d="M0 0 L10 10"/>`, 4000) + `</svg><main><h1>Yeti SB140</h1><p>Switch Infinity all-mountain trail bike.</p></main><script id="__NUXT_DATA__" type="application/json">` + nuxtData + `</script></body></html>`
+	t0 := time.Now()
+	yRes := Wave3CyclingOEMsRunHTML("mtb_geometry_brands_html", yetiBloated, "https://yeticycles.com/en-us/bikes/sb140", "mtb-geometry-brands")
+	yElapsed := time.Since(t0)
+	if yRes == nil || !strings.Contains(yRes.Markdown, "485") || !strings.Contains(yRes.Markdown, "1242") {
+		t.Fatalf("yeticycles bloated __NUXT_DATA__ extraction failed: %+v", yRes)
+	}
+	if yElapsed > 25*time.Millisecond {
+		t.Fatalf("yeticycles 500KB+ __NUXT_DATA__ took %v (>25ms budget)", yElapsed)
+	}
+
+	// 4. us-ebike-oems (bennobikes.com): 1.7MB HTML bloated with <script>/<style>/<svg> MUST extract under 25ms
+	bennoBloated := `<!doctype html><html><head><title>Boost E 10D | Benno Bikes</title><script type="application/ld+json">{"@type":"Product","name":"Benno Boost E 10D","brand":{"@type":"Brand","name":"Benno Bikes"},"offers":{"@type":"Offer","price":"4299","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".benno{margin:0;}", 25000) + `</style></head><body><svg>` + strings.Repeat(`<rect width="10" height="10"/>`, 25000) + `</svg><script>` + strings.Repeat(`var x="shop_payload";`, 25000) + `</script><main><h1>Benno Boost E 10D</h1><p>Class 1 e-bike powered by Bosch Performance Line 85 Nm motor and 500 Wh battery for versatile utility riding.</p></main></body></html>`
+	t1 := time.Now()
+	bRes := Wave3CyclingOEMsRunHTML("us_ebike_oems_html", bennoBloated, "https://www.bennobikes.com/e-bikes/boost/", "us-ebike-oems")
+	bElapsed := time.Since(t1)
+	if bRes == nil || !strings.Contains(bRes.Markdown, "500 Wh") || !strings.Contains(bRes.Markdown, "85 Nm") {
+		t.Fatalf("bennobikes bloated HTML extraction failed: %+v", bRes)
+	}
+	if bElapsed > 25*time.Millisecond {
+		t.Fatalf("bennobikes 1.7MB bloated HTML took %v (>25ms budget)", bElapsed)
+	}
+
+	// 5. cargo-ebike-oems (r-m.de): ~588KB HTML with 62 scripts, 164 SVGs, 7,500 tags in <main>, and pre-<main> banner <h1> MUST pick <main> <h1> & run < 25ms
+	rmHeavyBody := strings.Repeat(`<div class="spec-chip"><span>Belt Drive</span></div>`, 3600)
+	rmHeavyScripts := strings.Repeat(`<script>window.__rmCfg={x:1,y:"payload"};</script>`, 62)
+	rmHeavySVGs := strings.Repeat(`<svg viewBox="0 0 24 24"><path d="M0 0 L24 24 L0 24 Z"/></svg>`, 164)
+	rmBloated := `<!doctype html><html><head><title>Nevo5 | Riese &amp; Müller</title><meta property="og:title" content="Nevo5 - Riese &amp; Müller"><meta name="description" content="Comfort step-through cargo e-bike."></head><body><div class="browser-banner"><h1>Not at the cutting edge of technology?</h1></div>` +
+		rmHeavyScripts + rmHeavySVGs +
+		`<main><h1>The Nevo5. Everyday pioneer.</h1><p>Bosch Performance Line CX 85 Nm motor, 800 Wh battery, max payload 160 kg for daily cargo and touring.</p>` +
+		rmHeavyBody + `</main></body></html>`
+	t2 := time.Now()
+	rmHeavyRes := Wave3CyclingOEMsRunHTML("cargo_ebike_oems_html", rmBloated, "https://www.r-m.de/en-en/bikes/nevo5/", "cargo-ebike-oems")
+	rmElapsed := time.Since(t2)
+	if rmHeavyRes == nil || rmHeavyRes.Title != "The Nevo5. Everyday pioneer." || strings.Contains(rmHeavyRes.Title, "cutting edge") {
+		t.Fatalf("r-m.de bloated HTML must prefer <main> <h1> over pre-<main> banner <h1>, got: %+v", rmHeavyRes)
+	}
+	if !strings.Contains(rmHeavyRes.Markdown, "800 Wh") || !strings.Contains(rmHeavyRes.Markdown, "85 Nm") {
+		t.Fatalf("r-m.de bloated HTML missing extracted specs: %s", rmHeavyRes.Markdown)
+	}
+	if rmElapsed > 25*time.Millisecond {
+		t.Fatalf("r-m.de ~588KB bloated HTML took %v (>25ms budget)", rmElapsed)
 	}
 }

@@ -10,7 +10,7 @@ auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
   - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
-  - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike"
+  - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Scooter"
 
 routes:
   # Bounded SaferProducts REST lookup by ProductType (disjoint from cpsc-recalls RecallNumber)

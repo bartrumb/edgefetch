@@ -2558,7 +2558,6 @@ export async function executeExtractCall(params: {
             finalUrl: item.url,
             status: typeof r.status === 'number' ? r.status : 200,
             cached: false,
-            extractorId: twinSpec.id,
             contentState: 'soft_404',
             markdown: '',
             fetchCompletedAt: itemFetchCompletedAt,
@@ -2932,6 +2931,7 @@ export async function executeExtractCall(params: {
           !isAuthoritativeAdapter &&
           !platformCompDoc &&
           !isJsonLdOnlyItem &&
+          !extracted?.extractorId &&
           isHtml &&
           !contentSource &&
           !schemaUpgraded &&
@@ -3014,9 +3014,9 @@ export async function executeExtractCall(params: {
             ? [extracted?.markdown ?? '', cdpDistilled.markdown].filter(Boolean).join('\n\n')
             : undefined) ||
           (isHtml ? extracted?.markdown : undefined) ||
-          (typeof r.markdown === 'string' && r.markdown ? r.markdown : '') ||
+          (!isHtml && typeof r.markdown === 'string' && r.markdown ? r.markdown : '') ||
           extracted?.markdown ||
-          rawBodyStr;
+          (isHtml ? '' : rawBodyStr);
         const stripped = stripYamlFrontmatter(rawCandidateMd);
         const decodedBody = decodeMarkdownEntities(stripped.body);
         let cleaned = sanitizeAndRedactExtractMarkdown(decodedBody, finalUrl, redactPii);

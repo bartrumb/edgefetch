@@ -29,16 +29,10 @@ var (
 	wave3SecRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|crt\.sh|bgp\.he\.net|cve\s+record)$`)
 	wave3SecRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
 	wave3SecRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3SecRxHref          = newLazyRegexp(`(?i)<a\b[^>]*\bhref\s*=\s*["']([^"'#][^"']*)["'][^>]*>(.*?)</a>`)
 	wave3SecRxCVE           = newLazyRegexp(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
 	wave3SecRxEDBID         = newLazyRegexp(`(?i)(?:/exploits/|EDB-ID\s*:?\s*)(\d{1,8})`)
 	wave3SecRxASN           = newLazyRegexp(`(?i)\bAS\d{1,10}\b`)
 	wave3SecRxISODate       = newLazyRegexp(`\b(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?)\b`)
-	wave3SecRxXMLItem       = newLazyRegexp(`(?is)<item\b[^>]*>(.*?)</item>`)
-	wave3SecRxXMLTag        = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	wave3SecRxXMLTagLink    = newLazyRegexp(`(?is)<link\b[^>]*>(.*?)</link>`)
-	wave3SecRxXMLTagPubDate = newLazyRegexp(`(?is)<pubDate\b[^>]*>(.*?)</pubDate>`)
-	wave3SecRxXMLTagDesc    = newLazyRegexp(`(?is)<description\b[^>]*>(.*?)</description>`)
 	wave3SecRxCSAFURL       = newLazyRegexp(`https://(?:github\.com|raw\.githubusercontent\.com)/cisagov/CSAF/[^\s"'<>]+?\.json`)
 	wave3SecRxPreCode       = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
 )
@@ -1078,25 +1072,53 @@ func wave3SecFormatCISAKEVCSV(rawBody, origURL string) (*DeclarativeFormattedDoc
 }
 
 func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecFirstNonEmpty(wave3SecExtractTitle(doc, rawHTML), "Known Exploited Vulnerabilities Catalog")
-	desc := wave3SecExtractMetaDesc(rawHTML)
-	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+	headProbe := rawHTML
+	if len(headProbe) > 131_072 {
+		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
+	}
+	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
+	if len(slimHTML) > wave3SecMaxHTMLBytes {
+		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, wave3SecMaxHTMLBytes)
+	}
+
+	h1 := ""
+	if h1Inner, okH1 := findElementInnerLinearDeclHTML(slimHTML, "h1", nil, 0); okH1 {
+		h1 = SanitizeSchemaPlainField(wave3SecCleanText(h1Inner), 240)
+		if wave3SecIsGenericTitle(h1) {
+			h1 = ""
+		}
+	}
+	ogTitle := SanitizeSchemaPlainField(extractMetaContentDeclHTML(headProbe, "og:title"), 240)
+	if wave3SecIsGenericTitle(ogTitle) {
+		ogTitle = ""
+	}
+	desc := wave3SecExtractMetaDesc(headProbe)
+	mainDoc := ExtractHTMLDocumentFull(slimHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
 		IncludeImages:           false,
 		SkipUniversalExtractors: true,
 		SkipPlainText:           true,
 	})
+	mainTitle := SanitizeSchemaPlainField(mainDoc.Title, 240)
+	if wave3SecIsGenericTitle(mainTitle) {
+		mainTitle = ""
+	}
+	rawTitle := SanitizeSchemaPlainField(extractTitleLinearQuick(headProbe), 240)
+	if wave3SecIsGenericTitle(rawTitle) {
+		rawTitle = ""
+	}
+	title := wave3SecFirstNonEmpty(h1, ogTitle, mainTitle, rawTitle, "Known Exploited Vulnerabilities Catalog")
+
 	bodyMD := strings.TrimSpace(mainDoc.Markdown)
 	if bodyMD == "" && desc == "" {
 		return nil
 	}
 	var links []string
 	seen := make(map[string]bool)
-	for _, m := range wave3SecRxHref.FindAllStringSubmatch(rawHTML, 80) {
-		if len(m) >= 2 && (strings.Contains(m[1], "known_exploited_vulnerabilities") || strings.Contains(m[1], "cisa.gov")) {
-			wave3SecAddLink(&links, seen, m[1], baseURL)
+	for _, l := range mainDoc.Links {
+		if strings.Contains(l, "known_exploited_vulnerabilities") || strings.Contains(l, "cisa.gov") {
+			wave3SecAddLink(&links, seen, l, baseURL)
 		}
 	}
 	for _, l := range mainDoc.Links {
@@ -1297,6 +1319,135 @@ func wave3SecFormatMitreAttackIndexJSON(parsed any, origURL string) (*Declarativ
 
 // wave3SecFormatMitreAttackSTIXBundle linearly scans a bounded (possibly Range-truncated) STIX 2.1
 // bundle prefix without failing on truncated EOF, extracting collection metadata + up to 25 complete objects.
+func wave3SecSkipJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	delim, ok := tok.(json.Delim)
+	if !ok {
+		return nil
+	}
+	depth := 1
+	for depth > 0 {
+		t, errT := dec.Token()
+		if errT != nil {
+			return errT
+		}
+		if d, isDelim := t.(json.Delim); isDelim {
+			switch d {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+			}
+		}
+	}
+	_ = delim
+	return nil
+}
+
+func wave3SecStreamTruncatedMitreCollection(rawObjPrefix string) (colName, colVersion, colModified, colDesc string, records []map[string]any, rows [][]string, ok bool) {
+	dec := json.NewDecoder(strings.NewReader(rawObjPrefix))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
+		return "", "", "", "", nil, nil, false
+	}
+	if delim, isDelim := tok.(json.Delim); !isDelim || delim != '{' {
+		return "", "", "", "", nil, nil, false
+	}
+	stixType := ""
+	for dec.More() {
+		kt, kErr := dec.Token()
+		if kErr != nil {
+			break
+		}
+		key, isKey := kt.(string)
+		if !isKey {
+			break
+		}
+		switch key {
+		case "type":
+			var s string
+			if dec.Decode(&s) != nil {
+				goto done
+			}
+			stixType = strings.TrimSpace(s)
+		case "name":
+			var s string
+			if dec.Decode(&s) != nil {
+				goto done
+			}
+			colName = wave3SecFirstNonEmpty(colName, wave3SecPlain(s, 160))
+		case "x_mitre_version":
+			var v any
+			if dec.Decode(&v) != nil {
+				goto done
+			}
+			colVersion = wave3SecFirstNonEmpty(colVersion, wave3SecPlain(v, 32))
+		case "modified":
+			var s string
+			if dec.Decode(&s) != nil {
+				goto done
+			}
+			colModified = wave3SecFirstNonEmpty(colModified, wave3SecNormalizeDate(s))
+		case "description":
+			var s string
+			if dec.Decode(&s) != nil {
+				goto done
+			}
+			colDesc = wave3SecFirstNonEmpty(colDesc, wave3SecPlain(s, 500))
+		case "x_mitre_contents":
+			arrTok, arrErr := dec.Token()
+			if arrErr != nil {
+				goto done
+			}
+			if ad, isAD := arrTok.(json.Delim); !isAD || ad != '[' {
+				goto done
+			}
+			for dec.More() && len(records) < wave3SecMaxRecords {
+				var entry map[string]any
+				if errE := dec.Decode(&entry); errE != nil {
+					break
+				}
+				objRef := wave3SecPlain(entry["object_ref"], 96)
+				objMod := wave3SecNormalizeDate(wave3SecStringVal(entry["object_modified"]))
+				if objRef == "" {
+					continue
+				}
+				refType := objRef
+				if dash := strings.Index(objRef, "--"); dash > 0 {
+					refType = objRef[:dash]
+				}
+				rec := map[string]any{
+					"id":       objRef,
+					"type":     "x-mitre-content-ref",
+					"refType":  refType,
+					"modified": objMod,
+				}
+				records = append(records, rec)
+				rows = append(rows, []string{
+					wave3SecFirstNonEmpty(refType, "-"),
+					"x-mitre-content-ref",
+					objRef,
+					wave3SecFirstNonEmpty(objMod, "-"),
+				})
+			}
+			goto done
+		default:
+			if wave3SecSkipJSONValue(dec) != nil {
+				goto done
+			}
+		}
+	}
+done:
+	if stixType != "x-mitre-collection" && len(records) == 0 {
+		return "", "", "", "", nil, nil, false
+	}
+	return colName, colVersion, colModified, colDesc, records, rows, len(records) > 0 || colName != ""
+}
+
 func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	trimmed := strings.TrimSpace(rawBody)
 	if len(trimmed) < 20 || trimmed[0] != '{' {
@@ -1349,6 +1500,7 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 
 	i := arrStart + 1
 	n := len(trimmed)
+	firstObjStart := -1
 	for i < n {
 		// Skip whitespace and commas between STIX objects
 		for i < n && (trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\r' || trimmed[i] == '\n' || trimmed[i] == ',') {
@@ -1372,6 +1524,9 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 		}
 
 		objStart := i
+		if firstObjStart < 0 {
+			firstObjStart = objStart
+		}
 		depth := 0
 		inStr := false
 		escaped := false
@@ -1477,6 +1632,19 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 			wave3SecFirstNonEmpty(name, stixID),
 			wave3SecFirstNonEmpty(strings.Join(platforms, ", "), "-"),
 		})
+	}
+
+	if completeObjects == 0 && firstObjStart >= 0 && firstObjStart < len(trimmed) {
+		if sName, sVer, sMod, sDesc, sRecs, sRows, sOK := wave3SecStreamTruncatedMitreCollection(trimmed[firstObjStart:]); sOK {
+			colName = wave3SecFirstNonEmpty(colName, sName)
+			colVersion = wave3SecFirstNonEmpty(colVersion, sVer)
+			colModified = wave3SecFirstNonEmpty(colModified, sMod)
+			colDesc = wave3SecFirstNonEmpty(colDesc, sDesc)
+			records = append(records, sRecs...)
+			rows = append(rows, sRows...)
+			completeObjects = 1
+			sawTruncated = true
+		}
 	}
 
 	if completeObjects == 0 {
@@ -2017,18 +2185,60 @@ func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string)
 
 // ── #320 CISA Advisories & ICS (RSS + Drupal 11 HTML) ────────────────────────────────────────────
 
+func wave3SecExtractXMLTagLinear(chunk, tagLower string) string {
+	openNeedle := "<" + tagLower
+	closeNeedle := "</" + tagLower
+	pos := 0
+	n := len(chunk)
+	for pos < n {
+		idx := indexFoldASCIIExtract(chunk[pos:], openNeedle)
+		if idx < 0 {
+			return ""
+		}
+		start := pos + idx
+		afterIdx := start + len(openNeedle)
+		if afterIdx >= n {
+			return ""
+		}
+		c := chunk[afterIdx]
+		if c != '>' && c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != '/' {
+			pos = afterIdx
+			continue
+		}
+		gtRel := strings.IndexByte(chunk[afterIdx:], '>')
+		if gtRel < 0 {
+			return ""
+		}
+		openTagEnd := afterIdx + gtRel + 1
+		if chunk[openTagEnd-2] == '/' {
+			pos = openTagEnd
+			continue
+		}
+		closeIdx := indexFoldASCIIExtract(chunk[openTagEnd:], closeNeedle)
+		if closeIdx < 0 {
+			return ""
+		}
+		inner := chunk[openTagEnd : openTagEnd+closeIdx]
+		trimmed := strings.TrimSpace(inner)
+		if strings.HasPrefix(trimmed, "<![CDATA[") {
+			if endCD := strings.LastIndex(trimmed, "]]>"); endCD >= len("<![CDATA[") {
+				inner = trimmed[len("<![CDATA["):endCD]
+			}
+		}
+		return inner
+	}
+	return ""
+}
+
 func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) (*DeclarativeFormattedDoc, bool) {
-	items := wave3SecRxXMLItem.FindAllStringSubmatch(rawBody, 40)
-	if len(items) == 0 {
+	firstItemIdx := indexFoldASCIIExtract(rawBody, "<item")
+	if firstItemIdx < 0 {
 		return nil, false
 	}
-	channelHead := rawBody
-	if idx := strings.Index(strings.ToLower(rawBody), "<item"); idx > 0 {
-		channelHead = rawBody[:idx]
-	}
+	channelHead := rawBody[:firstItemIdx]
 	chanTitle := defaultTitle
-	if m := wave3SecRxXMLTag.FindStringSubmatch(channelHead); len(m) >= 2 {
-		if ct := SanitizeSchemaPlainField(wave3SecCleanText(m[1]), 160); ct != "" {
+	if rawChanTitle := wave3SecExtractXMLTagLinear(channelHead, "title"); rawChanTitle != "" {
+		if ct := SanitizeSchemaPlainField(wave3SecCleanText(rawChanTitle), 160); ct != "" {
 			chanTitle = ct
 		}
 	}
@@ -2038,38 +2248,70 @@ func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) 
 	var links []string
 	seen := make(map[string]bool)
 
-	for _, it := range items {
-		if len(records) >= wave3SecMaxRecords {
+	pos := firstItemIdx
+	n := len(rawBody)
+	for pos < n && len(records) < wave3SecMaxRecords {
+		rel := indexFoldASCIIExtract(rawBody[pos:], "<item")
+		if rel < 0 {
 			break
 		}
-		if len(it) < 2 {
+		start := pos + rel
+		afterIdx := start + 5
+		if afterIdx >= n {
+			break
+		}
+		c := rawBody[afterIdx]
+		if c != '>' && c != ' ' && c != '\t' && c != '\r' && c != '\n' {
+			pos = afterIdx
 			continue
 		}
-		body := it[1]
-		title := ""
-		if m := wave3SecRxXMLTag.FindStringSubmatch(body); len(m) >= 2 {
-			title = SanitizeSchemaPlainField(wave3SecCleanText(m[1]), 200)
+		gtRel := strings.IndexByte(rawBody[afterIdx:], '>')
+		if gtRel < 0 {
+			break
 		}
+		itemStart := afterIdx + gtRel + 1
+		closeRel := indexFoldASCIIExtract(rawBody[itemStart:], "</item")
+		if closeRel < 0 {
+			break
+		}
+		body := rawBody[itemStart : itemStart+closeRel]
+		cgt := strings.IndexByte(rawBody[itemStart+closeRel:], '>')
+		if cgt < 0 {
+			pos = itemStart + closeRel + 7
+		} else {
+			pos = itemStart + closeRel + cgt + 1
+		}
+
+		title := SanitizeSchemaPlainField(wave3SecCleanText(wave3SecExtractXMLTagLinear(body, "title")), 200)
 		link := ""
-		if m := wave3SecRxXMLTagLink.FindStringSubmatch(body); len(m) >= 2 {
-			link = SanitizeSchemaHTTPSURL(strings.TrimSpace(m[1]), origURL)
+		if rawLink := wave3SecExtractXMLTagLinear(body, "link"); rawLink != "" {
+			link = SanitizeSchemaHTTPSURL(strings.TrimSpace(rawLink), origURL)
 			wave3SecAddLink(&links, seen, link, origURL)
 		}
-		pubDate := ""
-		if m := wave3SecRxXMLTagPubDate.FindStringSubmatch(body); len(m) >= 2 {
-			pubDate = SanitizeSchemaPlainField(wave3SecCleanText(m[1]), 48)
-		}
-		descRaw := ""
-		if m := wave3SecRxXMLTagDesc.FindStringSubmatch(body); len(m) >= 2 {
-			descRaw = m[1]
-		}
+		pubDate := SanitizeSchemaPlainField(wave3SecCleanText(wave3SecExtractXMLTagLinear(body, "pubdate")), 48)
+		descRaw := wave3SecExtractXMLTagLinear(body, "description")
 		if title == "" && link == "" {
 			continue
 		}
-		cves := wave3SecExtractCVEs(title+" "+descRaw, 10)
+		cveSrc := title
+		if len(descRaw) > 0 {
+			dProbe := descRaw
+			if len(dProbe) > 16384 {
+				dProbe = dProbe[:16384]
+			}
+			cveSrc = title + " " + dProbe
+		}
+		cves := wave3SecExtractCVEs(cveSrc, 10)
 		csafURL := ""
-		if extractCSAF {
-			if cm := wave3SecRxCSAFURL.FindString(stdhtml.UnescapeString(descRaw)); cm != "" {
+		if extractCSAF && strings.Contains(descRaw, "cisagov/CSAF") {
+			csafProbe := descRaw
+			if len(csafProbe) > 32768 {
+				csafProbe = csafProbe[:32768]
+			}
+			if strings.IndexByte(csafProbe, '&') >= 0 {
+				csafProbe = stdhtml.UnescapeString(csafProbe)
+			}
+			if cm := wave3SecRxCSAFURL.FindString(csafProbe); cm != "" {
 				csafURL = SanitizeSchemaHTTPSURL(cm, origURL)
 				wave3SecAddLink(&links, seen, csafURL, origURL)
 			}
@@ -2100,18 +2342,24 @@ func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) 
 	if len(records) == 0 {
 		return nil, false
 	}
+	hasMoreItems := pos < n && indexFoldASCIIExtract(rawBody[pos:], "<item") >= 0
 	var md strings.Builder
 	md.WriteString("# " + escapeDeclMarkdownBrackets(chanTitle) + "\n\n")
 	md.WriteString(formatDeclarativeGFMTable([]string{"Title", "Published", "CVEs", "URL"}, rows))
-	return &DeclarativeFormattedDoc{
+	doc := &DeclarativeFormattedDoc{
 		Title:     chanTitle,
 		Markdown:  md.String(),
 		Links:     links,
 		Records:   records,
-		Total:     wave3SecIntPtr(len(items)),
 		Returned:  wave3SecIntPtr(len(records)),
-		Truncated: wave3SecBoolPtr(len(items) > len(records)),
-	}, true
+		Truncated: wave3SecBoolPtr(hasMoreItems),
+	}
+	if !hasMoreItems {
+		doc.Total = wave3SecIntPtr(len(records))
+	} else {
+		doc.NextCursor = strconv.Itoa(len(records))
+	}
+	return doc, true
 }
 
 func wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {

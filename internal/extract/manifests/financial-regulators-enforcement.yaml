@@ -15,7 +15,7 @@ exampleUrls:
   - "https://www.cftc.gov/PressRoom/PressReleases/9331-26"
   - "https://www.occ.gov/news-issuances/bulletins/2023/bulletin-2023-17.html"
   - "https://www.occ.gov/rss/occ_news.xml"
-  - "https://www.fincen.gov/news"
+  - "https://www.fincen.gov/news/news-releases/fincen-issues-alert-and-notice-support-new-fraud-prevention-measures-minnesota"
 
 routes:
   - match:
@@ -27,7 +27,7 @@ routes:
     twin:
       fetchUrl: "{requestUrl}"
       kind: text
-      accept: application/xml
+      accept: text/xml
       maxBytes: 2097152
     extract:
       xml:

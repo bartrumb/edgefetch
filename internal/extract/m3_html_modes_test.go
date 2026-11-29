@@ -1092,3 +1092,36 @@ func TestM3XenForoVerticalScopeAndSramManualData(t *testing.T) {
 		t.Fatalf("expected empty sram-docs manual-data shell to be rejected, got %+v", resEmpty)
 	}
 }
+
+func TestM3SramDocsRejectsJSONAndHostileAngles(t *testing.T) {
+	u, err := url.Parse("https://docs.sram.com/en-US/publications/2eIzVnWuTRM7vhoKQjadQr")
+	if err != nil {
+		t.Fatalf("url.Parse failed: %v", err)
+	}
+	noopMD := func(rawHTML, baseURL string) (string, []string) {
+		return "", nil
+	}
+
+	payloads := []string{
+		`{"title":"<<<<"}`,
+		"\ufeff  \n\t" + `{"title":"` + strings.Repeat("<", 35_000) + `","summary":"` + strings.Repeat(`<img src=x onerror=alert(1)>`, 1_500) + `"}`,
+		`[{"title":"<<<<"}]`,
+		"",
+		"plain text without tags",
+		"   <incomplete",
+	}
+	for i, raw := range payloads {
+		ctx := &htmlExtractContextDeclHTML{
+			rawHTML:  raw,
+			baseURL:  u.String(),
+			u:        u,
+			htmlToMD: noopMD,
+		}
+		if res := runSramDocsExtractorDeclHTML(ctx, "sram-docs"); res != nil {
+			t.Fatalf("case %d: expected nil on non-HTML/JSON payload, got %+v", i, res)
+		}
+		if res, ok := ApplyDeclarativeHTMLExtractor(raw, u.String(), "", nil); ok || res != nil {
+			t.Fatalf("case %d: expected ApplyDeclarativeHTMLExtractor false/nil, got ok=%v res=%+v", i, ok, res)
+		}
+	}
+}

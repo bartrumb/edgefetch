@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func wave3GovDecodeDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
@@ -406,5 +407,80 @@ func TestWave3GovDKANExcludedHostsAndPublicBidHeader(t *testing.T) {
 	rawBid, okBid := RunWave3GovHTMLMode("public_bid_html", conciseBidNet, "https://www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443657")
 	if !okBid || !strings.Contains(rawBid, "0000443657") || !strings.Contains(rawBid, "Snow Plowing") {
 		t.Fatalf("public_bid_html concise solicitation with header .loginWindow failed: ok=%v raw=%s", okBid, rawBid)
+	}
+}
+
+func TestWave3GovM7PreemptionsAndLatency(t *testing.T) {
+	// 1. #211 opengov-portals: <title>-less page with window.gon.launchDarklyKey before window.gon = {...} and /reporting-classic-app/ must match opengov-portals (never canvas-public-courses!)
+	ogNoTitleHTML := `<!doctype html><html><head><meta name="description" content="City of Torrance Financial Transparency Portal"><script src="/reporting-classic-app/assets/@opengov/ovid/app.js"></script><script>window.gon = window.gon || {}; window.gon.launchDarklyKey = "ld-123"; window.__OG_ZEUS_GLOBAL_VARS = { LAUNCH_DARKLY_ENV_KEY: window.gon.launchDarklyKey }; window.gon = {"entity":{"name":"City of Torrance"},"currentFiscalYear":"2026","views":[{"id":"v1","title":"Annual Budget"}]};</script></head><body><div id="App"></div><a href="https://torranceca.opengov.com/transparency#/1">Budget</a></body></html>`
+	declOG, okDeclOG := ApplyDeclarativeHTMLExtractor(ogNoTitleHTML, "https://torranceca.opengov.com/transparency", "", nil)
+	if !okDeclOG || declOG == nil || declOG.ExtractorID != "opengov-portals" {
+		t.Fatalf("expected opengov-portals without canvas-public-courses preemption, got ok=%v res=%+v", okDeclOG, declOG)
+	}
+	// Also test <title>-less page without entity.name falling back cleanly to meta[name="description"] / host
+	ogHostFallbackHTML := `<!doctype html><html><head><meta name="description" content="Explore San Bernardino municipal budgets and spending."><script src="/reporting-classic-app/assets/app.js"></script><script>window.gon.launchDarklyKey="abc"; window.gon={};</script></head><body><div id="App"></div></body></html>`
+	if resFB, okFB := ApplyDeclarativeHTMLExtractor(ogHostFallbackHTML, "https://sanbernardinoca.opengov.com/transparency", "", nil); !okFB || resFB == nil || resFB.ExtractorID != "opengov-portals" {
+		t.Fatalf("expected opengov-portals meta/host fallback to succeed, got ok=%v res=%+v", okFB, resFB)
+	}
+
+	// 2. #202 granicus-govdelivery: unclosed <div> inside #bulletin_body email HTML still extracts cleanly
+	gdUnclosedHTML := `<!doctype html><html><head><title>Press Release: Evanston Police Update</title></head><body><div id="bulletin_header">City of Evanston</div><div class="bulletin_body" id="bulletin_body"><table><tr><td><div><p>Evanston Police Department issued a community traffic safety advisory for the weekend.</p></td></tr></table></div><div id="bulletin_footer">Published Nov 2026</div></body></html>`
+	if rawGD, okGD := RunWave3GovHTMLMode("govdelivery_html", gdUnclosedHTML, "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"); !okGD || !strings.Contains(rawGD, "traffic safety advisory") {
+		t.Fatalf("govdelivery_html failed on unclosed email div in #bulletin_body: ok=%v raw=%s", okGD, rawGD)
+	}
+
+	// 3. #203 municipal-cms-pack: <h1>Home</h1> falls back to <title> before wave3GovIsGenericTitle AND 1.4 MiB HTML runs < 25ms
+	muniHTML := `<!doctype html><html><head><title>City of Culver City - Home</title><meta name="generator" content="OpenCities"><script>` + strings.Repeat("var s=1;", 120000) + `</script><style>` + strings.Repeat(".x{margin:0}", 25000) + `</style></head><body><h1>Home</h1><main id="main"><p>Welcome to Culver City municipal services, agendas, and public notices for residents and businesses.</p><a href="/Document_Center/Agenda_11242026.pdf">Council Agenda PDF</a></main></body></html>`
+	startM := time.Now()
+	rawMuni, okMuni := RunWave3GovHTMLMode("municipal_cms_html", muniHTML, "https://www.culvercity.gov/Home")
+	elapsedM := time.Since(startM)
+	if !okMuni || !strings.Contains(rawMuni, "City of Culver City") {
+		t.Fatalf("municipal_cms_html failed on <h1>Home</h1> + 1.4 MiB HTML: ok=%v", okMuni)
+	}
+	if elapsedM > 25*time.Millisecond {
+		t.Fatalf("municipal_cms_html exceeded 25ms latency budget: %v", elapsedM)
+	}
+
+	// 4. #202 granicus-govdelivery: email layout <td style="font-size: 0;"> wrapping .abe-column-block MUST NOT be dropped
+	gdFontZeroHTML := `<!doctype html><html><head><title>Press Release: Evanston Police Update</title></head><body><div id="bulletin_header">City of Evanston • 11/28/2026</div><h1 class="bulletin_subject">Evanston Police Apprehend Suspect</h1><div class="bulletin_body" id="bulletin_body"><table class="abe-section-row"><tr><td style="text-align: center; vertical-align: top; font-size: 0; padding: 0;"><div class="abe-column-block" style="display: inline-block; font-size: 16px; text-align: left;"><p>Evanston Police Department detectives apprehended a suspect following a joint regional investigation with neighboring municipalities.</p></div></td></tr></table></div><div id="bulletin_footer">City of Evanston</div></body></html>`
+	if rawGD0, okGD0 := RunWave3GovHTMLMode("govdelivery_html", gdFontZeroHTML, "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"); !okGD0 || !strings.Contains(rawGD0, "apprehended a suspect") {
+		t.Fatalf("govdelivery_html dropped email layout font-size:0 td subtree: ok=%v raw=%s", okGD0, rawGD0)
+	}
+
+	// 5. #203 municipal-cms-pack: OpenCities <div id="main" role="main">...<div id="main-content"> on culvercity.gov & >440KB offset on glendaleaz.gov
+	culverDivHTML := `<!doctype html><html><head><title>Home | City of Culver City</title><meta name="generator" content="OpenCities"></head><body><div id="main" role="main" class="main-outer-container"><div class="content-main-container"><div id="main-content"><h1>City of Culver City</h1><p>Welcome to Culver City municipal services, city council meetings, building permits, and neighborhood announcements.</p><a href="/Document_Center/Agenda.pdf">Agenda PDF</a></div></div></div></body></html>`
+	if rawCulver, okCulver := RunWave3GovHTMLMode("municipal_cms_html", culverDivHTML, "https://www.culvercity.gov/Home"); !okCulver || !strings.Contains(rawCulver, "building permits") {
+		t.Fatalf("municipal_cms_html failed on OpenCities div#main-content: ok=%v raw=%s", okCulver, rawCulver)
+	}
+	glendalePad := strings.Repeat(`<div class="nav-megamenu-item"><span>Department Link</span></div>`, 8500) // ~450KB before #main-content
+	glendaleHTML := `<!doctype html><html><head><title>Home | City of Glendale</title><meta name="generator" content="OpenCities"></head><body><header>` + glendalePad + `</header><div id="main" role="main" class="main-outer-container"><div class="content-main-container"><div id="main-content"><h1>City of Glendale</h1><p>Explore Glendale AZ city services, utility billing, public safety updates, and council meeting agendas online.</p><a href="/Document_Center/Glendale_Agenda.pdf">Glendale Agenda PDF</a></div></div></div></body></html>`
+	if rawGlendale, okGlendale := RunWave3GovHTMLMode("municipal_cms_html", glendaleHTML, "https://www.glendaleaz.gov/Home"); !okGlendale || !strings.Contains(rawGlendale, "utility billing") {
+		t.Fatalf("municipal_cms_html failed on >440KB OpenCities #main-content (glendaleaz.gov): ok=%v raw=%s", okGlendale, rawGlendale)
+	}
+	// Large >250KB #main-content body is bounded cleanly so extraction finishes well under 25ms
+	glendaleLargeBody := strings.Repeat(`<p>City of Glendale municipal services, public meetings, parks, and neighborhood programs. </p>`, 2800)
+	glendaleLargeHTML := `<!doctype html><html><head><title>Home | City of Glendale</title><meta name="generator" content="OpenCities"><meta name="description" content="Official City of Glendale portal."></head><body><div id="main" role="main"><div id="main-content"><h1>City of Glendale</h1>` + glendaleLargeBody + `<a href="/Document_Center/Glendale_Agenda.pdf">Glendale Agenda PDF</a></div></div></body></html>`
+	startGL := time.Now()
+	rawGL, okGL := RunWave3GovHTMLMode("municipal_cms_html", glendaleLargeHTML, "https://www.glendaleaz.gov/Home")
+	elapsedGL := time.Since(startGL)
+	if !okGL || !strings.Contains(rawGL, "Official City of Glendale portal.") || len(rawGL) > 100_000 {
+		t.Fatalf("municipal_cms_html large body cap failed: ok=%v len=%d", okGL, len(rawGL))
+	}
+	if elapsedGL > 25*time.Millisecond {
+		t.Fatalf("municipal_cms_html large body exceeded 25ms budget: %v", elapsedGL)
+	}
+
+	// 6. #208 laserfiche-weblink: Browse.aspx with empty <title> + CrawlerPreRender + repoName fallback + STR_* nav filtering
+	lfBrowseHTML := `<!doctype html><html><head><title>
+</title><script>run({ str_json: {"rootFolder":1,"repoName":"PublicDocuments"} });</script></head><body><browse-app>Loading...</browse-app><span id="CrawlerPreRender"><a href="/WebLink/Browse.aspx">STR_HOME</a><a href="/WebLink/Search.aspx">STR_SEARCH</a><a href="/WebLink/MyWebLink.aspx">STR_MY_WEBLINK</a><a href="/WebLink/About.aspx">STR_ABOUT</a><a href="/WebLink/Browse.aspx?id=100&dbid=1&repo=PublicDocuments">Agendas and Minutes</a><a href="/WebLink/DocView.aspx?id=143206&dbid=1&repo=PublicDocuments">Ordinance 26-15</a></span></body></html>`
+	resLFBrowse, okLFBrowse := ApplyDeclarativeHTMLExtractor(lfBrowseHTML, "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1", "", nil)
+	if !okLFBrowse || resLFBrowse == nil || resLFBrowse.ExtractorID != "laserfiche-weblink" ||
+		!strings.Contains(resLFBrowse.Markdown, "PublicDocuments") || !strings.Contains(resLFBrowse.Markdown, "Agendas and Minutes") ||
+		strings.Contains(resLFBrowse.Markdown, "STR_HOME") || strings.Contains(resLFBrowse.Markdown, "STR_SEARCH") {
+		t.Fatalf("laserfiche-weblink Browse.aspx empty-title/repoName fallback failed: ok=%v res=%+v", okLFBrowse, resLFBrowse)
+	}
+	lfBrowseNoRepo := `<!doctype html><html><head><title></title></head><body><span id="CrawlerPreRender"><a href="/WebLink/Browse.aspx?id=100&dbid=1">Public Records Folder</a></span></body></html>`
+	if resLFNoRepo, okLFNoRepo := ApplyDeclarativeHTMLExtractor(lfBrowseNoRepo, "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1", "", nil); !okLFNoRepo || resLFNoRepo == nil || !strings.Contains(resLFNoRepo.Markdown, "Laserfiche WebLink Repository") {
+		t.Fatalf("laserfiche-weblink generic repo fallback failed: ok=%v res=%+v", okLFNoRepo, resLFNoRepo)
 	}
 }

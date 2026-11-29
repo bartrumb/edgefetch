@@ -102,6 +102,45 @@ func wave3CommDefaultExtractorID(mode string) string {
 	}
 }
 
+func wave3CommMatchesModePrefilter(mode, rawHTML string) bool {
+	probe180K := rawHTML
+	if len(probe180K) > 180_000 {
+		probe180K = probe180K[:180_000]
+	}
+	switch mode {
+	case "chambermaster_growthzone_html":
+		probe160K := rawHTML
+		if len(probe160K) > 160_000 {
+			probe160K = probe160K[:160_000]
+		}
+		return containsAnyFoldASCIIExtract(probe160K,
+			"mn-content", "mn-directory-list", "mn-module-content",
+			"gz-card", "gz-list-card", "gz-directory", "gz-member", "gz-al-",
+			"cm-cms-", "chambermaster", "growthzone", "cms-members-results", "cms-events-results",
+		)
+	case "wild_apricot_html":
+		return containsAnyFoldASCIIExtract(probe180K, "wagadget", "wildapricot", `id="idevent`, `id='idevent`, "idevent=", "var idevent")
+	case "association_ams_html":
+		return containsAnyFoldASCIIExtract(probe180K,
+			"noviams", "novi-file-uploads", "novi-core-assets", "novi-content-wrapper", "novicon-",
+			"personifycorp", "personify.com", "personifycloud", "personify_orig", "memberclicks", "/external/wcpages/", "wc-eventcalendar",
+			"site-ym", "yourmembership", "ym-event", "ym-directory",
+		)
+	case "runsignup_html":
+		return hasJSONLDScriptToken(rawHTML) || containsAnyFoldASCIIExtract(rawHTML, "runsignup", "race")
+	case "bikereg_usacycling_html":
+		return hasJSONLDScriptToken(rawHTML) || containsAnyFoldASCIIExtract(rawHTML, "data-page", "bikereg", "usacycling", "sport80")
+	case "lemmy_html":
+		return containsAnyFoldASCIIExtract(probe180K, "isodata", "lemmy")
+	case "peertube_html":
+		return containsAnyFoldASCIIExtract(probe180K, "peertube")
+	case "fediverse_pack_html":
+		return containsAnyFoldASCIIExtract(probe180K, "page-entry-single", "entry--single", "entry__meta", "magazine-inline", "comments-tree", "entry-comment")
+	default:
+		return true
+	}
+}
+
 // Wave3CommunityRunHTML executes a Category E Community HTML extractor and returns DeclarativePostFetchResult.
 func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if !IsWave3CommunityHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -116,6 +155,9 @@ func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 	}
 	if extractorID == "" {
 		extractorID = wave3CommDefaultExtractorID(mode)
+	}
+	if !wave3CommMatchesModePrefilter(mode, rawHTML) {
+		return nil
 	}
 	if wave3CommHasNegativeShell(rawHTML, baseURL) {
 		return nil

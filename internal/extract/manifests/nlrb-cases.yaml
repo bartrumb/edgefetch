@@ -9,7 +9,7 @@ domains:
 auth_mode: pub
 exampleUrls:
   - "https://www.nlrb.gov/case/13-CA-394913"
-  - "https://www.nlrb.gov/cases-decisions/cases"
+  - "https://www.nlrb.gov/case/10-CA-400063"
 
 htmlRoutes:
   - id: nlrb-cases

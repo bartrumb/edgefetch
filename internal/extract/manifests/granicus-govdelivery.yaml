@@ -8,7 +8,6 @@ domains:
   - public.govdelivery.com
 auth_mode: pub
 exampleUrls:
-  - "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins.rss"
   - "https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149"
 
 routes:

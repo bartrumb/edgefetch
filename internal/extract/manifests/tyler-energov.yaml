@@ -9,7 +9,6 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits"
   - "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
   - "https://energovcss.miamibeachfl.gov/energovprod/selfservice/"
 

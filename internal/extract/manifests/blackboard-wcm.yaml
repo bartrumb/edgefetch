@@ -6,12 +6,13 @@ description: "Extracts Blackboard Web Community Manager (Schoolwires) and School
 domains:
   - www.bhusd.org
   - bhusd.org
+  - www.neshaminy.org
 universalEngine: true
 auth_mode: html
 strict_robots: true
 min_interval_ms: 2000
 exampleUrls:
-  - "https://www.bhusd.org/calendar"
+  - "https://www.neshaminy.org/our_district/neshaminy_newsroom"
   - "https://www.bhusd.org/media/filter/news"
 
 htmlRoutes:

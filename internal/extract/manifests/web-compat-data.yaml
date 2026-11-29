@@ -63,11 +63,13 @@ routes:
         - /npm/web-features/data.json
     twin:
       fetchUrl: "{requestUrl}"
-      kind: json
+      kind: text
       accept: application/json
-      maxBytes: 2097152
+      headers:
+        Range: bytes=0-524287
+      maxBytes: 1048576
     extract:
-      jsonMode: web_compat_json
+      textMode: web_compat_json
 
 htmlRoutes:
   - id: web-compat-data

@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -157,7 +158,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.route.Extract.JSONMode != "mitre_attack_index_json" {
 		t.Fatalf("mitre-attack index.json route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ok || tm.route.Extract.TextMode != "mitre_attack_stix_bundle" || tm.EffectiveMaxBytes() != 2097152 || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
+	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ok || tm.route.Extract.TextMode != "mitre_attack_stix_bundle" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" {
 		t.Fatalf("mitre-attack STIX bundle route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -503,5 +504,67 @@ func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 		if _, ok := RunWave3SecurityIntelHTMLMode(m, unrelated, "https://blog.example.org/post"); ok {
 			t.Fatalf("%s must not match unrelated HTML", m)
 		}
+	}
+}
+
+func TestWave3SecM7StreamingAndLatencyFixes(t *testing.T) {
+	// 1. #317 mitre-attack: object #0 (x-mitre-collection) > prefix boundary -> extracts collection + first 25 x_mitre_contents < 25ms
+	var contents strings.Builder
+	for i := 0; i < 6000; i++ {
+		if i > 0 {
+			contents.WriteByte(',')
+		}
+		contents.WriteString(fmt.Sprintf(`{"object_ref":"attack-pattern--%08d-0000-0000-0000-000000000000","object_modified":"2026-10-01T00:00:00.000Z"}`, i))
+	}
+	mitreTruncPrefix := `{"type":"bundle","id":"bundle--ent","objects":[{"type":"x-mitre-collection","id":"x-mitre-collection--1","name":"Enterprise ATT&CK","x_mitre_version":"16.1","modified":"2026-10-31T00:00:00Z","description":"Enterprise Matrix","x_mitre_contents":[` + contents.String()
+	if len(mitreTruncPrefix) > 524288 {
+		mitreTruncPrefix = mitreTruncPrefix[:524288]
+	}
+	startM := time.Now()
+	mitreRaw, okM := FormatWave3SecurityIntelTextMode("mitre_attack_stix_bundle", mitreTruncPrefix, nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json")
+	elapsedM := time.Since(startM)
+	if !okM {
+		t.Fatalf("mitre_attack_stix_bundle truncated x-mitre-collection fallback failed")
+	}
+	mitreDoc := wave3SecDecodeDoc(t, mitreRaw)
+	if len(mitreDoc.Records) != 25 || mitreDoc.Truncated == nil || !*mitreDoc.Truncated || !strings.Contains(mitreDoc.Title, "Enterprise ATT&CK") {
+		t.Fatalf("unexpected mitre truncated collection doc: %+v", mitreDoc)
+	}
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedM > budget {
+		t.Fatalf("mitre_attack_stix_bundle exceeded %v budget: %v", budget, elapsedM)
+	}
+
+	// 2. #320 cisa-advisories-ics: 963 KiB RSS XML < 25ms
+	var rssBuf strings.Builder
+	rssBuf.WriteString(`<?xml version="1.0"?><rss version="2.0"><channel><title>CISA ICS Advisories</title>`)
+	itemBody := strings.Repeat("<p>Industrial control systems advisory details and mitigation guidance for operators. </p>", 80)
+	for i := 0; i < 150; i++ {
+		rssBuf.WriteString(fmt.Sprintf(`<item><title>ICSA-26-%03d-01 Device</title><link>https://www.cisa.gov/news-events/ics-advisories/icsa-26-%03d-01</link><pubDate>Tue, 24 Nov 2026 12:00:00 +0000</pubDate><description><![CDATA[CVE-2026-41%03d %s https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-%03d-01.json]]></description></item>`, i, i, i, itemBody, i))
+	}
+	rssBuf.WriteString(`</channel></rss>`)
+	startR := time.Now()
+	rssRaw, okR := FormatWave3SecurityIntelTextMode("cisa_advisories_rss", rssBuf.String(), nil, "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml")
+	elapsedR := time.Since(startR)
+	if !okR {
+		t.Fatalf("cisa_advisories_rss 1MB failed")
+	}
+	rssDoc := wave3SecDecodeDoc(t, rssRaw)
+	if len(rssDoc.Records) != 25 || rssDoc.Truncated == nil || !*rssDoc.Truncated {
+		t.Fatalf("unexpected cisa_advisories_rss 1MB doc: recs=%d trunc=%v", len(rssDoc.Records), rssDoc.Truncated)
+	}
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedR > budget {
+		t.Fatalf("cisa_advisories_rss 1MB exceeded %v budget: %v", budget, elapsedR)
+	}
+
+	// 3. #315 cisa-kev HTML: 300 KB HTML with inline scripts/styles < 25ms
+	kevHTML := `<!doctype html><html><head><title>Known Exploited Vulnerabilities Catalog | CISA</title><meta name="description" content="CISA KEV Catalog"><script>` + strings.Repeat("var x=1;", 25000) + `</script><style>` + strings.Repeat(".a{color:#000}", 6000) + `</style></head><body><main><h1>Known Exploited Vulnerabilities Catalog</h1><p>This catalog lists authoritative vulnerabilities exploited in the wild.</p><a href="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json">JSON Feed</a></main></body></html>`
+	startK := time.Now()
+	kevOut, okK := RunWave3SecurityIntelHTMLMode("cisa_kev_html", kevHTML, "https://www.cisa.gov/known-exploited-vulnerabilities-catalog")
+	elapsedK := time.Since(startK)
+	if !okK || !strings.Contains(kevOut, "Known Exploited Vulnerabilities Catalog") {
+		t.Fatalf("cisa_kev_html failed: ok=%v", okK)
+	}
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedK > budget {
+		t.Fatalf("cisa_kev_html exceeded %v budget: %v", budget, elapsedK)
 	}
 }

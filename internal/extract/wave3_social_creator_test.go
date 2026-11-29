@@ -199,7 +199,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #397 nostr-relays: relay roots (including with and without trailing slash) -> nostr_relay_json
 	nr := byID["nostr-relays"]
-	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://relay.primal.net/", "https://relay.damus.io/"} {
+	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://purplepag.es/", "https://relay.primal.net/", "https://relay.damus.io/"} {
 		tm, ok := wave3SocialResolveManifest(t, nr, relayURL)
 		if !ok || tm == nil || tm.Accept != "application/nostr+json" || tm.route.Extract.JSONMode != "nostr_relay_json" {
 			t.Fatalf("nostr-relays root route failed for %s: ok=%v tm=%+v", relayURL, ok, tm)

@@ -14,7 +14,7 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://app.coursedog.com/api/v1/cm/umn/courses/search"
   - "https://catalog.pratt.edu/courses"
-  - "https://catalogs.umn.edu/"
+  - "https://umtc.catalog.prod.coursedog.com/"
 
 routes:
   - match:

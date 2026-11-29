@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
@@ -220,5 +221,25 @@ func TestWave3EduFinalsiteAfterLargeHeaderExclusion(t *testing.T) {
 	declRes, ok := ApplyDeclarativeHTMLExtractor(html, u, "", nil)
 	if !ok || declRes == nil || declRes.ExtractorID != "finalsite" {
 		t.Fatalf("ApplyDeclarativeHTMLExtractor expected finalsite, got ok=%v res=%+v", ok, declRes)
+	}
+}
+
+func TestWave3EduM7CanvasFalsePositiveAndEdlioLatency(t *testing.T) {
+	// 1. OpenGov /reporting-classic-app/ must NEVER match canvas-public-courses
+	openGovClassic := `<!doctype html><html><head><meta name="description" content="Municipal transparency portal"><script src="/reporting-classic-app/assets/@opengov/ovid/app.js"></script></head><body><h1>Financial Transparency</h1><p>Explore city revenues and expenditures.</p></body></html>`
+	if res := Wave3EduRunHTML("canvas_public_html", openGovClassic, "https://torranceca.opengov.com/transparency", ""); res != nil {
+		t.Fatalf("canvas_public_html must NOT false-positive on OpenGov /reporting-classic-app/: %+v", res)
+	}
+
+	// 2. #219 edlio-thrillshare: 1.5 MiB HTML with heavy <script>/<style>/<svg> runs < 25ms
+	edlioHTML := `<!doctype html><html><head><title>Eastern Upper Peninsula ISD</title><link rel="stylesheet" href="https://cdn.edliocdn.com/site.css"><script>` + strings.Repeat("window.x='abc';", 80000) + `</script><style>` + strings.Repeat(".a{padding:1px}", 20000) + `</style></head><body><h1>Eastern Upper Peninsula ISD</h1><svg>` + strings.Repeat(`<path d="M0 0"/>`, 10000) + `</svg><div class="news-article"><a href="/apps/news/article/1">Board Meeting Schedule</a></div><main><p>Serving regional public school districts across the Eastern Upper Peninsula.</p></main></body></html>`
+	start := time.Now()
+	resEd := Wave3EduRunHTML("edlio_thrillshare_html", edlioHTML, "https://www.eupschools.org/", "")
+	elapsed := time.Since(start)
+	if resEd == nil || !strings.Contains(resEd.Markdown, "Board Meeting Schedule") {
+		t.Fatalf("edlio_thrillshare_html 1.5 MiB failed: %+v", resEd)
+	}
+	if elapsed > 25*time.Millisecond {
+		t.Fatalf("edlio_thrillshare_html 1.5 MiB exceeded 25ms latency budget: %v", elapsed)
 	}
 }

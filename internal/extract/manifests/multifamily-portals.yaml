@@ -8,12 +8,14 @@ domains:
   - "*.entrata.com"
   - "*.realpage.com"
   - www.canvasatmidlothian.com
+  - canvasatmidlothian.com
+  - www.junction49.com
 universalEngine: true
 auth_mode: html
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.canvasatmidlothian.com/"
+  - "https://www.junction49.com/floor-plans/"
 
 htmlRoutes:
   - id: multifamily-portals

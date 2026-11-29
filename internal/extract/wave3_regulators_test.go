@@ -408,4 +408,10 @@ func TestWave3RegulatorsJSONFormattersAndFixtures(t *testing.T) {
 			t.Fatalf("%s must reject negative shell", tc.name)
 		}
 	}
+
+	// M7: CFTC >= 16 KB real Drupal release embedding passive challenge-platform script must succeed
+	cftcHTML := `<!doctype html><html><head><title>CFTC Charges Entity | CFTC</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><main><h1>CFTC Orders Company to Pay Penalty</h1><p>` + strings.Repeat("The Commodity Futures Trading Commission today issued an order filing and settling charges. ", 180) + `</p></main></body></html>`
+	if rawCFTC, okCFTC := RunWave3RegulatorsHTMLMode("financial_regulators_html", cftcHTML, "https://www.cftc.gov/PressRoom/PressReleases/9331-26"); !okCFTC || !strings.Contains(rawCFTC, "CFTC Orders Company") {
+		t.Fatalf("financial_regulators_html must not false-positive on passive challenge-platform in >=16KB cftc.gov page: ok=%v", okCFTC)
+	}
 }

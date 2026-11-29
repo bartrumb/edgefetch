@@ -11,7 +11,7 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://misskey.io/notes/au4n1wud00cl0t3s"
-  - "https://kbin.earth/m/news@lemmy.world/t/3423982/Iran-reportedly-used-Starlink-in-military-operations-against-U-S"
+  - "https://gehirneimer.de/m/fragdeneimer/t/1244377/Spenden-defizit"
 
 routes:
   - match:

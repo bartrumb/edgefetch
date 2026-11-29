@@ -739,6 +739,8 @@ export interface DeclarativeExtractSpec {
     | 'exploit_db_rss'
     | 'gerrit_json'
     | 'apis_guru_list_bounded'
+    | 'web_compat_json'
+    | 'web_compat_bounded'
     | 'opengtindb_text'
     | 'imdb_datasets_tsv'
     | 'fed_h15_csv';
@@ -1462,8 +1464,7 @@ function buildTwinFromResolvedWasm(
     ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
     kind: resolved.kind,
     accept:
-      (resolved.kind === 'text' ? resolved.accept || resolved.rawAccept : resolved.rawAccept || resolved.accept) ||
-      (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
+      resolved.rawAccept || resolved.accept || (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
     ...(resolved.method ? { method: resolved.method } : {}),
     ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
     ...(resolved.contentType ? { contentType: resolved.contentType } : {}),

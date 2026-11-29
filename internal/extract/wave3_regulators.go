@@ -373,11 +373,27 @@ func wave3K1HasCommonNegativeShell(rawHTML, probeLower, urlLower string) bool {
 	if wave3K1IsNegativeURL(urlLower) {
 		return true
 	}
+	hasRealBodyMarkers := hasJSONLDScriptToken(probeLower) ||
+		strings.Contains(probeLower, "<h1") ||
+		strings.Contains(probeLower, "<article") ||
+		strings.Contains(probeLower, "<table") ||
+		strings.Contains(probeLower, "<main") ||
+		strings.Contains(probeLower, "__next_data__") ||
+		strings.Contains(probeLower, "__nuxt__")
+	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
+		tail := rawHTML[65536:]
+		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
+			indexFoldASCIIExtract(tail, "<article") >= 0 ||
+			indexFoldASCIIExtract(tail, "<table") >= 0 ||
+			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
+	}
+	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "/cdn-cgi/challenge-platform")) &&
+		len(rawHTML) < 16384 && !hasRealBodyMarkers {
+		return true
+	}
 	for _, marker := range []string{
 		"cf-browser-verification",
 		"cf-turnstile",
-		"challenge-platform",
-		"/cdn-cgi/challenge-platform",
 		"_cf_chl_opt",
 		"cf_chl_opt",
 		"attention required! | cloudflare",

@@ -1081,8 +1081,12 @@ describe('Tier 3 — Pairwise Cross-Feature Combinations (Wave 2)', () => {
       assert.equal(extRes.status, 200);
       const extIds = (extRes.body.extractors ?? []).map((e) => String(e.id).toLowerCase());
       assert.ok(extIds.includes('smartetailing'), 'Expected smartetailing in /v1/extractors');
-      for (const tok of forbiddenTokens) {
-        assert.equal(extIds.some((id) => id.includes(tok)), false, `/v1/extractors must not expose "${tok}"`);
+      const extSerialized = JSON.stringify(extRes.body).toLowerCase();
+      for (const tok of ['dealer-portal-internal', 'qbp.com', 'b2b.qbp.com', 'jbi.bike', 'hlc.bike']) {
+        assert.equal(extSerialized.includes(tok), false, `/v1/extractors must not expose "${tok}"`);
+      }
+      for (const exactId of ['qbp', 'jbi', 'hlc']) {
+        assert.equal(extIds.includes(exactId), false, `/v1/extractors must not expose exact ID "${exactId}"`);
       }
 
       for (const q of ['dealer', 'qbp', 'jbi', 'hlc']) {

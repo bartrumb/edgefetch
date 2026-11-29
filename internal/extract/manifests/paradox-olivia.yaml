@@ -11,7 +11,6 @@ universalEngine: true
 auth_mode: html
 exampleUrls:
   - "https://careers.fedex.com/account-manager-ii/job/P25-397759-1"
-  - "https://jobs.mchire.com/jobs"
 
 htmlRoutes:
   - id: paradox-olivia

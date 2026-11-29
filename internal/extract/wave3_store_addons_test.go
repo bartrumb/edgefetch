@@ -259,8 +259,33 @@ func TestWave3StoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
 	} {
 		tStart := time.Now()
 		_ = Wave3StoreAddonsRunHTML(tc.mode, tc.html, "https://example.com/", "")
-		if d := time.Since(tStart); d > 50*time.Millisecond {
-			t.Fatalf("2.3MB HTML run for %s exceeded 50ms native Go budget (must be << 75ms in WASM): %v", tc.mode, d)
+		budget := 50 * time.Millisecond * time.Duration(extractRaceSlowdown)
+		if d := time.Since(tStart); d > budget {
+			t.Fatalf("2.3MB HTML run for %s exceeded %v native Go budget (must be << 75ms in WASM): %v", tc.mode, budget, d)
 		}
+	}
+}
+
+func TestWave3StoreAddonsM7GorgiasSelectedCategory(t *testing.T) {
+	burgaHTML := `<!doctype html><html><head><title>Contact Us | BURGA Help Center</title><script src="https://assets.gorgias.help/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"selectedCategory":{"name":"Contact Us","description":"Ways to reach BURGA customer support."},"childrenArticles":[{"title":"How can I contact customer support?","slug":"how-can-i-contact-customer-support-24869","excerpt":"Reach our team 24/7 via chat or email."},{"title":"Order modification window","url":"https://support.burga.com/en-US/articles/order-modification-24870","excerpt":"Changes allowed within 30 minutes."}],"sidebarCategories":[{"name":"Shipping & Delivery","slug":"shipping-delivery-1001"},{"name":"Returns & Warranty","url":"/en-US/articles/returns-warranty-1002"}]}}}</script></head><body><h1>Contact Us</h1></body></html>`
+	res := Wave3StoreAddonsRunHTML("gorgias_reamaze_html", burgaHTML, "https://support.burga.com/en-US/articles/contact-us-24868", "gorgias-reamaze")
+	if res == nil || res.ExtractorID != "gorgias-reamaze" {
+		t.Fatalf("gorgias_reamaze_html selectedCategory returned nil: %+v", res)
+	}
+	for _, want := range []string{
+		"Contact Us",
+		"Ways to reach BURGA customer support.",
+		"How can I contact customer support?",
+		"https://support.burga.com/en-US/articles/how-can-i-contact-customer-support-24869",
+		"Order modification window",
+		"Shipping & Delivery",
+		"Returns & Warranty",
+	} {
+		if !strings.Contains(res.Markdown, want) {
+			t.Fatalf("gorgias_reamaze_html selectedCategory missing %q in Markdown:\n%s", want, res.Markdown)
+		}
+	}
+	if len(res.Records) != 4 {
+		t.Fatalf("expected 4 records (2 childrenArticles + 2 sidebarCategories), got %d: %+v", len(res.Records), res.Records)
 	}
 }

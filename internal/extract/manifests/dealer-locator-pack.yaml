@@ -13,7 +13,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - "https://www.bullseyelocations.com/"
+  - "https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true"
 
 routes:
   - match:

@@ -12,8 +12,6 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://jobs.crelate.com/portal/promotive/rss"
-  - "https://jobs.crelate.com/portal/promotive"
-  - "https://www1.jobdiva.com/"
 
 routes:
   # 1. Crelate RSS feed (/portal/<org>/rss)

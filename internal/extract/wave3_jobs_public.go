@@ -126,6 +126,34 @@ func IsWave3JobsPublicHTMLMode(mode string) bool {
 	}
 }
 
+func wave3JobsMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
+	probe128K := rawHTML
+	if len(probe128K) > 131_072 {
+		probe128K = probe128K[:131_072]
+	}
+	switch mode {
+	case "neogov_html":
+		return containsAnyFoldASCIIExtract(rawHTML, "governmentjobs", "schooljobs", "neogov", "jobposting", "job-listing")
+	case "bullhorn_portal_html":
+		return containsAnyFoldASCIIExtract(baseURL, "bullhornstaffing.com") ||
+			containsAnyFoldASCIIExtract(rawHTML, "bullhorn", "bh-career", "oscp")
+	case "taleo_full_html":
+		return containsAnyFoldASCIIExtract(baseURL, "taleo.net", "/careersection/") ||
+			containsAnyFoldASCIIExtract(rawHTML, "taleo", "careersection", "requisitionlist", "jobposting", "ftllist")
+	case "paradox_olivia_html":
+		return containsAnyFoldASCIIExtract(baseURL, "paradox.ai", "mchire.com") ||
+			containsAnyFoldASCIIExtract(probe128K, "paradox", "mchire", "olivia")
+	case "staffing_ats_pack_html":
+		return containsAnyFoldASCIIExtract(baseURL, "crelate.com", "jobdiva.com", "ceipal.com") ||
+			containsAnyFoldASCIIExtract(rawHTML, "crelate", "jobdiva", "ceipal")
+	case "healthcare_careers_html":
+		return containsAnyFoldASCIIExtract(baseURL, "healthcaresource.com", "symplr.com") ||
+			containsAnyFoldASCIIExtract(rawHTML, "healthcaresource", "symplr")
+	default:
+		return true
+	}
+}
+
 // Wave3JobsPublicRunHTML executes a Category C HTML extractor and returns a DeclarativePostFetchResult.
 func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	if !IsWave3JobsPublicHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -137,6 +165,9 @@ func Wave3JobsPublicRunHTML(mode string, rawHTML string, baseURL string, extract
 	}
 	if len(rawHTML) > wave3JobsMaxHTMLBytes*4 {
 		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3JobsMaxHTMLBytes*4)
+	}
+	if !wave3JobsMatchesModePrefilter(mode, rawHTML, baseURL) {
+		return nil
 	}
 	if wave3JobsHasNegativeShell(rawHTML, baseURL) {
 		return nil
@@ -341,7 +372,7 @@ func wave3JobsNormalizeDate(raw string) string {
 		}
 	}
 	if len(s) <= 40 {
-		for _, layout := range []string{time.RFC3339, time.RFC3339Nano, "2006-01-02 15:04:05", "Jan 2, 2006", "January 2, 2006"} {
+		for _, layout := range []string{time.RFC3339, time.RFC3339Nano, "2006-01-02 15:04:05", "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM"} {
 			if t, err := time.Parse(layout, s); err == nil {
 				return t.Format("2006-01-02")
 			}
@@ -417,6 +448,125 @@ func wave3JobsSafeURL(raw, baseURL string) string {
 		}
 	}
 	return ""
+}
+
+func wave3JobsLinearHTMLToText(rawHTMLOrText string, maxChars int) string {
+	trimmed := strings.TrimSpace(rawHTMLOrText)
+	if trimmed == "" {
+		return ""
+	}
+	if len(trimmed) > 131_072 {
+		trimmed = truncateUTF8SafeFullDocGo(trimmed, 131_072)
+	}
+	if strings.IndexByte(trimmed, '&') >= 0 {
+		trimmed = stdhtml.UnescapeString(trimmed)
+	}
+	if strings.IndexByte(trimmed, '<') < 0 {
+		return SanitizeSchemaPlainField(trimmed, maxChars)
+	}
+
+	var sb strings.Builder
+	sb.Grow(len(trimmed))
+	n := len(trimmed)
+	pos := 0
+	for pos < n {
+		rel := strings.IndexByte(trimmed[pos:], '<')
+		if rel < 0 {
+			sb.WriteString(trimmed[pos:])
+			break
+		}
+		sb.WriteString(trimmed[pos : pos+rel])
+		lt := pos + rel
+		if lt+1 >= n {
+			break
+		}
+		// Find end of tag (quote-aware)
+		cur := lt + 1
+		var quote byte
+		tagEnd := -1
+		for cur < n {
+			ch := trimmed[cur]
+			if quote != 0 {
+				if ch == quote {
+					quote = 0
+				}
+			} else if ch == '"' || ch == '\'' {
+				quote = ch
+			} else if ch == '>' {
+				tagEnd = cur + 1
+				break
+			}
+			cur++
+		}
+		if tagEnd < 0 {
+			break
+		}
+		tagBody := strings.TrimSpace(trimmed[lt+1 : tagEnd-1])
+		closing := false
+		if strings.HasPrefix(tagBody, "/") {
+			closing = true
+			tagBody = strings.TrimSpace(tagBody[1:])
+		}
+		nameEnd := 0
+		for nameEnd < len(tagBody) {
+			c := tagBody[nameEnd]
+			if c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '/' {
+				break
+			}
+			nameEnd++
+		}
+		tagLower := asciiLowerExtractString(tagBody[:nameEnd])
+		pos = tagEnd
+		if !closing && (tagLower == "script" || tagLower == "style" || tagLower == "noscript" || tagLower == "svg") {
+			if closeIdx := indexFoldASCIIExtract(trimmed[pos:], "</"+tagLower); closeIdx >= 0 {
+				if cgt := strings.IndexByte(trimmed[pos+closeIdx:], '>'); cgt >= 0 {
+					pos += closeIdx + cgt + 1
+					continue
+				}
+			}
+			continue
+		}
+		switch tagLower {
+		case "br":
+			sb.WriteByte('\n')
+		case "li":
+			if closing {
+				sb.WriteByte('\n')
+			} else {
+				sb.WriteString("\n- ")
+			}
+		case "p", "div", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "tr":
+			sb.WriteString("\n\n")
+		default:
+			sb.WriteByte(' ')
+		}
+	}
+
+	rawText := sb.String()
+	if strings.IndexByte(rawText, '&') >= 0 {
+		rawText = stdhtml.UnescapeString(rawText)
+	}
+	lines := strings.Split(rawText, "\n")
+	cleaned := make([]string, 0, len(lines))
+	blankRun := 0
+	for _, ln := range lines {
+		fields := strings.Fields(ln)
+		if len(fields) == 0 {
+			blankRun++
+			if blankRun <= 1 && len(cleaned) > 0 {
+				cleaned = append(cleaned, "")
+			}
+			continue
+		}
+		blankRun = 0
+		cleaned = append(cleaned, strings.Join(fields, " "))
+	}
+	joined := strings.TrimSpace(strings.Join(cleaned, "\n"))
+	md := strings.TrimSpace(SanitizeScrapedMarkdown(joined))
+	if md != "" {
+		return sliceRunesMax(md, maxChars)
+	}
+	return SanitizeSchemaPlainField(joined, maxChars)
 }
 
 func wave3JobsRichText(rawHTMLOrText string, baseURL string, maxChars int) string {
@@ -835,7 +985,7 @@ func wave3JobsNormalizeJobPostingLD(obj map[string]any, baseURL string) (wave3Jo
 	out.ValidThrough = wave3JobsNormalizeDate(wave3JobsPlain(caseInsensitiveFieldM4(obj, "validThrough"), 40))
 	out.URL = wave3JobsSafeURL(wave3JobsPlain(caseInsensitiveFieldM4(obj, "url"), 500), baseURL)
 	if descRaw := jsonScalarToString(caseInsensitiveFieldM4(obj, "description")); descRaw != "" {
-		out.Description = wave3JobsRichText(descRaw, baseURL, 16000)
+		out.Description = wave3JobsLinearHTMLToText(descRaw, 16000)
 	}
 	return out, true
 }
@@ -1602,6 +1752,9 @@ func wave3JobsExtractTaleoHTML(rawHTML, baseURL, extractorID string) *Declarativ
 			return wave3JobsBuildPostingResult(jp, baseURL, extractorID)
 		}
 	}
+	if fillRes := wave3JobsExtractTaleoFillList(rawHTML, baseURL, extractorID); fillRes != nil {
+		return fillRes
+	}
 	doc := ParseHTMLDoc(rawHTML, wave3JobsMaxHTMLBytes*2)
 	if doc == nil || wave3JobsIsEmptySPAShell(rawHTML, doc) {
 		return nil
@@ -1675,15 +1828,253 @@ func wave3JobsExtractTaleoHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	return nil
 }
 
+func wave3JobsIsASCIIDigits(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func wave3JobsExtractFillListArgs(rawHTML, ifaceMarker, listMarker string) []string {
+	idx := strings.Index(rawHTML, ifaceMarker)
+	if idx < 0 {
+		return nil
+	}
+	sub := rawHTML[idx+len(ifaceMarker):]
+	if len(sub) > 256*1024 {
+		sub = sub[:256*1024]
+	}
+	arrStart := strings.IndexByte(sub, '[')
+	if arrStart < 0 || arrStart > 160 {
+		return nil
+	}
+	if listMarker != "" && !strings.Contains(sub[:arrStart], listMarker) {
+		return nil
+	}
+	s := sub[arrStart+1:]
+	var args []string
+	i := 0
+	for i < len(s) && len(args) < 4096 {
+		for i < len(s) && (s[i] == ' ' || s[i] == ',' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t') {
+			i++
+		}
+		if i >= len(s) || s[i] == ']' {
+			break
+		}
+		q := s[i]
+		if q != '\'' && q != '"' {
+			end := strings.IndexAny(s[i:], ",]")
+			if end < 0 {
+				break
+			}
+			args = append(args, strings.TrimSpace(s[i:i+end]))
+			i += end
+			continue
+		}
+		i++
+		var buf strings.Builder
+		for i < len(s) {
+			ch := s[i]
+			if ch == '\\' && i+1 < len(s) {
+				next := s[i+1]
+				switch next {
+				case 'n':
+					buf.WriteByte('\n')
+				case 'r':
+					buf.WriteByte('\r')
+				case 't':
+					buf.WriteByte('\t')
+				default:
+					buf.WriteByte(next)
+				}
+				i += 2
+				continue
+			}
+			if ch == q {
+				i++
+				break
+			}
+			buf.WriteByte(ch)
+			i++
+		}
+		rawVal := buf.String()
+		if unesc, err := url.PathUnescape(rawVal); err == nil {
+			args = append(args, unesc)
+		} else {
+			args = append(args, rawVal)
+		}
+	}
+	return args
+}
+
+func wave3JobsTaleoCareerSectionPrefix(baseURL string) string {
+	bu, err := url.Parse(baseURL)
+	if err != nil {
+		return "/careersection/"
+	}
+	lowPath := strings.ToLower(bu.Path)
+	idx := strings.Index(lowPath, "/careersection/")
+	if idx < 0 {
+		return "/careersection/"
+	}
+	rest := bu.Path[idx+len("/careersection/"):]
+	parts := strings.Split(strings.TrimLeft(rest, "/"), "/")
+	if len(parts) >= 2 && parts[0] != "" && !strings.HasSuffix(strings.ToLower(parts[0]), ".ftl") && !strings.EqualFold(parts[0], "rest") {
+		return "/careersection/" + parts[0] + "/"
+	}
+	return "/careersection/"
+}
+
+func wave3JobsExtractTaleoFillList(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	if !strings.Contains(rawHTML, "fillList(") {
+		return nil
+	}
+	if args := wave3JobsExtractFillListArgs(rawHTML, "fillList('requisitionDescriptionInterface'", "'descRequisition'"); len(args) >= 12 {
+		var title string
+		if len(args) > 9 {
+			title = wave3JobsCleanJobTitle(args[9])
+		}
+		if title == "" {
+			for _, a := range args {
+				if strings.HasPrefix(a, "Submission for the position: ") {
+					cand := strings.TrimPrefix(a, "Submission for the position: ")
+					if cut := strings.Index(cand, " - (Job Number:"); cut > 0 {
+						cand = cand[:cut]
+					}
+					if t := wave3JobsCleanJobTitle(cand); t != "" {
+						title = t
+						break
+					}
+				}
+			}
+		}
+		var blocks []string
+		seenBlocks := make(map[string]bool)
+		for _, a := range args {
+			if !strings.HasPrefix(a, "!*!") {
+				continue
+			}
+			frag := strings.TrimSpace(strings.TrimPrefix(a, "!*!"))
+			if frag == "" || seenBlocks[frag] {
+				continue
+			}
+			seenBlocks[frag] = true
+			if txt := wave3JobsLinearHTMLToText(frag, 12000); txt != "" {
+				blocks = append(blocks, txt)
+			}
+			if len(blocks) >= 3 {
+				break
+			}
+		}
+		if title != "" && len(blocks) > 0 {
+			var datePosted, validThrough, salary, payBasis string
+			for k := 12; k < len(args); k++ {
+				a := strings.TrimSpace(args[k])
+				if a == "" {
+					continue
+				}
+				if d := wave3JobsNormalizeDate(a); d != "" {
+					if datePosted == "" {
+						datePosted = d
+					} else if validThrough == "" && d != datePosted {
+						validThrough = d
+					}
+					continue
+				}
+				if salary == "" && strings.Contains(a, "$") && len(a) <= 60 {
+					salary = SanitizeSchemaPlainField(a, 60)
+					continue
+				}
+				if salary != "" && payBasis == "" && (a == "Yearly" || a == "Hourly" || a == "Monthly" || a == "Biweekly") {
+					payBasis = a
+				}
+			}
+			if salary != "" && payBasis != "" && !strings.Contains(strings.ToLower(salary), strings.ToLower(payBasis)) {
+				salary = salary + " (" + payBasis + ")"
+			}
+			return wave3JobsBuildPostingResult(wave3JobPostingNorm{
+				Title:        title,
+				Salary:       salary,
+				DatePosted:   datePosted,
+				ValidThrough: validThrough,
+				URL:          wave3JobsSafeURL(baseURL, baseURL),
+				Description:  strings.Join(blocks, "\n\n"),
+			}, baseURL, extractorID)
+		}
+	}
+
+	if args := wave3JobsExtractFillListArgs(rawHTML, "fillList('requisitionListInterface'", "'listRequisition'"); len(args) >= 12 {
+		csPrefix := wave3JobsTaleoCareerSectionPrefix(baseURL)
+		bu, _ := url.Parse(baseURL)
+		var recs []map[string]any
+		seenJob := make(map[string]bool)
+		for i := 0; i+11 < len(args); i++ {
+			jobID := strings.TrimSpace(args[i])
+			if len(jobID) < 3 || len(jobID) > 16 || !wave3JobsIsASCIIDigits(jobID) {
+				continue
+			}
+			if strings.TrimSpace(args[i+2]) != jobID || strings.TrimSpace(args[i+1]) == "" || args[i+1] != args[i+3] {
+				continue
+			}
+			if seenJob[jobID] {
+				continue
+			}
+			jt := wave3JobsCleanJobTitle(args[i+1])
+			if jt == "" {
+				continue
+			}
+			seenJob[jobID] = true
+			rec := map[string]any{"title": jt, "id": jobID}
+			if bu != nil && bu.Host != "" {
+				rec["url"] = fmt.Sprintf("https://%s%sjobdetail.ftl?job=%s", bu.Host, csPrefix, url.QueryEscape(jobID))
+			}
+			for k := i + 4; k < len(args) && k <= i+18; k++ {
+				if rec["datePosted"] == nil {
+					if d := wave3JobsNormalizeDate(args[k]); d != "" {
+						rec["datePosted"] = d
+						continue
+					}
+				}
+				if rec["salary"] == nil && strings.Contains(args[k], "$") && len(args[k]) <= 60 {
+					rec["salary"] = SanitizeSchemaPlainField(args[k], 60)
+				}
+			}
+			recs = append(recs, rec)
+			if len(recs) >= wave3JobsMaxRecords {
+				break
+			}
+		}
+		if len(recs) > 0 {
+			host := wave3JobsHostLower(baseURL)
+			boardTitle := "Oracle Taleo Career Section"
+			if host != "" {
+				boardTitle = "Oracle Taleo Career Section — " + host
+			}
+			return wave3JobsBuildListingsResult(boardTitle, baseURL, extractorID, recs, len(recs), nil)
+		}
+	}
+	return nil
+}
+
 // ── #229 Paradox Olivia (`paradox_olivia_html`) ────────────────────────────────────────────────
 
 func wave3JobsExtractParadoxHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	host := wave3JobsHostLower(baseURL)
 	isParadoxHost := strings.Contains(host, "paradox.ai") || strings.Contains(host, "mchire.com")
-	hasParadoxSig := wave3JobsContainsASCIIFold(rawHTML, "paradox.ai") ||
-		wave3JobsContainsASCIIFold(rawHTML, "mchire") ||
-		(wave3JobsContainsASCIIFold(rawHTML, "olivia") && (wave3JobsContainsASCIIFold(rawHTML, "paradox") || wave3JobsContainsASCIIFold(rawHTML, "jobposting") || wave3JobsContainsASCIIFold(rawHTML, "__next_data__"))) ||
-		(wave3JobsContainsASCIIFold(rawHTML, "paradox") && (wave3JobsContainsASCIIFold(rawHTML, "jobposting") || wave3JobsContainsASCIIFold(rawHTML, "careers")))
+	probe := rawHTML
+	if len(probe) > 131_072 {
+		probe = probe[:131_072]
+	}
+	probeLower := asciiLowerExtractString(probe)
+	hasParadoxSig := strings.Contains(probeLower, "paradox.ai") ||
+		strings.Contains(probeLower, "mchire") ||
+		(strings.Contains(probeLower, "olivia") && (strings.Contains(probeLower, "paradox") || strings.Contains(probeLower, "jobposting") || strings.Contains(probeLower, "__next_data__"))) ||
+		(strings.Contains(probeLower, "paradox") && (strings.Contains(probeLower, "jobposting") || strings.Contains(probeLower, "careers")))
 	if !isParadoxHost && !hasParadoxSig {
 		return nil
 	}

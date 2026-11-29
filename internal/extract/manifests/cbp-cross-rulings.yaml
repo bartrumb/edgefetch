@@ -7,9 +7,8 @@ domains:
   - rulings.cbp.gov
 auth_mode: pub
 exampleUrls:
-  - "https://rulings.cbp.gov/api/ruling/N328640"
-  - "https://rulings.cbp.gov/search?term=bicycle"
-  - "https://rulings.cbp.gov/ruling/N328640"
+  - "https://rulings.cbp.gov/api/ruling/N310000"
+  - "https://rulings.cbp.gov/api/ruling/N310001"
 
 routes:
   - match:

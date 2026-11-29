@@ -9,8 +9,8 @@ domains:
   - media.bis.gov
 auth_mode: pub
 exampleUrls:
-  - "https://www.bis.gov/regulations/ear/744"
-  - "https://www.bis.gov/regulations/ear"
+  - "https://www.bis.gov/about-bis"
+  - "https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology"
   - "https://www.bis.gov/press-release/bis-reaches-administrative-enforcement-settlement-lambda-research-corporation"
 
 htmlRoutes:

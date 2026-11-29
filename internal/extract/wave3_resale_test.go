@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -498,5 +499,65 @@ func TestWave3ResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 	}
 	if tm, ok := wave3ResaleResolveManifest(t, lemmyM, "https://lemmy.world/post/54926010"); !ok || tm == nil || tm.FetchURL != "https://lemmy.world/api/v3/post?id=54926010" {
 		t.Fatalf("lemmy Route 4 must still match lemmy.world/post/54926010: ok=%v tm=%+v", ok, tm)
+	}
+}
+
+func TestWave3ResaleM7RegressionsAndPerfBudget(t *testing.T) {
+	registerWave3ResaleHTMLModes()
+
+	// 1. peer-resale-fashion (poshmark.com/category/Women): ItemList ListItems omitting `name` must derive titles from listing URL slugs (not drop all 48 items)
+	var listElems []string
+	for i := 1; i <= 48; i++ {
+		listElems = append(listElems, fmt.Sprintf(`{"@type":"ListItem","position":%d,"url":"https://poshmark.com/listing/Patagonia-Better-Sweater-Jacket-%d-65a1b2c3d4e5f60123456789"}`, i, i))
+	}
+	poshNoNameCat := `<!doctype html><html><head><title>Women's Fashion | Poshmark</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[` + strings.Join(listElems, ",") + `]}</script></head><body><h1>Women</h1></body></html>`
+	resNoName := Wave3ResaleRunHTML("peer_resale_fashion_html", poshNoNameCat, "https://poshmark.com/category/Women", "peer-resale-fashion")
+	if resNoName == nil || len(resNoName.Records) != 25 || !strings.Contains(resNoName.Markdown, "Patagonia Better Sweater Jacket 1") {
+		t.Fatalf("poshmark category ItemList without name must derive slug titles (25 capped), got: %+v", resNoName)
+	}
+
+	// 1b. Poshmark DOM tile fallback when ItemList has numeric-only URLs without names
+	poshDOMCat := `<!doctype html><html><head><title>Women | Poshmark</title><script type="application/ld+json">{"@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"url":"https://poshmark.com/listing/998877"}]}</script></head><body><h1>Women</h1><div class="tile"><a class="tile__title" href="/listing/998877">Lululemon Align Leggings Size 6</a><span class="price">$54</span></div></body></html>`
+	resDOMCat := Wave3ResaleRunHTML("peer_resale_fashion_html", poshDOMCat, "https://poshmark.com/category/Women", "peer-resale-fashion")
+	if resDOMCat == nil || len(resDOMCat.Records) != 1 || !strings.Contains(resDOMCat.Markdown, "Lululemon Align Leggings Size 6") {
+		t.Fatalf("poshmark DOM tile fallback failed: %+v", resDOMCat)
+	}
+
+	// 2. peer-resale-fashion (poshmark.com/listing/...): ~500KB __INITIAL_STATE__ + <script>/<style>/<svg> bloat -> < 25ms
+	bigState := `{"$_feed":{"items":[` + strings.Repeat(`{"id":"abc","title":"noise"},`, 14000) + `{"id":"last"}]},"$_listing":{"listing":{"title":"Arc'teryx Beta LT Jacket","brand":"Arc'teryx","size":"M","condition":"NWT","description":"Waterproof Gore-Tex shell jacket.","creator_username":"alpine_gear","price_amount":{"val":"395.00","currency_code":"USD"}}}}`
+	poshBloated := `<!doctype html><html><head><title>Arc'teryx Beta LT Jacket | Poshmark</title><style>` + strings.Repeat(".card{display:block;}", 8000) + `</style></head><body><svg>` + strings.Repeat(`<path d="M0 0 L5 5"/>`, 8000) + `</svg><script>window.__INITIAL_STATE__ = ` + bigState + `;</script><main><h1>Arc'teryx Beta LT Jacket</h1></main></body></html>`
+	t0 := time.Now()
+	resPosh := Wave3ResaleRunHTML("peer_resale_fashion_html", poshBloated, "https://poshmark.com/listing/Arcteryx-Beta-LT-Jacket-65a1b2c3d4e5f60123456789", "peer-resale-fashion")
+	poshElapsed := time.Since(t0)
+	if resPosh == nil || !strings.Contains(resPosh.Markdown, "Arc'teryx") || !strings.Contains(resPosh.Markdown, "395.00 USD") {
+		t.Fatalf("poshmark bloated __INITIAL_STATE__ extraction failed: %+v", resPosh)
+	}
+	if poshElapsed > 25*time.Millisecond {
+		t.Fatalf("poshmark 900KB+ __INITIAL_STATE__ took %v (>25ms budget)", poshElapsed)
+	}
+
+	// 3. used-bikes-shopify (upway.co): bloated <script>/<style>/<svg> HTML -> < 25ms
+	upwayBloated := `<!doctype html><html><head><title>Gazelle Ultimate C8+ | Upway</title><script type="application/ld+json">{"@type":"Product","name":"Gazelle Ultimate C8+","brand":{"@type":"Brand","name":"Gazelle"},"offers":{"@type":"Offer","price":"2199","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".u{margin:0;}", 15000) + `</style></head><body data-upway-hydrogen=""><svg>` + strings.Repeat(`<circle cx="1" cy="1" r="1"/>`, 15000) + `</svg><script>` + strings.Repeat(`var h={k:"v"};`, 15000) + `</script><main><h1>Gazelle Ultimate C8+</h1><dl><dt>Motor</dt><dd>Bosch Active Line Plus</dd></dl></main></body></html>`
+	t1 := time.Now()
+	resUp := Wave3ResaleRunHTML("used_bikes_shopify_html", upwayBloated, "https://upway.co/products/gazelle-ultimate-c8", "used-bikes-shopify")
+	upElapsed := time.Since(t1)
+	if resUp == nil || !strings.Contains(resUp.Markdown, "2199.00 USD") || !strings.Contains(resUp.Markdown, "Bosch Active Line Plus") {
+		t.Fatalf("upway bloated HTML extraction failed: %+v", resUp)
+	}
+	if upElapsed > 25*time.Millisecond {
+		t.Fatalf("upway bloated HTML took %v (>25ms budget)", upElapsed)
+	}
+
+	// 4. creator-digital-stores (gumroad.com/discover): Inertia data-page products
+	inertiaPayload := `{"component":"Discover/Index","props":{"products":[{"name":"Pro Notion Finance OS","permalink":"notion-finance-os","price_cents":2900,"currency_code":"USD","seller":{"name":"TemplateCraft"}},{"name":"Blender Shader Pack","url":"https://creator.gumroad.com/l/blender-shaders","price_formatted":"$15.00","seller":{"name":"3DStudio"}}]}}`
+	escapedInertia := strings.ReplaceAll(inertiaPayload, `"`, `&quot;`)
+	gumDiscoverHTML := `<!doctype html><html><head><title inertia="title">Discover | Gumroad</title></head><body><div id="app" data-page="` + escapedInertia + `"></div></body></html>`
+	resGum := Wave3ResaleRunHTML("creator_digital_stores_html", gumDiscoverHTML, "https://gumroad.com/discover", "creator-digital-stores")
+	if resGum == nil || len(resGum.Records) != 2 || !strings.Contains(resGum.Markdown, "Pro Notion Finance OS") || !strings.Contains(resGum.Markdown, "29.00 USD") || !strings.Contains(resGum.Markdown, "TemplateCraft") {
+		t.Fatalf("gumroad.com/discover Inertia data-page extraction failed: %+v", resGum)
+	}
+	// Empty <div id="app"></div> without data-page props must still be rejected as SPA shell
+	if negGum := Wave3ResaleRunHTML("creator_digital_stores_html", `<!doctype html><html><head><title>Gumroad</title></head><body><div id="app"></div></body></html>`, "https://gumroad.com/discover", "creator-digital-stores"); negGum != nil {
+		t.Fatalf("empty Gumroad <div id=app> shell must return nil, got %+v", negGum)
 	}
 }

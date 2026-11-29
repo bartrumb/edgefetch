@@ -12,7 +12,6 @@ min_interval_ms: 1000
 strict_robots: true
 exampleUrls:
   - "https://substack.com/@hamish"
-  - "https://substack.com/@hamish/note/c-696062135"
   - "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts"
 
 routes:

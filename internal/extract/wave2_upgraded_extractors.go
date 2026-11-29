@@ -249,9 +249,23 @@ func wave2UpgradedHasCommonNegativeShell(rawHTML, baseURL string) bool {
 		probe = probe[:65536]
 	}
 	lower := asciiLowerExtractString(probe)
+	hasRealBodyMarkers := hasJSONLDScriptToken(probe) ||
+		strings.Contains(lower, "<h1") ||
+		strings.Contains(lower, "<article") ||
+		strings.Contains(lower, "<table") ||
+		strings.Contains(lower, "<main") ||
+		strings.Contains(lower, "__next_data__") ||
+		strings.Contains(lower, "__nuxt__")
+	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
+		tail := rawHTML[65536:]
+		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
+			indexFoldASCIIExtract(tail, "<article") >= 0 ||
+			indexFoldASCIIExtract(tail, "<table") >= 0 ||
+			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
+	}
 	// WAF / Bot-defense / Challenge gates (Rule 3 & Red Lines)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
+	if (strings.Contains(lower, "challenge-platform") && len(rawHTML) < 16384 && !hasRealBodyMarkers) ||
+		strings.Contains(lower, "cf-browser-verification") ||
 		strings.Contains(lower, "_cf_chl_opt") ||
 		strings.Contains(lower, "cf_chl_opt") ||
 		strings.Contains(lower, "attention required! | cloudflare") ||
@@ -1814,7 +1828,6 @@ func wave2UpgradedExtractPacerHTML(rawHTML, baseURL, extractorID string) *Declar
 		strings.Contains(lowProbe, `type='password'`) ||
 		strings.Contains(lowProbe, "log in to pacer systems") ||
 		strings.Contains(lowProbe, "log in to pcl") ||
-		strings.Contains(lowProbe, "csologin/login.jsf") ||
 		wave2UpgradedRxLoginHeading.MatchString(strings.TrimSpace(extractTitleLinearQuick(probe))) {
 		return nil
 	}
@@ -1887,14 +1900,16 @@ func wave2UpgradedExtractStateCourtPortalsHTML(rawHTML, baseURL, extractorID str
 	frag := ""
 	if mainInner, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {
 		frag = mainInner
-	} else if divMain, ok := findElementInnerLinearDeclHTML(rawHTML, "div", func(attrStr string) bool {
+	} else if open, ok := findOpenTagLinearDeclHTML(rawHTML, "div", func(attrStr string) bool {
 		idVal, _ := getAttrValueLinearDeclHTML(attrStr, "id")
 		clsVal, _ := getAttrValueLinearDeclHTML(attrStr, "class")
 		idLow := strings.ToLower(idVal)
 		clsLow := strings.ToLower(clsVal)
 		return idLow == "main" || idLow == "content" || strings.Contains(clsLow, "main-content")
 	}, 0); ok {
-		frag = divMain
+		if divMain, okBal := extractBalancedDivAtDeclHTML(rawHTML, open.index); okBal {
+			frag = divMain
+		}
 	}
 	if frag != "" {
 		frag = wave2UpgradedRxHeaderStrip.ReplaceAllString(frag, " ")

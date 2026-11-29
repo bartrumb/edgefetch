@@ -11,7 +11,7 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://data.tylertech.com/api/catalog/v1"
-  - "https://data.paloalto.gov/dataviews/251890/business-registry-2018/"
+  - "https://data.tylertech.com/api/catalog/v1?limit=5"
   - "https://data.paloalto.gov/home"
 
 routes:

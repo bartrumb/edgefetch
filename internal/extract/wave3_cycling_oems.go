@@ -26,9 +26,7 @@ var (
 	wave3CyclingRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
 	wave3CyclingRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
 	wave3CyclingRxISODate       = newLazyRegexp(`^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}| \d{2}:\d{2})`)
-	wave3CyclingRxJSONLDScript  = newLazyRegexp(`(?is)<script\b[^>]*\btype\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script>`)
 	wave3CyclingRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
-	wave3CyclingRxNuxtData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NUXT_DATA__["'][^>]*>(.*?)</script>`)
 	wave3CyclingRxPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	wave3CyclingRxBatteryWh     = newLazyRegexp(`(?i)\b(\d{3,4}(?:\.\d+)?)\s*Wh\b`)
 	wave3CyclingRxMotorWatts    = newLazyRegexp(`(?i)\b(\d{3,4})\s*W\b(?:\s*(?:motor|hub|mid-?drive|Bosch|Shimano|Bafang))?|\b(Bosch\s+[A-Za-z0-9 +\-]{2,40}|Shimano\s+(?:EP\d|STEPS\s+[A-Za-z0-9]+)|Bafang\s+[A-Za-z0-9 \-]+|Brose\s+[A-Za-z0-9 \-]+)`)
@@ -40,7 +38,6 @@ var (
 	wave3CyclingRxULCCN         = newLazyRegexp(`(?i)\b(?:CCN|Category\s*Control\s*Number)\s*[:\-]?\s*([A-Z]{4}\d?)\b`)
 	wave3CyclingRxStatuteCite   = newLazyRegexp(`(?i)\b(Minn\.\s*Stat\.\s*§?\s*\d+\.\d+|RCW\s+\d+\.\d+\.\d+|C\.R\.S\.?\s*§?\s*\d+-\d+-\d+|Cal\.\s*Veh\.\s*Code\s*§?\s*\d+(?:\.\d+)?|\d+\s+U\.S\.C\.\s*§?\s*\d+|16\s+CFR\s+(?:Part\s+)?\d+)\b`)
 	wave3CyclingRxStateName     = newLazyRegexp(`\b(Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)\b`)
-	wave3CyclingRxNuxtKV        = newLazyRegexp(`(?i)"?(reach|stack|headTubeAngle|seatTubeAngle|chainstay(?:Length)?|wheelbase|bbDrop|standover|frontTravel|rearTravel)"?\s*:\s*"?([0-9]+(?:\.[0-9]+)?)"?`)
 )
 
 func init() {
@@ -311,6 +308,7 @@ func wave3CyclingMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string
 		return strings.Contains(urlLower, "ncsl.org") ||
 			strings.Contains(urlLower, "revisor.mn.gov") ||
 			strings.Contains(urlLower, "app.leg.wa.gov") ||
+			strings.Contains(urlLower, "content.leg.colorado.gov") ||
 			strings.Contains(urlLower, "leg.colorado.gov") ||
 			strings.Contains(probeLower, "electric bicycle") ||
 			strings.Contains(probeLower, "e-bike") ||
@@ -590,45 +588,16 @@ type wave3CyclingProductJSONLD struct {
 	URL          string
 }
 
+func wave3CyclingSlimHTMLForDOM(rawHTML string, maxBytes int) string {
+	slim := stripScriptsAndStylesDeclHTML(rawHTML)
+	if maxBytes > 0 && len(slim) > maxBytes {
+		slim = truncateUTF8SafeFullDocGo(slim, maxBytes)
+	}
+	return slim
+}
+
 func wave3CyclingExtractJSONLDNodes(rawHTML string) []map[string]any {
-	if indexFoldASCIIExtract(rawHTML, "application/ld+json") < 0 {
-		return nil
-	}
-	matches := wave3CyclingRxJSONLDScript.FindAllStringSubmatch(rawHTML, 12)
-	if len(matches) == 0 {
-		return nil
-	}
-	var out []map[string]any
-	var push func(v any)
-	push = func(v any) {
-		switch tv := v.(type) {
-		case map[string]any:
-			out = append(out, tv)
-			if g, ok := tv["@graph"].([]any); ok {
-				for _, item := range g {
-					push(item)
-				}
-			}
-		case []any:
-			for _, item := range tv {
-				push(item)
-			}
-		}
-	}
-	for _, m := range matches {
-		if len(m) < 2 {
-			continue
-		}
-		body := strings.TrimSpace(stdhtml.UnescapeString(m[1]))
-		if body == "" {
-			continue
-		}
-		parsed, ok := decodeJSONWithNumbers([]byte(body))
-		if ok && parsed != nil {
-			push(parsed)
-		}
-	}
-	return out
+	return extractJSONLDObjectsDeclHTML(rawHTML, 24)
 }
 
 func wave3CyclingHasJSONLDType(obj map[string]any, wanted ...string) bool {
@@ -968,20 +937,52 @@ func wave3CyclingFinalizePostFetch(res *DeclarativePostFetchResult) *Declarative
 // ── #350 Cargo E-Bike OEMs ──────────────────────────────────────────────────────────────────────
 
 func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CyclingMaxHTMLBytes)
 	nodes := wave3CyclingExtractJSONLDNodes(rawHTML)
 	prod := wave3CyclingExtractProductJSONLD(nodes, baseURL)
+	desc := wave3CyclingExtractMetaDesc(rawHTML)
+	if desc == "" && prod != nil {
+		desc = prod.Description
+	}
+	slimFull := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
+	domTarget := slimFull
+	inMain := false
+	if openMain, okOpen := findOpenTagLinearDeclHTML(slimFull, "main", nil, 0); okOpen && !openMain.selfClosing {
+		var inner string
+		if closeStart, _, okClose := findCloseTagLinearDeclHTML(slimFull, "main", openMain.openEnd); okClose {
+			inner = slimFull[openMain.openEnd:closeStart]
+		} else if openMain.openEnd < len(slimFull) {
+			inner = slimFull[openMain.openEnd:]
+		}
+		if strings.TrimSpace(inner) != "" {
+			domTarget = "<main>" + inner + "</main>"
+			inMain = true
+		}
+	}
+	const cargoDOMMaxBytes = 128 * 1024
+	if len(domTarget) > cargoDOMMaxBytes {
+		domTarget = truncateUTF8SafeFullDocGo(domTarget, cargoDOMMaxBytes)
+	}
+	doc := ParseHTMLDoc(domTarget, cargoDOMMaxBytes)
 
-	title := wave3CyclingExtractTitle(doc, rawHTML)
+	title := ""
+	if inMain && doc != nil {
+		if h1 := SanitizeSchemaPlainField(wave3CyclingCleanText(doc.Text("h1")), 240); h1 != "" && !wave3CyclingIsGenericTitle(h1) && !wave3CyclingIsNegativeTitle(h1) {
+			title = h1
+		}
+	}
+	if title == "" && !inMain {
+		if og := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240); og != "" && !wave3CyclingIsGenericTitle(og) && !wave3CyclingIsNegativeTitle(og) {
+			title = og
+		}
+	}
+	if title == "" {
+		title = wave3CyclingExtractTitle(doc, rawHTML)
+	}
 	if title == "" && prod != nil {
 		title = prod.Name
 	}
 	if title == "" {
 		return nil
-	}
-	desc := wave3CyclingExtractMetaDesc(rawHTML)
-	if desc == "" && prod != nil {
-		desc = prod.Description
 	}
 
 	bodyText := ""
@@ -989,6 +990,9 @@ func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *Decl
 		bodyText = doc.Text("main")
 		if bodyText == "" {
 			bodyText = doc.Text("body")
+		}
+		if len(bodyText) > 128*1024 {
+			bodyText = bodyText[:128*1024]
 		}
 	}
 	scanText := title + "\n" + desc + "\n" + bodyText
@@ -1014,9 +1018,12 @@ func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *Decl
 		torque = m[1] + " Nm"
 	}
 
-	tables, _ := wave3CyclingExtractHTMLTables(doc, "table", 3, 25, 8)
+	var tables []string
+	if indexFoldASCIIExtract(domTarget, "<table") >= 0 {
+		tables, _ = wave3CyclingExtractHTMLTables(doc, "table", 3, 25, 8)
+	}
 	dlMap := map[string]string{}
-	if doc != nil {
+	if doc != nil && indexFoldASCIIExtract(domTarget, "<dl") >= 0 {
 		dlMap = doc.DLMap("dl")
 	}
 
@@ -1089,19 +1096,22 @@ func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *Decl
 		wave3CyclingAddLink(&links, seenLinks, prod.URL, baseURL)
 		rec["url"] = prod.URL
 	}
-	if len(tables) == 0 && len(bullets) <= 1 {
-		prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
-		if prose == "" && desc == "" {
-			return nil
-		}
-		if prose != "" {
-			blocks = append(blocks, "## Overview\n\n"+prose)
-		}
-		for _, l := range pLinks {
-			wave3CyclingAddLink(&links, seenLinks, l, baseURL)
-		}
-	} else if desc != "" {
-		blocks = append(blocks, "## Overview\n\n"+desc)
+	prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
+	if len(tables) == 0 && len(bullets) <= 1 && prose == "" && desc == "" {
+		return nil
+	}
+	for _, l := range pLinks {
+		wave3CyclingAddLink(&links, seenLinks, l, baseURL)
+	}
+	var overviewParts []string
+	if desc != "" {
+		overviewParts = append(overviewParts, desc)
+	}
+	if prose != "" && (desc == "" || !strings.Contains(prose, desc)) {
+		overviewParts = append(overviewParts, prose)
+	}
+	if len(overviewParts) > 0 {
+		blocks = append(blocks, "## Overview\n\n"+strings.Join(overviewParts, "\n\n"))
 	}
 
 	return &DeclarativePostFetchResult{
@@ -1117,9 +1127,14 @@ func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *Decl
 // ── #351 US E-Bike OEMs ─────────────────────────────────────────────────────────────────────────
 
 func wave3CyclingExtractUSEbikeOEMHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CyclingMaxHTMLBytes)
 	nodes := wave3CyclingExtractJSONLDNodes(rawHTML)
 	prod := wave3CyclingExtractProductJSONLD(nodes, baseURL)
+	desc := wave3CyclingExtractMetaDesc(rawHTML)
+	if desc == "" && prod != nil {
+		desc = prod.Description
+	}
+	slimHTML := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slimHTML, 512*1024)
 
 	title := wave3CyclingExtractTitle(doc, rawHTML)
 	if title == "" && prod != nil {
@@ -1128,16 +1143,15 @@ func wave3CyclingExtractUSEbikeOEMHTML(rawHTML, baseURL, extractorID string) *De
 	if title == "" {
 		return nil
 	}
-	desc := wave3CyclingExtractMetaDesc(rawHTML)
-	if desc == "" && prod != nil {
-		desc = prod.Description
-	}
 
 	bodyText := ""
 	if doc != nil {
 		bodyText = doc.Text("main")
 		if bodyText == "" {
 			bodyText = doc.Text("body")
+		}
+		if len(bodyText) > 128*1024 {
+			bodyText = bodyText[:128*1024]
 		}
 	}
 	scanText := title + "\n" + desc + "\n" + bodyText
@@ -1221,19 +1235,22 @@ func wave3CyclingExtractUSEbikeOEMHTML(rawHTML, baseURL, extractorID string) *De
 		wave3CyclingAddLink(&links, seenLinks, prod.URL, baseURL)
 		rec["url"] = prod.URL
 	}
-	if len(tables) == 0 && len(bullets) <= 1 {
-		prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
-		if prose == "" && desc == "" {
-			return nil
-		}
-		if prose != "" {
-			blocks = append(blocks, "## Overview\n\n"+prose)
-		}
-		for _, l := range pLinks {
-			wave3CyclingAddLink(&links, seenLinks, l, baseURL)
-		}
-	} else if desc != "" {
-		blocks = append(blocks, "## Overview\n\n"+desc)
+	prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
+	if len(tables) == 0 && len(bullets) <= 1 && prose == "" && desc == "" {
+		return nil
+	}
+	for _, l := range pLinks {
+		wave3CyclingAddLink(&links, seenLinks, l, baseURL)
+	}
+	var overviewParts []string
+	if desc != "" {
+		overviewParts = append(overviewParts, desc)
+	}
+	if prose != "" && (desc == "" || !strings.Contains(prose, desc)) {
+		overviewParts = append(overviewParts, prose)
+	}
+	if len(overviewParts) > 0 {
+		blocks = append(blocks, "## Overview\n\n"+strings.Join(overviewParts, "\n\n"))
 	}
 
 	return &DeclarativePostFetchResult{
@@ -1354,68 +1371,175 @@ func wave3CyclingExtractQBPFrameHTML(rawHTML, probeLower, baseURL, urlLower, ext
 
 // ── #353 MTB Geometry Brands ────────────────────────────────────────────────────────────────────
 
+func wave3CyclingScanNuxtGeomKVLinear(src string, kv map[string]string, rows *[][]string, seenKeys map[string]bool) {
+	if src == "" || len(*rows) >= 20 {
+		return
+	}
+	n := len(src)
+	pos := 0
+	visits := 0
+	for pos < n && len(*rows) < 20 && visits < 25000 {
+		rel := strings.IndexByte(src[pos:], ':')
+		if rel < 0 {
+			break
+		}
+		colon := pos + rel
+		pos = colon + 1
+		visits++
+
+		// Scan backwards from colon for optional whitespace + optional quote + identifier
+		kEnd := colon - 1
+		for kEnd >= 0 && (src[kEnd] == ' ' || src[kEnd] == '\t') {
+			kEnd--
+		}
+		if kEnd < 0 {
+			continue
+		}
+		quoteChar := byte(0)
+		if src[kEnd] == '"' || src[kEnd] == '\'' {
+			quoteChar = src[kEnd]
+			kEnd--
+		}
+		kStart := kEnd
+		for kStart >= 0 && ((src[kStart] >= 'a' && src[kStart] <= 'z') || (src[kStart] >= 'A' && src[kStart] <= 'Z')) {
+			if kEnd-kStart >= 24 {
+				break
+			}
+			kStart--
+		}
+		kStart++
+		if kStart > kEnd {
+			continue
+		}
+		if quoteChar != 0 {
+			if kStart == 0 || src[kStart-1] != quoteChar {
+				continue
+			}
+		} else if kStart > 0 {
+			prev := src[kStart-1]
+			if prev != '{' && prev != ',' && prev != ' ' && prev != '\t' && prev != '\n' && prev != '\r' {
+				continue
+			}
+		}
+
+		rawKey := src[kStart : kEnd+1]
+		lk := strings.ToLower(rawKey)
+		switch lk {
+		case "reach", "stack", "headtubeangle", "seattubeangle", "chainstay", "chainstaylength", "wheelbase", "bbdrop", "standover", "fronttravel", "reartravel":
+		default:
+			continue
+		}
+
+		// Scan forward from colon+1 for optional whitespace + optional quote + numeric value
+		vStart := colon + 1
+		for vStart < n && (src[vStart] == ' ' || src[vStart] == '\t') {
+			vStart++
+		}
+		if vStart >= n {
+			continue
+		}
+		vQuote := byte(0)
+		if src[vStart] == '"' || src[vStart] == '\'' {
+			vQuote = src[vStart]
+			vStart++
+		}
+		vEnd := vStart
+		seenDot := false
+		for vEnd < n && vEnd-vStart < 24 {
+			c := src[vEnd]
+			if c >= '0' && c <= '9' {
+				vEnd++
+				continue
+			}
+			if c == '.' && !seenDot && vEnd > vStart {
+				seenDot = true
+				vEnd++
+				continue
+			}
+			break
+		}
+		if vEnd == vStart || src[vEnd-1] == '.' {
+			continue
+		}
+		if vQuote != 0 {
+			if vEnd >= n || src[vEnd] != vQuote {
+				continue
+			}
+		} else if vEnd < n {
+			next := src[vEnd]
+			if next != ',' && next != '}' && next != ']' && next != ' ' && next != '\t' && next != '\n' && next != '\r' && next != ';' {
+				continue
+			}
+		}
+
+		k := SanitizeSchemaPlainField(rawKey, 40)
+		v := SanitizeSchemaPlainField(src[vStart:vEnd], 32)
+		if k == "" || v == "" || seenKeys[lk] {
+			continue
+		}
+		seenKeys[lk] = true
+		kv[k] = v
+		*rows = append(*rows, []string{k, v})
+	}
+}
+
 func wave3CyclingExtractNuxtGeometry(rawHTML string) (map[string]string, [][]string) {
 	if indexFoldASCIIExtract(rawHTML, "__nuxt") < 0 {
 		return nil, nil
 	}
 	kv := make(map[string]string)
 	var rows [][]string
+	seenKeys := make(map[string]bool)
 
-	if m := wave3CyclingRxNuxtData.FindStringSubmatch(rawHTML); len(m) >= 2 {
-		if parsed, ok := decodeJSONWithNumbers([]byte(strings.TrimSpace(m[1]))); ok && parsed != nil {
-			var walk func(v any, depth int)
-			walk = func(v any, depth int) {
-				if depth > 8 || len(rows) >= 20 {
-					return
+	// 1. Bounded linear scan of <script id="__NUXT_DATA__">...</script> (no full-tree JSON unmarshal)
+	for _, needle := range []string{`id="__nuxt_data__"`, `id='__nuxt_data__'`} {
+		if idx := indexFoldASCIIExtract(rawHTML, needle); idx >= 0 {
+			gt := strings.IndexByte(rawHTML[idx:], '>')
+			if gt >= 0 {
+				bodyStart := idx + gt + 1
+				maxSlice := bodyStart + 512*1024
+				if maxSlice > len(rawHTML) {
+					maxSlice = len(rawHTML)
 				}
-				switch tv := v.(type) {
-				case map[string]any:
-					for k, val := range tv {
-						lk := strings.ToLower(k)
-						if lk == "reach" || lk == "stack" || lk == "headtubeangle" || lk == "seattubeangle" || lk == "chainstay" || lk == "wheelbase" || lk == "bbdrop" || lk == "fronttravel" || lk == "reartravel" {
-							sv := wave3CyclingPlain(val, 40)
-							if sv != "" {
-								kv[k] = sv
-								rows = append(rows, []string{k, sv})
-							}
-						} else {
-							walk(val, depth+1)
-						}
-					}
-				case []any:
-					for _, el := range tv {
-						walk(el, depth+1)
-					}
+				window := rawHTML[bodyStart:maxSlice]
+				if endRel := indexFoldASCIIExtract(window, "</script"); endRel >= 0 {
+					window = window[:endRel]
 				}
+				wave3CyclingScanNuxtGeomKVLinear(window, kv, &rows, seenKeys)
+				break
 			}
-			walk(parsed, 0)
 		}
 	}
 
-	// Also scan Nuxt 2 window.__NUXT__ literals when __NUXT_DATA__ JSON isn't used.
-	if len(rows) == 0 && strings.Contains(rawHTML, "__NUXT__") {
-		seenKeys := make(map[string]bool)
-		for _, m := range wave3CyclingRxNuxtKV.FindAllStringSubmatch(rawHTML, 25) {
-			if len(m) < 3 {
-				continue
+	// 2. Bounded linear scan of window.__NUXT__ literals
+	if len(rows) == 0 {
+		if idx := indexFoldASCIIExtract(rawHTML, "window.__nuxt__"); idx >= 0 {
+			maxSlice := idx + 256*1024
+			if maxSlice > len(rawHTML) {
+				maxSlice = len(rawHTML)
 			}
-			k := SanitizeSchemaPlainField(m[1], 40)
-			v := SanitizeSchemaPlainField(m[2], 32)
-			if k == "" || v == "" || seenKeys[k] {
-				continue
+			window := rawHTML[idx:maxSlice]
+			if endRel := indexFoldASCIIExtract(window, "</script"); endRel >= 0 {
+				window = window[:endRel]
 			}
-			seenKeys[k] = true
-			kv[k] = v
-			rows = append(rows, []string{k, v})
+			wave3CyclingScanNuxtGeomKVLinear(window, kv, &rows, seenKeys)
 		}
 	}
+
 	return kv, rows
 }
 
 func wave3CyclingExtractMTBGeometryHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CyclingMaxHTMLBytes)
 	nodes := wave3CyclingExtractJSONLDNodes(rawHTML)
 	prod := wave3CyclingExtractProductJSONLD(nodes, baseURL)
+	desc := wave3CyclingExtractMetaDesc(rawHTML)
+	if desc == "" && prod != nil {
+		desc = prod.Description
+	}
+	nuxtKV, nuxtRows := wave3CyclingExtractNuxtGeometry(rawHTML)
+
+	slimHTML := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slimHTML, 512*1024)
 
 	title := wave3CyclingExtractTitle(doc, rawHTML)
 	if title == "" && prod != nil {
@@ -1424,13 +1548,8 @@ func wave3CyclingExtractMTBGeometryHTML(rawHTML, probeLower, baseURL, urlLower, 
 	if title == "" {
 		return nil
 	}
-	desc := wave3CyclingExtractMetaDesc(rawHTML)
-	if desc == "" && prod != nil {
-		desc = prod.Description
-	}
 
 	tables, parsedTables := wave3CyclingExtractHTMLTables(doc, "table", 4, 25, 10)
-	nuxtKV, nuxtRows := wave3CyclingExtractNuxtGeometry(rawHTML)
 
 	var bullets []string
 	var recs []map[string]any
@@ -2048,12 +2167,13 @@ func wave3CyclingStateSlug(stateName string) string {
 }
 
 func wave3CyclingExtractEBikeStateLawsHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CyclingMaxHTMLBytes)
+	desc := wave3CyclingExtractMetaDesc(rawHTML)
+	slimHTML := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slimHTML, 512*1024)
 	title := wave3CyclingExtractTitle(doc, rawHTML)
 	if title == "" {
 		return nil
 	}
-	desc := wave3CyclingExtractMetaDesc(rawHTML)
 	prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
 	tables, _ := wave3CyclingExtractHTMLTables(doc, "table", 3, 25, 8)
 	if prose == "" && len(tables) == 0 && desc == "" {
@@ -2067,7 +2187,7 @@ func wave3CyclingExtractEBikeStateLawsHTML(rawHTML, baseURL, urlLower, extractor
 		stateName = "Minnesota"
 	case strings.Contains(urlLower, "app.leg.wa.gov"):
 		stateName = "Washington"
-	case strings.Contains(urlLower, "leg.colorado.gov"):
+	case strings.Contains(urlLower, "content.leg.colorado.gov") || strings.Contains(urlLower, "leg.colorado.gov"):
 		stateName = "Colorado"
 	default:
 		if m := wave3CyclingRxStateName.FindStringSubmatch(title + "\n" + desc); len(m) >= 2 {

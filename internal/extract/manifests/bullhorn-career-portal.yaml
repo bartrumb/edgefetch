@@ -8,7 +8,7 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25"
+  - "https://public-rest91.bullhornstaffing.com/rest-services/1VCNF4/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25"
 
 routes:
   # Public Bullhorn REST JobOrder search or entity lookup

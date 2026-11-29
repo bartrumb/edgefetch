@@ -11,8 +11,8 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://ocw.instructure.com/api/v1/courses/44012"
-  - "https://lor.instructure.com/"
+  - "https://mit.instructure.com/search/all_courses"
+  - "https://mit.instructure.com/api/v1/courses/694"
 
 routes:
   - match:

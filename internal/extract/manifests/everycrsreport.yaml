@@ -58,6 +58,8 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: text
       accept: text/plain
+      headers:
+        Range: bytes=0-524287
       maxBytes: 1048576
     extract:
       textMode: everycrs_csv

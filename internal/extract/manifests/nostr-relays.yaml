@@ -6,13 +6,14 @@ description: "Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 
 domains:
   - relay.damus.io
   - nos.lol
+  - purplepag.es
   - relay.primal.net
   - njump.me
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
   - "https://nos.lol/"
-  - "https://relay.primal.net/"
+  - "https://purplepag.es/"
   - "https://relay.damus.io/"
   - "https://njump.me/nevent1qqsyt343xphyh8txwnqyh7jgynl345f35uh5mqnmuedm7uaszclkh7svenvty"
 
@@ -21,6 +22,7 @@ routes:
       hosts:
         - relay.damus.io
         - nos.lol
+        - purplepag.es
         - relay.primal.net
       maxSegments: 0
     twin:

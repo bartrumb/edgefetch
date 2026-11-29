@@ -127,6 +127,7 @@ import {
   decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
+  isSchemeDowngradeError,
   isSsrfBlockedError,
   MARKDOWN_FOR_AGENTS_ACCEPT,
   resolveValidatedFinalUrl,
@@ -304,7 +305,9 @@ export interface ExtractedDocument {
   truncated?: boolean;
   nextCursor?: string;
   inertiaHydrated?: boolean;
+  unhydratedCsrShell?: boolean;
   authoritative?: boolean;
+  skipOverlayEnrichment?: boolean;
   warnings?: string[];
   markdown: string;
   text: string;
@@ -489,7 +492,9 @@ export function extractHtmlDocument(
       truncated?: boolean;
       nextCursor?: string;
       inertiaHydrated?: boolean;
+      unhydratedCsrShell?: boolean;
       authoritative?: boolean;
+      skipOverlayEnrichment?: boolean;
       markdown?: string;
       text?: string;
       links?: string[];
@@ -533,7 +538,9 @@ export function extractHtmlDocument(
     ...(rawDoc.truncated ? { truncated: true } : {}),
     ...(rawDoc.nextCursor ? { nextCursor: rawDoc.nextCursor } : {}),
     ...(rawDoc.inertiaHydrated ? { inertiaHydrated: true } : {}),
+    ...(rawDoc.unhydratedCsrShell ? { unhydratedCsrShell: true } : {}),
     ...(rawDoc.authoritative ? { authoritative: true } : {}),
+    ...(rawDoc.skipOverlayEnrichment ? { skipOverlayEnrichment: true } : {}),
     markdown: rawDoc.markdown ?? '',
     text: rawDoc.text ?? '',
     links: rawDoc.links ?? [],
@@ -3150,6 +3157,24 @@ function parsePolite5xxRetryDelayMs(rawRetryAfter: string | undefined, nowMs: nu
   return 200;
 }
 
+const SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE =
+  /fetch failed|the operation was aborted due to timeout|\btimed out\b|\btimeout\b|\beconnreset\b|\betimedout\b|\beconnrefused\b|\bepipe\b|\behostunreach\b|\benetunreach\b|socket hang up|connection reset|premature close|other side closed|\bund_err_/i;
+
+function isTransientSocketOrTimeoutProblem(problem: string): boolean {
+  if (!problem) return false;
+  if (
+    isDnsNotFoundError(undefined, problem) ||
+    isSsrfBlockedError(undefined, problem) ||
+    isSchemeDowngradeError(undefined, problem) ||
+    /maxseconds budget exhausted|robots\.txt|content-signal|disallowed|redirect loop|more than \d+ redirects|cross_origin_redirect_blocked/i.test(
+      problem,
+    )
+  ) {
+    return false;
+  }
+  return SCRAPE_TRANSIENT_SOCKET_OR_TIMEOUT_RE.test(problem);
+}
+
 async function runPdfOcrFallback(params: {
   url: string;
   ocrParam: 'auto' | 'always';
@@ -5212,7 +5237,7 @@ export async function executeScrapeCall(params: {
         const twinRes = await executeHubFetch(
           target,
           JSON.stringify({
-            maxSeconds: 30,
+            maxSeconds: 45,
             options: {
               includeBody: true,
               respectRobots: true,
@@ -5259,7 +5284,7 @@ export async function executeScrapeCall(params: {
         const twinRes = await executeHubFetch(
           target,
           JSON.stringify({
-            maxSeconds: 30,
+            maxSeconds: 45,
             options: {
               includeBody: true,
               respectRobots: true,
@@ -6054,35 +6079,65 @@ export async function executeScrapeCall(params: {
   };
   let item: Record<string, unknown> = parsedReply.results?.[0] ?? {};
 
-  // Polite 1-retry on transient origin HTTP `502`/`503`/`504` (NEVER on WAF challenges, robots/SSRF/DNS blocks, or Retry-After > 2s!)
-  if (
+  // Polite 1-retry on transient origin HTTP `502`/`503`/`504` OR transient read-only GET/HEAD socket error / timeout
+  // (`outcome === 'error' && status === 0`, NEVER on WAF challenges, robots/SSRF/DNS blocks, 4xx, or Retry-After > 2s!)
+  const itemStatusNum = Number(item.status ?? 0);
+  const reqMethodUpper = String((fetchCall.requests[0] as { method?: string } | undefined)?.method ?? 'GET')
+    .trim()
+    .toUpperCase();
+  const isReadOnlyGetOrHead = reqMethodUpper === 'GET' || reqMethodUpper === 'HEAD';
+  const isTransient5xxCandidate =
     item.outcome !== 'ok' &&
-    (item.status === 502 || item.status === 503 || item.status === 504) &&
-    timeoutMsOpt > 1_000
-  ) {
+    (itemStatusNum === 502 || itemStatusNum === 503 || itemStatusNum === 504) &&
+    timeoutMsOpt > 1_000;
+  const isTransientSocketCandidate =
+    isReadOnlyGetOrHead &&
+    item.outcome === 'error' &&
+    itemStatusNum === 0 &&
+    item.transientRetried !== true &&
+    item.truncated !== true &&
+    timeoutMsOpt >= 1_500;
+
+  if (isTransient5xxCandidate || isTransientSocketCandidate) {
     const firstProb = String(item.problem ?? '');
     const firstRawBody = typeof item.body === 'string' && item.bodyEncoding !== 'base64' ? item.body : '';
     const firstWaf =
       (item.waf && typeof item.waf === 'object' ? (item.waf as WafClassification) : null) ??
-      classifyWafAndChallenge({ status: Number(item.status), rawBody: firstRawBody });
+      classifyWafAndChallenge({ status: itemStatusNum, rawBody: firstRawBody });
     const isRobotsOrPolicyBlock =
       item.outcome === 'challenge' ||
       item.outcome === 'robots_disallowed' ||
       item.outcome === 'content_signal_disallowed' ||
       item.outcome === 'skip' ||
+      item.outcome === 'blocked' ||
+      item.outcome === 'dns_not_found' ||
+      item.outcome === 'not_tried' ||
       Boolean(firstWaf) ||
       /robots\.txt|content-signal/i.test(firstProb) ||
       isDnsNotFoundError(item.outcome, firstProb) ||
-      isSsrfBlockedError(item.outcome, firstProb);
-    const itemHdrs =
-      item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
-        ? (item.headers as Record<string, string | undefined>)
-        : undefined;
-    const rawRetryAfterHdr =
-      typeof item.retryAfter === 'string' && item.retryAfter.trim()
-        ? item.retryAfter
-        : (itemHdrs?.['retry-after'] ?? itemHdrs?.['Retry-After'] ?? fetchResUsed.retryAfter);
-    const retryDelayMs = !isRobotsOrPolicyBlock ? parsePolite5xxRetryDelayMs(rawRetryAfterHdr, now) : null;
+      isSsrfBlockedError(item.outcome, firstProb, item.blockedReason) ||
+      isSchemeDowngradeError(item.outcome, firstProb, item.blockedReason);
+    let retryDelayMs: number | null = null;
+    if (!isRobotsOrPolicyBlock) {
+      if (isTransient5xxCandidate) {
+        const itemHdrs =
+          item.headers && typeof item.headers === 'object' && !Array.isArray(item.headers)
+            ? (item.headers as Record<string, string | undefined>)
+            : undefined;
+        const rawRetryAfterHdr =
+          typeof item.retryAfter === 'string' && item.retryAfter.trim()
+            ? item.retryAfter
+            : (itemHdrs?.['retry-after'] ?? itemHdrs?.['Retry-After'] ?? fetchResUsed.retryAfter);
+        retryDelayMs = parsePolite5xxRetryDelayMs(rawRetryAfterHdr, now);
+      } else if (isTransientSocketCandidate && isTransientSocketOrTimeoutProblem(firstProb)) {
+        const politeMs = Math.max(1_000, hostAdapterPolicy.minIntervalMs ?? 0);
+        const checkNow = params.now ?? Date.now();
+        const remainingBudgetMs = now + timeoutMsOpt - checkNow;
+        if (politeMs + 500 <= remainingBudgetMs) {
+          retryDelayMs = politeMs;
+        }
+      }
+    }
     if (retryDelayMs !== null) {
       if (retryDelayMs > 0) {
         await sleepFn(retryDelayMs);
@@ -6091,7 +6146,7 @@ export async function executeScrapeCall(params: {
         target,
         JSON.stringify(fetchCall),
         site,
-        `${source}:retry-5xx`,
+        isTransient5xxCandidate ? `${source}:retry-5xx` : `${source}:retry-transient`,
         retentionMode,
         true,
         collectionId,
@@ -7467,9 +7522,11 @@ export async function executeScrapeCall(params: {
   };
 
   const isAuthoritativeAdapter = Boolean(extracted?.authoritative);
+  const skipOverlayEnrichment = Boolean(extracted?.skipOverlayEnrichment);
 
   if (
     !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7553,6 +7610,7 @@ export async function executeScrapeCall(params: {
     }
   } else if (
     !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7625,6 +7683,7 @@ export async function executeScrapeCall(params: {
     }
   } else if (
     !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7650,6 +7709,7 @@ export async function executeScrapeCall(params: {
     }
   } else if (
     !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7675,6 +7735,7 @@ export async function executeScrapeCall(params: {
     }
   } else if (
     !isAuthoritativeAdapter &&
+    !skipOverlayEnrichment &&
     !detectOnlyJsonLdOnly &&
     !hasCustomContentScoping &&
     isHtmlBody &&
@@ -7956,7 +8017,7 @@ export async function executeScrapeCall(params: {
     !ssrHydrated &&
     !hydratedFromJobPostingJsonLd &&
     !ytWatchStaticMeta &&
-    extracted?.extractorId !== 'nfpa' &&
+    !extracted?.extractorId &&
     !isDeadWorkdayJobShell &&
     effectiveRenderMode === 'auto' &&
     item.rendered !== true &&
@@ -8447,6 +8508,7 @@ export async function executeScrapeCall(params: {
     !isPdfResponse &&
     !customShopifyDoc &&
     !ssrHydrated &&
+    !extracted?.unhydratedCsrShell &&
     bodyWordsBeforeRescue < 50 &&
     prelimDescription &&
     metaDescWords >= 18 &&

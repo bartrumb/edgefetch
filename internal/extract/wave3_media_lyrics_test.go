@@ -560,3 +560,25 @@ func TestWave3MediaLyricsR7MarkdownHardening(t *testing.T) {
 		t.Fatalf("imdb_datasets_tsv Records[0] must keep unescaped header key and cell value, got %+v", imdbDoc.Records[0])
 	}
 }
+
+func TestWave3MediaLyricsM7AZLyricsCommentFormats(t *testing.T) {
+	registerWave3MediaLyricsHTMLModes()
+
+	// 1. Live azlyrics.com format: comment INSIDE unclassed <div>
+	azLiveHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><div class="ringtone"></div><b>"Never Gonna Give You Up"</b><br><br><div>
+<!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. -->
+We're no strangers to love<br>
+You know the rules and so do I
+</div></body></html>`
+	resLive := Wave3MediaLyricsRunHTML("genius_lyrics_html", azLiveHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
+	if resLive == nil || !strings.Contains(resLive.Markdown, "We're no strangers to love") || !strings.Contains(resLive.Markdown, "You know the rules and so do I") || resLive.Author != "Rick Astley" {
+		t.Fatalf("azlyrics comment-inside-div failed: %+v", resLive)
+	}
+
+	// 2. Legacy format: comment BEFORE <div>
+	azLegacyHTML := `<!doctype html><html><head><title>Rick Astley - Never Gonna Give You Up Lyrics | AZLyrics.com</title></head><body><div class="lyricsh"><h2><b>Rick Astley Lyrics</b></h2></div><!-- Usage of azlyrics.com content by any third-party lyrics provider is prohibited by our licensing agreement. Sorry about that. --><div>A full commitment's what I'm thinking of<br>You wouldn't get this from any other guy</div></body></html>`
+	resLegacy := Wave3MediaLyricsRunHTML("genius_lyrics_html", azLegacyHTML, "https://www.azlyrics.com/lyrics/rickastley/nevergonnagiveyouup.html", "genius-lyrics")
+	if resLegacy == nil || !strings.Contains(resLegacy.Markdown, "A full commitment's what I'm thinking of") {
+		t.Fatalf("azlyrics comment-before-div compatibility failed: %+v", resLegacy)
+	}
+}

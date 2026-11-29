@@ -104,6 +104,36 @@ func wave3StoreDefaultExtractorID(mode string) string {
 	}
 }
 
+func wave3StoreMatchesModePrefilter(mode, rawHTML string) bool {
+	probe256K := rawHTML
+	if len(probe256K) > 256*1024 {
+		probe256K = probe256K[:256*1024]
+	}
+	switch mode {
+	case "shopify_hydrogen_html":
+		return containsAnyFoldASCIIExtract(probe256K, "__remixcontext")
+	case "recharge_bold_subscriptions_html":
+		return containsAnyFoldASCIIExtract(rawHTML,
+			"rechargecdn.com", "rechargepayments.com", "rc-widget", "rc-selling-plans",
+			"variant-purchase-selector", "selling_plans_size", "selling_plan_groups",
+			"boldapps.net", "bold-subscriptions", "bold_subscriptions", "bold-ro__", "bsub-widget",
+		)
+	case "aftership_tracking_html":
+		if containsAnyFoldASCIIExtract(probe256K, "aftership") {
+			return true
+		}
+		return containsAnyFoldASCIIExtract(rawHTML, "__next_data__") && containsAnyFoldASCIIExtract(probe256K, "tracking", "checkpoint")
+	case "branded_tracking_pack_html":
+		return containsAnyFoldASCIIExtract(probe256K, "narvar", "parcelpanel", "routeapp.io", "tracking.route.com", "route tracking", "malomo", "wonderment")
+	case "gorgias_reamaze_html":
+		return containsAnyFoldASCIIExtract(rawHTML, "gorgias.help", "gorgias-help", "reamaze.com") || containsAnyFoldASCIIExtract(probe256K, "reamaze")
+	case "klaviyo_attentive_forms_html":
+		return containsAnyFoldASCIIExtract(rawHTML, "static.klaviyo.com", "klaviyo.js", "klaviyo-form", "_learnq", "cdn.attn.tv", "attn.tv")
+	default:
+		return true
+	}
+}
+
 // Wave3StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
 // Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
 func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -121,6 +151,9 @@ func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 	}
 	trimmed := strings.TrimLeft(rawHTML, " \t\r\n")
 	if trimmed == "" || trimmed[0] == '{' || trimmed[0] == '[' {
+		return nil
+	}
+	if !wave3StoreMatchesModePrefilter(mode, rawHTML) {
 		return nil
 	}
 	if wave3StoreHasNegativeShell(rawHTML, baseURL) {
@@ -1654,18 +1687,51 @@ func wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID string) 
 func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	low := wave3StoreLowerProbe(rawHTML, 256*1024)
 	isGorgias := strings.Contains(low, "assets.gorgias.help") || strings.Contains(low, "gorgias.help") || strings.Contains(low, "gorgias-help")
-	isReamaze := strings.Contains(low, "cdn.reamaze.com") || strings.Contains(low, "reamaze.com") || strings.Contains(low, "topic-index") && strings.Contains(low, "reamaze")
+	if !isGorgias && len(rawHTML) > 256*1024 {
+		isGorgias = indexFoldASCIIExtract(rawHTML, "gorgias.help") >= 0 || indexFoldASCIIExtract(rawHTML, "gorgias-help") >= 0
+	}
+	isReamaze := strings.Contains(low, "cdn.reamaze.com") || strings.Contains(low, "reamaze.com") || (strings.Contains(low, "topic-index") && strings.Contains(low, "reamaze"))
 	if !isGorgias && !isReamaze {
 		return nil
 	}
 
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
+	var doc *HTMLDoc
+	ensureDoc := func() *HTMLDoc {
+		if doc == nil {
+			slim := stripScriptsAndStylesDeclHTML(rawHTML)
+			if len(slim) > 512*1024 {
+				slim = truncateUTF8SafeFullDocGo(slim, 512*1024)
+			}
+			doc = ParseHTMLDoc(slim, 512*1024)
+		}
+		return doc
+	}
 	var md []string
 	var recs []map[string]any
 	var links []string
 	seenLinks := map[string]bool{}
 	title := ""
 	desc := ""
+
+	resolveGorgiasSlugURL := func(m map[string]any) string {
+		if m == nil {
+			return ""
+		}
+		if direct := wave3StoreFirstNonEmpty(wave3StorePlain(m["url"], 400), wave3StorePlain(m["path"], 400)); direct != "" {
+			return wave3StoreResolveURL(direct, baseURL)
+		}
+		slug := strings.Trim(wave3StorePlain(m["slug"], 200), "/")
+		if slug == "" {
+			return ""
+		}
+		if u, err := url.Parse(baseURL); err == nil && u.Scheme != "" && u.Host != "" {
+			if idxArt := strings.Index(u.Path, "/articles/"); idxArt >= 0 {
+				return wave3StoreResolveURL(u.Path[:idxArt+len("/articles/")]+slug, baseURL)
+			}
+			return wave3StoreResolveURL("/articles/"+slug, baseURL)
+		}
+		return ""
+	}
 
 	if isGorgias {
 		// Parse Gorgias __NEXT_DATA__
@@ -1696,16 +1762,98 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 							}
 						}
 						if len(recs) == 0 {
+							var articleItems []string
 							var navItems []string
-							for _, rawCat := range wave3StoreAsSlice(pp["categories"]) {
-								if cm := wave3StoreAsMap(rawCat); cm != nil {
-									cn := wave3StoreFirstNonEmpty(wave3StorePlain(cm["name"], 140), wave3StorePlain(cm["title"], 140))
-									if cn != "" {
-										navItems = append(navItems, "- "+escapeDeclMarkdownBrackets(cn))
-										recs = append(recs, map[string]any{"type": "category", "platform": "gorgias", "name": cn})
+							seenCats := map[string]bool{}
+
+							if selCat := wave3StoreAsMap(pp["selectedCategory"]); selCat != nil {
+								if ct := wave3StoreFirstNonEmpty(wave3StorePlain(selCat["name"], 220), wave3StorePlain(selCat["title"], 220)); ct != "" {
+									title = ct
+								}
+								if cd := wave3StoreFirstNonEmpty(wave3StorePlain(selCat["description"], 300), wave3StorePlain(selCat["subtitle"], 300)); cd != "" {
+									desc = cd
+								}
+							}
+
+							childArticles := wave3StoreAsSlice(pp["childrenArticles"])
+							if len(childArticles) == 0 {
+								if selCat := wave3StoreAsMap(pp["selectedCategory"]); selCat != nil {
+									childArticles = wave3StoreAsSlice(selCat["childrenArticles"])
+									if len(childArticles) == 0 {
+										childArticles = wave3StoreAsSlice(selCat["articles"])
 									}
 								}
 							}
+							for _, rawArt := range childArticles {
+								if len(recs) >= wave3StoreMaxRecords {
+									break
+								}
+								am := wave3StoreAsMap(rawArt)
+								if am == nil {
+									continue
+								}
+								at := wave3StoreFirstNonEmpty(wave3StorePlain(am["title"], 200), wave3StorePlain(am["name"], 200))
+								if at == "" {
+									continue
+								}
+								au := resolveGorgiasSlugURL(am)
+								ax := wave3StoreFirstNonEmpty(wave3StorePlain(am["excerpt"], 240), wave3StorePlain(am["description"], 240), wave3StorePlain(am["summary"], 240))
+								line := "- " + escapeDeclMarkdownBrackets(at)
+								if au != "" {
+									line = fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(at), au)
+									wave3StoreAppendLink(&links, seenLinks, au)
+								}
+								if ax != "" {
+									line += " — " + escapeDeclMarkdownBrackets(ax)
+								}
+								articleItems = append(articleItems, line)
+								rec := map[string]any{"type": "article", "platform": "gorgias", "title": at}
+								if title != "" {
+									rec["category"] = title
+								}
+								if au != "" {
+									rec["url"] = au
+								}
+								if ax != "" {
+									rec["excerpt"] = ax
+								}
+								recs = append(recs, rec)
+							}
+
+							appendCategories := func(rawCats []any) {
+								for _, rawCat := range rawCats {
+									cm := wave3StoreAsMap(rawCat)
+									if cm == nil {
+										continue
+									}
+									cn := wave3StoreFirstNonEmpty(wave3StorePlain(cm["name"], 140), wave3StorePlain(cm["title"], 140))
+									if cn == "" {
+										continue
+									}
+									ck := strings.ToLower(cn)
+									if seenCats[ck] {
+										continue
+									}
+									seenCats[ck] = true
+									cu := resolveGorgiasSlugURL(cm)
+									if cu != "" {
+										navItems = append(navItems, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(cn), cu))
+										wave3StoreAppendLink(&links, seenLinks, cu)
+									} else {
+										navItems = append(navItems, "- "+escapeDeclMarkdownBrackets(cn))
+									}
+									if len(recs) < wave3StoreMaxRecords {
+										catRec := map[string]any{"type": "category", "platform": "gorgias", "name": cn}
+										if cu != "" {
+											catRec["url"] = cu
+										}
+										recs = append(recs, catRec)
+									}
+								}
+							}
+							appendCategories(wave3StoreAsSlice(pp["categories"]))
+							appendCategories(wave3StoreAsSlice(pp["sidebarCategories"]))
+
 							for _, rawNav := range wave3StoreAsSlice(pp["headerNavigationItems"]) {
 								if nm2 := wave3StoreAsMap(rawNav); nm2 != nil {
 									nt := wave3StorePlain(nm2["label"], 120)
@@ -1720,11 +1868,22 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 									}
 								}
 							}
-							if len(navItems) > 0 {
-								title = wave3StoreFirstNonEmpty(wave3StorePlain(doc.Text("h1"), 220), wave3StorePlain(doc.Text("title"), 220), "Gorgias Help Center")
+							if len(articleItems) > 0 || len(navItems) > 0 {
+								if title == "" {
+									d := ensureDoc()
+									title = wave3StoreFirstNonEmpty(wave3StorePlain(d.Text("h1"), 220), wave3StorePlain(d.Text("title"), 220), "Gorgias Help Center")
+								}
 								md = append(md, "# "+escapeDeclMarkdownBrackets(title))
 								md = append(md, "- **Help Center**: Gorgias")
-								md = append(md, "## Topics\n\n"+strings.Join(navItems, "\n"))
+								if desc != "" {
+									md = append(md, escapeDeclMarkdownBrackets(desc))
+								}
+								if len(articleItems) > 0 {
+									md = append(md, "## Articles\n\n"+strings.Join(articleItems, "\n"))
+								}
+								if len(navItems) > 0 {
+									md = append(md, "## Topics\n\n"+strings.Join(navItems, "\n"))
+								}
 							}
 						}
 					}
@@ -1735,23 +1894,24 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 
 	// Re:amaze branch (or Gorgias DOM fallback)
 	if len(md) == 0 {
+		d := ensureDoc()
 		platform := "Re:amaze"
 		if isGorgias {
 			platform = "Gorgias"
 		}
 		title = wave3StoreFirstNonEmpty(
-			wave3StorePlain(doc.Text(`h1[itemprop="name"]`), 250),
-			wave3StorePlain(doc.Text("h1"), 250),
-			wave3StorePlain(doc.Text("title"), 250),
+			wave3StorePlain(d.Text(`h1[itemprop="name"]`), 250),
+			wave3StorePlain(d.Text("h1"), 250),
+			wave3StorePlain(d.Text("title"), 250),
 		)
 		if title == "" {
 			return nil
 		}
 		bodyHTML := wave3StoreFirstNonEmpty(
-			doc.HTML(`[itemprop="text"]`),
-			doc.HTML(".kb-article-body"),
-			doc.HTML(".article-content"),
-			doc.HTML("article"),
+			d.HTML(`[itemprop="text"]`),
+			d.HTML(".kb-article-body"),
+			d.HTML(".article-content"),
+			d.HTML("article"),
 		)
 		bodyMD, bodyLinks := wave3StoreHTMLToMD(bodyHTML, baseURL)
 		for _, l := range bodyLinks {
@@ -1759,7 +1919,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 		}
 
 		var topicLines []string
-		for _, a := range doc.Select(".topic-index a, .content-list a, .kb-topic-list a", 30) {
+		for _, a := range d.Select(".topic-index a, .content-list a, .kb-topic-list a", 30) {
 			txt := wave3StoreCleanText(a.Text())
 			href, _ := a.Attr("href")
 			resolved := wave3StoreResolveURL(href, baseURL)

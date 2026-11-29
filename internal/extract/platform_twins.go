@@ -198,11 +198,45 @@ func isValidCpscQueryTermGo(s string, maxLen int) bool {
 	return true
 }
 
+func hasInvalidPercentEscapeGo(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' {
+			if i+2 >= len(s) || !isHexDigitGo(s[i+1]) || !isHexDigitGo(s[i+2]) {
+				return true
+			}
+			i += 2
+		}
+	}
+	return false
+}
+
+func isHexDigitGo(b byte) bool {
+	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
+}
+
 // CheckUnboundedTwinEndpointGuard blocks unfiltered saferproducts.gov/RestWebServices/Recall dumps (> 25 MiB)
 // that lack a valid bounded RecallNumber, ProductType, or ProductDescription query parameter.
 func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message string) {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
+	trimmed := strings.TrimSpace(rawURL)
+	u, err := url.Parse(trimmed)
 	if err != nil {
+		if schemeSep := strings.Index(trimmed, "://"); schemeSep > 0 {
+			rest := trimmed[schemeSep+3:]
+			slash := strings.IndexAny(rest, "/?#")
+			auth := rest
+			pathPart := "/"
+			if slash >= 0 {
+				auth = rest[:slash]
+				pathPart = rest[slash:]
+			}
+			if colon := strings.IndexByte(auth, ':'); colon >= 0 {
+				auth = auth[:colon]
+			}
+			h := strings.TrimSuffix(strings.ToLower(auth), ".")
+			if (h == "www.saferproducts.gov" || h == "saferproducts.gov") && hasInvalidPercentEscapeGo(pathPart) {
+				return true, "Malformed percent-encoding on saferproducts.gov endpoint."
+			}
+		}
 		return false, ""
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
@@ -343,13 +377,57 @@ func extractPageKeyEmbeddedConfig(scan string) *pageKeyEmbeddedConfig {
 	return nil
 }
 
+func isGenericPlatformFallbackForCompanionTwin(existingID string) bool {
+	if strings.HasPrefix(existingID, "schema-") {
+		return true
+	}
+	switch existingID {
+	case "shopify",
+		"woocommerce",
+		"bigcommerce-store",
+		"squarespace-commerce",
+		"sfcc-demandware",
+		"shopware-magento",
+		"shopify-hydrogen",
+		"wix-stores",
+		"prestashop",
+		"legacy-cart",
+		"headless-commerce",
+		"square-online",
+		"aem",
+		"townnews-blox",
+		"brightspot",
+		"wordpress-vip-newspack",
+		"hubspot-cms",
+		"headless-cms-delivery",
+		"status-page-pack",
+		"changelog-roadmap-pack",
+		"big-cartel",
+		"lightspeed-ecom",
+		"medusa",
+		"saleor",
+		"vtex",
+		"sap-commerce-occ",
+		"oracle-commerce",
+		"hcl-websphere-commerce",
+		"spree-solidus",
+		"ecwid",
+		"khoros-lithium":
+		return true
+	}
+	return false
+}
+
 // DiscoverPlatformCompanionTwin inspects bounded HTML and headers to discover a safe companion twin endpoint.
-// When `in.AllowPageKeyTwins` is false (default), `page-key` adapters (`algolia`, `bazaarvoice`, `powerreviews`,
-// `yext-locator`) are NEVER scanned or returned.
+// When `in.AllowPageKeyTwins` is false, `page-key` adapters (`algolia`, `bazaarvoice`, `powerreviews`,
+// `yext-locator`, etc.) are NEVER scanned or returned. Domain-specific adapters (and explicit `arc-xp` /
+// `smartetailing` / `gs1-us-datahub` / `recharge-bold-subscriptions` / `suspension-cockpit-compat`) suppress
+// companion twin discovery so generic platform twins (e.g. `aem`, `shopify-storefront-graphql`) do not preempt them.
 func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput) PlatformTwinCandidate {
-	switch strings.ToLower(strings.TrimSpace(in.ExistingExtractorID)) {
-	case "arc-xp", "smartetailing":
-		return PlatformTwinCandidate{}
+	if existingID := strings.ToLower(strings.TrimSpace(in.ExistingExtractorID)); existingID != "" {
+		if !isGenericPlatformFallbackForCompanionTwin(existingID) {
+			return PlatformTwinCandidate{}
+		}
 	}
 	pageU, err := url.Parse(strings.TrimSpace(in.PageURL))
 	if err != nil || strings.ToLower(pageU.Scheme) != "https" || pageU.User != nil {

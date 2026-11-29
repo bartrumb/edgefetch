@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
@@ -555,5 +556,36 @@ func TestWave3FinanceR7MarkdownHardening(t *testing.T) {
 	}
 	if !strings.Contains(emmaRes.Title, "[Phish]") {
 		t.Fatalf("msrb_emma_html Title must remain unescaped plain text, got %q", emmaRes.Title)
+	}
+}
+
+func TestWave3FinanceM7SECCompanyFactsStreamingLatency(t *testing.T) {
+	// Simulate a 3.86 MiB SEC EDGAR companyfacts JSON payload and verify json.NewDecoder streaming stops after 25 concepts in < 25ms.
+	var sb strings.Builder
+	sb.WriteString(`{"cik":320193,"entityName":"Apple Inc.","facts":{"us-gaap":{`)
+	obsChunk := strings.Repeat(`{"end":"2025-12-31","val":1000000,"accn":"0000320193-26-000001","fy":2025,"fp":"FY","form":"10-K","filed":"2026-01-30"},`, 60) +
+		`{"end":"2026-03-31","val":1234567,"accn":"0000320193-26-000010","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-05-01"}`
+	for i := 0; i < 540; i++ {
+		if i > 0 {
+			sb.WriteByte(',')
+		}
+		sb.WriteString(fmt.Sprintf(`"Concept%03d":{"label":"Concept %03d","units":{"USD":[%s]}}`, i, i, obsChunk))
+	}
+	sb.WriteString(`}}}`)
+	payload := []byte(sb.String())
+	if len(payload) < 3_500_000 {
+		t.Fatalf("expected >3.5 MiB test payload, got %d", len(payload))
+	}
+	start := time.Now()
+	doc, ok := FormatWave3FinanceJSONDoc("sec_xbrl_frames_json", payload, nil, "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json")
+	elapsed := time.Since(start)
+	if !ok || doc == nil || len(doc.Records) != 25 || doc.Truncated == nil || !*doc.Truncated {
+		t.Fatalf("sec_xbrl_frames_json streaming companyfacts failed: ok=%v doc=%+v", ok, doc)
+	}
+	if !strings.Contains(doc.Title, "Apple Inc.") || !strings.Contains(doc.Markdown, "320193") || !strings.Contains(doc.Markdown, "Concept000") {
+		t.Fatalf("unexpected streaming companyfacts doc: title=%q md=\n%s", doc.Title, doc.Markdown)
+	}
+	if elapsed > 25*time.Millisecond {
+		t.Fatalf("sec_xbrl_frames_json 3.86 MiB streaming exceeded 25ms budget: %v", elapsed)
 	}
 }

@@ -181,6 +181,17 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
+		headProbe := trimmed
+		if len(headProbe) > 16_384 {
+			headProbe = headProbe[:16_384]
+		}
+		if bytes.Contains(headProbe, []byte(`"facts"`)) && !bytes.Contains(headProbe, []byte(`"data"`)) {
+			if doc, handled := wave3FinFormatSECCompanyFactsStream(trimmed, origURL); handled && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
+				return wave3FinFinalizeDoc(doc), true
+			}
+		}
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -2067,6 +2078,213 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 	}
 
 	return nil, false
+}
+
+func wave3FinSkipJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if delim, ok := tok.(json.Delim); !ok || (delim != '{' && delim != '[') {
+		return nil
+	}
+	depth := 1
+	for depth > 0 {
+		t, errT := dec.Token()
+		if errT != nil {
+			return errT
+		}
+		if d, isDelim := t.(json.Delim); isDelim {
+			switch d {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+			}
+		}
+	}
+	return nil
+}
+
+func wave3FinFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec.UseNumber()
+
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, false
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		return nil, false
+	}
+
+	var entity, cik string
+	var tblRows [][]string
+	var records []map[string]any
+	totalConcepts := 0
+	sawMoreConcepts := false
+
+	for dec.More() {
+		kt, kErr := dec.Token()
+		if kErr != nil {
+			break
+		}
+		key, okK := kt.(string)
+		if !okK {
+			break
+		}
+		switch key {
+		case "error", "errors", "errorMessage":
+			var v any
+			if dec.Decode(&v) != nil {
+				return nil, false
+			}
+			if wave3FinPlain(v, 128) != "" {
+				return nil, false
+			}
+		case "data", "units":
+			return nil, false
+		case "cik":
+			var v any
+			if dec.Decode(&v) != nil {
+				goto doneStream
+			}
+			cik = wave3FinPlain(v, 20)
+		case "entityName":
+			var v any
+			if dec.Decode(&v) != nil {
+				goto doneStream
+			}
+			entity = wave3FinPlain(v, 160)
+		case "facts":
+			fTok, fErr := dec.Token()
+			if fErr != nil {
+				goto doneStream
+			}
+			if fd, okFD := fTok.(json.Delim); !okFD || fd != '{' {
+				goto doneStream
+			}
+			for dec.More() {
+				tt, tErr := dec.Token()
+				if tErr != nil {
+					goto doneStream
+				}
+				tax, okT := tt.(string)
+				if !okT {
+					goto doneStream
+				}
+				cTok, cErr := dec.Token()
+				if cErr != nil {
+					goto doneStream
+				}
+				if cd, okCD := cTok.(json.Delim); !okCD || cd != '{' {
+					if wave3FinSkipJSONValue(dec) != nil {
+						goto doneStream
+					}
+					continue
+				}
+				for dec.More() {
+					if len(records) >= wave3FinanceMaxRecords {
+						sawMoreConcepts = true
+						goto doneStream
+					}
+					ct, cTErr := dec.Token()
+					if cTErr != nil {
+						goto doneStream
+					}
+					tag, okTag := ct.(string)
+					if !okTag {
+						goto doneStream
+					}
+					totalConcepts++
+					var cObj map[string]any
+					if dec.Decode(&cObj) != nil {
+						goto doneStream
+					}
+					if cObj == nil {
+						continue
+					}
+					label := wave3FinPlain(cObj["label"], 160)
+					unitsMap, _ := cObj["units"].(map[string]any)
+					unitKeys := wave3FinOrderSECUnits(unitsMap)
+					unitName, end, val, form := "", "", "", ""
+					for _, uk := range unitKeys {
+						obsArr, okObs := unitsMap[uk].([]any)
+						if okObs && len(obsArr) > 0 {
+							if last, okL := obsArr[len(obsArr)-1].(map[string]any); okL {
+								unitName = uk
+								end = wave3FinPlain(last["end"], 24)
+								val = wave3FinPlain(last["val"], 40)
+								form = wave3FinPlain(last["form"], 20)
+								break
+							}
+						}
+					}
+					if unitName == "" {
+						continue
+					}
+					tblRows = append(tblRows, []string{tax, tag, unitName, end, val, form})
+					records = append(records, map[string]any{
+						"taxonomy": tax,
+						"tag":      tag,
+						"label":    label,
+						"unit":     unitName,
+						"end":      end,
+						"val":      val,
+						"form":     form,
+					})
+				}
+				// Closing '}' of this taxonomy's concept map
+				if _, errEnd := dec.Token(); errEnd != nil {
+					goto doneStream
+				}
+			}
+			goto doneStream
+		default:
+			if wave3FinSkipJSONValue(dec) != nil {
+				goto doneStream
+			}
+		}
+	}
+
+doneStream:
+	if len(records) == 0 {
+		return nil, false
+	}
+	title := fmt.Sprintf("%s (CIK %s) — SEC XBRL Company Facts", wave3FinFirstNonEmpty(entity, "Company Facts"), cik)
+	var md strings.Builder
+	md.WriteString("# ")
+	md.WriteString(escapeDeclMarkdownBrackets(title))
+	md.WriteString("\n\n")
+	md.WriteString(fmt.Sprintf("- **Entity:** %s\n", escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(entity, cik))))
+	if cik != "" {
+		md.WriteString(fmt.Sprintf("- **CIK:** `%s`\n", sanitizeDeclInlineCodeVal(cik)))
+	}
+	if sawMoreConcepts {
+		md.WriteString(fmt.Sprintf("- **Returned Concepts:** %d (bounded streaming prefix)\n\n", len(records)))
+	} else {
+		md.WriteString(fmt.Sprintf("- **Total Concepts:** %d (showing %d)\n\n", totalConcepts, len(records)))
+	}
+	md.WriteString("## Company Facts (Bounded Sample)\n\n")
+	md.WriteString(wave3FinBuildTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
+
+	doc := &DeclarativeFormattedDoc{
+		Title:    title,
+		Markdown: md.String(),
+		Records:  records,
+		Returned: wave3FinIntPtr(len(records)),
+	}
+	if sawMoreConcepts {
+		doc.Truncated = wave3FinBoolPtr(true)
+		doc.NextCursor = strconv.Itoa(len(records))
+	} else {
+		doc.Total = wave3FinIntPtr(totalConcepts)
+		if totalConcepts > len(records) {
+			doc.Truncated = wave3FinBoolPtr(true)
+			doc.NextCursor = strconv.Itoa(len(records))
+		}
+	}
+	return doc, true
 }
 
 func wave3FinOrderSECUnits(unitsMap map[string]any) []string {

@@ -113,6 +113,49 @@ func wave3PRIRDefaultExtractorID(mode string) string {
 	}
 }
 
+func wave3PRIRMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
+	probe256K := rawHTML
+	if len(probe256K) > 256*1024 {
+		probe256K = probe256K[:256*1024]
+	}
+	switch mode {
+	case "appfolio_listings_html":
+		return containsAnyFoldASCIIExtract(probe256K, "js-listing-item", "listing-item__", "appfolio", "detail-box__value")
+	case "pm_listing_widgets_html":
+		return containsAnyFoldASCIIExtract(probe256K, "managebuilding.com", "rentals-filter", "resident/public/rentals", "propertyware", "rentmanager", "featured-listing", "pw-listing", "rm-unit")
+	case "multifamily_portals_html":
+		return containsAnyFoldASCIIExtract(probe256K, "floorplan", "lease-term-wrap", "rentcafe", "entrata", "realpage", "activebuilding", "jonah systems", "apartmentcomplex")
+	case "idx_broker_showcase_html":
+		return containsAnyFoldASCIIExtract(baseURL, "idxbroker", "showcaseidx") ||
+			containsAnyFoldASCIIExtract(probe256K, "showcaseidx", "idxbroker", "idx-results", "idx-details", "idx-listing", "idx-main", `id="idx-`, `id='idx-`, "sidx-", "data-mls", ".idx-")
+	case "popmenu_html":
+		return containsAnyFoldASCIIExtract(probe256K, "popmenu", "pop-menu", "pm-menu", "__apollo_state__")
+	case "bentobox_html":
+		return containsAnyFoldASCIIExtract(probe256K, "getbento.com", "bentobox", "bento-analytics", "bento-menu", "menu-section__header")
+	case "square_toast_menu_html":
+		return containsAnyFoldASCIIExtract(baseURL, ".square.site", "order.toasttab.com") ||
+			containsAnyFoldASCIIExtract(probe256K, "__bootstrap_state__", "square-online-featureflags", "toasttab", "toast-menu")
+	case "schema_menu_html":
+		if !hasJSONLDScriptToken(rawHTML) {
+			return false
+		}
+		probe512K := rawHTML
+		if len(probe512K) > 512*1024 {
+			probe512K = probe512K[:512*1024]
+		}
+		return containsAnyFoldASCIIExtract(probe512K, `"menu"`, `"menusection"`, `"menuitem"`, `"hasmenu"`, `"hasmenusection"`, `"hasmenuitem"`)
+	case "q4_ir_html":
+		return containsAnyFoldASCIIExtract(probe256K, "q4cdn.com", "q4web.com", "pressrelease.svc", "event.svc", "q4-ir", "module-news", "module-event", "irw-")
+	case "ir_portal_pack_html":
+		return containsAnyFoldASCIIExtract(probe256K, "wd_newsfeed", "wd_item_", "wd_script_id", "equisolve", "irwebsites", "nir-widget", "ir-news")
+	case "company_newsrooms_html":
+		return containsAnyFoldASCIIExtract(baseURL, "cision.com", "prowly.com", "prezly.com") ||
+			containsAnyFoldASCIIExtract(probe256K, "prowly", "pr-story", "prezly", "cision", "prnewswire")
+	default:
+		return true
+	}
+}
+
 // Wave3PropRestIRRunHTML executes a Category F/G/H HTML extractor and returns DeclarativePostFetchResult.
 func Wave3PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if !IsWave3PropRestIRHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -127,6 +170,9 @@ func Wave3PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *Declara
 	}
 	if extractorID == "" {
 		extractorID = wave3PRIRDefaultExtractorID(mode)
+	}
+	if !wave3PRIRMatchesModePrefilter(mode, rawHTML, baseURL) {
+		return nil
 	}
 	if wave3PRIRHasNegativeShell(rawHTML, baseURL) {
 		return nil
@@ -334,9 +380,25 @@ func wave3PRIRHasNegativeShell(rawHTML, baseURL string) bool {
 		probe = probe[:65536]
 	}
 	lower := asciiLowerExtractString(probe)
+	hasRealBodyMarkers := hasJSONLDScriptToken(probe) ||
+		strings.Contains(lower, "<h1") ||
+		strings.Contains(lower, "<article") ||
+		strings.Contains(lower, "<table") ||
+		strings.Contains(lower, "<main") ||
+		strings.Contains(lower, "__next_data__") ||
+		strings.Contains(lower, "__nuxt__")
+	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
+		tail := rawHTML[65536:]
+		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
+			indexFoldASCIIExtract(tail, "<article") >= 0 ||
+			indexFoldASCIIExtract(tail, "<table") >= 0 ||
+			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
+	}
+	if strings.Contains(lower, "challenge-platform") && len(rawHTML) < 16384 && !hasRealBodyMarkers {
+		return true
+	}
 	if wave3PRIRContainsAny(lower,
 		"cf-browser-verification",
-		"challenge-platform",
 		"_cf_chl_opt",
 		"cf_chl_opt",
 		"cf-turnstile",
@@ -2264,20 +2326,23 @@ func wave3PRIRExtractCompanyNewsroomsHTML(rawHTML, baseURL, extractorID string) 
 	if u, err := url.Parse(strings.TrimSpace(baseURL)); err == nil {
 		hostLower = strings.ToLower(u.Hostname())
 	}
-	hasMarker := strings.Contains(hostLower, "cision.com") || wave3PRIRContainsAny(lower,
-		"prowly",
-		"pr-story",
-		"prezly",
-		"theme-assets.prezly.com",
-		"news.cision.com",
-		"multimedia.cision.com",
-		"cision.com",
-		"cision-",
-		"cision_",
-		"cisionweb",
-		"prnewswire",
-		"powered by cision",
-	)
+	hasMarker := strings.Contains(hostLower, "cision.com") ||
+		strings.Contains(hostLower, "prowly.com") ||
+		strings.Contains(hostLower, "prezly.com") ||
+		wave3PRIRContainsAny(lower,
+			"prowly",
+			"pr-story",
+			"prezly",
+			"theme-assets.prezly.com",
+			"news.cision.com",
+			"multimedia.cision.com",
+			"cision.com",
+			"cision-",
+			"cision_",
+			"cisionweb",
+			"prnewswire",
+			"powered by cision",
+		)
 	if !hasMarker {
 		return nil
 	}
@@ -2339,50 +2404,58 @@ func wave3PRIRExtractCompanyNewsroomsHTML(rawHTML, baseURL, extractorID string) 
 		}
 	}
 
-	// Prowly (.pr-story), Prezly (story-card), Cision (.release-item / article)
+	// Prowly (.pr-story), Prezly (story-card), Cision (.release-item / .container-card / .card-information / article)
 	if len(records) == 0 {
-		for _, item := range doc.Select(`.pr-story, .story-card, [class*="StoryCard"], .release-item, .cision-article, article`, 60) {
-			if len(records) >= wave3PRIRMaxRecords {
-				break
+		extractCardItems := func(selector string) {
+			for _, item := range doc.Select(selector, 60) {
+				if len(records) >= wave3PRIRMaxRecords {
+					break
+				}
+				title := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
+					item.Text(`.pr-story-title, .pr-story__header, .card-information h2, .card-information h3, .card-information h4, .card-information h5, .card-information .title, .card-information .headline, h2, h3, h4, h5`),
+					item.Text(`.card-information a, a`),
+				), 240)
+				if title == "" {
+					continue
+				}
+				dateStr := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
+					item.Text(`time, .date, .published-at, .card-information time, .card-information .date`),
+					wave3PRIRRxQ4Date.FindString(item.Text()),
+				), 64)
+				summary := SanitizeSchemaPlainField(item.Text(`p, .summary, .pr-story-lead, .pr-story__lead, .card-information p`), 300)
+				href := ""
+				if a := item.First(`a[href]`); a != nil {
+					href = wave3PRIRAddLink(&links, seenLinks, wave3PRIRNodeAttr(a, "href"), baseURL)
+				} else if item.Tag() == "a" {
+					href = wave3PRIRAddLink(&links, seenLinks, wave3PRIRNodeAttr(item, "href"), baseURL)
+				}
+				rec := map[string]any{"title": title, "source": "company-newsrooms"}
+				if dateStr != "" {
+					rec["publishedAt"] = dateStr
+				}
+				if href != "" {
+					rec["url"] = href
+				}
+				if summary != "" {
+					rec["description"] = summary
+				}
+				records = append(records, rec)
+				hdr := "### " + escapeDeclMarkdownBrackets(title)
+				if href != "" {
+					hdr = fmt.Sprintf("### [%s](%s)", escapeDeclMarkdownBrackets(title), href)
+				}
+				if dateStr != "" {
+					hdr += "\n- Published: " + dateStr
+				}
+				if summary != "" {
+					hdr += "\n" + escapeDeclMarkdownBlock(summary)
+				}
+				blocks = append(blocks, hdr)
 			}
-			title := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-				item.Text(`.pr-story-title, h2, h3, h4`),
-				item.Text(`a`),
-			), 240)
-			if title == "" {
-				continue
-			}
-			dateStr := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-				item.Text(`time, .date, .published-at`),
-				wave3PRIRRxQ4Date.FindString(item.Text()),
-			), 64)
-			summary := SanitizeSchemaPlainField(item.Text(`p, .summary, .pr-story-lead`), 300)
-			href := ""
-			if a := item.First(`a[href]`); a != nil {
-				href = wave3PRIRAddLink(&links, seenLinks, wave3PRIRNodeAttr(a, "href"), baseURL)
-			}
-			rec := map[string]any{"title": title, "source": "company-newsrooms"}
-			if dateStr != "" {
-				rec["publishedAt"] = dateStr
-			}
-			if href != "" {
-				rec["url"] = href
-			}
-			if summary != "" {
-				rec["description"] = summary
-			}
-			records = append(records, rec)
-			hdr := "### " + escapeDeclMarkdownBrackets(title)
-			if href != "" {
-				hdr = fmt.Sprintf("### [%s](%s)", escapeDeclMarkdownBrackets(title), href)
-			}
-			if dateStr != "" {
-				hdr += "\n- Published: " + dateStr
-			}
-			if summary != "" {
-				hdr += "\n" + escapeDeclMarkdownBlock(summary)
-			}
-			blocks = append(blocks, hdr)
+		}
+		extractCardItems(`.pr-story, .story-card, [class*="StoryCard"], .release-item, .cision-article, .container-card, article`)
+		if len(records) == 0 {
+			extractCardItems(`.card-information`)
 		}
 	}
 

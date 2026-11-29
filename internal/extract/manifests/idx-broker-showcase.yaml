@@ -13,7 +13,7 @@ strict_robots: true
 min_interval_ms: 2000
 exampleUrls:
   - "https://entityrealty.com/"
-  - "https://realtorrajaram.com/"
+  - "https://entityrealty.com/properties/"
 
 htmlRoutes:
   - id: idx-broker-showcase

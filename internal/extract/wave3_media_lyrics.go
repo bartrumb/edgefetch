@@ -33,7 +33,7 @@ var (
 	wave3MediaRxNextData        = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 	wave3MediaRxDataTralbumDbl  = newLazyRegexp(`(?is)\bdata-tralbum\s*=\s*"([^"]*)"`)
 	wave3MediaRxDataTralbumSgl  = newLazyRegexp(`(?is)\bdata-tralbum\s*=\s*'([^']*)'`)
-	wave3MediaRxAZLyricsComment = newLazyRegexp(`(?is)<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->\s*<div\b[^>]*>(.*?)</div>`)
+	wave3MediaRxAZLyricsComment = newLazyRegexp(`(?is)(?:<div\b[^>]*>\s*<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->(.*?)</div>|<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->\s*<div\b[^>]*>(.*?)</div>)`)
 	wave3MediaRxPreloadedDirect = newLazyRegexp(`(?is)window\.__PRELOADED_STATE__\s*=\s*(\{.*?\})\s*;?\s*</script>`)
 	wave3MediaRxPreloadedParse  = newLazyRegexp(`(?is)window\.__PRELOADED_STATE__\s*=\s*JSON\.parse\(\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*\)`)
 	wave3MediaRxGeniusTitleDash = newLazyRegexp(`(?i)\s+lyrics\s*(?:\|\s*genius(?:\s+lyrics)?.*)?$`)
@@ -3765,8 +3765,24 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 
 	// 1. AZLyrics comment-anchored unclassed <div>
 	if strings.Contains(urlLower, "azlyrics.com") || wave3MediaContainsASCIIFold(rawHTML, "azlyrics.com content") {
-		if m := wave3MediaRxAZLyricsComment.FindStringSubmatch(rawHTML); len(m) >= 2 {
-			if l := wave3MediaHTMLToLines(m[1]); l != "" {
+		searchSlice := rawHTML
+		if idx := indexFoldASCIIExtract(rawHTML, "azlyrics.com content"); idx >= 0 {
+			start := idx - 256
+			if start < 0 {
+				start = 0
+			}
+			end := idx + 32*1024
+			if end > len(rawHTML) {
+				end = len(rawHTML)
+			}
+			searchSlice = rawHTML[start:end]
+		}
+		if m := wave3MediaRxAZLyricsComment.FindStringSubmatch(searchSlice); len(m) >= 2 {
+			rawLyrics := m[1]
+			if rawLyrics == "" && len(m) >= 3 {
+				rawLyrics = m[2]
+			}
+			if l := wave3MediaHTMLToLines(rawLyrics); l != "" {
 				lyrics = l
 			}
 		}

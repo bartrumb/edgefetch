@@ -621,9 +621,20 @@ func wave3CycExtractMetaDesc(rawHTML string) string {
 	)
 }
 
+func wave3CycSlimHTMLForDOM(rawHTML string, maxBytes int) string {
+	slim := stripScriptsAndStylesDeclHTML(rawHTML)
+	if maxBytes > 0 && len(slim) > maxBytes {
+		slim = truncateUTF8SafeFullDocGo(slim, maxBytes)
+	}
+	return slim
+}
+
 func wave3CycFragToMD(frag, baseURL string) string {
 	if strings.TrimSpace(frag) == "" {
 		return ""
+	}
+	if len(frag) > 128*1024 {
+		frag = truncateUTF8SafeFullDocGo(frag, 128*1024)
 	}
 	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 		BaseURL:                 baseURL,
@@ -1787,7 +1798,10 @@ func wave3CycExtractValidatedETRTOTokens(text string, limit int) []string {
 }
 
 func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CycMaxHTMLBytes)
+	pm := wave3CycExtractProductJSONLD(rawHTML)
+	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	slimHTML := wave3CycSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slimHTML, 512*1024)
 	if doc == nil {
 		return nil
 	}
@@ -1795,8 +1809,6 @@ func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *
 	if title == "" {
 		return nil
 	}
-	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
 
 	// Collect text from body AND data-row attributes (used by Teravail/Shopify variant tables).
 	var scanBuf strings.Builder
@@ -1808,6 +1820,9 @@ func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *
 		}
 	}
 	scanText := scanBuf.String()
+	if len(scanText) > 128*1024 {
+		scanText = scanText[:128*1024]
+	}
 
 	etrtoList := wave3CycExtractValidatedETRTOTokens(scanText, 25)
 	impSizes := wave3CycFindAllUnique(wave3CycRxTireSizeImp, scanText, 12)
@@ -1842,7 +1857,10 @@ func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *
 
 	dlRows, _ := wave3CycExtractDLSpecs(doc)
 	tablesMD, _ := wave3CycExtractTablesMarkdown(doc, 6)
-	mainMD := wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description")
+	mainMD := ""
+	if tablesMD == "" && len(dlRows) == 0 {
+		mainMD = wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description")
+	}
 
 	if len(etrtoList) == 0 && len(impSizes) == 0 && len(tpis) == 0 && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" {
 		return nil
@@ -2157,7 +2175,10 @@ func wave3CycExtractBicycleBrakeDocsHTML(rawHTML, baseURL, extractorID string) *
 // ── #349 Suspension & Cockpit Compatibility ──────────────────────────────────────────────────────
 
 func wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CycMaxHTMLBytes)
+	pm := wave3CycExtractProductJSONLD(rawHTML)
+	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	slimHTML := wave3CycSlimHTMLForDOM(rawHTML, 512*1024)
+	doc := ParseHTMLDoc(slimHTML, 512*1024)
 	if doc == nil {
 		return nil
 	}
@@ -2165,9 +2186,10 @@ func wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID string) 
 	if title == "" {
 		return nil
 	}
-	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
 	bodyText := doc.Text("main, article, body")
+	if len(bodyText) > 128*1024 {
+		bodyText = bodyText[:128*1024]
+	}
 
 	shisCodes := wave3CycFindAllUnique(wave3CycRxSHIS, bodyText, 12)
 	bcds := wave3CycFindAllUnique(wave3CycRxBCD, bodyText, 8)
@@ -2177,14 +2199,34 @@ func wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID string) 
 	dlRows, dlMap := wave3CycExtractDLSpecs(doc)
 	tablesMD, _ := wave3CycExtractTablesMarkdown(doc, 8)
 	manualLines, manualLinks := wave3CycExtractManualLinks(doc, baseURL, "fit", "compat", "shis", "spring", "headset", "shock")
-	mainMD := wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description")
+	mainMD := ""
+	if tablesMD == "" && len(dlRows) == 0 {
+		mainMD = wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description")
+	}
 
-	if len(shisCodes) == 0 && len(bcds) == 0 && len(shockSizes) == 0 && len(clamps) == 0 && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" {
+	hasStructuredProduct := pm.Name != "" && (pm.Price != "" || pm.Brand != "")
+	shopifyProductType := ""
+	if hasStructuredProduct {
+		if idx := indexFoldASCIIExtract(rawHTML, "var meta"); idx >= 0 {
+			if rawMeta, _, okMeta := ExtractBalancedJSONAt(rawHTML, idx+len("var meta"), 65536); okMeta {
+				if metaObj, okObj := parseJSONObjectDeclHTML(rawMeta); okObj && metaObj != nil {
+					if pObj, okP := metaObj["product"].(map[string]any); okP {
+						shopifyProductType = wave3CycPlain(pObj["type"], 120)
+					}
+				}
+			}
+		}
+	}
+
+	if len(shisCodes) == 0 && len(bcds) == 0 && len(shockSizes) == 0 && len(clamps) == 0 && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" && !hasStructuredProduct {
 		return nil
 	}
 
 	var bullets []string
 	wave3CycAppendProductBullets(&bullets, pm)
+	if shopifyProductType != "" {
+		bullets = append(bullets, "- **Product Type**: "+shopifyProductType)
+	}
 	if len(shisCodes) > 0 {
 		bullets = append(bullets, "- **SHIS Headset Standards**: "+strings.Join(shisCodes, ", "))
 	}
@@ -2224,6 +2266,9 @@ func wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID string) 
 		"url":    baseURL,
 	}
 	wave3CycApplyProductToRecord(rec, pm)
+	if shopifyProductType != "" {
+		rec["productType"] = shopifyProductType
+	}
 	if len(shisCodes) > 0 {
 		rec["shis"] = shisCodes
 	}

@@ -215,6 +215,23 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	if csLogin.State != "login_wall" {
 		t.Fatalf("login-gated PACER classified as %q (%s), want login_wall", csLogin.State, csLogin.Reason)
 	}
+
+	// M7: Public pacer.uscourts.gov Drupal page with header nav link to csologin/login.jsf must extract cleanly
+	pacerHeaderNavHTML := `<!doctype html><html><head><title>Find a Case | PACER</title></head><body><header><nav><a href="https://pacer.login.uscourts.gov/csologin/login.jsf">Log in</a></nav></header><main><h1>Find a Case</h1><p>Use the PACER Case Locator to search federal appellate, district, and bankruptcy court dockets nationwide.</p></main></body></html>`
+	if rawPN, okPN := RunWave2UpgradedHTMLMode("pacer_case_locator_html", pacerHeaderNavHTML, "https://pacer.uscourts.gov/find-case"); !okPN || !strings.Contains(rawPN, "Find a Case") {
+		t.Fatalf("pacer_case_locator_html must ignore csologin/login.jsf in header nav: ok=%v", okPN)
+	}
+
+	// M7: txcourts.gov >= 16 KB Umbraco court page with passive challenge-platform script must extract cleanly
+	txCourtsHTML := `<!doctype html><html><head><title>Orders &amp; Opinions | Texas Judicial Branch</title><script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/main.js"></script></head><body><main><div id="content"><h1>Orders &amp; Opinions</h1><p>` + strings.Repeat("The Supreme Court of Texas issued orders and opinions on pending appellate dockets today. ", 200) + `</p></div></main></body></html>`
+	rawTX, okTX := RunWave2UpgradedHTMLMode("state_court_portals_html", txCourtsHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
+	if !okTX {
+		t.Fatalf("state_court_portals_html must not false-positive on passive challenge-platform in >=16KB txcourts.gov page: ok=%v", okTX)
+	}
+	resTX := wave2UpgradedDecodeHTML(t, rawTX)
+	if !strings.Contains(resTX.Markdown, "Orders & Opinions") {
+		t.Fatalf("expected decoded txcourts.gov markdown to contain Orders & Opinions, got %q", resTX.Markdown)
+	}
 }
 
 func TestWave2UpgradedJSONFormattersAndNegatives(t *testing.T) {
@@ -376,5 +393,17 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 				t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 			}
 		}
+	}
+}
+
+func TestWave2StateCourtPortalsNestedDivContent(t *testing.T) {
+	txHTML := `<!doctype html><html><head><title>TJB | SC | Orders &amp; Opinions</title></head><body><div class="container-fluid" id="content"><div id="pageName" class="subsite-name">Supreme Court</div><div class="orders-section"><h1>Orders &amp; Opinions</h1><p>The Supreme Court of Texas issues weekly orders and opinions on Friday mornings throughout the term.</p></div></div></body></html>`
+	outRaw, ok := RunWave2UpgradedHTMLMode("state_court_portals_html", txHTML, "https://www.txcourts.gov/supreme/orders-opinions/")
+	if !ok {
+		t.Fatalf("state_court_portals_html failed on nested div#content (txcourts.gov)")
+	}
+	res := wave2UpgradedDecodeHTML(t, outRaw)
+	if !strings.Contains(res.Markdown, "weekly orders and opinions") {
+		t.Fatalf("state_court_portals_html truncated nested div#content prematurely: %s", res.Markdown)
 	}
 }

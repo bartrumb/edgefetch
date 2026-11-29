@@ -119,7 +119,7 @@ func isWave3DevInfraJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3DevInfraTextMode reports whether mode is handled by Category N text/streaming formatters (`gerrit_json`, `apis_guru_list_bounded`).
+// IsWave3DevInfraTextMode reports whether mode is handled by Category N text/streaming formatters (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`, `web_compat_json`).
 func IsWave3DevInfraTextMode(mode string) bool {
 	return isWave3DevInfraTextMode(mode)
 }
@@ -127,7 +127,9 @@ func IsWave3DevInfraTextMode(mode string) bool {
 func isWave3DevInfraTextMode(mode string) bool {
 	switch mode {
 	case "gerrit_json",
-		"apis_guru_list_bounded":
+		"apis_guru_list_bounded",
+		"web_compat_bounded",
+		"web_compat_json":
 		return true
 	default:
 		return false
@@ -160,7 +162,7 @@ func wave3DevDefaultExtractorID(mode string) string {
 		return "apis-guru"
 	case "endoflife_html", "endoflife_json":
 		return "endoflife-date"
-	case "caniuse_html", "web_compat_json":
+	case "caniuse_html", "web_compat_json", "web_compat_bounded":
 		return "web-compat-data"
 	case "bundle_packagephobia_html", "bundlephobia_json", "packagephobia_json":
 		return "bundlephobia-packagephobia"
@@ -328,7 +330,7 @@ func FormatWave3DevInfraJSONMode(mode string, raw []byte, params map[string]stri
 	return string(encoded), true
 }
 
-// FormatWave3DevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`).
+// FormatWave3DevInfraTextDoc formats a Category N text/streaming twin payload (`gerrit_json`, `apis_guru_list_bounded`, `web_compat_bounded`).
 func FormatWave3DevInfraTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return formatWave3DevInfraText(mode, rawBody, params, origURL)
 }
@@ -348,6 +350,8 @@ func formatWave3DevInfraText(mode, rawBody string, _ map[string]string, origURL 
 		doc, handled = wave3DevFormatGerritText(rawBody, origURL)
 	case "apis_guru_list_bounded":
 		doc, handled = wave3DevFormatAPIsGuruListBounded(rawBody, origURL)
+	case "web_compat_bounded", "web_compat_json":
+		doc, handled = wave3DevFormatWebCompatText(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -2839,29 +2843,223 @@ func wave3DevFormatPuppetForgeJSON(parsed any, origURL string) (*DeclarativeForm
 	}, true
 }
 
+func wave3DevSkipJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if delim, ok := tok.(json.Delim); !ok || (delim != '{' && delim != '[') {
+		return nil
+	}
+	depth := 1
+	for depth > 0 {
+		t, errT := dec.Token()
+		if errT != nil {
+			return errT
+		}
+		if d, isDelim := t.(json.Delim); isDelim {
+			switch d {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+			}
+		}
+	}
+	return nil
+}
+
+func wave3DevExtractNextDataScriptLinear(rawHTML string) string {
+	if indexFoldASCIIExtract(rawHTML, "__next_data__") < 0 {
+		return ""
+	}
+	pos := 0
+	for pos < len(rawHTML) {
+		open, ok := findOpenTagLinearDeclHTML(rawHTML, "script", func(attrStr string) bool {
+			idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id")
+			return hasID && strings.EqualFold(strings.TrimSpace(idVal), "__NEXT_DATA__")
+		}, pos)
+		if !ok {
+			break
+		}
+		if open.selfClosing {
+			pos = open.openEnd
+			continue
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinearDeclHTML(rawHTML, "script", open.openEnd)
+		if !okClose {
+			break
+		}
+		if closeStart > open.openEnd {
+			return strings.TrimSpace(rawHTML[open.openEnd:closeStart])
+		}
+		pos = closeEnd
+	}
+	return ""
+}
+
+func wave3DevStreamPuppetForgeModuleFromNextData(nextDataJSON string) map[string]any {
+	trimmed := strings.TrimSpace(nextDataJSON)
+	if len(trimmed) < 2 || trimmed[0] != '{' {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec.UseNumber()
+
+	readObjUntilKey := func(targetKey string) bool {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if delim, ok := tok.(json.Delim); !ok || delim != '{' {
+			return false
+		}
+		for dec.More() {
+			kt, kErr := dec.Token()
+			if kErr != nil {
+				return false
+			}
+			k, okK := kt.(string)
+			if !okK {
+				return false
+			}
+			if k == targetKey {
+				return true
+			}
+			if wave3DevSkipJSONValue(dec) != nil {
+				return false
+			}
+		}
+		return false
+	}
+
+	if !readObjUntilKey("props") || !readObjUntilKey("pageProps") || !readObjUntilKey("module") {
+		return nil
+	}
+	tok, err := dec.Token()
+	if err != nil {
+		return nil
+	}
+	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
+		return nil
+	}
+
+	mod := make(map[string]any, 12)
+	for dec.More() {
+		kt, kErr := dec.Token()
+		if kErr != nil {
+			break
+		}
+		k, okK := kt.(string)
+		if !okK {
+			break
+		}
+		switch k {
+		case "name", "slug", "downloads", "feedback_score", "endorsement", "supported", "updated_at", "homepage_url":
+			var v any
+			if dec.Decode(&v) != nil {
+				return mod
+			}
+			mod[k] = v
+		case "owner":
+			var om map[string]any
+			if dec.Decode(&om) != nil {
+				return mod
+			}
+			if om != nil {
+				mod["owner"] = om
+			}
+		case "current_release":
+			crTok, crErr := dec.Token()
+			if crErr != nil {
+				return mod
+			}
+			if d, okD := crTok.(json.Delim); !okD || d != '{' {
+				break
+			}
+			cr := make(map[string]any, 4)
+			for dec.More() {
+				ckt, ckErr := dec.Token()
+				if ckErr != nil {
+					break
+				}
+				ck, okCK := ckt.(string)
+				if !okCK {
+					break
+				}
+				switch ck {
+				case "version", "created_at":
+					var v any
+					if dec.Decode(&v) != nil {
+						mod["current_release"] = cr
+						return mod
+					}
+					cr[ck] = v
+				case "metadata":
+					var mm map[string]any
+					if dec.Decode(&mm) != nil {
+						mod["current_release"] = cr
+						return mod
+					}
+					if mm != nil {
+						cr["metadata"] = mm
+					}
+				default:
+					if wave3DevSkipJSONValue(dec) != nil {
+						mod["current_release"] = cr
+						return mod
+					}
+				}
+			}
+			_, _ = dec.Token()
+			mod["current_release"] = cr
+		default:
+			if wave3DevSkipJSONValue(dec) != nil {
+				return mod
+			}
+		}
+	}
+	if len(mod) == 0 {
+		return nil
+	}
+	return mod
+}
+
 func wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if nd := wave3DevExtractNextDataObj(rawHTML); nd != nil {
-		if mod := wave3DevNestedMap(nd, "props", "pageProps", "module"); mod != nil {
+	if ndRaw := wave3DevExtractNextDataScriptLinear(rawHTML); ndRaw != "" {
+		if mod := wave3DevStreamPuppetForgeModuleFromNextData(ndRaw); mod != nil {
 			if doc, ok := wave3DevFormatPuppetForgeJSON(mod, baseURL); ok && doc != nil {
+				md := doc.Markdown
+				if len(md) > 24_576 {
+					md = truncateUTF8SafeFullDocGo(md, 24_576) + "\n"
+				}
 				return &DeclarativePostFetchResult{
 					ExtractorID:   extractorID,
 					Title:         doc.Title,
 					Description:   doc.Description,
 					Author:        doc.Author,
 					PublishedTime: doc.PublishedTime,
-					Markdown:      doc.Markdown,
+					Markdown:      md,
 					Links:         doc.Links,
 					Records:       doc.Records,
 				}
 			}
 		}
 	}
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
+	headProbe := rawHTML
+	if len(headProbe) > 131_072 {
+		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
+	}
+	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
+	if len(slimHTML) > 262_144 {
+		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 262_144)
+	}
+	doc := ParseHTMLDoc(slimHTML, 262_144)
 	if doc == nil {
 		return nil
 	}
-	title := wave3DevExtractTitle(doc, rawHTML)
-	desc := wave3DevExtractMetaDesc(rawHTML)
+	title := wave3DevExtractTitle(doc, headProbe)
+	desc := wave3DevExtractMetaDesc(headProbe)
 	if title == "" || desc == "" {
 		return nil
 	}
@@ -3352,6 +3550,188 @@ func wave3DevExtractEndOfLifeHTML(rawHTML, baseURL, extractorID string) *Declara
 }
 
 // ── #339 Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
+
+// Wave3DevFormatWebCompatText streams a bounded/truncated web-features/data.json prefix
+// (or complete web-compat JSON payload) using json.NewDecoder, extracting top-level metadata
+// and up to 25 feature entries without unmarshaling the full multi-megabyte JSON document.
+func Wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	doc, ok := wave3DevFormatWebCompatText(rawBody, origURL)
+	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+		return nil, false
+	}
+	return wave3DevFinalizeDoc(doc), true
+}
+
+func wave3DevFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\xEF\xBB\xBF"))
+	if len(trimmed) < 2 || trimmed[0] != '{' {
+		return nil, false
+	}
+
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	dec.UseNumber()
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, false
+	}
+	if delim, ok := tok.(json.Delim); !ok || delim != '{' {
+		return nil, false
+	}
+
+	var browserNames []string
+	var groupCount int
+	var snapshotCount int
+	var rows [][]string
+	var recs []map[string]any
+	sawFeatures := false
+	sawMoreFeatures := false
+	sawTopError := false
+
+	for dec.More() {
+		kt, kErr := dec.Token()
+		if kErr != nil {
+			break
+		}
+		key, okK := kt.(string)
+		if !okK {
+			break
+		}
+		switch key {
+		case "error", "errors", "errorMessage":
+			var v any
+			if dec.Decode(&v) != nil {
+				goto doneStream
+			}
+			if s := wave3DevStringVal(v); s != "" {
+				sawTopError = true
+			}
+		case "browsers":
+			var bm map[string]any
+			if dec.Decode(&bm) != nil {
+				goto doneStream
+			}
+			for bk := range bm {
+				browserNames = append(browserNames, bk)
+			}
+			sort.Strings(browserNames)
+		case "groups":
+			var gm map[string]any
+			if dec.Decode(&gm) != nil {
+				goto doneStream
+			}
+			groupCount = len(gm)
+		case "snapshots":
+			var sm map[string]any
+			if dec.Decode(&sm) != nil {
+				goto doneStream
+			}
+			snapshotCount = len(sm)
+		case "features":
+			sawFeatures = true
+			fTok, fErr := dec.Token()
+			if fErr != nil {
+				sawMoreFeatures = true
+				goto doneStream
+			}
+			if fd, okFD := fTok.(json.Delim); !okFD || fd != '{' {
+				goto doneStream
+			}
+			for dec.More() {
+				if len(recs) >= wave3DevMaxRecords {
+					sawMoreFeatures = true
+					goto doneStream
+				}
+				fkt, fkErr := dec.Token()
+				if fkErr != nil {
+					sawMoreFeatures = true
+					goto doneStream
+				}
+				fk, okFK := fkt.(string)
+				if !okFK {
+					break
+				}
+				var fm map[string]any
+				if dec.Decode(&fm) != nil {
+					sawMoreFeatures = true
+					goto doneStream
+				}
+				if fm == nil {
+					continue
+				}
+				fname := wave3DevFirstNonEmpty(wave3DevPlain(fm["name"], 120), fk)
+				var baseStr string
+				if st := wave3DevNestedMap(fm, "status"); st != nil {
+					baseStr = wave3DevPlain(st["baseline"], 32)
+				}
+				desc := wave3DevFirstNonEmpty(wave3DevPlain(fm["description"], 160), "-")
+				rows = append(rows, []string{fk, escapeDeclMarkdownBrackets(fname), wave3DevFirstNonEmpty(baseStr, "-"), escapeDeclMarkdownBrackets(desc)})
+				recs = append(recs, map[string]any{"featureId": fk, "name": fname, "baseline": baseStr})
+			}
+			// Consumed all features in the object; try reading closing '}'.
+			if endTok, endErr := dec.Token(); endErr != nil {
+				sawMoreFeatures = true
+			} else if ed, okED := endTok.(json.Delim); !okED || ed != '}' {
+				sawMoreFeatures = true
+			}
+			goto doneStream
+		default:
+			if wave3DevSkipJSONValue(dec) != nil {
+				goto doneStream
+			}
+		}
+	}
+
+doneStream:
+	if sawTopError && len(recs) == 0 {
+		return nil, false
+	}
+	if sawFeatures {
+		if len(recs) == 0 {
+			return nil, false
+		}
+		title := "web-features Baseline Dataset"
+		var md strings.Builder
+		md.WriteString("# ")
+		md.WriteString(title)
+		md.WriteString("\n\n")
+		if len(browserNames) > 0 {
+			md.WriteString("- **Browsers**: ")
+			md.WriteString(strings.Join(browserNames, ", "))
+			md.WriteByte('\n')
+		}
+		if groupCount > 0 {
+			md.WriteString(fmt.Sprintf("- **Groups**: %d\n", groupCount))
+		}
+		if snapshotCount > 0 {
+			md.WriteString(fmt.Sprintf("- **Snapshots**: %d\n", snapshotCount))
+		}
+		md.WriteString(fmt.Sprintf("- **Returned**: %d", len(recs)))
+		if sawMoreFeatures {
+			md.WriteString(" (bounded prefix stream)")
+		}
+		md.WriteString("\n\n")
+		md.WriteString(formatDeclarativeGFMTable([]string{"ID", "Feature", "Baseline", "Description"}, rows))
+		doc := &DeclarativeFormattedDoc{
+			Title:     title,
+			Markdown:  md.String(),
+			Records:   recs,
+			Returned:  wave3DevIntPtr(len(recs)),
+			Truncated: wave3DevBoolPtr(sawMoreFeatures),
+		}
+		if sawMoreFeatures {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	// Non-`features` web-compat payloads (`api.webstatus.dev`, `caniuse`, `@mdn/browser-compat-data`) when complete JSON.
+	if len(trimmed) <= wave3DevMaxJSONBytes {
+		if parsed, ok := decodeJSONWithNumbers([]byte(trimmed)); ok && parsed != nil {
+			return wave3DevFormatWebCompatJSON(parsed, origURL)
+		}
+	}
+	return nil, false
+}
 
 func wave3DevFormatWebCompatJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)

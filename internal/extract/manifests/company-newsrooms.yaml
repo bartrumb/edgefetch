@@ -21,6 +21,12 @@ exampleUrls:
 
 routes:
   - match:
+      hosts:
+        - news.cision.com
+        - multimedia.cision.com
+        - "*.prowly.com"
+        - "*.prezly.com"
+        - press.brusselsairlines.com
       anyOf:
         - pathEquals:
             - /rss

@@ -99,6 +99,41 @@ func wave3EduDefaultExtractorID(mode string) string {
 	}
 }
 
+func wave3EduMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
+	probe180K := rawHTML
+	if len(probe180K) > 180_000 {
+		probe180K = probe180K[:180_000]
+	}
+	probe256K := rawHTML
+	if len(probe256K) > 256*1024 {
+		probe256K = probe256K[:256*1024]
+	}
+	switch mode {
+	case "finalsite_html":
+		return containsAnyFoldASCIIExtract(rawHTML, "finalsite", "/fs/", "fselement", "fscalendar", "fsresource", "fsnews", "resources.finalsite.net", "fspage")
+	case "blackboard_wcm_html":
+		return containsAnyFoldASCIIExtract(probe180K, "sw-content-layout", "schoolwires", "cs-calendar", "schoolmessenger", "sw-calendar", "sw-module", "ui-article", "/media/filter/news", "blackboard")
+	case "edlio_thrillshare_html":
+		return containsAnyFoldASCIIExtract(probe180K, "edlio", "edliocdn", "/apps/news/", "/apps/events/", "school_news_app", "apptegy", "thrillshare")
+	case "acalog_html":
+		return containsAnyFoldASCIIExtract(probe180K, "acalog", "preview_course", "preview_program", "block_content", "catoid=")
+	case "courseleaf_html":
+		return containsAnyFoldASCIIExtract(probe180K, "courseleaf", "courseblock", "/ribbit/", "data-coursecode")
+	case "coursedog_html":
+		return containsAnyFoldASCIIExtract(probe256K, "coursedog")
+	case "canvas_public_html":
+		return containsAnyFoldASCIIExtract(probe180K, "instructure", "ic-app", "course_syllabus", "env.course", "canvas commons")
+	case "edx_coursera_html":
+		return containsAnyFoldASCIIExtract(baseURL, "coursera.org", "edx.org") ||
+			containsAnyFoldASCIIExtract(probe180K, "coursera", "edx")
+	case "schema_course_html":
+		return hasJSONLDScriptToken(rawHTML) &&
+			containsAnyFoldASCIIExtract(probe256K, "course", "courseinstance", "educationaloccupationalprogram")
+	default:
+		return true
+	}
+}
+
 // Wave3EduRunHTML executes a Category B Education HTML extractor and returns DeclarativePostFetchResult.
 func Wave3EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if !IsWave3EduHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
@@ -113,6 +148,9 @@ func Wave3EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePos
 	}
 	if extractorID == "" {
 		extractorID = wave3EduDefaultExtractorID(mode)
+	}
+	if !wave3EduMatchesModePrefilter(mode, rawHTML, baseURL) {
+		return nil
 	}
 	if wave3EduHasCommonNegativeShell(rawHTML, baseURL) {
 		return nil
@@ -1158,12 +1196,22 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 		return nil
 	}
 
-	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+	headProbe := rawHTML
+	if len(headProbe) > 131_072 {
+		headProbe = truncateUTF8SafeFullDocGo(headProbe, 131_072)
+	}
+	slimHTML := stripScriptsAndStylesDeclHTML(rawHTML)
+	if len(slimHTML) > 393_216 {
+		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 393_216)
+	}
+	slimLower := asciiLowerExtractString(slimHTML)
+
+	title, siteName := wave3EduExtractBestHeadingAndPageTitle(headProbe)
+	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(headProbe)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
 		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := wave3EduExtractMeta(headProbe, "description")
 	platformLabel := "Edlio"
 	if isApptegy && !isEdlio {
 		platformLabel = "Apptegy Thrillshare"
@@ -1176,7 +1224,10 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 	var feedLines []string
 
 	for _, className := range []string{"news-article", "article-card", "live-feed", "event-item", "news-item"} {
-		for _, blk := range wave3EduExtractBalancedDivsByClass(rawHTML, className, 15) {
+		if !strings.Contains(slimLower, className) {
+			continue
+		}
+		for _, blk := range wave3EduExtractBalancedDivsByClass(slimHTML, className, 15) {
 			txt := wave3EduCleanText(blk)
 			if len(txt) < 8 {
 				continue
@@ -1200,7 +1251,7 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 		}
 	}
 
-	for _, l := range wave3EduExtractAnchorLinks(rawHTML, baseURL, []string{"/apps/news/", "/apps/events/", "/o/", "/article/", "/events"}, 20) {
+	for _, l := range wave3EduExtractAnchorLinks(slimHTML, baseURL, []string{"/apps/news/", "/apps/events/", "/o/", "/article/", "/events"}, 20) {
 		links = append(links, l.URL)
 		if len(feedLines) < 20 && len(l.Text) >= 6 {
 			feedLines = append(feedLines, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(l.Text), l.URL))
@@ -1210,7 +1261,7 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 		}
 	}
 
-	headings, paras, domItems := wave3EduExtractDOMSnippets(rawHTML, 15)
+	headings, paras, domItems := wave3EduExtractDOMSnippets(slimHTML, 15)
 	if title == "" && len(headings) > 0 {
 		title = headings[0]
 	}
@@ -1747,7 +1798,7 @@ func wave3EduExtractCanvasPublicHTML(rawHTML, baseURL, extractorID string) *Decl
 		return nil
 	}
 	lowerProbe := wave3EduLowerProbe(rawHTML, 180_000)
-	if !wave3EduContainsAny(lowerProbe, "instructure", "canvas_", "ic-app", "course_syllabus", "env.course", "canvas commons", "lor.instructure.com") {
+	if !wave3EduContainsAny(lowerProbe, "instructure", "ic-app-main", `class="ic-app`, `class='ic-app`, "course_syllabus", "env.course", "canvas commons", "lor.instructure.com") {
 		return nil
 	}
 	if wave3EduContainsAny(lowerProbe, "samlrequest", "samlresponse", "log in to canvas", "free-for-teacher platform") {

@@ -285,3 +285,37 @@ func TestWave3PropRestIRNonHijackAndCisionRegressions(t *testing.T) {
 		t.Fatalf("standalone RealEstateAgent should resolve to schema-localbusiness, got %+v", lb)
 	}
 }
+
+func TestWave3PropRestIRM7ProwlyAndCisionCards(t *testing.T) {
+	// 1. Prowly newsroom with <h5 class="header-font pr-story__header"> inside .pr-story (residence.prowly.com)
+	prowlyHTML := `<!doctype html><html><head><title>Residence Newsroom</title></head><body><div class="pr-story"><a href="/301-spring-collection"><h5 class="header-font pr-story__header">Residence Launches Spring Collection</h5></a><p class="pr-story-lead">Architectural lighting debuts in Stockholm.</p></div></body></html>`
+	pRes := Wave3PropRestIRRunHTML("company_newsrooms_html", prowlyHTML, "https://residence.prowly.com/", "company-newsrooms")
+	if pRes == nil || pRes.ExtractorID != "company-newsrooms" || len(pRes.Records) != 1 || !strings.Contains(pRes.Markdown, "Residence Launches Spring Collection") || !strings.Contains(pRes.Markdown, "https://residence.prowly.com/301-spring-collection") {
+		t.Fatalf("company-newsrooms Prowly .pr-story__header/h5 failed: %+v", pRes)
+	}
+
+	// 2. Cision newsroom with .container-card / .card-information (news.cision.com/tietoevry)
+	cisionCardHTML := `<!doctype html><html><head><title>Tietoevry Newsroom</title></head><body><div class="container-card"><div class="card-information"><h3><a href="/tietoevry/r/tietoevry-q4-report,c4100001">Tietoevry Publishes Q4 Interim Report</a></h3><time>2025-02-14</time><p>Cloud engineering revenue grew 12 percent.</p></div></div></body></html>`
+	cRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionCardHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
+	if cRes == nil || cRes.ExtractorID != "company-newsrooms" || len(cRes.Records) != 1 || !strings.Contains(cRes.Markdown, "Tietoevry Publishes Q4 Interim Report") || !strings.Contains(cRes.Markdown, "2025-02-14") {
+		t.Fatalf("company-newsrooms Cision .container-card/.card-information failed: %+v", cRes)
+	}
+
+	// 3. Cision standalone .card-information fallback
+	cisionInfoOnlyHTML := `<!doctype html><html><head><title>Tietoevry Newsroom</title></head><body><div class="card-information"><h4><a href="/tietoevry/r/ai-platform,c4100002">Tietoevry Launches AI Platform</a></h4><p>Enterprise AI governance update.</p></div></body></html>`
+	ciRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionInfoOnlyHTML, "https://news.cision.com/tietoevry", "company-newsrooms")
+	if ciRes == nil || len(ciRes.Records) != 1 || !strings.Contains(ciRes.Markdown, "Tietoevry Launches AI Platform") {
+		t.Fatalf("company-newsrooms standalone .card-information failed: %+v", ciRes)
+	}
+
+	// 4. Cision SSR newsroom with passive Cloudflare challenge-platform JS detection script + real cards MUST succeed;
+	// small <16KB challenge-platform shell without body markers MUST still be rejected.
+	cisionWithCF := `<!doctype html><html><head><title>Tietoevry Newsroom</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><h1>Tietoevry Newsroom</h1><div class="container-card"><div class="card-information"><h3><a href="/tietoevry/r/q1,c4100003">Tietoevry Announces Q1 Results</a></h3><time>2026-04-22</time><p>Strong digital engineering performance.</p></div></div></body></html>`
+	if cfRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cisionWithCF, "https://news.cision.com/tietoevry", "company-newsrooms"); cfRes == nil || len(cfRes.Records) != 1 {
+		t.Fatalf("company-newsrooms must allow valid Cision SSR page with passive challenge-platform script, got: %+v", cfRes)
+	}
+	cfNeg := `<!doctype html><html><head><title>Security Check</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></head><body><div id="cf"></div></body></html>`
+	if cfNegRes := Wave3PropRestIRRunHTML("company_newsrooms_html", cfNeg, "https://news.cision.com/tietoevry", "company-newsrooms"); cfNegRes != nil {
+		t.Fatalf("company-newsrooms must reject small challenge-platform shell without body markers, got: %+v", cfNegRes)
+	}
+}

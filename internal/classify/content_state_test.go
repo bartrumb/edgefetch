@@ -736,3 +736,212 @@ func TestClassifyContentStateWave3B6Remediations(t *testing.T) {
 		t.Fatalf("energystar hydrated #main[data-basepath] got state=%q (%s), want active", cs.State, cs.Reason)
 	}
 }
+
+func TestClassifyContentStateWave3M7Remediations(t *testing.T) {
+	// 1. PCL login portal (> 150 words) -> login_wall
+	pclLongHelp := strings.Repeat("Public access to federal court electronic records via PACER Case Locator requires registration and account credentials. ", 14)
+	pclHTML := `<!doctype html><html><head><title>PACER Case Locator</title></head><body><h1>Log in to PACER Systems</h1><p>Log in to PCL to search national federal court records.</p><form><input type="text" name="login"/><input type="password" name="pw"/></form><p>` + pclLongHelp + `</p></body></html>`
+	if cs := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://pcl.uscourts.gov/pcl/index.jsf",
+		FinalURL: "https://pcl.uscourts.gov/pcl/index.jsf",
+		Title:    "PACER Case Locator",
+		RawHTML:  pclHTML,
+		Markdown: "# Log in to PACER Systems\n\nLog in to PCL.\n\n" + pclLongHelp,
+	}); cs.State != "login_wall" {
+		t.Fatalf("pcl.uscourts.gov login gate got %q (%s), want login_wall", cs.State, cs.Reason)
+	}
+
+	// 2. Unhydrated CSR & JS-redirect shells -> empty_shell / login_wall
+	footer90w := strings.Repeat("Privacy Policy Contact Us FOIA Accessibility Terms Links ", 14)
+	shellCases := []struct {
+		name      string
+		url       string
+		title     string
+		rawHTML   string
+		markdown  string
+		wantState string
+	}{
+		{
+			name:      "unhydrated app-root with static footer links",
+			url:       "https://rulings.cbp.gov/search?term=bicycle",
+			title:     "CROSS Rulings",
+			rawHTML:   `<!doctype html><html><head><title>CROSS Rulings</title></head><body><app-root></app-root><footer>` + footer90w + `</footer></body></html>`,
+			markdown:  footer90w,
+			wantState: "empty_shell",
+		},
+		{
+			name:      "canvas commons empty div#application",
+			url:       "https://lor.instructure.com/",
+			title:     "Canvas Commons",
+			rawHTML:   `<!doctype html><html><head><title>Canvas Commons</title></head><body><div id="application"></div><script src="/bundle.js"></script></body></html>`,
+			markdown:  "",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "vue empty title#cr-portal-title",
+			url:       "https://jobs.crelate.com/portal/promotive",
+			title:     "",
+			rawHTML:   `<!doctype html><html><head><title id="cr-portal-title"></title></head><body><div id="portal-app"></div><script src="/app.js"></script></body></html>`,
+			markdown:  "",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "angular data-ng-app=app.main empty shell",
+			url:       "https://energovweb.capecoral.gov/EnerGovProd/selfservice",
+			title:     "SelfService Public Site",
+			rawHTML:   `<!doctype html><html data-ng-app="app.main"><head><title>SelfService Public Site</title></head><body><div ui-view></div></body></html>`,
+			markdown:  "SelfService Public Site",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "va page-react.html unhydrated shell",
+			url:       "https://www.va.gov/find-locations",
+			title:     "Find VA Locations | Veterans Affairs",
+			rawHTML:   `<!doctype html><html><head><title>Find VA Locations | Veterans Affairs</title></head><body><!-- layout: page-react.html --><nav>Find a VA location</nav><div id="react-root"></div></body></html>`,
+			markdown:  "Find a VA location",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "laserfiche STR_VIDEO_LINK_DESCRIPTION angular template shell (>100w md)",
+			url:       "https://records.hawaiicounty.gov/WebLink/Browse.aspx?dbid=1",
+			title:     "WebLink",
+			rawHTML:   `<!doctype html><html><head><title>WebLink</title></head><body><p>STR_ERROR_PAGE_TITLE STR_VIDEO_LINK_DESCRIPTION</p></body></html>`,
+			markdown:  strings.Repeat("STR_VIDEO_LINK_DESCRIPTION template token placeholder label ", 20),
+			wantState: "empty_shell",
+		},
+		{
+			name:      "jobdiva js-redirect login shell",
+			url:       "https://www1.jobdiva.com/",
+			title:     "",
+			rawHTML:   `<html><script>window.location = "https://www1.jobdiva.com/employers/indexfromlogin_ssl.jsp";</script></html>`,
+			markdown:  "",
+			wantState: "login_wall",
+		},
+		{
+			name:      "generic js-redirect non-login shell",
+			url:       "https://portal.example.org/",
+			title:     "",
+			rawHTML:   `<html><script>window.location = "https://portal.example.org/portal/home.html";</script></html>`,
+			markdown:  "",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "narvar unhydrated fallback_tracking_number shell",
+			url:       "https://tracking.narvar.com/asics/tracking",
+			title:     "",
+			rawHTML:   `<!doctype html><html><head><script>(window[Symbol.for("ApolloSSRDataTransport")]??=[]).push({"rehydrate":{"_R_":{"data":undefined,"dataState":"empty"}}});</script></head><body><h1>Your package is Awaiting Carrier Pickup</h1><p>Estimated Delivery Your delivery status is temporarily unavailable. Please check back later or refer to the information in your email. Tracking Number: fallback_tracking_number</p><p>Powered by Narvar</p></body></html>`,
+			markdown:  "Your package is Awaiting Carrier Pickup. Your delivery status is temporarily unavailable. Tracking Number: fallback_tracking_number. Powered by Narvar.",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "cision unhydrated knockout listing shell",
+			url:       "https://news.cision.com/tietoevry",
+			title:     "Tietoevry",
+			rawHTML:   `<!doctype html><html><head><title>Tietoevry</title><script>window.hoganEngine = new ko.hoganTemplateEngine();</script></head><body><aside>Filter releases by category language year all financial regulatory press releases</aside><div id="item-listing-container" class="container-card hover row emphasize-first"></div><p><i>There are no items matching the current filter</i></p></body></html>`,
+			markdown:  "Filter releases by category language year all financial regulatory press releases. There are no items matching the current filter.",
+			wantState: "empty_shell",
+		},
+		{
+			name:      "tyler energov angular app.main with >=25 appHeader chrome words",
+			url:       "https://energovweb.capecoral.gov/EnerGovProd/selfservice",
+			title:     "SelfService Public Site",
+			rawHTML:   `<!doctype html><html data-ng-app="app.main" lang="en"><head><title>SelfService Public Site</title></head><body><div class="row appHeader"><span>{{vm.userName}} My Account Dashboard Permits Plans Inspections Licenses Shopping Cart Checkout Help Logout Sign In Register Search Public Notices Calendar Map View Settings Profile Notifications Messages</span></div><h1>Welcome to portal home</h1></body></html>`,
+			markdown:  "# Welcome to portal home",
+			wantState: "empty_shell",
+		},
+	}
+	for _, tc := range shellCases {
+		got := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      tc.url,
+			FinalURL: tc.url,
+			Title:    tc.title,
+			RawHTML:  tc.rawHTML,
+			Markdown: tc.markdown,
+		})
+		if got.State != tc.wantState {
+			t.Fatalf("%s: got %q (%s), want %q", tc.name, got.State, got.Reason, tc.wantState)
+		}
+	}
+
+	// Positive control: hydrated <app-root> and hydrated page-react.html stay active
+	if got := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://rulings.cbp.gov/ruling/N310000",
+		FinalURL: "https://rulings.cbp.gov/ruling/N310000",
+		Title:    "Ruling N310000",
+		RawHTML:  `<!doctype html><html><head><title>Ruling N310000</title></head><body><app-root><h1>Ruling N310000</h1><p>Tariff classification of bicycle components under HTSUS heading 8714.</p></app-root></body></html>`,
+		Markdown: "# Ruling N310000\n\nTariff classification of bicycle components.",
+	}); got.State != "active" {
+		t.Fatalf("hydrated app-root got %q (%s), want active", got.State, got.Reason)
+	}
+	if got := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.va.gov/find-locations/facility/vha_501",
+		FinalURL: "https://www.va.gov/find-locations/facility/vha_501",
+		Title:    "Raymond G. Murphy VA Medical Center",
+		RawHTML:  `<!doctype html><html><head><title>Raymond G. Murphy VA Medical Center</title></head><body><!-- layout: page-react.html --><h1>Raymond G. Murphy VA Medical Center</h1><p>1501 San Pedro Dr SE, Albuquerque, NM 87108.</p></body></html>`,
+		Markdown: "# Raymond G. Murphy VA Medical Center\n\n1501 San Pedro Dr SE, Albuquerque, NM 87108.",
+	}); got.State != "active" {
+		t.Fatalf("hydrated page-react.html got %q (%s), want active", got.State, got.Reason)
+	}
+	if got := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://news.cision.com/tietoevry",
+		FinalURL: "https://news.cision.com/tietoevry",
+		Title:    "Tietoevry Newsroom",
+		RawHTML:  `<!doctype html><html><head><title>Tietoevry Newsroom</title><script>window.hoganEngine = new ko.hoganTemplateEngine();</script></head><body><div id="item-listing-container" class="container-card"><article><h2>Tietoevry Reports Q4</h2><p>Strong cloud growth across Nordic enterprise clients.</p></article></div></body></html>`,
+		Markdown: "# Tietoevry Newsroom\n\nTietoevry Reports Q4. Strong cloud growth across Nordic enterprise clients.",
+	}); got.State != "active" {
+		t.Fatalf("hydrated Cision #item-listing-container got %q (%s), want active", got.State, got.Reason)
+	}
+
+	// 3. <50 words + YouTube/Vimeo iframe on real product pages (r-m.de, pushindustries.com) -> active
+	//    while ATS / #icims_content_iframe shells stay empty_shell
+	rmBody := strings.Repeat("Cargo e-bike frame geometry battery range Bosch Cargo Line motor suspension fork carrier options. ", 12)
+	rmHTML := `<!doctype html><html><head><title>Nevo5 | Riese &amp; Müller</title></head><body><h1>Nevo5</h1><p>` + rmBody + `</p><iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe></body></html>`
+	rmConciseMD := "# Nevo5\n\n- **Brand**: Riese & Müller\n- **Motor**: Bosch Performance Line CX\n- **Price**: EUR 5499\n\nCargo e-bike with integrated battery."
+	if got := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.r-m.de/en-en/bikes/nevo5/",
+		FinalURL: "https://www.r-m.de/en-en/bikes/nevo5/",
+		Title:    "Nevo5 | Riese & Müller",
+		RawHTML:  rmHTML,
+		Markdown: rmConciseMD,
+	}); got.State != "active" {
+		t.Fatalf("r-m.de concise product MD + YouTube iframe got %q (%s), want active", got.State, got.Reason)
+	}
+
+	pushHTML := `<!doctype html><html><head><title>ELEVENSIX Shock | PUSH Industries</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"ELEVENSIX Shock"}</script></head><body><h1>ELEVENSIX Shock</h1><iframe src="https://player.vimeo.com/video/123456"></iframe></body></html>`
+	pushConciseMD := "# ELEVENSIX Shock\n\n- **Price**: USD 1495.00\n- **Availability**: InStock\n\nCustom tuned rear shock."
+	if got := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://www.pushindustries.com/products/elevensix",
+		FinalURL: "https://www.pushindustries.com/products/elevensix",
+		Title:    "ELEVENSIX Shock | PUSH Industries",
+		RawHTML:  pushHTML,
+		Markdown: pushConciseMD,
+	}); got.State != "active" {
+		t.Fatalf("pushindustries.com Product JSON-LD + Vimeo iframe got %q (%s), want active", got.State, got.Reason)
+	}
+
+	// Negative iframe controls MUST remain empty_shell
+	for _, tc := range []struct {
+		name string
+		html string
+		md   string
+	}{
+		{"ats-iframe-shell", `<iframe src="https://ats.example.com/embed"></iframe>`, "Careers"},
+		{"icims-iframe-shell", `<iframe id="icims_content_iframe" src="/jobs/search?in_iframe=1"></iframe>`, "Active posting"},
+	} {
+		if got := ClassifyContentStateFull(ContentStateInput{
+			Status:   200,
+			URL:      "https://careers.example.com/jobs",
+			RawHTML:  tc.html,
+			Markdown: tc.md,
+		}); got.State != "empty_shell" {
+			t.Fatalf("%s got %q (%s), want empty_shell", tc.name, got.State, got.Reason)
+		}
+	}
+}

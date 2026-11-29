@@ -40,8 +40,8 @@ routes:
       kind: text
       accept: application/json
       headers:
-        Range: bytes=0-2097151
-      maxBytes: 2097152
+        Range: bytes=0-524287
+      maxBytes: 1048576
     extract:
       textMode: mitre_attack_stix_bundle
 

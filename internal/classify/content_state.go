@@ -69,9 +69,6 @@ var (
 	reRichSchemaInnerCSGo           = newLazyRegexp(`(?is)"@type"\s*:\s*(?:\[[^\]]{0,400})?["'](?:Article|TechArticle|NewsArticle|BlogPosting|ScholarlyArticle|JobPosting|Product|SoftwareSourceCode|FAQPage|APIReference)["']`)
 	reJSONLDAttrCSGo                = newLazyRegexp(`(?i)\btype\s*=\s*["']application/ld(?:\+|&#x2b;|&#43;)json["']`)
 	reDataScriptAttrCSGo            = newLazyRegexp(`(?i)\b(?:type\s*=\s*["']application/(?:ld(?:\+|&#x2b;|&#43;))?json["']|id\s*=\s*["']__(?:NEXT|NUXT)_DATA__["'])`)
-	reScriptBlocksCSGo              = newLazyRegexp(`(?is)<script\b([^>]*)>(.*?)</script>`)
-	reVisibleDropBlocksCSGo         = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style|script)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style|script)>`)
-	reScrubDomBlocksCSGo            = newLazyRegexp(`(?is)<(?:pre|code|blockquote|textarea|svg|style)\b[^>]*>.*?</(?:pre|code|blockquote|textarea|svg|style)>`)
 	reProseLeakBlocksCSGo           = newLazyRegexp(`(?is)<(?:script|style|noscript|template)\b[^>]*>.*?</(?:script|style|noscript|template)>`)
 	reHeadBlockCSGo                 = newLazyRegexp(`(?is)<head\b[^>]*>.*?</head>`)
 	reH1BlockCSGo                   = newLazyRegexp(`(?is)<h1\b[^>]*>(.*?)</h1>`)
@@ -81,13 +78,14 @@ var (
 	reAkamaiRefFullCSGo             = newLazyRegexp(`(?i)reference\s*#18\.[0-9a-f]{4,}\.[0-9]{6,}`)
 	reHashcashConfigAssignCSGo      = newLazyRegexp(`(?i)(?:window\.|\b(?:var|let|const)\s+)hashcash_config\b|\bhashcash_config\s*=`)
 
-	reNonContentIframeHostCSGo = newLazyRegexp(`(?i)(?:googletagmanager\.com|doubleclick\.net|googlesyndication\.com|google-analytics\.com|facebook\.com/tr|challenges\.cloudflare\.com|recaptcha|hcaptcha|captcha-delivery\.com|_incapsula_resource|js\.stripe\.com|newrelic\.com|demdex\.net)`)
-	reIframeSkipSchemeCSGo     = newLazyRegexp(`(?i)^(?:about:blank|javascript:|data:)`)
-	reIframeSrcValidCSGo       = newLazyRegexp(`(?i)^(?:https?://|//|/[A-Za-z0-9_.-])`)
-	reHiddenStyleCSGo          = newLazyRegexp(`(?i)(?:display\s*:\s*none|visibility\s*:\s*hidden)`)
-	reHiddenBoolAttrCSGo       = newLazyRegexp(`(?i)(?:^|\s)hidden(?:\s*=\s*(?:""|''|"true"|'true'|"hidden"|'hidden'|true|hidden))?(?:\s|$)`)
-	reSimpleTagAttrCSGo        = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
-	reWidgetSameHostHintCSGo   = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
+	reNonContentIframeHostCSGo      = newLazyRegexp(`(?i)(?:googletagmanager\.com|doubleclick\.net|googlesyndication\.com|google-analytics\.com|facebook\.com/tr|challenges\.cloudflare\.com|recaptcha|hcaptcha|captcha-delivery\.com|_incapsula_resource|js\.stripe\.com|newrelic\.com|demdex\.net)`)
+	reIframeSkipSchemeCSGo          = newLazyRegexp(`(?i)^(?:about:blank|javascript:|data:)`)
+	reIframeSrcValidCSGo            = newLazyRegexp(`(?i)^(?:https?://|//|/[A-Za-z0-9_.-])`)
+	reHiddenStyleCSGo               = newLazyRegexp(`(?i)(?:display\s*:\s*none|visibility\s*:\s*hidden)`)
+	reHiddenBoolAttrCSGo            = newLazyRegexp(`(?i)(?:^|\s)hidden(?:\s*=\s*(?:""|''|"true"|'true'|"hidden"|'hidden'|true|hidden))?(?:\s|$)`)
+	reSimpleTagAttrCSGo             = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
+	reWidgetSameHostHintCSGo        = newLazyRegexp(`(?i)(?:icims|in_iframe|embed|widget|greenhouse|lever|ashby|workday|smartrecruiters|bamboohr|workable|recruitee|jobvite|taleo)`)
+	reEmptyItemListingContainerCSGo = newLazyRegexp(`(?is)<div\b[^>]*\bid\s*=\s*["']item-listing-container["'][^>]*>\s*</div>`)
 
 	reClosedPostingCSGo            = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
 	reSoft404H1CSGo                = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
@@ -119,6 +117,9 @@ var (
 	reBlockedAggregatorHostCSGo  = newLazyRegexp(`(?i)(?:^|\.)(?:linkedin\.com|indeed\.com|dice\.com|startup\.jobs|glassdoor\.com|ziprecruiter\.com)$`)
 	reSmartRecruitersAPIHostCSGo = newLazyRegexp(`(?i)^api\.smartrecruiters\.com$`)
 	rePyPIJSONPathCSGo           = newLazyRegexp(`(?i)/json/?$`)
+	reJSRedirectShellCSGo        = newLazyRegexp(`(?is)(?:window|document|self|top)?\.?location(?:\.href)?\s*=\s*["']([^"']{1,500})["']|location\.replace\(\s*["']([^"']{1,500})["']\s*\)`)
+	reEmptyAppRootCSGo           = newLazyRegexp(`(?is)<app-root\b[^>]*>\s*</app-root>`)
+	reEmptyDivAppIDCSGo          = newLazyRegexp(`(?is)<div\b[^>]*\bid\s*=\s*["']application["'][^>]*>\s*</div>`)
 )
 
 func capStringBytesUTF8CSGo(s string, maxBytes int) string {
@@ -268,8 +269,10 @@ func countWordsUpToFromTextCSGo(text string, limit int) int {
 
 func countWordsFromHTMLCSGo(htmlFragment string) int {
 	plain := stripTagsQuoteAwareCSGo(htmlFragment, 98_304)
-	plain = html.UnescapeString(plain)
-	plain = reNamedEntitiesCSGo.ReplaceAllString(plain, " ")
+	if strings.IndexByte(plain, '&') >= 0 {
+		plain = html.UnescapeString(plain)
+		plain = reNamedEntitiesCSGo.ReplaceAllString(plain, " ")
+	}
 	plain = strings.TrimSpace(plain)
 	if plain == "" {
 		return 0
@@ -484,6 +487,158 @@ func stripVisibleHTMLDropBlocksLinearCSGo(rawHTML string) string {
 	return sb.String()
 }
 
+func stripWafDropBlocksLinearCSGo(rawHTML string, includeScript bool, dataScriptOnly bool) string {
+	n := len(rawHTML)
+	if n == 0 || strings.IndexByte(rawHTML, '<') < 0 || !strings.Contains(rawHTML, "</") {
+		return rawHTML
+	}
+	const (
+		tagPre = iota
+		tagCode
+		tagBlockquote
+		tagTextarea
+		tagSvg
+		tagStyle
+		tagScript
+	)
+	var missingClose [7]bool
+	var sb strings.Builder
+	lastCopy := 0
+	pos := 0
+	for pos < n {
+		rel := strings.IndexByte(rawHTML[pos:], '<')
+		if rel < 0 {
+			break
+		}
+		lt := pos + rel
+		if lt+4 >= n {
+			break
+		}
+		tagIdx := -1
+		var tagLen int
+		var closeTagLower string
+		c1 := rawHTML[lt+1] | 0x20
+		if dataScriptOnly {
+			if c1 == 's' && lt+7 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+7], "script") == 0 {
+				tagIdx = tagScript
+				tagLen = 6
+				closeTagLower = "</script"
+			}
+		} else {
+			switch c1 {
+			case 'p':
+				if lt+4 < n && (rawHTML[lt+2]|0x20) == 'r' && (rawHTML[lt+3]|0x20) == 'e' {
+					tagIdx = tagPre
+					tagLen = 3
+					closeTagLower = "</pre"
+				}
+			case 'c':
+				if lt+5 < n && (rawHTML[lt+2]|0x20) == 'o' && (rawHTML[lt+3]|0x20) == 'd' && (rawHTML[lt+4]|0x20) == 'e' {
+					tagIdx = tagCode
+					tagLen = 4
+					closeTagLower = "</code"
+				}
+			case 'b':
+				if lt+11 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+11], "blockquote") == 0 {
+					tagIdx = tagBlockquote
+					tagLen = 10
+					closeTagLower = "</blockquote"
+				}
+			case 't':
+				if lt+9 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+9], "textarea") == 0 {
+					tagIdx = tagTextarea
+					tagLen = 8
+					closeTagLower = "</textarea"
+				}
+			case 's':
+				if lt+4 < n && (rawHTML[lt+2]|0x20) == 'v' && (rawHTML[lt+3]|0x20) == 'g' {
+					tagIdx = tagSvg
+					tagLen = 3
+					closeTagLower = "</svg"
+				} else if lt+6 < n && (rawHTML[lt+2]|0x20) == 't' && (rawHTML[lt+3]|0x20) == 'y' && (rawHTML[lt+4]|0x20) == 'l' && (rawHTML[lt+5]|0x20) == 'e' {
+					tagIdx = tagStyle
+					tagLen = 5
+					closeTagLower = "</style"
+				} else if includeScript && lt+7 < n && indexFoldASCIICSGo(rawHTML[lt+1:lt+7], "script") == 0 {
+					tagIdx = tagScript
+					tagLen = 6
+					closeTagLower = "</script"
+				}
+			}
+		}
+		if tagIdx < 0 {
+			pos = lt + 1
+			continue
+		}
+		afterIdx := lt + 1 + tagLen
+		if afterIdx >= n {
+			break
+		}
+		after := rawHTML[afterIdx]
+		if after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '\r' && after != '\f' && after != '/' {
+			pos = lt + 1
+			continue
+		}
+		openEndRel := strings.IndexByte(rawHTML[afterIdx:], '>')
+		if openEndRel < 0 {
+			break
+		}
+		openEnd := afterIdx + openEndRel + 1
+		if missingClose[tagIdx] {
+			pos = openEnd
+			continue
+		}
+		if dataScriptOnly && !reDataScriptAttrCSGo.MatchString(rawHTML[afterIdx:openEnd-1]) {
+			pos = openEnd
+			continue
+		}
+		searchFrom := openEnd
+		blockEnd := -1
+		for searchFrom < n {
+			closeIdx := indexFoldASCIICSGoFrom(rawHTML, closeTagLower, searchFrom)
+			if closeIdx < 0 {
+				missingClose[tagIdx] = true
+				break
+			}
+			closeAttrStart := closeIdx + len(closeTagLower)
+			closeEndRel := strings.IndexByte(rawHTML[closeAttrStart:], '>')
+			if closeEndRel < 0 {
+				missingClose[tagIdx] = true
+				break
+			}
+			validClose := true
+			for k := 0; k < closeEndRel; k++ {
+				b := rawHTML[closeAttrStart+k]
+				if b != ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f' {
+					validClose = false
+					break
+				}
+			}
+			if validClose {
+				blockEnd = closeAttrStart + closeEndRel + 1
+				break
+			}
+			searchFrom = closeAttrStart
+		}
+		if blockEnd < 0 {
+			pos = openEnd
+			continue
+		}
+		if lastCopy == 0 {
+			sb.Grow(n / 2)
+		}
+		sb.WriteString(rawHTML[lastCopy:lt])
+		sb.WriteByte(' ')
+		lastCopy = blockEnd
+		pos = blockEnd
+	}
+	if lastCopy == 0 {
+		return rawHTML
+	}
+	sb.WriteString(rawHTML[lastCopy:])
+	return sb.String()
+}
+
 func hasRichSchemaJSONLDCSGo(sample string) bool {
 	if indexFoldASCIICSGo(sample, "ld+json") < 0 &&
 		indexFoldASCIICSGo(sample, "ld&#x2b;json") < 0 &&
@@ -540,8 +695,31 @@ func hasRichSchemaJSONLDCSGo(sample string) bool {
 	return false
 }
 
+func hasMarkdownBlockquoteLineCSGo(text string) bool {
+	if strings.IndexByte(text, '>') < 0 {
+		return false
+	}
+	pos := 0
+	n := len(text)
+	for pos < n {
+		k := pos
+		for k < n && k-pos < 3 && (text[k] == ' ' || text[k] == '\t') {
+			k++
+		}
+		if k < n && text[k] == '>' {
+			return true
+		}
+		nl := strings.IndexByte(text[pos:], '\n')
+		if nl < 0 {
+			break
+		}
+		pos += nl + 1
+	}
+	return false
+}
+
 func stripMarkdownFencesAndBlockquotesCSGo(text string) string {
-	if !strings.Contains(text, "```") && !strings.Contains(text, "~~~") && strings.IndexByte(text, '>') < 0 {
+	if !strings.Contains(text, "```") && !strings.Contains(text, "~~~") && !hasMarkdownBlockquoteLineCSGo(text) {
 		return text
 	}
 	lines := strings.Split(text, "\n")
@@ -729,13 +907,13 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 	if rawBody == "" && strings.TrimSpace(in.Title) == "" {
 		return nil
 	}
-	if status >= 200 && status < 300 && len(rawBody) > 49_152 {
+	if (status >= 200 && status < 300 || status == 406) && len(rawBody) > 49_152 {
 		return nil
 	}
 
 	sample := capStringBytesUTF8CSGo(rawBody, 98_304)
 	noComments := stripHTMLCommentsLinearCSGo(sample)
-	visibleClean := reVisibleDropBlocksCSGo.ReplaceAllString(noComments, " ")
+	visibleClean := stripWafDropBlocksLinearCSGo(noComments, true, false)
 	visibleWords := countWordsFromHTMLCSGo(visibleClean)
 	if in.RawHTML == "" && in.VisibleText != "" {
 		if vw := countWordsFromTextCSGo(in.VisibleText); vw > visibleWords {
@@ -767,26 +945,25 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, hydration JSON, Markdown fences, & blockquotes ---
-	noDataScripts := reScriptBlocksCSGo.ReplaceAllStringFunc(noComments, func(full string) string {
-		sub := reScriptBlocksCSGo.FindStringSubmatch(full)
-		if len(sub) >= 2 && reDataScriptAttrCSGo.MatchString(sub[1]) {
-			return " "
-		}
-		return full
-	})
-	scrubbedDom := reScrubDomBlocksCSGo.ReplaceAllString(noDataScripts, " ")
+	noDataScripts := stripWafDropBlocksLinearCSGo(noComments, false, true)
+	scrubbedDom := stripWafDropBlocksLinearCSGo(noDataScripts, false, false)
 	scrubbed := stripMarkdownFencesAndBlockquotesCSGo(scrubbedDom)
 	scrubbedLower := strings.ToLower(scrubbed)
 
-	title := extractRawTitle(scrubbed)
+	title := ""
+	if strings.Contains(scrubbedLower, "<title") {
+		title = extractRawTitle(scrubbed)
+	}
 	if title == "" && strings.TrimSpace(in.Title) != "" {
 		title = strings.TrimSpace(in.Title)
 	}
 
 	headingTitle := ""
 	if title == "" && visibleWords < 80 {
-		if hm := reH1BlockCSGo.FindStringSubmatch(scrubbed); len(hm) == 2 {
-			headingTitle = strings.Join(strings.Fields(html.UnescapeString(stripTagsQuoteAwareCSGo(hm[1], 1024))), " ")
+		if strings.Contains(scrubbedLower, "<h1") {
+			if hm := reH1BlockCSGo.FindStringSubmatch(scrubbed); len(hm) == 2 {
+				headingTitle = strings.Join(strings.Fields(html.UnescapeString(stripTagsQuoteAwareCSGo(hm[1], 1024))), " ")
+			}
 		}
 		if headingTitle == "" {
 			if mdm := reMarkdownH1CSGo.FindStringSubmatch(scrubbed); len(mdm) == 2 {
@@ -964,9 +1141,13 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 				Summary:    "anti-bot challenge page (" + effectiveTitle + ")",
 			}
 		}
+		anubisSrc := scrubbedLower
+		if len(noDataScripts) != len(noComments) || noDataScripts != noComments {
+			anubisSrc = strings.ToLower(stripWafDropBlocksLinearCSGo(noComments, false, false))
+		}
 		if strings.Contains(scrubbedLower, "checking your browser before accessing ") ||
 			strings.Contains(scrubbedLower, "please wait while we check your browser") ||
-			hasAnubisPoWMarkersCSGo(strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(noComments, " "))) ||
+			hasAnubisPoWMarkersCSGo(anubisSrc) ||
 			hasHashcashPoWMarkersCSGo(scrubbedLower) {
 			return &WAFMatch{
 				Vendor:     "generic",
@@ -978,6 +1159,145 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		}
 	}
 
+	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)
+	if status == 406 {
+		hasAzureHdr := readHeaderCaseInsensitiveCSGo(in.Headers, "x-azure-ref") != "" ||
+			readHeaderCaseInsensitiveCSGo(in.Headers, "x-fd-healthprobe") != ""
+		if m := detectAzure406WafBlockCSGo(rawBody, visibleClean, hasAzureHdr); m != nil {
+			return m
+		}
+	}
+
+	return nil
+}
+
+func stripSimpleAngleTagsCSGo(s string) string {
+	if strings.IndexByte(s, '<') < 0 {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	i := 0
+	for i < len(s) {
+		lt := strings.IndexByte(s[i:], '<')
+		if lt < 0 {
+			sb.WriteString(s[i:])
+			break
+		}
+		sb.WriteString(s[i : i+lt])
+		cur := i + lt + 1
+		removed := false
+		for cur < len(s) {
+			ch := s[cur]
+			if ch == '>' {
+				sb.WriteByte(' ')
+				i = cur + 1
+				removed = true
+				break
+			}
+			if ch == '<' {
+				sb.WriteString(s[i+lt : cur])
+				i = cur
+				removed = true
+				break
+			}
+			cur++
+		}
+		if !removed {
+			sb.WriteString(s[i+lt:])
+			break
+		}
+	}
+	return sb.String()
+}
+
+func isASCIIWordByteCSGo(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func containsWordBoundedPhraseCSGo(lowerText, phrase string) bool {
+	off := 0
+	for off <= len(lowerText)-len(phrase) {
+		idx := strings.Index(lowerText[off:], phrase)
+		if idx < 0 {
+			return false
+		}
+		abs := off + idx
+		end := abs + len(phrase)
+		leftOK := abs == 0 || !isASCIIWordByteCSGo(lowerText[abs-1])
+		rightOK := end == len(lowerText) || !isASCIIWordByteCSGo(lowerText[end])
+		if leftOK && rightOK {
+			return true
+		}
+		off = abs + 1
+	}
+	return false
+}
+
+func hasAzure406ReferenceTokenCSGo(lowerPlain string) bool {
+	const needle = "bad request. reference:"
+	off := 0
+	for off <= len(lowerPlain)-len(needle) {
+		idx := strings.Index(lowerPlain[off:], needle)
+		if idx < 0 {
+			return false
+		}
+		abs := off + idx
+		if abs > 0 && isASCIIWordByteCSGo(lowerPlain[abs-1]) {
+			off = abs + 1
+			continue
+		}
+		cur := abs + len(needle)
+		for cur < len(lowerPlain) && lowerPlain[cur] == ' ' {
+			cur++
+		}
+		refLen := 0
+		for cur+refLen < len(lowerPlain) {
+			c := lowerPlain[cur+refLen]
+			if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+				refLen++
+			} else {
+				break
+			}
+		}
+		if refLen >= 4 {
+			return true
+		}
+		off = abs + 1
+	}
+	return false
+}
+
+func detectAzure406WafBlockCSGo(rawBody, visibleClean string, hasAzureHdr bool) *WAFMatch {
+	if rawBody == "" || len(rawBody) > 16_384 {
+		return nil
+	}
+	words := strings.Fields(stripSimpleAngleTagsCSGo(visibleClean))
+	if len(words) == 0 || len(words) >= 60 {
+		return nil
+	}
+	lowerPlain := strings.ToLower(strings.Join(words, " "))
+	if hasAzure406ReferenceTokenCSGo(lowerPlain) {
+		return &WAFMatch{
+			Vendor:     "generic",
+			Category:   "waf_block",
+			Confidence: 0.92,
+			Signals:    []string{"dom:azure-406-reference"},
+			Summary:    "Azure Front Door / App Gateway WAF 406 block",
+		}
+	}
+	if hasAzureHdr && (containsWordBoundedPhraseCSGo(lowerPlain, "bad request") ||
+		containsWordBoundedPhraseCSGo(lowerPlain, "not acceptable") ||
+		containsWordBoundedPhraseCSGo(lowerPlain, "access denied") ||
+		containsWordBoundedPhraseCSGo(lowerPlain, "request blocked")) {
+		return &WAFMatch{
+			Vendor:     "generic",
+			Category:   "waf_block",
+			Confidence: 0.90,
+			Signals:    []string{"header:x-azure-ref", "status:406"},
+			Summary:    "Azure Front Door / App Gateway WAF 406 block",
+		}
+	}
 	return nil
 }
 
@@ -1937,11 +2257,109 @@ func isLaserficheEmptyShellCSGo(finalURL, rawHTML string) bool {
 		!hasRichSchemaJSONLDCSGo(boundedRaw) {
 		return true
 	}
+	if strings.Contains(boundedRaw, "STR_VIDEO_LINK_DESCRIPTION") &&
+		!hasLaserficheDocumentRowsCSGo(boundedRaw) &&
+		!hasRichSchemaJSONLDCSGo(boundedRaw) {
+		return true
+	}
 	if indexFoldASCIICSGo(finalURL, "/weblink/") >= 0 &&
 		(indexFoldASCIICSGo(finalURL, "cookiecheck.aspx") >= 0 ||
 			indexFoldASCIICSGo(finalURL, "?cr=1") >= 0 ||
 			indexFoldASCIICSGo(finalURL, "&cr=1") >= 0) {
 		return !hasLaserficheDocumentRowsCSGo(boundedRaw)
+	}
+	return false
+}
+
+func hasNonEmptyH1CSGo(cleanVisibleHTML string) bool {
+	if cleanVisibleHTML == "" || indexFoldASCIICSGo(cleanVisibleHTML, "<h1") < 0 {
+		return false
+	}
+	for _, m := range reH1BlockCSGo.FindAllStringSubmatch(capStringBytesUTF8CSGo(cleanVisibleHTML, 131_072), 4) {
+		if len(m) == 2 {
+			txt := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(m[1], 4096)))
+			if txt != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isMediaOnlyIframeHostsCSGo(hosts []string) bool {
+	if len(hosts) == 0 {
+		return false
+	}
+	for _, h := range hosts {
+		lh := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(h)), ".")
+		switch lh {
+		case "youtube.com",
+			"www.youtube.com",
+			"m.youtube.com",
+			"youtube-nocookie.com",
+			"www.youtube-nocookie.com",
+			"youtu.be",
+			"player.vimeo.com",
+			"vimeo.com",
+			"fast.wistia.net",
+			"fast.wistia.com",
+			"open.spotify.com",
+			"w.soundcloud.com",
+			"maps.google.com",
+			"www.google.com":
+			continue
+		default:
+			if strings.HasSuffix(lh, ".youtube.com") || strings.HasSuffix(lh, ".youtube-nocookie.com") || strings.HasSuffix(lh, ".vimeo.com") {
+				continue
+			}
+			return false
+		}
+	}
+	return true
+}
+
+func hasATSWidgetHostCSGo(hosts, srcs []string) bool {
+	for _, h := range hosts {
+		if reWidgetSameHostHintCSGo.MatchString(h) {
+			return true
+		}
+	}
+	for _, s := range srcs {
+		if reWidgetSameHostHintCSGo.MatchString(s) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPacerLoginWallCSGo(finalURL, rawHTML, proseOnly, title string, words int) bool {
+	lowURL := strings.ToLower(finalURL)
+	if rawHTML != "" {
+		boundedRaw := capStringBytesUTF8CSGo(rawHTML, 262_144)
+		if indexFoldASCIICSGo(boundedRaw, "log in to pcl") < 0 && indexFoldASCIICSGo(boundedRaw, "log in to pacer systems") < 0 {
+			return false
+		}
+		if hasRichSchemaJSONLDCSGo(boundedRaw) {
+			return false
+		}
+		vis := stripVisibleHTMLDropBlocksLinearCSGo(boundedRaw)
+		if indexFoldASCIICSGo(vis, "<pre") >= 0 || indexFoldASCIICSGo(vis, "<code") >= 0 {
+			vis = stripWafDropBlocksLinearCSGo(vis, false, false)
+		}
+		if indexFoldASCIICSGo(vis, "log in to pcl") < 0 && indexFoldASCIICSGo(vis, "log in to pacer systems") < 0 {
+			return false
+		}
+		if hasPasswordInputLinearCSGo(vis) ||
+			strings.Contains(lowURL, "pcl.uscourts.gov") ||
+			strings.Contains(lowURL, "pacer.login.uscourts.gov") ||
+			words < 200 ||
+			indexFoldASCIICSGo(title, "pacer") >= 0 {
+			return true
+		}
+		return false
+	}
+	if strings.Contains(lowURL, "pcl.uscourts.gov") || strings.Contains(lowURL, "pacer.login.uscourts.gov") {
+		return indexFoldASCIICSGo(proseOnly, "log in to pcl") >= 0 || indexFoldASCIICSGo(proseOnly, "log in to pacer systems") >= 0
 	}
 	return false
 }
@@ -2129,7 +2547,7 @@ func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
 		indexFoldASCIICSGo(stripped, "</code") >= 0 ||
 		indexFoldASCIICSGo(stripped, "</blockquote") >= 0 ||
 		indexFoldASCIICSGo(stripped, "</textarea") >= 0 {
-		stripped = reScrubDomBlocksCSGo.ReplaceAllString(stripped, " ")
+		stripped = stripWafDropBlocksLinearCSGo(stripped, false, false)
 	}
 	return stripped
 }
@@ -2779,10 +3197,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					(countWordsFromTextCSGo(visibleBody) < 30 &&
 						strings.EqualFold(strings.TrimSpace(title), "Application Error") &&
 						(strings.Contains(strings.ToLower(visibleBody), "system error") ||
-							strings.Contains(strings.ToLower(visibleBody), "unexpected error"))) ||
-					(countWordsFromTextCSGo(visibleBody) < 10 &&
-						strings.Contains(strings.ToLower(finalURL), "bgp.he.net") &&
-						strings.Contains(strings.ToLower(visibleBody), "invalid as"))) {
+							strings.Contains(strings.ToLower(visibleBody), "unexpected error")))) {
 				isNotFoundBody = true
 			}
 		}
@@ -2816,7 +3231,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 	if ((status >= 200 && status < 300) || status == 403 || status == 429 || status == 445) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
-		anubisCandidate := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		anubisCandidate := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 65_536), false, false))
 		if hasAnubisPoWMarkersCSGo(anubisCandidate) {
 			return ContentStateResult{
 				State:      "temporarily_unavailable",
@@ -2828,7 +3243,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	if status >= 200 && status < 300 && rawHTML != "" && words < 40 &&
 		reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(title)) &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
-		lowCF := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		lowCF := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 65_536), false, false))
 		if strings.Contains(lowCF, "enable javascript and cookies to continue") ||
 			strings.Contains(lowCF, "challenges.cloudflare.com/turnstile") ||
 			strings.Contains(lowCF, "cf-turnstile") ||
@@ -2844,7 +3259,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	}
 	if status >= 200 && status < 300 && rawHTML != "" && words < 80 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
-		lowF5 := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, 65_536), " "))
+		lowF5 := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 65_536), false, false))
 		if strings.Contains(lowF5, "the requested url was rejected") &&
 			strings.Contains(lowF5, "your support id is") {
 			return ContentStateResult{
@@ -2905,7 +3320,7 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 	if (status == 503 || status == 402 || status == 403 || status == 406 || status == 429) && rawHTML != "" && words < 120 &&
 		!hasRichSchemaJSONLDCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)) {
 		if status == 403 || status == 429 {
-			lowChallengeRaw := strings.ToLower(reScrubDomBlocksCSGo.ReplaceAllString(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), " "))
+			lowChallengeRaw := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), false, false))
 			if strings.Contains(lowChallengeRaw, "_cf_chl_opt") ||
 				strings.Contains(lowChallengeRaw, "challenge-platform") ||
 				strings.Contains(lowChallengeRaw, "cf-turnstile") ||
@@ -2976,6 +3391,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 		return ContentStateResult{
 			State:      "login_wall",
 			Reason:     "SAML/IdP SSO login page with password authentication form.",
+			Confidence: 0.92,
+		}
+	}
+	if (status < 400 || status == 401) && isPacerLoginWallCSGo(finalURL, rawHTML, proseOnly, title, words) {
+		return ContentStateResult{
+			State:      "login_wall",
+			Reason:     "PACER / PCL portal authentication wall.",
 			Confidence: 0.92,
 		}
 	}
@@ -3118,6 +3540,19 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
+	if status >= 200 && status < 300 && words < 200 && rawHTML != "" &&
+		indexFoldASCIICSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), "fallback_tracking_number") >= 0 &&
+		indexFoldASCIICSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), "narvar") >= 0 {
+		lowCleanNarvar := strings.ToLower(cleanVisibleHTML)
+		if strings.Contains(lowCleanNarvar, "fallback_tracking_number") &&
+			strings.Contains(lowCleanNarvar, "your delivery status is temporarily unavailable") {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "Unhydrated Narvar tracking template shell (fallback_tracking_number without tracking payload).",
+				Confidence: 0.90,
+			}
+		}
+	}
 	if status >= 200 && status < 300 {
 		if secU, err := url.Parse(strings.TrimSpace(finalURL)); err == nil &&
 			strings.HasSuffix(strings.ToLower(secU.Path), "/security.txt") {
@@ -3136,17 +3571,90 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 			}
 		}
 	}
+	if status >= 200 && status < 300 && words < 250 && rawHTML != "" &&
+		indexFoldASCIICSGo(capStringBytesUTF8CSGo(rawHTML, 262_144), "<app-root") >= 0 {
+		boundedRawApp := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+		if !hasRichSchemaJSONLDCSGo(boundedRawApp) {
+			visApp := cleanVisibleHTML
+			if visApp == "" {
+				visApp = stripVisibleHTMLDropBlocksLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 262_144))
+			}
+			lowVisApp := strings.ToLower(visApp)
+			hasArtOrTableApp := strings.Contains(lowVisApp, "<article") || strings.Contains(lowVisApp, "<table")
+			if !hasArtOrTableApp && !hasNonEmptyH1CSGo(visApp) && reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(visApp, 262_144)) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unhydrated Angular <app-root></app-root> CSR shell without rendered content.",
+					Confidence: 0.88,
+				}
+			}
+		}
+	}
+	if status >= 200 && status < 300 && words < 110 && rawHTML != "" {
+		boundedRaw110 := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+		if !hasRichSchemaJSONLDCSGo(boundedRaw110) {
+			lowClean110 := strings.ToLower(cleanVisibleHTML)
+			hasArtOrTable := strings.Contains(lowClean110, "<article") || strings.Contains(lowClean110, "<table")
+			hasH1 := hasNonEmptyH1CSGo(cleanVisibleHTML)
+			headSample64 := capStringBytesUTF8CSGo(rawHTML, 65_536)
+			if words < 80 && !hasArtOrTable && !hasH1 && strings.Contains(headSample64, "<!-- layout: page-react.html -->") {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unhydrated React layout shell (page-react.html) without heading or article content.",
+					Confidence: 0.88,
+				}
+			}
+			if reEmptyItemListingContainerCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) &&
+				(indexFoldASCIICSGo(boundedRaw110, "ko.hoganTemplateEngine") >= 0 ||
+					strings.Contains(lowClean110, "there are no items matching the current filter")) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "Unhydrated Cision KnockoutJS listing shell (#item-listing-container empty).",
+					Confidence: 0.88,
+				}
+			}
+			headSample8 := capStringBytesUTF8CSGo(rawHTML, 8_192)
+			if words < 40 && (indexFoldASCIICSGo(headSample8, `data-ng-app="app.main"`) >= 0 ||
+				indexFoldASCIICSGo(headSample8, `data-ng-app='app.main'`) >= 0 ||
+				indexFoldASCIICSGo(headSample8, `ng-app="app.main"`) >= 0 ||
+				indexFoldASCIICSGo(headSample8, `ng-app='app.main'`) >= 0) {
+				nonNavVis := stripBalancedTagBlocksCSGo(stripBalancedTagBlocksCSGo(cleanVisibleHTML, "header"), "nav")
+				if (countWordsFromHTMLCSGo(nonNavVis) < 25 && !hasH1) ||
+					strings.Contains(lowClean110, "welcome to portal home") ||
+					strings.Contains(lowClean110, "{{vm.") {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Unhydrated AngularJS (app.main) SPA shell.",
+						Confidence: 0.88,
+					}
+				}
+			}
+		}
+	}
 	if status >= 200 && status < 300 && words < 50 && rawHTML != "" {
 		iframeShell, isIcims := scanIframesInternalCSGo(rawHTML, finalURL, true)
 		if iframeShell.HasExternalIframe {
-			reason := "Unrendered HTML shell (< 50 words) wrapping an external or widget <iframe>."
-			if isIcims {
-				reason = "Unrendered iCIMS ATS iframe shell (#icims_content_iframe) with < 50 words of outer chrome."
+			boundedRawIframe := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+			skipIframeEmptyShell := false
+			if !isIcims {
+				if hasRichSchemaJSONLDCSGo(boundedRawIframe) && (words >= 15 || countWordsFromHTMLCSGo(cleanVisibleHTML) >= 25) {
+					skipIframeEmptyShell = true
+				} else if isMediaOnlyIframeHostsCSGo(iframeShell.WidgetHosts) && (words >= 15 || countWordsFromHTMLCSGo(cleanVisibleHTML) >= 35 || hasNonEmptyH1CSGo(cleanVisibleHTML)) {
+					skipIframeEmptyShell = true
+				} else if words >= 20 && countWordsFromHTMLCSGo(cleanVisibleHTML) >= 80 && hasNonEmptyH1CSGo(cleanVisibleHTML) && !hasATSWidgetHostCSGo(iframeShell.WidgetHosts, iframeShell.IframeSrcs) {
+					skipIframeEmptyShell = true
+				}
 			}
-			return ContentStateResult{
-				State:      "empty_shell",
-				Reason:     reason,
-				Confidence: 0.88,
+			if !skipIframeEmptyShell {
+				reason := "Unrendered HTML shell (< 50 words) wrapping an external or widget <iframe>."
+				if isIcims {
+					reason = "Unrendered iCIMS ATS iframe shell (#icims_content_iframe) with < 50 words of outer chrome."
+				}
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     reason,
+					Confidence: 0.88,
+				}
 			}
 		}
 		if words < 40 && (indexFoldASCIICSGo(rawHTML, "aura") >= 0 || indexFoldASCIICSGo(rawHTML, "siteforce:communityapp") >= 0) {
@@ -3247,9 +3755,11 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				strings.Contains(lowRaw, `<div id='main'></div>`) ||
 				strings.Contains(lowRaw, `<div id="application"></div>`) ||
 				strings.Contains(lowRaw, `<div id='application'></div>`) ||
+				reEmptyDivAppIDCSGo.MatchString(capStringBytesUTF8CSGo(lowRaw, 65_536)) ||
+				(strings.TrimSpace(title) == "" && (strings.Contains(lowRaw, `id="cr-portal-title"`) || strings.Contains(lowRaw, `id='cr-portal-title'`))) ||
 				((strings.Contains(lowRaw, `id="mount_0_0"`) || strings.Contains(lowRaw, `id='mount_0_0'`)) && !hasRichLD) ||
 				(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !hasRichLD) ||
-				strings.Contains(lowRaw, `<app-root`) ||
+				(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) || !hasNonEmptyH1CSGo(cleanVisibleHTML))) ||
 				strings.Contains(lowRaw, `<hts-root`) ||
 				strings.Contains(lowRaw, `<ui-view`) ||
 				strings.Contains(lowRaw, `<ng-view`) ||
@@ -3271,6 +3781,29 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					return ContentStateResult{
 						State:      "empty_shell",
 						Reason:     "Unrendered SPA HTML shell with < 15 visible words.",
+						Confidence: 0.88,
+					}
+				}
+			}
+			if words < 10 &&
+				countWordsFromHTMLCSGo(cleanVisibleHTML) < 10 &&
+				!hasRichLD &&
+				!hasNonEmptyH1CSGo(cleanVisibleHTML) &&
+				!strings.Contains(lowRaw, "<article") &&
+				!strings.Contains(lowRaw, "<table") &&
+				strings.Contains(lowRaw, "<script") {
+				if jm := reJSRedirectShellCSGo.FindStringSubmatch(capStringBytesUTF8CSGo(rawHTML, 32_768)); len(jm) >= 3 {
+					target := strings.ToLower(strings.TrimSpace(jm[1] + jm[2]))
+					if strings.Contains(target, "login") || strings.Contains(target, "signin") || strings.Contains(target, "sign-in") || strings.Contains(target, "sso") || strings.Contains(target, "auth") {
+						return ContentStateResult{
+							State:      "login_wall",
+							Reason:     "JavaScript redirect shell targeting a login/authentication endpoint.",
+							Confidence: 0.90,
+						}
+					}
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "JavaScript redirect HTML shell without server-rendered content.",
 						Confidence: 0.88,
 					}
 				}

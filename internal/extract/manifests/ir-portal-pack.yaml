@@ -13,10 +13,13 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://investor.iridium.com/press-releases"
   - "https://ir.bowheadspecialty.com/news-events/press-releases/rss"
-  - "https://ir.bowheadspecialty.com/"
+  - "https://ir.bowheadspecialty.com/news-events/press-releases"
 
 routes:
   - match:
+      hosts:
+        - investor.iridium.com
+        - ir.bowheadspecialty.com
       anyOf:
         - pathSuffix: /rss
         - pathSuffix: .rss

@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -167,12 +168,14 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	for _, u := range []string{
 		"https://raw.githubusercontent.com/mdn/browser-compat-data/main/api/AbortController.json",
 		"https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
-		"https://cdn.jsdelivr.net/npm/web-features/data.json",
 		"https://api.webstatus.dev/v1/features/aborting",
 	} {
 		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.route.Extract.JSONMode != "web_compat_json" {
 			t.Fatalf("web-compat-data route failed for %s: ok=%v", u, ok)
 		}
+	}
+	if tm, ok := wave3DevResolveManifest(t, wcd, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !ok || tm.Kind != "text" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" || tm.route.Extract.TextMode != "web_compat_json" {
+		t.Fatalf("web-compat-data web-features streaming route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3DevResolveManifest(t, wcd, "https://caniuse.com/css-grid"); ok || tm != nil {
 		t.Fatalf("caniuse.com/css-grid must NOT resolve to cross-domain twin (Rule 7): %+v", tm)
@@ -527,5 +530,53 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestWave3DevM7StreamingAndLatencyFixes(t *testing.T) {
+	// 1. #336 puppet_forge_html: 971 KB HTML with 700 KB __NEXT_DATA__ (large readme/releases) runs < 25ms
+	bigReadme := strings.Repeat("Puppet module documentation line with parameters and examples.\n", 8000)
+	nextJSON := fmt.Sprintf(`{"props":{"pageProps":{"releases":[%s],"module":{"name":"stdlib","slug":"puppetlabs-stdlib","owner":{"username":"puppetlabs"},"downloads":123456789,"feedback_score":98,"supported":true,"updated_at":"2026-11-01","homepage_url":"https://github.com/puppetlabs/puppetlabs-stdlib","current_release":{"version":"9.6.0","created_at":"2026-10-15","readme":%q,"metadata":{"summary":"Standard library of resources for Puppet modules.","license":"Apache-2.0","source":"https://github.com/puppetlabs/puppetlabs-stdlib"}}}}}}`,
+		strings.Repeat(`{"version":"1.0.0","readme":"padding"},`, 1500)+`{"version":"1.0.1"}`,
+		bigReadme,
+	)
+	puppetHTML := `<!doctype html><html><head><title>puppetlabs/stdlib - Puppet Forge</title></head><body><h1>puppetlabs/stdlib</h1><script id="__NEXT_DATA__" type="application/json">` + nextJSON + `</script></body></html>`
+	startPF := time.Now()
+	pfRes := Wave3DevInfraRunHTML("puppet_forge_html", puppetHTML, "https://forge.puppet.com/modules/puppetlabs/stdlib/readme", "ansible-puppet-forge")
+	elapsedPF := time.Since(startPF)
+	if pfRes == nil || !strings.Contains(pfRes.Markdown, "puppetlabs-stdlib") || !strings.Contains(pfRes.Markdown, "9.6.0") {
+		t.Fatalf("puppet_forge_html streaming __NEXT_DATA__ failed: %+v", pfRes)
+	}
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedPF > budget {
+		t.Fatalf("puppet_forge_html exceeded %v latency budget: %v", budget, elapsedPF)
+	}
+
+	// 2. #339 web-compat-data: Wave3DevFormatWebCompatText on 524 KiB truncated web-features/data.json prefix < 25ms
+	var wfBuf strings.Builder
+	wfBuf.WriteString(`{"browsers":{"chrome":{"name":"Chrome"},"firefox":{"name":"Firefox"}},"groups":{"css":{"name":"CSS"}},"features":{`)
+	for i := 0; i < 400; i++ {
+		if i > 0 {
+			wfBuf.WriteByte(',')
+		}
+		wfBuf.WriteString(fmt.Sprintf(`"feat-%03d":{"name":"Feature %03d","description":"Description %s","status":{"baseline":"high"}}`, i, i, strings.Repeat("x", 1200)))
+	}
+	truncWF := wfBuf.String()
+	if len(truncWF) > 524288 {
+		truncWF = truncWF[:524288]
+	}
+	startWF := time.Now()
+	wfDoc, okWF := Wave3DevFormatWebCompatText(truncWF, "https://cdn.jsdelivr.net/npm/web-features/data.json")
+	elapsedWF := time.Since(startWF)
+	if !okWF || wfDoc == nil || len(wfDoc.Records) != 25 || wfDoc.Truncated == nil || !*wfDoc.Truncated {
+		t.Fatalf("Wave3DevFormatWebCompatText truncated prefix failed: ok=%v doc=%+v", okWF, wfDoc)
+	}
+	if !strings.Contains(wfDoc.Markdown, "chrome, firefox") || !strings.Contains(wfDoc.Markdown, "feat-000") {
+		t.Fatalf("Wave3DevFormatWebCompatText missing metadata/features:\n%s", wfDoc.Markdown)
+	}
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsedWF > budget {
+		t.Fatalf("Wave3DevFormatWebCompatText exceeded %v latency budget: %v", budget, elapsedWF)
+	}
+	if rawMode, okMode := FormatWave3DevInfraTextMode("web_compat_json", truncWF, nil, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !okMode || !strings.Contains(rawMode, "feat-000") {
+		t.Fatalf("FormatWave3DevInfraTextMode(web_compat_json) failed")
 	}
 }

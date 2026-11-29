@@ -279,6 +279,42 @@ export const VALID_HTML_MODES = new Set([
   'smb_ats_full_html',
   'edu_job_boards_html',
   'healthcare_careers_html',
+  // Wave 3 B2 Category D (Universal Schema.org #237-#241, deduplicated with #140)
+  'schema_vehicle_html',
+  'schema_faq_howto_html',
+  'schema_dataset_html',
+  'schema_software_app_html',
+  'schema_medical_html',
+  // Wave 3 B2 Category E (Community #243-#250, deduplicated with #140)
+  'wild_apricot_html',
+  'association_ams_html',
+  'runsignup_html',
+  'bikereg_usacycling_html',
+  'race_results_pack_html',
+  'lemmy_html',
+  'peertube_html',
+  'fediverse_pack_html',
+  // Wave 3 B2 Categories F/G/H (Property, Restaurant & IR/Newsrooms #251-#261)
+  'appfolio_listings_html',
+  'pm_listing_widgets_html',
+  'multifamily_portals_html',
+  'idx_broker_showcase_html',
+  'popmenu_html',
+  'bentobox_html',
+  'square_toast_menu_html',
+  'schema_menu_html',
+  'q4_ir_html',
+  'ir_portal_pack_html',
+  'company_newsrooms_html',
+  // Wave 3 B2 Category I (Store Add-Ons #263-#270, deduplicated with #140)
+  'shopify_hydrogen_html',
+  'recharge_bold_subscriptions_html',
+  'shopify_filter_apps_html',
+  'rebuy_searchanise_html',
+  'aftership_tracking_html',
+  'branded_tracking_pack_html',
+  'gorgias_reamaze_html',
+  'klaviyo_attentive_forms_html',
 ]);
 
 const pslDatPath = join(manifestsDir, 'public_suffix_list.dat');
@@ -457,6 +493,31 @@ const APPROVED_WILDCARD_DOMAIN_PATTERNS = new Set([
   '*.freshteam.com',
   '*.homerun.co',
   '*.healthcaresource.com',
+  // Wave 3 B2 Category E
+  '*.chambermaster.com',
+  '*.growthzoneapp.com',
+  '*.wildapricot.org',
+  '*.memberclicks.net',
+  '*.site-ym.com',
+  // Wave 3 B2 Categories F/G/H
+  '*.appfolio.com',
+  '*.managebuilding.com',
+  '*.propertyware.com',
+  '*.rentmanager.com',
+  '*.rentcafe.com',
+  '*.entrata.com',
+  '*.realpage.com',
+  '*.idxbroker.com',
+  '*.popmenu.com',
+  '*.getbento.com',
+  '*.q4web.com',
+  '*.prowly.com',
+  '*.prezly.com',
+  // Wave 3 B2 Category I
+  '*.aftership.com',
+  '*.narvar.com',
+  '*.gorgias.help',
+  '*.reamaze.com',
 ]);
 
 const RESERVED_CORE_ATS_DOMAINS = new Set([

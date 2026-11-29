@@ -1,0 +1,20 @@
+# Shared Go + TypeScript Declarative Site Adapter: AfterShip Tracking Page (#267)
+id: aftership-tracking-page
+name: "AfterShip Order Tracking Pages"
+category: commerce-social
+description: "Extracts hydrated AfterShip tracking portals and shipment checkpoints while enforcing strict_robots for *.aftership.com and rejecting Cloudflare/empty shells."
+domains:
+  - "*.aftership.com"
+  - www.aftership.com
+universalEngine: true
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://nealsyardremedies.aftership.com/"
+
+htmlRoutes:
+  - id: aftership-tracking-page
+    match:
+      exactSegments: false
+    mode: aftership_tracking_html

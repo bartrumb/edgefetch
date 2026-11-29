@@ -222,6 +222,12 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	if mode == "changelog_beamer_html" {
 		return formatChangelogBeamerHTML(rawBytes, origURL, htmlToMD)
 	}
+	if IsRound2JSONMode(mode) {
+		return FormatRound2JSONDoc(mode, rawBytes, nil, origURL)
+	}
+	if IsWave3StoreAddonsJSONMode(mode) {
+		return FormatWave3StoreAddonsJSONDoc(mode, rawBytes, nil, origURL)
+	}
 	if !isWave2aOr2bJSONMode(mode) {
 		return nil, false
 	}

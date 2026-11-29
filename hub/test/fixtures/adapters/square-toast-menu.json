@@ -1,0 +1,36 @@
+{
+  "adapterId": "square-toast-menu",
+  "mode": "html",
+  "inputUrl": "https://rinconmx-restaurant.square.site/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR",
+  "mockPayload": "<!doctype html><html><head><title>Online Menu | Rincon MX</title><meta property=\"og:title\" content=\"Online Menu\"><meta property=\"og:site_name\" content=\"Rincon MX Restaurant\"></head><body><!--square-online-featureflags--><div id=\"app\"></div><script>window.__BOOTSTRAP_STATE__ = {\"selectedVertical\":\"restaurant\",\"verticalV4\":\"quick-serve-restaurant\",\"squareMerchantId\":\"MLR998877\",\"storeInfo\":{\"name\":\"Rincon MX Restaurant\",\"currency\":\"USD\",\"store_mode\":\"pickup\",\"accepting_orders\":true},\"commerceLinks\":{\"categories\":{\"1\":{\"name\":\"Online Menu\",\"site_link\":\"/shop/online-menu/LL5C6YEQHRVCYJVZRVRVY4WR\"},\"2\":{\"name\":\"Tacos & Bowls\",\"site_link\":\"/shop/tacos-bowls/2\"}}}};</script></body></html>",
+  "expectTitleIncludes": "Online Menu",
+  "expectMarkdownIncludes": [
+    "Rincon MX Restaurant",
+    "MLR998877",
+    "Tacos & Bowls"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rinconmx-restaurant.square.site/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-403",
+      "status": 403,
+      "finalUrl": "https://order.toasttab.com/online/over-the-counter-3",
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

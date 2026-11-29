@@ -1,0 +1,36 @@
+{
+  "adapterId": "klaviyo-attentive-forms",
+  "mode": "html",
+  "inputUrl": "https://www.getcasely.com/",
+  "mockPayload": "<!doctype html><html><head><title>Casely | Bold Phone Cases</title><meta property=\"og:site_name\" content=\"Casely\"><meta name=\"description\" content=\"Protective phone cases and MagSafe accessories.\"><script async src=\"https://static.klaviyo.com/onsite/js/L74p8W/klaviyo.js?company_id=L74p8W\"></script><script src=\"https://cdn.attn.tv/casely/dtag.js\"></script></head><body><h1>Shop Bold Phone Cases</h1><div class=\"klaviyo-form-XyZ123\" data-klaviyo-form-id=\"XyZ123\"><p>Sign up for 15% off your first case order.</p></div></body></html>",
+  "expectTitleIncludes": "Casely",
+  "expectMarkdownIncludes": [
+    "Read-only",
+    "L74p8W",
+    "XyZ123",
+    "casely"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.getcasely.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# Shared Go + TypeScript Declarative Site Adapter: Property Management Listing Widgets (#252)
+id: pm-listing-widgets
+name: "Property Management Listing Widgets (Buildium / Propertyware / RentManager)"
+category: commerce-social
+description: "Extracts public rental unit listings, rent pricing, bed/bath counts, and detail links from Buildium (managebuilding.com), Propertyware, and RentManager portals."
+domains:
+  - "*.managebuilding.com"
+  - "*.propertyware.com"
+  - "*.rentmanager.com"
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://portland.managebuilding.com/Resident/public/rentals"
+  - "https://hannibalrentals.managebuilding.com/Resident/public/rentals"
+
+htmlRoutes:
+  - id: pm-listing-widgets
+    match:
+      exactSegments: false
+    mode: pm_listing_widgets_html

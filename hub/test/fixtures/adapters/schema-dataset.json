@@ -1,0 +1,38 @@
+{
+  "adapterId": "schema-dataset",
+  "mode": "html",
+  "inputUrl": "https://registry.opendata.aws/noaa-goes/",
+  "mockPayload": "<!doctype html><html><head><title>NOAA GOES - Registry of Open Data on AWS</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Dataset\",\"name\":\"NOAA Geostationary Operational Environmental Satellites (GOES) 16, 17, 18 & 19\",\"description\":\"GOES satellites provide continuous weather imagery and meteorological data across North America.\",\"identifier\":\"noaa-goes\",\"license\":\"NOAA data disseminated through NODD are open to the public.\",\"creator\":{\"@type\":\"Organization\",\"name\":\"NOAA National Environmental Satellite, Data, and Information Service\"},\"temporalCoverage\":\"2017-05-24/..\",\"spatialCoverage\":{\"@type\":\"Place\",\"name\":\"North America\"},\"distribution\":[{\"@type\":\"DataDownload\",\"name\":\"GOES-19 NetCDF Feed\",\"contentUrl\":\"https://noaa-goes19.s3.amazonaws.com/index.html\",\"encodingFormat\":\"application/x-netcdf\",\"contentSize\":\"1.2 TB\"}]}</script></head><body><h1>NOAA GOES</h1></body></html>",
+  "expectTitleIncludes": "NOAA Geostationary Operational Environmental Satellites",
+  "expectMarkdownIncludes": [
+    "NOAA National Environmental Satellite",
+    "noaa-goes",
+    "2017-05-24/..",
+    "North America",
+    "application/x-netcdf",
+    "1.2 TB"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Dataset Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://registry.opendata.aws/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1><p>This service is down for maintenance. Please check back soon.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

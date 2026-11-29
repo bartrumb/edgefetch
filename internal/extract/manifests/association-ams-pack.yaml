@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: Association AMS Pack (#244)
+id: association-ams-pack
+name: "Association AMS Pack (Novi AMS, MemberClicks, YourMembership)"
+category: commerce-social
+description: "Extracts association events and member directories from Novi AMS, MemberClicks / Personify WebLink, and YourMembership portals while rejecting login gates and error shells."
+domains:
+  - www.austinaptassoc.com
+  - web.arlingtonchamber.org
+  - "*.memberclicks.net"
+  - "*.site-ym.com"
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.austinaptassoc.com/events"
+  - "https://web.arlingtonchamber.org/events"
+
+htmlRoutes:
+  - id: association-ams-pack
+    match:
+      exactSegments: false
+    mode: association_ams_html

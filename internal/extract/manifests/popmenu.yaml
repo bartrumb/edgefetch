@@ -1,0 +1,21 @@
+# Shared Go + TypeScript Declarative Site Adapter: Popmenu (#255)
+id: popmenu
+name: "Popmenu Restaurant Menus"
+category: commerce-social
+description: "Extracts restaurant menu sections, dishes, descriptions, and prices from Popmenu DOM, Apollo state, and Menu JSON-LD while rejecting Cloudflare challenge interstitials."
+domains:
+  - popmenu.com
+  - www.popmenu.com
+  - "*.popmenu.com"
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 2000
+exampleUrls:
+  - "https://www.popmenu.com/"
+
+htmlRoutes:
+  - id: popmenu
+    match:
+      exactSegments: false
+    mode: popmenu_html

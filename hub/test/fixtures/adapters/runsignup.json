@@ -1,0 +1,37 @@
+{
+  "adapterId": "runsignup",
+  "mode": "twin",
+  "inputUrl": "https://runsignup.com/Rest/race/68640",
+  "expectedFetchUrl": "https://runsignup.com/Rest/race/68640?format=json",
+  "mockPayload": "{\"race\":{\"race_id\":68640,\"name\":\"Bacon & Bubbles 5K or 1 Mile\",\"url\":\"https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\",\"last_date\":\"06/13/2026\",\"next_date\":\"06/12/2027\",\"is_registration_open\":\"F\",\"address\":{\"city\":\"Port Huron\",\"state\":\"MI\",\"zipcode\":\"48060\"},\"description\":\"<p>Family-friendly fun run along the St. Clair River.</p>\",\"events\":[{\"event_id\":1,\"name\":\"5K Run\",\"distance\":\"5K\",\"start_time\":\"06/12/2027 09:00\"}]}}",
+  "expectTitleIncludes": "Bacon & Bubbles 5K",
+  "expectMarkdownIncludes": [
+    "RunSignup",
+    "2027-06-12",
+    "Port Huron, MI, 48060",
+    "5K Run"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"error_code\":404,\"error_msg\":\"Invalid race ID\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://runsignup.com/error",
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>RunSignup is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-races-json",
+      "status": 200,
+      "payload": "{\"races\":[]}"
+    }
+  ]
+}

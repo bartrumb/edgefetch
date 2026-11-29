@@ -13,45 +13,48 @@ const (
 )
 
 var (
-	reVTEXProdID        = newLazyRegexp(`(?i)"productId"\s*:\s*"?([0-9A-Za-z_-]{1,64})"?`)
-	reSAPSiteOccBase    = newLazyRegexp(`(?i)(?:occ/v2/|baseSite["']?\s*[:=]\s*["'])([a-z0-9_-]{2,40})`)
-	reSAPBackendBaseURL = newLazyRegexp(`(?i)occ-backend-base-url["']?\s*(?:content\s*=\s*|[:=]\s*)["'](https?://[^"'\s>]+)`)
-	reSAPBackendMetaRev = newLazyRegexp(`(?i)content\s*=\s*["'](https?://[^"'\s>]+)["'][^>]{0,120}name\s*=\s*["']occ-backend-base-url["']`)
-	reSAPPathCode       = newLazyRegexp(`(?i)/p/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
-	reOracleProdPath    = newLazyRegexp(`(?i)/product/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
-	reOracleRepoID      = newLazyRegexp(`(?i)"repositoryId"\s*:\s*"([A-Za-z0-9_.-]{2,80})"`)
-	reHCLWCSStoreID     = newLazyRegexp(`(?i)(?:/wcs/resources/store/|storeId["']?\s*[:=]\s*["']?)(\d{2,12})`)
-	reHCLWCSPartNum     = newLazyRegexp(`(?i)(?:partNumber["']?\s*[:=]\s*["']|/p/)([A-Za-z0-9_.-]{2,80})`)
-	reSearchspringSite  = newLazyRegexp(`(?i)(?:siteId["']?\s*[:=]\s*["']?|data-searchspring-site=["']|searchspring\.net/sites/|searchspring\.net/search/v\d+/js/searchspring\.catalog\.js\?)([a-z0-9_-]{3,32})`)
-	reYotpoScript       = newLazyRegexp(`(?i)(?:staticw2\.yotpo\.com/([A-Za-z0-9]{12,64})/widget\.js|yotpo\.com/v1/loader/([A-Za-z0-9]{12,64}))`)
-	reYotpoAppKey       = newLazyRegexp(`(?i)data-appkey=["']([A-Za-z0-9]{12,64})["']`)
-	reYotpoProductID    = newLazyRegexp(`(?i)data-(?:yotpo-)?product-id=["']([A-Za-z0-9_.-]{1,80})["']`)
-	reStockistTag       = newLazyRegexp(`(?i)(?:stockist\.co/api/v1/|data-stockist-widget-tag=["'])([a-z0-9_-]{2,40})`)
-	reStoremapperID     = newLazyRegexp(`(?i)(?:storemapper\.co/api/users/|data-storemapper-id=["']|storemapper_user_id\s*[:=]\s*["']?)([A-Za-z0-9_-]{2,40})`)
-	reStoreRocketID     = newLazyRegexp(`(?i)(?:storerocket\.io/api/user/|data-storerocket-id=["'])([A-Za-z0-9_-]{2,40})`)
-	reAlgoliaSearch     = newLazyRegexp(`algoliasearch\(\s*["']([A-Za-z0-9]{6,20})["']\s*,\s*["']([a-zA-Z0-9]{16,64})["']`)
-	reAlgoliaIndex      = newLazyRegexp(`(?i)(?:indexName|data-algolia-index)\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
-	reBVPasskey         = newLazyRegexp(`(?i)passkey["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	reBVProductID       = newLazyRegexp(`(?i)(?:data-bv-product-id=|productId["']?\s*[:=]\s*["'])([A-Za-z0-9_.-]{1,80})`)
-	rePRApiKey          = newLazyRegexp(`(?i)(?:pr_api_key|api_key|apikey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	rePRMerchantID      = newLazyRegexp(`(?i)(?:pr_merchant_id|merchant_id|merchantId)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{2,40})["']`)
-	rePRPageID          = newLazyRegexp(`(?i)(?:pr_page_id|page_id|pageId)["']?\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
-	reYextApiKey        = newLazyRegexp(`(?i)(?:api_key|apiKey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
-	reKhorosMsgID       = newLazyRegexp(`(?i)/(?:td-p|m-p|ba-p|ta-p)/(\d{1,16})(?:[/?#]|$)`)
-	reEcwidScriptStore  = newLazyRegexp(`(?i)app\.ecwid\.com/script\.js\?(\d{2,16})`)
-	reEcwidPublicTok    = newLazyRegexp(`\b(public_[A-Za-z0-9_-]{12,80})\b`)
-	reMedusaPubKey      = newLazyRegexp(`\b(pk_[A-Za-z0-9]{16,120})\b`)
-	reMedusaProdSlug    = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
-	reBigCartelProd     = newLazyRegexp(`(?i)^/product/([A-Za-z0-9_.-]{1,160})/?$`)
-	reSpreeProdPath     = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
-	reStatusIOID        = newLazyRegexp(`(?i)/pages/(?:history/)?([0-9a-f]{24})(?:[/?#]|$)`)
-	reBeamerProductID   = newLazyRegexp(`(?i)\b_product_id\s*=\s*["']([A-Za-z0-9_-]{4,40})["']`)
-	reBeamerLanguage    = newLazyRegexp(`(?i)\b_language\s*=\s*["']([A-Za-z_-]{2,10})["']`)
-	reHubSpotHubDBPath  = newLazyRegexp(`(?i)(/(?:_hcms/api/hubdb/v3|hs/api/hubdb/v2)/tables/[A-Za-z0-9_.-]{1,120}/rows)(?:[?"'\s<]|$)`)
-	reCMSContentfulPath = newLazyRegexp(`(?i)^/spaces/[^/]+/environments/[^/]+/entries/[^/]+/?$`)
-	reCMSStoryblokPath  = newLazyRegexp(`(?i)^/v2/cdn/stories/.+`)
-	reCMSBuilderPath    = newLazyRegexp(`(?i)^/api/v3/content/[^/]+/[^/]+/?$`)
-	reCMSStrapiPath     = newLazyRegexp(`(?i)^/api/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9_.-]{1,128})/?$`)
+	reVTEXProdID              = newLazyRegexp(`(?i)"productId"\s*:\s*"?([0-9A-Za-z_-]{1,64})"?`)
+	reSAPSiteOccBase          = newLazyRegexp(`(?i)(?:occ/v2/|baseSite["']?\s*[:=]\s*["'])([a-z0-9_-]{2,40})`)
+	reSAPBackendBaseURL       = newLazyRegexp(`(?i)occ-backend-base-url["']?\s*(?:content\s*=\s*|[:=]\s*)["'](https?://[^"'\s>]+)`)
+	reSAPBackendMetaRev       = newLazyRegexp(`(?i)content\s*=\s*["'](https?://[^"'\s>]+)["'][^>]{0,120}name\s*=\s*["']occ-backend-base-url["']`)
+	reSAPPathCode             = newLazyRegexp(`(?i)/p/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
+	reOracleProdPath          = newLazyRegexp(`(?i)/product/([A-Za-z0-9_.-]{2,80})(?:[/?#]|$)`)
+	reOracleRepoID            = newLazyRegexp(`(?i)"repositoryId"\s*:\s*"([A-Za-z0-9_.-]{2,80})"`)
+	reHCLWCSStoreID           = newLazyRegexp(`(?i)(?:/wcs/resources/store/|storeId["']?\s*[:=]\s*["']?)(\d{2,12})`)
+	reHCLWCSPartNum           = newLazyRegexp(`(?i)(?:partNumber["']?\s*[:=]\s*["']|/p/)([A-Za-z0-9_.-]{2,80})`)
+	reSearchspringSite        = newLazyRegexp(`(?i)(?:siteId["']?\s*[:=]\s*["']?|data-searchspring-site=["']|searchspring\.net/sites/|searchspring\.net/search/v\d+/js/searchspring\.catalog\.js\?)([a-z0-9_-]{3,32})`)
+	reYotpoScript             = newLazyRegexp(`(?i)(?:staticw2\.yotpo\.com/([A-Za-z0-9]{12,64})/widget\.js|yotpo\.com/v1/loader/([A-Za-z0-9]{12,64}))`)
+	reYotpoAppKey             = newLazyRegexp(`(?i)data-appkey=["']([A-Za-z0-9]{12,64})["']`)
+	reYotpoProductID          = newLazyRegexp(`(?i)data-(?:yotpo-)?product-id=["']([A-Za-z0-9_.-]{1,80})["']`)
+	reStockistTag             = newLazyRegexp(`(?i)(?:stockist\.co/api/v1/|data-stockist-widget-tag=["'])([a-z0-9_-]{2,40})`)
+	reStoremapperID           = newLazyRegexp(`(?i)(?:storemapper\.co/api/users/|data-storemapper-id=["']|storemapper_user_id\s*[:=]\s*["']?)([A-Za-z0-9_-]{2,40})`)
+	reStoreRocketID           = newLazyRegexp(`(?i)(?:storerocket\.io/api/user/|data-storerocket-id=["'])([A-Za-z0-9_-]{2,40})`)
+	reAlgoliaSearch           = newLazyRegexp(`algoliasearch\(\s*["']([A-Za-z0-9]{6,20})["']\s*,\s*["']([a-zA-Z0-9]{16,64})["']`)
+	reAlgoliaIndex            = newLazyRegexp(`(?i)(?:indexName|data-algolia-index)\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
+	reBVPasskey               = newLazyRegexp(`(?i)passkey["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	reBVProductID             = newLazyRegexp(`(?i)(?:data-bv-product-id=|productId["']?\s*[:=]\s*["'])([A-Za-z0-9_.-]{1,80})`)
+	rePRApiKey                = newLazyRegexp(`(?i)(?:pr_api_key|api_key|apikey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	rePRMerchantID            = newLazyRegexp(`(?i)(?:pr_merchant_id|merchant_id|merchantId)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{2,40})["']`)
+	rePRPageID                = newLazyRegexp(`(?i)(?:pr_page_id|page_id|pageId)["']?\s*[:=]\s*["']([A-Za-z0-9_.-]{1,80})["']`)
+	reYextApiKey              = newLazyRegexp(`(?i)(?:api_key|apiKey)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,80})["']`)
+	reKhorosMsgID             = newLazyRegexp(`(?i)/(?:td-p|m-p|ba-p|ta-p)/(\d{1,16})(?:[/?#]|$)`)
+	reEcwidScriptStore        = newLazyRegexp(`(?i)app\.ecwid\.com/script\.js\?(\d{2,16})`)
+	reEcwidPublicTok          = newLazyRegexp(`\b(public_[A-Za-z0-9_-]{12,80})\b`)
+	reMedusaPubKey            = newLazyRegexp(`\b(pk_[A-Za-z0-9]{16,120})\b`)
+	reMedusaProdSlug          = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reBigCartelProd           = newLazyRegexp(`(?i)^/product/([A-Za-z0-9_.-]{1,160})/?$`)
+	reSpreeProdPath           = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
+	reStatusIOID              = newLazyRegexp(`(?i)/pages/(?:history/)?([0-9a-f]{24})(?:[/?#]|$)`)
+	reBeamerProductID         = newLazyRegexp(`(?i)\b_product_id\s*=\s*["']([A-Za-z0-9_-]{4,40})["']`)
+	reBeamerLanguage          = newLazyRegexp(`(?i)\b_language\s*=\s*["']([A-Za-z_-]{2,10})["']`)
+	reHubSpotHubDBPath        = newLazyRegexp(`(?i)(/(?:_hcms/api/hubdb/v3|hs/api/hubdb/v2)/tables/[A-Za-z0-9_.-]{1,120}/rows)(?:[?"'\s<]|$)`)
+	reCMSContentfulPath       = newLazyRegexp(`(?i)^/spaces/[^/]+/environments/[^/]+/entries/[^/]+/?$`)
+	reCMSStoryblokPath        = newLazyRegexp(`(?i)^/v2/cdn/stories/.+`)
+	reCMSBuilderPath          = newLazyRegexp(`(?i)^/api/v3/content/[^/]+/[^/]+/?$`)
+	reCMSStrapiPath           = newLazyRegexp(`(?i)^/api/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9_.-]{1,128})/?$`)
+	reShopifyStorefrontToken  = newLazyRegexp(`(?i)(?:storefrontAccessToken|x-shopify-storefront-access-token)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{16,64})["']`)
+	reShopifyStorefrontAPIVer = newLazyRegexp(`(?i)/api/(20\d\d-(?:01|04|07|10))/graphql\.json`)
+	reShopifyProdHandlePath   = newLazyRegexp(`(?i)/products/([A-Za-z0-9_.-]{1,160})(?:[/?#]|$)`)
 )
 
 // PlatformTwinDiscoveryInput configures post-HTML companion twin discovery.
@@ -107,7 +110,8 @@ func isAllowedPlatformTwinHost(adapterID, candHost, pageHost string) bool {
 		"stockist", "storemapper", "storerocket", "yext-locator",
 		"constructor-io", "bloomreach-discovery", "klevu", "coveo", "small-search",
 		"okendo", "judge-me", "stamped-loox-junip", "dealer-locator-pack",
-		"vanilla-forums", "status-page-pack", "changelog-roadmap-pack", "headless-cms-delivery", "hubspot-cms":
+		"vanilla-forums", "status-page-pack", "changelog-roadmap-pack", "headless-cms-delivery", "hubspot-cms",
+		"shopify-storefront-graphql":
 		return ch == ph
 	default:
 		return false
@@ -493,6 +497,33 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						}
 					}
 				}
+			case "shopify-storefront-graphql":
+				var target string
+				if strings.TrimSpace(cfg.Endpoint) != "" {
+					target = validatePlatformCandidateURL("shopify-storefront-graphql", cfg.Endpoint, pageHost, in.SelfHost)
+				} else {
+					cand := fmt.Sprintf("https://%s/api/2024-10/graphql.json", pageHost)
+					target = validatePlatformCandidateURL("shopify-storefront-graphql", cand, pageHost, in.SelfHost)
+				}
+				if target != "" {
+					reqBody := buildShopifyStorefrontGraphQLBody(pageU.Path)
+					var hdrs map[string]string
+					if tok := strings.TrimSpace(cfg.APIKey); tok != "" {
+						hdrs = map[string]string{"X-Shopify-Storefront-Access-Token": tok}
+					}
+					return PlatformTwinCandidate{
+						Matched:              true,
+						AdapterID:            "shopify-storefront-graphql",
+						FetchURL:             target,
+						Method:               "POST",
+						RequestBody:          reqBody,
+						ContentType:          "application/json",
+						Headers:              hdrs,
+						Accept:               "application/json",
+						RequiresPageKeyOptIn: true,
+						FormatMode:           "json:shopify_storefront_graphql_json",
+					}
+				}
 			}
 		}
 
@@ -584,6 +615,33 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						Headers:              map[string]string{"x-publishable-api-key": km[1]},
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true, FormatMode: "commerce:medusa_product",
+					}
+				}
+			}
+		}
+		// #262 shopify-storefront-graphql (strictly same-origin per Rule 7; POST /api/<ver>/graphql.json)
+		if strings.Contains(markerSlice, "storefrontAccessToken") ||
+			strings.Contains(markerSlice, "StorefrontAccessToken") ||
+			strings.Contains(markerSlice, "x-shopify-storefront-access-token") ||
+			strings.Contains(configSlice, "storefrontAccessToken") {
+			if tm := reShopifyStorefrontToken.FindStringSubmatch(configSlice); len(tm) == 2 {
+				apiVer := "2024-10"
+				if vm := reShopifyStorefrontAPIVer.FindStringSubmatch(configSlice); len(vm) == 2 {
+					apiVer = vm[1]
+				}
+				cand := fmt.Sprintf("https://%s/api/%s/graphql.json", pageHost, apiVer)
+				if target := validatePlatformCandidateURL("shopify-storefront-graphql", cand, pageHost, in.SelfHost); target != "" {
+					return PlatformTwinCandidate{
+						Matched:              true,
+						AdapterID:            "shopify-storefront-graphql",
+						FetchURL:             target,
+						Method:               "POST",
+						RequestBody:          buildShopifyStorefrontGraphQLBody(pageU.Path),
+						ContentType:          "application/json",
+						Headers:              map[string]string{"X-Shopify-Storefront-Access-Token": tm[1]},
+						Accept:               "application/json",
+						RequiresPageKeyOptIn: true,
+						FormatMode:           "json:shopify_storefront_graphql_json",
 					}
 				}
 			}
@@ -986,4 +1044,22 @@ func isSingleDocHeadlessCMSEndpoint(prov, rawEndpoint string) bool {
 		}
 		return isValidStrapiContentType(m[1]) && isValidStrapiDocID(m[2])
 	}
+}
+
+func buildShopifyStorefrontGraphQLBody(urlPath string) string {
+	if pm := reShopifyProdHandlePath.FindStringSubmatch(urlPath); len(pm) == 2 {
+		payload := map[string]any{
+			"query": `query EdgeFetchStorefrontProduct($handle: String!) { product(handle: $handle) { id handle title description vendor productType onlineStoreUrl priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } images(first: 3) { edges { node { url altText } } } variants(first: 15) { edges { node { id title sku availableForSale price { amount currencyCode } } } } } }`,
+			"variables": map[string]string{
+				"handle": pm[1],
+			},
+		}
+		b, _ := json.Marshal(payload)
+		return string(b)
+	}
+	payload := map[string]any{
+		"query": `query EdgeFetchStorefrontProducts { products(first: 20) { edges { node { id handle title description vendor productType onlineStoreUrl priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } images(first: 1) { edges { node { url altText } } } variants(first: 10) { edges { node { id title sku availableForSale price { amount currencyCode } } } } } } } }`,
+	}
+	b, _ := json.Marshal(payload)
+	return string(b)
 }

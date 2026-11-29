@@ -1,0 +1,44 @@
+{
+  "adapterId": "rebuy-searchanise",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3",
+  "expectedFetchUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3",
+  "mockPayload": "{\"totalItems\":318,\"items\":[{\"product_id\":\"901\",\"title\":\"Liquid Chlorophyll Drops\",\"product_code\":\"MR-CHL-01\",\"price\":\"24.95\",\"vendor\":\"MaryRuth Organics\",\"link\":\"https://www.maryruthorganics.com/products/chlorophyll\"},{\"product_id\":\"902\",\"title\":\"Liquid Morning Multivitamin\",\"product_code\":\"MR-MLT-02\",\"price\":\"39.95\",\"vendor\":\"MaryRuth Organics\",\"link\":\"https://www.maryruthorganics.com/products/multivitamin\"}]}",
+  "expectTitleIncludes": "Searchanise Product Search",
+  "expectMarkdownIncludes": [
+    "Liquid Chlorophyll Drops",
+    "MR-CHL-01",
+    "24.95",
+    "MaryRuth Organics"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.searchserverapi.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "invalid-api-key-json",
+      "status": 400,
+      "payload": "{\"error\":\"Invalid API key\"}"
+    }
+  ]
+}

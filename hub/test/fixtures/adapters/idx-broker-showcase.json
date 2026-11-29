@@ -1,0 +1,35 @@
+{
+  "adapterId": "idx-broker-showcase",
+  "mode": "html",
+  "inputUrl": "https://entityrealty.com/",
+  "mockPayload": "<!doctype html><html><head><title>Featured Homes | Entity Realty</title><script src=\"https://search.showcaseidx.com/js/app-1234.js\"></script><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"RealEstateAgent\",\"name\":\"Entity Realty\",\"telephone\":\"(512) 555-0199\",\"url\":\"https://entityrealty.com/\"}</script></head><body><h1>Featured Properties</h1><div class=\"sidx-listing\" data-mls=\"ATX99812\"><h2 class=\"sidx-address\">410 Barton Springs Rd, Austin, TX 78704</h2><p>$685,000 | 3 Bed | 2.5 Bath | 2,140 sq ft</p><a href=\"/homes/410-barton-springs\">View Listing</a></div></body></html>",
+  "expectTitleIncludes": "Featured Properties",
+  "expectMarkdownIncludes": [
+    "Entity Realty",
+    "410 Barton Springs Rd",
+    "ATX99812"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://entityrealty.com/error",
+      "payload": "<!doctype html><html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "waf-403-forbidden",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1><p>You don't have permission to access this resource.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

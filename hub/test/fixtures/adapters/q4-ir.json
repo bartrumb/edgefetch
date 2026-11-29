@@ -1,0 +1,36 @@
+{
+  "adapterId": "q4-ir",
+  "mode": "twin",
+  "inputUrl": "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0",
+  "expectedFetchUrl": "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0",
+  "mockPayload": "{\"GetPressReleaseListResult\":[{\"Headline\":\"Q4 Systems Reports Record Third Quarter Revenue\",\"PressReleaseDate\":\"11/12/2026 08:00:00\",\"LinkToDetailPage\":\"https://mtr.q4web.com/news/record-q3-2026\",\"ShortBody\":\"Revenue increased 24% year-over-year driven by enterprise IR adoption.\"}]}",
+  "expectTitleIncludes": "Investor Relations Press Releases",
+  "expectMarkdownIncludes": [
+    "Q4 Systems Reports Record Third Quarter Revenue",
+    "11/12/2026 08:00:00",
+    "Revenue increased 24%"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://mtr.q4web.com/error",
+      "payload": "<html><head><title>Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "cloudflare-challenge-403",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title><script>window._cf_chl_opt={cvId:'3'};</script></head><body><div class=\"challenge-platform\">Checking your browser</div></body></html>"
+    },
+    {
+      "name": "empty-q4-json-shell",
+      "status": 200,
+      "payload": "{\"GetPressReleaseListResult\":[]}"
+    }
+  ]
+}

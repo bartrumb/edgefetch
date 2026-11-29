@@ -1,0 +1,44 @@
+{
+  "adapterId": "shopify-filter-apps",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://services.mybcapps.com/bc-sf-filter/filter?shop=get-casely.myshopify.com&page=1&limit=5",
+  "expectedFetchUrl": "https://services.mybcapps.com/bc-sf-filter/filter?shop=get-casely.myshopify.com&page=1&limit=5",
+  "mockPayload": "{\"total_product\":2,\"products\":[{\"id\":901,\"title\":\"MagSafe Leather Case\",\"handle\":\"magsafe-leather-case\",\"vendor\":\"Casely\",\"product_type\":\"Phone Case\",\"price_min\":35.00,\"available\":true,\"url\":\"/products/magsafe-leather-case\"},{\"id\":902,\"title\":\"Bold Power Pod\",\"handle\":\"bold-power-pod\",\"vendor\":\"Casely\",\"product_type\":\"Charger\",\"price_min\":60.00,\"available\":true,\"url\":\"/products/bold-power-pod\"}],\"filter\":{\"options\":[{\"label\":\"Device\",\"values\":[{\"key\":\"iPhone 16 Pro\"}]}]}}",
+  "expectTitleIncludes": "Shopify Filter Catalog",
+  "expectMarkdownIncludes": [
+    "MagSafe Leather Case",
+    "Casely",
+    "35.00",
+    "iPhone 16 Pro"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://services.mybcapps.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    },
+    {
+      "name": "boost-403-json",
+      "status": 403,
+      "payload": "{\"message\":\"403 Forbidden: \"}"
+    }
+  ]
+}

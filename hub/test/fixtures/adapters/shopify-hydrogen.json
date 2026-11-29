@@ -1,0 +1,37 @@
+{
+  "adapterId": "shopify-hydrogen",
+  "mode": "html",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://hydrogen.shop/",
+  "mockPayload": "<!doctype html><html><head><title>Hydrogen Demo Store</title><script>window.__remixContext = {\"basename\":\"/\",\"isSpaMode\":false,\"state\":{\"loaderData\":{\"root\":{\"layout\":{\"shop\":{\"id\":\"gid://shopify/Shop/55145660472\",\"name\":\"Hydrogen Demo Store\",\"description\":\"Official Shopify Hydrogen storefront.\",\"primaryDomain\":{\"url\":\"https://hydrogen.shop\"}}}},\"routes/_index\":{\"featuredCollections\":{\"nodes\":[{\"id\":\"gid://shopify/Collection/1\",\"title\":\"Snowboards\",\"handle\":\"snowboards\"}]},\"recommendedProducts\":{\"nodes\":[{\"id\":\"gid://shopify/Product/1\",\"title\":\"The Hydrogen Snowboard\",\"handle\":\"hydrogen-snowboard\",\"vendor\":\"Snowdevil\",\"priceRange\":{\"minVariantPrice\":{\"amount\":\"699.95\",\"currencyCode\":\"USD\"}}}]}}}}};</script></head><body><h1>Hydrogen Demo Store</h1></body></html>",
+  "expectTitleIncludes": "Hydrogen Demo Store",
+  "expectMarkdownIncludes": [
+    "Shopify Hydrogen",
+    "The Hydrogen Snowboard",
+    "USD 699.95",
+    "Snowboards"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://hydrogen.shop/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Unexpected Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance-shell",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Maintenance</h1><p>Hydrogen storefront is under maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><script src=\"/entry.client.js\"></script></body></html>"
+    }
+  ]
+}

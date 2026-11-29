@@ -122,6 +122,54 @@ var (
 	reEmptyDivAppIDCSGo          = newLazyRegexp(`(?is)<div\b[^>]*\bid\s*=\s*["']application["'][^>]*>\s*</div>`)
 )
 
+// SPA shell container ids probed by ClassifyContentState's empty-shell heuristic.
+const (
+	spaIDRoot = 1 << iota
+	spaIDApp
+	spaIDSiteContainer
+	spaIDRecapp
+	spaIDPortalSprawlLoader
+	spaIDNext
+	spaIDNuxt
+	spaIDMain
+	spaIDApplication
+	spaIDCrPortalTitle
+	spaIDMount00
+)
+
+var spaShellIDBitsCSGo = map[string]int{
+	"root": spaIDRoot, "app": spaIDApp, "site-container": spaIDSiteContainer, "recapp": spaIDRecapp,
+	"portal-sprawl-loader": spaIDPortalSprawlLoader, "__next": spaIDNext, "__nuxt": spaIDNuxt, "main": spaIDMain,
+	"application": spaIDApplication, "cr-portal-title": spaIDCrPortalTitle, "mount_0_0": spaIDMount00,
+}
+
+// spaShellIDsCSGo reports which SPA shell ids occur in lowerHTML, in one pass. A bit is set exactly when the substring
+// id="<value>" or id='<value>' occurs, the same test as one strings.Contains per id and quote style (an id= followed by
+// a quote, the value and the same quote), without rescanning the whole document for each of the 22 probes.
+func spaShellIDsCSGo(lowerHTML string) int {
+	found := 0
+	for pos := 0; ; {
+		rel := strings.Index(lowerHTML[pos:], "id=")
+		if rel < 0 {
+			return found
+		}
+		at := pos + rel + 3
+		pos = pos + rel + 1
+		if at >= len(lowerHTML) {
+			return found
+		}
+		q := lowerHTML[at]
+		if q != '"' && q != '\'' {
+			continue
+		}
+		end := strings.IndexByte(lowerHTML[at+1:], q)
+		if end < 0 || end > 32 {
+			continue
+		}
+		found |= spaShellIDBitsCSGo[lowerHTML[at+1:at+1+end]]
+	}
+}
+
 // matchJSRedirectShellCSGo runs reJSRedirectShellCSGo only when its mandatory literal "location" is present.
 func matchJSRedirectShellCSGo(window string) []string {
 	if indexFoldASCIICSGo(window, "location") < 0 {
@@ -3766,27 +3814,13 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					Confidence: 0.90,
 				}
 			}
-			hasSpaMarker := strings.Contains(lowRaw, `id="root"`) ||
-				strings.Contains(lowRaw, `id='root'`) ||
-				strings.Contains(lowRaw, `id="app"`) ||
-				strings.Contains(lowRaw, `id='app'`) ||
-				strings.Contains(lowRaw, `id="site-container"`) ||
-				strings.Contains(lowRaw, `id='site-container'`) ||
-				strings.Contains(lowRaw, `id="recapp"`) ||
-				strings.Contains(lowRaw, `id='recapp'`) ||
-				strings.Contains(lowRaw, `id="portal-sprawl-loader"`) ||
-				strings.Contains(lowRaw, `id='portal-sprawl-loader'`) ||
-				strings.Contains(lowRaw, `id="__next"`) ||
-				strings.Contains(lowRaw, `id='__next'`) ||
-				strings.Contains(lowRaw, `id="__nuxt"`) ||
-				strings.Contains(lowRaw, `id='__nuxt'`) ||
-				strings.Contains(lowRaw, `<div id="main"></div>`) ||
-				strings.Contains(lowRaw, `<div id='main'></div>`) ||
-				strings.Contains(lowRaw, `<div id="application"></div>`) ||
-				strings.Contains(lowRaw, `<div id='application'></div>`) ||
+			spaIDs := spaShellIDsCSGo(lowRaw)
+			hasSpaMarker := spaIDs&(spaIDRoot|spaIDApp|spaIDSiteContainer|spaIDRecapp|spaIDPortalSprawlLoader|spaIDNext|spaIDNuxt) != 0 ||
+				(spaIDs&spaIDMain != 0 && (strings.Contains(lowRaw, `<div id="main"></div>`) || strings.Contains(lowRaw, `<div id='main'></div>`))) ||
+				(spaIDs&spaIDApplication != 0 && (strings.Contains(lowRaw, `<div id="application"></div>`) || strings.Contains(lowRaw, `<div id='application'></div>`))) ||
 				(strings.Contains(lowRaw, "application") && reEmptyDivAppIDCSGo.MatchString(capStringBytesUTF8CSGo(lowRaw, 65_536))) ||
-				(strings.TrimSpace(title) == "" && (strings.Contains(lowRaw, `id="cr-portal-title"`) || strings.Contains(lowRaw, `id='cr-portal-title'`))) ||
-				((strings.Contains(lowRaw, `id="mount_0_0"`) || strings.Contains(lowRaw, `id='mount_0_0'`)) && !hasRichLD) ||
+				(strings.TrimSpace(title) == "" && spaIDs&spaIDCrPortalTitle != 0) ||
+				(spaIDs&spaIDMount00 != 0 && !hasRichLD) ||
 				(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !hasRichLD) ||
 				(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(cleanVisibleHTML, 262_144)) || !cleanHasNonEmptyH1())) ||
 				strings.Contains(lowRaw, `<hts-root`) ||

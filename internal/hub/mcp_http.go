@@ -184,7 +184,7 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusForbidden, mcpJSONRPCError(msg.parsedID(), -32001, "Insufficient OAuth scope: "+needed+" is required.", map[string]any{"required": needed}))
 				return
 			}
-			rep, _ := h.dispatchMCPMessage(r.Context(), r.Header, msg, p, isModern)
+			rep, _ := h.dispatchMCPMessage(r.Context(), r.Header, msg, p, isModern, pubOrigin)
 			if rep != nil {
 				replies = append(replies, rep)
 			}
@@ -245,7 +245,7 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, mcpJSONRPCError(msg.parsedID(), -32001, "Insufficient OAuth scope: "+needed+" is required.", map[string]any{"required": needed}))
 		return
 	}
-	rep, httpStatus := h.dispatchMCPMessage(r.Context(), r.Header, msg, p, isModern)
+	rep, httpStatus := h.dispatchMCPMessage(r.Context(), r.Header, msg, p, isModern, pubOrigin)
 	if rep == nil {
 		w.WriteHeader(http.StatusAccepted)
 		return
@@ -307,6 +307,20 @@ func missingMCPToolScope(msg jsonRPCRequest, p AuthPrincipal) string {
 	return ""
 }
 
+// mcpIconsMinProtocolVer is the first MCP revision whose Implementation object defines `icons`
+// (SEP-973, 2025-11-25). Protocol versions are ISO dates, so plain string comparison orders them.
+const mcpIconsMinProtocolVer = "2025-11-25"
+
+// mcpServerInfo builds the MCP Implementation object. withIcons adds the raven favicon as an absolute
+// same-origin URL; it is only set for revisions that define `icons` so older clients see the exact shape they expect.
+func mcpServerInfo(pubOrigin string, withIcons bool) map[string]any {
+	info := map[string]any{"name": "edgefetch-go-hub", "version": agent.Version}
+	if origin := strings.TrimRight(strings.TrimSpace(pubOrigin), "/"); withIcons && origin != "" {
+		info["icons"] = []map[string]any{{"src": origin + "/favicon.png", "mimeType": "image/png", "sizes": []string{"32x32"}}}
+	}
+	return info
+}
+
 func extractMetaProtocolVersion(rawParams json.RawMessage) string {
 	if len(rawParams) == 0 {
 		return ""
@@ -324,7 +338,7 @@ func extractMetaProtocolVersion(rawParams json.RawMessage) string {
 }
 
 func (h *RouteHandler) dispatchMCPMessage(
-	ctx context.Context, hdr http.Header, msg jsonRPCRequest, p AuthPrincipal, isModern bool,
+	ctx context.Context, hdr http.Header, msg jsonRPCRequest, p AuthPrincipal, isModern bool, pubOrigin string,
 ) (map[string]any, int) {
 	id := msg.parsedID()
 	if msg.JSONRPC != "2.0" || strings.TrimSpace(msg.Method) == "" {
@@ -334,7 +348,7 @@ func (h *RouteHandler) dispatchMCPMessage(
 		return nil, http.StatusAccepted
 	}
 
-	serverInfo := map[string]any{"name": "edgefetch-go-hub", "version": agent.Version}
+	serverInfo := mcpServerInfo(pubOrigin, isModern)
 	addModern := func(m map[string]any) map[string]any {
 		if isModern {
 			m["resultType"] = "complete"
@@ -366,7 +380,7 @@ func (h *RouteHandler) dispatchMCPMessage(
 		return mcpJSONRPCResult(id, map[string]any{
 			"protocolVersion": negVer,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      serverInfo,
+			"serverInfo":      mcpServerInfo(pubOrigin, negVer >= mcpIconsMinProtocolVer),
 		}), http.StatusOK
 
 	case "ping", "logging/setLevel":

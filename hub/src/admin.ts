@@ -12,6 +12,7 @@
  *  4. Interactive URL Crawl & Tuning Runner with visual DNS / TCP / TLS / TTFB waterfall bar.
  *  5. Remote Site 429 Cooldowns + Active MCP Client Connections (both OAuth 2.1 grants and Bearer clients).
  */
+import { ICON_LINK_TAGS } from './favicon';
 import type { HubEventInput, HubEventRecord, McpClientActivity } from './activity-log';
 import {
   buildAccessPolicyAuditEvent,
@@ -263,6 +264,7 @@ function renderLoginHtml(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${ICON_LINK_TAGS}
   <title>${escapeHtml(serviceName)} — Admin Sign In</title>
   <style>
     :root { color-scheme: dark light; }
@@ -326,6 +328,7 @@ function renderDashboardHtml(params: {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${ICON_LINK_TAGS}
   <title>${escapeHtml(params.serviceName)} — Control Center</title>
   <style>
     :root { color-scheme: dark; }

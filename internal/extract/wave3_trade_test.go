@@ -248,7 +248,7 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 	if !twoMiBOK {
 		t.Fatalf("ofac_sdn_xml 2 MiB failed")
 	}
-	if tElapsed > 25*time.Millisecond {
+	if tElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("ofac_sdn_xml 2 MiB exceeded 25ms Go budget: %v", tElapsed)
 	}
 	twoMiBDoc := wave3TradeDecodeDoc(t, twoMiBRaw)
@@ -335,7 +335,7 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s HTML golden failed", slug)
 			}
-			if elapsed > 75*time.Millisecond {
+			if elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s HTML extraction exceeded 75ms budget: %v", slug, elapsed)
 			}
 			for _, needle := range fx.ExpectMarkdownIncludes {

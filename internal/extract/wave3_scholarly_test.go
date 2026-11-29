@@ -365,7 +365,7 @@ func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	if !ok || !strings.Contains(rawOut, "10.3386/w30000") || !strings.Contains(rawOut, "Alice Economist") {
 		t.Fatalf("ssrn_nber_html positive NBER failed: ok=%v out=%s", ok, rawOut)
 	}
-	if elapsed := time.Since(start); elapsed > 50*time.Millisecond {
+	if elapsed := time.Since(start); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("ssrn_nber_html exceeded latency target: %v", elapsed)
 	}
 

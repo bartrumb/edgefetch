@@ -487,7 +487,7 @@ func TestWave3JobsM7ParadoxOliviaLatency(t *testing.T) {
 	if !ok || !strings.Contains(raw, "Warehouse Package Handler") || !strings.Contains(raw, "Weekly pay") {
 		t.Fatalf("paradox_olivia_html latency test failed: ok=%v", ok)
 	}
-	if elapsed > 25*time.Millisecond {
+	if elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("paradox_olivia_html exceeded 25ms latency budget: %v", elapsed)
 	}
 }

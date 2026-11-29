@@ -239,7 +239,7 @@ func TestWave3EduM7CanvasFalsePositiveAndEdlioLatency(t *testing.T) {
 	if resEd == nil || !strings.Contains(resEd.Markdown, "Board Meeting Schedule") {
 		t.Fatalf("edlio_thrillshare_html 1.5 MiB failed: %+v", resEd)
 	}
-	if elapsed > 25*time.Millisecond {
+	if elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("edlio_thrillshare_html 1.5 MiB exceeded 25ms latency budget: %v", elapsed)
 	}
 }

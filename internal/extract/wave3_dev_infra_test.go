@@ -256,7 +256,7 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	listBuf.WriteString(`,"cut.example.org":{"preferred":"1.0.0","versions":{"1.0.0":{"info":{"title":"TRUNCATED_TAIL`)
 	start := time.Now()
 	agRaw, okAG := FormatWave3DevInfraTextMode("apis_guru_list_bounded", listBuf.String(), nil, "https://api.apis.guru/v2/list.json")
-	if time.Since(start) > 50*time.Millisecond {
+	if time.Since(start) > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("apis_guru_list_bounded exceeded 50ms budget: %v", time.Since(start))
 	}
 	if !okAG {
@@ -350,7 +350,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 	if res163 == nil || !strings.Contains(res163.Title, "uBlock Origin") || !strings.Contains(res163.Markdown, "1.61.2") || !strings.Contains(res163.Markdown, "30,000,000+") {
 		t.Fatalf("CWS 1.63 MiB HTML extraction failed: %+v", res163)
 	}
-	if elapsed163 > 75*time.Millisecond {
+	if elapsed163 > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("CWS 1.63 MiB HTML extraction exceeded 75ms budget: %v", elapsed163)
 	}
 
@@ -395,7 +395,7 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 	} {
 		t0 := time.Now()
 		_ = Wave3DevInfraRunHTML(hm, adv, "https://example.org/", "")
-		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond {
+		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s adversarial 100KB payload took %v (>50ms)", hm, elapsed)
 		}
 	}

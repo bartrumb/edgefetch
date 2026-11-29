@@ -295,7 +295,7 @@ func TestWave3CyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 		if got := Wave3CyclingComponentsRunHTML(hm, adv, "https://example.org/", ""); got != nil {
 			t.Fatalf("%s adversarial noise shell returned non-nil: %+v", hm, got)
 		}
-		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond {
+		if elapsed := time.Since(t0); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s adversarial 100KB payload took %v (>50ms)", hm, elapsed)
 		}
 	}
@@ -416,7 +416,7 @@ func TestWave3CyclingComponentsM7PerfBudget(t *testing.T) {
 	if wtRes == nil || !strings.Contains(wtRes.Markdown, "104 BCD") || !strings.Contains(wtRes.Markdown, "IS41") {
 		t.Fatalf("wolftooth bloated HTML extraction failed: %+v", wtRes)
 	}
-	if wtElapsed > 25*time.Millisecond {
+	if wtElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("wolftooth bloated HTML took %v (>25ms budget)", wtElapsed)
 	}
 
@@ -428,7 +428,7 @@ func TestWave3CyclingComponentsM7PerfBudget(t *testing.T) {
 	if ctRes == nil || !strings.Contains(ctRes.Markdown, "28-622") || !strings.Contains(ctRes.Markdown, "BlackChili") {
 		t.Fatalf("continental bloated HTML extraction failed: %+v", ctRes)
 	}
-	if ctElapsed > 25*time.Millisecond {
+	if ctElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("continental bloated HTML took %v (>25ms budget)", ctElapsed)
 	}
 

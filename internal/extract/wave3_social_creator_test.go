@@ -464,7 +464,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
-		if elapsed := time.Since(start); elapsed > 25*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
 		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
@@ -480,7 +480,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 		if len(m.HTMLRoutes) > 0 {
 			hStart := time.Now()
 			_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].Mode, hostileHTML, fx.InputURL, id)
-			if hElapsed := time.Since(hStart); hElapsed > 75*time.Millisecond {
+			if hElapsed := time.Since(hStart); hElapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s: hostile unclosed-div HTML took %v (> 75ms)", id, hElapsed)
 			}
 		}

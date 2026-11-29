@@ -354,7 +354,7 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
-		if elapsed := time.Since(start); elapsed > 25*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
 		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
@@ -532,7 +532,7 @@ func TestWave3ResaleM7RegressionsAndPerfBudget(t *testing.T) {
 	if resPosh == nil || !strings.Contains(resPosh.Markdown, "Arc'teryx") || !strings.Contains(resPosh.Markdown, "395.00 USD") {
 		t.Fatalf("poshmark bloated __INITIAL_STATE__ extraction failed: %+v", resPosh)
 	}
-	if poshElapsed > 25*time.Millisecond {
+	if poshElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("poshmark 900KB+ __INITIAL_STATE__ took %v (>25ms budget)", poshElapsed)
 	}
 
@@ -544,7 +544,7 @@ func TestWave3ResaleM7RegressionsAndPerfBudget(t *testing.T) {
 	if resUp == nil || !strings.Contains(resUp.Markdown, "2199.00 USD") || !strings.Contains(resUp.Markdown, "Bosch Active Line Plus") {
 		t.Fatalf("upway bloated HTML extraction failed: %+v", resUp)
 	}
-	if upElapsed > 25*time.Millisecond {
+	if upElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("upway bloated HTML took %v (>25ms budget)", upElapsed)
 	}
 

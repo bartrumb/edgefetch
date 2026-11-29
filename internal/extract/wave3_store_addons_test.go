@@ -221,7 +221,7 @@ func TestWave3StoreAddonsNegativeShellsAndLatencyBudget(t *testing.T) {
 		}
 	}
 	elapsed := time.Since(start)
-	if elapsed > 200*time.Millisecond {
+	if elapsed > 200*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("negative shell sweep exceeded latency budget: %v", elapsed)
 	}
 }

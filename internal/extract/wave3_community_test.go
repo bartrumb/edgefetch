@@ -225,7 +225,7 @@ func TestWave3CommunityNegativeShellsAndPerfBudget(t *testing.T) {
 			t.Fatalf("mode %s unexpectedly matched unrelated HTML", m)
 		}
 	}
-	if elapsed := time.Since(start); elapsed > 75*time.Millisecond {
+	if elapsed := time.Since(start); elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("all 9 modes prefilter scan exceeded 75ms budget: %v", elapsed)
 	}
 }

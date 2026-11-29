@@ -257,7 +257,7 @@ func TestWave3SecurityIntelJSONAndTextFormatters(t *testing.T) {
 	if !stixOK {
 		t.Fatalf("mitre_attack_stix_bundle failed on 2 MiB truncated prefix")
 	}
-	if tElapsed > 25*time.Millisecond {
+	if tElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("mitre_attack_stix_bundle 2 MiB scan exceeded 25ms budget: %v", tElapsed)
 	}
 	stixDoc := wave3SecDecodeDoc(t, stixRaw)
@@ -423,7 +423,7 @@ func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 			if !ok {
 				t.Fatalf("%s HTML golden failed", slug)
 			}
-			if elapsed > 75*time.Millisecond {
+			if elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s HTML extraction exceeded 75ms budget: %v", slug, elapsed)
 			}
 			for _, needle := range fx.ExpectMarkdownIncludes {
@@ -476,7 +476,7 @@ func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 	if !bgpOK || !strings.Contains(bgpOut, "AS13335") || !strings.Contains(bgpOut, "1.1.1.0/24") {
 		t.Fatalf("bgp_he_html >4MiB slice failed: ok=%v", bgpOK)
 	}
-	if tElapsed > 50*time.Millisecond {
+	if tElapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("bgp_he_html >4MiB slice exceeded 50ms budget: %v", tElapsed)
 	}
 	if _, negOK := RunWave3SecurityIntelHTMLMode("bgp_he_html", `<!doctype html><html><head><title>AS999999 - bgp.he.net</title></head><body><div id="content">Invalid AS</div></body></html>`, "https://bgp.he.net/AS999999"); negOK {

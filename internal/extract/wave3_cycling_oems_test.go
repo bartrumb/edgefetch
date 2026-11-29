@@ -346,7 +346,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 				}
 			}
 		}
-		if elapsed := time.Since(start); elapsed > 75*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s fixture execution took %v (> 75ms budget)", id, elapsed)
 		}
 	}
@@ -379,7 +379,7 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 		_ = Wave3CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
 		elapsed := time.Since(start)
 		t.Logf("h1+unclosed-div-100k %s: %v", mc.id, elapsed)
-		if elapsed > 75*time.Millisecond {
+		if elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s h1+unclosed-div-100k took %v (> 75ms budget)", mc.id, elapsed)
 		}
 	}
@@ -459,7 +459,7 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	if yRes == nil || !strings.Contains(yRes.Markdown, "485") || !strings.Contains(yRes.Markdown, "1242") {
 		t.Fatalf("yeticycles bloated __NUXT_DATA__ extraction failed: %+v", yRes)
 	}
-	if yElapsed > 25*time.Millisecond {
+	if yElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("yeticycles 500KB+ __NUXT_DATA__ took %v (>25ms budget)", yElapsed)
 	}
 
@@ -471,7 +471,7 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	if bRes == nil || !strings.Contains(bRes.Markdown, "500 Wh") || !strings.Contains(bRes.Markdown, "85 Nm") {
 		t.Fatalf("bennobikes bloated HTML extraction failed: %+v", bRes)
 	}
-	if bElapsed > 25*time.Millisecond {
+	if bElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("bennobikes 1.7MB bloated HTML took %v (>25ms budget)", bElapsed)
 	}
 
@@ -492,7 +492,7 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	if !strings.Contains(rmHeavyRes.Markdown, "800 Wh") || !strings.Contains(rmHeavyRes.Markdown, "85 Nm") {
 		t.Fatalf("r-m.de bloated HTML missing extracted specs: %s", rmHeavyRes.Markdown)
 	}
-	if rmElapsed > 25*time.Millisecond {
+	if rmElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("r-m.de ~588KB bloated HTML took %v (>25ms budget)", rmElapsed)
 	}
 }

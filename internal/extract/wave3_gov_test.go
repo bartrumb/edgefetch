@@ -437,7 +437,7 @@ func TestWave3GovM7PreemptionsAndLatency(t *testing.T) {
 	if !okMuni || !strings.Contains(rawMuni, "City of Culver City") {
 		t.Fatalf("municipal_cms_html failed on <h1>Home</h1> + 1.4 MiB HTML: ok=%v", okMuni)
 	}
-	if elapsedM > 25*time.Millisecond {
+	if elapsedM > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("municipal_cms_html exceeded 25ms latency budget: %v", elapsedM)
 	}
 
@@ -466,7 +466,7 @@ func TestWave3GovM7PreemptionsAndLatency(t *testing.T) {
 	if !okGL || !strings.Contains(rawGL, "Official City of Glendale portal.") || len(rawGL) > 100_000 {
 		t.Fatalf("municipal_cms_html large body cap failed: ok=%v len=%d", okGL, len(rawGL))
 	}
-	if elapsedGL > 25*time.Millisecond {
+	if elapsedGL > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("municipal_cms_html large body exceeded 25ms budget: %v", elapsedGL)
 	}
 

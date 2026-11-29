@@ -416,7 +416,7 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
-		if elapsed := time.Since(start); elapsed > 25*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
 		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {

@@ -4889,15 +4889,12 @@ test('Round 10 (S2): Fence container depth cap (< 30 ms on 512 KiB-2 MiB nested 
     ['deep-bq-512KiB+', deepSingleLineBq512k],
     ['fastpath-zero-containers-1MiB', oneMiBPlainFences],
   ] as const) {
-    let bestMs = Infinity;
-    for (let i = 0; i < 3; i++) {
-      const t0 = performance.now();
-      const res = recognizeAndHardenMarkdownFences(doc, { harden: true });
-      const dt = performance.now() - t0;
-      assert.ok(res.hardened.length > 0);
-      if (dt < bestMs) bestMs = dt;
-    }
-    assert.ok(bestMs < 30 * covMul, `S2 recognizeAndHardenMarkdownFences(${name}) took ${bestMs.toFixed(2)}ms (expected < 30ms)`);
+    // Same 30 ms budget (x covMul under coverage only); best of up to 5 samples via the shared helper absorbs
+    // single-sample runner noise (31.5 ms was seen once on a 4-vCPU CI runner with this code unchanged).
+    const res = assertFastUnscaledSync(`S2 recognizeAndHardenMarkdownFences(${name})`, 30 * covMul, () =>
+      recognizeAndHardenMarkdownFences(doc, { harden: true }),
+    );
+    assert.ok(res.hardened.length > 0);
   }
 
   // Fail-closed escaping of fences at/beyond `MAX_MD_CONTAINER_DEPTH = 32`

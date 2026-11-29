@@ -2,6 +2,27 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.30] - 2026-11-28
+
+### Fixed
+- Release builds work on 32-bit targets again. v2.8.29's GoReleaser build failed on linux/arm and linux/mipsle (a timestamp constant overflowed a 32-bit `int`), so no release archives or `edgefetch-agent:2.8.29` image were published. Timestamps now parse as 64-bit values, and CI vets the 32-bit targets before a tag (#141).
+- Pages that a site adapter handles are no longer served generic content on a cache revalidation. A `304 Not Modified` replayed the stored generic version of the page, so the result had no `extractorId` and lost the adapter's output (for example medlineplus, prnewswire and Harbor Freight), and an empty stored page could be served as active. Adapter-handled URLs now always run their adapter, and an empty stored page is never replayed (#142).
+- A scrape of an adapter's own API URL (for example a Searchspring search URL) that hits a quota or a busy node now returns a retryable `adapter_unavailable` error naming the adapter, instead of an unattributed raw JSON dump that looked like a success (#142).
+- Adapter fixes from a live sweep of all 285 adapters (#142):
+  - `medium`: JSON responses with Medium's anti-XSSI prefix are no longer rejected.
+  - `spree-solidus`: page-data recovery no longer returns CSS and class-name strings as content, and no longer replaces a structured adapter result.
+  - `salesforce-knowledge`: returns the full help article (description, resolution, additional resources), not a cut-off summary.
+  - `ncaa-espn`: shows the story's own headline, byline and description instead of an embedded video's caption.
+  - `squarespace-commerce`: product pages with large image galleries are recognised and return the product and price.
+  - `tq-ebike`: content starts at the product instead of the navigation bar.
+  - `hud-fhfa` is marked as needing `HUD_API_KEY` for its HUD route, and a new check keeps adapters marked public from listing key-only example URLs.
+- Refreshed out-of-date example URLs for `ecode360-general-code`, `bosch-ebike-help`, `zendesk-hc` and `hrsa-samhsa-locator` (#142).
+- Two Wave 2 end-to-end tests configured no `GLAMA_API_KEY` although Glama now needs one; they pass a test key, and CI now runs the Wave 2 end-to-end tiers (#141).
+
+### Changed
+- `SCRAPE_PIPELINE_VERSION` is now 39, so cached derived pages are rebuilt on first use (#142).
+- The Hub deploy workflows compile the Go packages the Hub tests call before running them, so a cold Go build no longer starves the timing tests (#141).
+
 ## [2.8.29] - 2026-11-28
 
 ### Added

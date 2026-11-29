@@ -113,7 +113,7 @@ export function buildHydrationHtml({
 
 /**
  * Builds an HTML fallback page that also embeds a front-end publishable/page-key configuration
- * used ONLY when allowPageKeyTwins=true (otherwise the HTML/JSON-LD content is extracted).
+ * used by default when allowPageKeyTwins is omitted/true (when false, HTML/JSON-LD content is extracted).
  */
 export function buildPageKeyHtml({
   title,
@@ -1158,7 +1158,7 @@ export const FIXTURES_1_TO_100 = [
       ],
     },
     twinTokens: ['ECWID_PAGE_KEY_TWIN_6'],
-    guardrailNotes: 'Gated by allowPageKeyTwins; defaults OFF and falls back cleanly to HTML/JSON-LD.',
+    guardrailNotes: 'Gated by allowPageKeyTwins; defaults ON and falls back cleanly to HTML/JSON-LD when false.',
   }),
   makeCommerceFixture({
     num: 7,
@@ -2622,20 +2622,20 @@ export const FIXTURES_1_TO_100 = [
     num: 64,
     slug: 'pacer-case-locator',
     category: 'I. Federal Law & Courts',
-    authMode: 'detect-only',
-    host: 'pcl.uscourts.gov',
-    entryUrl: 'https://pcl.uscourts.gov/pcl/index.jsf',
+    authMode: 'html',
+    host: 'pacer.uscourts.gov',
+    entryUrl: 'https://pacer.uscourts.gov/find-case',
     twinUrl: null,
-    title: 'PACER Case Locator',
-    summary: 'Federal court PACER Case Locator — detect-only, hand off to CourtListener (#63).',
+    title: 'Find a Case',
+    summary: 'Locate federal appellate, district, and bankruptcy court cases using the PACER Case Locator.',
     recordId: 'PACER-64',
+    bodyHtmlOverride: `<main><h1>Find a Case</h1><p>Locate federal appellate, district, and bankruptcy court cases using the PACER Case Locator (PACER-64).</p></main>`,
     extra: {
       handoffAdapter: 'courtlistener',
-      recommendedMcp: 'courtlistener',
-      officialApi: 'CourtListener RECAP API / PACER Official API',
-      domains: ['pcl.uscourts.gov', 'pacer.uscourts.gov', 'ecf.nysd.uscourts.gov'],
+      loginUrl: 'https://pacer.login.uscourts.gov/csologin/login.jsf',
+      domains: ['pcl.uscourts.gov', 'pacer.uscourts.gov', 'ecf.dcd.uscourts.gov', 'pacer.login.uscourts.gov'],
     },
-    guardrailNotes: 'detect-only: never scrape PACER; return structured guidance + handoff to #63 courtlistener.',
+    guardrailNotes: 'Public PACER info/case pages extracted via pacer_case_locator_html; login-gated pages classify as login_wall.',
   }),
   makeApiOrGovFixture({
     num: 65,
@@ -2765,19 +2765,18 @@ export const FIXTURES_1_TO_100 = [
     num: 72,
     slug: 'state-court-portals',
     category: 'I. Federal Law & Courts',
-    authMode: 'detect-only',
-    host: 'research.txcourts.gov',
-    entryUrl: 'https://research.txcourts.gov/CourtRecordsSearch/#!/home',
+    authMode: 'html',
+    host: 'www.txcourts.gov',
+    entryUrl: 'https://www.txcourts.gov/supreme/orders-opinions/',
     twinUrl: null,
-    title: 'State Court Portals (Tyler Odyssey / re:SearchTX)',
-    summary: 'Detect-and-stop state court portal guidance.',
+    title: 'Supreme Court of Texas — Orders & Opinions',
+    summary: 'Published opinions, weekly orders, and court announcements from the Supreme Court of Texas.',
     recordId: 'STATE-COURT-72',
+    bodyHtmlOverride: `<main><h1>Supreme Court of Texas — Orders &amp; Opinions</h1><p>Published opinions, weekly orders, and court announcements from the Supreme Court of Texas (STATE-COURT-72).</p></main>`,
     extra: {
-      officialApi: 'Official Court Records Portal / Authorized Integration',
-      recommendedMcp: 'court-records-official-mcp',
-      domains: ['research.txcourts.gov', 'publicaccess.courts.example.gov'],
+      domains: ['www.txcourts.gov', 'research.txcourts.gov'],
     },
-    guardrailNotes: 'detect-and-stop: never scrape Tyler Odyssey or re:SearchTX portals.',
+    guardrailNotes: 'Public state court pages via state_court_portals_html; WAF/login gates classify honestly.',
   }),
 
   // ========================
@@ -2961,19 +2960,43 @@ export const FIXTURES_1_TO_100 = [
     num: 83,
     slug: 'finra-brokercheck',
     category: 'J. Money, Elections & Contracts',
-    authMode: 'detect-only',
-    host: 'brokercheck.finra.org',
-    entryUrl: 'https://brokercheck.finra.org/individual/summary/830001',
-    twinUrl: null,
-    title: 'FINRA BrokerCheck',
-    summary: 'FINRA BrokerCheck — detect-only refusal with official API/MCP guidance.',
-    recordId: 'FINRA-83',
-    extra: {
-      officialApi: 'FINRA Query API (Authorized Commercial Feed)',
-      recommendedMcp: 'finra-official-mcp',
-      domains: ['brokercheck.finra.org'],
+    authMode: 'pub',
+    host: 'api.brokercheck.finra.org',
+    entryUrl: 'https://brokercheck.finra.org/individual/summary/810315',
+    twinUrl: 'https://api.brokercheck.finra.org/search/individual/810315',
+    title: 'Jane A. Advisor',
+    summary: 'Summit Wealth Advisors LLC',
+    recordId: '810315',
+    twinPayload: {
+      hits: {
+        total: 1,
+        hits: [
+          {
+            _source: {
+              content: JSON.stringify({
+                basicInformation: {
+                  individualId: 810315,
+                  firstName: 'Jane',
+                  middleName: 'A.',
+                  lastName: 'Advisor',
+                  bcScope: 'Active',
+                  iaScope: 'Active',
+                  daysInIndustry: 4200,
+                },
+                currentEmployments: [{ firmId: 79, firmName: 'Summit Wealth Advisors LLC' }],
+                disclosureFlag: 'N',
+                examsCount: 3,
+                registeredStates: [{ state: 'CA' }, { state: 'NY' }],
+              }),
+            },
+          },
+        ],
+      },
     },
-    guardrailNotes: 'detect-only: refuse scraping; guide caller to official FINRA API or user-authorized MCP.',
+    extra: {
+      domains: ['brokercheck.finra.org', 'api.brokercheck.finra.org'],
+    },
+    guardrailNotes: 'FINRA BrokerCheck public JSON API (same eTLD+1 finra.org) + HTML fallback.',
   }),
   makeApiOrGovFixture({
     num: 84,

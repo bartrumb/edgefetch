@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { parseDocument } from 'yaml';
 import { validateManifestSet } from '../scripts/compile-manifests.mjs';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
@@ -87,11 +88,26 @@ test('Wave 2C Category J: All 14 manifests & fixtures pass schema validation and
   validateManifestSet(entries);
 
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of CATEGORY_J_IDS) {
     assert.ok(registered.has(id), `Missing compiled manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
 
     const fxPath = resolve('test', 'fixtures', 'adapters', `${id}.json`);
     assert.ok(existsSync(fxPath), `Missing adapter fixture: ${fxPath}`);
@@ -121,27 +137,72 @@ test('Wave 2C Category J: Collision-free #75 sam-gov vs #77 fpds-sam-contract-aw
   assert.equal(fpdsAtom?.authMode, 'pub');
 });
 
-test('Wave 2C Category J: #83 finra-brokercheck detect-only pre-fetch refusal & #82/#86 strict robots enforcement', async () => {
+test('Wave 2C Category J: #83 finra-brokercheck pub twin API resolution & #82/#86 strict robots enforcement', async () => {
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  const hit = classifyDetectOnly('https://brokercheck.finra.org/individual/summary/123456');
-  assert.ok(hit);
-  assert.equal(hit.adapter, 'finra-brokercheck');
-  assert.equal(hit.status, 'detect_only');
+  assert.equal(classifyDetectOnly('https://brokercheck.finra.org/individual/summary/810315'), null);
+  const finraTwin = resolveSiteExtractorTwin('https://brokercheck.finra.org/individual/summary/810315');
+  assert.equal(finraTwin?.id, 'finra-brokercheck');
+  assert.equal(finraTwin?.authMode, 'pub');
+  assert.equal(finraTwin?.fetchUrl, 'https://api.brokercheck.finra.org/search/individual/810315');
 
-  let originCalled = false;
+  const finraFirmTwin = resolveSiteExtractorTwin('https://brokercheck.finra.org/firm/summary/79');
+  assert.equal(finraFirmTwin?.id, 'finra-brokercheck');
+  assert.equal(finraFirmTwin?.fetchUrl, 'https://api.brokercheck.finra.org/search/firm/79');
+
+  const finraFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'finra-brokercheck.json'), 'utf8')) as {
+    inputUrl: string;
+    expectedFetchUrl: string;
+    mockPayload: string;
+    expectMarkdownIncludes: string[];
+    negativeCases: Array<{ name: string; status?: number; finalUrl?: string; payload: string }>;
+  };
   const finraRes = await executeScrapeCall({
-    payload: { url: 'https://brokercheck.finra.org/individual/summary/123456', discoverLlmsTxt: false },
+    payload: { url: finraFx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false, noCache: true },
     env: {},
-    executeHubFetch: async () => {
-      originCalled = true;
-      throw new Error('finra-brokercheck must never hit origin');
+    executeHubFetch: async (_t, body) => {
+      const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+      assert.equal(req.url, finraFx.expectedFetchUrl);
+      return {
+        status: 200,
+        via: 'hub:overflow',
+        bodyText: JSON.stringify({
+          results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'application/json', body: finraFx.mockPayload }],
+        }),
+      };
     },
   });
-  assert.equal(finraRes.status, 422);
-  assert.equal(finraRes.body.status, 'detect_only');
-  assert.equal(originCalled, false);
+  assert.equal(finraRes.status, 200);
+  assert.equal(finraRes.body.extractorId, 'finra-brokercheck');
+  for (const needle of finraFx.expectMarkdownIncludes) {
+    assert.ok(String(finraRes.body.markdown).includes(needle), `finra missing ${needle}`);
+  }
+  for (const nc of finraFx.negativeCases) {
+    const negRes = await executeScrapeCall({
+      payload: { url: finraFx.inputUrl, discoverLlmsTxt: false, noCache: true },
+      env: {},
+      executeHubFetch: async (_t, body) => {
+        const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'hub:overflow',
+          bodyText: JSON.stringify({
+            results: [{
+              id: req.id,
+              url: req.url,
+              finalUrl: nc.finalUrl || req.url,
+              outcome: 'ok',
+              status: nc.status ?? 200,
+              contentType: nc.payload.trimStart().startsWith('<') ? 'text/html' : 'application/json',
+              body: nc.payload,
+            }],
+          }),
+        };
+      },
+    });
+    assert.notEqual(negRes.body.contentState, 'active', `finra:${nc.name} must not return active`);
+  }
 
   const ldaPol = resolveAdapterPolicyForUrl('https://lda.gov/api/v1/filings/1/');
   assert.equal(ldaPol.minIntervalMs, 4000);
@@ -306,20 +367,31 @@ test('Wave 2C Category J: RequestTracer edgefetch.adapter_id on #83 finra-broker
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  // 1. #83 finra-brokercheck detect_only emits edgefetch.adapter_id in both executeScrapeCall and executeExtractCall with 0 origin hits
-  const finraUrl = 'https://brokercheck.finra.org/individual/summary/123456';
+  // 1. #83 finra-brokercheck pub twin emits edgefetch.adapter_id in both executeScrapeCall and executeExtractCall
+  const finraFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'finra-brokercheck.json'), 'utf8')) as {
+    inputUrl: string;
+    expectedFetchUrl: string;
+    mockPayload: string;
+  };
   const finraScrapeTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   await finraScrapeTracer.withSpan('edgefetch.scrape', async () => {
     const res = await executeScrapeCall({
-      payload: { url: finraUrl, discoverLlmsTxt: false },
+      payload: { url: finraFx.inputUrl, discoverLlmsTxt: false, noCache: true },
       env: {},
       tracer: finraScrapeTracer,
-      executeHubFetch: async () => {
-        throw new Error('finra-brokercheck scrape must never hit origin');
+      executeHubFetch: async (_t, body) => {
+        const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'hub:overflow',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id, url: finraFx.expectedFetchUrl, outcome: 'ok', status: 200, contentType: 'application/json', body: finraFx.mockPayload }],
+          }),
+        };
       },
     });
-    assert.equal(res.status, 422);
-    assert.equal(res.body.status, 'detect_only');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.extractorId, 'finra-brokercheck');
   });
   assert.equal(
     finraScrapeTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'],
@@ -329,15 +401,21 @@ test('Wave 2C Category J: RequestTracer edgefetch.adapter_id on #83 finra-broker
   const finraExtractTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
   await finraExtractTracer.withSpan('edgefetch.extract', async () => {
     const res = await executeExtractCall({
-      payload: { urls: [finraUrl] },
+      payload: { urls: [finraFx.inputUrl], noCache: true },
       env: {},
       tracer: finraExtractTracer,
-      executeHubFetch: async () => {
-        throw new Error('finra-brokercheck extract must never hit origin');
+      executeHubFetch: async (_t, body) => {
+        const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'hub:overflow',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id, url: finraFx.expectedFetchUrl, outcome: 'ok', status: 200, contentType: 'application/json', body: finraFx.mockPayload }],
+          }),
+        };
       },
     });
-    assert.equal(res.status, 422);
-    assert.equal(res.body.status, 'detect_only');
+    assert.equal(res.status, 200);
   });
   assert.equal(
     finraExtractTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract')?.attributes?.['edgefetch.adapter_id'],

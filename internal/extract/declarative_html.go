@@ -4612,6 +4612,29 @@ func ApplyDeclarativeHTMLExtractor(
 	return applyDeclarativeHTMLExtractorLazy(rawHTML, baseURL, currentMD, nil, false, htmlToMD)
 }
 
+func firstNonWhitespaceByteDeclHTML(s string) byte {
+	i := 0
+	for i+3 <= len(s) && s[i] == 0xef && s[i+1] == 0xbb && s[i+2] == 0xbf {
+		i += 3
+	}
+	for i < len(s) {
+		b := s[i]
+		if b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\v' || b == '\f' {
+			i++
+			continue
+		}
+		if b >= 0x80 {
+			trimmed := strings.TrimSpace(s[i:])
+			if trimmed == "" {
+				return 0
+			}
+			return trimmed[0]
+		}
+		return b
+	}
+	return 0
+}
+
 func applyDeclarativeHTMLExtractorLazy(
 	rawHTML, baseURL, currentMD string,
 	getCurrentMD func() string,
@@ -4620,6 +4643,13 @@ func applyDeclarativeHTMLExtractorLazy(
 ) (*DeclarativePostFetchResult, bool) {
 	trimmedBase := strings.TrimSpace(baseURL)
 	if trimmedBase == "" {
+		return nil, false
+	}
+	firstByte := firstNonWhitespaceByteDeclHTML(rawHTML)
+	if firstByte == '{' || firstByte == '[' {
+		return nil, false
+	}
+	if currentMD == "" && getCurrentMD == nil && (firstByte == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0) {
 		return nil, false
 	}
 	u, err := url.Parse(trimmedBase)
@@ -4816,7 +4846,7 @@ func stripOversizedScriptsForUniversalScanDeclHTML(rawHTML string) string {
 	return sb.String()
 }
 
-// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL (with `page-key` twins off by default), overrides origURL when non-empty, and formats rawBody.
+// FormatDeclarativeTwinByURL resolves the declarative twin for requestURL (with `page-key` twins on by default), overrides origURL when non-empty, and formats rawBody.
 func FormatDeclarativeTwinByURL(requestURL, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	return FormatDeclarativeTwinByURLWithOptions(requestURL, rawBody, origURL, DeclarativeResolveOptions{})
 }

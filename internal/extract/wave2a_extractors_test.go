@@ -99,39 +99,44 @@ func TestWave2aAEMRecursiveTreeAndGovInfoNonCollision(t *testing.T) {
 }
 
 func TestWave2aDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
-	// 1. Page-key OFF (default) MUST NEVER scan or return algolia, bazaarvoice, powerreviews, yext-locator.
+	// 1. Page-key defaults ON (omitted/nil or true) for same-origin; AllowPageKeyTwins=false opts out.
 	//    Rule 7: Cross-domain companion discovery from third-party storefronts MUST ALWAYS return Matched=false
-	//    even when AllowPageKeyTwins=true (strict same-origin ch == ph).
+	//    even when AllowPageKeyTwins is ON (strict same-origin ch == ph).
 	pageKeyHTML := `<!doctype html><html><head>
 		<script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"secret_key_16","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script>
 	</head><body><script>const client = algoliasearch("ALGDEMO16", "secret_key_16");</script></body></html>`
 	offCand := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://shop.example.com/search?q=bikes",
-		AllowPageKeyTwins: false,
+		AllowPageKeyTwins: BoolPtr(false),
 	})
 	if offCand.Matched {
 		t.Fatalf("expected page-key discovery to return Matched=false when AllowPageKeyTwins=false, got %+v", offCand)
 	}
 
 	crossDomainCand := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
-		PageURL:           "https://shop.example.com/search?q=bikes",
-		AllowPageKeyTwins: true,
+		PageURL: "https://shop.example.com/search?q=bikes",
 	})
 	if crossDomainCand.Matched {
 		t.Fatalf("Rule 7: expected zero cross-domain algolia companion discovery from storefront, got %+v", crossDomainCand)
 	}
 
-	// Same-origin page-key gate (PageURL host == endpoint host): OFF -> false, ON -> true.
+	// Same-origin page-key gate (PageURL host == endpoint host): false -> false, omitted/true -> true.
 	sameOriginOff := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search?q=bikes",
-		AllowPageKeyTwins: false,
+		AllowPageKeyTwins: BoolPtr(false),
 	})
 	if sameOriginOff.Matched {
 		t.Fatalf("expected same-origin page-key discovery to stay gated when AllowPageKeyTwins=false, got %+v", sameOriginOff)
 	}
+	sameOriginDefault := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
+		PageURL: "https://algdemo16-dsn.algolia.net/search?q=bikes",
+	})
+	if !sameOriginDefault.Matched || sameOriginDefault.AdapterID != "algolia" || sameOriginDefault.Method != "POST" || !sameOriginDefault.RequiresPageKeyOptIn {
+		t.Fatalf("expected same-origin algolia companion discovery with default AllowPageKeyTwins, got %+v", sameOriginDefault)
+	}
 	sameOriginOn := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search?q=bikes",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if !sameOriginOn.Matched || sameOriginOn.AdapterID != "algolia" || sameOriginOn.Method != "POST" || !sameOriginOn.RequiresPageKeyOptIn {
 		t.Fatalf("expected same-origin algolia companion discovery when AllowPageKeyTwins=true, got %+v", sameOriginOn)
@@ -141,7 +146,7 @@ func TestWave2aDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	evilHTML := `<script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"k","endpoint":"https://evil-attacker.example.com/steal"}</script>`
 	evilCand := DiscoverPlatformCompanionTwin(evilHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search?q=bikes",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if evilCand.Matched {
 		t.Fatalf("expected cross-domain evil endpoint in page-key-config to be rejected, got %+v", evilCand)
@@ -237,14 +242,14 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	singleQuoteHTML := `<!doctype html><html><head><script id='page-key-config' type='application/json'>{"provider":"algolia","appId":"ALGDEMO16","apiKey":"sq_key_123456","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query"}</script></head></html>`
 	sqCross := DiscoverPlatformCompanionTwin(singleQuoteHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://shop.example.com/search?q=bikes",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if sqCross.Matched {
 		t.Fatalf("expected cross-domain single-quoted id='page-key-config' to be blocked under Rule 7, got %+v", sqCross)
 	}
 	sqCand := DiscoverPlatformCompanionTwin(singleQuoteHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search?q=bikes",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if !sqCand.Matched || sqCand.AdapterID != "algolia" || !strings.Contains(sqCand.FetchURL, "sq_key_123456") {
 		t.Fatalf("expected same-origin single-quoted id='page-key-config' to match, got %+v", sqCand)
@@ -254,13 +259,13 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	lowerAlgHTML := `<script>const c = algoliasearch('latency', '6be0576ff61c053d5f9a3225e2a90f76');</script>`
 	if lowerCross := DiscoverPlatformCompanionTwin(lowerAlgHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://shop.example.com/search?q=tires",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	}); lowerCross.Matched {
 		t.Fatalf("expected cross-domain algoliasearch companion to be blocked under Rule 7, got %+v", lowerCross)
 	}
 	lowerCand := DiscoverPlatformCompanionTwin(lowerAlgHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://latency-dsn.algolia.net/search?q=tires",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if !lowerCand.Matched || lowerCand.AdapterID != "algolia" || !strings.Contains(lowerCand.FetchURL, "https://latency-dsn.algolia.net/") {
 		t.Fatalf("expected same-origin lowercase Algolia appId 'latency' to match, got %+v", lowerCand)
@@ -270,7 +275,7 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	ciAlgHTML := `<script id="page-key-config" type="application/json">{"provider":"algolia","appId":"ALGDEMO16","apiKey":"dup_key","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query?X-Algolia-Api-Key=already"}</script>`
 	ciCand := DiscoverPlatformCompanionTwin(ciAlgHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if !ciCand.Matched || strings.Contains(ciCand.FetchURL, "dup_key") || !strings.Contains(ciCand.FetchURL, "X-Algolia-Api-Key=already") || !strings.Contains(ciCand.FetchURL, "x-algolia-application-id=ALGDEMO16") {
 		t.Fatalf("expected case-insensitive x-algolia-api-key check, got %+v", ciCand)
@@ -279,7 +284,7 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	noAppIDHTML := `<script id="page-key-config" type="application/json">{"provider":"algolia","apiKey":"only_key_99","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query#"}</script>`
 	noAppCand := DiscoverPlatformCompanionTwin(noAppIDHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	})
 	if !noAppCand.Matched || !strings.Contains(noAppCand.FetchURL, "?x-algolia-api-key=only_key_99") || strings.Contains(noAppCand.FetchURL, "#?") {
 		t.Fatalf("expected cfg.Endpoint without appId to append x-algolia-api-key cleanly via RawQuery, got %+v", noAppCand)
@@ -288,7 +293,7 @@ func TestWave2aHTMLFalsePositivesAndPlatformTwinEdgeCases(t *testing.T) {
 	fragRejectHTML := `<script id="page-key-config" type="application/json">{"provider":"algolia","apiKey":"only_key_99","endpoint":"https://algdemo16-dsn.algolia.net/1/indexes/products/query#frag"}</script>`
 	if fragCand := DiscoverPlatformCompanionTwin(fragRejectHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	}); fragCand.Matched {
 		t.Fatalf("expected non-empty #fragment endpoint to be rejected by isSafePublicTwinURL, got %+v", fragCand)
 	}
@@ -381,7 +386,7 @@ func TestWave2aRules1_4_5_6_7_9(t *testing.T) {
 	for _, tc := range crossDomainHTMLs {
 		cand := DiscoverPlatformCompanionTwin(tc.html, PlatformTwinDiscoveryInput{
 			PageURL:           "https://thirdparty-shop.example.com/products/bike",
-			AllowPageKeyTwins: true,
+			AllowPageKeyTwins: BoolPtr(true),
 		})
 		if cand.Matched {
 			t.Fatalf("Rule 7 violation on %s: cross-domain companion emitted %+v", tc.name, cand)
@@ -456,7 +461,7 @@ func TestWave2aRules1_4_5_6_7_9(t *testing.T) {
 	}
 
 	// Empty Algolia results must NOT emit fabricated "Algolia Search Results"
-	algTwin, algResolved := ResolveDeclarativeTwinWithOptions("https://latency-dsn.algolia.net/1/indexes/instant_search?query=missing", DeclarativeResolveOptions{AllowPageKeyTwins: true})
+	algTwin, algResolved := ResolveDeclarativeTwinWithOptions("https://latency-dsn.algolia.net/1/indexes/instant_search?query=missing", DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !algResolved || algTwin == nil {
 		t.Fatal("expected latency-dsn.algolia.net twin to resolve with AllowPageKeyTwins=true")
 	}

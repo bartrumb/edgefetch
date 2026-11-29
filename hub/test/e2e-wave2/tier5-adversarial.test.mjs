@@ -65,14 +65,14 @@ describe('Tier 5 White-Box Adversarial Hardening', () => {
     });
   });
 
-  test('Part 1 page-key smuggling: headers, query params, string "true", and mixed-case keys cannot bypass gate; false overrides env', async () => {
+  test('Part 1 page-key smuggling: headers, query params, string "true", and mixed-case keys cannot bypass env false opt-out; explicit false overrides env true', async () => {
     const algolia = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[16];
     const twinHost = new URL(algolia.twinUrl).hostname;
     const twinPath = new URL(algolia.twinUrl).pathname;
 
     const router1 = createOutboundRouter();
     registerAdapterFixture(router1, algolia);
-    await withFreshHub({ router: router1 }, async (hub) => {
+    await withFreshHub({ router: router1, bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' } }, async (hub) => {
       const attempts = [
         () => hub.scrape({ url: algolia.entryUrl, noCache: true }, { headers: { 'x-allow-page-key-twins': 'true' } }),
         () =>
@@ -131,8 +131,10 @@ describe('Tier 5 White-Box Adversarial Hardening', () => {
     });
   });
 
-  test('Part 1 detect-only, Rule 7, and ecfr.gov robots evasion vectors make 0 target requests', async () => {
+  test('Part 1 robots, URL-smuggling, and ecfr.gov robots evasion vectors make 0 target requests', async () => {
     const router = createOutboundRouter();
+    router.setRobots('www.amazon.com', 'User-agent: *\nDisallow: /\n');
+    router.setRobots('www.linkedin.com', 'User-agent: *\nDisallow: /\n');
     router.setRobots('www.ecfr.gov', 'User-agent: *\nDisallow: /api/versioner/v1/full/\nAllow: /\n');
 
     await withFreshHub({ router }, async (hub) => {
@@ -147,7 +149,8 @@ describe('Tier 5 White-Box Adversarial Hardening', () => {
         assert.ok([400, 403, 422].includes(res.status));
       }
       await hub.scrape({ url: 'https://evil.example.com\\@amazon.com/' });
-      assert.equal(router.countRequests('amazon.com'), 0);
+      assert.equal(router.getRequests('amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
+      assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
 
       for (const p of [
         'https://www.ecfr.gov/api/versioner/v1/full/doc',
@@ -267,10 +270,11 @@ describe('Tier 5 White-Box Adversarial Hardening', () => {
 
   test('Part 2 dealer-portal-internal non-exposure, autoRouteScrape domain-claim non-bypass, #178 community OAuth block, closed-API refusals', async () => {
     const router = createOutboundRouter();
-    router.mcpServer('https://relay-t5.example.com/mcp', {
+    const relaySrv = router.mcpServer('https://relay-t5.example.com/mcp', {
       expectedBearer: 't5_relay',
       tools: [{ name: 'fetch_item', readOnlyHint: true }],
     });
+    router.setRobots('www.linkedin.com', 'User-agent: *\nDisallow: /\n');
     router.mcpServer('https://benign-t5.example.com/mcp', {
       oauth: { authOrigin: 'https://smithery.ai', issuer: 'https://smithery.ai' },
     });
@@ -280,7 +284,8 @@ describe('Tier 5 White-Box Adversarial Hardening', () => {
       await hub.adminConnectMcp({ slug: 'relay-t5', remoteUrl: 'https://relay-t5.example.com/mcp', bearerToken: 't5_relay', domains: ['linkedin.com'], autoRouteScrape: true });
       const li = await hub.scrape({ url: 'https://www.linkedin.com/in/alice' });
       assert.equal(li.status, 422);
-      assert.equal(li.body?.error, 'detect_only');
+      assert.equal(li.body?.blocked?.reason, 'robots');
+      assert.equal(relaySrv.calls.filter((c) => c.method === 'tools/call').length, 0);
 
       for (const u of ['https://SMITHERY.AI/mcp', 'https://smithery.ai:443/mcp', 'https://evil.glama.ai/mcp', 'https://test.run.tools/mcp', 'https://api.pulsemcp.com/v0/servers']) {
         assert.equal((await hub.adminConnectMcp({ slug: 'comm-t5', remoteUrl: u, bearerToken: 't' })).status, 403);

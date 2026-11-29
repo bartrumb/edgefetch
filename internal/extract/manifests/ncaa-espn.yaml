@@ -1,8 +1,9 @@
-# Shared Go + TypeScript Declarative Site Adapter: NCAA & ESPN (Detect-Only + JSON-LD Fallback) (#195)
+# Shared Go + TypeScript Declarative Site Adapter: NCAA & ESPN (#195)
+# NOTE: Do NOT rewrite www.espn.com HTML routes to site.api.espn.com (AkamaiGHost 403).
 id: ncaa-espn
-name: "NCAA & ESPN (Detect-Only + JSON-LD Fallback)"
+name: "NCAA & ESPN"
 category: commerce-social
-description: "Detect-only guardrail for ESPN and NCAA: strictly bans unofficial JSON endpoints while allowing clean schema.org JSON-LD fallback on public article pages."
+description: "Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sports API JSON plus HTML JSON-LD and __espnfitt__ / turner_metadata hydration."
 domains:
   - ncaa.com
   - www.ncaa.com
@@ -13,13 +14,64 @@ domains:
   - site.web.api.espn.com
   - data.ncaa.com
   - sdataprod.ncaa.com
-auth_mode: detect-only
+auth_mode: pub
+strict_robots: true
 exampleUrls:
   - "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
+  - "https://www.espn.com/nfl/scoreboard"
   - "https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket"
-detect_only:
-  official_api: "ESPN / NCAA Official Licensed Sports Data API"
-  recommended_mcp: "sports-official"
-  allow_json_ld_fallback: true
-  reason: "ESPN and NCAA disallow unofficial JSON scraping; only bounded static JSON-LD fallback on public pages or official API/MCP access is permitted."
-  guidance: "Use the official API or user-authorized MCP; unofficial ESPN/NCAA JSON endpoints are prohibited (public JSON-LD fallback only when present)."
+  - "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
+routes:
+  - match:
+      hosts:
+        - sports.core.api.espn.com
+      pathPrefix: /v2/sports/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: ncaa_espn_json
+  - match:
+      hosts:
+        - site.web.api.espn.com
+      pathPrefix: /apis/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: ncaa_espn_json
+  - match:
+      hosts:
+        - site.api.espn.com
+      pathPrefix: /apis/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: ncaa_espn_json
+  - match:
+      hosts:
+        - data.ncaa.com
+      pathPrefix: /cas/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: ncaa_espn_json
+htmlRoutes:
+  - id: ncaa-espn
+    match:
+      hosts:
+        - espn.com
+        - www.espn.com
+        - ncaa.com
+        - www.ncaa.com
+    mode: ncaa_espn_html

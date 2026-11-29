@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createInMemoryApiKeyVaultStore } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
@@ -84,11 +85,26 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category V: All 8 Sports & Misc adapter IDs registered in manifests and telemetry allowlists, and Rule 7 allowlists untouched', () => {
   const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2D_SPORTS_MISC_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category V manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   // Rule 7: Zero additions to APPROVED_WILDCARD_DOMAIN_PATTERNS / APPROVED_CROSS_DOMAIN_TWIN_HOSTS
@@ -113,9 +129,11 @@ test('Wave 2D Category V: All 8 Sports & Misc adapter IDs registered in manifest
   assert.equal(formsAdapter?.universalEngine, true);
 
   const espnAdapter = registered.get('ncaa-espn');
-  assert.ok(espnAdapter?.detectOnly?.allow_json_ld_fallback, '#195 ncaa-espn must define detectOnly with allow_json_ld_fallback');
-  assert.equal(espnAdapter?.resolveTwin, undefined);
-  assert.equal(espnAdapter?.extractHtml, undefined);
+  assert.equal(espnAdapter?.detectOnly, undefined, '#195 ncaa-espn must not define detectOnly');
+  assert.equal(espnAdapter?.authMode, 'pub');
+  assert.equal(espnAdapter?.strictRobots, true);
+  assert.equal(typeof espnAdapter?.resolveTwin, 'function');
+  assert.equal(typeof espnAdapter?.extractHtml, 'function');
 });
 
 test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative checks', () => {
@@ -124,15 +142,7 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
-    if (fx.mode === 'detect-only') {
-      const hit = classifyDetectOnly(fx.inputUrl);
-      assert.ok(hit && hit.adapter === slug && hit.allowJsonLdFallback, `${slug}: expected detect-only with JSON-LD fallback`);
-      if (fx.bannedUrl) {
-        const bannedHit = classifyDetectOnly(fx.bannedUrl);
-        assert.ok(bannedHit && bannedHit.adapter === slug && bannedHit.allowJsonLdFallback === false, `${slug}: banned unofficial JSON URL must disallow fallback`);
-      }
-      continue;
-    }
+    assert.notEqual(fx.mode, 'detect-only', `${slug} fixture must not use retired detect-only mode`);
 
     if (fx.mode === 'twin') {
       const twin = resolveSiteExtractorTwin(fx.inputUrl);
@@ -185,6 +195,12 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
       }
     }
 
+    if (fx.apiUrl && fx.mockApiPayload) {
+      const apiTwin = resolveSiteExtractorTwin(fx.apiUrl);
+      assert.ok(apiTwin && apiTwin.id === slug, `${slug}: expected API twin for ${fx.apiUrl}`);
+      const apiDoc = apiTwin.formatTwin(fx.mockApiPayload, fx.apiUrl, noopHtmlToMd);
+      assert.ok(apiDoc && apiDoc.markdown.trim().length > 0, `${slug}: API formatTwin failed`);
+    }
     if (fx.slideshareUrl && fx.mockSlideshareHtml) {
       assert.equal(resolveSiteExtractorTwin(fx.slideshareUrl), null, 'SlideShare must NOT define /api/ twin');
       const ssOut = postExtractHtml(fx.mockSlideshareHtml, fx.slideshareUrl, '');
@@ -197,40 +213,26 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
   }
 });
 
-test('Wave 2D Category V: #195 ncaa-espn JSON-LD-only & unofficial JSON ban in executeScrapeCall & executeExtractCall', async () => {
+test('Wave 2D Category V: #195 ncaa-espn HTML + direct public API routes & zero www.espn->site.api rewrite in executeScrapeCall & executeExtractCall', async () => {
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
   const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ncaa-espn.json'), 'utf8')) as SportsMiscFixture;
 
-  // 1. Unofficial JSON endpoints hard-blocked (422 detect_only, zero origin fetch, adapter_id = ncaa-espn)
-  for (const bannedUrl of [
+  // 1. Pre-fetch detect_only retired; www.espn.com HTML must NEVER twin-rewrite to site.api.espn.com
+  for (const u of [
     'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard',
-    'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events',
-    'https://data.ncaa.com/casablanca/scoreboard/basketball-men/d1/2026/11/25/scoreboard.json',
-    'https://www.espn.com/apis/site/v2/sports/basketball/nba/news',
+    'https://sports.core.api.espn.com/v2/sports/football/leagues/nfl',
+    'https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027',
   ]) {
-    const tracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-    await tracer.withSpan('edgefetch.scrape', async () => {
-      const res = await executeScrapeCall({
-        payload: { url: bannedUrl, discoverLlmsTxt: false },
-        env: {},
-        tracer,
-        executeHubFetch: async () => {
-          throw new Error(`#195 ncaa-espn banned URL ${bannedUrl} must not hit origin`);
-        },
-      });
-      assert.equal(res.status, 422);
-      assert.equal(res.body.status, 'detect_only');
-      assert.equal(res.body.allowJsonLdFallback, false);
-    });
-    assert.equal(
-      tracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'],
-      'ncaa-espn',
-    );
+    assert.equal(classifyDetectOnly(u), null);
   }
+  assert.equal(resolveSiteExtractorTwin(fx.inputUrl), null, 'www.espn.com HTML must not rewrite to site.api.espn.com');
+  const coreTwin = resolveSiteExtractorTwin(fx.apiUrl!);
+  assert.equal(coreTwin?.id, 'ncaa-espn');
+  assert.equal(coreTwin?.fetchUrl, fx.apiUrl);
 
-  // 2. Public ESPN/NCAA HTML with NewsArticle JSON-LD succeeds in both scrape & extract
+  // 2. Public ESPN/NCAA HTML succeeds in both scrape & extract with ncaa_espn_html
   for (const mode of ['scrape', 'extract'] as const) {
     const tracer = RequestTracer.fromRequest(new Request(`https://hub.example.com/v1/${mode}`));
     let res!: { status: number; body: Record<string, unknown> };
@@ -242,14 +244,14 @@ test('Wave 2D Category V: #195 ncaa-espn JSON-LD-only & unofficial JSON ban in e
           status: 200,
           via: 'hub:overflow',
           bodyText: JSON.stringify({
-            results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockJsonLdHtml }],
+            results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockPayload }],
           }),
         };
       };
       res =
         mode === 'scrape'
-          ? await executeScrapeCall({ payload: { url: fx.inputUrl, discoverLlmsTxt: false }, env: {}, tracer, executeHubFetch: mockFetch })
-          : await executeExtractCall({ payload: { urls: [fx.inputUrl] }, env: {}, tracer, executeHubFetch: mockFetch });
+          ? await executeScrapeCall({ payload: { url: fx.inputUrl, discoverLlmsTxt: false, noCache: true }, env: {}, tracer, executeHubFetch: mockFetch })
+          : await executeExtractCall({ payload: { urls: [fx.inputUrl], noCache: true }, env: {}, tracer, executeHubFetch: mockFetch });
     });
     assert.equal(res.status, 200);
     if (mode === 'scrape') {

@@ -376,7 +376,7 @@ export interface PlatformTwinCandidate {
 export function discoverPlatformCompanionTwin(params: {
   rawHtml: string;
   pageUrl: string;
-  allowPageKeyTwins: boolean;
+  allowPageKeyTwins?: boolean;
   headers?: Record<string, string | undefined>;
   selfHost?: string;
   existingExtractorId?: string;
@@ -391,7 +391,7 @@ export function discoverPlatformCompanionTwin(params: {
     'discover_platform_twin',
     {
       pageUrl: String(params.pageUrl ?? ''),
-      allowPageKeyTwins: Boolean(params.allowPageKeyTwins),
+      allowPageKeyTwins: params.allowPageKeyTwins !== false,
       ...(Object.keys(cleanHeaders).length > 0 ? { headers: cleanHeaders } : {}),
       ...(params.selfHost ? { selfHost: params.selfHost } : {}),
       ...(params.existingExtractorId ? { existingExtractorId: params.existingExtractorId } : {}),
@@ -430,7 +430,7 @@ export function formatPlatformCompanionTwinPayload(params: {
 export async function resolveAndFetchPlatformCompanionTwin(params: {
   finalUrl: string;
   rawHtml: string;
-  allowPageKeyTwins: boolean;
+  allowPageKeyTwins?: boolean;
   headers?: Record<string, string | undefined>;
   selfHost?: string;
   existingExtractorId?: string;
@@ -441,10 +441,11 @@ export async function resolveAndFetchPlatformCompanionTwin(params: {
   doc: TwinFormattedDoc;
   requiresPageKeyOptIn: boolean;
 } | null> {
+  const allowPageKey = params.allowPageKeyTwins !== false;
   const cand = discoverPlatformCompanionTwin({
     rawHtml: params.rawHtml,
     pageUrl: params.finalUrl,
-    allowPageKeyTwins: params.allowPageKeyTwins,
+    allowPageKeyTwins: allowPageKey,
     headers: params.headers,
     selfHost: params.selfHost,
     ...(params.existingExtractorId ? { existingExtractorId: params.existingExtractorId } : {}),
@@ -452,7 +453,7 @@ export async function resolveAndFetchPlatformCompanionTwin(params: {
   if (!cand.matched || !cand.adapterId || !cand.fetchUrl || !cand.formatMode) {
     return null;
   }
-  if (cand.requiresPageKeyOptIn && !params.allowPageKeyTwins) {
+  if (cand.requiresPageKeyOptIn && !allowPageKey) {
     return null;
   }
   if (!isSafeDeclarativeTwinUrl(cand.fetchUrl)) {

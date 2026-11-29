@@ -2373,30 +2373,46 @@ test('V2-12: v2.3.0 Handoff Regression Suite (P1-P12 + structured jobs tool)', a
   assert.equal(wellfoundScrape.body.filtersMayBeLost, true);
   assert.match(String(wellfoundScrape.body.redirectNote), /filters.*lost/i);
 
-  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges (and pre-fetch detect-only on LinkedIn/Indeed) ---
-  const liDetectOnly = await executeScrapeCall({
+  // --- P10: Ethical `blocked` reason + actionable suggestion on robots.txt & bot challenges (pre-fetch detect-only retired) ---
+  let liFetchCalls = 0;
+  const liPoliteFetch = await executeScrapeCall({
     payload: { url: 'https://www.linkedin.com/jobs/view/123456789' },
     env: {},
     executeHubFetch: async () => {
-      throw new Error('detect-only linkedin.com must refuse pre-fetch without calling executeHubFetch');
+      liFetchCalls++;
+      return {
+        status: 200,
+        via: 'agent:site-arm64',
+        bodyText: JSON.stringify({
+          results: [{ id: 'scrape-1', url: 'https://www.linkedin.com/jobs/view/123456789', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /jobs/view/123456789' }],
+        }),
+      };
     },
   });
-  assert.equal(liDetectOnly.status, 422);
-  assert.equal(liDetectOnly.body.error, 'detect_only');
-  assert.equal(liDetectOnly.body.status, 'detect_only');
-  assert.equal(liDetectOnly.body.adapter, 'linkedin');
-  assert.match(String(liDetectOnly.body.guidance), /use the official API or user-authorized MCP/i);
+  assert.equal(liFetchCalls, 1, 'retired pre-fetch detect-only must allow linkedin.com to proceed politely to executeHubFetch');
+  assert.equal(liPoliteFetch.status, 422);
+  assert.notEqual(liPoliteFetch.body.error, 'detect_only');
+  assert.equal((liPoliteFetch.body.blocked as { reason: string }).reason, 'robots');
 
-  const indeedDetectOnly = await executeScrapeCall({
+  let indeedFetchCalls = 0;
+  const indeedPoliteFetch = await executeScrapeCall({
     payload: { url: 'https://www.indeed.com/viewjob?jk=abcd1234' },
     env: {},
     executeHubFetch: async () => {
-      throw new Error('detect-only indeed.com must refuse pre-fetch without calling executeHubFetch');
+      indeedFetchCalls++;
+      return {
+        status: 200,
+        via: 'agent:site-arm64',
+        bodyText: JSON.stringify({
+          results: [{ id: 'scrape-1', url: 'https://www.indeed.com/viewjob?jk=abcd1234', status: 0, outcome: 'skip', problem: 'robots.txt disallowed /viewjob' }],
+        }),
+      };
     },
   });
-  assert.equal(indeedDetectOnly.status, 422);
-  assert.equal(indeedDetectOnly.body.error, 'detect_only');
-  assert.equal(indeedDetectOnly.body.adapter, 'indeed');
+  assert.equal(indeedFetchCalls, 1, 'retired pre-fetch detect-only must allow indeed.com to proceed politely to executeHubFetch');
+  assert.equal(indeedPoliteFetch.status, 422);
+  assert.notEqual(indeedPoliteFetch.body.error, 'detect_only');
+  assert.equal((indeedPoliteFetch.body.blocked as { reason: string }).reason, 'robots');
 
   const zrBlocked = await executeScrapeCall({
     payload: { url: 'https://www.ziprecruiter.com/jobs/acme/123456789' },

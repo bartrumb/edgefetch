@@ -1,10 +1,13 @@
 {
   "adapterId": "pacer-case-locator",
-  "mode": "detect-only",
-  "inputUrl": "https://pcl.uscourts.gov/pcl/index.jsf",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectHandoffAdapter": "courtlistener",
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mode": "html",
+  "inputUrl": "https://pacer.uscourts.gov/find-case",
+  "mockPayload": "<!doctype html><html><head><title>Find a Case | PACER: Federal Court Records</title><meta name=\"description\" content=\"Locate federal appellate, district, and bankruptcy court cases using the PACER Case Locator.\"></head><body><header><nav><a href=\"/user/login\">Log In</a></nav></header><main><h1>Find a Case</h1><p>Search federal court case dockets and electronic filing records across U.S. district, bankruptcy, and appellate courts using the PACER Case Locator.</p></main></body></html>",
+  "expectTitleIncludes": "Find a Case",
+  "expectMarkdownIncludes": [
+    "Find a Case",
+    "PACER Case Locator"
+  ],
   "negativeCases": [
     {
       "name": "http-404",
@@ -14,13 +17,14 @@
     {
       "name": "redirect-to-error",
       "status": 200,
-      "finalUrl": "https://pcl.uscourts.gov/error",
+      "finalUrl": "https://pacer.uscourts.gov/error",
       "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
     },
     {
-      "name": "maintenance-page",
-      "status": 503,
-      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>PACER maintenance window.</p></body></html>"
+      "name": "pacer-login-wall",
+      "status": 200,
+      "finalUrl": "https://pacer.login.uscourts.gov/csologin/login.jsf",
+      "payload": "<!doctype html><html><head><title>PACER: Login</title></head><body><h1>Log in to PACER Systems</h1><form method=\"post\"><input type=\"text\" name=\"loginForm:loginName\"/><input type=\"password\" name=\"loginForm:password\"/></form><p>Please log in to access PACER Case Locator.</p></body></html>"
     },
     {
       "name": "empty-spa-shell",

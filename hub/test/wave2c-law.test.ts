@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
@@ -89,11 +90,26 @@ function createMemoryVaultStore() {
 
 test('Wave 2C Category I: All 12 Federal Law & Courts adapters registered with Rule 7 allowlists intact', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2C_LAW_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2C Category I manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   const compileSrc = readFileSync(resolve('scripts', 'compile-manifests.mjs'), 'utf8');
@@ -110,52 +126,83 @@ test('Wave 2C Category I: All 12 Federal Law & Courts adapters registered with R
   }
 });
 
-test('Wave 2C Category I: #64 PACER & #72 State Court Portals return 422 detect_only pre-fetch with zero origin hits', async () => {
+test('Wave 2C Category I: #64 PACER & #72 State Court Portals upgraded to auth_mode=html with login_wall & WAF detection', async () => {
   resetIsolateBudgetForTests();
 
-  const pacerUrls = [
+  const pacerPol = resolveAdapterPolicyForUrl('https://pacer.uscourts.gov/find-case');
+  assert.equal(pacerPol.strictRobots, true);
+  assert.ok((pacerPol.minIntervalMs ?? 0) >= 1500);
+
+  const scPol = resolveAdapterPolicyForUrl('https://www.txcourts.gov/supreme/orders-opinions/');
+  assert.equal(scPol.strictRobots, true);
+  assert.ok((scPol.minIntervalMs ?? 0) >= 2000);
+  assert.equal(scPol.maxConcurrent, 1);
+
+  for (const u of [
     'https://pcl.uscourts.gov/pcl/index.jsf',
     'https://pacer.uscourts.gov/',
     'https://ecf.nysd.uscourts.gov/cgi-bin/login.pl',
-  ];
-  for (const u of pacerUrls) {
-    const hit = classifyDetectOnly(u);
-    assert.ok(hit, `Expected detect_only for ${u}`);
-    assert.equal(hit?.adapter, 'pacer-case-locator');
-    assert.equal(hit?.handoffAdapter, 'courtlistener');
-    assert.equal(hit?.recommendedMcp, 'courtlistener');
-
-    const res = await executeScrapeCall({
-      payload: { url: u, discoverLlmsTxt: false },
-      env: {},
-      executeHubFetch: async () => {
-        throw new Error('detect-only URL must never fetch origin');
-      },
-    });
-    assert.equal(res.status, 422);
-    assert.equal(res.body.status, 'detect_only');
-    assert.equal(res.body.handoffAdapter, 'courtlistener');
+    'https://research.txcourts.gov/CourtRecordsSearch/#!/home',
+  ]) {
+    assert.equal(classifyDetectOnly(u), null, `Retired classifyDetectOnly must return null for ${u}`);
   }
 
-  const stateCourtUrls = [
-    'https://research.txcourts.gov/CourtRecordsSearch/#!/home',
-    'https://odysseyportal.example.tx.us/Portal',
-    'https://publicaccess.courts.oregon.gov/PublicAccess/default.aspx',
-  ];
-  for (const u of stateCourtUrls) {
-    const hit = classifyDetectOnly(u);
-    assert.ok(hit, `Expected detect_only for ${u}`);
-    assert.equal(hit?.adapter, 'state-court-portals');
-
+  for (const slug of ['pacer-case-locator', 'state-court-portals'] as const) {
+    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      inputUrl: string;
+      mockPayload: string;
+      expectMarkdownIncludes: string[];
+      negativeCases: Array<{ name: string; status?: number; finalUrl?: string; payload: string }>;
+    };
     const res = await executeScrapeCall({
-      payload: { url: u, discoverLlmsTxt: false },
+      payload: { url: fx.inputUrl, discoverLlmsTxt: false, noCache: true },
       env: {},
-      executeHubFetch: async () => {
-        throw new Error('state-court-portals must never fetch origin');
+      executeHubFetch: async (_t, body) => {
+        const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'hub:overflow',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockPayload }],
+          }),
+        };
       },
     });
-    assert.equal(res.status, 422);
-    assert.equal(res.body.status, 'detect_only');
+    assert.equal(res.status, 200, `${slug} public scrape failed`);
+    assert.equal(res.body.extractorId, slug);
+    assert.equal(res.body.contentState, 'active');
+    for (const needle of fx.expectMarkdownIncludes) {
+      assert.ok(String(res.body.markdown).includes(needle), `${slug} missing ${needle}`);
+    }
+
+    for (const nc of fx.negativeCases) {
+      const negRes = await executeScrapeCall({
+        payload: { url: nc.finalUrl || fx.inputUrl, discoverLlmsTxt: false, noCache: true },
+        env: {},
+        executeHubFetch: async (_t, body) => {
+          const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+          return {
+            status: 200,
+            via: 'hub:overflow',
+            bodyText: JSON.stringify({
+              results: [{
+                id: req.id,
+                url: req.url,
+                finalUrl: nc.finalUrl || req.url,
+                outcome: 'ok',
+                status: nc.status ?? 200,
+                contentType: 'text/html',
+                body: nc.payload,
+              }],
+            }),
+          };
+        },
+      });
+      assert.notEqual(negRes.body.contentState, 'active', `${slug}:${nc.name} must not return active`);
+      if (nc.name === 'pacer-login-wall') {
+        assert.equal(negRes.body.contentState, 'login_wall', 'PACER login gate must classify as login_wall');
+      }
+    }
   }
 });
 
@@ -415,46 +462,60 @@ test('Wave 2C Category I: #65 Supreme Court, #66 US Code, #69 Municode, #70 eCod
   );
 });
 
-test('Wave 2C Category I: RequestTracer edgefetch.adapter_id on detect_only (#64, #72), key_required (#61), LegiScan extract & zero secret leak', async () => {
+test('Wave 2C Category I: RequestTracer edgefetch.adapter_id on #64, #72, key_required (#61), LegiScan extract & zero secret leak', async () => {
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  // 1. detect_only (#64 pacer-case-locator, #72 state-court-portals) emit edgefetch.adapter_id in scrape & extract with 0 origin hits
-  for (const tc of [
-    { url: 'https://pcl.uscourts.gov/pcl/index.jsf', adapter: 'pacer-case-locator' },
-    { url: 'https://research.txcourts.gov/CourtRecordsSearch/#!/home', adapter: 'state-court-portals' },
-  ]) {
+  // 1. #64 pacer-case-locator & #72 state-court-portals emit edgefetch.adapter_id in scrape & extract
+  for (const slug of ['pacer-case-locator', 'state-court-portals'] as const) {
+    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      inputUrl: string;
+      mockPayload: string;
+    };
     const scrapeTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
     await scrapeTracer.withSpan('edgefetch.scrape', async () => {
       const res = await executeScrapeCall({
-        payload: { url: tc.url, discoverLlmsTxt: false },
+        payload: { url: fx.inputUrl, discoverLlmsTxt: false, noCache: true },
         env: {},
         tracer: scrapeTracer,
-        executeHubFetch: async () => {
-          throw new Error('detect_only scrape must not hit origin');
+        executeHubFetch: async (_t, body) => {
+          const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+          return {
+            status: 200,
+            via: 'hub:overflow',
+            bodyText: JSON.stringify({
+              results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockPayload }],
+            }),
+          };
         },
       });
-      assert.equal(res.status, 422);
-      assert.equal(res.body.error, 'detect_only');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.extractorId, slug);
     });
     const scrapeSpan = scrapeTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape');
-    assert.equal(scrapeSpan?.attributes?.['edgefetch.adapter_id'], tc.adapter);
+    assert.equal(scrapeSpan?.attributes?.['edgefetch.adapter_id'], slug);
 
     const extractTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
     await extractTracer.withSpan('edgefetch.extract', async () => {
       const res = await executeExtractCall({
-        payload: { urls: [tc.url] },
+        payload: { urls: [fx.inputUrl], noCache: true },
         env: {},
         tracer: extractTracer,
-        executeHubFetch: async () => {
-          throw new Error('detect_only extract must not hit origin');
+        executeHubFetch: async (_t, body) => {
+          const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
+          return {
+            status: 200,
+            via: 'hub:overflow',
+            bodyText: JSON.stringify({
+              results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockPayload }],
+            }),
+          };
         },
       });
-      assert.equal(res.status, 422);
-      assert.equal(res.body.error, 'detect_only');
+      assert.equal(res.status, 200);
     });
     const extractSpan = extractTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract');
-    assert.equal(extractSpan?.attributes?.['edgefetch.adapter_id'], tc.adapter);
+    assert.equal(extractSpan?.attributes?.['edgefetch.adapter_id'], slug);
   }
 
   // 2. #67 eCFR scrape & extract emit edgefetch.adapter_id = 'ecfr'

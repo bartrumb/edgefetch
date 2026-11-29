@@ -1,15 +1,15 @@
 {
   "adapterId": "target",
-  "mode": "detect-only",
+  "mode": "html",
   "inputUrl": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076",
   "bannedUrl": "https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectAllowJsonLdFallback": true,
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
-  "mockJsonLdHtml": "<!doctype html><html><head><title>UAM Pullover Hoodie : Target</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Campus Lab Pullover Hoodie\",\"sku\":\"1000000076\",\"gtin12\":\"012345678905\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Campus Lab\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"44.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Campus Lab Pullover Hoodie</h1></body></html>",
+  "mockPayload": "<!doctype html><html><head><title data-next-head=\"\">University of Arkansas at Monticello Official Uam Boll Weevils Logo Adult Pull-Over Hoodie : Target</title><link rel=\"canonical\" href=\"https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076\"><meta name=\"description\" content=\"Shop Campus Lab University of Arkansas at Monticello Official Uam Boll Weevils Logo Pull-Over Hoodie at Target.\"></head><body><h1>Men's University of Arkansas at Monticello Official Uam Boll Weevils Logo Adult Pull-Over Hoodie Kelly Green Small: Midweight Fabric, Regular Fit</h1><script>window.__TGT_DATA__={\"primary_brand\":{\"name\":\"NCAA\"},\"formatted_current_price\":\"$44.99\"};</script></body></html>",
+  "mockJsonLdHtml": "<!doctype html><html><head><title>UAM Pullover Hoodie : Target</title><script type=\"application/ld&#x2B;json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Campus Lab Pullover Hoodie\",\"sku\":\"1000000076\",\"gtin12\":\"012345678905\",\"brand\":{\"@type\":\"Brand\",\"name\":\"Campus Lab\"},\"offers\":{\"@type\":\"Offer\",\"price\":\"44.99\",\"priceCurrency\":\"USD\",\"availability\":\"https://schema.org/InStock\"}}</script></head><body><h1>Campus Lab Pullover Hoodie</h1></body></html>",
+  "expectTitleIncludes": "Pull-Over Hoodie",
   "expectMarkdownIncludes": [
-    "Campus Lab Pullover Hoodie",
-    "44.99"
+    "1000000076",
+    "NCAA",
+    "44.99 USD"
   ],
   "negativeCases": [
     {

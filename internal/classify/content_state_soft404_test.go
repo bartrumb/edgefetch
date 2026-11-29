@@ -659,4 +659,28 @@ func TestClassifyContentStateSalesforceAuraCSRShell(t *testing.T) {
 	if gotHydrated.State != "active" {
 		t.Fatalf("expected hydrated Salesforce TechArticle/.forceCommunityRichText page to stay active, got %+v", gotHydrated)
 	}
+
+	// 4. Unhydrated AngularJS <ui-view></ui-view> SPA shell -> empty_shell
+	gotUIView := ClassifyContentStateFull(ContentStateInput{
+		Status:   200,
+		URL:      "https://resy.com/cities/new-york-ny/venues/carbone",
+		FinalURL: "https://resy.com/cities/new-york-ny/venues/carbone",
+		RawHTML:  `<!doctype html><html ng-app="resyApp"><head><title ng-bind="metadata.title">Resy | Right This Way</title><meta name="description" content="{{metadata.description}}"></head><body><ui-view></ui-view><script src="/app.js"></script></body></html>`,
+		Markdown: "",
+	})
+	if gotUIView.State != "empty_shell" {
+		t.Fatalf("expected unhydrated <ui-view> SPA shell to classify empty_shell, got %+v", gotUIView)
+	}
+
+	// 5. HTTP 429 Kasada bot-gate shell -> temporarily_unavailable
+	gotKasada429 := ClassifyContentStateFull(ContentStateInput{
+		Status:   429,
+		URL:      "https://www.costco.com/p/-/costco-shop-card/10024438",
+		FinalURL: "https://www.costco.com/p/-/costco-shop-card/10024438",
+		RawHTML:  `<html><head><title>Costco Wholesale</title><script>window.KPSDK={};</script><script src="/149e9513-01fa-4fb0-aad4-566afd725d1b/ips.js?KP_UIDz=abc123"></script></head><body></body></html>`,
+		Markdown: "Costco Wholesale",
+	})
+	if gotKasada429.State != "temporarily_unavailable" {
+		t.Fatalf("expected HTTP 429 Kasada bot-gate shell to classify temporarily_unavailable, got %+v", gotKasada429)
+	}
 }

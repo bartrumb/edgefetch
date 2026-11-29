@@ -11,23 +11,27 @@
 
 import {
   clampMaxAgeMsByPolicy,
-  isValidUserAgentHeaderValue,
   resolveAdapterPolicyById,
   resolveAdapterPolicyForUrl,
 } from './adapter-policy';
 import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
-  fetchWithOfficialApiKey,
   hasExplicitCallerApiKeys,
   isSameApiEndpointOriginAndPath,
-  resolveOfficialApiExtraHeaders,
   resolveOfficialApiKey,
-  resolveOfficialApiProviderSpecForUrl,
-  scrubSecretFromText,
   type ApiKeyVaultStore,
   type ResolveOfficialApiKeyResult,
 } from './api-keys';
+import {
+  buildTwinHubRequestSpec,
+  classifyWireErrorItemWaf,
+  decodeWireItemBodyText,
+  evaluateTwinResponseRedirect,
+  executeKeyedTwinOfficialFetch,
+  isTrustedTwinRedirectUrl,
+  selectRawBodyForContentState,
+} from './twin-transport';
 import type { McpVaultStore } from './mcp-vault';
 import {
   buildDetectOnlyErrorResponse,
@@ -64,7 +68,6 @@ import {
   type StructuredJobPosting,
 } from './jobs';
 import {
-  decodeBase64TextWireBody,
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
   isSchemeDowngradeError,
@@ -99,7 +102,6 @@ import {
   formatSourceCodeUrlToMarkdown,
   formatVcardToMarkdown,
   hashCallerCookies,
-  isTrustedTwinRedirectUrl,
   lookupCachedScrape,
   lookupCompanionMdUrl,
   lookupOptionsScrapeCache,
@@ -1519,7 +1521,7 @@ export async function executeExtractCall(params: {
       redactPii,
       ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
       ...(cookiesCacheHash ? { cookies: cookiesCacheHash } : {}),
-      ...(allowPageKeyTwins ? { allowPageKeyTwins: true } : {}),
+      ...(!allowPageKeyTwins ? { allowPageKeyTwins: false } : {}),
       ...(apiKeysScopeHash ? { keyScope: apiKeysScopeHash } : {}),
     }),
   );
@@ -1717,7 +1719,7 @@ export async function executeExtractCall(params: {
       !hasCallerCookies &&
       !hasCallerApiKeys &&
       !resolvedKeyByUrl.has(u) &&
-      !allowPageKeyTwins &&
+      (!allowPageKeyTwins || !(preTwinForUrl && (preTwinForUrl.requiresPageKeyOptIn || preTwinForUrl.authMode === 'page-key'))) &&
       env.ARTIFACTS &&
       env.META
     ) {
@@ -1729,6 +1731,8 @@ export async function executeExtractCall(params: {
         maxAgeMs: urlMaxAgeMs,
         pipelineVersion: SCRAPE_PIPELINE_VERSION,
         now,
+        allowPageKeyTwins,
+        ...(selfHost ? { selfHost } : {}),
       });
       if (hit) {
         if (activeTracer) {
@@ -1874,25 +1878,12 @@ export async function executeExtractCall(params: {
           // Unconfigured HTML->API twin: fall through cleanly to companion/HTML scrape.
         } else {
           twinByIdx.set(item.idx, twin);
-          const twinPolicy = resolveAdapterPolicyForUrl(twin.fetchUrl);
-          const twinUa = twin.userAgentProfile ?? twinPolicy.userAgentProfile ?? itemPolicy.userAgentProfile;
-          const twinMinInt = Math.max(twin.minIntervalMs ?? 0, twinPolicy.minIntervalMs ?? 0);
-          return {
-            id: `ext-${item.idx + 1}`,
-            url: twin.fetchUrl,
-            kind: twin.kind,
-            accept: twin.accept,
-            maxBytes: twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-            ...(twin.id !== 'workday-job' && twin.id !== 'workday-board'
-              ? { blockCrossOriginRedirects: true }
-              : {}),
-            ...(twin.method ? { method: twin.method } : {}),
-            ...(twin.requestBody ? { requestBody: twin.requestBody } : {}),
-            ...(twin.contentType ? { contentType: twin.contentType } : {}),
-            ...(twin.headers && Object.keys(twin.headers).length > 0 ? { headers: twin.headers } : {}),
-            ...(twinUa ? { userAgentProfile: twinUa } : {}),
-            ...(twinMinInt > 0 ? { minIntervalMs: twinMinInt } : {}),
-          };
+          return buildTwinHubRequestSpec({
+            requestId: `ext-${item.idx + 1}`,
+            twin,
+            fallbackUaProfile: itemPolicy.userAgentProfile,
+            includeExplicitMaxBytes: true,
+          });
         }
       }
       const companionMd = !isJsonLdOnlyItem && effectiveRenderMode !== 'always' ? lookupCompanionMdUrl(item.url, now) : undefined;
@@ -2023,36 +2014,20 @@ export async function executeExtractCall(params: {
             bodyText: JSON.stringify({ results: [] }),
           }),
       Promise.all(
-        keyedTwinFetches.map(async (kf) => {
-          const keySpec = resolveOfficialApiProviderSpecForUrl(kf.twin.id, kf.twin.fetchUrl);
-          const extraHeaders = resolveOfficialApiExtraHeaders({
-            provider: kf.twin.id,
-            targetUrl: kf.twin.fetchUrl,
+        keyedTwinFetches.map(async (kf) => ({
+          kf,
+          keyOut: await executeKeyedTwinOfficialFetch({
+            twin: kf.twin,
+            requestedUrl: kf.url,
+            apiKey: kf.keyRes.apiKey,
             callerApiKeys: (payload as { apiKeys?: unknown }).apiKeys,
             callerHeaders: payload.headers,
             env: envRecord,
-            baseHeaders: kf.twin.headers,
-          });
-          const usajobsUaRaw = kf.twin.id === 'usajobs' ? envRecord.USAJOBS_USER_AGENT : undefined;
-          const usajobsUa =
-            typeof usajobsUaRaw === 'string' && isValidUserAgentHeaderValue(usajobsUaRaw) ? usajobsUaRaw.trim() : undefined;
-          const keyFetchRes = await fetchWithOfficialApiKey({
-            url: kf.twin.fetchUrl,
-            apiKey: kf.keyRes.apiKey,
-            injection: keySpec.defaultInjection ?? { kind: 'query', name: 'key' },
-            ...(kf.twin.method === 'GET' || kf.twin.method === 'POST' ? { method: kf.twin.method } : {}),
-            ...(kf.twin.requestBody ? { body: kf.twin.requestBody } : {}),
-            ...(kf.twin.contentType ? { contentType: kf.twin.contentType } : {}),
-            accept: kf.twin.accept,
-            ...(extraHeaders ? { extraHeaders } : {}),
-            ...(usajobsUa ? { userAgent: usajobsUa } : {}),
             fetchFn: env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH,
             selfHost,
-            maxBytes: kf.twin.maxBytes ?? MAX_WASM_INPUT_BYTES,
-            respectRobots: true,
-          });
-          return { kf, keyFetchRes, extraHeaders };
-        }),
+            nowMs: now,
+          }),
+        })),
       ),
     ]);
     const mainFetchCompletedAt = params.now ?? Date.now();
@@ -2094,35 +2069,26 @@ export async function executeExtractCall(params: {
         }
       }
     }
-    for (const { kf, keyFetchRes, extraHeaders } of keyedResults) {
-      if (keyFetchRes.ok) {
+    for (const { kf, keyOut } of keyedResults) {
+      if (keyOut.ok) {
         resMap.set(`ext-${kf.idx + 1}`, {
           id: `ext-${kf.idx + 1}`,
-          outcome: 'ok',
-          status: keyFetchRes.status,
-          contentType: keyFetchRes.contentType,
-          finalUrl: keyFetchRes.finalUrl,
-          body: keyFetchRes.body,
-          truncated: keyFetchRes.truncated,
+          ...keyOut.item,
+        });
+      } else if (keyOut.isDirectEndpointError) {
+        keyFetchDirectErrorByIdx.set(kf.idx, {
+          adapterId: kf.twin.id,
+          status: keyOut.status,
+          error: keyOut.error,
+          message: keyOut.message,
         });
       } else {
-        const extraSecrets = extraHeaders ? Object.values(extraHeaders) : [];
-        const scrubbedMsg = scrubSecretFromText(keyFetchRes.message, [kf.keyRes.apiKey, ...extraSecrets]);
-        if (isSameApiEndpointOriginAndPath(kf.twin.fetchUrl, kf.url) || kf.twin.id === 'walmart') {
-          keyFetchDirectErrorByIdx.set(kf.idx, {
-            adapterId: kf.twin.id,
-            status: keyFetchRes.status >= 400 && keyFetchRes.status < 500 ? keyFetchRes.status : 502,
-            error: keyFetchRes.error,
-            message: scrubbedMsg,
-          });
-        } else {
-          resMap.set(`ext-${kf.idx + 1}`, {
-            id: `ext-${kf.idx + 1}`,
-            outcome: 'error',
-            status: keyFetchRes.status,
-            problem: scrubbedMsg,
-          });
-        }
+        resMap.set(`ext-${kf.idx + 1}`, {
+          id: `ext-${kf.idx + 1}`,
+          outcome: 'error',
+          status: keyOut.status,
+          problem: keyOut.message,
+        });
       }
     }
 
@@ -2216,7 +2182,17 @@ export async function executeExtractCall(params: {
         return true;
       }
       if (atsSpec && !isTrustedTwinRedirectUrl(atsSpec.id, atsSpec.fetchUrl, r, selfHost)) return true;
-      if (twinSpec && !isTrustedTwinRedirectUrl(twinSpec.id, twinSpec.fetchUrl, r, selfHost)) return true;
+      if (twinSpec) {
+        const redirectCheck = evaluateTwinResponseRedirect({
+          twin: twinSpec,
+          requestedUrl: item.url,
+          item: r,
+          selfHost,
+        });
+        if (!redirectCheck.trusted) {
+          return !redirectCheck.directUntrustedSoft404;
+        }
+      }
       if (compUrl && !isTrustedTwinRedirectUrl(undefined, compUrl, r, selfHost)) return true;
       return false;
     });
@@ -2338,10 +2314,7 @@ export async function executeExtractCall(params: {
           });
           continue;
         }
-        const rawErrBody = typeof r?.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '';
-        const errWaf =
-          (r?.waf && typeof r.waf === 'object' ? (r.waf as WafClassification) : null) ??
-          classifyWafAndChallenge({ status: typeof r?.status === 'number' ? r.status : 0, rawBody: rawErrBody });
+        const { rawErrBody, errWaf } = classifyWireErrorItemWaf(r);
 
         if (
           !detectOnlyJsonLdByUrl.has(item.url) &&
@@ -2442,15 +2415,10 @@ export async function executeExtractCall(params: {
         continue;
       }
 
-      const decodedBase64Text =
-        r.bodyEncoding === 'base64' ? decodeBase64TextWireBody(r.body, r.contentType) : null;
-      let rawBodyStr =
-        decodedBase64Text !== null
-          ? decodedBase64Text
-          : typeof r.body === 'string' && r.bodyEncoding !== 'base64'
-            ? r.body
-            : '';
-      const effectiveBodyEncoding = decodedBase64Text !== null ? 'utf-8' : r.bodyEncoding;
+      const twinSpecForDecode = twinByIdx.get(item.idx);
+      const decodedWire = await decodeWireItemBodyText(r, twinSpecForDecode?.id);
+      let rawBodyStr = decodedWire.rawBodyStr;
+      const effectiveBodyEncoding = decodedWire.decodedFromBase64 ? 'utf-8' : r.bodyEncoding;
       let finalUrl = resolveValidatedFinalUrl(r.finalUrl, item.url, selfHost);
       if (
         r.markdownOverBudget === true ||
@@ -2564,32 +2532,53 @@ export async function executeExtractCall(params: {
 
       // Handle Site Extractor Twin response
       const twinSpec = twinByIdx.get(item.idx);
-      if (twinSpec && rawBodyStr && isTrustedTwinRedirectUrl(twinSpec.id, twinSpec.fetchUrl, r, selfHost)) {
-        const twinOut = twinSpec.formatTwin(rawBodyStr, item.url, htmlFragToMd);
-        if (twinOut && twinOut.markdown.trim()) {
+      if (twinSpec) {
+        const redirectCheck = evaluateTwinResponseRedirect({
+          twin: twinSpec,
+          requestedUrl: item.url,
+          item: r,
+          selfHost,
+        });
+        if (!redirectCheck.trusted) {
           setActiveSpanAttribute('edgefetch.adapter_id', twinSpec.id, activeTracer ?? undefined);
-          const sanitizedTwin = sanitizeInlineHtmlInMarkdown(twinOut.markdown, item.url).trim();
-          const twinState = classifyContentState({
-            status: typeof r.status === 'number' ? r.status : 200,
-            url: twinSpec.fetchUrl,
-            finalUrl: typeof r.finalUrl === 'string' && r.finalUrl.trim() ? r.finalUrl.trim() : twinSpec.fetchUrl,
-            title: twinOut.title,
-            markdown: sanitizedTwin,
-            rawHtml: rawBodyStr,
-            nowMs: itemFetchCompletedAt,
-          });
           byUrl.set(item.url, {
             url: item.url,
             finalUrl: item.url,
             status: typeof r.status === 'number' ? r.status : 200,
             cached: false,
-            title: twinOut.title,
-            contentState: twinState.state,
-            markdown: redactPii ? redactPiiText(sanitizedTwin) : sanitizedTwin,
-            truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
+            contentState: 'soft_404',
+            markdown: '',
             fetchCompletedAt: itemFetchCompletedAt,
           });
           continue;
+        }
+        if (rawBodyStr) {
+          const twinOut = twinSpec.formatTwin(rawBodyStr, item.url, htmlFragToMd);
+          if (twinOut && twinOut.markdown.trim()) {
+            setActiveSpanAttribute('edgefetch.adapter_id', twinSpec.id, activeTracer ?? undefined);
+            const sanitizedTwin = sanitizeInlineHtmlInMarkdown(twinOut.markdown, item.url).trim();
+            const twinState = classifyContentState({
+              status: typeof r.status === 'number' ? r.status : 200,
+              url: twinSpec.fetchUrl,
+              finalUrl: typeof r.finalUrl === 'string' && r.finalUrl.trim() ? r.finalUrl.trim() : twinSpec.fetchUrl,
+              title: twinOut.title,
+              markdown: sanitizedTwin,
+              rawHtml: rawBodyStr,
+              nowMs: itemFetchCompletedAt,
+            });
+            byUrl.set(item.url, {
+              url: item.url,
+              finalUrl: item.url,
+              status: typeof r.status === 'number' ? r.status : 200,
+              cached: false,
+              title: twinOut.title,
+              contentState: twinState.state,
+              markdown: redactPii ? redactPiiText(sanitizedTwin) : sanitizedTwin,
+              truncated: r.truncated === true || (r.bodyOmitted === true && r.extractedOnNode !== true),
+              fetchCompletedAt: itemFetchCompletedAt,
+            });
+            continue;
+          }
         }
       }
 
@@ -3053,26 +3042,16 @@ export async function executeExtractCall(params: {
         }
       }
 
-      const rawCtLowerForState = typeof r.contentType === 'string' ? r.contentType.toLowerCase() : '';
-      const trimmedRawForState = rawBodyStr.replace(/^\ufeff+/, '').trimStart();
-      const trimmedRawPrefixForState = trimmedRawForState.slice(0, 1);
-      const isJsonOrXmlForState =
-        !isHtml &&
-        !isPdf &&
-        rawBodyStr.length > 0 &&
-        (rawCtLowerForState.includes('json') ||
-          rawCtLowerForState.includes('xml') ||
-          trimmedRawPrefixForState === '{' ||
-          trimmedRawPrefixForState === '[' ||
-          trimmedRawPrefixForState === '<' ||
-          trimmedRawForState.startsWith('])}while(1);'));
-      const rawBodyForContentState = isHtml
-        ? rawBodyStr.replace(/^\ufeff+/, '')
-        : isJsonOrXmlForState
-          ? trimmedRawForState.slice(0, 65_536)
-          : undefined;
+      const itemStatusForState = typeof r.status === 'number' ? r.status : 200;
+      const rawBodyForContentState = selectRawBodyForContentState({
+        rawBodyStr,
+        contentType: r.contentType,
+        status: itemStatusForState,
+        isHtml,
+        isPdf,
+      });
       let stateRes = classifyContentState({
-        status: typeof r.status === 'number' ? r.status : 200,
+        status: itemStatusForState,
         url: item.url,
         finalUrl,
         title,

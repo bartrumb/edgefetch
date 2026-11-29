@@ -1,9 +1,13 @@
 {
   "adapterId": "state-court-portals",
-  "mode": "detect-only",
-  "inputUrl": "https://research.txcourts.gov/CourtRecordsSearch/#!/home",
-  "expectDetectOnlyStatus": "detect_only",
-  "expectGuidanceIncludes": "official API or user-authorized MCP",
+  "mode": "html",
+  "inputUrl": "https://www.txcourts.gov/supreme/orders-opinions/",
+  "mockPayload": "<!doctype html><html><head><title>TJB | SC | Orders &amp; Opinions</title><meta name=\"description\" content=\"Supreme Court of Texas orders and opinions archive.\"></head><body><main><h1>Supreme Court of Texas — Orders &amp; Opinions</h1><p>Published opinions, weekly orders, and court announcements from the Supreme Court of Texas.</p></main></body></html>",
+  "expectTitleIncludes": "Supreme Court of Texas",
+  "expectMarkdownIncludes": [
+    "Supreme Court of Texas",
+    "Orders & Opinions"
+  ],
   "negativeCases": [
     {
       "name": "http-404",
@@ -13,17 +17,19 @@
     {
       "name": "redirect-to-error",
       "status": 200,
-      "finalUrl": "https://research.txcourts.gov/error",
+      "finalUrl": "https://www.txcourts.gov/error",
       "payload": "<html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
     },
     {
       "name": "waf-403-shell",
       "status": 403,
-      "payload": "<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1></body></html>"
+      "finalUrl": "https://research.txcourts.gov/CourtRecordsSearch/#!/home",
+      "payload": "<html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1><p>awselb/2.0</p></body></html>"
     },
     {
       "name": "empty-spa-shell",
       "status": 200,
+      "finalUrl": "https://research.txcourts.gov/CourtRecordsSearch/#!/home",
       "payload": "<!doctype html><html><head><title>re:SearchTX</title></head><body><div id=\"root\"></div></body></html>"
     }
   ]

@@ -136,14 +136,24 @@ test('Wave 2A [Schema & Compiler]: validates auth_mode, page-key, UA profile, pa
   assert.equal(compiled.maxCacheTtlMs, 86400000);
 
   const parsedUrl = new URL('https://shop.example.com/search?q=bikes');
-  const offRes = compiled.resolveTwin!({
+  const defaultOnRes = compiled.resolveTwin!({
     url: parsedUrl,
     urlStr: parsedUrl.toString(),
     host: 'shop.example.com',
     path: '/search',
     parts: ['search'],
   });
-  assert.equal(offRes, null, 'page-key twin must return null when allowPageKeyTwins is omitted/false');
+  assert.ok(defaultOnRes, 'page-key twin must resolve by default when allowPageKeyTwins is omitted');
+
+  const offRes = compiled.resolveTwin!({
+    url: parsedUrl,
+    urlStr: parsedUrl.toString(),
+    host: 'shop.example.com',
+    path: '/search',
+    parts: ['search'],
+    allowPageKeyTwins: false,
+  });
+  assert.equal(offRes, null, 'page-key twin must return null when allowPageKeyTwins=false');
 
   const onRes = compiled.resolveTwin!({
     url: parsedUrl,
@@ -161,13 +171,17 @@ test('Wave 2A [Schema & Compiler]: validates auth_mode, page-key, UA profile, pa
   assert.equal(onRes.maxCacheTtlMs, 86400000);
 });
 
-test('Wave 2A [page-key Gate]: resolveAllowPageKeyTwins defaults OFF and respects payload vs EDGEFETCH_ALLOW_PAGE_KEY_TWINS', () => {
-  assert.equal(resolveAllowPageKeyTwins({}, {}), false);
+test('Wave 2A [page-key Gate]: resolveAllowPageKeyTwins defaults ON and respects payload vs EDGEFETCH_ALLOW_PAGE_KEY_TWINS', () => {
+  assert.equal(resolveAllowPageKeyTwins({}, {}), true);
+  assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '' }), true);
   assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' }), false);
+  assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'FALSE' }), false);
   assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' }), false);
+  assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: ' 0 ' }), false);
   assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'true' }), true);
   assert.equal(resolveAllowPageKeyTwins({}, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '1' }), true);
   assert.equal(resolveAllowPageKeyTwins({ allowPageKeyTwins: false }, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'true' }), false);
+  assert.equal(resolveAllowPageKeyTwins({ allowPageKeyTwins: true }, { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' }), true);
   assert.equal(resolveAllowPageKeyTwins({ allowPageKeyTwins: true }, {}), true);
 });
 
@@ -405,131 +419,72 @@ test('Wave 2A [API Key Vault & Resolution]: strict per-user isolation, 3-tier pr
   assert.ok(!sanitizeErrorMessageForSpan('err webKey=secret123').includes('secret123'));
 });
 
-test('Wave 2A [detect-only Registry]: covers all 17 targets, excludes dice/api.yelp, enforces pre-fetch & #136/#195 JSON-LD-only', async () => {
-  const refusedUrls: Array<[string, string, string?]> = [
-    ['https://www.amazon.com/dp/B09V3KXJPB', 'amazon'],
-    ['https://www.linkedin.com/in/alice', 'linkedin'],
-    ['https://www.indeed.com/viewjob?jk=123', 'indeed'],
-    ['https://www.glassdoor.com/Overview/Working-at-Acme-EI_IE1.htm', 'glassdoor'],
-    ['https://www.zillow.com/homedetails/123-main/1_zpid/', 'zillow'],
-    ['https://www.facebook.com/openai', 'facebook'],
-    ['https://www.instagram.com/openai/', 'instagram'],
-    ['https://x.com/openai', 'x-twitter'],
-    ['https://www.tiktok.com/@openai', 'tiktok'],
-    ['https://www.yelp.com/biz/acme-sf', 'yelp-html'],
-    ['https://pcl.uscourts.gov/pcl/index.jsf', 'pacer-case-locator', 'courtlistener'],
-    ['https://research.txcourts.gov/CourtRecordsSearch/', 'state-court-portals'],
-    ['https://brokercheck.finra.org/individual/summary/123456', 'finra-brokercheck'],
-    ['https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1', 'target'],
-    ['https://www.target.com/redsky_aggregations/v1/web/pdp_client_v1', 'target'],
-    ['https://www.costco.com/widget.product.123.html', 'costco-sams-club'],
-    ['https://www.samsclub.com/p/widget/prod123', 'costco-sams-club'],
-    ['https://www.opentable.com/r/acme-sf', 'dining-reservations'],
-    ['https://resy.com/cities/sf/acme', 'dining-reservations'],
-    ['https://www.toasttab.com/local/order/acme', 'dining-reservations'],
-    ['https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', 'ncaa-espn'],
-    ['https://data.ncaa.com/cas/ncaa/stats', 'ncaa-espn'],
+test('Wave 2A [detect-only Registry]: pre-fetch detect-only blocking is retired across classifyDetectOnly, /v1/extract, /v1/scrape & MCP fetch_url', async () => {
+  const formerlyRefusedUrls: string[] = [
+    'https://www.amazon.com/dp/B09V3KXJPB',
+    'https://www.linkedin.com/in/alice',
+    'https://www.indeed.com/viewjob?jk=123',
+    'https://www.glassdoor.com/Overview/Working-at-Acme-EI_IE1.htm',
+    'https://www.zillow.com/homedetails/123-main/1_zpid/',
+    'https://www.facebook.com/openai',
+    'https://www.instagram.com/openai/',
+    'https://x.com/openai',
+    'https://www.tiktok.com/@openai',
+    'https://www.yelp.com/biz/acme-sf',
+    'https://pcl.uscourts.gov/pcl/index.jsf',
+    'https://research.txcourts.gov/CourtRecordsSearch/',
+    'https://brokercheck.finra.org/individual/summary/123456',
+    'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1',
+    'https://www.target.com/redsky_aggregations/v1/web/pdp_client_v1',
+    'https://www.target.com/p/gravel-bike/-/A-12345',
+    'https://www.costco.com/widget.product.123.html',
+    'https://www.samsclub.com/p/widget/prod123',
+    'https://www.opentable.com/r/acme-sf',
+    'https://resy.com/cities/sf/acme',
+    'https://www.toasttab.com/local/order/acme',
+    'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
+    'https://data.ncaa.com/cas/ncaa/stats',
+    'https://www.espn.com/nfl/story/_/id/12345',
+    'https://www.dice.com/jobs/detail/123',
+    'https://api.yelp.com/v3/businesses/search',
   ];
 
-  for (const [u, wantId, wantHandoff] of refusedUrls) {
-    const hit = classifyDetectOnly(u);
-    assert.ok(hit, `Expected detect_only match for ${u}`);
-    assert.equal(hit.adapter, wantId);
-    assert.equal(hit.status, 'detect_only');
-    assert.equal(hit.allowJsonLdFallback, false);
-    assert.match(hit.guidance, /use the official api or user-authorized mcp/i);
-    if (wantHandoff) {
-      assert.equal(hit.handoffAdapter, wantHandoff);
-    }
-    const resp = buildDetectOnlyErrorResponse(hit);
-    assert.equal(resp.status, 422);
-    assert.equal(resp.body.outcome, 'detect_only');
-    assert.equal(resp.body.error, 'detect_only');
+  for (const u of formerlyRefusedUrls) {
+    assert.equal(classifyDetectOnly(u), null, `Expected classifyDetectOnly(${u}) to return null after M0 retirement`);
   }
 
-  // dice.com and api.yelp.com MUST NOT be detect-only
-  assert.equal(classifyDetectOnly('https://www.dice.com/jobs/detail/123'), null);
-  assert.equal(classifyDetectOnly('https://api.yelp.com/v3/businesses/search'), null);
-
-  // Target HTML and ESPN/NCAA HTML allow static JSON-LD fallback only (never browser/redsky/unofficial JSON)
-  const targetHtml = classifyDetectOnly('https://www.target.com/p/gravel-bike/-/A-12345');
-  assert.ok(targetHtml);
-  assert.equal(targetHtml.allowJsonLdFallback, true);
-  const espnHtml = classifyDetectOnly('https://www.espn.com/nfl/story/_/id/12345');
-  assert.ok(espnHtml);
-  assert.equal(espnHtml.allowJsonLdFallback, true);
-
-  let fetchCount = 0;
-  const targetWithJsonLd = await executeScrapeCall({
-    payload: { url: 'https://www.target.com/p/gravel-bike/-/A-12345', renderMode: 'always', discoverLlmsTxt: false },
+  // /v1/extract proceeds to fetch instead of returning 422 detect_only
+  let extFetchCalls = 0;
+  const extAllowed = await executeExtractCall({
+    payload: { urls: ['https://pcl.uscourts.gov/pcl/index.jsf'] },
     env: {},
     executeHubFetch: async (_t, bodyJson) => {
-      fetchCount++;
-      const parsed = JSON.parse(bodyJson) as { requests: Array<{ kind: string; renderMode: string }> };
-      assert.equal(parsed.requests[0]!.renderMode, 'off', '#136 Target HTML must force renderMode="off"');
-      assert.equal(parsed.requests[0]!.kind, 'scrape');
+      extFetchCalls++;
+      const parsed = JSON.parse(bodyJson) as { requests: Array<{ id?: string; url: string }> };
       return {
         status: 200,
         via: 'container',
         bodyText: JSON.stringify({
           results: [
             {
-              id: 'scrape-1',
-              url: 'https://www.target.com/p/gravel-bike/-/A-12345',
-              finalUrl: 'https://www.target.com/p/gravel-bike/-/A-12345',
+              id: parsed.requests[0]?.id ?? '1',
+              url: 'https://pcl.uscourts.gov/pcl/index.jsf',
+              finalUrl: 'https://pcl.uscourts.gov/pcl/index.jsf',
               status: 200,
               outcome: 'ok',
               contentType: 'text/html; charset=utf-8',
-              body:
-                '<!doctype html><html><head><title>Gravel Bike</title>' +
-                '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Gravel Bike","description":"Alloy adventure bike","offers":{"@type":"Offer","price":"999.00","priceCurrency":"USD"}}</script>' +
-                '</head><body><main><div id="app">Loading...</div></main></body></html>',
+              body: '<!doctype html><html><head><title>PACER Case Locator</title></head><body><main><h1>PACER Case Locator</h1><p>Public federal court case search portal information.</p></main></body></html>',
             },
           ],
         }),
       };
     },
   });
-  assert.equal(targetWithJsonLd.status, 200);
-  assert.equal(fetchCount, 1);
-  assert.match(String(targetWithJsonLd.body.markdown), /Gravel Bike/);
+  assert.equal(extAllowed.status, 200);
+  assert.equal(extFetchCalls, 1);
 
-  // Target HTML without JSON-LD returns 422 detect_only instead of launching browser
-  const targetNoJsonLd = await executeScrapeCall({
-    payload: { url: 'https://www.target.com/p/empty/-/A-99999', discoverLlmsTxt: false },
-    env: {},
-    executeHubFetch: async () => ({
-      status: 200,
-      via: 'container',
-      bodyText: JSON.stringify({
-        results: [
-          {
-            id: 'scrape-1',
-            url: 'https://www.target.com/p/empty/-/A-99999',
-            status: 200,
-            outcome: 'ok',
-            contentType: 'text/html; charset=utf-8',
-            body: '<!doctype html><html><body><div id="root"></div></body></html>',
-          },
-        ],
-      }),
-    }),
-  });
-  assert.equal(targetNoJsonLd.status, 422);
-  assert.equal(targetNoJsonLd.body.error, 'detect_only');
-
-  // Pre-fetch refusal on /v1/extract and MCP fetch_url / fetch_batch
-  const extDetectOnly = await executeExtractCall({
-    payload: { urls: ['https://pcl.uscourts.gov/pcl/index.jsf'] },
-    env: {},
-    executeHubFetch: async () => {
-      throw new Error('detect-only must not call executeHubFetch');
-    },
-  });
-  assert.equal(extDetectOnly.status, 422);
-  assert.equal(extDetectOnly.body.error, 'detect_only');
-  assert.equal(extDetectOnly.body.handoffAdapter, 'courtlistener');
-
+  // MCP fetch_url proceeds to executeFetch instead of returning detect_only
+  let mcpFetchCalls = 0;
   const mcpSecret = 'wave2a-mcp-owner-secret-0123456789abcdef';
   const mcpRes = await handleMcpRequest(
     new Request('https://hub.example.com/mcp', {
@@ -558,16 +513,34 @@ test('Wave 2A [detect-only Registry]: covers all 17 targets, excludes dice/api.y
       allowedTargets: ['auto', 'agent', 'container'],
       listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
       executeFetch: async () => {
-        throw new Error('MCP fetch_url detect-only must not call executeFetch');
+        mcpFetchCalls++;
+        return {
+          status: 200,
+          via: 'container',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: 'fetch-1',
+                url: 'https://www.amazon.com/dp/B09V3KXJPB',
+                finalUrl: 'https://www.amazon.com/dp/B09V3KXJPB',
+                status: 200,
+                outcome: 'ok',
+                contentType: 'text/html; charset=utf-8',
+                body: '<!doctype html><html><head><title>Sample Product</title></head><body><main><h1>Sample Product</h1></main></body></html>',
+              },
+            ],
+          }),
+        };
       },
     },
   );
   assert.equal(mcpRes.status, 200);
+  assert.equal(mcpFetchCalls, 1);
   const mcpRpc = (await mcpRes.json()) as {
     result?: { isError?: boolean; content?: Array<{ text: string }> };
   };
-  assert.equal(mcpRpc.result?.isError, true);
-  assert.match(mcpRpc.result?.content?.[0]?.text ?? '', /"error": "detect_only"/);
+  assert.notEqual(mcpRpc.result?.isError, true);
+  assert.equal((mcpRpc.result?.content?.[0]?.text ?? '').includes('"error": "detect_only"'), false);
 });
 
 test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather.gov UA, OSM 1 req/s, Yelp 24h TTL & 400 cookie rejection', async (t) => {
@@ -755,8 +728,8 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
     assert.equal(json.error, 'session_cookies_not_supported');
   }
 
-  // /fetch pre-fetch detect-only refusal
-  const fetchDetectRes = await hubWorker.fetch(
+  // /fetch no longer blocks pre-fetch with detect_only
+  const fetchNoDetectRes = await hubWorker.fetch(
     new Request('https://hub.example.com/fetch', {
       method: 'POST',
       headers: { authorization: `Bearer ${ownerTok}`, 'content-type': 'application/json' },
@@ -764,13 +737,21 @@ test('Wave 2A [Politeness, UA, Pacing, TTL & Cookie Rejection]: enforces weather
     }),
     workerEnv as unknown as Parameters<typeof hubWorker.fetch>[1],
   );
-  assert.equal(fetchDetectRes.status, 422);
-  assert.equal(((await fetchDetectRes.json()) as { error?: string }).error, 'detect_only');
+  assert.notEqual(fetchNoDetectRes.status, 422);
+  assert.notEqual(((await fetchNoDetectRes.json().catch(() => ({}))) as { error?: string }).error, 'detect_only');
 
-  // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins and apiKeys
+  // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins (default: true) and apiKeys
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.scrape.properties);
+  assert.equal(
+    (MCP_TOOL_SCHEMAS.scrape.properties as Record<string, { default?: unknown }>).allowPageKeyTwins?.default,
+    true,
+  );
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'apiKeys' in MCP_TOOL_SCHEMAS.scrape.properties);
   assert.ok(MCP_TOOL_SCHEMAS.extract?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.extract.properties);
+  assert.equal(
+    (MCP_TOOL_SCHEMAS.extract.properties as Record<string, { default?: unknown }>).allowPageKeyTwins?.default,
+    true,
+  );
   assert.ok(MCP_TOOL_SCHEMAS.extract?.properties && 'apiKeys' in MCP_TOOL_SCHEMAS.extract.properties);
 });
 
@@ -980,7 +961,15 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
   const twinPayload = JSON.stringify({ name: 'Opted-In PageKey Item', summary: 'Formatted via WASM manifest_format_twin.' });
   const pageUrl = 'https://pagekey-e2e.example.com/item/42';
 
-  // 1. Direct callCoreWasmRaw('manifest_format_twin', ...) honors allowPageKeyTwins
+  // 1. Direct callCoreWasmRaw('manifest_format_twin', ...) defaults ON when allowPageKeyTwins omitted, rejects when false
+  const rawDefault = callCoreWasmRaw<{ ok: boolean; doc?: { title?: string; markdown?: string } }>(
+    'manifest_format_twin',
+    { manifest: pageKeyManifest, url: pageUrl, origUrl: pageUrl },
+    twinPayload,
+  );
+  assert.equal(rawDefault.ok, true, 'manifest_format_twin must default ON for page-key manifest when allowPageKeyTwins is omitted');
+  assert.equal(rawDefault.doc?.title, 'Opted-In PageKey Item');
+
   const rawOff = callCoreWasmRaw<{ ok: boolean; doc?: { title?: string; markdown?: string } }>(
     'manifest_format_twin',
     { manifest: pageKeyManifest, url: pageUrl, origUrl: pageUrl, allowPageKeyTwins: false },
@@ -1037,7 +1026,7 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
     };
   };
 
-  // 2. executeScrapeCall: allowPageKeyTwins=false falls back to HTML; allowPageKeyTwins=true formats twin
+  // 2. executeScrapeCall: allowPageKeyTwins=false or EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false"/"0" falls back to HTML; omitted/true formats twin
   const scrapeOffSeen: string[] = [];
   const scrapeOff = await executeScrapeCall({
     payload: { url: pageUrl, allowPageKeyTwins: false, discoverLlmsTxt: false },
@@ -1047,6 +1036,29 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
   assert.equal(scrapeOff.status, 200);
   assert.equal(scrapeOffSeen.some((u) => u.includes('/api/item/42.json')), false);
   assert.match(String(scrapeOff.body.markdown), /Standard static HTML body/);
+
+  for (const envOptOut of ['false', '0']) {
+    const scrapeEnvOffSeen: string[] = [];
+    const scrapeEnvOff = await executeScrapeCall({
+      payload: { url: pageUrl, discoverLlmsTxt: false },
+      env: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: envOptOut },
+      executeHubFetch: makeMockHubFetch(scrapeEnvOffSeen),
+    });
+    assert.equal(scrapeEnvOff.status, 200);
+    assert.equal(scrapeEnvOffSeen.some((u) => u.includes('/api/item/42.json')), false);
+    assert.match(String(scrapeEnvOff.body.markdown), /Standard static HTML body/);
+  }
+
+  const scrapeDefaultSeen: string[] = [];
+  const scrapeDefault = await executeScrapeCall({
+    payload: { url: pageUrl, discoverLlmsTxt: false },
+    env: {},
+    executeHubFetch: makeMockHubFetch(scrapeDefaultSeen),
+  });
+  assert.equal(scrapeDefault.status, 200);
+  assert.equal(scrapeDefault.body.extractorId, 'synthetic-pagekey-e2e');
+  assert.ok(scrapeDefaultSeen.some((u) => u.includes('/api/item/42.json')));
+  assert.match(String(scrapeDefault.body.markdown), /Formatted via WASM manifest_format_twin/);
 
   const scrapeOnSeen: string[] = [];
   const scrapeOn = await executeScrapeCall({
@@ -1059,7 +1071,7 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
   assert.ok(scrapeOnSeen.some((u) => u.includes('/api/item/42.json')));
   assert.match(String(scrapeOn.body.markdown), /Formatted via WASM manifest_format_twin/);
 
-  // 3. executeExtractCall: allowPageKeyTwins=false falls back to HTML; allowPageKeyTwins=true formats twin
+  // 3. executeExtractCall: allowPageKeyTwins=false falls back to HTML; omitted/true formats twin
   const extractOffSeen: string[] = [];
   const extractOff = await executeExtractCall({
     payload: { urls: [pageUrl], allowPageKeyTwins: false },
@@ -1068,6 +1080,15 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
   });
   assert.equal(extractOff.status, 200);
   assert.equal(extractOffSeen.some((u) => u.includes('/api/item/42.json')), false);
+
+  const extractDefaultSeen: string[] = [];
+  const extractDefault = await executeExtractCall({
+    payload: { urls: [pageUrl] },
+    env: {},
+    executeHubFetch: makeMockHubFetch(extractDefaultSeen),
+  });
+  assert.equal(extractDefault.status, 200);
+  assert.ok(extractDefaultSeen.some((u) => u.includes('/api/item/42.json')));
 
   const extractOnSeen: string[] = [];
   const extractOn = await executeExtractCall({
@@ -1137,17 +1158,44 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
     .bind('fetch-pk-1', 'job-pk-1', 'req-pk-1', 'pg-pk-1', 's1', 'agent', 'pagekey-e2e.example.com', 200, 'ok', 'allowed', 1, 5, rawHash, blobHash, nowMs)
     .run();
 
-  // Default allowPageKeyTwins=false hits public cache without fetching
-  const extCachedDefault = await executeExtractCall({
-    payload: { urls: [pageUrl], maxAgeMs: 60_000 },
+  // Explicit allowPageKeyTwins=false hits public cache without fetching
+  const extCachedOptOut = await executeExtractCall({
+    payload: { urls: [pageUrl], maxAgeMs: 60_000, allowPageKeyTwins: false },
     env: { ARTIFACTS: bucket, META: metaDb },
     now: nowMs + 1000,
     executeHubFetch: async () => {
-      throw new Error('Expected default executeExtractCall to hit public cache');
+      throw new Error('Expected allowPageKeyTwins=false executeExtractCall to hit public cache');
     },
   });
-  assert.equal(extCachedDefault.status, 200);
-  assert.equal((extCachedDefault.body.results as Array<{ cached?: boolean }>)[0]?.cached, true);
+  assert.equal(extCachedOptOut.status, 200);
+  assert.equal((extCachedOptOut.body.results as Array<{ cached?: boolean }>)[0]?.cached, true);
+
+  // Default (omitted allowPageKeyTwins) MUST bypass stale public HTML cache on page-key URL and fetch+format twin
+  const extBypassDefaultSeen: string[] = [];
+  const extBypassDefault = await executeExtractCall({
+    payload: { urls: [pageUrl], maxAgeMs: 60_000 },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: makeMockHubFetch(extBypassDefaultSeen),
+  });
+  assert.equal(extBypassDefault.status, 200);
+  const bypassDefaultRes = (extBypassDefault.body.results as Array<{ cached?: boolean; chunks?: Array<{ text: string }> }>)[0];
+  assert.equal(bypassDefaultRes?.cached, false);
+  assert.ok(extBypassDefaultSeen.some((u) => u.includes('/api/item/42.json')));
+  assert.match(bypassDefaultRes?.chunks?.[0]?.text ?? '', /Formatted via WASM manifest_format_twin/);
+
+  // executeScrapeCall default ON MUST also bypass stale public HTML cache on page-key URL
+  const scrapeBypassDefaultSeen: string[] = [];
+  const scrapeBypassDefault = await executeScrapeCall({
+    payload: { url: pageUrl, maxAgeMs: 60_000, discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: makeMockHubFetch(scrapeBypassDefaultSeen),
+  });
+  assert.equal(scrapeBypassDefault.status, 200);
+  assert.equal(scrapeBypassDefault.body.cached, false);
+  assert.ok(scrapeBypassDefaultSeen.some((u) => u.includes('/api/item/42.json')));
+  assert.match(String(scrapeBypassDefault.body.markdown ?? ''), /Formatted via WASM manifest_format_twin/);
 
   // allowPageKeyTwins=true MUST bypass public HTML cache and fetch+format the page-key twin
   const extBypassSeen: string[] = [];
@@ -1271,16 +1319,16 @@ test('Wave 2A [Fix 1 & Fix 6]: page-key twin WASM raw formatting, scrape/extract
   assert.equal((userADiffKey.body.results as Array<{ cached?: boolean }>)[0]?.cached, false);
 });
 
-test('Wave 2A [Fix 2]: executeExtractCall wires extractDetectOnlyJsonLdDoc for #136 target Product JSON-LD and blocks redsky', async () => {
+test('Wave 2A [Fix 2]: executeExtractCall extracts #136 target Product JSON-LD via target_html and retires pre-fetch detect_only on redsky', async () => {
   const targetProductUrl = 'https://www.target.com/p/sony-wh-1000xm5/-/A-86220591';
   let extractFetchCount = 0;
   const targetExtract = await executeExtractCall({
-    payload: { urls: [targetProductUrl], renderMode: 'always' },
+    payload: { urls: [targetProductUrl], renderMode: 'off' },
     env: {},
     executeHubFetch: async (_t, bodyJson) => {
       extractFetchCount++;
       const parsed = JSON.parse(bodyJson) as { requests: Array<{ kind: string; renderMode: string }> };
-      assert.equal(parsed.requests[0]!.renderMode, 'off', '#136 Target HTML in executeExtractCall must force renderMode="off"');
+      assert.equal(parsed.requests[0]!.renderMode, 'off');
       return {
         status: 200,
         via: 'container',
@@ -1310,15 +1358,31 @@ test('Wave 2A [Fix 2]: executeExtractCall wires extractDetectOnlyJsonLdDoc for #
   assert.equal(results[0]!.status, 200);
   assert.match(results[0]!.chunks?.[0]?.text ?? '', /Sony WH-1000XM5/);
 
-  const redskyBlocked = await executeExtractCall({
+  let redskyFetchCalls = 0;
+  const redskyPolite = await executeExtractCall({
     payload: { urls: ['https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1'] },
     env: {},
     executeHubFetch: async () => {
-      throw new Error('redsky.target.com must be blocked pre-fetch with 422 detect_only');
+      redskyFetchCalls++;
+      return {
+        status: 200,
+        via: 'container',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: 'ext-1',
+              url: 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1',
+              status: 0,
+              outcome: 'skip',
+              problem: 'robots.txt disallowed /redsky_aggregations/v1/web/pdp_client_v1',
+            },
+          ],
+        }),
+      };
     },
   });
-  assert.equal(redskyBlocked.status, 422);
-  assert.equal(redskyBlocked.body.error, 'detect_only');
+  assert.equal(redskyFetchCalls, 1, 'retired pre-fetch detect-only lets redsky.target.com proceed politely to robots.txt check');
+  assert.notEqual(redskyPolite.body.error, 'detect_only');
 });
 
 test('Wave 2A [Fix 3]: complete 400 session_cookies_not_supported rejection across all /v1/*, /compat/* & MCP entrypoints', async (t) => {
@@ -1693,13 +1757,13 @@ test('M1C Rules 2/3/6 & M1A caveats (index.ts cookie rejection, otel.ts JSON/%3D
   assert.ok(!String(jsonAttrs.msg).includes('SECRET_TOK_4'));
   assert.ok(!String(jsonAttrs.msg).includes('SECRET_TOK_5'));
 
-  // 6. M1A Caveat 3: search-index.ts does not set renderedVia='browser' for detectOnlyJsonLdByUrl even when renderMode='always'
+  // 6. M1A Caveat 3: search-index.ts does not set renderedVia='browser' for upgraded target_html Product JSON-LD under default renderMode='auto'
   const { executeExtractCall } = await import('../src/search-index.ts');
   const targetUrl = 'https://www.target.com/p/widget/-/A-12345678';
   const extOut = await executeExtractCall({
     payload: {
       urls: [targetUrl],
-      renderMode: 'always',
+      renderMode: 'auto',
       noCache: true,
     },
     env: {},
@@ -1838,4 +1902,201 @@ test('Wave 2A [M1C Iteration 2]: localized/nested error redirects, 180-word soft
   const md50Only = String(r50MdOnly.body.markdown ?? '');
   const recs50Only = r50MdOnly.body.records as unknown[] | undefined;
   assert.ok(md50Only.length + (recs50Only ? JSON.stringify(recs50Only).length : 0) <= 50);
+});
+
+test('Wave 2A [M0 Remediation]: post-HTML companion page-key stale HTML cache bypass & Kasada/Turnstile 403/429 classification', async (t) => {
+  resetIsolateBudgetForTests();
+  const { classifyWafAndChallenge, classifyContentState } = await import('../src/waf.ts');
+
+  // 1. Post-HTML companion page-key URL seeded in pages/fetches/artifacts/documents MUST bypass stale HTML cache & 304 revalidation
+  const dataDir = mkdtempSync(join(tmpdir(), 'ef-m0-rem-cache-'));
+  const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
+  const bucket = new NodeFsR2Bucket(join(dataDir, 'r2'));
+  t.after(() => {
+    metaDb.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  const nowMs = 1_700_000_200_000;
+  const companionPageUrl = 'https://shop.example.com/search?q=gravel';
+  const companionHtml =
+    '<!doctype html><html><head><title>Search Gravel</title>' +
+    '<script id="page-key-config" type="application/json">{"provider":"algolia","endpoint":"https://shop.example.com/api/algolia","appId":"TESTAPP","apiKey":"public-search-key","indexName":"products"}</script>' +
+    '</head><body><main><p>Stale HTML search shell without products.</p></main></body></html>';
+  const normalUrl = 'https://docs.example.com/guide/getting-started';
+  const normalHtml =
+    '<!doctype html><html><head><title>Getting Started</title></head><body><main><h1>Getting Started</h1><p>Normal documentation page without companion twin.</p></main></body></html>';
+
+  const seedPage = async (urlStr: string, host: string, htmlStr: string, idx: number) => {
+    const rawHash = createHash('sha256').update(htmlStr).digest('hex');
+    const gz = gzipSync(new TextEncoder().encode(htmlStr));
+    const blobHash = createHash('sha256').update(gz).digest('hex');
+    await bucket.put(r2ArtifactKey('stored', blobHash), gz);
+    await metaDb
+      .prepare(
+        'INSERT INTO artifacts (blob_sha256, content_sha256, r2_key, retention, encoding, stored_bytes, content_bytes, content_type, verified_at, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(
+        blobHash,
+        rawHash,
+        r2ArtifactKey('stored', blobHash),
+        'stored',
+        'gzip',
+        gz.byteLength,
+        Buffer.byteLength(htmlStr),
+        'text/html',
+        nowMs,
+        nowMs,
+        nowMs,
+      )
+      .run();
+    await deriveMarkdownDocument({
+      bucket: bucket as unknown as R2Bucket,
+      metaDb: metaDb as unknown as D1Database,
+      blobSha256: blobHash,
+      contentSha256: rawHash,
+      contentType: 'text/html; charset=utf-8',
+      baseUrl: urlStr,
+      preloadedBytes: new TextEncoder().encode(htmlStr),
+      alreadyVerified: true,
+      includeMarkdown: true,
+    });
+    await metaDb
+      .prepare(
+        'INSERT INTO pages (id, url, host, latest_fetch_id, latest_status, latest_outcome, latest_content_sha256, etag, last_modified, first_seen_at, last_fetched_at, last_changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(`pg-rem-${idx}`, urlStr, host, `fetch-rem-${idx}`, 200, 'ok', rawHash, `"etag-rem-${idx}"`, 'Mon, 01 Jan 2026', nowMs, nowMs, nowMs)
+      .run();
+    await metaDb
+      .prepare(
+        'INSERT INTO fetches (id, job_id, request_id, page_id, site_id, via, final_host, status, outcome, robots_decision, attempts, duration_ms, content_sha256, blob_sha256, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(`fetch-rem-${idx}`, `job-rem-${idx}`, `req-rem-${idx}`, `pg-rem-${idx}`, 's1', 'agent', host, 200, 'ok', 'allowed', 1, 5, rawHash, blobHash, nowMs)
+      .run();
+  };
+
+  await seedPage(companionPageUrl, 'shop.example.com', companionHtml, 1);
+  await seedPage(normalUrl, 'docs.example.com', normalHtml, 2);
+
+  // Normal non-twin URL MUST still hit cache:r2-d1
+  const normalHit = await executeScrapeCall({
+    payload: { url: normalUrl, maxAgeMs: 60_000, discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: async () => {
+      throw new Error('Normal non-twin URL must hit cache:r2-d1 without fetching');
+    },
+  });
+  assert.equal(normalHit.status, 200);
+  assert.equal(normalHit.body.cached, true);
+  assert.equal(normalHit.via, 'cache:r2-d1');
+
+  // Post-HTML companion page-key URL MUST bypass stale HTML cache and 304 revalidation, fetch & resolve algolia companion
+  const seenCompanionReqs: Array<{ url: string; ifNoneMatch?: string }> = [];
+  const companionFetch = async (_t: 'auto' | 'agent' | 'container', rawBody: string) => {
+    const parsed = JSON.parse(rawBody) as { requests: Array<{ id?: string; url: string; ifNoneMatch?: string }> };
+    const results = parsed.requests.map((r) => {
+      seenCompanionReqs.push({ url: r.url, ifNoneMatch: r.ifNoneMatch });
+      if (r.url.includes('/api/algolia')) {
+        return {
+          id: r.id ?? '1',
+          url: r.url,
+          finalUrl: r.url,
+          status: 200,
+          outcome: 'ok',
+          contentType: 'application/json',
+          body: JSON.stringify({
+            hits: [{ objectID: 'gravel-1', name: 'Gravel Bike Pro', price: 2499, url: 'https://shop.example.com/p/gravel-bike-pro' }],
+            nbHits: 1,
+          }),
+        };
+      }
+      return {
+        id: r.id ?? '1',
+        url: r.url,
+        finalUrl: r.url,
+        status: 200,
+        outcome: 'ok',
+        contentType: 'text/html; charset=utf-8',
+        body: companionHtml,
+      };
+    });
+    return { status: 200, via: 'container', bodyText: JSON.stringify({ results }) };
+  };
+
+  const scrapeComp = await executeScrapeCall({
+    payload: { url: companionPageUrl, maxAgeMs: 60_000, discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: companionFetch,
+  });
+  assert.equal(scrapeComp.status, 200);
+  assert.equal(scrapeComp.body.cached, false);
+  assert.equal(scrapeComp.body.extractorId, 'algolia');
+  assert.ok(seenCompanionReqs.some((r) => r.url.includes('/api/algolia')));
+  assert.equal(seenCompanionReqs.some((r) => Boolean(r.ifNoneMatch)), false, 'Must not send If-None-Match for bypassed page-key companion');
+  assert.match(String(scrapeComp.body.markdown ?? ''), /Gravel Bike Pro/);
+
+  // executeExtractCall with allowPageKeyTwins=false hits cached HTML, while default ON bypasses stale HTML and resolves algolia
+  const extractCompOff = await executeExtractCall({
+    payload: { urls: [companionPageUrl], maxAgeMs: 60_000, allowPageKeyTwins: false },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: async () => {
+      throw new Error('allowPageKeyTwins=false executeExtractCall must hit cached HTML');
+    },
+  });
+  assert.equal(extractCompOff.status, 200);
+  assert.equal((extractCompOff.body.results as Array<{ cached?: boolean }>)[0]?.cached, true);
+
+  seenCompanionReqs.length = 0;
+  const extractCompOn = await executeExtractCall({
+    payload: { urls: [companionPageUrl], maxAgeMs: 60_000 },
+    env: { ARTIFACTS: bucket, META: metaDb },
+    now: nowMs + 1000,
+    executeHubFetch: companionFetch,
+  });
+  assert.equal(extractCompOn.status, 200);
+  const extCompRes = (extractCompOn.body.results as Array<{ cached?: boolean; chunks?: Array<{ text: string }> }>)[0];
+  assert.equal(extCompRes?.cached, false);
+  assert.ok(seenCompanionReqs.some((r) => r.url.includes('/api/algolia')));
+  assert.match(extCompRes?.chunks?.map((c) => c.text).join('\n') ?? '', /Gravel Bike Pro/);
+
+  // 2. Kasada 403/429 (without x-kpsdk-ct) & Cloudflare Turnstile 403 (without "403"/"forbidden") never classify active
+  const kasada403Html = '<html><head><title>Costco Wholesale</title><script>window.KPSDK={};</script><script src="/149e9513/ips.js?KP_UIDz=xyz"></script></head><body></body></html>';
+  const kasada429Html =
+    '<html><head><title>Storefront</title><script>window.KPSDK={};</script><script src="/149e9513/ips.js?KP_UIDz=xyz"></script></head><body><p>' +
+    'Please wait while your browser request is verified automatically. '.repeat(6) +
+    '</p></body></html>';
+  const cfTurnstile403Html =
+    '<html><head><title>Just a moment...</title><script>window._cf_chl_opt={};</script><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></head><body><div class="cf-turnstile"></div></body></html>';
+
+  assert.equal(classifyWafAndChallenge({ status: 403, rawBody: kasada403Html })?.vendor, 'kasada');
+  assert.equal(classifyWafAndChallenge({ status: 429, rawBody: kasada429Html })?.vendor, 'kasada');
+  assert.equal(classifyContentState({ status: 403, rawHtml: kasada403Html, markdown: '' }).state, 'temporarily_unavailable');
+  assert.equal(classifyContentState({ status: 403, rawHtml: cfTurnstile403Html, markdown: '' }).state, 'temporarily_unavailable');
+
+  for (const [label, statusCode, htmlBody] of [
+    ['kasada-403', 403, kasada403Html],
+    ['kasada-429-45w', 429, kasada429Html],
+    ['cf-turnstile-403', 403, cfTurnstile403Html],
+  ] as const) {
+    const out = await executeScrapeCall({
+      payload: { url: 'https://www.costco.com/p/-/test-item/12345', discoverLlmsTxt: false },
+      env: {},
+      executeHubFetch: async (_t, reqJson) => {
+        const req0 = (JSON.parse(reqJson) as { requests: Array<{ id?: string; url: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'container',
+          bodyText: JSON.stringify({
+            results: [{ id: req0.id ?? '1', url: req0.url, finalUrl: req0.url, status: statusCode, outcome: 'ok', contentType: 'text/html', body: htmlBody }],
+          }),
+        };
+      },
+    });
+    assert.notEqual(out.body.contentState, 'active', `${label}: executeScrapeCall must NEVER return contentState: "active"`);
+    assert.equal(out.status, 403, `${label}: expected challenge HTTP 403`);
+    assert.equal(out.body.outcome, 'challenge', `${label}: expected outcome: "challenge"`);
+  }
 });

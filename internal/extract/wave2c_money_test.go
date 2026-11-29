@@ -39,8 +39,11 @@ func TestWave2cMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 			t.Fatalf("manifest %q has empty exampleUrls", id)
 		}
 		if id == "finra-brokercheck" {
-			if m.AuthMode != "detect-only" || m.DetectOnly == nil {
-				t.Fatalf("finra-brokercheck must be auth_mode=detect-only with detect_only block")
+			if m.AuthMode != "pub" || m.MinIntervalMs < 1000 || len(m.Routes) < 3 || len(m.HTMLRoutes) == 0 {
+				t.Fatalf("finra-brokercheck must be upgraded to auth_mode=pub with routes + htmlRoutes: %+v", m)
+			}
+			if tm, ok := resolveDeclarativeTwinWithRegistry(reg, "https://brokercheck.finra.org/individual/summary/810315", DeclarativeResolveOptions{}); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" {
+				t.Fatalf("finra-brokercheck individual twin mismatch: ok=%v tm=%+v", ok, tm)
 			}
 			continue
 		}

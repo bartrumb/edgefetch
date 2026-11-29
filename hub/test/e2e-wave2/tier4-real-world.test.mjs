@@ -96,10 +96,11 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
       assert.equal(JSON.stringify(legRes.body).includes(dataGovKey), false);
       assert.equal(JSON.stringify(regRes.body).includes(dataGovKey), false);
 
-      // Step 2: Analyst probes #64 PACER -> detect-only handoff to #63 CourtListener (0 requests to pcl.uscourts.gov)
+      // Step 2: Analyst scrapes public #64 PACER page (pacer_case_locator_html) + #63 CourtListener
       const pacerRes = await hub.scrape({ url: pacer.entryUrl, discoverLlmsTxt: false }, { token: analyst.accessToken });
-      assert.equal(router.countRequests('pcl.uscourts.gov'), 0);
-      assert.match(JSON.stringify(pacerRes.body).toLowerCase(), /courtlistener/);
+      assert.equal(pacerRes.status, 200);
+      assert.equal(pacerRes.body.extractorId, 'pacer-case-locator');
+      assert.match(pacerRes.body.markdown, /Find a Case/);
 
       const clRes = await hub.scrape(
         {
@@ -131,11 +132,11 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
       assert.equal(ecfrCrawl.status, 200);
       assert.equal(router.countRequests('www.ecfr.gov', '/api/versioner/v1/full/'), 0);
 
-      // Step 4: Analyst probes #72 state court portal -> immediate detect-and-stop (0 requests to research.txcourts.gov)
+      // Step 4: Analyst scrapes public #72 state court portal (state_court_portals_html)
       const stateRes = await hub.scrape({ url: stateCourts.entryUrl, discoverLlmsTxt: false }, { token: analyst.accessToken });
-      assert.equal(router.countRequests('research.txcourts.gov'), 0);
-      const stateSer = JSON.stringify(stateRes.body).toLowerCase();
-      assert.ok(stateSer.includes('detect_only') || stateSer.includes('official api'));
+      assert.equal(stateRes.status, 200);
+      assert.equal(stateRes.body.extractorId, 'state-court-portals');
+      assert.match(stateRes.body.markdown, /Supreme Court of Texas/);
 
       // Step 5: Query combined private legal research collection
       const searchRes = await hub.searchCollection(
@@ -510,7 +511,7 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
   });
 
   // T4.05: US Retail, Auto-Parts Fitment & Merchant Feed Sweep
-  test('T4.05: US Retail, Auto-Parts Fitment & Merchant Feed Sweep (#1 vtex, #16 algolia OFF vs ON, #136 target JSON-LD only, #141 auto-parts-fitment, #143 google-shopping-feed, amazon/#138 detect-only)', async () => {
+  test('T4.05: US Retail, Auto-Parts Fitment & Merchant Feed Sweep (#1 vtex, #16 algolia OFF vs ON, #136 target, #138 costco, #141 auto-parts-fitment, #143 google-shopping-feed, amazon robots)', async () => {
     const router = createOutboundRouter();
     const vtex = FIXTURES_1_TO_100_BY_NUM[1];
     const algolia = FIXTURES_1_TO_100_BY_NUM[16];
@@ -526,6 +527,7 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
     registerAdapterFixture(router, fitment);
     registerAdapterFixture(router, gmc);
     registerDetectOnlyDecoys(router, [DETECT_ONLY_BY_ID.amazon]);
+    router.setRobots(DETECT_ONLY_BY_ID.amazon.host, 'User-agent: *\nDisallow: /\n');
 
     await withFreshHub({ router }, async (hub) => {
       // 1. VTEX + Auto-parts fitment + Google Shopping Merchant feed
@@ -543,28 +545,34 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
       assert.equal(gmcRes.status, 200);
       assert.match(gmcRes.body.markdown, /TrailGuard Carbon Fork/);
 
-      // 2. #16 Algolia OFF (default HTML/JSON-LD fallback) vs ON (page-key twin)
-      const algOff = await hub.scrape({ url: algolia.entryUrl, discoverLlmsTxt: false });
+      // 2. #16 Algolia explicit opt-out (HTML/JSON-LD fallback) vs default ON (page-key twin)
+      const algOff = await hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: false, discoverLlmsTxt: false, noCache: true });
       assert.equal(algOff.status, 200);
       assert.equal(router.countRequests('algdemo16-dsn.algolia.net'), 0);
       assert.equal(algOff.body.markdown.includes('ALGOLIA_PAGE_KEY_TWIN_16'), false);
 
-      const algOn = await hub.scrape({ url: algolia.entryUrl, allowPageKeyTwins: true, discoverLlmsTxt: false });
+      const algOn = await hub.scrape({ url: algolia.entryUrl, discoverLlmsTxt: false, noCache: true });
       assert.equal(algOn.status, 200);
       assert.match(algOn.body.markdown, /ALGOLIA_PAGE_KEY_TWIN_16/);
 
-      // 3. #136 Target JSON-LD only, ZERO requests to banned /redsky_aggregations/
+      // 3. #136 Target target_html, ZERO requests to banned /redsky_aggregations/
       const tgtRes = await hub.scrape({ url: target.entryUrl, discoverLlmsTxt: false });
       assert.equal(tgtRes.status, 200);
+      assert.equal(tgtRes.body.extractorId, 'target');
       assert.match(tgtRes.body.markdown, /Ceramic Pour-Over Coffee Dripper/);
       assert.equal(router.countRequests('www.target.com', '/redsky_aggregations/'), 0);
       assert.equal(router.countRequests('redsky.target.com'), 0);
 
-      // 4. Amazon & #138 Costco detect-only -> 0 origin requests
-      await hub.scrape({ url: DETECT_ONLY_BY_ID.amazon.entryUrl, discoverLlmsTxt: false });
-      await hub.scrape({ url: costco.entryUrl, discoverLlmsTxt: false });
-      assert.equal(router.countRequests('www.amazon.com'), 0);
-      assert.equal(router.countRequests('www.costco.com'), 0);
+      // 4. #138 Costco upgraded costco_sams_club_html + Amazon robots.txt compliance
+      const costcoRes = await hub.scrape({ url: costco.entryUrl, discoverLlmsTxt: false });
+      assert.equal(costcoRes.status, 200);
+      assert.equal(costcoRes.body.extractorId, 'costco-sams-club');
+      assert.match(costcoRes.body.markdown, /Costco Shop Card/);
+
+      const amzRes = await hub.scrape({ url: DETECT_ONLY_BY_ID.amazon.entryUrl, discoverLlmsTxt: false });
+      assert.equal(amzRes.status, 422);
+      assert.equal(amzRes.body.blocked?.reason, 'robots');
+      assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
     });
   });
 
@@ -649,7 +657,7 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
   });
 
   // T4.07: Local Events, Media & Dining Compliance Pipeline
-  test('T4.07: Local Events, Media & Dining Compliance Pipeline (#145 arc-xp, #153 medium anti-XSSI, #157 vimeo, #183 yelp-fusion 24h TTL vs yelp HTML detect-only, #190 dining-reservations, cookie rejection)', async () => {
+  test('T4.07: Local Events, Media & Dining Compliance Pipeline (#145 arc-xp, #153 medium anti-XSSI, #157 vimeo, #183 yelp-fusion 24h TTL vs yelp HTML robots, #190 dining-reservations, cookie rejection)', async () => {
     const router = createOutboundRouter();
     const arcXp = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[145];
     const medium = ALL_PART1_ADAPTER_FIXTURES_BY_NUM[153];
@@ -662,6 +670,7 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
       registerAdapterFixture(router, f);
     }
     registerDetectOnlyDecoys(router, [yelpHtml]);
+    router.setRobots(yelpHtml.host, 'User-agent: *\nDisallow: /\n');
 
     await withFreshHub({ router }, async (hub) => {
       // 1. Arc XP + Medium anti-XSSI + Vimeo oEmbed
@@ -744,11 +753,16 @@ describe('Tier 4 — Real-World Multi-Step Application Workflows (Wave 2)', () =
         'Expected fresh origin re-fetch when cached Yelp Fusion entry exceeds 24h TTL cap',
       );
 
-      // 3. Yelp HTML & #190 OpenTable detect-only -> 0 origin requests
-      await hub.scrape({ url: yelpHtml.entryUrl, discoverLlmsTxt: false });
-      await hub.scrape({ url: dining.entryUrl, discoverLlmsTxt: false });
-      assert.equal(router.countRequests('www.yelp.com'), 0);
-      assert.equal(router.countRequests('www.opentable.com'), 0);
+      // 3. Yelp HTML honors robots.txt Disallow: / & #190 OpenTable extracts via dining_reservations_html
+      const yelpHtmlRes = await hub.scrape({ url: yelpHtml.entryUrl, discoverLlmsTxt: false });
+      assert.equal(yelpHtmlRes.status, 422);
+      assert.equal(yelpHtmlRes.body.blocked?.reason, 'robots');
+      assert.equal(router.getRequests('www.yelp.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
+
+      const diningRes = await hub.scrape({ url: dining.entryUrl, discoverLlmsTxt: false });
+      assert.equal(diningRes.status, 200);
+      assert.equal(diningRes.body.extractorId, 'dining-reservations');
+      assert.match(diningRes.body.markdown, /Gary Danko/);
 
       // 4. Session cookie rejection (400/403) + zero outbound cookie replay
       const cookieScrape = await hub.scrape({

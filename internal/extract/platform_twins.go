@@ -57,7 +57,7 @@ var (
 // PlatformTwinDiscoveryInput configures post-HTML companion twin discovery.
 type PlatformTwinDiscoveryInput struct {
 	PageURL             string            `json:"pageUrl"`
-	AllowPageKeyTwins   bool              `json:"allowPageKeyTwins"`
+	AllowPageKeyTwins   *bool             `json:"allowPageKeyTwins,omitempty"`
 	Headers             map[string]string `json:"headers,omitempty"`
 	SelfHost            string            `json:"selfHost,omitempty"`
 	ExistingExtractorID string            `json:"existingExtractorId,omitempty"`
@@ -261,8 +261,8 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		configSlice = configSlice[:maxPlatformConfigScanBytes]
 	}
 
-	// --- Gate 1: page-key adapters (ONLY when AllowPageKeyTwins is true) ---
-	if in.AllowPageKeyTwins {
+	// --- Gate 1: page-key adapters (ON by default; opt-out via AllowPageKeyTwins = false) ---
+	if allowPageKeyTwinsEnabled(in.AllowPageKeyTwins) {
 		if cfg := extractPageKeyEmbeddedConfig(configSlice); cfg != nil {
 			prov := strings.ToLower(strings.TrimSpace(cfg.Provider))
 			if prov == "yext" {

@@ -288,7 +288,21 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 	}
 
-	// 8. Generic interstitial shell (`<title>Verify you are human</title>`, NCBI JS check, or Anubis PoW gate on < 80-word shell)
+	// 8. Kasada anti-bot challenge DOM/script markers on HTTP 403/429 (without x-kpsdk-ct header)
+	if (status == 403 || status == 429) &&
+		(strings.Contains(scrubbedLower, "window.kpsdk") ||
+			strings.Contains(scrubbedLower, "/ips.js?kp_uidz=") ||
+			strings.Contains(scrubbedLower, "kp_uidz")) {
+		return &WAFMatch{
+			Vendor:     "kasada",
+			Category:   "challenge",
+			Confidence: 0.95,
+			Signals:    []string{"dom:kasada-kpsdk"},
+			Summary:    "Kasada anti-bot challenge",
+		}
+	}
+
+	// 9. Generic interstitial shell (`<title>Verify you are human</title>`, NCBI JS check, or Anubis PoW gate on < 80-word shell)
 	if visibleWords < 80 {
 		if reGenericTitle.MatchString(title) &&
 			(strings.Contains(scrubbedLower, "g-recaptcha") || strings.Contains(scrubbedLower, "h-captcha") || strings.Contains(scrubbedLower, "cf-turnstile")) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
@@ -42,6 +43,8 @@ interface RetailFixture {
   bannedUrl?: string;
   mockPayload?: string;
   mockJsonLdHtml?: string;
+  samsUrl?: string;
+  mockSamsHtml?: string;
   expectTitleIncludes?: string;
   expectMarkdownIncludes?: string[];
   expectDetectOnlyStatus?: string;
@@ -111,11 +114,26 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 7 allowlists intact', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2D_RETAIL_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category P manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   const walmartAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'walmart');
@@ -125,15 +143,25 @@ test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 
 
   const targetAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'target');
   assert.ok(targetAdapter);
-  assert.ok(targetAdapter.detectOnly, '#136 target must define detect-only');
+  assert.equal(targetAdapter.detectOnly, undefined, '#136 target must not define detect-only');
+  assert.equal(targetAdapter.authMode, 'html');
+  assert.equal(targetAdapter.strictRobots, true);
   assert.equal(targetAdapter.resolveTwin, undefined);
-  assert.equal(targetAdapter.extractHtml, undefined);
+  assert.equal(typeof targetAdapter.extractHtml, 'function');
 
   const costcoAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'costco-sams-club');
   assert.ok(costcoAdapter);
-  assert.ok(costcoAdapter.detectOnly, '#138 costco-sams-club must define detect-only');
+  assert.equal(costcoAdapter.detectOnly, undefined, '#138 costco-sams-club must not define detect-only');
+  assert.equal(costcoAdapter.authMode, 'html');
+  assert.equal(costcoAdapter.strictRobots, true);
   assert.equal(costcoAdapter.resolveTwin, undefined);
-  assert.equal(costcoAdapter.extractHtml, undefined);
+  assert.equal(typeof costcoAdapter.extractHtml, 'function');
+
+  assert.equal(
+    DECLARATIVE_SITE_ADAPTERS.filter((a) => a.authMode === 'detect-only' || Boolean(a.detectOnly)).length,
+    0,
+    'compiled.json must contain zero detect-only manifests',
+  );
 
   const compileSrc = readFileSync(resolve('scripts', 'compile-manifests.mjs'), 'utf8');
   for (const forbidden of [
@@ -173,107 +201,7 @@ test('Wave 2D Category P: All 14 fixtures pass positive, RequestTracer edgefetch
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
-    if (fx.mode === 'detect-only') {
-      const hit = classifyDetectOnly(fx.inputUrl);
-      assert.ok(hit && hit.adapter === slug, `${slug}: expected detect-only hit`);
-
-      if (slug === 'target') {
-        const scTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-        let scRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
-        await scTracer.withSpan('edgefetch.scrape', async () => {
-          scRes = await executeScrapeCall({
-            payload: { url: fx.inputUrl, discoverLlmsTxt: false },
-            env: {},
-            tracer: scTracer,
-            executeHubFetch: async (_target, body) => {
-              const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
-              assert.equal(req.url.includes('redsky'), false);
-              return {
-                status: 200,
-                via: 'hub:overflow',
-                bodyText: JSON.stringify({
-                  results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockJsonLdHtml }],
-                }),
-              };
-            },
-          });
-        });
-        assert.equal(scRes.status, 200);
-        assert.equal(scRes.body.extractorId, 'target');
-        assert.equal(scRes.body.rendered, false);
-        assert.equal(scTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'], 'target');
-
-        const exTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
-        let exRes!: Awaited<ReturnType<typeof executeExtractCall>>;
-        await exTracer.withSpan('edgefetch.extract', async () => {
-          exRes = await executeExtractCall({
-            payload: { urls: [fx.inputUrl] },
-            env: {},
-            tracer: exTracer,
-            executeHubFetch: async (_target, body) => {
-              const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
-              return {
-                status: 200,
-                via: 'hub:overflow',
-                bodyText: JSON.stringify({
-                  results: [{ id: req.id, url: req.url, outcome: 'ok', status: 200, contentType: 'text/html', body: fx.mockJsonLdHtml }],
-                }),
-              };
-            },
-          });
-        });
-        assert.equal(exRes.status, 200);
-        assert.equal(exTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract')?.attributes?.['edgefetch.adapter_id'], 'target');
-      } else {
-        for (const testUrl of [fx.inputUrl, 'https://www.samsclub.com/p/demo-item/prod138001']) {
-          const scTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-          await scTracer.withSpan('edgefetch.scrape', async () => {
-            const r = await executeScrapeCall({
-              payload: { url: testUrl, discoverLlmsTxt: false },
-              env: {},
-              tracer: scTracer,
-              executeHubFetch: async () => {
-                throw new Error(`${slug} detect-only scrape must not hit origin`);
-              },
-            });
-            assert.equal(r.status, 422);
-            assert.equal(r.body.status, 'detect_only');
-          });
-          assert.equal(scTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'], slug);
-
-          const exTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
-          await exTracer.withSpan('edgefetch.extract', async () => {
-            const r = await executeExtractCall({
-              payload: { urls: [testUrl] },
-              env: {},
-              tracer: exTracer,
-              executeHubFetch: async () => {
-                throw new Error(`${slug} detect-only extract must not hit origin`);
-              },
-            });
-            assert.equal(r.status, 422);
-            assert.equal(r.body.status, 'detect_only');
-          });
-          assert.equal(exTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract')?.attributes?.['edgefetch.adapter_id'], slug);
-        }
-      }
-
-      for (const nc of fx.negativeCases) {
-        const negRes = await executeScrapeCall({
-          payload: { url: fx.inputUrl, discoverLlmsTxt: false },
-          env: {},
-          executeHubFetch: async () => ({
-            status: 200,
-            via: 'hub:overflow',
-            bodyText: JSON.stringify({
-              results: [{ id: 'neg', url: nc.finalUrl || fx.inputUrl, outcome: 'ok', status: nc.status ?? 200, contentType: 'text/html', body: nc.payload }],
-            }),
-          }),
-        });
-        assert.notEqual(negRes.body.contentState, 'active', `${slug}:${nc.name} must not return active content`);
-      }
-      continue;
-    }
+    assert.notEqual(fx.mode, 'detect-only', `${slug} fixture must not use retired detect-only mode`);
 
     if (fx.mode === 'twin') {
       const twin = resolveSiteExtractorTwin(fx.inputUrl);
@@ -472,6 +400,15 @@ test('Wave 2D Category P: All 14 fixtures pass positive, RequestTracer edgefetch
       const negPost = postExtractHtml(nc.payload, targetUrl, '');
       assert.equal(negPost, null, `${slug}:${nc.name} must return null`);
     }
+
+    if (fx.samsUrl && fx.mockSamsHtml) {
+      const samsOut = postExtractHtml(fx.mockSamsHtml, fx.samsUrl, '');
+      assert.ok(samsOut && samsOut.extractorId === slug && samsOut.markdown.includes('027736055883'));
+    }
+    if (fx.mockJsonLdHtml) {
+      const ldOut = postExtractHtml(fx.mockJsonLdHtml, fx.inputUrl, '');
+      assert.ok(ldOut && ldOut.extractorId === slug && ldOut.markdown.includes('Campus Lab Pullover Hoodie'));
+    }
   }
 });
 
@@ -493,20 +430,16 @@ test('Wave 2D Category P: Guardrails (#132 walmart zero HTML, #136 redsky ban, #
   assert.equal(walmartUnconf.body.error, 'key_required');
   assert.equal(walmartHits, 0, '#132 walmart must NEVER fall back to www.walmart.com HTML');
 
-  // 2. #136 target: redsky banned (allowJsonLdFallback: false), target HTML without JSON-LD -> 422 detect_only (allowJsonLdFallback: true)
-  const redskyRes = await executeScrapeCall({
-    payload: { url: 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076', discoverLlmsTxt: false },
-    env: {},
-    executeHubFetch: async () => {
-      throw new Error('#136 redsky must never make outbound requests');
-    },
-  });
-  assert.equal(redskyRes.status, 422);
-  assert.equal(redskyRes.body.status, 'detect_only');
-  assert.equal(redskyRes.body.allowJsonLdFallback, false);
+  // 2. #136 target: redsky never twin-fetched (strictRobots + minIntervalMs >= 2000), empty shell returns non-active, live SSR HTML without JSON-LD succeeds
+  assert.equal(classifyDetectOnly('https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076'), null);
+  assert.equal(resolveSiteExtractorTwin('https://www.target.com/p/campus-lab/-/A-1000000076'), null);
+  const redskyPol = resolveAdapterPolicyForUrl('https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1?tcin=1000000076');
+  assert.equal(redskyPol.strictRobots, true);
+  assert.ok((redskyPol.minIntervalMs ?? 0) >= 2000);
+  assert.equal(redskyPol.maxConcurrent, 1);
 
   const noLdTarget = await executeScrapeCall({
-    payload: { url: 'https://www.target.com/p/no-jsonld/-/A-99999999', discoverLlmsTxt: false },
+    payload: { url: 'https://www.target.com/p/no-jsonld/-/A-99999999', discoverLlmsTxt: false, noCache: true },
     env: {},
     executeHubFetch: async (_target, body) => {
       const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
@@ -519,9 +452,7 @@ test('Wave 2D Category P: Guardrails (#132 walmart zero HTML, #136 redsky ban, #
       };
     },
   });
-  assert.equal(noLdTarget.status, 422);
-  assert.equal(noLdTarget.body.status, 'detect_only');
-  assert.equal(noLdTarget.body.allowJsonLdFallback, true);
+  assert.notEqual(noLdTarget.body.contentState, 'active');
 
   // 3. #137 home-depot-lowes: low rate + concurrency + strictRobots + JSON-LD Product only
   const hdPol = resolveAdapterPolicyForUrl('https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137');
@@ -808,33 +739,14 @@ test('Wave 2D Category P: End-to-end negativeCases (all 14 fixtures) & P0/P1 reg
     assert.equal(scAlwaysConf.body.extractorId, 'walmart');
     assert.equal(hubCalls, 0);
 
-    // Non-/ip/ walmart.com URLs -> 422 detect_only with 0 outbound requests
+    // Non-/ip/ walmart.com URLs do not match the walmart API twin and are not blocked pre-fetch by detect_only
     for (const nonIpUrl of [
       'https://www.walmart.com/',
       'https://www.walmart.com/search?q=coffee',
       'https://walmart.com/browse/electronics/3944',
     ]) {
-      const scNonIp = await executeScrapeCall({
-        payload: { url: nonIpUrl, discoverLlmsTxt: false },
-        env: {},
-        executeHubFetch: async () => {
-          hubCalls++;
-          throw new Error(`non-/ip/ walmart URL ${nonIpUrl} must return 422 detect_only with 0 requests`);
-        },
-      });
-      assert.equal(scNonIp.status, 422);
-      assert.equal(scNonIp.body.status, 'detect_only');
-
-      const exNonIp = await executeExtractCall({
-        payload: { urls: [nonIpUrl] },
-        env: {},
-        executeHubFetch: async () => {
-          hubCalls++;
-          throw new Error(`non-/ip/ walmart extract URL ${nonIpUrl} must return 422 detect_only with 0 requests`);
-        },
-      });
-      assert.equal(exNonIp.status, 422);
-      assert.equal(exNonIp.body.status, 'detect_only');
+      assert.equal(classifyDetectOnly(nonIpUrl), null);
+      assert.equal(resolveSiteExtractorTwin(nonIpUrl), null);
     }
     assert.equal(hubCalls, 0);
   }

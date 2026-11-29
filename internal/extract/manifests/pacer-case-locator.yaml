@@ -1,20 +1,26 @@
 # Shared Go + TypeScript Declarative Site Adapter: PACER Case Locator (#64)
 id: pacer-case-locator
-name: PACER Case Locator (Detect-Only Handoff)
+name: PACER Case Locator
 category: public-records
-description: "Detect-only pre-fetch stub for PACER Case Locator and federal ECF portals, guiding callers to CourtListener RECAP or user-authorized access."
+description: "Extracts public PACER informational and case-finder pages on pacer.uscourts.gov while honestly classifying login-gated portals (pcl.uscourts.gov, pacer.login.uscourts.gov) as login_wall."
 domains:
   - pcl.uscourts.gov
   - pacer.uscourts.gov
   - ecf.dcd.uscourts.gov
-auth_mode: detect-only
+  - pacer.login.uscourts.gov
+auth_mode: html
+min_interval_ms: 1500
+strict_robots: true
 exampleUrls:
-  - "https://pcl.uscourts.gov/pcl/index.jsf"
+  - "https://pacer.uscourts.gov/find-case"
   - "https://pacer.uscourts.gov/"
-detect_only:
-  official_api: "PACER Case Locator / CourtListener RECAP API"
-  recommended_mcp: "courtlistener"
-  handoff_adapter: "courtlistener"
-  allow_json_ld_fallback: false
-  reason: "PACER requires authenticated billing access; hand off to CourtListener RECAP."
-  guidance: "PACER requires authenticated billing access; use the official API or user-authorized MCP, or hand off to courtlistener."
+  - "https://pcl.uscourts.gov/pcl/index.jsf"
+htmlRoutes:
+  - id: pacer-case-locator
+    match:
+      hosts:
+        - pcl.uscourts.gov
+        - pacer.uscourts.gov
+        - ecf.dcd.uscourts.gov
+        - pacer.login.uscourts.gov
+    mode: pacer_case_locator_html

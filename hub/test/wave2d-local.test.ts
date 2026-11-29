@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { clampMaxAgeMsByPolicy, resolveAdapterPolicyById, resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
@@ -121,11 +122,26 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category U: All 10 local & events adapter IDs registered with Rule 7 allowlists intact', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2D_LOCAL_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category U manifest: ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   const yelpAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'yelp-fusion');
@@ -135,9 +151,13 @@ test('Wave 2D Category U: All 10 local & events adapter IDs registered with Rule
 
   const diningAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'dining-reservations');
   assert.ok(diningAdapter);
-  assert.ok(diningAdapter.detectOnly, '#190 dining-reservations must define detect-only');
+  assert.equal(diningAdapter.detectOnly, undefined, '#190 dining-reservations must not define detect-only');
+  assert.equal(diningAdapter.authMode, 'html', '#190 dining-reservations must use authMode=html');
+  assert.equal(diningAdapter.strictRobots, true, '#190 dining-reservations must enforce strictRobots');
   assert.equal(diningAdapter.resolveTwin, undefined, '#190 dining-reservations must have zero twin routes');
-  assert.equal(diningAdapter.extractHtml, undefined, '#190 dining-reservations must have zero htmlRoutes');
+  assert.equal(typeof diningAdapter.extractHtml, 'function', '#190 dining-reservations must define htmlRoutes');
+  assert.equal(diningAdapter.domains.includes('order.toasttab.com'), false, 'order.toasttab.com must remain unclaimed for B2 #257');
+  assert.equal(diningAdapter.domains.some((d) => d.includes('*')), false, 'dining-reservations must not claim wildcard domains');
 
   const lumaAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'meetup-luma');
   assert.ok(lumaAdapter);
@@ -189,63 +209,7 @@ test('Wave 2D Category U: All 10 fixtures pass positive, RequestTracer edgefetch
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
-    if (fx.mode === 'detect-only') {
-      const hit = classifyDetectOnly(fx.inputUrl);
-      assert.ok(hit && hit.adapter === slug, `${slug}: expected detect-only hit`);
-
-      for (const testUrl of [
-        fx.inputUrl,
-        'https://resy.com/cities/ny/carbone',
-        'https://www.toasttab.com/local',
-      ]) {
-        const scTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
-        await scTracer.withSpan('edgefetch.scrape', async () => {
-          const r = await executeScrapeCall({
-            payload: { url: testUrl, discoverLlmsTxt: false },
-            env: {},
-            tracer: scTracer,
-            executeHubFetch: async () => {
-              throw new Error(`${slug} detect-only scrape must not hit origin`);
-            },
-          });
-          assert.equal(r.status, 422);
-          assert.equal(r.body.status, 'detect_only');
-          assert.equal(r.body.allowJsonLdFallback, false);
-        });
-        assert.equal(scTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.scrape')?.attributes?.['edgefetch.adapter_id'], slug);
-
-        const exTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
-        await exTracer.withSpan('edgefetch.extract', async () => {
-          const r = await executeExtractCall({
-            payload: { urls: [testUrl] },
-            env: {},
-            tracer: exTracer,
-            executeHubFetch: async () => {
-              throw new Error(`${slug} detect-only extract must not hit origin`);
-            },
-          });
-          assert.equal(r.status, 422);
-          assert.equal(r.body.status, 'detect_only');
-        });
-        assert.equal(exTracer.getRecordedSpans().find((s) => s.name === 'edgefetch.extract')?.attributes?.['edgefetch.adapter_id'], slug);
-      }
-
-      for (const nc of fx.negativeCases) {
-        const negRes = await executeScrapeCall({
-          payload: { url: fx.inputUrl, discoverLlmsTxt: false },
-          env: {},
-          executeHubFetch: async () => ({
-            status: 200,
-            via: 'hub:overflow',
-            bodyText: JSON.stringify({
-              results: [{ id: 'neg', url: nc.finalUrl || fx.inputUrl, outcome: 'ok', status: nc.status ?? 200, contentType: 'text/html', body: nc.payload }],
-            }),
-          }),
-        });
-        assert.notEqual(negRes.body.contentState, 'active', `${slug}:${nc.name} must not return active content`);
-      }
-      continue;
-    }
+    assert.notEqual(fx.mode, 'detect-only', `${slug} fixture must not use retired detect-only mode`);
 
     if (fx.mode === 'twin') {
       const twin = resolveSiteExtractorTwin(fx.inputUrl);
@@ -544,22 +508,14 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
     }
   }
 
-  // 2. #183 yelp-fusion: 24h max TTL + transient retention even with env.YELP_API_KEY + META, and yelp.com HTML stays detect-only
+  // 2. #183 yelp-fusion: 24h max TTL + transient retention even with env.YELP_API_KEY + META, and yelp.com HTML is not intercepted by API twin or detect_only
   {
     assert.equal(resolveAdapterPolicyById('yelp-fusion').maxCacheTtlMs, 86_400_000);
     assert.equal(resolveAdapterPolicyForUrl('https://api.yelp.com/v3/businesses/search').maxCacheTtlMs, 86_400_000);
     assert.equal(clampMaxAgeMsByPolicy(7 * 86_400_000, 'https://api.yelp.com/v3/businesses/search', 'yelp-fusion'), 86_400_000);
 
-    const yelpHtmlRes = await executeScrapeCall({
-      payload: { url: 'https://www.yelp.com/biz/gary-danko-san-francisco', discoverLlmsTxt: false },
-      env: {},
-      executeHubFetch: async () => {
-        throw new Error('yelp.com HTML must stay detect-only and never hit origin');
-      },
-    });
-    assert.equal(yelpHtmlRes.status, 422);
-    assert.equal(yelpHtmlRes.body.status, 'detect_only');
-    assert.equal(yelpHtmlRes.body.allowJsonLdFallback, false);
+    assert.equal(classifyDetectOnly('https://www.yelp.com/biz/gary-danko-san-francisco'), null);
+    assert.equal(resolveSiteExtractorTwin('https://www.yelp.com/biz/gary-danko-san-francisco'), null);
 
     const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
     t.after(() => metaDb.close());

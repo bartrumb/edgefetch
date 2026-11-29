@@ -183,7 +183,7 @@ function assertStandardAdapter(hub, router, fixture, extraScrapeOpts = {}) {
   })();
 }
 
-async function assertPageKeyDefaultOff(hub, router, fixture) {
+async function assertPageKeyOptOutOff(hub, router, fixture) {
   router.clearLog();
   const entryObj = new URL(fixture.entryUrl);
   const twinObj = new URL(fixture.twinUrl);
@@ -191,8 +191,10 @@ async function assertPageKeyDefaultOff(hub, router, fixture) {
 
   const res = await hub.scrape({
     url: fixture.entryUrl,
+    allowPageKeyTwins: false,
     ...(useProductFormat ? { formats: ['markdown', 'product'] } : {}),
     discoverLlmsTxt: false,
+    noCache: true,
   });
   assert.equal(res.status, 200, `#${fixture.num} ${fixture.slug} (page-key OFF) expected HTTP 200, got ${res.status}`);
   assert.equal(res.body?.ok, true, `#${fixture.num} ${fixture.slug} (page-key OFF) expected ok=true`);
@@ -216,7 +218,7 @@ async function assertPageKeyDefaultOff(hub, router, fixture) {
   return res;
 }
 
-async function assertPageKeyOptInOn(hub, router, fixture, { passFlag = true } = {}) {
+async function assertPageKeyOptInOn(hub, router, fixture, { passFlag = false } = {}) {
   router.clearLog();
   const twinObj = new URL(fixture.twinUrl);
 
@@ -224,6 +226,7 @@ async function assertPageKeyOptInOn(hub, router, fixture, { passFlag = true } = 
     url: fixture.entryUrl,
     ...(passFlag ? { allowPageKeyTwins: true } : {}),
     discoverLlmsTxt: false,
+    noCache: true,
   });
   assert.equal(res.status, 200, `#${fixture.num} ${fixture.slug} (page-key ON) expected HTTP 200, got ${res.status}`);
   assert.equal(res.body?.ok, true, `#${fixture.num} ${fixture.slug} (page-key ON) expected ok=true`);
@@ -264,12 +267,12 @@ describe('Tier 1 Wave 2AB — A. Commerce (U) (#1–#15)', () => {
 
   for (const fixture of fixtures) {
     if (fixture.isPageKey) {
-      test(`#${fixture.num} ${fixture.slug}: default page-key OFF falls back cleanly to HTML/JSON-LD without twin fetch`, async () => {
-        await assertPageKeyDefaultOff(hub, router, fixture);
+      test(`#${fixture.num} ${fixture.slug}: default page-key ON (omitted) upgrades to twin endpoint and extracts twin tokens`, async () => {
+        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
       });
 
-      test(`#${fixture.num} ${fixture.slug}: allowPageKeyTwins=true upgrades to twin endpoint and extracts twin tokens`, async () => {
-        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: true });
+      test(`#${fixture.num} ${fixture.slug}: explicit allowPageKeyTwins=false opts out to HTML/JSON-LD without twin fetch`, async () => {
+        await assertPageKeyOptOutOff(hub, router, fixture);
       });
     } else {
       test(`#${fixture.num} ${fixture.slug} (${fixture.wave}/${fixture.authMode}): extracts expected tokens, fields, and routes outbound`, async () => {
@@ -299,12 +302,12 @@ describe('Tier 1 Wave 2AB — B. On-Site Search (U) (#16–#22)', () => {
 
   for (const fixture of fixtures) {
     if (fixture.isPageKey) {
-      test(`#${fixture.num} ${fixture.slug}: default page-key OFF falls back cleanly to HTML/JSON-LD without twin fetch`, async () => {
-        await assertPageKeyDefaultOff(hub, router, fixture);
+      test(`#${fixture.num} ${fixture.slug}: default page-key ON (omitted) upgrades to twin endpoint and extracts twin tokens`, async () => {
+        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
       });
 
-      test(`#${fixture.num} ${fixture.slug}: allowPageKeyTwins=true upgrades to twin endpoint and extracts twin tokens`, async () => {
-        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: true });
+      test(`#${fixture.num} ${fixture.slug}: explicit allowPageKeyTwins=false opts out to HTML/JSON-LD without twin fetch`, async () => {
+        await assertPageKeyOptOutOff(hub, router, fixture);
       });
     } else {
       test(`#${fixture.num} ${fixture.slug} (${fixture.wave}/${fixture.authMode}): extracts expected tokens, fields, and routes outbound`, async () => {
@@ -334,12 +337,12 @@ describe('Tier 1 Wave 2AB — C. Product Reviews (U) (#23–#29)', () => {
 
   for (const fixture of fixtures) {
     if (fixture.isPageKey) {
-      test(`#${fixture.num} ${fixture.slug}: default page-key OFF falls back cleanly to HTML/JSON-LD without twin fetch`, async () => {
-        await assertPageKeyDefaultOff(hub, router, fixture);
+      test(`#${fixture.num} ${fixture.slug}: default page-key ON (omitted) upgrades to twin endpoint and extracts twin tokens`, async () => {
+        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
       });
 
-      test(`#${fixture.num} ${fixture.slug}: allowPageKeyTwins=true upgrades to twin endpoint and extracts twin tokens`, async () => {
-        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: true });
+      test(`#${fixture.num} ${fixture.slug}: explicit allowPageKeyTwins=false opts out to HTML/JSON-LD without twin fetch`, async () => {
+        await assertPageKeyOptOutOff(hub, router, fixture);
       });
     } else {
       test(`#${fixture.num} ${fixture.slug} (${fixture.wave}/${fixture.authMode}): extracts expected tokens, fields, and routes outbound`, async () => {
@@ -369,12 +372,12 @@ describe('Tier 1 Wave 2AB — D. Dealer Locators (U) (#30–#35)', () => {
 
   for (const fixture of fixtures) {
     if (fixture.isPageKey) {
-      test(`#${fixture.num} ${fixture.slug}: default page-key OFF falls back cleanly to HTML/JSON-LD without twin fetch`, async () => {
-        await assertPageKeyDefaultOff(hub, router, fixture);
+      test(`#${fixture.num} ${fixture.slug}: default page-key ON (omitted) upgrades to twin endpoint and extracts twin tokens`, async () => {
+        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
       });
 
-      test(`#${fixture.num} ${fixture.slug}: allowPageKeyTwins=true upgrades to twin endpoint and extracts twin tokens`, async () => {
-        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: true });
+      test(`#${fixture.num} ${fixture.slug}: explicit allowPageKeyTwins=false opts out to HTML/JSON-LD without twin fetch`, async () => {
+        await assertPageKeyOptOutOff(hub, router, fixture);
       });
     } else {
       test(`#${fixture.num} ${fixture.slug} (${fixture.wave}/${fixture.authMode}): extracts expected tokens, fields, and routes outbound`, async () => {
@@ -513,15 +516,15 @@ describe('Tier 1 Wave 2AB — H. Headless CMS Twins (U) (#58–#60)', () => {
     await assertStandardAdapter(hub, router, FIXTURES_1_TO_100_BY_NUM[58]);
   });
 
-  test('#59 headless-cms-delivery (2B/page-key): default page-key OFF falls back cleanly to HTML/JSON-LD', async () => {
-    await assertPageKeyDefaultOff(hub, router, FIXTURES_1_TO_100_BY_NUM[59]);
-  });
-
-  test('#59 headless-cms-delivery (2B/page-key): allowPageKeyTwins=true resolves single-page doc twin', async () => {
+  test('#59 headless-cms-delivery (2B/page-key): default page-key ON resolves single-page doc twin', async () => {
     const f59 = FIXTURES_1_TO_100_BY_NUM[59];
-    const res = await assertPageKeyOptInOn(hub, router, f59, { passFlag: true });
+    const res = await assertPageKeyOptInOn(hub, router, f59, { passFlag: false });
     const searchable = extractSearchableOutput(res.body);
     assertExtractedContains(searchable, 'doc-59', '#59 single-page documentId');
+  });
+
+  test('#59 headless-cms-delivery (2B/page-key): allowPageKeyTwins=false falls back cleanly to HTML/JSON-LD', async () => {
+    await assertPageKeyOptOutOff(hub, router, FIXTURES_1_TO_100_BY_NUM[59]);
   });
 
   test('#60 hubspot-cms (2B/pub): resolves HubDB JSON rows without authentication', async () => {
@@ -548,7 +551,7 @@ describe('Tier 1 Wave 2AB — H. Headless CMS Twins (U) (#58–#60)', () => {
 // Env-Level EDGEFETCH_ALLOW_PAGE_KEY_TWINS & /v1/extractors Registry (#1–#60)
 // ============================================================================
 describe('Tier 1 Wave 2AB — Env-Level page-key Flag & /v1/extractors Coverage (#1–#60)', () => {
-  test('EDGEFETCH_ALLOW_PAGE_KEY_TWINS="true" enables page-key twin upgrades across categories without per-request flag', async () => {
+  test('Default ON + EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false" env opt-out controls page-key twin upgrades across categories', async () => {
     const pageKeyNums = [6, 11, 16, 18, 19, 20, 21, 22, 23, 24, 33, 34, 59];
     assert.equal(pageKeyNums.length, 13);
     const pageKeyFixtures = pageKeyNums.map((n) => FIXTURES_1_TO_100_BY_NUM[n]);
@@ -559,32 +562,43 @@ describe('Tier 1 Wave 2AB — Env-Level page-key Flag & /v1/extractors Coverage 
     const router = createOutboundRouter();
     registerAdapterCatalog(router, pageKeyFixtures);
 
+    // 1. Default ON (env unset, per-request flag omitted)
+    await withFreshHub({ router }, async (hub) => {
+      for (const fixture of pageKeyFixtures) {
+        await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
+      }
+
+      // Per-request allowPageKeyTwins=false explicitly suppresses twin
+      const f16 = FIXTURES_1_TO_100_BY_NUM[16];
+      router.clearLog();
+      const suppressedRes = await hub.scrape({
+        url: f16.entryUrl,
+        allowPageKeyTwins: false,
+        discoverLlmsTxt: false,
+        noCache: true,
+      });
+      assert.equal(suppressedRes.status, 200);
+      assert.equal(suppressedRes.body?.ok, true);
+      const twinObj = new URL(f16.twinUrl);
+      assert.equal(
+        router.countRequests(twinObj.hostname, twinObj.pathname),
+        0,
+        'allowPageKeyTwins=false must suppress page-key twin',
+      );
+    });
+
+    // 2. Env EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false" opts out unless per-request allowPageKeyTwins=true
+    const optOutRouter = createOutboundRouter();
+    registerAdapterCatalog(optOutRouter, pageKeyFixtures);
     await withFreshHub(
       {
-        router,
-        bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'true' },
+        router: optOutRouter,
+        bindings: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: 'false' },
       },
       async (hub) => {
-        for (const fixture of pageKeyFixtures) {
-          await assertPageKeyOptInOn(hub, router, fixture, { passFlag: false });
-        }
-
-        // Per-request allowPageKeyTwins=false explicitly suppresses twin even when env flag is true
         const f16 = FIXTURES_1_TO_100_BY_NUM[16];
-        router.clearLog();
-        const suppressedRes = await hub.scrape({
-          url: f16.entryUrl,
-          allowPageKeyTwins: false,
-          discoverLlmsTxt: false,
-        });
-        assert.equal(suppressedRes.status, 200);
-        assert.equal(suppressedRes.body?.ok, true);
-        const twinObj = new URL(f16.twinUrl);
-        assert.equal(
-          router.countRequests(twinObj.hostname, twinObj.pathname),
-          0,
-          'allowPageKeyTwins=false must override EDGEFETCH_ALLOW_PAGE_KEY_TWINS=true',
-        );
+        await assertPageKeyOptOutOff(hub, optOutRouter, f16);
+        await assertPageKeyOptInOn(hub, optOutRouter, f16, { passFlag: true });
       },
     );
   });

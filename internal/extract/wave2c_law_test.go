@@ -100,13 +100,12 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("courtlistener opinion twin mismatch: ok=%v tm=%+v", okCL, clOp)
 	}
 
-	// #64 pacer-case-locator detect-only
-	if manifests["pacer-case-locator"].AuthMode != "detect-only" || manifests["pacer-case-locator"].DetectOnly == nil || manifests["pacer-case-locator"].DetectOnly.HandoffAdapter != "courtlistener" {
-		t.Fatalf("pacer-case-locator detect_only metadata mismatch: %+v", manifests["pacer-case-locator"])
+	// #64 pacer-case-locator upgraded to auth_mode: html (public pacer.uscourts.gov + login_wall on pcl/pacer.login)
+	if manifests["pacer-case-locator"].AuthMode != "html" || !manifests["pacer-case-locator"].StrictRobots || manifests["pacer-case-locator"].MinIntervalMs < 1500 || len(manifests["pacer-case-locator"].HTMLRoutes) == 0 || manifests["pacer-case-locator"].HTMLRoutes[0].Mode != "pacer_case_locator_html" {
+		t.Fatalf("pacer-case-locator upgraded manifest mismatch: %+v", manifests["pacer-case-locator"])
 	}
-	pacerHit := classify.ClassifyDetectOnly("https://ecf.nysd.uscourts.gov/cgi-bin/login.pl", "")
-	if !pacerHit.Matched || pacerHit.HandoffAdapter != "courtlistener" || pacerHit.RecommendedMCP != "courtlistener" {
-		t.Fatalf("expected pacer detect_only classification with courtlistener handoff, got %+v", pacerHit)
+	if pacerHit := classify.ClassifyDetectOnly("https://ecf.nysd.uscourts.gov/cgi-bin/login.pl", ""); pacerHit.Matched {
+		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", pacerHit)
 	}
 
 	// #65 supremecourt-gov policy
@@ -142,13 +141,12 @@ func TestWave2cLawManifestsPoliciesAndRoutes(t *testing.T) {
 		t.Fatalf("legiscan twin mismatch: ok=%v tm=%+v", okLS, lsTwin)
 	}
 
-	// #72 state-court-portals detect-only
-	if manifests["state-court-portals"].AuthMode != "detect-only" || manifests["state-court-portals"].DetectOnly == nil {
-		t.Fatalf("state-court-portals detect_only metadata mismatch")
+	// #72 state-court-portals upgraded to auth_mode: html (www.txcourts.gov + research.txcourts.gov; never search.txcourts.gov)
+	if manifests["state-court-portals"].AuthMode != "html" || !manifests["state-court-portals"].StrictRobots || manifests["state-court-portals"].MinIntervalMs < 2000 || manifests["state-court-portals"].MaxConcurrent != 1 || len(manifests["state-court-portals"].HTMLRoutes) == 0 || manifests["state-court-portals"].HTMLRoutes[0].Mode != "state_court_portals_html" {
+		t.Fatalf("state-court-portals upgraded manifest mismatch: %+v", manifests["state-court-portals"])
 	}
-	scHit := classify.ClassifyDetectOnly("https://research.txcourts.gov/CourtRecordsSearch/#!/home", "")
-	if !scHit.Matched || scHit.ID != "state-court-portals" {
-		t.Fatalf("expected state-court-portals detect_only hit, got %+v", scHit)
+	if scHit := classify.ClassifyDetectOnly("https://research.txcourts.gov/CourtRecordsSearch/#!/home", ""); scHit.Matched {
+		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", scHit)
 	}
 }
 

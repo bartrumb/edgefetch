@@ -564,3 +564,123 @@ func TestClassifyWAFAndChallengeFullFastlyJSChallenge(t *testing.T) {
 		t.Fatalf("expected >=120-word doc page to veto Fastly challenge, got %+v", got)
 	}
 }
+
+func TestKasada403And429AndTurnstile403Classification(t *testing.T) {
+	kasada403 := `<html><head><title>Costco Wholesale</title><script>window.KPSDK={};</script><script src="/149e9513/ips.js?KP_UIDz=xyz"></script></head><body></body></html>`
+	kasada429Words45 := `<html><head><title>Storefront</title><script>window.KPSDK={};</script><script src="/149e9513/ips.js?KP_UIDz=xyz"></script></head><body><p>` +
+		strings.Repeat("Please wait while your browser request is verified automatically. ", 5) +
+		`</p></body></html>`
+	kasada429Md45 := strings.Repeat("Please wait while your browser request is verified automatically. ", 5)
+
+	// 1. ClassifyWAF & ClassifyWAFAndChallengeFull detect Kasada DOM/script markers on 403 and 429 without x-kpsdk-ct header
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"kasada 403 DOM", 403, kasada403},
+		{"kasada 429 45-word DOM", 429, kasada429Words45},
+	} {
+		if m := ClassifyWAF(tc.status, http.Header{}, []byte(tc.body)); m == nil || m.Vendor != "kasada" || m.Category != "challenge" {
+			t.Fatalf("%s: ClassifyWAF got %+v, want kasada/challenge", tc.name, m)
+		}
+		if mFull := ClassifyWAFAndChallengeFull(WAFChallengeInput{Status: tc.status, RawHTML: tc.body}); mFull == nil || mFull.Vendor != "kasada" || mFull.Category != "challenge" {
+			t.Fatalf("%s: ClassifyWAFAndChallengeFull got %+v, want kasada/challenge", tc.name, mFull)
+		}
+	}
+
+	// Non-403/429 200 OK docs mentioning window.KPSDK with >=120 words must NOT false-positive
+	kasadaDocs200 := `<!doctype html><html><head><title>Bot Mitigation Analysis</title></head><body><main><p>` +
+		strings.Repeat("Technical analysis of client-side telemetry scripts including window.KPSDK and KP_UIDz script parameters. ", 15) +
+		`</p></main></body></html>`
+	if m := ClassifyWAF(200, http.Header{}, []byte(kasadaDocs200)); m != nil {
+		t.Fatalf("expected 200 OK docs mentioning KPSDK to return nil, got %+v", m)
+	}
+
+	// 2. ClassifyContentState / ClassifyContentStateFull classify Kasada 403/429 and Cloudflare Turnstile 403 (without "403"/"forbidden") as temporarily_unavailable
+	turnstile403 := `<html><head><title>Just a moment...</title><script>window._cf_chl_opt={};</script><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></head><body><div class="cf-turnstile"></div></body></html>`
+	turnstileWidget403 := `<html><head><title>Verification</title><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></head><body><div class="cf-turnstile"></div><p>Complete the check to proceed.</p></body></html>`
+
+	for _, tc := range []struct {
+		name string
+		in   ContentStateInput
+	}{
+		{
+			name: "kasada 403 no 403 word",
+			in: ContentStateInput{
+				Status:   403,
+				URL:      "https://www.costco.com/p/123",
+				FinalURL: "https://www.costco.com/p/123",
+				RawHTML:  kasada403,
+				Markdown: "",
+			},
+		},
+		{
+			name: "kasada 429 45 words",
+			in: ContentStateInput{
+				Status:   429,
+				URL:      "https://www.target.com/p/-/A-123",
+				FinalURL: "https://www.target.com/p/-/A-123",
+				RawHTML:  kasada429Words45,
+				Markdown: kasada429Md45,
+			},
+		},
+		{
+			name: "cloudflare turnstile 403 _cf_chl_opt no 403 word",
+			in: ContentStateInput{
+				Status:   403,
+				URL:      "https://www.samsclub.com/p/123",
+				FinalURL: "https://www.samsclub.com/p/123",
+				RawHTML:  turnstile403,
+				Markdown: "",
+			},
+		},
+		{
+			name: "cloudflare turnstile 403 widget no 403 word",
+			in: ContentStateInput{
+				Status:   403,
+				URL:      "https://www.samsclub.com/p/456",
+				FinalURL: "https://www.samsclub.com/p/456",
+				RawHTML:  turnstileWidget403,
+				Markdown: "Complete the check to proceed.",
+			},
+		},
+		{
+			name: "empty 403 without 403/forbidden words",
+			in: ContentStateInput{
+				Status:   403,
+				URL:      "https://shop.example/item",
+				FinalURL: "https://shop.example/item",
+				RawHTML:  `<html><head><title>Storefront</title></head><body></body></html>`,
+				Markdown: "",
+			},
+		},
+		{
+			name: "403 empty rawHTML and empty markdown",
+			in: ContentStateInput{
+				Status:   403,
+				URL:      "https://shop.example/empty",
+				FinalURL: "https://shop.example/empty",
+				RawHTML:  "",
+				Markdown: "",
+			},
+		},
+	} {
+		got := ClassifyContentStateFull(tc.in)
+		if got.State != "temporarily_unavailable" {
+			t.Fatalf("%s: got state=%q (%+v), want temporarily_unavailable", tc.name, got.State, got)
+		}
+	}
+
+	// Non-regression: 403 login wall still classifies as login_wall
+	login403 := ClassifyContentStateFull(ContentStateInput{
+		Status:   403,
+		URL:      "https://portal.example/case",
+		FinalURL: "https://portal.example/case",
+		RawHTML:  `<html><head><title>Sign In</title></head><body><form><input type="password" name="pw"></form></body></html>`,
+		Markdown: "Sign In",
+	})
+	if login403.State != "login_wall" {
+		t.Fatalf("expected 403 login form to classify login_wall, got %+v", login403)
+	}
+}

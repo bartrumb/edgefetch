@@ -4453,8 +4453,8 @@
           },
           "allowPageKeyTwins": {
             "type": "boolean",
-            "default": false,
-            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+            "default": true,
+            "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
           },
           "apiKeys": {
             "type": "object",
@@ -4572,8 +4572,8 @@
           },
           "allowPageKeyTwins": {
             "type": "boolean",
-            "default": false,
-            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+            "default": true,
+            "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
           },
           "apiKeys": {
             "type": "object",
@@ -6933,8 +6933,8 @@
           },
           "allowPageKeyTwins": {
             "type": "boolean",
-            "default": false,
-            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+            "default": true,
+            "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
           },
           "apiKeys": {
             "type": "object",
@@ -7054,8 +7054,8 @@
           },
           "allowPageKeyTwins": {
             "type": "boolean",
-            "default": false,
-            "description": "Opt in to resolving embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false (HTML/JSON-LD fallback)."
+            "default": true,
+            "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
           },
           "apiKeys": {
             "type": "object",

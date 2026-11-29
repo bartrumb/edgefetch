@@ -113,12 +113,17 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		"https://cms.example.com/api/articles/42",
 	}
 	for _, u := range singleDocURLs {
-		// Default OFF: MUST NOT resolve page-key twin
-		if mOff, okOff := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: false}); okOff || mOff != nil {
+		// Explicit opt-out: MUST NOT resolve page-key twin
+		if mOff, okOff := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); okOff || mOff != nil {
 			t.Fatalf("page-key URL %s MUST NOT resolve with AllowPageKeyTwins=false", u)
 		}
-		// Opted in: MUST resolve
-		mOn, okOn := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: true})
+		// Default ON: MUST resolve when omitted
+		mDef, okDef := ResolveDeclarativeTwin(u)
+		if !okDef || mDef == nil || mDef.AdapterID != "headless-cms-delivery" || !mDef.RequiresPageKeyOptIn {
+			t.Fatalf("expected single-doc headless-cms-delivery twin by default for %s, got ok=%v m=%+v", u, okDef, mDef)
+		}
+		// Explicit ON: MUST resolve
+		mOn, okOn := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 		if !okOn || mOn == nil || mOn.AdapterID != "headless-cms-delivery" || !mOn.RequiresPageKeyOptIn {
 			t.Fatalf("expected single-doc headless-cms-delivery twin with AllowPageKeyTwins=true for %s, got ok=%v m=%+v", u, okOn, mOn)
 		}
@@ -134,7 +139,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		"https://cms.example.com/api/articles",
 	}
 	for _, bu := range bulkURLs {
-		if mBulk, okBulk := ResolveDeclarativeTwinWithOptions(bu, DeclarativeResolveOptions{AllowPageKeyTwins: true}); okBulk && mBulk != nil && mBulk.AdapterID == "headless-cms-delivery" {
+		if mBulk, okBulk := ResolveDeclarativeTwinWithOptions(bu, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); okBulk && mBulk != nil && mBulk.AdapterID == "headless-cms-delivery" {
 			t.Fatalf("bulk CMS URL %s MUST NOT match headless-cms-delivery", bu)
 		}
 	}
@@ -157,7 +162,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		"https://api.example.com/api/articles/42.json",
 	}
 	for _, rj := range bypassRejectURLs {
-		if mRj, okRj := ResolveDeclarativeTwinWithOptions(rj, DeclarativeResolveOptions{AllowPageKeyTwins: true}); okRj && mRj != nil && mRj.AdapterID == "headless-cms-delivery" {
+		if mRj, okRj := ResolveDeclarativeTwinWithOptions(rj, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); okRj && mRj != nil && mRj.AdapterID == "headless-cms-delivery" {
 			t.Fatalf("bypass/non-CMS URL %s MUST NOT match headless-cms-delivery, got %+v", rj, mRj)
 		}
 		if isSingleDocHeadlessCMSEndpoint("", rj) {
@@ -174,7 +179,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		"https://strapi.io/api/articles/42",
 	}
 	for _, vu := range validSingleURLs {
-		if mV, okV := ResolveDeclarativeTwinWithOptions(vu, DeclarativeResolveOptions{AllowPageKeyTwins: true}); !okV || mV == nil || mV.AdapterID != "headless-cms-delivery" {
+		if mV, okV := ResolveDeclarativeTwinWithOptions(vu, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !okV || mV == nil || mV.AdapterID != "headless-cms-delivery" {
 			t.Fatalf("valid single-doc CMS URL %s MUST resolve, got ok=%v m=%+v", vu, okV, mV)
 		}
 		if !isSingleDocHeadlessCMSEndpoint("", vu) {
@@ -183,7 +188,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 	}
 
 	// Strapi authentic v4/v5 vs GraphQL payload rejection
-	mStrapi, okStrapi := ResolveDeclarativeTwinWithOptions("https://cms.example.com/api/articles/42", DeclarativeResolveOptions{AllowPageKeyTwins: true})
+	mStrapi, okStrapi := ResolveDeclarativeTwinWithOptions("https://cms.example.com/api/articles/42", DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !okStrapi || mStrapi == nil {
 		t.Fatalf("expected Strapi single-doc twin to resolve")
 	}
@@ -203,7 +208,7 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 	}
 
 	// Formatters reject bulk payloads & accept single doc
-	mSan, _ := ResolveDeclarativeTwinWithOptions(singleDocURLs[0], DeclarativeResolveOptions{AllowPageKeyTwins: true})
+	mSan, _ := ResolveDeclarativeTwinWithOptions(singleDocURLs[0], DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if _, okBulkSan := mSan.Format(`{"result":[{"_id":"1","title":"A"},{"_id":"2","title":"B"}]}`); okBulkSan {
 		t.Fatalf("expected multi-doc Sanity result array to be rejected")
 	}
@@ -218,23 +223,23 @@ func TestWave2bHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		t.Fatalf("expected Storyblok stories array to be rejected")
 	}
 
-	// Rule 7: cross-origin page-key companion blocked on third-party site; same-origin allowed when opted in
+	// Rule 7: cross-origin page-key companion blocked on third-party site; same-origin allowed when opted in or default
 	crossHTML := `<!doctype html><html><head><title>CMS Page</title><script id="page-key-config" type="application/json">{"provider":"contentful","endpoint":"https://cdn.contentful.com/spaces/s1/environments/master/entries/e1?access_token=secret"}</script></head><body><main><p>HTML fallback.</p></main></body></html>`
 	if cCross := DiscoverPlatformCompanionTwin(crossHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://third-party.example.com/blog/post",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	}); cCross.Matched {
 		t.Fatalf("Rule 7 violated: cross-domain Contentful companion must be blocked, got %+v", cCross)
 	}
 	if cSameOff := DiscoverPlatformCompanionTwin(crossHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://cdn.contentful.com/spaces/s1/environments/master/entries/e1",
-		AllowPageKeyTwins: false,
+		AllowPageKeyTwins: BoolPtr(false),
 	}); cSameOff.Matched {
 		t.Fatalf("page-key gate violated: must not match when AllowPageKeyTwins=false")
 	}
 	if cSameOn := DiscoverPlatformCompanionTwin(crossHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://cdn.contentful.com/spaces/s1/environments/master/entries/e1",
-		AllowPageKeyTwins: true,
+		AllowPageKeyTwins: BoolPtr(true),
 	}); !cSameOn.Matched || cSameOn.AdapterID != "headless-cms-delivery" {
 		t.Fatalf("expected same-origin Contentful single-doc match when AllowPageKeyTwins=true, got %+v", cSameOn)
 	}

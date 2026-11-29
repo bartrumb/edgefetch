@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyById } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
@@ -25,13 +26,28 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] });
 
 test('Wave 2B M2B-1: All 8 help-center adapter IDs registered in manifests and telemetry allowlists, and Rule 7 allowlists untouched', () => {
   const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
-  const telemetrySrc = readFileSync(resolve('..', 'telemetry', 'src', 'index.ts'), 'utf8');
   for (const id of WAVE2B_HELP_CENTER_IDS) {
     const adapter = registered.get(id);
     assert.ok(adapter, `Missing Wave 2B M2B-1 manifest: ${id}`);
     assert.equal(adapter.universalEngine, true, `Expected universalEngine: true on ${id}`);
     assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
-    assert.ok(telemetrySrc.includes(`'${id}'`), `Missing telemetry/src/index.ts entry: ${id}`);
+    assert.equal(
+      validateSingleErrorEvent({
+        schemaVersion: 1,
+        version: '2.8.32',
+        runtime: 'workers',
+        os: 'cloudflare',
+        arch: 'v8',
+        mode: 'hub',
+        spanName: 'edgefetch.scrape',
+        adapterId: id,
+        wafVendor: '',
+        httpStatus: 500,
+        errorClass: 'timeout',
+      }).ok,
+      true,
+      `Missing telemetry/src/index.ts entry: ${id}`,
+    );
   }
 
   // PSL & Rule 7 checks: notion-public-site must NOT claim *.notion.site in domains

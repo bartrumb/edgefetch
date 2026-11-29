@@ -152,16 +152,19 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 		t.Fatalf("nhl-api html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// #195 ncaa-espn (detect-only + allow_json_ld_fallback, zero unofficial JSON routes)
+	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes + ncaa_espn_html; never rewrites www.espn.com to site.api.espn.com)
 	espn := parsed["ncaa-espn"]
-	if espn.AuthMode != "detect-only" || espn.DetectOnly == nil || !espn.DetectOnly.AllowJSONLDFallback || len(espn.Routes) != 0 || len(espn.HTMLRoutes) != 0 {
-		t.Fatalf("ncaa-espn detect-only contract mismatch: %+v", espn)
+	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].Mode != "ncaa_espn_html" {
+		t.Fatalf("ncaa-espn upgraded contract mismatch: %+v", espn)
 	}
-	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); !res.Matched || res.AllowJSONLDFallback {
-		t.Fatalf("site.api.espn.com must be hard detect-only without JSON-LD fallback: %+v", res)
+	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || m != nil {
+		t.Fatalf("www.espn.com HTML must NOT twin-rewrite to site.api.espn.com, got %+v", m)
 	}
-	if res := classify.ClassifyDetectOnly("https://www.espn.com/mlb/story/_/id/50328768/free-agency", ""); !res.Matched || !res.AllowJSONLDFallback {
-		t.Fatalf("www.espn.com article must allow JSON-LD fallback: %+v", res)
+	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.route.Extract.JSONMode != "ncaa_espn_json" {
+		t.Fatalf("ncaa-espn sports.core.api.espn.com route mismatch: ok=%v m=%+v", ok, m)
+	}
+	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); res.Matched {
+		t.Fatalf("expected retired ClassifyDetectOnly to return Matched=false, got %+v", res)
 	}
 
 	// #196 strava-segments
@@ -468,9 +471,15 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 			if !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			outRaw, okHTML := RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			var outRaw string
+			var okHTML bool
+			if IsWave2UpgradedHTMLMode(htmlMode) {
+				outRaw, okHTML = RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			} else {
+				outRaw, okHTML = RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			}
 			if !okHTML {
-				t.Fatalf("%s RunWave2dSportsMiscHTMLMode failed", slug)
+				t.Fatalf("%s HTML extractor failed", slug)
 			}
 			res := wave2dSportsDecodeHTMLResult(t, outRaw)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
@@ -486,7 +495,13 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				if !okAPI {
 					t.Fatalf("%s failed API twin resolution for %s", slug, fx.ApiUrl)
 				}
-				if _, okDoc := FormatWave2dSportsMiscJSONDoc(mAPI.route.Extract.JSONMode, []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl); !okDoc {
+				var okDoc bool
+				if IsWave2UpgradedJSONMode(mAPI.route.Extract.JSONMode) {
+					_, okDoc = FormatWave2UpgradedJSONDoc(mAPI.route.Extract.JSONMode, []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
+				} else {
+					_, okDoc = FormatWave2dSportsMiscJSONDoc(mAPI.route.Extract.JSONMode, []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
+				}
+				if !okDoc {
 					t.Fatalf("%s API JSON formatter failed", slug)
 				}
 			}
@@ -495,7 +510,13 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 				if nc.FinalURL != "" {
 					targetURL = nc.FinalURL
 				}
-				if _, okNeg := RunWave2dSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+				var okNeg bool
+				if IsWave2UpgradedHTMLMode(htmlMode) {
+					_, okNeg = RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL)
+				} else {
+					_, okNeg = RunWave2dSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL)
+				}
+				if okNeg {
 					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 				}
 			}

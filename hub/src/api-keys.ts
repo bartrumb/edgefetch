@@ -1,16 +1,11 @@
 /**
  * Shared `api.data.gov` & Official API Key Resolution + Encrypted Per-User Vault Helper (`hub/src/api-keys.ts`).
  *
- * Precedence:
- *   1. Per-user encrypted Vault key (`user_api_keys` table sealed with `VAULT_MASTER_KEY` + HKDF-SHA256 + AES-256-GCM + `userId`+`provider` AAD)
- *   2. Explicit caller config (`payload.apiKeys` or caller config header `X-EdgeFetch-Api-Keys` / `X-Data-Gov-Api-Key`)
- *   3. Worker environment secrets (`DATA_GOV_API_KEY` for `api-data-gov` adapters, or provider-specific env secret)
- *
- * Security & Zero-Leak Invariants:
- *   - Strict per-`userId` SQLite/in-memory isolation + AES-GCM AAD binding; fails closed on mismatch or missing `VAULT_MASTER_KEY`.
- *   - Origin-pinned `fetchWithOfficialApiKey`: `isSafePublicHttpsUrl` + `fetchOverflowRobots` + `redirect: 'manual'`
- *     blocking 3xx / cross-origin redirects so API keys never leak across redirects, spans, logs, errors, D1, R2, or `alternateMarkdownUrl`.
- *   - Whenever a `'vault'` or `'caller'` key is used, callers MUST force `visibility: 'private'` and isolate cache via non-secret `keyScope`.
+ * Pure provider specs, multi-host routing, companion header/secret resolution, outbound auth header/query construction,
+ * key hints, endpoint path comparison, and multi-encoding secret redaction live in Go (`internal/extract/official_api_providers.go`)
+ * and execute via `edgefetch-core.wasm`. This module retains only SQLite `user_api_keys` persistence, WebCrypto
+ * (`HKDF-SHA256` + `AES-256-GCM`, `SHA-256` key-scope hashing, PodcastIndex `SHA-1` request signing), async Vault/env
+ * resolution, and origin-pinned `fetch()` / `robots.txt` / host-lock I/O.
  */
 
 import {
@@ -30,6 +25,7 @@ import {
   isRobotsAllowed,
   recordProcessHostFetch,
 } from './overflow';
+import { callCoreWasm, callCoreWasmRawString } from './wasm-bridge';
 
 export const API_KEYS_VAULT_SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS user_api_keys (
@@ -46,14 +42,44 @@ export const API_KEYS_VAULT_SQLITE_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_user_api_keys_user ON user_api_keys(user_id);
 `;
 
-export const DATA_GOV_ADAPTER_IDS = new Set([
-  'congress-gov',
-  'regulations-gov',
-  'fec',
-  'college-scorecard',
-  'nps',
-  'smithsonian-open-access',
-]);
+let cachedDataGovIds: Set<string> | null = null;
+function getDataGovSet(): Set<string> {
+  if (!cachedDataGovIds) {
+    const res = callCoreWasm<{ ids?: string[] }>('official_api_helper', { kind: 'data_gov_ids' });
+    cachedDataGovIds = new Set(res.ids ?? []);
+  }
+  return cachedDataGovIds;
+}
+
+export const DATA_GOV_ADAPTER_IDS: ReadonlySet<string> = {
+  get size(): number {
+    return getDataGovSet().size;
+  },
+  has(value: string): boolean {
+    return getDataGovSet().has(value);
+  },
+  forEach(callbackfn: (value: string, value2: string, set: ReadonlySet<string>) => void, thisArg?: unknown): void {
+    getDataGovSet().forEach((v) => callbackfn.call(thisArg, v, v, DATA_GOV_ADAPTER_IDS));
+  },
+  entries(): SetIterator<[string, string]> {
+    return getDataGovSet().entries();
+  },
+  keys(): SetIterator<string> {
+    return getDataGovSet().keys();
+  },
+  values(): SetIterator<string> {
+    return getDataGovSet().values();
+  },
+  [Symbol.iterator](): SetIterator<string> {
+    return getDataGovSet()[Symbol.iterator]();
+  },
+};
+
+export interface OfficialApiKeyInjection {
+  kind: 'header' | 'query';
+  name: string;
+  prefix?: string;
+}
 
 export interface OfficialApiKeyProviderSpec {
   provider: string;
@@ -61,369 +87,100 @@ export interface OfficialApiKeyProviderSpec {
   vaultProvider: string;
   aliases?: readonly string[];
   fallbackDemoKey?: string;
-  defaultInjection?: {
-    kind: 'header' | 'query';
-    name: string;
-    prefix?: string;
-  };
+  defaultInjection?: OfficialApiKeyInjection;
 }
 
-const OFFICIAL_PROVIDER_SPECS: Readonly<Record<string, OfficialApiKeyProviderSpec>> = {
-  'api-data-gov': {
-    provider: 'api-data-gov',
-    envKeyName: 'DATA_GOV_API_KEY',
-    vaultProvider: 'api-data-gov',
-    aliases: ['data-gov', 'data.gov', 'api.data.gov', 'DATA_GOV_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'X-Api-Key' },
-  },
-  courtlistener: {
-    provider: 'courtlistener',
-    envKeyName: 'COURTLISTENER_API_KEY',
-    vaultProvider: 'courtlistener',
-    aliases: ['COURTLISTENER_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Token ' },
-  },
-  'sam-gov': {
-    provider: 'sam-gov',
-    envKeyName: 'SAM_GOV_API_KEY',
-    vaultProvider: 'sam-gov',
-    aliases: ['SAM_GOV_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  'fpds-sam-contract-awards': {
-    provider: 'sam-gov',
-    envKeyName: 'SAM_GOV_API_KEY',
-    vaultProvider: 'sam-gov',
-    aliases: ['SAM_GOV_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  'senate-lda': {
-    provider: 'senate-lda',
-    envKeyName: 'SENATE_LDA_API_KEY',
-    vaultProvider: 'senate-lda',
-    aliases: ['SENATE_LDA_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Token ' },
-  },
-  'state-legislatures': {
-    provider: 'state-legislatures',
-    envKeyName: 'OPENSTATES_API_KEY',
-    vaultProvider: 'state-legislatures',
-    aliases: ['openstates', 'legiscan', 'OPENSTATES_API_KEY', 'LEGISCAN_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'X-API-KEY' },
-  },
-  legiscan: {
-    provider: 'legiscan',
-    envKeyName: 'LEGISCAN_API_KEY',
-    vaultProvider: 'legiscan',
-    aliases: ['LEGISCAN_API_KEY', 'state-legislatures'],
-    defaultInjection: { kind: 'query', name: 'key' },
-  },
-  opencorporates: {
-    provider: 'opencorporates',
-    envKeyName: 'OPENCORPORATES_API_KEY',
-    vaultProvider: 'opencorporates',
-    aliases: ['OPENCORPORATES_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_token' },
-  },
-  fred: {
-    provider: 'fred',
-    envKeyName: 'FRED_API_KEY',
-    vaultProvider: 'fred',
-    aliases: ['FRED_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  bls: {
-    provider: 'bls',
-    envKeyName: 'BLS_API_KEY',
-    vaultProvider: 'bls',
-    aliases: ['BLS_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'registrationkey' },
-  },
-  bea: {
-    provider: 'bea',
-    envKeyName: 'BEA_API_KEY',
-    vaultProvider: 'bea',
-    aliases: ['BEA_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'UserID' },
-  },
-  census: {
-    provider: 'census',
-    envKeyName: 'CENSUS_API_KEY',
-    vaultProvider: 'census',
-    aliases: ['CENSUS_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'key' },
-  },
-  eia: {
-    provider: 'eia',
-    envKeyName: 'EIA_API_KEY',
-    vaultProvider: 'eia',
-    aliases: ['EIA_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  'usda-nass-fdc': {
-    provider: 'usda-nass-fdc',
-    envKeyName: 'USDA_NASS_API_KEY',
-    vaultProvider: 'usda-nass-fdc',
-    aliases: ['USDA_NASS_API_KEY', 'USDA_FDC_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  'noaa-ncei-cdo': {
-    provider: 'noaa-ncei-cdo',
-    envKeyName: 'NOAA_NCEI_TOKEN',
-    vaultProvider: 'noaa-ncei-cdo',
-    aliases: ['ncei', 'ncei-cdo', 'noaa-cdo', 'NOAA_NCEI_TOKEN'],
-    defaultInjection: { kind: 'header', name: 'token' },
-  },
-  'nasa-apis': {
-    provider: 'nasa-apis',
-    envKeyName: 'NASA_API_KEY',
-    vaultProvider: 'nasa-apis',
-    aliases: ['nasa', 'api.nasa.gov', 'NASA_API_KEY'],
-    fallbackDemoKey: 'DEMO_KEY',
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  airnow: {
-    provider: 'airnow',
-    envKeyName: 'AIRNOW_API_KEY',
-    vaultProvider: 'airnow',
-    aliases: ['airnowapi', 'airnow.gov', 'airnowapi.org', 'AIRNOW_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'API_KEY' },
-  },
-  'recreation-gov-ridb': {
-    provider: 'recreation-gov-ridb',
-    envKeyName: 'RECREATION_GOV_API_KEY',
-    vaultProvider: 'recreation-gov-ridb',
-    aliases: ['ridb', 'recreation-gov', 'ridb.recreation.gov', 'RECREATION_GOV_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'apikey' },
-  },
-  'fmcsa-safer': {
-    provider: 'fmcsa-safer',
-    envKeyName: 'FMCSA_WEB_KEY',
-    vaultProvider: 'fmcsa-safer',
-    aliases: ['fmcsa', 'qcmobile', 'safer', 'FMCSA_WEB_KEY'],
-    defaultInjection: { kind: 'query', name: 'webKey' },
-  },
-  'transitland-gtfs': {
-    provider: 'transitland-gtfs',
-    envKeyName: 'TRANSITLAND_API_KEY',
-    vaultProvider: 'transitland-gtfs',
-    aliases: ['transitland', 'TRANSITLAND_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'apikey' },
-  },
-  'uspto-patentsview': {
-    provider: 'uspto-patentsview',
-    envKeyName: 'USPTO_API_KEY',
-    vaultProvider: 'uspto-patentsview',
-    aliases: ['patentsview', 'PATENTSVIEW_API_KEY', 'uspto-odp', 'USPTO_ODP_API_KEY', 'USPTO_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'X-Api-Key' },
-  },
-  'uspto-tsdr': {
-    provider: 'uspto-tsdr',
-    envKeyName: 'USPTO_API_KEY',
-    vaultProvider: 'uspto-tsdr',
-    aliases: ['tsdr', 'USPTO_TSDR_API_KEY', 'USPTO_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'USPTO-API-KEY' },
-  },
-  'national-archives': {
-    provider: 'national-archives',
-    envKeyName: 'NARA_API_KEY',
-    vaultProvider: 'national-archives',
-    aliases: ['nara', 'NARA_CATALOG_API_KEY', 'NARA_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'X-Api-Key' },
-  },
-  dpla: {
-    provider: 'dpla',
-    envKeyName: 'DPLA_API_KEY',
-    vaultProvider: 'dpla',
-    aliases: ['DPLA_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  bestbuy: {
-    provider: 'bestbuy',
-    envKeyName: 'BESTBUY_API_KEY',
-    vaultProvider: 'bestbuy',
-    aliases: ['BESTBUY_API_KEY', 'api.bestbuy.com'],
-    defaultInjection: { kind: 'query', name: 'apiKey' },
-  },
-  walmart: {
-    provider: 'walmart',
-    envKeyName: 'WALMART_API_KEY',
-    vaultProvider: 'walmart',
-    aliases: ['WALMART_API_KEY', 'walmart-io', 'developer.api.walmart.com'],
-    defaultInjection: { kind: 'header', name: 'WM_SEC.KEY_VERSION' },
-  },
-  ebay: {
-    provider: 'ebay',
-    envKeyName: 'EBAY_API_KEY',
-    vaultProvider: 'ebay',
-    aliases: ['EBAY_API_KEY', 'api.ebay.com'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  etsy: {
-    provider: 'etsy',
-    envKeyName: 'ETSY_API_KEY',
-    vaultProvider: 'etsy',
-    aliases: ['ETSY_API_KEY', 'openapi.etsy.com'],
-    defaultInjection: { kind: 'header', name: 'x-api-key' },
-  },
-  kroger: {
-    provider: 'kroger',
-    envKeyName: 'KROGER_API_KEY',
-    vaultProvider: 'kroger',
-    aliases: ['KROGER_API_KEY', 'api.kroger.com'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  'nyt-api': {
-    provider: 'nyt-api',
-    envKeyName: 'NYT_API_KEY',
-    vaultProvider: 'nyt-api',
-    aliases: ['NYT_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api-key' },
-  },
-  'twitch-kick': {
-    provider: 'twitch-kick',
-    envKeyName: 'TWITCH_API_TOKEN',
-    vaultProvider: 'twitch-kick',
-    aliases: ['TWITCH_API_TOKEN'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  usajobs: {
-    provider: 'usajobs',
-    envKeyName: 'USAJOBS_API_KEY',
-    vaultProvider: 'usajobs',
-    aliases: ['USAJOBS_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization-Key' },
-  },
-  'libraries-io': {
-    provider: 'libraries-io',
-    envKeyName: 'LIBRARIES_IO_API_KEY',
-    vaultProvider: 'libraries-io',
-    aliases: ['LIBRARIES_IO_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'api_key' },
-  },
-  kaggle: {
-    provider: 'kaggle',
-    envKeyName: 'KAGGLE_API_KEY',
-    vaultProvider: 'kaggle',
-    aliases: ['KAGGLE_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  'yelp-fusion': {
-    provider: 'yelp-fusion',
-    envKeyName: 'YELP_API_KEY',
-    vaultProvider: 'yelp-fusion',
-    aliases: ['yelp', 'YELP_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  'google-places': {
-    provider: 'google-places',
-    envKeyName: 'GOOGLE_PLACES_API_KEY',
-    vaultProvider: 'google-places',
-    aliases: ['GOOGLE_PLACES_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'X-Goog-Api-Key' },
-  },
-  'foursquare-places': {
-    provider: 'foursquare-places',
-    envKeyName: 'FOURSQUARE_API_KEY',
-    vaultProvider: 'foursquare-places',
-    aliases: ['FOURSQUARE_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization' },
-  },
-  eventbrite: {
-    provider: 'eventbrite',
-    envKeyName: 'EVENTBRITE_API_KEY',
-    vaultProvider: 'eventbrite',
-    aliases: ['EVENTBRITE_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  'ticketmaster-discovery': {
-    provider: 'ticketmaster-discovery',
-    envKeyName: 'TICKETMASTER_API_KEY',
-    vaultProvider: 'ticketmaster-discovery',
-    aliases: ['TICKETMASTER_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'apikey' },
-  },
-  'hud-fhfa': {
-    provider: 'hud-fhfa',
-    envKeyName: 'HUD_API_KEY',
-    vaultProvider: 'hud-fhfa',
-    aliases: ['HUD_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-  'trailforks-mtb-project': {
-    provider: 'trailforks-mtb-project',
-    envKeyName: 'TRAILFORKS_API_KEY',
-    vaultProvider: 'trailforks-mtb-project',
-    aliases: ['trailforks', 'TRAILFORKS_API_KEY', 'mtbproject', 'mtb-project', 'MTBPROJECT_API_KEY'],
-    defaultInjection: { kind: 'query', name: 'key' },
-  },
-  'strava-segments': {
-    provider: 'strava-segments',
-    envKeyName: 'STRAVA_ACCESS_TOKEN',
-    vaultProvider: 'strava',
-    aliases: ['strava', 'STRAVA_ACCESS_TOKEN', 'STRAVA_API_KEY'],
-    defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-  },
-};
+export function normalizeApiKeyUserId(rawUserId?: string): string {
+  return callCoreWasm<{ userId: string }>('official_api_helper', {
+    kind: 'normalize',
+    userId: typeof rawUserId === 'string' ? rawUserId : '',
+  }).userId;
+}
+
+export function normalizeProviderId(rawProvider: string): string {
+  return callCoreWasm<{ provider: string }>('official_api_helper', {
+    kind: 'normalize',
+    provider: typeof rawProvider === 'string' ? rawProvider : '',
+  }).provider;
+}
+
+export function makeKeyHint(apiKey: string): string {
+  return callCoreWasm<{ hint: string }>('official_api_helper', {
+    kind: 'key_hint',
+    apiKey: typeof apiKey === 'string' ? apiKey : '',
+  }).hint;
+}
 
 export function resolveOfficialApiProviderSpec(providerOrAdapter: string): OfficialApiKeyProviderSpec {
-  const norm = normalizeProviderId(providerOrAdapter);
-  if (DATA_GOV_ADAPTER_IDS.has(norm) || norm === 'api-data-gov' || norm === 'data-gov' || norm === 'api_data_gov') {
-    return OFFICIAL_PROVIDER_SPECS['api-data-gov']!;
-  }
-  const direct = OFFICIAL_PROVIDER_SPECS[norm];
-  if (direct) return direct;
-  const envKeyName = `${norm.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`;
-  return {
-    provider: norm,
-    envKeyName,
-    vaultProvider: norm,
-    aliases: [envKeyName],
-  };
+  return callCoreWasm<{ spec: OfficialApiKeyProviderSpec }>('official_api_helper', {
+    kind: 'spec',
+    provider: providerOrAdapter,
+  }).spec;
 }
 
 export function resolveOfficialApiProviderSpecForUrl(
   providerOrAdapter: string,
   targetUrl?: string,
 ): OfficialApiKeyProviderSpec {
-  const base = resolveOfficialApiProviderSpec(providerOrAdapter);
-  if (!targetUrl) return base;
-  let host = '';
-  try {
-    host = new URL(targetUrl).hostname.toLowerCase().replace(/\.+$/, '');
-  } catch {
-    return base;
-  }
-  if (base.provider === 'state-legislatures' && (host === 'api.legiscan.com' || host.endsWith('.legiscan.com'))) {
-    return OFFICIAL_PROVIDER_SPECS.legiscan!;
-  }
-  if (base.provider === 'usda-nass-fdc') {
-    if (host === 'quickstats.nass.usda.gov') {
-      return {
-        ...base,
-        envKeyName: 'USDA_NASS_API_KEY',
-        aliases: ['usda-nass', 'USDA_NASS_API_KEY', 'USDA_FDC_API_KEY'],
-        defaultInjection: { kind: 'query', name: 'key' },
-      };
-    }
-    if (host === 'api.nal.usda.gov') {
-      return {
-        ...base,
-        envKeyName: 'USDA_FDC_API_KEY',
-        aliases: ['usda-fdc', 'USDA_FDC_API_KEY', 'USDA_NASS_API_KEY'],
-        defaultInjection: { kind: 'query', name: 'api_key' },
-      };
+  if (!targetUrl) return resolveOfficialApiProviderSpec(providerOrAdapter);
+  return callCoreWasm<{ spec: OfficialApiKeyProviderSpec }>('official_api_helper', {
+    kind: 'spec_for_url',
+    provider: providerOrAdapter,
+    targetUrl,
+  }).spec;
+}
+
+function stringMapFromUnknownRecord(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  let out: Record<string, string> | undefined;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') {
+      out ??= {};
+      out[k] = v;
     }
   }
-  if (base.provider === 'twitch-kick' && (host === 'api.kick.com' || host.endsWith('.kick.com'))) {
-    return {
-      ...base,
-      envKeyName: 'KICK_API_TOKEN',
-      aliases: ['kick', 'KICK_API_TOKEN', 'TWITCH_API_TOKEN'],
-      defaultInjection: { kind: 'header', name: 'Authorization', prefix: 'Bearer ' },
-    };
-  }
-  return base;
+  return out;
+}
+
+export function extractSensitiveHeaderSecrets(extraHeaders?: Record<string, string>): string[] {
+  if (!extraHeaders || Object.keys(extraHeaders).length === 0) return [];
+  return (
+    callCoreWasm<{ secrets?: string[] }>('official_api_helper', {
+      kind: 'sensitive_headers',
+      extraHeaders,
+    }).secrets ?? []
+  );
+}
+
+interface GoOfficialExtraOutput {
+  extraHeaders?: Record<string, string>;
+  extraSecrets?: string[];
+  podcastIndexApiSecret?: string;
+}
+
+function callGoOfficialExtra(params: {
+  kind: 'extra' | 'extra_secrets';
+  provider: string;
+  targetUrl?: string;
+  callerApiKeys?: unknown;
+  callerHeaders?: unknown;
+  env?: Record<string, unknown>;
+  baseHeaders?: Record<string, string>;
+  extraHeaders?: Record<string, string>;
+  includeNonce?: boolean;
+}): GoOfficialExtraOutput {
+  const callerMap = extractCallerApiKeysMap(params.callerApiKeys, params.callerHeaders);
+  return callCoreWasm<GoOfficialExtraOutput>('official_api_helper', {
+    kind: params.kind,
+    provider: params.provider,
+    ...(params.targetUrl ? { targetUrl: params.targetUrl } : {}),
+    ...(Object.keys(callerMap).length > 0 ? { callerApiKeys: callerMap } : {}),
+    ...(stringMapFromUnknownRecord(params.callerHeaders) ? { callerHeaders: stringMapFromUnknownRecord(params.callerHeaders) } : {}),
+    ...(stringMapFromUnknownRecord(params.env) ? { env: stringMapFromUnknownRecord(params.env) } : {}),
+    ...(params.baseHeaders ? { baseHeaders: params.baseHeaders } : {}),
+    ...(params.extraHeaders ? { extraHeaders: params.extraHeaders } : {}),
+    ...(params.includeNonce ? { randomNonce: crypto.randomUUID().slice(0, 12) } : {}),
+  });
 }
 
 export function resolveOfficialApiExtraHeaders(params: {
@@ -434,50 +191,75 @@ export function resolveOfficialApiExtraHeaders(params: {
   env?: Record<string, unknown>;
   baseHeaders?: Record<string, string>;
 }): Record<string, string> | undefined {
-  const out: Record<string, string> = params.baseHeaders ? { ...params.baseHeaders } : {};
-  let host = '';
-  if (params.targetUrl) {
-    try {
-      host = new URL(params.targetUrl).hostname.toLowerCase().replace(/\.+$/, '');
-    } catch {
-      host = '';
+  const res = callGoOfficialExtra({
+    kind: 'extra',
+    provider: params.provider,
+    targetUrl: params.targetUrl,
+    callerApiKeys: params.callerApiKeys,
+    callerHeaders: params.callerHeaders,
+    env: params.env,
+    baseHeaders: params.baseHeaders,
+    includeNonce: true,
+  });
+  return res.extraHeaders && Object.keys(res.extraHeaders).length > 0 ? res.extraHeaders : undefined;
+}
+
+export function resolveOfficialApiExtraSecrets(params: {
+  provider: string;
+  callerApiKeys?: unknown;
+  callerHeaders?: unknown;
+  env?: Record<string, unknown>;
+  extraHeaders?: Record<string, string>;
+}): string[] {
+  return (
+    callGoOfficialExtra({
+      kind: 'extra_secrets',
+      provider: params.provider,
+      callerApiKeys: params.callerApiKeys,
+      callerHeaders: params.callerHeaders,
+      env: params.env,
+      extraHeaders: params.extraHeaders,
+    }).extraSecrets ?? []
+  );
+}
+
+export async function resolveOfficialApiExtraHeadersAsync(params: {
+  provider: string;
+  apiKey?: string;
+  targetUrl?: string;
+  callerApiKeys?: unknown;
+  callerHeaders?: unknown;
+  env?: Record<string, unknown>;
+  baseHeaders?: Record<string, string>;
+  nowMs?: number;
+}): Promise<Record<string, string> | undefined> {
+  const res = callGoOfficialExtra({
+    kind: 'extra',
+    provider: params.provider,
+    targetUrl: params.targetUrl,
+    callerApiKeys: params.callerApiKeys,
+    callerHeaders: params.callerHeaders,
+    env: params.env,
+    baseHeaders: params.baseHeaders,
+    includeNonce: true,
+  });
+  const out: Record<string, string> = res.extraHeaders ? { ...res.extraHeaders } : {};
+  if (res.podcastIndexApiSecret && params.apiKey) {
+    const authDate = String(Math.floor((params.nowMs ?? Date.now()) / 1000));
+    const digest = await crypto.subtle.digest(
+      'SHA-1',
+      apiKeyEncoder.encode(`${params.apiKey}${res.podcastIndexApiSecret}${authDate}`),
+    );
+    const view = new Uint8Array(digest);
+    let authHash = '';
+    for (let i = 0; i < view.length; i++) {
+      authHash += view[i]!.toString(16).padStart(2, '0');
     }
-  }
-  const normProvider = normalizeProviderId(params.provider);
-  if ((normProvider === 'twitch-kick' || normProvider === 'twitch') && host === 'api.twitch.tv') {
-    const callerMap = extractCallerApiKeysMap(params.callerApiKeys, params.callerHeaders);
-    const rawEnvClientId =
-      typeof params.env?.TWITCH_CLIENT_ID === 'string' ? sanitizeApiKeySecretValue(params.env.TWITCH_CLIENT_ID) : null;
-    const clientId = callerMap['twitch-client-id'] ?? callerMap['TWITCH_CLIENT_ID'] ?? rawEnvClientId ?? undefined;
-    if (clientId) {
-      out['Client-Id'] = clientId;
-    }
-  }
-  if (normProvider === 'google-places' && host === 'places.googleapis.com' && params.callerHeaders && typeof params.callerHeaders === 'object' && !Array.isArray(params.callerHeaders)) {
-    for (const [hk, hv] of Object.entries(params.callerHeaders as Record<string, unknown>)) {
-      if (hk.trim().toLowerCase() === 'x-goog-fieldmask' && typeof hv === 'string') {
-        const cleanMask = hv.trim();
-        if (cleanMask && cleanMask.length <= 512 && /^[A-Za-z0-9_.,*]+$/.test(cleanMask)) {
-          out['X-Goog-FieldMask'] = cleanMask;
-        }
-        break;
-      }
-    }
+    out['X-Auth-Key'] = params.apiKey;
+    out['X-Auth-Date'] = authDate;
+    out['Authorization'] = authHash;
   }
   return Object.keys(out).length > 0 ? out : undefined;
-}
-
-export function normalizeApiKeyUserId(rawUserId?: string): string {
-  const trimmed = typeof rawUserId === 'string' ? rawUserId.trim() : '';
-  if (!trimmed) return 'owner';
-  const cleaned = trimmed.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
-  return cleaned || 'owner';
-}
-
-export function normalizeProviderId(rawProvider: string): string {
-  const trimmed = typeof rawProvider === 'string' ? rawProvider.trim().toLowerCase() : '';
-  const cleaned = trimmed.replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
-  return cleaned || 'unknown';
 }
 
 const apiKeyEncoder = new TextEncoder();
@@ -549,16 +331,10 @@ function buildApiKeyVaultAad(userId: string, provider: string, secretVersion = 1
 function sanitizeApiKeySecretValue(rawKey: string): string | null {
   if (typeof rawKey !== 'string') return null;
   const trimmed = rawKey.trim();
-  if (!trimmed || trimmed.length > 2048 || /[\r\n\0]/.test(trimmed)) {
+  if (!trimmed || trimmed.length > 2048 || trimmed.includes('\r') || trimmed.includes('\n') || trimmed.includes('\0')) {
     return null;
   }
   return trimmed;
-}
-
-function makeKeyHint(apiKey: string): string {
-  // Short keys would be mostly revealed by a 4-char tail; only hint keys long enough that the tail is not a secret.
-  if (apiKey.length < 16) return '****';
-  return `...${apiKey.slice(-4)}`;
 }
 
 export interface StoredUserApiKeyRow {
@@ -991,6 +767,25 @@ export async function computeNonSecretKeyScope(params: {
   return `${params.source}:${digest.slice(0, 16)}`;
 }
 
+function isEnvAliasKeyName(alias: string): boolean {
+  if (alias.length < 3) return false;
+  const first = alias.charCodeAt(0);
+  if (first < 65 || first > 90) return false;
+  for (let i = 1; i < alias.length; i++) {
+    const c = alias.charCodeAt(i);
+    if (!((c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95)) return false;
+  }
+  return true;
+}
+
+function stripLeadingBearerPrefix(val: string): string {
+  const trimmed = val.trimStart();
+  if (trimmed.slice(0, 6).toLowerCase() !== 'bearer') return val;
+  let idx = 6;
+  while (idx < trimmed.length && (trimmed[idx] === ' ' || trimmed[idx] === '\t')) idx++;
+  return idx > 6 ? trimmed.slice(idx) : val;
+}
+
 export async function resolveOfficialApiKey(params: {
   provider: string;
   adapterId?: string;
@@ -1008,6 +803,30 @@ export async function resolveOfficialApiKey(params: {
     ? resolveOfficialApiProviderSpecForUrl(params.provider || adapterId, params.targetUrl)
     : resolveOfficialApiProviderSpec(params.provider || adapterId);
   const safeUser = normalizeApiKeyUserId(params.userId);
+  const callerMap = extractCallerApiKeysMap(params.callerApiKeys, params.callerHeaders);
+  const envObj = params.env ?? {};
+  const checkMissingCompanionSecret = (): ResolveOfficialApiKeyResult | null => {
+    if (spec.provider !== 'podcast-index') return null;
+    const extraOut = callGoOfficialExtra({
+      kind: 'extra_secrets',
+      provider: spec.provider,
+      callerApiKeys: params.callerApiKeys,
+      callerHeaders: params.callerHeaders,
+      env: envObj,
+    });
+    if (extraOut.podcastIndexApiSecret) return null;
+    return {
+      ok: false,
+      outcome: 'key_required',
+      status: 422,
+      error: 'key_required',
+      adapter: adapterId,
+      provider: spec.provider,
+      envKeyName: 'PODCASTINDEX_API_SECRET',
+      vaultProvider: spec.vaultProvider,
+      message: `Official API secret required for ${adapterId} (${spec.provider}): pass payload.apiKeys["PODCASTINDEX_API_SECRET"] or set Worker secret PODCASTINDEX_API_SECRET alongside ${spec.envKeyName}.`,
+    };
+  };
   const candidateNames = [
     spec.vaultProvider,
     spec.provider,
@@ -1040,6 +859,8 @@ export async function resolveOfficialApiKey(params: {
           message: unsealed.message,
         };
       }
+      const missingSecret = checkMissingCompanionSecret();
+      if (missingSecret) return missingSecret;
       const keyScope = await computeNonSecretKeyScope({
         source: 'vault',
         userId: safeUser,
@@ -1124,7 +945,7 @@ export async function resolveOfficialApiKey(params: {
           if (hit) {
             extractedRaw = hit[1];
             if (pName === 'authorization' && spec.defaultInjection?.prefix === 'Bearer ') {
-              extractedRaw = extractedRaw.replace(/^Bearer\s+/i, '');
+              extractedRaw = stripLeadingBearerPrefix(extractedRaw);
             }
             break;
           }
@@ -1135,6 +956,8 @@ export async function resolveOfficialApiKey(params: {
       }
       const cleanMcpKey = sanitizeApiKeySecretValue(extractedRaw);
       if (!cleanMcpKey) continue;
+      const missingSecret = checkMissingCompanionSecret();
+      if (missingSecret) return missingSecret;
       const keyScope = await computeNonSecretKeyScope({
         source: 'vault',
         userId: safeUser,
@@ -1155,10 +978,11 @@ export async function resolveOfficialApiKey(params: {
   }
 
   // (2) Explicit caller config (`payload.apiKeys` / caller config header)
-  const callerMap = extractCallerApiKeysMap(params.callerApiKeys, params.callerHeaders);
   for (const cand of candidateNames) {
     const found = callerMap[cand] ?? callerMap[normalizeProviderId(cand)];
     if (found) {
+      const missingSecret = checkMissingCompanionSecret();
+      if (missingSecret) return missingSecret;
       const keyScope = await computeNonSecretKeyScope({
         source: 'caller',
         userId: safeUser,
@@ -1179,10 +1003,9 @@ export async function resolveOfficialApiKey(params: {
   }
 
   // (3) Worker env secrets (`DATA_GOV_API_KEY` or provider-specific env secret, including uppercase alias env vars)
-  const envObj = params.env ?? {};
   const envCandidates = [spec.envKeyName];
   for (const alias of spec.aliases ?? []) {
-    if (/^[A-Z][A-Z0-9_]{2,}$/.test(alias) && !envCandidates.includes(alias)) {
+    if (isEnvAliasKeyName(alias) && !envCandidates.includes(alias)) {
       envCandidates.push(alias);
     }
   }
@@ -1191,6 +1014,8 @@ export async function resolveOfficialApiKey(params: {
     if (typeof envRaw !== 'string') continue;
     const cleanEnvKey = sanitizeApiKeySecretValue(envRaw);
     if (!cleanEnvKey) continue;
+    const missingSecret = checkMissingCompanionSecret();
+    if (missingSecret) return missingSecret;
     const keyScope = await computeNonSecretKeyScope({
       source: 'env',
       userId: 'owner',
@@ -1328,64 +1153,65 @@ export async function resolveOfficialApiOrFallback<T>(params: {
   };
 }
 
+const REDACT_WASM_CHUNK_CHARS = 1_000_000;
+const REDACT_WASM_BOUNDARY_CHARS = 6_144;
+
 /**
- * Replaces every injected secret in an upstream response body with `[redacted]`, in raw, URL-encoded and
- * form-encoded (`+` for spaces) form. Unlike `scrubSecretFromText` this never truncates or rewrites the rest of the
- * body: it is applied to whole API payloads, which some upstreams echo the key into (e.g. `next` page URLs).
+ * Replaces every injected secret in an upstream response body with `[redacted]` across raw, `encodeURIComponent`,
+ * `URLSearchParams` (`+` / `%20`), and mixed-case `%xx`/`%XX` forms via Go WASM (`RedactSecretsInBody`).
  */
 export function redactSecretsInBody(body: string, secrets: readonly string[]): string {
-  let out = body;
+  if (!body || secrets.length === 0) return body;
+  const filtered: string[] = [];
   for (const s of secrets) {
-    if (!s || s.length < 4) continue;
-    const forms = new Set([s, encodeURIComponent(s), encodeURIComponent(s).replace(/%20/g, '+')]);
-    for (const f of forms) {
-      if (out.includes(f)) out = out.split(f).join('[redacted]');
+    if (s && s.length >= 4) filtered.push(s);
+  }
+  if (filtered.length === 0) return body;
+  if (body.length <= REDACT_WASM_CHUNK_CHARS) {
+    return callCoreWasmRawString('redact_secrets_in_body', { secrets: filtered }, body);
+  }
+  let out = '';
+  let pos = 0;
+  while (pos < body.length) {
+    let end = Math.min(body.length, pos + REDACT_WASM_CHUNK_CHARS);
+    if (end < body.length) {
+      const last = body.charCodeAt(end - 1);
+      if (last >= 0xd800 && last <= 0xdbff) end--;
+      const winStart = Math.max(pos, end - REDACT_WASM_BOUNDARY_CHARS);
+      const winEnd = Math.min(body.length, end + REDACT_WASM_BOUNDARY_CHARS);
+      const winRaw = body.slice(winStart, winEnd);
+      const winRedacted = callCoreWasmRawString('redact_secrets_in_body', { secrets: filtered }, winRaw);
+      if (winRedacted !== winRaw) {
+        if (winStart > pos) {
+          out += callCoreWasmRawString('redact_secrets_in_body', { secrets: filtered }, body.slice(pos, winStart));
+        }
+        out += winRedacted;
+        pos = winEnd;
+        continue;
+      }
     }
+    out += callCoreWasmRawString('redact_secrets_in_body', { secrets: filtered }, body.slice(pos, end));
+    pos = end;
   }
   return out;
 }
 
 export function scrubSecretFromText(rawText: string, secrets: readonly string[]): string {
-  let out = sanitizeErrorMessageForSpan(rawText);
-  for (const s of secrets) {
-    if (s && s.length >= 4 && out.includes(s)) {
-      out = out.split(s).join('[redacted]');
-    }
-  }
-  return out;
-}
-
-function normalizeApiPathnameForComparison(pathname: string): string {
-  try {
-    return decodeURIComponent(pathname);
-  } catch {
-    return pathname;
-  }
+  return redactSecretsInBody(sanitizeErrorMessageForSpan(redactSecretsInBody(rawText, secrets)), secrets);
 }
 
 /**
- * Returns true when `fetchUrl` and `normalizedUrl` refer to the same origin and pathname
- * (ignoring query parameter additions/reordering from `setQueryParams` / `defaultQueryParams`
- * and percent-encoding differences such as `|` vs `%7C`).
+ * Returns true when `fetchUrl` and `normalizedUrl` refer to the same origin and decoded pathname.
  */
 export function isSameApiEndpointOriginAndPath(fetchUrl: string, normalizedUrl: string): boolean {
   if (fetchUrl === normalizedUrl) return true;
-  try {
-    const fetchParsed = new URL(fetchUrl);
-    const normParsed = new URL(normalizedUrl);
-    return (
-      fetchParsed.origin === normParsed.origin &&
-      normalizeApiPathnameForComparison(fetchParsed.pathname) === normalizeApiPathnameForComparison(normParsed.pathname)
-    );
-  } catch {
-    return fetchUrl === normalizedUrl;
-  }
-}
-
-export interface OfficialApiKeyInjection {
-  kind: 'header' | 'query';
-  name: string;
-  prefix?: string;
+  return Boolean(
+    callCoreWasm<{ same?: boolean }>('official_api_helper', {
+      kind: 'same_endpoint',
+      fetchUrl,
+      normalizedUrl,
+    }).same,
+  );
 }
 
 export interface OfficialApiFetchResult {
@@ -1460,6 +1286,7 @@ export async function fetchWithOfficialApiKey(params: {
   contentType?: string;
   accept?: string;
   extraHeaders?: Record<string, string>;
+  extraSecrets?: readonly string[];
   fetchFn?: typeof fetch;
   sleepFn?: (ms: number) => Promise<void>;
   selfHost?: string;
@@ -1472,15 +1299,11 @@ export async function fetchWithOfficialApiKey(params: {
   const sleepFn = params.sleepFn ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const maxBytes = Math.min(8 * 1024 * 1024, Math.max(1024, Math.floor(params.maxBytes ?? 2 * 1024 * 1024)));
   const timeoutMs = Math.min(30_000, Math.max(500, Math.floor(params.timeoutMs ?? 15_000)));
-  const secretsToScrub: string[] = [params.apiKey];
-  if (params.extraHeaders) {
-    for (const [k, v] of Object.entries(params.extraHeaders)) {
-      const lower = k.trim().toLowerCase();
-      if (lower === 'client-id' || lower === 'authorization' || lower === 'x-api-key' || lower === 'apikey') {
-        if (v && v.trim()) secretsToScrub.push(v.trim());
-      }
-    }
-  }
+  const secretsToScrub: string[] = [
+    params.apiKey,
+    ...extractSensitiveHeaderSecrets(params.extraHeaders),
+    ...(params.extraSecrets ?? []),
+  ];
   const safePublic = isSafePublicHttpsUrl(params.url, params.selfHost);
   if (!safePublic.ok) {
     return {
@@ -1495,7 +1318,8 @@ export async function fetchWithOfficialApiKey(params: {
   const pinnedOrigin = parsedUrl.origin.toLowerCase();
   const scrubbedUrl = sanitizeUrlForSpan(parsedUrl.toString());
 
-  const host = parsedUrl.hostname.toLowerCase().replace(/\.+$/, '');
+  let host = parsedUrl.hostname.toLowerCase();
+  while (host.endsWith('.')) host = host.slice(0, -1);
   const hostPolicy = resolveAdapterPolicyForUrl(parsedUrl.toString());
   const explicitUsajobsUa =
     (hostPolicy.adapterId === 'usajobs' || hostPolicy.userAgentProfile === 'usajobs') &&
@@ -1546,36 +1370,38 @@ export async function fetchWithOfficialApiKey(params: {
       }
     }
 
-    const outboundUrl = new URL(parsedUrl.toString());
-    const headers = new Headers({
-      'user-agent': effectiveUa,
-      accept: params.accept ?? 'application/json',
+    const builtOutbound = callCoreWasm<{
+      ok: boolean;
+      outboundUrl?: string;
+      headers?: Record<string, string>;
+    }>('official_api_helper', {
+      kind: 'build_outbound',
+      outbound: {
+        url: parsedUrl.toString(),
+        pinnedOrigin,
+        apiKey: params.apiKey,
+        injection: params.injection,
+        method: params.method ?? 'GET',
+        ...(params.contentType ? { contentType: params.contentType } : {}),
+        accept: params.accept ?? 'application/json',
+        userAgent: effectiveUa,
+        ...(params.extraHeaders ? { extraHeaders: params.extraHeaders } : {}),
+      },
     });
-    if (params.extraHeaders) {
-      for (const [k, v] of Object.entries(params.extraHeaders)) {
-        const lower = k.trim().toLowerCase();
-        if (!lower || lower === 'cookie' || lower === 'cookie2' || lower === 'set-cookie' || /[\r\n\0]/.test(v)) continue;
-        headers.set(k.trim(), v.trim());
-      }
-    }
-    if (params.injection.kind === 'query') {
-      outboundUrl.searchParams.set(params.injection.name, params.apiKey);
-    } else {
-      headers.set(params.injection.name, `${params.injection.prefix ?? ''}${params.apiKey}`);
-    }
-    if (params.method === 'POST' || params.method === 'PUT') {
-      headers.set('content-type', params.contentType ?? 'application/json');
-    }
-
-    // Re-verify origin pinning right before dispatch
-    if (outboundUrl.origin.toLowerCase() !== pinnedOrigin) {
+    if (!builtOutbound.ok || !builtOutbound.outboundUrl || !builtOutbound.headers) {
       return { ok: false, status: 403, error: 'origin_pin_mismatch', message: 'API key fetch origin mismatch' };
     }
+
+    const outboundParsed = new URL(builtOutbound.outboundUrl);
+    if (outboundParsed.origin.toLowerCase() !== pinnedOrigin) {
+      return { ok: false, status: 403, error: 'origin_pin_mismatch', message: 'API key fetch origin mismatch' };
+    }
+    const headers = new Headers(builtOutbound.headers);
 
     const signal = AbortSignal.timeout(timeoutMs);
     let resp: Response;
     try {
-      resp = await fetchFn(outboundUrl.toString(), {
+      resp = await fetchFn(outboundParsed.toString(), {
         method: params.method ?? 'GET',
         headers,
         ...((params.method === 'POST' || params.method === 'PUT') && params.body !== undefined ? { body: params.body } : {}),

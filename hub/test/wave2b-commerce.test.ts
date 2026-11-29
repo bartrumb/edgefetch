@@ -186,6 +186,41 @@ test('Wave 2B M2A-1: ecwid and medusa page-key gate (OFF=HTML/RSC fallback, ON=s
   assert.ok(String(medOff.body.markdown).includes('Medusa Zip Hoodie'));
   assert.ok(String(medOff.body.markdown).includes('EUR 62.30'));
 
+  // Medusa default ON (omitted allowPageKeyTwins) discovers & fetches companion twin; EDGEFETCH_ALLOW_PAGE_KEY_TWINS="0" opts out
+  assert.equal(
+    discoverPlatformCompanionTwin({ rawHtml: medusaHtml, pageUrl: 'https://shop-med.example.com/dk/products/hoodie' }).adapterId,
+    'medusa',
+  );
+  let medusaTwinCallsEnvOff = 0;
+  const medEnvOff = await executeScrapeCall({
+    payload: { url: 'https://shop-med.example.com/dk/products/hoodie', discoverLlmsTxt: false },
+    env: { EDGEFETCH_ALLOW_PAGE_KEY_TWINS: '0' },
+    executeHubFetch: async (_t, bodyJson) => {
+      const parsed = JSON.parse(bodyJson) as { requests: Array<{ id: string; url: string }> };
+      const req = parsed.requests[0]!;
+      if (req.url.includes('/store/products')) medusaTwinCallsEnvOff++;
+      return {
+        status: 200,
+        via: 'container',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: req.id,
+              url: req.url,
+              finalUrl: req.url,
+              status: 200,
+              outcome: 'ok',
+              contentType: 'text/html',
+              body: medusaHtml,
+            },
+          ],
+        }),
+      };
+    },
+  });
+  assert.equal(medEnvOff.status, 200);
+  assert.equal(medusaTwinCallsEnvOff, 0);
+
   let capturedMedusaKey: string | undefined;
   const medOn = await executeScrapeCall({
     payload: { url: 'https://shop-med.example.com/dk/products/hoodie', allowPageKeyTwins: true, discoverLlmsTxt: false },

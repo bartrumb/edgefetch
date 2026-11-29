@@ -1,16 +1,23 @@
 # Shared Go + TypeScript Declarative Site Adapter: State Court Portals (#72)
+# NOTE: Never claim search.txcourts.gov (robots.txt Disallow: /).
 id: state-court-portals
-name: State Court Portals (Detect-Only)
+name: State Court Portals
 category: public-records
-description: "Detect-only pre-fetch stub for state court Tyler Odyssey and re:SearchTX portals, directing callers to official APIs or user-authorized MCP."
+description: "Extracts public state court appellate pages, orders, and opinions (www.txcourts.gov) while honestly detecting WAF, login, and SPA barriers on research.txcourts.gov."
 domains:
   - research.txcourts.gov
-auth_mode: detect-only
+  - www.txcourts.gov
+auth_mode: html
+min_interval_ms: 2000
+max_concurrent: 1
+strict_robots: true
 exampleUrls:
+  - "https://www.txcourts.gov/supreme/orders-opinions/"
   - "https://research.txcourts.gov/CourtRecordsSearch/#!/home"
-detect_only:
-  official_api: "State Court Official Bulk / Tyler Odyssey Portal API"
-  recommended_mcp: "state-court-portals"
-  allow_json_ld_fallback: false
-  reason: "State court Odyssey / re:SearchTX portals disallow automated scraping."
-  guidance: "State court portals disallow automated scraping; use the official API or user-authorized MCP."
+htmlRoutes:
+  - id: state-court-portals
+    match:
+      hosts:
+        - research.txcourts.gov
+        - www.txcourts.gov
+    mode: state_court_portals_html

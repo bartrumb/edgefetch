@@ -156,7 +156,10 @@ test('Wave 2B M2A-3: Strict robots, maxConcurrent=1 & per-host serialization can
   const sleepDurations: number[] = [];
   let fakeClockOffsetMs = 0;
   const realDateNow = Date.now;
-  Date.now = () => realDateNow() + fakeClockOffsetMs;
+  // Fully fake clock: real event-loop time must not leak into the pacing math,
+  // or slow runners shave the computed sleep below the asserted floor.
+  const fakeClockBaseMs = realDateNow();
+  Date.now = () => fakeClockBaseMs + fakeClockOffsetMs;
   try {
     const fetchMock: typeof fetch = async (u) => {
       const s = String(u);
@@ -475,7 +478,10 @@ test('Wave 2B M2A-3: fetchWithOfficialApiKey enforces per-host serialization and
   const sleepDurations: number[] = [];
   let fakeClockOffsetMs = 0;
   const realDateNow = Date.now;
-  Date.now = () => realDateNow() + fakeClockOffsetMs;
+  // Fully fake clock: real event-loop time must not leak into the pacing math,
+  // or slow runners shave the computed sleep below the asserted floor.
+  const fakeClockBaseMs = realDateNow();
+  Date.now = () => fakeClockBaseMs + fakeClockOffsetMs;
   try {
     const fetchMock: typeof fetch = async (input) => {
       const u = String(input);

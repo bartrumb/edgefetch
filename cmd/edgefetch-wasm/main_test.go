@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -162,6 +164,47 @@ func TestWasmManifestFormatTwinPageKeyOptIn(t *testing.T) {
 	outTrue := callRaw(`,"allowPageKeyTwins":true`)
 	if !strings.Contains(outTrue, `"ok":true`) || !strings.Contains(outTrue, "Gravel Pro") || !strings.Contains(outTrue, "Carbon gravel frame.") {
 		t.Fatalf("expected page-key manifest_format_twin with allowPageKeyTwins:true to succeed, got %s", outTrue)
+	}
+}
+
+func TestWasmPostExtractHTMLRawPairMatchesJSON(t *testing.T) {
+	callRaw := func(baseURL, rawHTML, curMD string) string {
+		meta := `{"op":"post_extract_html","meta":{"baseUrl":"` + baseURL + `","htmlByteLen":` + strconv.Itoa(len(rawHTML)) + `}}`
+		_ = efInPtr(uint32(len(meta) + len(rawHTML) + len(curMD)))
+		copy(wasmInBuf, meta)
+		copy(wasmInBuf[len(meta):], rawHTML)
+		copy(wasmInBuf[len(meta)+len(rawHTML):], curMD)
+		outLen := efCallRaw(uint32(len(meta)), uint32(len(meta)+len(rawHTML)+len(curMD)))
+		if outLen == 0 {
+			t.Fatalf("expected non-empty efCallRaw output")
+		}
+		return string(wasmOutBuf[:outLen])
+	}
+	callJSON := func(baseURL, rawHTML, curMD string) string {
+		payload, err := json.Marshal(map[string]any{"op": "post_extract_html", "payload": map[string]string{
+			"rawHtml": rawHTML, "baseUrl": baseURL, "currentMd": curMD,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = efInPtr(uint32(len(payload)))
+		copy(wasmInBuf, payload)
+		outLen := efCall(uint32(len(payload)))
+		return string(wasmOutBuf[:outLen])
+	}
+
+	const pubmedHTML = `<h1>T</h1><div id="eng-abstract"><p>Abs</p></div>`
+	raw := callRaw("https://pubmed.ncbi.nlm.nih.gov/123/", pubmedHTML, "")
+	if !strings.Contains(raw, `"ok":true`) || !strings.Contains(raw, "Abs") {
+		t.Fatalf("expected raw post_extract_html to match pubmed htmlRoute, got %s", raw)
+	}
+	if viaJSON := callJSON("https://pubmed.ncbi.nlm.nih.gov/123/", pubmedHTML, ""); viaJSON != raw {
+		t.Fatalf("raw-pair and JSON post_extract_html diverged:\nraw:  %s\njson: %s", raw, viaJSON)
+	}
+	for _, base := range []string{"", "not a url", "https://unknown.example.com/"} {
+		if out := callRaw(base, "<p>hi</p>", ""); !strings.Contains(out, `"ok":false`) {
+			t.Fatalf("expected ok:false for baseUrl %q, got %s", base, out)
+		}
 	}
 }
 

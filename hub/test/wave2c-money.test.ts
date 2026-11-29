@@ -9,7 +9,8 @@ import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-key
 import { classifyDetectOnly } from '../src/detect-only';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import {
   cloudflareOverflowFetch,
   resetOverflowRobotsCacheForTests,
@@ -293,11 +294,10 @@ test('Wave 2C Category J: #73 fec & #85 opencorporates API key resolution, HTML 
   assert.equal(grantsTwin?.method, 'POST');
   assert.equal(grantsTwin?.requestBody, '{"opportunityId":357601}');
 
-  const akamaiIrs = applyPostFetchSiteExtractor(
+  const akamaiIrs = postExtractHtml(
     '<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>errors.edgesuite.net</p></body></html>',
     'https://apps.irs.gov/app/eos/',
     '',
-    () => ({ markdown: '', links: [] }),
   );
   assert.notEqual(akamaiIrs?.extractorId, 'irs-teos');
 });

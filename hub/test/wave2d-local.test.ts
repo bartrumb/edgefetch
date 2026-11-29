@@ -7,7 +7,8 @@ import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-key
 import { classifyDetectOnly } from '../src/detect-only';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -385,8 +386,8 @@ test('Wave 2D Category U: All 10 fixtures pass positive, RequestTracer edgefetch
     }
 
     // fx.mode === 'html'
-    const postOut = applyPostFetchSiteExtractor(fx.mockPayload!, fx.inputUrl, '', noopHtmlToMd);
-    assert.ok(postOut && postOut.extractorId === slug, `${slug}: applyPostFetchSiteExtractor failed`);
+    const postOut = postExtractHtml(fx.mockPayload!, fx.inputUrl, '');
+    assert.ok(postOut && postOut.extractorId === slug, `${slug}: post_extract_html (Go WASM) failed`);
     for (const needle of fx.expectMarkdownIncludes ?? []) {
       assert.ok(postOut.markdown.includes(needle), `${slug}: markdown missing "${needle}"`);
     }
@@ -441,7 +442,7 @@ test('Wave 2D Category U: All 10 fixtures pass positive, RequestTracer edgefetch
 
     for (const nc of fx.negativeCases) {
       const targetUrl = nc.finalUrl || fx.inputUrl;
-      const negPost = applyPostFetchSiteExtractor(nc.payload, targetUrl, '', noopHtmlToMd);
+      const negPost = postExtractHtml(nc.payload, targetUrl, '');
       assert.equal(negPost, null, `${slug}:${nc.name} must return null`);
     }
   }
@@ -700,7 +701,7 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
   {
     const fairfaxUrl = 'https://icare.fairfaxcounty.gov/ffxcare/Datalets/Datalet.aspx?mode=profile';
     const fairfaxValid = `<!doctype html><html><head><title>Fairfax County</title><meta name="Description" content="iasWorld"></head><body><div id='divSMaint' style='display:none;border-bottom:2px solid red;'>The System is currently unavailable due to maintenance.</div><table class="DataletData"><tr><td>Parcel ID</td><td>0451020012</td></tr><tr><td>Property Address</td><td>12000 GOVERNMENT CENTER PKWY</td></tr><tr><td>Assessed Value</td><td>$850,000</td></tr></table></body></html>`;
-    const okOut = applyPostFetchSiteExtractor(fairfaxValid, fairfaxUrl, '', noopHtmlToMd);
+    const okOut = postExtractHtml(fairfaxValid, fairfaxUrl, '');
     assert.ok(okOut && okOut.extractorId === 'county-assessor');
     assert.ok(okOut.markdown.includes('0451020012'));
   }

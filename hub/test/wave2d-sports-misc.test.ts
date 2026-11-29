@@ -7,7 +7,8 @@ import { createInMemoryApiKeyVaultStore } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
@@ -164,7 +165,7 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload!, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload!, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extraction failed`);
       if (fx.expectTitleIncludes) {
         assert.ok((out.title ?? '').includes(fx.expectTitleIncludes), `${slug}: title "${out.title}" missing "${fx.expectTitleIncludes}"`);
@@ -175,10 +176,10 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
       for (const nc of fx.negativeCases) {
         if (nc.finalUrl && nc.finalUrl !== fx.inputUrl) {
           const isErrRedirect = isTwinRedirectedToErrorPage(fx.inputUrl, { finalUrl: nc.finalUrl });
-          const negOut = applyPostFetchSiteExtractor(nc.payload, nc.finalUrl, '', noopHtmlToMd);
+          const negOut = postExtractHtml(nc.payload, nc.finalUrl, '');
           assert.ok(isErrRedirect || negOut === null, `${slug}:${nc.name} redirect/negative HTML must not be active`);
         } else {
-          const negOut = applyPostFetchSiteExtractor(nc.payload, fx.inputUrl, '', noopHtmlToMd);
+          const negOut = postExtractHtml(nc.payload, fx.inputUrl, '');
           assert.equal(negOut, null, `${slug}:${nc.name} must return null`);
         }
       }
@@ -186,11 +187,11 @@ test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative che
 
     if (fx.slideshareUrl && fx.mockSlideshareHtml) {
       assert.equal(resolveSiteExtractorTwin(fx.slideshareUrl), null, 'SlideShare must NOT define /api/ twin');
-      const ssOut = applyPostFetchSiteExtractor(fx.mockSlideshareHtml, fx.slideshareUrl, '', noopHtmlToMd);
+      const ssOut = postExtractHtml(fx.mockSlideshareHtml, fx.slideshareUrl, '');
       assert.ok(ssOut && ssOut.extractorId === 'slide-decks' && ssOut.markdown.includes('SlideShare Rebrand'));
     }
     if (fx.jotformUrl && fx.mockJotformHtml) {
-      const jfOut = applyPostFetchSiteExtractor(fx.mockJotformHtml, fx.jotformUrl, '', noopHtmlToMd);
+      const jfOut = postExtractHtml(fx.mockJotformHtml, fx.jotformUrl, '');
       assert.ok(jfOut && jfOut.extractorId === 'public-forms' && jfOut.markdown.includes('Contact Us Form'));
     }
   }

@@ -5,7 +5,8 @@ import test from 'node:test';
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile, USER_AGENT_PROFILES } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
@@ -94,55 +95,49 @@ test('Wave 2D Category S: Zero collision with Wave 1 ukg-paylocity-dover, enterp
   assert.equal(resolveSiteExtractorTwin('https://careers.rivian.com/api/jobs?page=1&limit=25')?.id, 'jibe-careers');
 
   // Wave 1 HTML routes still win on their hosts.
-  const ukgRes = applyPostFetchSiteExtractor(
+  const ukgRes = postExtractHtml(
     '<!doctype html><html><head><title>UKG</title><script>window.__PRELOADED_STATE__ = {"opportunities":[{"Id":"opp-1","Title":"Account Executive","Location":"Austin, TX"}]};</script></head><body><h1>Account Executive</h1></body></html>',
     'https://recruiting.ultipro.com/ACM1001/JobBoard/11111111-2222-3333-4444-555555555555/',
     '',
-    noopHtmlToMd,
   );
   assert.equal(ukgRes?.extractorId, 'ukg-paylocity-dover');
 
-  const srRes = applyPostFetchSiteExtractor(
+  const srRes = postExtractHtml(
     '<!doctype html><html><head><title>Visa</title><script type="application/ld+json">{"@type":"JobPosting","title":"Staff Engineer","hiringOrganization":{"name":"Visa"},"description":"Build payment rails."}</script></head><body><h1 class="job-title">Staff Engineer</h1><div itemprop="description"><p>Build payment rails.</p></div></body></html>',
     'https://jobs.smartrecruiters.com/Visa/744000012345678-staff-engineer',
     '',
-    noopHtmlToMd,
   );
   assert.equal(srRes?.extractorId, 'smartrecruiters');
 
-  const jvRes = applyPostFetchSiteExtractor(
+  const jvRes = postExtractHtml(
     '<!doctype html><html><head><title>Jobvite</title></head><body><h2 class="jv-header">Data Analyst</h2><div class="jv-job-detail-description"><p>Analyze metrics.</p></div></body></html>',
     'https://jobs.jobvite.com/acme/job/oABCdef1',
     '',
-    noopHtmlToMd,
   );
   assert.equal(jvRes?.extractorId, 'jobvite');
 
   // Disallowed hosts/paths never match Category S.
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>',
       'https://www.governmentjobs.com/careers/city/jobs/123',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>',
       'https://www.workintexas.com/vosnet/jobdetails.aspx',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<html><body><h1>Engineer</h1><main><p>Job posting content that is long enough to extract normally.</p></main></body></html>',
       'https://www.paycomonline.net/v4/ats/web.php/jobs',
       '',
-      noopHtmlToMd,
     ),
     null,
   );
@@ -190,7 +185,7 @@ test('Wave 2D Category S: All 6 golden fixtures pass positive & >=4 negative che
         }
       }
     } else {
-      const out = applyPostFetchSiteExtractor(fx.mockPayload, fx.inputUrl, '', noopHtmlToMd);
+      const out = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
       assert.ok(out && out.extractorId === slug && out.markdown.trim().length > 0, `${slug}: positive HTML extraction failed`);
       if (fx.expectTitleIncludes) {
         assert.ok((out.title ?? '').includes(fx.expectTitleIncludes), `${slug}: title "${out.title}" missing "${fx.expectTitleIncludes}"`);
@@ -201,10 +196,10 @@ test('Wave 2D Category S: All 6 golden fixtures pass positive & >=4 negative che
       for (const nc of fx.negativeCases) {
         if (nc.finalUrl && nc.finalUrl !== fx.inputUrl) {
           const isErrRedirect = isTwinRedirectedToErrorPage(fx.inputUrl, { finalUrl: nc.finalUrl });
-          const negOut = applyPostFetchSiteExtractor(nc.payload, nc.finalUrl, '', noopHtmlToMd);
+          const negOut = postExtractHtml(nc.payload, nc.finalUrl, '');
           assert.ok(isErrRedirect || negOut === null, `${slug}:${nc.name} redirect/negative HTML must not be active`);
         } else {
-          const negOut = applyPostFetchSiteExtractor(nc.payload, fx.inputUrl, '', noopHtmlToMd);
+          const negOut = postExtractHtml(nc.payload, fx.inputUrl, '');
           assert.equal(negOut, null, `${slug}:${nc.name} must return null`);
         }
       }
@@ -400,11 +395,10 @@ test('Wave 2D Category S: #166 Eightfold /api/pcsx/position_details & Phenom/Ava
 
   // #168 Rule 5 honest fallbacks: standalone generic headings rejected; Florida suffix stripped cleanly
   for (const genericTitle of ['Job Details', 'Careers', 'Review Vacancy', 'Job Opportunities', 'Careers Home', 'Open Positions']) {
-    const neg = applyPostFetchSiteExtractor(
+    const neg = postExtractHtml(
       `<!doctype html><html><head><title>${genericTitle}</title></head><body><h1>${genericTitle}</h1><main><p>Short</p></main></body></html>`,
       'https://jobs.myflorida.com/job/TALLAHASSEE-Role/123/',
       '',
-      noopHtmlToMd,
     );
     assert.equal(neg, null, `Generic heading "${genericTitle}" must not extract active job`);
   }

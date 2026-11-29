@@ -6,7 +6,8 @@ import { resolveAdapterPolicyForUrl, resolveUserAgentProfile, USER_AGENT_PROFILE
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiKey } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
-import { applyPostFetchSiteExtractor, resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { resolveSiteExtractorTwin } from '../src/extractors/registry';
+import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
@@ -533,11 +534,10 @@ test('Wave 2C Group B: key_required vs HTML fallback on #103 noaa-ncei-cdo, #109
 
   // Empty recApp SPA shell rejected; SSR + JSON-LD extracted
   assert.equal(
-    applyPostFetchSiteExtractor(
+    postExtractHtml(
       '<!doctype html><html><head><title>Recreation.gov</title></head><body><div id="recApp"></div></body></html>',
       'https://www.recreation.gov/camping/campgrounds/232447',
       '',
-      noopHtmlToMd,
     ),
     null,
   );

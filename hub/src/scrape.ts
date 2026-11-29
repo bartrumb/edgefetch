@@ -30,7 +30,6 @@ import {
 import type { McpVaultStore } from './mcp-vault';
 import { buildDetectOnlyErrorResponse, classifyDetectOnly, extractDetectOnlyJsonLdDoc } from './detect-only';
 import {
-  applyPostFetchSiteExtractor,
   enrichShopifyProductFromJson,
   enrichWooCommerceProductFromStoreApi,
   extractShopifyCurrencyFromHtml,
@@ -55,7 +54,6 @@ import {
   resolveSiteExtractorTwin,
   resolveSquarespaceCommerceTwinUrl,
   type PaginationInfo,
-  type PostFetchSiteResult,
   type TwinFormattedDoc,
   hasHtmlSiteAdapterForHost,
 } from './extractors/registry';

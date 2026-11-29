@@ -4632,7 +4632,17 @@ func applyDeclarativeHTMLExtractorLazy(
 	reg := loadRegistry()
 	var candidates []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
+	// A host explicitly declared (exact or wildcard `domains`) by a non-universal adapter X is never handed to a
+	// *different* universal engine Y: X owns the host even when it has no htmlRoutes (e.g. API-twin-only packagist,
+	// whose twin fetch can fail and fall back to the HTML page), so the unmatched-host universal sweep is skipped.
+	// Universal engines that declare the host themselves (shopify `*.myshopify.com`, bigcommerce `ascolour.com`,
+	// sap-rmk-jibe `jobs.*.com`) were already pushed by the host match above and still run in their declared order.
+	// Detect-only adapters are non-universal, so this subsumes the narrower detect-only guard (#195 ncaa-espn).
+	explicitOwnerHost := false
 	push := func(a *DeclarativeAdapterManifest) {
+		if !a.UniversalEngine || a.AuthMode == "detect-only" {
+			explicitOwnerHost = true
+		}
 		if len(a.HTMLRoutes) > 0 && !seen[a] {
 			seen[a] = true
 			candidates = append(candidates, a)
@@ -4666,8 +4676,10 @@ func applyDeclarativeHTMLExtractorLazy(
 		}
 	}
 	hostMatchedCount := len(candidates)
-	for _, uEng := range reg.universal {
-		push(uEng)
+	if !explicitOwnerHost {
+		for _, uEng := range reg.universal {
+			push(uEng)
+		}
 	}
 	if len(candidates) == 0 {
 		return nil, false

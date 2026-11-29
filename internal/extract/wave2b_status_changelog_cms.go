@@ -558,6 +558,48 @@ func formatCachetListJSON(items []any, origURL string) (*DeclarativeFormattedDoc
 	return doc, true
 }
 
+// statusPagePackFingerprintsLower are platform-owned markers (asset hosts, generator tags, platform CSS
+// namespaces, "Powered by" footers) emitted by hosted Instatus, Better Stack / Better Uptime, Status.io and
+// Cachet status pages. A bare brand mention or outbound link (e.g. a README sponsor link to betterstack.com on
+// a packagist.org package page) or the word "status" is never enough: universal engines see arbitrary hosts.
+var statusPagePackFingerprintsLower = []string{
+	// Instatus
+	`content="instatus`,
+	"powered by instatus",
+	"cdn.instatus.com",
+	"dashboard.instatus.com",
+	"instatus.com/?utm",
+	// Better Stack / Better Uptime
+	"betteruptime.com",
+	"uptime.betterstack.com",
+	"status-page__",
+	"powered by better stack",
+	"powered by better uptime",
+	`content="better stack`,
+	`content="better uptime`,
+	// Status.io
+	"cdn.status.io",
+	"statusio_",
+	"statusio-",
+	"powered by status.io",
+	// Cachet
+	"cachethq",
+	`content="cachet`,
+	"powered by cachet",
+}
+
+// hasStatusPagePackFingerprint reports whether probe (already byte-capped by the caller) carries a hosted
+// status-platform fingerprint. Single linear lowercase pass plus fixed-needle substring scans.
+func hasStatusPagePackFingerprint(probe string) bool {
+	lower := asciiLowerExtractString(probe)
+	for _, fp := range statusPagePackFingerprintsLower {
+		if strings.Contains(lower, fp) {
+			return true
+		}
+	}
+	return false
+}
+
 func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
@@ -567,11 +609,7 @@ func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	if strings.Contains(probe, "cdn.statuspage.io") || strings.Contains(probe, "sp-container") || strings.Contains(probe, "Powered by Statuspage") {
 		return nil
 	}
-	isInstatus := strings.Contains(probe, "instatus")
-	isBetterStack := strings.Contains(probe, "betterstack") || strings.Contains(probe, "betteruptime") || strings.Contains(probe, "status-page__")
-	isStatusIO := strings.Contains(probe, "status.io") || strings.Contains(probe, "/pages/5") || strings.Contains(probe, "statusio")
-	isCachet := strings.Contains(probe, "Cachet") || strings.Contains(probe, "cachethq")
-	if !isInstatus && !isBetterStack && !isStatusIO && !isCachet {
+	if !hasStatusPagePackFingerprint(probe) {
 		return nil
 	}
 	// Reject Instatus Next.js error boundary or Status.io JSON-in-HTML errors

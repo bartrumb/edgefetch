@@ -585,7 +585,7 @@ func TestWave3FinanceM7SECCompanyFactsStreamingLatency(t *testing.T) {
 	if !strings.Contains(doc.Title, "Apple Inc.") || !strings.Contains(doc.Markdown, "320193") || !strings.Contains(doc.Markdown, "Concept000") {
 		t.Fatalf("unexpected streaming companyfacts doc: title=%q md=\n%s", doc.Title, doc.Markdown)
 	}
-	if elapsed > 25*time.Millisecond {
-		t.Fatalf("sec_xbrl_frames_json 3.86 MiB streaming exceeded 25ms budget: %v", elapsed)
+	if budget := 25 * time.Millisecond * time.Duration(extractRaceSlowdown); elapsed > budget {
+		t.Fatalf("sec_xbrl_frames_json 3.86 MiB streaming exceeded %v budget: %v", budget, elapsed)
 	}
 }

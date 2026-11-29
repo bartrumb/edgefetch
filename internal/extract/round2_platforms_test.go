@@ -44,22 +44,22 @@ func TestRound2JSONTwins(t *testing.T) {
 	cases := []round2TwinCase{
 		{
 			name:        "dkan-metastore-list",
-			reqURL:      "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
+			reqURL:      "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
 			fixture:     "dkan_items.json",
 			wantAdapter: "dkan",
 			wantRecords: 3,
-			wantTitle:   "data.medicaid.gov DKAN datasets",
+			wantTitle:   "data.healthcare.gov DKAN datasets",
 			needles:     []string{"State Drug Utilization Data 1991", "`ae4d5347-5137-5f6c-b66c-3420fa0316d8`", "| csv |"},
 		},
 		{
 			name:         "dkan-dataset-page",
-			reqURL:       "https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
+			reqURL:       "https://data.healthcare.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8",
 			wantAdapter:  "dkan",
-			wantFetchURL: "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/ae4d5347-5137-5f6c-b66c-3420fa0316d8?show-reference-ids=false",
+			wantFetchURL: "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items/ae4d5347-5137-5f6c-b66c-3420fa0316d8?show-reference-ids=false",
 		},
 		{
 			name:        "dkan-datastore-query",
-			reqURL:      "https://data.medicaid.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
+			reqURL:      "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3",
 			fixture:     "dkan_query.json",
 			wantAdapter: "dkan",
 			wantRecords: 3,

@@ -131,6 +131,8 @@ export interface SiteExtractorTwin {
   maxCacheTtlMs?: number;
   maxConcurrent?: number;
   strictRobots?: boolean;
+  allowCrossOriginRedirects?: boolean;
+  allowTruncatedStream?: boolean;
   formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => TwinFormattedDoc | null;
 }
 

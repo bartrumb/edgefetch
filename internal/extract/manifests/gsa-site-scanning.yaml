@@ -1,0 +1,35 @@
+# Shared Go + TypeScript Declarative Site Adapter: GSA Site Scanning API (#293)
+id: gsa-site-scanning
+name: "GSA Site Scanning API"
+category: public-records
+description: "GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and open.gsa.gov documentation fallback."
+domains:
+  - api.gsa.gov
+  - open.gsa.gov
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5"
+  - "https://api.gsa.gov/technology/site-scanning/v1/websites/usa.gov"
+
+routes:
+  - match:
+      hosts:
+        - api.gsa.gov
+      pathPrefix: /technology/site-scanning/v1/websites
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    extract:
+      jsonMode: gsa_site_scanning_json
+
+htmlRoutes:
+  - id: gsa-site-scanning
+    match:
+      hosts:
+        - open.gsa.gov
+      exactSegments: false
+    mode: gsa_site_scanning_html

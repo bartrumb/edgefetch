@@ -1,0 +1,36 @@
+{
+  "adapterId": "gsa-site-scanning",
+  "mode": "twin",
+  "inputUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5",
+  "expectedFetchUrl": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5",
+  "mockPayload": "{\"items\":[{\"scan_date\":\"2026-11-27T22:36:29.025Z\",\"initial_base_domain\":\"usa.gov\",\"final_url\":\"https://www.usa.gov/\",\"final_url_status_code\":200,\"agency\":\"General Services Administration\",\"bureau\":\"Technology Transformation Services\",\"uswds_semantic_version\":\"3.8.1\",\"dap_detected\":true,\"primary_scan_status\":\"completed\"}]}",
+  "expectTitleIncludes": "GSA Site Scan",
+  "expectMarkdownIncludes": [
+    "usa.gov",
+    "General Services Administration",
+    "3.8.1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-403-missing-key",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied.\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.gsa.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><p>Scheduled maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-items",
+      "status": 200,
+      "payload": "{\"items\":[]}"
+    }
+  ]
+}

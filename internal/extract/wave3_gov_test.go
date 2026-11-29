@@ -397,8 +397,8 @@ func TestWave3GovDKANExcludedHostsAndPublicBidHeader(t *testing.T) {
 	if m, ok := ResolveDeclarativeTwin("https://data.healthcare.gov/dataset/e4rr-zk4i"); !ok || m == nil || m.AdapterID != "dkan" {
 		t.Fatalf("dkan must match data.healthcare.gov: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := ResolveDeclarativeTwin("https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8"); !ok || m == nil || m.AdapterID != "dkan" {
-		t.Fatalf("dkan must match data.medicaid.gov: ok=%v m=%+v", ok, m)
+	if m, ok := ResolveDeclarativeTwin("https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8"); !ok || m == nil || m.AdapterID != "medicaid-nadac" {
+		t.Fatalf("medicaid-nadac must match data.medicaid.gov: ok=%v m=%+v", ok, m)
 	}
 
 	// #212 Public Bid Portals: concise (<65w) BidNet solicitation with header .loginWindow password input extracts cleanly

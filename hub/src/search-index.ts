@@ -2547,6 +2547,7 @@ export async function executeExtractCall(params: {
             finalUrl: item.url,
             status: typeof r.status === 'number' ? r.status : 200,
             cached: false,
+            extractorId: twinSpec.id,
             contentState: 'soft_404',
             markdown: '',
             fetchCompletedAt: itemFetchCompletedAt,

@@ -1,0 +1,42 @@
+{
+  "adapterId": "fcc-ecfs",
+  "mode": "twin",
+  "inputUrl": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+  "expectedFetchUrl": "https://publicapi.fcc.gov/ecfs/filings?limit=2",
+  "mockPayload": "{\"filing\":[{\"id_submission\":\"26110085495\",\"submissiontype\":{\"short\":\"COMMENT\",\"description\":\"COMMENT\"},\"filingstatus\":{\"description\":\"DISSEMINATED\"},\"date_disseminated\":\"2026-11-27T22:00:27.688Z\",\"filers\":[{\"name\":\"Marguerite Leonard\"}],\"proceedings\":[{\"name\":\"26-252\",\"bureau_name\":\"Wireline Competition Bureau\",\"description_display\":\"Comments Invited On Verizon's Section 214 Application To Discontinue Domestic Legacy Voice Service\"}],\"documents\":[],\"text_data\":\"Comments on legacy voice service transition and rural reliability.\"}]}",
+  "expectTitleIncludes": "FCC ECFS Filings",
+  "expectMarkdownIncludes": [
+    "26110085495",
+    "26-252",
+    "Marguerite Leonard",
+    "COMMENT"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Resource not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://publicapi.fcc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1><p>ECFS API is undergoing maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-filing-array",
+      "status": 200,
+      "payload": "{\"filing\":[]}"
+    },
+    {
+      "name": "missing-api-key",
+      "status": 403,
+      "payload": "{\"error\":{\"code\":\"API_KEY_MISSING\",\"message\":\"No api_key was supplied.\"}}"
+    }
+  ]
+}

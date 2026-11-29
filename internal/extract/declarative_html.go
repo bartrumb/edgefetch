@@ -4635,6 +4635,152 @@ func firstNonWhitespaceByteDeclHTML(s string) byte {
 	return 0
 }
 
+func hasHTMLTagPrefixDeclHTML(lower string, prefix string) bool {
+	off := 0
+	for {
+		idx := strings.Index(lower[off:], prefix)
+		if idx < 0 {
+			return false
+		}
+		end := off + idx + len(prefix)
+		if end < len(lower) {
+			next := lower[end]
+			if next == '>' || next == '/' || next == ' ' || next == '\t' || next == '\n' || next == '\r' {
+				return true
+			}
+		}
+		off = end
+	}
+}
+
+func hasEmptyAppOrDivMountDeclHTML(probe, probeLower string) bool {
+	if strings.Contains(probeLower, `data-ng-app="app.main"`) || strings.Contains(probeLower, `data-ng-app='app.main'`) {
+		return true
+	}
+	if strings.Contains(probeLower, "loading_container") {
+		if _, ok := findOpenTagLinearDeclHTML(probe, "", func(attrStr string) bool {
+			return attrHasTokenLinearDeclHTML(attrStr, "class", "loading_container")
+		}, len(probe)); ok {
+			return true
+		}
+	}
+	for _, customTag := range []string{"app-root", "hts-root"} {
+		openNeedle := "<" + customTag
+		closeNeedle := "</" + customTag + ">"
+		off := 0
+		for {
+			idx := strings.Index(probeLower[off:], openNeedle)
+			if idx < 0 {
+				break
+			}
+			tagStart := off + idx
+			afterName := tagStart + len(openNeedle)
+			if afterName < len(probeLower) {
+				nc := probeLower[afterName]
+				if nc == '>' || nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+					gtRel := strings.IndexByte(probeLower[afterName:], '>')
+					if gtRel >= 0 && strings.IndexByte(probeLower[afterName:afterName+gtRel], '<') < 0 {
+						innerStart := afterName + gtRel + 1
+						trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+						if strings.HasPrefix(trimmedRest, closeNeedle) {
+							return true
+						}
+					}
+				}
+			}
+			off = afterName
+		}
+	}
+	off := 0
+	for {
+		idx := strings.Index(probeLower[off:], "<div")
+		if idx < 0 {
+			break
+		}
+		tagStart := off + idx
+		afterName := tagStart + 4
+		if afterName < len(probeLower) {
+			nc := probeLower[afterName]
+			if nc == ' ' || nc == '\t' || nc == '\n' || nc == '\r' {
+				gtRel := strings.IndexByte(probeLower[afterName:], '>')
+				if gtRel >= 0 && strings.IndexByte(probeLower[afterName:afterName+gtRel], '<') < 0 {
+					attrStr := probe[afterName : afterName+gtRel]
+					if idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id"); hasID {
+						switch strings.ToLower(strings.TrimSpace(idVal)) {
+						case "root", "app", "application", "__next", "react-root":
+							innerStart := afterName + gtRel + 1
+							trimmedRest := strings.TrimLeft(probeLower[innerStart:], " \t\r\n")
+							if strings.HasPrefix(trimmedRest, "</div>") {
+								return true
+							}
+						}
+					}
+					off = afterName + gtRel + 1
+					continue
+				}
+			}
+		}
+		off = afterName
+	}
+	return false
+}
+
+// IsObviousUnhydratedCSRShell reports whether rawHTML is an empty client-side SPA mount shell without SSR or JSON-LD content.
+func IsObviousUnhydratedCSRShell(rawHTML string) bool {
+	if rawHTML == "" {
+		return false
+	}
+	firstByte := firstNonWhitespaceByteDeclHTML(rawHTML)
+	if firstByte == 0 || firstByte == '{' || firstByte == '[' {
+		return false
+	}
+	if strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
+		return false
+	}
+	probe := rawHTML
+	if len(probe) > 262_144 {
+		probe = probe[:262_144]
+	}
+	probeLower := strings.ToLower(probe)
+	if !hasEmptyAppOrDivMountDeclHTML(probe, probeLower) {
+		return false
+	}
+	fullLower := probeLower
+	if len(rawHTML) > len(probe) {
+		fullLower = strings.ToLower(rawHTML)
+	}
+	if hasHTMLTagPrefixDeclHTML(fullLower, "<article") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<main") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<table") ||
+		hasHTMLTagPrefixDeclHTML(fullLower, "<h1") {
+		return false
+	}
+	for _, marker := range []string{
+		"application/ld+json",
+		"application/json",
+		"__next_data__",
+		"__next_f",
+		"__nuxt__",
+		"__remixcontext",
+		"__initial_state__",
+		"__bootstrap_state__",
+		"__preloaded_state__",
+		"__apollo_state__",
+		"__relay_bootstrap",
+		"data-react-helmet",
+		"shopify.shop",
+		"woocommerce",
+		"storefrontaccesstoken",
+		"klaviyo",
+		"attn.tv",
+	} {
+		if strings.Contains(fullLower, marker) {
+			return false
+		}
+	}
+	return true
+}
+
 func applyDeclarativeHTMLExtractorLazy(
 	rawHTML, baseURL, currentMD string,
 	getCurrentMD func() string,
@@ -4708,7 +4854,7 @@ func applyDeclarativeHTMLExtractorLazy(
 		}
 	}
 	hostMatchedCount := len(candidates)
-	if !explicitOwnerHost {
+	if !explicitOwnerHost && !IsObviousUnhydratedCSRShell(rawHTML) {
 		for _, uEng := range reg.universal {
 			push(uEng)
 		}

@@ -599,7 +599,23 @@ export type DeclarativeJsonMode =
   | 'fediverse_pack_json'
   | 'q4_ir_json'
   | 'shopify_filter_apps_json'
-  | 'rebuy_searchanise_json';
+  | 'rebuy_searchanise_json'
+  | 'usitc_hts_json'
+  | 'cbp_cross_json'
+  | 'trade_gov_csl_json'
+  | 'dol_enforcement_json'
+  | 'fcc_ecfs_json'
+  | 'fcc_uls_json'
+  | 'everycrs_json'
+  | 'gov_wp_posts_json'
+  | 'gsa_site_scanning_json'
+  | 'va_facilities_json'
+  | 'healthcare_marketplace_json'
+  | 'cms_mrf_json'
+  | 'medicaid_nadac_json'
+  | 'usps_addresses_json'
+  | 'carrier_tracking_json'
+  | 'sba_dkan_json';
 
 export interface DeclarativeExtractSpec {
   commerceMode?: DeclarativeCommerceMode;
@@ -632,7 +648,14 @@ export interface DeclarativeExtractSpec {
     | 'public_share_csv'
     | 'boarddocs_text'
     | 'ir_portal_rss_xml'
-    | 'company_newsroom_rss_xml';
+    | 'company_newsroom_rss_xml'
+    | 'ofac_sdn_xml'
+    | 'ustr_301_rss_xml'
+    | 'gao_rss_xml'
+    | 'cbo_rss_xml'
+    | 'everycrs_csv'
+    | 'cms_hpt_txt'
+    | 'cms_mrf_csv';
   pathParam?: string;
   codeByPath?: DeclarativeCodeByPathSpec;
   xml?: DeclarativeXmlSpec;
@@ -968,7 +991,36 @@ export type DeclarativeHtmlMode =
   | 'aftership_tracking_html'
   | 'branded_tracking_pack_html'
   | 'gorgias_reamaze_html'
-  | 'klaviyo_attentive_forms_html';
+  | 'klaviyo_attentive_forms_html'
+  | 'usitc_hts_html'
+  | 'cbp_cross_html'
+  | 'census_foreign_trade_html'
+  | 'ustr_301_html'
+  | 'trade_gov_csl_html'
+  | 'ofac_html'
+  | 'bis_entity_list_html'
+  | 'import_alerts_fda_aphis_html'
+  | 'dol_enforcement_html'
+  | 'osha_establishment_html'
+  | 'nlrb_cases_html'
+  | 'eeoc_litigation_html'
+  | 'ftc_cases_html'
+  | 'fcc_ecfs_html'
+  | 'fcc_uls_html'
+  | 'ferc_nrc_dockets_html'
+  | 'financial_regulators_html'
+  | 'oversight_gov_html'
+  | 'gao_reports_html'
+  | 'cbo_html'
+  | 'everycrs_html'
+  | 'gov_wp_newsroom_html'
+  | 'gsa_site_scanning_html'
+  | 'va_facilities_html'
+  | 'healthcare_gov_html'
+  | 'cms_price_transparency_html'
+  | 'medicaid_nadac_html'
+  | 'usps_docs_html'
+  | 'sba_dsbs_loans_html';
 
 export interface DeclarativeHtmlRouteSpec {
   id?: string;
@@ -1215,6 +1267,8 @@ interface ResolvedTwinWasmPayload {
   maxCacheTtlMs?: number;
   maxConcurrent?: number;
   strictRobots?: boolean;
+  allowCrossOriginRedirects?: boolean;
+  allowTruncatedStream?: boolean;
 }
 
 function buildTwinFromResolvedWasm(
@@ -1231,8 +1285,7 @@ function buildTwinFromResolvedWasm(
     ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
     kind: resolved.kind,
     accept:
-      resolved.rawAccept ||
-      resolved.accept ||
+      (resolved.kind === 'text' ? resolved.accept || resolved.rawAccept : resolved.rawAccept || resolved.accept) ||
       (resolved.kind === 'json' ? 'application/json' : 'text/plain'),
     ...(resolved.method ? { method: resolved.method } : {}),
     ...(resolved.requestBody ? { requestBody: resolved.requestBody } : {}),
@@ -1257,6 +1310,8 @@ function buildTwinFromResolvedWasm(
       ? { maxConcurrent: resolved.maxConcurrent }
       : {}),
     ...(resolved.strictRobots ? { strictRobots: true } : {}),
+    ...(resolved.allowCrossOriginRedirects ? { allowCrossOriginRedirects: true } : {}),
+    ...(resolved.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
     formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
       if (resolved.commerceMode) {
         return formatCommerceTwinDoc(

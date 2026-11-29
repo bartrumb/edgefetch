@@ -1,0 +1,36 @@
+{
+  "adapterId": "va-lighthouse-facilities",
+  "mode": "twin",
+  "inputUrl": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5",
+  "expectedFetchUrl": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5",
+  "mockPayload": "{\"data\":[{\"id\":\"vha_671\",\"type\":\"va_facilities\",\"attributes\":{\"name\":\"Audie L. Murphy Memorial Veterans' Hospital\",\"facilityType\":\"va_health_facility\",\"classification\":\"VA Medical Center (VAMC)\",\"website\":\"https://www.va.gov/south-texas-health-care/locations/audie-l-murphy-memorial-veterans-hospital/\",\"address\":{\"physical\":{\"address1\":\"7400 Merton Minter Blvd\",\"city\":\"San Antonio\",\"state\":\"TX\",\"zip\":\"78229\"}},\"phone\":{\"main\":\"210-617-5300\"},\"operatingStatus\":{\"code\":\"NORMAL\"}}}]}",
+  "expectTitleIncludes": "Audie L. Murphy",
+  "expectMarkdownIncludes": [
+    "vha_671",
+    "San Antonio",
+    "210-617-5300"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-no-key",
+      "status": 401,
+      "payload": "{\"message\":\"No API key found in request\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.va.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Under Maintenance</title></head><body><p>VA API temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ]
+}

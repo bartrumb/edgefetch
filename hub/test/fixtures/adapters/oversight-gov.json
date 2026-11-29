@@ -1,0 +1,41 @@
+{
+  "adapterId": "oversight-gov",
+  "mode": "html",
+  "inputUrl": "https://www.oversight.gov/reports",
+  "mockPayload": "<!doctype html><html><head><title>Reports | Oversight.gov</title><meta name=\"description\" content=\"Inspector General reports published by CIGIE member agencies.\"></head><body><main id=\"main-content\"><h1>Inspector General Reports</h1><p>Public audit, evaluation, and investigation reports from federal Offices of Inspector General.</p><table><thead><tr><th>Report Title</th><th>Agency OIG</th><th>Date</th><th>Report ID</th></tr></thead><tbody><tr><td><a href=\"/report/DOJ/Audit-of-Cybersecurity-Controls-2026\">Audit of Cybersecurity Controls</a></td><td>DOJ OIG</td><td>2026-10-08</td><td>26-104</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Inspector General Reports",
+  "expectMarkdownIncludes": [
+    "Oversight.gov",
+    "Audit of Cybersecurity Controls",
+    "DOJ OIG",
+    "26-104"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Oversight.gov</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.oversight.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    },
+    {
+      "name": "azure-app-gw-406",
+      "status": 406,
+      "payload": "<!doctype html><html><head><title>406 Not Acceptable</title></head><body><h1>406</h1><p>Bad request. Reference: 12345abcde</p></body></html>"
+    }
+  ]
+}

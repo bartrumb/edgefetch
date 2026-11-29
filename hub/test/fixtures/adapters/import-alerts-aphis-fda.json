@@ -1,0 +1,36 @@
+{
+  "adapterId": "import-alerts-aphis-fda",
+  "mode": "html",
+  "inputUrl": "https://www.accessdata.fda.gov/cms_ia/importalert_190.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Import Alert 66-41</title><meta name=\"dc.description\" content=\"Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S.\"></head><body><main><h1>Import Alert 66-41</h1><p>Import Alert # 66-41 Published Date: 11/25/2026 Type: DWPE Import Alert Name: Detention Without Physical Examination of Unapproved New Drugs Promoted In The U.S. Reason for Alert: Unapproved new drugs promoted in the U.S. are subject to detention without physical examination.</p><table><thead><tr><th>Firm</th><th>Country</th><th>Effective Date</th></tr></thead><tbody><tr><td>Sample Pharma Exports Ltd.</td><td>India</td><td>2026-11-25</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Import Alert 66-41",
+  "expectMarkdownIncludes": [
+    "66-41",
+    "2026-11-25",
+    "DWPE",
+    "Sample Pharma Exports Ltd."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>The requested page could not be found.</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.accessdata.fda.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is temporarily unavailable due to scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

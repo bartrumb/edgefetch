@@ -1,0 +1,44 @@
+{
+  "adapterId": "ofac-sdn",
+  "mode": "twin",
+  "inputUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+  "expectedFetchUrl": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+  "mockPayload": "<?xml version=\"1.0\" standalone=\"yes\"?><sdnList xmlns=\"https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/XML\"><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>19629</Record_Count></publshInformation><sdnEntry><uid>36</uid><lastName>AEROCARIBBEAN AIRLINES</lastName><sdnType>Entity</sdnType><programList><program>CUBA</program></programList><akaList><aka><uid>12</uid><lastName>AERO-CARIBBEAN</lastName></aka></akaList><addressList><address><uid>25</uid><city>Havana</city><country>Cuba</country></address></addressList></sdnEntry><sdnEntry><uid>173</uid><lastName>ANGLO-CARIBBEAN CO., LTD.</lastName><sdnType>Entity</sdnType><programList><program>CUBA</program></programList><addressList><address><uid>129</uid><city>London</city><country>United Kingdom</country></address></addressList></sdnEntry><sdnEntry><uid>99999</uid><lastName>TRUNCATED_AT_RANGE_BOUNDARY",
+  "expectTitleIncludes": "OFAC Specially Designated Nationals",
+  "expectMarkdownIncludes": [
+    "2026-11-23",
+    "19629",
+    "AEROCARIBBEAN AIRLINES",
+    "ANGLO-CARIBBEAN CO., LTD.",
+    "CUBA"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | Office of Foreign Assets Control</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://sanctionslistservice.ofac.treas.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This service is temporarily unavailable for maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-sdn-list",
+      "status": 200,
+      "payload": "<?xml version=\"1.0\"?><sdnList><publshInformation><Publish_Date>11/23/2026</Publish_Date><Record_Count>0</Record_Count></publshInformation></sdnList>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://ofac.treasury.gov/recent-actions",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

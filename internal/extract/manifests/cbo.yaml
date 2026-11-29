@@ -1,0 +1,31 @@
+# Shared Go + TypeScript Declarative Site Adapter: Congressional Budget Office (#290)
+id: cbo
+name: "Congressional Budget Office (CBO)"
+category: public-records
+description: "Extracts CBO publication and cost-estimate RSS feeds and HTML publication pages while cleanly classifying DataDome JS challenges as non-active."
+domains:
+  - www.cbo.gov
+  - cbo.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.cbo.gov/publications/all/rss.xml"
+  - "https://www.cbo.gov/publication/62899"
+
+routes:
+  - match:
+      pathPrefix: /publications/
+      pathSuffix: .xml
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+      maxBytes: 1048576
+    extract:
+      textMode: cbo_rss_xml
+
+htmlRoutes:
+  - id: cbo
+    match:
+      exactSegments: false
+    mode: cbo_html

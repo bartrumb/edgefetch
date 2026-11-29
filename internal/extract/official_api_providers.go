@@ -31,6 +31,8 @@ var dataGovAdapterIDSet = map[string]bool{
 	"college-scorecard":       true,
 	"nps":                     true,
 	"smithsonian-open-access": true,
+	"fcc-ecfs":                true,
+	"gsa-site-scanning":       true,
 }
 
 // DataGovAdapterIDs returns the sorted list of adapter IDs backed by api.data.gov (`DATA_GOV_API_KEY`).
@@ -344,6 +346,48 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Aliases:          []string{"strava", "STRAVA_ACCESS_TOKEN", "STRAVA_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
 	},
+	"trade-gov-csl": {
+		Provider:         "trade-gov-csl",
+		EnvKeyName:       "TRADE_GOV_CSL_API_KEY",
+		VaultProvider:    "trade-gov-csl",
+		Aliases:          []string{"TRADE_GOV_CSL_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "subscription-key"},
+	},
+	"dol-enforcement": {
+		Provider:         "dol-enforcement",
+		EnvKeyName:       "DOL_API_KEY",
+		VaultProvider:    "dol-enforcement",
+		Aliases:          []string{"DOL_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "X-API-KEY"},
+	},
+	"va-lighthouse-facilities": {
+		Provider:         "va-lighthouse-facilities",
+		EnvKeyName:       "VA_LIGHTHOUSE_API_KEY",
+		VaultProvider:    "va-lighthouse-facilities",
+		Aliases:          []string{"va-lighthouse", "va-facilities", "VA_LIGHTHOUSE_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "apikey"},
+	},
+	"healthcare-gov-marketplace": {
+		Provider:         "healthcare-gov-marketplace",
+		EnvKeyName:       "HEALTHCARE_GOV_API_KEY",
+		VaultProvider:    "healthcare-gov-marketplace",
+		Aliases:          []string{"healthcare-gov", "cms-marketplace", "HEALTHCARE_GOV_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "apikey"},
+	},
+	"usps-addresses": {
+		Provider:         "usps-addresses",
+		EnvKeyName:       "USPS_ACCESS_TOKEN",
+		VaultProvider:    "usps-addresses",
+		Aliases:          []string{"usps", "USPS_ACCESS_TOKEN", "USPS_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"carrier-tracking-official": {
+		Provider:         "carrier-tracking-official",
+		EnvKeyName:       "USPS_ACCESS_TOKEN",
+		VaultProvider:    "usps-addresses",
+		Aliases:          []string{"usps", "usps-addresses", "USPS_ACCESS_TOKEN", "USPS_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
 }
 
 // NormalizeAPIKeyUserID normalizes a Hub API-key vault user identifier.
@@ -486,7 +530,36 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 	return resolveWave3ProviderSpecForHostGo(base, host)
 }
 
-func resolveWave3ProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, _ string) OfficialAPIKeyProviderSpec {
+func resolveWave3ProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
+	if base.Provider == "carrier-tracking-official" {
+		if host == "apis.usps.com" || host == "apis-tem.usps.com" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "usps-addresses",
+				EnvKeyName:       "USPS_ACCESS_TOKEN",
+				VaultProvider:    "usps-addresses",
+				Aliases:          []string{"usps", "usps-addresses", "USPS_ACCESS_TOKEN", "USPS_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+			}
+		}
+		if host == "onlinetools.ups.com" || host == "wwwcie.ups.com" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "ups",
+				EnvKeyName:       "UPS_ACCESS_TOKEN",
+				VaultProvider:    "ups",
+				Aliases:          []string{"ups", "UPS_ACCESS_TOKEN", "UPS_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+			}
+		}
+		if host == "apis.fedex.com" || host == "apis-sandbox.fedex.com" {
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "fedex",
+				EnvKeyName:       "FEDEX_ACCESS_TOKEN",
+				VaultProvider:    "fedex",
+				Aliases:          []string{"fedex", "FEDEX_ACCESS_TOKEN", "FEDEX_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+			}
+		}
+	}
 	return base
 }
 
@@ -864,6 +937,28 @@ func encodeURIComponentJSGo(s string) string {
 	return sb.String()
 }
 
+// encodeURLSearchParamsJSGo implements WHATWG application/x-www-form-urlencoded byte serialization
+// matching JavaScript `new URLSearchParams([['k', s]]).toString().slice(2)` (`*` unescaped, `~` -> `%7E`, `' '` -> `+`).
+func encodeURLSearchParamsJSGo(s string) string {
+	const hexUpper = "0123456789ABCDEF"
+	var sb strings.Builder
+	sb.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if b == ' ' {
+			sb.WriteByte('+')
+		} else if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') ||
+			b == '*' || b == '-' || b == '.' || b == '_' {
+			sb.WriteByte(b)
+		} else {
+			sb.WriteByte('%')
+			sb.WriteByte(hexUpper[b>>4])
+			sb.WriteByte(hexUpper[b&0x0F])
+		}
+	}
+	return sb.String()
+}
+
 func isHexByteProviderGo(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'A' && b <= 'F') || (b >= 'a' && b <= 'f')
 }
@@ -962,10 +1057,12 @@ func RedactSecretsInBody(body string, secrets []string) string {
 		}
 		enc := encodeURIComponentJSGo(s)
 		encPlus := strings.ReplaceAll(enc, "%20", "+")
-		usp := url.QueryEscape(s)
+		usp := encodeURLSearchParamsJSGo(s)
 		uspSpacePct20 := strings.ReplaceAll(usp, "+", "%20")
+		goQ := url.QueryEscape(s)
+		goQSpacePct20 := strings.ReplaceAll(goQ, "+", "%20")
 		seen := map[string]bool{s: true}
-		for _, v := range []string{enc, encPlus, usp, uspSpacePct20} {
+		for _, v := range []string{enc, encPlus, usp, uspSpacePct20, goQ, goQSpacePct20} {
 			if v == "" || seen[v] {
 				continue
 			}

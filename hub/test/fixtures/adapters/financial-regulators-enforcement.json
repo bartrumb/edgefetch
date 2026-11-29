@@ -1,0 +1,35 @@
+{
+  "adapterId": "financial-regulators-enforcement",
+  "mode": "html",
+  "inputUrl": "https://www.cftc.gov/PressRoom/PressReleases/9331-26",
+  "mockPayload": "<!doctype html><html><head><title>CFTC Staff Issues Advisory Concerning the Use of Crypto Assets to Satisfy Financial Resources Requirements | CFTC</title><meta name=\"description\" content=\"CFTC Division of Market Oversight and Division of Clearing and Risk staff advisory.\"></head><body><main id=\"main-content\"><article about=\"/PressRoom/PressReleases/9331-26\"><div class=\"press-release\"><h1 class=\"press-release-title\">Release Number 9331-26</h1><h1><span>CFTC Staff Issues Advisory Concerning the Use of Crypto Assets to Satisfy Financial Resources Requirements</span></h1><p><b>November 23, 2026</b></p><div class=\"field--name-body\"><p>WASHINGTON — The Commodity Futures Trading Commission's Division of Market Oversight and Division of Clearing and Risk today issued a staff advisory explaining how derivatives clearing organizations may use crypto assets to meet financial resources requirements under CFTC Regulations 37.1301, 38.1101(a) and 39.11(a)(2).</p><a href=\"/PressRoom/PressReleases/9331-26/advisory.pdf\">Staff Advisory 26-11 PDF</a></div></div></article></main></body></html>",
+  "expectTitleIncludes": "CFTC Staff Issues Advisory",
+  "expectMarkdownIncludes": [
+    "Commodity Futures Trading Commission",
+    "9331-26",
+    "November 23, 2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><meta name=\"rx-contentitemname\" content=\"404\"><title>404 Page Not Found | OCC</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.cftc.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This website is undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

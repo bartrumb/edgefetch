@@ -1,0 +1,44 @@
+{
+  "adapterId": "cbp-cross-rulings",
+  "mode": "twin",
+  "inputUrl": "https://rulings.cbp.gov/api/ruling/N328640",
+  "expectedFetchUrl": "https://rulings.cbp.gov/api/ruling/N328640",
+  "mockPayload": "{\"rulingNumber\":\"N328640\",\"rulingDate\":\"2022-10-18\",\"category\":\"Classification\",\"tariffs\":[\"8712.00.1500\",\"8714.99.8000\"],\"subject\":\"The tariff classification of bicycle frame assemblies from Taiwan\",\"fullText\":\"Dear Import Specialist: In your letter dated October 3, 2022, you requested a tariff classification ruling on aluminum bicycle frame assemblies classified under subheading 8712.00.1500, Harmonized Tariff Schedule of the United States (HTSUS).\"}",
+  "expectTitleIncludes": "N328640",
+  "expectMarkdownIncludes": [
+    "N328640",
+    "8712.00.1500",
+    "2022-10-18",
+    "bicycle frame assemblies"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "\"Ruling with number 'N328640' was not found.\""
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rulings.cbp.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is temporarily unavailable for scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "security-params-missing-403",
+      "status": 403,
+      "inputUrl": "https://rulings.cbp.gov/api/search?term=bicycle",
+      "payload": "{\"message\":\"Security parameters are missing from this request context.\"}"
+    },
+    {
+      "name": "empty-angular-app-root",
+      "status": 200,
+      "inputUrl": "https://rulings.cbp.gov/search?term=bicycle",
+      "payload": "<!doctype html><html lang=\"en\" data-beasties-container><head><title>Customs Rulings Online Search System (CROSS)</title></head><body><app-root></app-root><script src=\"main.js\" type=\"module\"></script></body></html>"
+    }
+  ]
+}

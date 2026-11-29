@@ -1,0 +1,36 @@
+{
+  "adapterId": "cbo",
+  "mode": "twin",
+  "inputUrl": "https://www.cbo.gov/publications/all/rss.xml",
+  "expectedFetchUrl": "https://www.cbo.gov/publications/all/rss.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>CBO All Publications</title><link>https://www.cbo.gov/publications</link><item><title>Cost Estimate for H.R. 4120, Infrastructure Modernization Act</title><link>https://www.cbo.gov/publication/62899</link><pubDate>Wed, 25 Nov 2026 14:00:00 +0000</pubDate><description>CBO estimates enacting H.R. 4120 would increase direct spending by $1.4 billion over 2027-2036.</description></item></channel></rss>",
+  "expectTitleIncludes": "CBO All Publications",
+  "expectMarkdownIncludes": [
+    "Cost Estimate for H.R. 4120",
+    "https://www.cbo.gov/publication/62899",
+    "$1.4 billion"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.cbo.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Service temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "datadome-challenge",
+      "status": 403,
+      "payload": "<html><head><title>cbo.gov</title></head><body><p id=\"cmsg\">Please enable JS and disable any ad blocker</p><script data-cfasync=\"false\">var dd={'rt':'c','cid':'abc123','hsh':'xyz','host':'geo.captcha-delivery.com'}</script></body></html>"
+    }
+  ]
+}

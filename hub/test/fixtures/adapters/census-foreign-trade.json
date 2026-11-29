@@ -1,0 +1,40 @@
+{
+  "adapterId": "census-foreign-trade",
+  "mode": "html",
+  "inputUrl": "https://usatradeonline.census.gov/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><title>USA Trade Online — U.S. Census Bureau International Trade Statistics</title><meta name=\"description\" content=\"Official U.S. Census Bureau source for current and cumulative U.S. export and import trade data by HS commodity and country.\"></head><body><main><h1>USA Trade Online International Trade Portal</h1><p>Access monthly and annual U.S. Merchandise Trade statistics by Harmonized System (HS) code, NAICS, country, and customs district.</p><table><thead><tr><th>Dataset</th><th>Coverage</th><th>Classification</th></tr></thead><tbody><tr><td>U.S. Imports of Merchandise</td><td>Monthly 1992-Present</td><td>HS / HTS / NAICS</td></tr><tr><td>U.S. Exports of Merchandise</td><td>Monthly 1992-Present</td><td>Schedule B / HS / NAICS</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "USA Trade Online International Trade Portal",
+  "expectMarkdownIncludes": [
+    "Harmonized System",
+    "U.S. Imports of Merchandise",
+    "Schedule B"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://usatradeonline.census.gov/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This portal is undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "waf-request-rejected",
+      "status": 200,
+      "payload": "<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your administrator.<br><br>Your support ID is: 13979921161800255779</body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

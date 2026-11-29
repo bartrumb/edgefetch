@@ -1,0 +1,36 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "twin",
+  "inputUrl": "https://www.everycrsreport.com/reports/IN11532.html",
+  "expectedFetchUrl": "https://www.everycrsreport.com/reports/IN11532.json",
+  "mockPayload": "{\"id\":\"IN11532\",\"type\":\"CRS Insight\",\"typeId\":\"IN\",\"number\":\"IN11532\",\"active\":true,\"source\":\"EveryCRSReport\",\"versions\":[{\"date\":\"2026-10-14\",\"title\":\"Federal Grants and Cooperative Agreements: Overview\",\"summary\":\"Examines statutory authorities governing federal grants and cooperative agreements.\",\"sourceLink\":\"https://crsreports.congress.gov/product/pdf/IN/IN11532\",\"formats\":[{\"format\":\"PDF\",\"url\":\"https://www.everycrsreport.com/files/2026-10-14_IN11532.pdf\"},{\"format\":\"HTML\",\"url\":\"https://www.everycrsreport.com/reports/IN11532.html\"}]}]}",
+  "expectTitleIncludes": "Federal Grants and Cooperative Agreements",
+  "expectMarkdownIncludes": [
+    "IN11532",
+    "CRS Insight",
+    "2026-10-14"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.everycrsreport.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Under maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "adapterId": "cisa-advisories-ics",
+  "mode": "twin",
+  "inputUrl": "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
+  "expectedFetchUrl": "https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><rss version=\"2.0\"><channel><title>CISA ICS Advisories</title><link>https://www.cisa.gov/news-events/cybersecurity-advisories</link><item><title>ICSA-26-328-01 Example PLC Controller</title><link>https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01</link><pubDate>Tue, 24 Nov 2026 12:00:00 +0000</pubDate><description>&lt;p&gt;Addresses CVE-2026-41001. CSAF available at https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-328-01.json&lt;/p&gt;</description></item></channel></rss>",
+  "expectTitleIncludes": "CISA ICS Advisories",
+  "expectMarkdownIncludes": [
+    "ICSA-26-328-01",
+    "CVE-2026-41001",
+    "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | CISA</title><meta property=\"og:url\" content=\"https://www.cisa.gov/404\"></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.cisa.gov/error",
+      "payload": "<!doctype html><html><head><title>Error | CISA</title></head><body><h1>Application Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>CISA.gov is temporarily unavailable for scheduled maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-advisory-shell",
+      "status": 200,
+      "inputUrl": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

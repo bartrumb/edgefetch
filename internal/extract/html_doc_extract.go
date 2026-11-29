@@ -6276,6 +6276,9 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 	if opts.MaxScanChars > scanCap {
 		scanCap = opts.MaxScanChars
 	}
+	if !opts.IsFragment && isBgpHeNetBaseURLGo(baseURL) {
+		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
+	}
 	boundedRawHTML := truncateUTF8SafeFullDocGo(rawHTML, scanCap)
 	if strings.IndexByte(boundedRawHTML, 0) >= 0 {
 		boundedRawHTML = strings.ReplaceAll(boundedRawHTML, "\x00", "")

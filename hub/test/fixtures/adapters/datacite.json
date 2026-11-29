@@ -1,0 +1,43 @@
+{
+  "adapterId": "datacite",
+  "mode": "twin",
+  "inputUrl": "https://api.datacite.org/dois/10.5281/zenodo.24485086",
+  "expectedFetchUrl": "https://api.datacite.org/dois/10.5281/zenodo.24485086",
+  "mockPayload": "{\"data\":{\"id\":\"10.5281/zenodo.24485086\",\"type\":\"dois\",\"attributes\":{\"doi\":\"10.5281/zenodo.24485086\",\"titles\":[{\"title\":\"Open Benchmark Corpus for Multilingual Retrieval\"}],\"creators\":[{\"name\":\"Chen, Wei\"},{\"givenName\":\"Maria\",\"familyName\":\"Silva\"}],\"publisher\":\"Zenodo\",\"publicationYear\":2025,\"types\":{\"resourceTypeGeneral\":\"Dataset\"},\"descriptions\":[{\"description\":\"Curated multilingual retrieval benchmark covering 18 languages.\"}],\"url\":\"https://zenodo.org/records/24485086\"}}}",
+  "expectTitleIncludes": "Open Benchmark Corpus for Multilingual Retrieval",
+  "expectMarkdownIncludes": [
+    "10.5281/zenodo.24485086",
+    "Zenodo",
+    "Dataset",
+    "Chen, Wei"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[{\"status\":\"404\",\"title\":\"The resource you are looking for doesn't exist.\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://commons.datacite.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "queue-full-overload-html",
+      "status": 503,
+      "payload": "<html><head></head><body><h2>This website is under heavy load (queue full)</h2><p>Please try again later.</p></body></html>"
+    },
+    {
+      "name": "empty-nextjs-shell",
+      "status": 200,
+      "inputUrl": "https://commons.datacite.org/",
+      "payload": "<!doctype html><html><head><title>DataCite Commons</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

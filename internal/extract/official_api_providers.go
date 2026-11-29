@@ -388,6 +388,27 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Aliases:          []string{"usps", "usps-addresses", "USPS_ACCESS_TOKEN", "USPS_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
 	},
+	"core-ac": {
+		Provider:         "core-ac",
+		EnvKeyName:       "CORE_AC_API_KEY",
+		VaultProvider:    "core-ac",
+		Aliases:          []string{"CORE_AC_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"nasa-ads": {
+		Provider:         "nasa-ads",
+		EnvKeyName:       "NASA_ADS_API_KEY",
+		VaultProvider:    "nasa-ads",
+		Aliases:          []string{"adsabs", "NASA_ADS_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+	},
+	"semantic-scholar": {
+		Provider:         "semantic-scholar",
+		EnvKeyName:       "SEMANTIC_SCHOLAR_API_KEY",
+		VaultProvider:    "semantic-scholar",
+		Aliases:          []string{"s2", "SEMANTIC_SCHOLAR_API_KEY"},
+		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "x-api-key"},
+	},
 }
 
 // NormalizeAPIKeyUserID normalizes a Hub API-key vault user identifier.

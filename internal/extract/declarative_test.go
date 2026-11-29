@@ -1980,4 +1980,16 @@ func TestSetQueryParamsPreservesOrderWhenMatching(t *testing.T) {
 	if strings.Count(mDup.FetchURL, "format=") != 1 || !strings.Contains(mDup.FetchURL, "format=jsonv2") {
 		t.Fatalf("expected duplicate format param normalized to single format=jsonv2, got %q", mDup.FetchURL)
 	}
+
+	// Case-variant query param (e.g. ?EMAIL=alice@example.com on Unpaywall) MUST be stripped and replaced by canonical key.
+	upperEmail := "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?EMAIL=alice@example.com"
+	mEmail, okEmail := ResolveDeclarativeTwin(upperEmail)
+	if !okEmail || mEmail == nil {
+		t.Fatalf("expected declarative twin for %s", upperEmail)
+	}
+	if strings.Contains(strings.ToLower(mEmail.FetchURL), "alice") ||
+		strings.Contains(mEmail.FetchURL, "EMAIL=") ||
+		!strings.Contains(mEmail.FetchURL, "email=bot%40edgefetch.dev") {
+		t.Fatalf("expected ?EMAIL= stripped and replaced with email=bot@edgefetch.dev, got %q", mEmail.FetchURL)
+	}
 }

@@ -1,0 +1,44 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.figshare.com/v2/articles/35148283",
+  "expectedFetchUrl": "https://api.figshare.com/v2/articles/35148283",
+  "mockPayload": "{\"id\":35148283,\"title\":\"Global Climate Reanalysis Dataset 2020-2025\",\"doi\":\"10.6084/m9.figshare.35148283\",\"published_date\":\"2025-10-01T12:00:00Z\",\"license\":{\"name\":\"CC BY 4.0\"},\"authors\":[{\"full_name\":\"Alice Researcher\"},{\"full_name\":\"Bob Scientist\"}],\"tags\":[\"climate\",\"reanalysis\"],\"description\":\"Gridded atmospheric reanalysis measurements across global stations.\",\"url_public_html\":\"https://figshare.com/articles/dataset/Global_Climate_Reanalysis/35148283\",\"files\":[{\"name\":\"reanalysis.nc\"}]}",
+  "expectTitleIncludes": "Global Climate Reanalysis Dataset 2020-2025",
+  "expectMarkdownIncludes": [
+    "Figshare",
+    "10.6084/m9.figshare.35148283",
+    "Alice Researcher",
+    "CC BY 4.0"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Entity not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://zenodo.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "figshare-202-empty-waf",
+      "status": 202,
+      "inputUrl": "https://figshare.com/",
+      "payload": ""
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://zenodo.org/records/0",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

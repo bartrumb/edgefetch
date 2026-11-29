@@ -1,0 +1,36 @@
+{
+  "adapterId": "security-txt",
+  "mode": "twin",
+  "inputUrl": "https://www.cloudflare.com/.well-known/security.txt",
+  "expectedFetchUrl": "https://www.cloudflare.com/.well-known/security.txt",
+  "mockPayload": "Contact: https://hackerone.com/cloudflare\nContact: mailto:security@cloudflare.com\nExpires: 2027-06-30T23:59:59Z\nEncryption: https://www.cloudflare.com/gpg-key.asc\nPreferred-Languages: en\nCanonical: https://www.cloudflare.com/.well-known/security.txt\nPolicy: https://www.cloudflare.com/disclosure-policy/\n",
+  "expectTitleIncludes": "security.txt",
+  "expectMarkdownIncludes": [
+    "https://hackerone.com/cloudflare",
+    "mailto:security@cloudflare.com",
+    "2027-06-30"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.cloudflare.com/error",
+      "payload": "<!doctype html><html><head><title>Error</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Temporarily unavailable for maintenance.</p></body></html>"
+    },
+    {
+      "name": "missing-contact-directive",
+      "status": 200,
+      "payload": "# Just a comment without Contact\nExpires: 2027-06-30T23:59:59Z\n"
+    }
+  ]
+}

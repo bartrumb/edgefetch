@@ -1,0 +1,44 @@
+# Shared Go + TypeScript Declarative Site Adapter: Bugzilla (#330)
+id: bugzilla
+name: Bugzilla Issue Tracker
+category: developer
+description: "Universal Bugzilla extractor supporting direct /rest/bug/ JSON endpoints and robots-compliant /show_bug.cgi SSR HTML extraction without rewriting /show_bug.cgi to /rest/."
+domains:
+  - bugzilla.kernel.org
+  - bugzilla.mozilla.org
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 3000
+exampleUrls:
+  - "https://bugzilla.kernel.org/rest/bug/218000"
+  - "https://bugzilla.kernel.org/show_bug.cgi?id=218000"
+  - "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"
+
+routes:
+  - match:
+      anyOf:
+        - pathPrefix: /rest/bug/
+        - pathPrefix: /bugzilla/rest/bug/
+      excludeSegmentSuffixes:
+        - .html
+        - .htm
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: bugzilla_json
+
+htmlRoutes:
+  - id: bugzilla
+    match:
+      anyOf:
+        - pathEquals:
+            - /show_bug.cgi
+            - /bugzilla/show_bug.cgi
+          queryParams:
+            - name: id
+              param: bugId
+              charset: pkg
+    mode: bugzilla_html

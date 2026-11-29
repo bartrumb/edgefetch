@@ -1,0 +1,26 @@
+# Shared Go + TypeScript Declarative Site Adapter: RFC 9116 security.txt (#322)
+id: security-txt
+name: RFC 9116 security.txt Vulnerability Disclosure
+category: developer
+description: "Universal RFC 9116 /.well-known/security.txt and /security.txt parser extracting Contact, Expires, Encryption, Policy, Canonical, Acknowledgments, and CSAF directives with strict Contact validation."
+domains:
+  - www.cloudflare.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://www.cloudflare.com/.well-known/security.txt"
+  - "https://github.com/.well-known/security.txt"
+
+routes:
+  - match:
+      exactSegments: true
+      pathEquals:
+        - /.well-known/security.txt
+        - /security.txt
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 262144
+    extract:
+      textMode: security_txt_text

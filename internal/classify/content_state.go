@@ -90,10 +90,10 @@ var (
 
 	reClosedPostingCSGo            = newLazyRegexp(`(?i)\b(?:this\s+(?:job|position|role|posting)\s+(?:is\s+no\s+longer|has\s+been\s+(?:filled|closed))|(?:this\s+)?job\s+board\s+(?:is\s+(?:currently\s+)?(?:disabled|unavailable)|does\s+not\s+exist)|no\s+longer\s+accepting\s+applications|position\s+has\s+been\s+filled|job\s+is\s+no\s+longer\s+(?:open|available|active)|sorry,\s*this\s+job\s+(?:opening\s+)?is\s+closed)\b`)
 	reSoft404H1CSGo                = newLazyRegexp(`(?m)^#\s+([^\n]+)`)
-	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|page\s+not\s+found|job\s+not\s+found|post(?:ing)?\s+not\s+found|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist)\b`)
+	reNotFoundHeadingCSGo          = newLazyRegexp(`(?i)\b(?:404\b|(?:page|job|post(?:ing)?|plugin|module|extension)\s+not\s+found|item\s+not\s+available|couldn['’]t\s+find\s+(?:that|this)\s+page|page\s+doesn['’]t\s+exist|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
 	reNotFound404StatusHeadingCSGo = newLazyRegexp(`(?i)\bnot\s+found\b`)
 	reUnambiguousErrorTitleCSGo    = newLazyRegexp(`(?i)^(?:(?:error\s+)?404(?:\s*[-:|–—]\s*.*)?|(?:error\s+)?404\s*(?:page\s+)?not\s+found(?:\s*[-:|–—]\s*.*)?|page\s+not\s+found(?:\s*[-:|–—]\s*.*)?|not\s+found(?:\s*[-:|–—]\s*.*)?)$`)
-	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page)\b`)
+	reNotFoundBodyCSGo             = newLazyRegexp(`(?i)\b(?:the\s+page\s+you\s+(?:requested|are\s+looking\s+for)\s+(?:could\s+not\s+be\s+found|does\s+not\s+exist)|error\s+404|we\s+can['’]t\s+seem\s+to\s+find\s+the\s+page|this\s+item\s+is\s+no\s+longer\s+available|invalid\s+as(?:\s+specified)?|not\s+a\s+valid\s+asn)\b`)
 	reForumStatusSoft404CSGo       = newLazyRegexp(`(?is)(?:\bvbulletin\s+message\b.{0,200}?\b(?:no|invalid)\s+(?:thread|forum|post)\s+specified\b|\bthe\s+discussion\s+you\s+requested\s+could\s+not\s+be\s+found\b)`)
 	reStatusPageNotFoundJSONCSGo   = newLazyRegexp(`(?is)"error"\s*:\s*"status page not found"`)
 	reMetaErrorPageDescCSGo        = newLazyRegexp(`(?is)<meta\b[^>]*\bcontent\s*=\s*["'][^"']{0,200}\berror\s+page\b[^"']*["']`)
@@ -733,7 +733,7 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 	}
 
 	sample := capStringBytesUTF8CSGo(rawBody, 98_304)
-	noComments := reWafHTMLComments.ReplaceAllString(sample, " ")
+	noComments := stripHTMLCommentsLinearCSGo(sample)
 	visibleClean := reVisibleDropBlocksCSGo.ReplaceAllString(noComments, " ")
 	visibleWords := countWordsFromHTMLCSGo(visibleClean)
 	if in.RawHTML == "" && in.VisibleText != "" {
@@ -1064,7 +1064,7 @@ func scanOpenTagsLinearCSGo(rawHTML, targetTagLower string, maxBytes int, onTag 
 }
 
 func scanIframesInternalCSGo(rawHTML, pageURL string, anyRelativeShell bool) (IframeScanResult, bool) {
-	if rawHTML == "" || !strings.Contains(strings.ToLower(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)), "<iframe") {
+	if rawHTML == "" || indexFoldASCIICSGo(capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo), "<iframe") < 0 {
 		return IframeScanResult{}, false
 	}
 
@@ -2052,19 +2052,42 @@ func isStatusIOErrorJSONBody(raw string) bool {
 	return reStatusPageNotFoundJSONCSGo.MatchString(low)
 }
 
-func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
-	stripped := cleanVisibleHTML
-	if strings.Contains(stripped, "<!--") {
-		stripped = reWafHTMLComments.ReplaceAllString(stripped, " ")
+func stripHTMLCommentsLinearCSGo(s string) string {
+	first := strings.Index(s, "<!--")
+	if first < 0 {
+		return s
 	}
-	low := strings.ToLower(stripped)
-	if strings.Contains(low, "</head") {
+	var sb strings.Builder
+	sb.Grow(len(s) / 2)
+	pos := 0
+	for pos < len(s) {
+		rel := strings.Index(s[pos:], "<!--")
+		if rel < 0 {
+			sb.WriteString(s[pos:])
+			break
+		}
+		start := pos + rel
+		endRel := strings.Index(s[start+4:], "-->")
+		if endRel < 0 {
+			sb.WriteString(s[pos:])
+			break
+		}
+		sb.WriteString(s[pos:start])
+		sb.WriteByte(' ')
+		pos = start + 4 + endRel + 3
+	}
+	return sb.String()
+}
+
+func stripVisibleSoft404NoiseCSGo(cleanVisibleHTML string) string {
+	stripped := stripHTMLCommentsLinearCSGo(cleanVisibleHTML)
+	if indexFoldASCIICSGo(stripped, "</head") >= 0 {
 		stripped = reHeadBlockCSGo.ReplaceAllString(stripped, " ")
 	}
-	if strings.Contains(low, "</pre") ||
-		strings.Contains(low, "</code") ||
-		strings.Contains(low, "</blockquote") ||
-		strings.Contains(low, "</textarea") {
+	if indexFoldASCIICSGo(stripped, "</pre") >= 0 ||
+		indexFoldASCIICSGo(stripped, "</code") >= 0 ||
+		indexFoldASCIICSGo(stripped, "</blockquote") >= 0 ||
+		indexFoldASCIICSGo(stripped, "</textarea") >= 0 {
 		stripped = reScrubDomBlocksCSGo.ReplaceAllString(stripped, " ")
 	}
 	return stripped
@@ -2337,8 +2360,24 @@ func isXMLShortErrorShellCSGo(raw string) bool {
 	return strings.Contains(low, "<error") && strings.Contains(low, "</error>")
 }
 
+func hasSecurityTxtContactCSGo(raw string) bool {
+	for _, line := range strings.Split(raw, "\n") {
+		clean := strings.TrimSpace(strings.TrimPrefix(line, "\uFEFF"))
+		if clean == "" || strings.HasPrefix(clean, "#") {
+			continue
+		}
+		if len(clean) >= 8 && strings.EqualFold(clean[:8], "contact:") && strings.TrimSpace(clean[8:]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func isEmptyJSONResponseShellCSGo(raw string) bool {
-	trimmed := strings.TrimSpace(raw)
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(raw), "\uFEFF"))
+	if strings.HasPrefix(trimmed, ")]}'") {
+		trimmed = strings.TrimSpace(trimmed[4:])
+	}
 	if len(trimmed) < 2 || len(trimmed) > 8192 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return false
 	}
@@ -2373,9 +2412,10 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 					}
 				}
 				isPaginationIndex := lk == "page" || lk == "pages" || lk == "per_page" ||
-					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top" || lk == "start"
+					lk == "limit" || lk == "offset" || lk == "skip" || lk == "top" || lk == "start" ||
+					lk == "status-code" || lk == "status_code"
 				isMetaKey := inMeta || isPaginationIndex || lk == "meta" || lk == "metadata" || lk == "pagination" ||
-					lk == "total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
+					lk == "total" || lk == "@total" || lk == "totalrecords" || lk == "total_records" || lk == "total-count" ||
 					lk == "total_count" || lk == "totalpages" || lk == "recordcount" || lk == "hit_count" ||
 					lk == "num_results" || lk == "resultcount" || lk == "section" ||
 					lk == "searchresultcount" || lk == "searchresultcountall" || lk == "totalcount" ||
@@ -2384,10 +2424,11 @@ func isEmptyJSONResponseShellCSGo(raw string) bool {
 					lk == "numbermatched" || lk == "numberreturned" ||
 					lk == "next" || lk == "previous" || lk == "@odata.context" ||
 					lk == "count" || lk == "value" || lk == "api_version" || lk == "version" || lk == "status"
-				isContainerKey := lk == "hits" || lk == "results" || lk == "data" || lk == "items" ||
+				isContainerKey := lk == "hits" || lk == "result" || lk == "results" || lk == "response" || lk == "data" || lk == "items" ||
 					lk == "records" || lk == "rows" || lk == "organizations" || lk == "opportunitiesdata" ||
 					lk == "recdata" || lk == "idgroup" || lk == "features" || lk == "docs" ||
 					lk == "entries" || lk == "feeds" || lk == "products" || lk == "itemsummaries" ||
+					lk == "vulnerabilities" ||
 					lk == "playlist" || lk == "media" || lk == "searchresult" || lk == "searchresultitems" ||
 					lk == "getpressreleaselistresult" || lk == "geteventlistresult" ||
 					lk == "_embedded"
@@ -2683,7 +2724,10 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 					(countWordsFromTextCSGo(visibleBody) < 30 &&
 						strings.EqualFold(strings.TrimSpace(title), "Application Error") &&
 						(strings.Contains(strings.ToLower(visibleBody), "system error") ||
-							strings.Contains(strings.ToLower(visibleBody), "unexpected error")))) {
+							strings.Contains(strings.ToLower(visibleBody), "unexpected error"))) ||
+					(countWordsFromTextCSGo(visibleBody) < 10 &&
+						strings.Contains(strings.ToLower(finalURL), "bgp.he.net") &&
+						strings.Contains(strings.ToLower(visibleBody), "invalid as"))) {
 				isNotFoundBody = true
 			}
 		}
@@ -2906,6 +2950,35 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				Confidence: 0.90,
 			}
 		}
+		if words < 80 && !strings.Contains(proseOnly, "| API Key |") && strings.Contains(strings.ToLower(finalURL), "apis.guru/v2/list.json") {
+			trimmedPrefix := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(rawHTML), "\uFEFF"))
+			if strings.HasPrefix(trimmedPrefix, "{") {
+				var completeObj any
+				if err := json.Unmarshal([]byte(trimmedPrefix), &completeObj); err != nil {
+					return ContentStateResult{
+						State:      "empty_shell",
+						Reason:     "Truncated APIs.guru list.json prefix contains 0 complete API entries.",
+						Confidence: 0.90,
+					}
+				}
+			}
+		}
+	}
+	if status >= 200 && status < 300 && words < 80 {
+		if strings.Contains(proseOnly, "No matching KEV entry found for ") {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "CISA KEV CVE filter matched 0 catalog entries.",
+				Confidence: 0.90,
+			}
+		}
+		if strings.Contains(proseOnly, "No complete API entries fit within the bounded prefix.") {
+			return ContentStateResult{
+				State:      "empty_shell",
+				Reason:     "Truncated APIs.guru list.json prefix contains 0 complete API entries.",
+				Confidence: 0.90,
+			}
+		}
 	}
 	if status >= 200 && status < 300 && rawHTML != "" {
 		if isLaserficheEmptyShellCSGo(finalURL, rawHTML) {
@@ -2920,6 +2993,24 @@ func ClassifyContentState(status int, rawHTML, markdown, finalURL, title string)
 				State:      "empty_shell",
 				Reason:     "Accela Citizen Access Default.aspx / Message Bar shell without permit data.",
 				Confidence: 0.90,
+			}
+		}
+	}
+	if status >= 200 && status < 300 {
+		if secU, err := url.Parse(strings.TrimSpace(finalURL)); err == nil &&
+			strings.HasSuffix(strings.ToLower(secU.Path), "/security.txt") {
+			secBody := rawHTML
+			if secBody == "" {
+				secBody = markdown
+			}
+			if secBody != "" &&
+				!strings.Contains(strings.ToLower(secBody), "<html") &&
+				!hasSecurityTxtContactCSGo(secBody) {
+				return ContentStateResult{
+					State:      "empty_shell",
+					Reason:     "RFC 9116 security.txt response lacks any required Contact: directive.",
+					Confidence: 0.90,
+				}
 			}
 		}
 	}

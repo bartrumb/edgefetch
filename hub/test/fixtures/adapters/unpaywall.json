@@ -1,0 +1,39 @@
+{
+  "adapterId": "unpaywall",
+  "mode": "twin",
+  "inputUrl": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
+  "expectedFetchUrl": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot%40edgefetch.dev",
+  "mockPayload": "{\"doi\":\"10.1038/s41586-021-03819-2\",\"title\":\"Highly accurate protein structure prediction with AlphaFold\",\"is_oa\":true,\"oa_status\":\"hybrid\",\"journal_name\":\"Nature\",\"publisher\":\"Springer Science and Business Media LLC\",\"published_date\":\"2021-07-15\",\"genre\":\"journal-article\",\"best_oa_location\":{\"url\":\"https://www.nature.com/articles/s41586-021-03819-2\",\"url_for_pdf\":\"https://www.nature.com/articles/s41586-021-03819-2.pdf\",\"license\":\"cc-by\",\"host_type\":\"publisher\",\"version\":\"publishedVersion\"},\"oa_locations\":[{\"url\":\"https://www.nature.com/articles/s41586-021-03819-2\",\"url_for_pdf\":\"https://www.nature.com/articles/s41586-021-03819-2.pdf\",\"license\":\"cc-by\",\"host_type\":\"publisher\",\"version\":\"publishedVersion\"}],\"z_authors\":[{\"given\":\"John\",\"family\":\"Jumper\"},{\"given\":\"Richard\",\"family\":\"Evans\"}]}",
+  "expectTitleIncludes": "Highly accurate protein structure prediction with AlphaFold",
+  "expectMarkdownIncludes": [
+    "10.1038/s41586-021-03819-2",
+    "hybrid",
+    "Nature",
+    "John Jumper",
+    "cc-by"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":true,\"HTTP_status_code\":404,\"message\":\"DOI 10.9999/missing not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.unpaywall.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://unpaywall.org/",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

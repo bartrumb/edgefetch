@@ -1,0 +1,29 @@
+# Shared Go + TypeScript Declarative Site Adapter: Gerrit Code Review (#329)
+id: gerrit
+name: Gerrit Code Review
+category: developer
+description: "Universal Gerrit Code Review JSON extractor for /changes/ and /r/changes/ endpoints with linear XSSI )]}' prefix stripping and Crawl-delay pacing."
+domains:
+  - review.opendev.org
+  - gerrit.wikimedia.org
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 2000
+exampleUrls:
+  - "https://review.opendev.org/changes/?q=status:merged&n=2"
+  - "https://review.opendev.org/changes/1010181/detail"
+  - "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"
+
+routes:
+  - match:
+      anyOf:
+        - pathPrefix: /changes/
+        - pathPrefix: /r/changes/
+        - pathPrefix: /gerrit/changes/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      textMode: gerrit_json

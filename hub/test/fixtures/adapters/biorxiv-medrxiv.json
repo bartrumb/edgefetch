@@ -1,0 +1,44 @@
+{
+  "adapterId": "biorxiv-medrxiv",
+  "mode": "twin",
+  "inputUrl": "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json",
+  "expectedFetchUrl": "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json",
+  "mockPayload": "{\"messages\":[{\"status\":\"ok\"}],\"collection\":[{\"doi\":\"10.1101/2020.09.02.278911\",\"title\":\"Genomic surveillance of viral transmission clusters\",\"authors\":\"Smith, A.; Jones, B.\",\"date\":\"2020-09-03\",\"version\":\"1\",\"category\":\"Microbiology\",\"server\":\"bioRxiv\",\"license\":\"cc_by\",\"published\":\"10.1038/s41564-020-00800-0\",\"jatsxml\":\"https://www.biorxiv.org/content/early/2020/09/03/2020.09.02.278911.source.xml\",\"abstract\":\"High-throughput genomic sequencing provides insights into viral transmission dynamics.\"}]}",
+  "expectTitleIncludes": "Genomic surveillance of viral transmission clusters",
+  "expectMarkdownIncludes": [
+    "10.1101/2020.09.02.278911",
+    "bioRxiv",
+    "Microbiology",
+    "2020-09-03"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"messages\":[{\"status\":\"DOI not recognizable\"}],\"collection\":[]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://www.biorxiv.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "medrxiv-cloudflare-challenge",
+      "status": 403,
+      "inputUrl": "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1",
+      "payload": "<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

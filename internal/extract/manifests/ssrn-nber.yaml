@@ -1,0 +1,24 @@
+# Shared Go + TypeScript Declarative Site Adapter: NBER & SSRN (#314)
+id: ssrn-nber
+name: NBER Working Papers & SSRN
+category: research-health
+description: "Extracts NBER working paper bibliographic metadata and abstracts (citation_* metas + DOM) and SSRN abstract metadata with strict Cloudflare challenge rejection."
+domains:
+  - www.nber.org
+  - nber.org
+  - papers.ssrn.com
+auth_mode: html
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.nber.org/papers/w30000"
+  - "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630"
+
+htmlRoutes:
+  - id: ssrn-nber
+    match:
+      hosts:
+        - www.nber.org
+        - nber.org
+        - papers.ssrn.com
+      exactSegments: false
+    mode: ssrn_nber_html

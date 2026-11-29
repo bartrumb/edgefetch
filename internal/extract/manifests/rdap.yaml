@@ -1,0 +1,62 @@
+# Shared Go + TypeScript Declarative Site Adapter: RDAP Registration Data (#325)
+id: rdap
+name: RDAP (Registration Data Access Protocol)
+category: developer
+description: "Universal RFC 9083 RDAP JSON extractor for domain, IP, autnum, and entity lookups across RIRs/registries plus IANA RDAP bootstrap registries."
+domains:
+  - rdap.verisign.com
+  - rdap.arin.net
+  - rdap.apnic.net
+  - rdap.db.ripe.net
+  - rdap.ripe.net
+  - rdap.lacnic.net
+  - rdap.afrinic.net
+  - data.iana.org
+  - rdap.org
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://rdap.verisign.com/com/v1/domain/example.com"
+  - "https://rdap.arin.net/registry/autnum/13335"
+  - "https://rdap.apnic.net/ip/1.1.1.1"
+  - "https://rdap.db.ripe.net/ip/193.0.0.193"
+  - "https://data.iana.org/rdap/dns.json"
+
+routes:
+  - match:
+      hosts:
+        - data.iana.org
+      exactSegments: false
+      pathPrefix: /rdap/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    extract:
+      jsonMode: rdap_bootstrap_json
+
+  - match:
+      hosts:
+        - "rdap.*"
+        - "*.rdap.org"
+        - pubapi.registry.google
+      exactSegments: false
+      anyOf:
+        - pathPrefix: /domain/
+        - pathPrefix: /ip/
+        - pathPrefix: /autnum/
+        - pathPrefix: /entity/
+        - pathContainsSegment: domain
+        - pathContainsSegment: ip
+        - pathContainsSegment: autnum
+        - pathContainsSegment: entity
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/rdap+json, application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: rdap_json

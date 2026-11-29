@@ -1,0 +1,37 @@
+{
+  "adapterId": "orcid",
+  "mode": "twin",
+  "inputUrl": "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record",
+  "expectedFetchUrl": "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record",
+  "mockPayload": "{\"orcid-identifier\":{\"uri\":\"https://orcid.org/0000-0002-1825-0097\",\"path\":\"0000-0002-1825-0097\"},\"person\":{\"name\":{\"given-names\":{\"value\":\"Josiah\"},\"family-name\":{\"value\":\"Carberry\"},\"credit-name\":{\"value\":\"Josiah Stinkney Carberry\"}},\"biography\":{\"content\":\"Professor of Psychoceramics at Brown University.\"},\"researcher-urls\":{\"researcher-url\":[{\"url\":{\"value\":\"https://library.brown.edu/\"}}]}},\"activities-summary\":{\"employments\":{\"affiliation-group\":[{\"summaries\":[{\"employment-summary\":{\"organization\":{\"name\":\"Brown University\"},\"role-title\":\"Professor of Psychoceramics\",\"start-date\":{\"year\":{\"value\":\"1929\"}}}}]}]},\"works\":{\"group\":[{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"Cracked Pots and Ancient Ceramics\"}},\"type\":\"journal-article\",\"publication-date\":{\"year\":{\"value\":\"1955\"}}}]}]}}}",
+  "expectTitleIncludes": "Josiah Stinkney Carberry",
+  "expectMarkdownIncludes": [
+    "0000-0002-1825-0097",
+    "Brown University",
+    "Cracked Pots and Ancient Ceramics"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error-code\":9016,\"developer-message\":\"ORCID iD not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://orcid.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-angular-csr-shell",
+      "status": 200,
+      "inputUrl": "https://orcid.org/0000-0002-1825-0097",
+      "payload": "<!doctype html><html lang=\"en\"><head><title>ORCID</title><meta name=\"robots\" content=\"[ROBOTS_PARAMETERS]\"></head><body><app-root></app-root><script src=\"main.js\" type=\"module\"></script></body></html>"
+    }
+  ]
+}

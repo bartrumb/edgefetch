@@ -8,16 +8,27 @@
  * must prove what production selects, not what a parallel implementation selects.
  */
 
+import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import type { PostFetchSiteResult } from '../src/extractors/types';
 import { callCoreWasmRawMetaPair } from '../src/wasm-bridge';
 
 /** Runs Go post-fetch htmlRoute selection for `baseUrl`; returns the first non-empty extraction or `null`. */
 export function postExtractHtml(rawHtml: string, baseUrl: string | undefined, currentMd = ''): PostFetchSiteResult | null {
   if (!baseUrl) return null;
+  let html = String(rawHtml ?? '');
+  if (html.length > 1_048_576) {
+    const pol = resolveAdapterPolicyForUrl(baseUrl);
+    if (pol.maxFetchBytes && pol.maxFetchBytes > 0 && html.length > pol.maxFetchBytes) {
+      let end = pol.maxFetchBytes;
+      const last = html.charCodeAt(end - 1);
+      if (last >= 0xd800 && last <= 0xdbff) end--;
+      html = html.slice(0, end);
+    }
+  }
   const res = callCoreWasmRawMetaPair<{ ok: boolean; result?: PostFetchSiteResult }>(
     'post_extract_html',
     { baseUrl },
-    String(rawHtml ?? ''),
+    html,
     String(currentMd ?? ''),
   );
   return res.ok && res.result && res.result.markdown.trim() ? res.result : null;

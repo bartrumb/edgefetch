@@ -1,0 +1,71 @@
+# Shared Go + TypeScript Declarative Site Adapter: endoflife.date (#338)
+id: endoflife-date
+name: endoflife.date Lifecycle Registry
+category: developer
+description: "Extracts product release cycles, EOL dates, LTS windows, and latest versions from endoflife.date v1/legacy JSON APIs and SSR product pages."
+domains:
+  - endoflife.date
+auth_mode: pub
+exampleUrls:
+  - "https://endoflife.date/api/python.json"
+  - "https://endoflife.date/api/v1/products/python/"
+  - "https://endoflife.date/python"
+
+routes:
+  - match:
+      hosts:
+        - endoflife.date
+      pathPrefix: /api/v1/products/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: endoflife_json
+
+  - match:
+      hosts:
+        - endoflife.date
+      pathPrefix: /api/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: endoflife_json
+
+  - match:
+      hosts:
+        - endoflife.date
+      exactSegments: true
+      pathSegments:
+        - param: product
+          charset: pkg
+          reserved:
+            - api
+            - docs
+            - calendar
+            - tags
+            - categories
+            - assets
+            - feed.xml
+            - robots.txt
+            - sitemap.xml
+    twin:
+      fetchUrl: "https://endoflife.date/api/v1/products/{product}/"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    extract:
+      jsonMode: endoflife_json
+
+htmlRoutes:
+  - id: endoflife-date
+    match:
+      hosts:
+        - endoflife.date
+      exactSegments: false
+    mode: endoflife_html

@@ -1,0 +1,44 @@
+{
+  "adapterId": "ror",
+  "mode": "twin",
+  "inputUrl": "https://api.ror.org/v2/organizations/03yrm5c26",
+  "expectedFetchUrl": "https://api.ror.org/v2/organizations/03yrm5c26",
+  "mockPayload": "{\"id\":\"https://ror.org/03yrm5c26\",\"domains\":[\"cdlib.org\"],\"established\":1997,\"status\":\"active\",\"types\":[\"archive\",\"funder\"],\"names\":[{\"lang\":\"en\",\"types\":[\"ror_display\",\"label\"],\"value\":\"California Digital Library\"},{\"lang\":\"en\",\"types\":[\"acronym\"],\"value\":\"CDL\"}],\"links\":[{\"type\":\"website\",\"value\":\"https://cdlib.org\"}],\"locations\":[{\"geonames_details\":{\"name\":\"Oakland\",\"country_subdivision_name\":\"California\",\"country_name\":\"United States\"}}],\"external_ids\":[{\"type\":\"grid\",\"preferred\":\"grid.463323.3\",\"all\":[\"grid.463323.3\"]}]}",
+  "expectTitleIncludes": "California Digital Library",
+  "expectMarkdownIncludes": [
+    "03yrm5c26",
+    "cdlib.org",
+    "Oakland, California, United States",
+    "grid: grid.463323.3"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[\"ROR ID 000000000 does not exist\"]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://ror.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "vercel-security-checkpoint",
+      "status": 429,
+      "inputUrl": "https://ror.org/03yrm5c26",
+      "payload": "<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>We're verifying your browser before proceeding.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://ror.org/03yrm5c26",
+      "payload": "<!doctype html><html><head><title>ROR</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

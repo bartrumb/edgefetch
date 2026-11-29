@@ -1,0 +1,36 @@
+{
+  "adapterId": "ansible-puppet-forge",
+  "mode": "html",
+  "inputUrl": "https://forge.puppet.com/modules/puppetlabs/stdlib",
+  "mockPayload": "<!doctype html><html><head><title>puppetlabs/stdlib | Puppet Forge</title></head><body><script id=\"__NEXT_DATA__\" type=\"application/json\">{\"props\":{\"pageProps\":{\"module\":{\"slug\":\"puppetlabs-stdlib\",\"name\":\"stdlib\",\"owner\":{\"username\":\"puppetlabs\"},\"downloads\":185000000,\"feedback_score\":92,\"endorsement\":\"supported\",\"supported\":true,\"updated_at\":\"2026-10-18T14:00:00Z\",\"homepage_url\":\"https://github.com/puppetlabs/puppetlabs-stdlib\",\"current_release\":{\"version\":\"9.6.0\",\"metadata\":{\"summary\":\"Standard library of resources for Puppet modules.\",\"license\":\"Apache-2.0\",\"source\":\"https://github.com/puppetlabs/puppetlabs-stdlib\"}}}}}}</script></body></html>",
+  "expectTitleIncludes": "puppetlabs-stdlib",
+  "expectMarkdownIncludes": [
+    "9.6.0",
+    "puppetlabs",
+    "Apache-2.0",
+    "185000000"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Module not found | Puppet Forge</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://forge.puppet.com/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-next-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Puppet Forge</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

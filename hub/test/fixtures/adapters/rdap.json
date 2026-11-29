@@ -1,0 +1,37 @@
+{
+  "adapterId": "rdap",
+  "mode": "twin",
+  "inputUrl": "https://rdap.verisign.com/com/v1/domain/example.com",
+  "expectedFetchUrl": "https://rdap.verisign.com/com/v1/domain/example.com",
+  "mockPayload": "{\"objectClassName\":\"domain\",\"handle\":\"2336799_DOMAIN_COM-VRSN\",\"ldhName\":\"EXAMPLE.COM\",\"status\":[\"client delete prohibited\",\"client transfer prohibited\",\"client update prohibited\"],\"events\":[{\"eventAction\":\"registration\",\"eventDate\":\"1995-08-14T04:00:00Z\"},{\"eventAction\":\"expiration\",\"eventDate\":\"2027-08-13T04:00:00Z\"}],\"nameservers\":[{\"objectClassName\":\"nameserver\",\"ldhName\":\"A.IANA-SERVERS.NET\"},{\"objectClassName\":\"nameserver\",\"ldhName\":\"B.IANA-SERVERS.NET\"}],\"entities\":[{\"objectClassName\":\"entity\",\"handle\":\"376\",\"roles\":[\"registrar\"],\"vcardArray\":[\"vcard\",[[\"fn\",{},\"text\",\"RESERVED-Internet Assigned Numbers Authority\"]]]}]}",
+  "expectTitleIncludes": "RDAP (domain) — EXAMPLE.COM",
+  "expectMarkdownIncludes": [
+    "2336799_DOMAIN_COM-VRSN",
+    "A.IANA-SERVERS.NET",
+    "1995-08-14",
+    "RESERVED-Internet Assigned Numbers Authority"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorCode\":404,\"title\":\"Not Found\",\"description\":[\"Domain not found\"]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rdap.verisign.com/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>RDAP service temporarily unavailable for maintenance.</p></body></html>"
+    },
+    {
+      "name": "rdap-error-400",
+      "status": 400,
+      "payload": "{\"errorCode\":400,\"title\":\"Bad Request\"}"
+    }
+  ]
+}

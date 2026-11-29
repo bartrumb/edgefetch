@@ -2633,6 +2633,16 @@ func buildResolvedTwinURLGo(route DeclarativeRouteSpec, u *url.URL, host string,
 				}
 			}
 			for k, v := range twin.SetQueryParams {
+				var toDelete []string
+				for existingKey := range q {
+					if existingKey != k && strings.EqualFold(existingKey, k) {
+						toDelete = append(toDelete, existingKey)
+					}
+				}
+				for _, dk := range toDelete {
+					q.Del(dk)
+					queryModified = true
+				}
 				if q.Get(k) != v || len(q[k]) != 1 {
 					q.Set(k, v)
 					queryModified = true
@@ -5065,6 +5075,15 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 	if IsWave3RegulatorsHealthTextMode(ext.TextMode) {
 		return FormatWave3RegulatorsHealthTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
+	if IsWave3ScholarlyTextMode(ext.TextMode) {
+		return FormatWave3ScholarlyTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if isWave3SecurityIntelTextMode(ext.TextMode) {
+		return formatWave3SecurityIntelText(ext.TextMode, rawBody, m.params, m.origURL)
+	}
+	if IsWave3DevInfraTextMode(ext.TextMode) {
+		return FormatWave3DevInfraTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
+	}
 	if ext.JSONSource == "inertia_data_page" {
 		jsonBytes, ok := extractInertiaDataPageBytesGo(rawBody)
 		if !ok {
@@ -5892,6 +5911,15 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3RegulatorsHealthJSONMode(ext.JSONMode) {
 		return FormatWave3RegulatorsHealthJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3ScholarlyJSONMode(ext.JSONMode) {
+		return FormatWave3ScholarlyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if isWave3SecurityIntelJSONMode(ext.JSONMode) {
+		return formatWave3SecurityIntelJSON(ext.JSONMode, rawBytes, m.params, m.origURL)
+	}
+	if IsWave3DevInfraJSONMode(ext.JSONMode) {
+		return FormatWave3DevInfraJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	var rootObj map[string]any
 	var selectiveCache *selectiveJSONCache

@@ -4781,6 +4781,33 @@ func IsObviousUnhydratedCSRShell(rawHTML string) bool {
 	return true
 }
 
+func isBgpHeNetBaseURLGo(baseURL string) bool {
+	if baseURL == "" || !strings.Contains(strings.ToLower(baseURL), "bgp.he.net") {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil {
+		return false
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") == "bgp.he.net"
+}
+
+func trimBgpHeNetTruncatedHTMLGo(rawHTML string) string {
+	sliced := rawHTML
+	if len(sliced) > 1_048_576 {
+		sliced = truncateUTF8SafeFullDocGo(sliced, 1_048_576)
+	}
+	if lastOpen := strings.LastIndex(sliced, "<!--"); lastOpen >= 0 && !strings.Contains(sliced[lastOpen+4:], "-->") {
+		sliced = sliced[:lastOpen]
+	}
+	if strings.HasSuffix(sliced, "<!-") {
+		sliced = sliced[:len(sliced)-3]
+	} else if strings.HasSuffix(sliced, "<!") {
+		sliced = sliced[:len(sliced)-2]
+	}
+	return sliced
+}
+
 func applyDeclarativeHTMLExtractorLazy(
 	rawHTML, baseURL, currentMD string,
 	getCurrentMD func() string,
@@ -4805,6 +4832,9 @@ func applyDeclarativeHTMLExtractorLazy(
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	if host == "" {
 		return nil, false
+	}
+	if host == "bgp.he.net" {
+		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
 	}
 
 	reg := loadRegistry()

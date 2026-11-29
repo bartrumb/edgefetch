@@ -1,0 +1,38 @@
+{
+  "adapterId": "endoflife-date",
+  "mode": "twin",
+  "inputUrl": "https://endoflife.date/python",
+  "expectedFetchUrl": "https://endoflife.date/api/v1/products/python/",
+  "mockPayload": "{\"schema_version\":\"1.2.0\",\"result\":{\"name\":\"python\",\"label\":\"Python\",\"category\":\"lang\",\"link\":\"https://www.python.org/\",\"releases\":[{\"name\":\"3.13\",\"releaseDate\":\"2024-10-07\",\"eolFrom\":\"2029-10-31\",\"isEol\":false,\"isLts\":false,\"latest\":{\"name\":\"3.13.1\",\"date\":\"2024-12-03\"}},{\"name\":\"3.12\",\"releaseDate\":\"2023-10-02\",\"eolFrom\":\"2028-10-31\",\"isEol\":false,\"isLts\":false,\"latest\":{\"name\":\"3.12.8\",\"date\":\"2024-12-03\"}}]}}",
+  "expectTitleIncludes": "Python Lifecycle (endoflife.date)",
+  "expectMarkdownIncludes": [
+    "3.13",
+    "2029-10-31",
+    "3.13.1",
+    "3.12.8"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Product not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://endoflife.date/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "inputUrl": "https://endoflife.date/docs/api",
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

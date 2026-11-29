@@ -1,0 +1,36 @@
+{
+  "adapterId": "wordpress-org-plugins",
+  "mode": "html",
+  "inputUrl": "https://wordpress.org/plugins/akismet/",
+  "mockPayload": "<!doctype html><html><head><title>Akismet Anti-spam: Spam Protection - WordPress plugin | WordPress.org</title><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org\",\"@type\":[\"SoftwareApplication\",\"Product\"],\"name\":\"Akismet Anti-spam: Spam Protection\",\"softwareVersion\":\"5.3.5\",\"operatingSystem\":\"WordPress\",\"dateModified\":\"2026-11-10T12:00:00+00:00\",\"downloadUrl\":\"https://downloads.wordpress.org/plugin/akismet.5.3.5.zip\",\"description\":\"Used by millions, Akismet is quite possibly the best way in the world to protect your blog from spam.\",\"author\":{\"@type\":\"Person\",\"name\":\"Automattic\"},\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":\"4.7\",\"ratingCount\":\"1020\"}}]</script></head><body><main class=\"wporg-plugin\"><h1>Akismet Anti-spam: Spam Protection</h1><div id=\"tab-description\"><p>Checks your comments and contact form submissions against our global database of spam.</p></div></main></body></html>",
+  "expectTitleIncludes": "Akismet Anti-spam: Spam Protection",
+  "expectMarkdownIncludes": [
+    "5.3.5",
+    "Automattic",
+    "WordPress",
+    "4.7 (1020 ratings)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | WordPress.org</title></head><body><h1>Plugin not found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wordpress.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

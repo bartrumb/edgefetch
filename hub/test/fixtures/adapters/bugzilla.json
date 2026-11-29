@@ -1,0 +1,36 @@
+{
+  "adapterId": "bugzilla",
+  "mode": "html",
+  "inputUrl": "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000",
+  "mockPayload": "<!doctype html><html><head><title>1800000 - Improve WebGPU buffer validation</title><meta name=\"description\" content=\"Detailed Bugzilla report for WebGPU buffer validation.\" /><meta name=\"twitter:data1\" content=\"RESOLVED FIXED\" /></head><body><main><h1><span id=\"short_desc_nonedit_display\">Improve WebGPU buffer validation</span></h1><div id=\"static_bug_status\">RESOLVED FIXED</div><div id=\"field_container_product\">Core</div><div id=\"field_container_component\">Graphics: WebGPU</div><pre class=\"bz_comment_text\">Initial report: add bounds checks on staging buffer copies.</pre></main></body></html>",
+  "expectTitleIncludes": "Improve WebGPU buffer validation",
+  "expectMarkdownIncludes": [
+    "RESOLVED FIXED",
+    "Core",
+    "Graphics: WebGPU",
+    "bounds checks"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Invalid Bug ID</title></head><body><p>Bug #999999999 does not exist.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://bugzilla.mozilla.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    },
+    {
+      "name": "auth-or-empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Access Denied</title></head><body><p>You are not authorized to access bug #1800000.</p><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

@@ -107,6 +107,11 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 	if len(rawHTML) > round2MaxHTMLBytes {
 		rawHTML = rawHTML[:round2MaxHTMLBytes]
 	}
+	// Universal modes run on every page, so the cheap allocation-free fingerprint goes first: unrelated pages
+	// leave after one case-folded scan instead of paying for URL parsing and the negative-shell probe.
+	if !round2Fingerprint(mode, rawHTML) {
+		return nil
+	}
 	u, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
@@ -141,6 +146,28 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
+}
+
+// round2Fingerprint is the cheap per-mode pre-check: the platform marker or a JSON-LD script token.
+func round2Fingerprint(mode, rawHTML string) bool {
+	switch mode {
+	case "civicplus_agenda_html":
+		return round2IsCivicPlus(rawHTML)
+	case "courseleaf_courses_html":
+		return round2IsCourseLeaf(rawHTML)
+	case "chambermaster_html":
+		return round2IsChamberMaster(rawHTML)
+	case "laserfiche_missing_repo_html":
+		return round2IsLaserficheCookieError(rawHTML)
+	default:
+		return hasJSONLDScriptToken(rawHTML)
+	}
+}
+
+// round2HasFold reports whether s contains any of the lowercase ASCII needles, case-insensitively, without
+// allocating a lowercased copy of the page.
+func round2HasFold(s string, lowerNeedles ...string) bool {
+	return containsAnyFoldASCIIExtract(s, lowerNeedles...)
 }
 
 func round2DefaultExtractorID(mode string) string {

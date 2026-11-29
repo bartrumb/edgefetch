@@ -13,12 +13,8 @@ func round2CleanTitleSuffix(s string) string {
 // ── #201 CivicPlus CivicEngage AgendaCenter ───────────────────────────────────────────────────
 
 func round2IsCivicPlus(rawHTML string) bool {
-	low := strings.ToLower(rawHTML)
-	if !strings.Contains(low, "catagendarow") {
-		return false
-	}
-	return strings.Contains(low, "civicplus") || strings.Contains(low, "civicengage") || strings.Contains(low, "data-cprole") ||
-		strings.Contains(low, "/agendacenter/viewfile/")
+	return round2HasFold(rawHTML, "catagendarow") &&
+		round2HasFold(rawHTML, "civicplus", "civicengage", "data-cprole", "/agendacenter/viewfile/")
 }
 
 func round2RunCivicPlusAgenda(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
@@ -145,11 +141,8 @@ func round2RunCivicPlusAgenda(rawHTML string, base *url.URL, extractorID string)
 // ── #221 CourseLeaf catalog course pages ─────────────────────────────────────────────────────
 
 func round2IsCourseLeaf(rawHTML string) bool {
-	low := strings.ToLower(rawHTML)
-	if !strings.Contains(low, `class="courseblock`) {
-		return false
-	}
-	return strings.Contains(low, "courseleaf") || strings.Contains(low, "courseblocktitle") || strings.Contains(low, "detail-code")
+	return round2HasFold(rawHTML, `class="courseblock`) &&
+		round2HasFold(rawHTML, "courseleaf", "courseblocktitle", "detail-code")
 }
 
 func round2RunCourseLeaf(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
@@ -262,11 +255,7 @@ func round2RunCourseLeaf(rawHTML string, base *url.URL, extractorID string) *Dec
 // ── #242 ChamberMaster / GrowthZone member directories ───────────────────────────────────────
 
 func round2IsChamberMaster(rawHTML string) bool {
-	low := strings.ToLower(rawHTML)
-	if !strings.Contains(low, "gz-") {
-		return false
-	}
-	return strings.Contains(low, "chambermaster") || strings.Contains(low, "growthzone") || strings.Contains(low, "mni.hit.")
+	return round2HasFold(rawHTML, "gz-") && round2HasFold(rawHTML, "chambermaster", "growthzone", "mni.hit.")
 }
 
 func round2ChamberAddress(n *HTMLNode) string {

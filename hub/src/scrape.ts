@@ -3471,6 +3471,11 @@ export async function executeScrapeCall(params: {
   if (unboundedBlocked) {
     return unboundedBlocked;
   }
+  // Target hostname on the scrape span, so adapter coverage can be read per domain from traces (the URL itself is
+  // only on sampled child fetch spans). Hostname only, and never for private scrapes.
+  if (!isPrivateScrape) {
+    setActiveSpanAttribute('edgefetch.target_host', parsedUrl.hostname.toLowerCase(), activeTracer ?? undefined);
+  }
   const detectOnlyHit = classifyDetectOnly(normalizedUrl);
   if (detectOnlyHit && !detectOnlyHit.allowJsonLdFallback) {
     setActiveSpanAttribute('edgefetch.adapter_id', detectOnlyHit.adapter, activeTracer ?? undefined);
@@ -5158,6 +5163,9 @@ export async function executeScrapeCall(params: {
       }
     }
     if (!skipPageKeyTwinToFallback) {
+    // Why the registry twin did not produce the result, recorded on the span when the scrape falls back to generic.
+    let twinFallbackReason = '';
+    let twinDispatchStatus = 0;
     try {
       const twinPolicy = resolveAdapterPolicyForUrl(registryTwin.fetchUrl);
       const twinUaProfile = registryTwin.userAgentProfile ?? twinPolicy.userAgentProfile ?? hostAdapterPolicy.userAgentProfile;
@@ -5269,6 +5277,7 @@ export async function executeScrapeCall(params: {
           collectionId,
         );
         twinVia = twinRes.via;
+        twinDispatchStatus = twinRes.status;
 
         // A self-twin (the requested URL is the adapter's API endpoint) that fails at dispatch for a transient reason
         // (quota, no free node, gateway timeout) must not fall through to the generic HTML path: that re-fetches the
@@ -5751,8 +5760,20 @@ export async function executeScrapeCall(params: {
           },
         };
       }
+      twinFallbackReason =
+        twinDispatchStatus !== 0 && twinDispatchStatus !== 200
+          ? `dispatch_http_${twinDispatchStatus}`
+          : !twinItem
+            ? 'twin_no_result'
+            : twinItem.outcome !== 'ok'
+              ? `twin_${String(twinItem.outcome ?? 'error').replace(/[^a-z0-9_]/gi, '_').slice(0, 40)}`
+              : 'twin_unformatted';
     } catch {
       // Fall through cleanly to standard HTML fetch when twin endpoint is absent or fails.
+      twinFallbackReason = 'twin_exception';
+    }
+    if (twinFallbackReason) {
+      setActiveSpanAttribute('edgefetch.adapter_fallback', `${registryTwin.id}:${twinFallbackReason}`, activeTracer ?? undefined);
     }
     }
   }

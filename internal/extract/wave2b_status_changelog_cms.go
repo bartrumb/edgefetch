@@ -558,6 +558,39 @@ func formatCachetListJSON(items []any, origURL string) (*DeclarativeFormattedDoc
 	return doc, true
 }
 
+// statusPagePackFingerprintsLower are platform-owned markers (skin classes, status-page asset paths, platform
+// element ids, "Powered by" footer links) taken from live captures of the pack's declared hosts and pinned by
+// testdata/status_page_pack_*.html (TestStatusPagePackHTMLLiveCaptureFingerprints). A bare brand mention or
+// outbound link (e.g. a README sponsor link to betterstack.com on a packagist.org package page), an og:title
+// naming the brand, or the word "status" is never enough: universal engines see arbitrary hosts.
+var statusPagePackFingerprintsLower = []string{
+	// Instatus (deno.instatus.com, status.instatus.com): `<div class="skin skin-instatus">` page root and the
+	// footer `href="https://instatus.com/?utm_source=status-page&amp;utm_medium=powered-by"`.
+	"skin-instatus",
+	"instatus.com/?utm_source=status-page",
+	// Better Stack (status.betterstack.com, status.raycast.com): status-page asset path on the platform CDN and
+	// the `status-page__` BEM namespace.
+	"incidents.betterstack.com/assets/status_pages",
+	"status-page__",
+	// Status.io (status.gitlab.com): `//static.status.io/public/statuspage/...` assets and `statusio_*` element ids.
+	"static.status.io/",
+	"statusio_",
+	// Cachet (demo.cachethq.io and self-hosted installs): footer `Powered by <a href="https://cachethq.io" ...>`.
+	`powered by <a href="https://cachethq.io`,
+}
+
+// hasStatusPagePackFingerprint reports whether probe (already byte-capped by the caller) carries a hosted
+// status-platform fingerprint. Single linear lowercase pass plus fixed-needle substring scans.
+func hasStatusPagePackFingerprint(probe string) bool {
+	lower := asciiLowerExtractString(probe)
+	for _, fp := range statusPagePackFingerprintsLower {
+		if strings.Contains(lower, fp) {
+			return true
+		}
+	}
+	return false
+}
+
 func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	probe := ctx.rawHTML
 	if len(probe) > 150_000 {
@@ -567,11 +600,7 @@ func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	if strings.Contains(probe, "cdn.statuspage.io") || strings.Contains(probe, "sp-container") || strings.Contains(probe, "Powered by Statuspage") {
 		return nil
 	}
-	isInstatus := strings.Contains(probe, "instatus")
-	isBetterStack := strings.Contains(probe, "betterstack") || strings.Contains(probe, "betteruptime") || strings.Contains(probe, "status-page__")
-	isStatusIO := strings.Contains(probe, "status.io") || strings.Contains(probe, "/pages/5") || strings.Contains(probe, "statusio")
-	isCachet := strings.Contains(probe, "Cachet") || strings.Contains(probe, "cachethq")
-	if !isInstatus && !isBetterStack && !isStatusIO && !isCachet {
+	if !hasStatusPagePackFingerprint(probe) {
 		return nil
 	}
 	// Reject Instatus Next.js error boundary or Status.io JSON-in-HTML errors

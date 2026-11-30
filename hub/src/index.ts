@@ -167,6 +167,8 @@ import {
   runWithCallerAuthContext,
 } from './oauth';
 import type {
+  CallerKeyRow,
+  CallerKeySummary,
   HubUserRecord,
   OAuthClientRecord,
   OAuthCodeRecord,
@@ -933,6 +935,18 @@ export class AgentHubDO extends DurableObject<Env> {
   async oauthRevokeGrant(id: string, userId?: string): Promise<boolean> {
     return await this.oauth.revokeGrant(id, userId);
   }
+  async oauthCreateCallerKey(k: CallerKeyRow): Promise<void> {
+    await this.oauth.createCallerKey?.(k);
+  }
+  async oauthListCallerKeys(): Promise<CallerKeySummary[]> {
+    return (await this.oauth.listCallerKeys?.()) ?? [];
+  }
+  async oauthRevokeCallerKey(id: string, now: number): Promise<boolean> {
+    return (await this.oauth.revokeCallerKey?.(id, now)) ?? false;
+  }
+  async oauthResolveCallerKey(keyHash: string, now: number): Promise<CallerKeySummary | null> {
+    return (await this.oauth.resolveCallerKey?.(keyHash, now)) ?? null;
+  }
   async oauthRevokeByTokenHash(h: string): Promise<void> {
     await this.oauth.revokeByTokenHash(h);
   }
@@ -1176,6 +1190,24 @@ function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthStore {
     listGrants: (now, userId) => hub().oauthListGrants(now, userId),
     revokeGrant: (id, userId) => hub().oauthRevokeGrant(id, userId),
     revokeByTokenHash: (h) => hub().oauthRevokeByTokenHash(h),
+    // Guarded like resolveMcpAccessToken: a hub object without the caller-key RPCs simply has no named keys.
+    createCallerKey: async (k) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      if (typeof stub.oauthCreateCallerKey !== 'function') throw new Error('caller_keys_unavailable');
+      await stub.oauthCreateCallerKey(k);
+    },
+    listCallerKeys: async () => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthListCallerKeys === 'function' ? await stub.oauthListCallerKeys() : [];
+    },
+    revokeCallerKey: async (id, now) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthRevokeCallerKey === 'function' ? await stub.oauthRevokeCallerKey(id, now) : false;
+    },
+    resolveCallerKey: async (h, now) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthResolveCallerKey === 'function' ? await stub.oauthResolveCallerKey(h, now) : null;
+    },
     checkAuthLockout: (b, now, m) => hub().oauthCheckAuthLockout(b, now, m),
     recordAuthFailure: (b, now, w, m) => hub().oauthRecordAuthFailure(b, now, w, m),
     clearAuthFailures: (b) => hub().oauthClearAuthFailures(b),

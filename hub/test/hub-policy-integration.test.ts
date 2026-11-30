@@ -515,3 +515,54 @@ test('policy integration: dashboard renders the three new cards and its script p
     h.coordinator.close();
   }
 });
+
+test('caller keys: owner-only, CSRF-gated; a named key works for /mcp until revoked, is shown once, and CALLER_TOKEN keeps working', async () => {
+  const h = await setup();
+  try {
+    const alice = h.memberSessions.gh_101!;
+    const mcpWith = (token: string) =>
+      h.call('/mcp', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+
+    assert.equal((await h.admin('/admin/api/caller-keys', alice)).status, 403, 'members cannot list caller keys');
+    assert.equal((await h.admin('/admin/api/caller-keys', alice, 'POST', { name: 'x' }, true)).status, 403, 'members cannot create keys');
+    const noCsrf = await h.admin('/admin/api/caller-keys', { cookie: h.owner.cookie }, 'POST', { name: 'bench' });
+    assert.equal(noCsrf.status, 403);
+    assert.equal((await h.admin('/admin/api/caller-keys', h.owner, 'POST', { name: '   ' }, true)).status, 400, 'a name is required');
+
+    const created = await h.admin('/admin/api/caller-keys', h.owner, 'POST', { name: 'benchmark runner' }, true);
+    assert.equal(created.status, 200);
+    const out = (await created.json()) as { ok: boolean; id: string; name: string; fingerprint: string; key: string };
+    assert.ok(out.ok && /^efk_[A-Za-z0-9]+_[A-Za-z0-9_-]{20,}$/.test(out.key), out.key);
+    assert.equal(out.name, 'benchmark runner');
+
+    const listed = await (await h.admin('/admin/api/caller-keys', h.owner)).json();
+    const listedText = JSON.stringify(listed);
+    assert.ok(!listedText.includes(out.key), 'the key is never listed again');
+    assert.ok(!/keyHash|key_hash/.test(listedText), 'the stored hash is never returned');
+    const before = (listed as { keys: Array<{ id: string; lastUsedAt: number | null; revokedAt: number | null }> }).keys.find((k) => k.id === out.id);
+    assert.ok(before && before.lastUsedAt === null && before.revokedAt === null);
+
+    assert.equal((await mcpWith(out.key)).status, 200, 'a live named key authenticates /mcp');
+    const afterUse = ((await (await h.admin('/admin/api/caller-keys', h.owner)).json()) as { keys: Array<{ id: string; lastUsedAt: number | null }> }).keys.find(
+      (k) => k.id === out.id,
+    );
+    assert.ok(afterUse && typeof afterUse.lastUsedAt === 'number', 'last use is recorded');
+
+    const revoked = await h.admin(`/admin/api/caller-keys/${out.id}`, h.owner, 'DELETE', undefined, true);
+    assert.equal(revoked.status, 200);
+    assert.equal((await mcpWith(out.key)).status, 401, 'a revoked key is rejected at once');
+    assert.equal((await h.admin(`/admin/api/caller-keys/${out.id}`, h.owner, 'DELETE', undefined, true)).status, 404, 'revoking twice is a 404');
+    assert.equal((await mcpWith(OWNER_SECRET)).status, 200, 'CALLER_TOKEN still works as a fallback');
+
+    const spanNames = h.otlpSpans.map((s) => s.name);
+    assert.ok(spanNames.includes('edgefetch.admin.caller_key_create'), spanNames.join(','));
+    assert.ok(spanNames.includes('edgefetch.admin.caller_key_revoke'), spanNames.join(','));
+    assert.ok(!h.otlpBodies.join('\n').includes(out.key), 'OTLP spans never carry the key');
+  } finally {
+    h.coordinator.close();
+  }
+});

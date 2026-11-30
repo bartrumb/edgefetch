@@ -27,19 +27,33 @@ func fakeTwinFetch(bodies map[string]string, seen *[]string) TwinFetch {
 }
 
 func TestResolvePreFetchTwinServesAdapterAPI(t *testing.T) {
+	// Full packument available: one fetch, README included.
 	var seen []string
 	fetch := fakeTwinFetch(map[string]string{
-		"https://registry.npmjs.org/left-pad/latest": `{"name":"left-pad","version":"1.3.0","description":"String left pad","license":"WTFPL"}`,
+		"https://registry.npmjs.org/left-pad": `{"name":"left-pad","dist-tags":{"latest":"1.3.0"},"versions":{"1.3.0":{"name":"left-pad","version":"1.3.0","description":"String left pad","license":"WTFPL"}},"readme":"# left-pad\n\nPads strings on the left."}`,
 	}, &seen)
 	doc, ok := ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil)
 	if !ok {
 		t.Fatalf("expected npm twin hit (fetched %v)", seen)
 	}
-	if doc.AdapterID != "npm-registry" || !strings.Contains(doc.Markdown, "left-pad") || !strings.Contains(doc.Markdown, "1.3.0") {
-		t.Fatalf("unexpected twin doc: %+v", doc)
+	if doc.AdapterID != "npm-registry" || !strings.Contains(doc.Markdown, "1.3.0") || !strings.Contains(doc.Markdown, "Pads strings on the left") {
+		t.Fatalf("expected version and README from the packument: %+v", doc)
 	}
-	if len(seen) != 1 || seen[0] != "https://registry.npmjs.org/left-pad/latest" {
-		t.Fatalf("expected a single fetch of the registry, got %v", seen)
+	if len(seen) != 1 || seen[0] != "https://registry.npmjs.org/left-pad" {
+		t.Fatalf("expected a single fetch of the full packument, got %v", seen)
+	}
+
+	// Packument unavailable (e.g. over the size cap): retry the adapter's fallbackFetchUrl, the per-version document.
+	seen = nil
+	fetch = fakeTwinFetch(map[string]string{
+		"https://registry.npmjs.org/left-pad/latest": `{"name":"left-pad","version":"1.3.0","description":"String left pad","license":"WTFPL"}`,
+	}, &seen)
+	doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil)
+	if !ok || !strings.Contains(doc.Markdown, "1.3.0") || doc.FetchURL != "https://registry.npmjs.org/left-pad/latest" {
+		t.Fatalf("expected the per-version fallback to serve the page (fetched %v, doc %+v)", seen, doc)
+	}
+	if len(seen) != 2 {
+		t.Fatalf("expected packument then fallback, got %v", seen)
 	}
 
 	if _, ok := ResolvePreFetchTwin(context.Background(), "https://plain.example.org/page", nil, fetch, nil); ok {

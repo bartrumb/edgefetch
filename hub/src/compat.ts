@@ -106,6 +106,10 @@ export async function handleCompatRoutes(params: {
       },
       { status: 403, headers: bodyErrHeaders },
     );
+  } else if (!auth.ok && auth.error === 'insufficient_scope') {
+    // A named caller key without the `fetch` scope: refuse outright (no Tavily body-key fallback).
+    void request.body?.cancel().catch(() => undefined);
+    return Response.json({ success: false, error: 'insufficient_scope' }, { status: 403, headers: { 'cache-control': 'no-store' } });
   } else if (!isTavily || request.method !== 'POST') {
     void request.body?.cancel().catch(() => undefined);
     return Response.json({ success: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } });

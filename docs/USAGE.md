@@ -120,9 +120,29 @@ Open `https://<your-hub>.workers.dev/admin` in any browser and sign in with your
 - **Session Security:** Uses an 8-hour HMAC-SHA256 `HttpOnly; Secure; SameSite=Lax` cookie, per-session CSRF token (`x-csrf-token`), strict CSP (`frame-ancestors 'none'`), and SQLite brute-force rate limiting (`5` failures / `5m` -> `429`).
 - **Capabilities:**
   1. **KPI Strip & Live System Activity / Crawl Log:** 300-event SQLite ring buffer filterable by `Crawls`, `MCP`, `Agents`, `OAuth`, and `Warn / Err`, plus avg TTFB and HTTP/2 connection-reuse telemetry (hibernation-friendly 15s polling).
-  2. **Connected Remote Fleet Cards:** Real-time connected sites, CPU architecture (`amd64` / `arm64`), uptime, last job time, `jobsOk` / `jobsErr` counters, and 1-click `+ Add HAOS Node` / `Deploy Hub on Cloudflare` buttons.
+  2. **Connected Remote Fleet Cards:** Real-time connected sites, CPU architecture (`amd64` / `arm64`), uptime, last job time, `jobsOk` / `jobsErr` counters, and a 1-click `+ Add HAOS Node` button.
   3. **Interactive Crawl & Tuning Runner:** Test any `https://` URL across `feed`/`page`, pin a specific site, tune `pauseMs` / `pauseJitterMs` / `robots`, and inspect a visual **DNS / TCP / TLS / TTFB** waterfall bar + JSON reply.
   4. **Remote Site 429 Cooldowns & Active OAuth 2.1 MCP Grants:** Inspect any per-site `429` cooldowns (`host -> siteId`, remaining TTL) alongside active MCP clients (`owner_token` and OAuth 2.1 grants) with 1-click session revocation.
+  5. **Caller API Keys (Access tab):** Give each caller its own key instead of sharing `CALLER_TOKEN` (see below).
+
+### Named caller keys
+
+Every app, script or teammate that calls the hub can have its own key, so you can see who is calling and revoke one caller without rotating the shared token for everyone.
+
+- **Create:** Access tab → *Caller API Keys* → name the key, tick its scopes, *Create key*. The key (`ef_<prefix>_<secret>`) is shown **once**; the hub stores only its SHA-256, so copy it straight into the caller's secret store.
+- **Use:** send it exactly like `CALLER_TOKEN`: `Authorization: Bearer ef_...` (or `x-api-key`).
+- **Scopes:** a key works only where its scopes allow; anywhere else it gets `403 insufficient_scope`.
+
+  | Scope | Routes |
+  |---|---|
+  | `fetch` (default) | `POST /fetch`, `POST /fetch/batch`, `/v1/*`, `/compat/*` |
+  | `mcp` | `/mcp` |
+  | `admin-read` | `GET /agents` |
+
+  The `/admin` pages and `/admin/api/*` never accept caller keys; they stay behind the admin sign-in.
+- **See usage:** each key shows its public prefix, scopes, last use (time and route, no query string) and a use count. Writes are throttled to one a minute per key, so counts and times can lag by up to a minute. A *Shared tokens (legacy)* table shows the same for `CALLER_TOKEN`, `CALLER_TOKEN_PREVIOUS` and `MCP_TOKEN`, so you can tell when no caller sends them any more.
+- **Rename or revoke:** rename keeps the key working; revoke is immediate (the next request gets `401`) and cannot be undone. *Key events* lists every create, rename, revoke and first use.
+- **Switching a caller over:** create a key for it, put the key where the caller reads its token, redeploy or restart the caller, and confirm its key shows a recent *Last used*. Once every caller has its own key and *Shared tokens* shows no recent use, you can rotate `CALLER_TOKEN` to a value only you hold (it remains the admin sign-in).
 
 ---
 

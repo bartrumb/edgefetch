@@ -3309,7 +3309,9 @@ export async function handleMcpRequest(request: Request, url: URL, deps: McpServ
   });
   if (!auth.ok) {
     return Response.json(
-      { error: 'unauthorized', message: 'OAuth 2.1 or Bearer token required' },
+      auth.error === 'insufficient_scope'
+        ? { error: 'insufficient_scope', message: 'This caller key does not have the mcp scope' }
+        : { error: 'unauthorized', message: 'OAuth 2.1 or Bearer token required' },
       {
         status: auth.status,
         headers: {

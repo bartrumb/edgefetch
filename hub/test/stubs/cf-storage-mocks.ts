@@ -621,8 +621,16 @@ export class LocalAgentHubCoordinator {
       oauthRevokeByTokenHash: (h: string) => this.oauth.revokeByTokenHash(h),
       oauthCreateCallerKey: (k: Parameters<NonNullable<OAuthStore['createCallerKey']>>[0]) => this.oauth.createCallerKey?.(k),
       oauthListCallerKeys: async () => (await this.oauth.listCallerKeys?.()) ?? [],
-      oauthRevokeCallerKey: async (id: string, now: number) => (await this.oauth.revokeCallerKey?.(id, now)) ?? false,
-      oauthResolveCallerKey: async (h: string, now: number) => (await this.oauth.resolveCallerKey?.(h, now)) ?? null,
+      oauthRevokeCallerKey: async (id: string, now: number, actor: string) => (await this.oauth.revokeCallerKey?.(id, now, actor)) ?? false,
+      oauthRenameCallerKey: async (id: string, name: string, now: number, actor: string) =>
+        (await this.oauth.renameCallerKey?.(id, name, now, actor)) ?? false,
+      oauthResolveCallerKey: async (p: Parameters<NonNullable<OAuthStore['resolveCallerKey']>>[0]) =>
+        (await this.oauth.resolveCallerKey?.(p)) ?? { status: 'invalid' as const },
+      oauthListCallerKeyEvents: async (limit: number) => (await this.oauth.listCallerKeyEvents?.(limit)) ?? [],
+      oauthRecordLegacyCallerTokenUse: async (b: Parameters<NonNullable<OAuthStore['recordLegacyCallerTokenUse']>>[0]) => {
+        await this.oauth.recordLegacyCallerTokenUse?.(b);
+      },
+      oauthListLegacyCallerTokenUsage: async () => (await this.oauth.listLegacyCallerTokenUsage?.()) ?? [],
       oauthUpsertUser: (u: HubUserRecord) => this.oauth.upsertUser?.(u) ?? u,
       oauthGetUser: (id: string) => this.oauth.getUser?.(id) ?? null,
       oauthListUsers: () => this.oauth.listUsers?.() ?? [],

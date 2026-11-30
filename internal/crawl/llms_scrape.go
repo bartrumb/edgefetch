@@ -61,6 +61,9 @@ const (
 	llmsCacheTTL          = 1 * time.Hour
 	maxCachedLlmsHosts    = 512
 	llmsMaxBytes          = 512 << 10 // 512 KiB ceiling on /llms.txt index files
+	// llmsProbeMaxCrawlDelay skips speculative `/llms.txt` probes on hosts whose robots.txt asks for a longer
+	// Crawl-delay: each probe would wait out that delay before the page result returns (10s Crawl-delay = ~20s).
+	llmsProbeMaxCrawlDelay = 2 * time.Second
 )
 
 var validHeaderNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]{1,64}$`)
@@ -242,6 +245,10 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 	c.hostsMu.Unlock()
 
 	entry, cached := lc.get(host, now)
+	if !cached && c.hostStateFor(host).CrawlDelay(now) > llmsProbeMaxCrawlDelay {
+		// Not cached as a skip, so a later request still probes once the robots entry expires or the delay drops.
+		return &extract.LlmsDiscovery{Found: false}
+	}
 	if !cached {
 		doc := c.fetchLlmsIndex(ctx, u, opts)
 		lc.set(host, doc, c.Now().Add(llmsCacheTTL))

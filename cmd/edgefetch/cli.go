@@ -92,6 +92,12 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 		stdin = os.Stdin
 	}
 
+	if isOneShotSubcommand(args[0]) && wantsSubcommandHelp(args[1:]) {
+		// `edgefetch init --help` used to run init (writing agent configs); help must never have side effects.
+		printUsage(stdout)
+		return 0
+	}
+
 	switch args[0] {
 	case "help", "--help", "-h":
 		printUsage(stdout)
@@ -133,6 +139,29 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 		_, _ = fmt.Fprintf(stderr, "unknown subcommand %q (try 'edgefetch help')\n", args[0])
 		return 2
 	}
+}
+
+// isOneShotSubcommand reports whether arg names a subcommand dispatched by runOneShotCLI.
+func isOneShotSubcommand(arg string) bool {
+	switch arg {
+	case "doctor", "--doctor", "update", "scrape", "map", "crawl", "mcp", "init", "install-mcp",
+		"install-service", "keygen-bot-auth", "bug-report", "serve", "desktop", "version":
+		return true
+	}
+	return false
+}
+
+// wantsSubcommandHelp reports whether a subcommand's arguments ask for help (`-h`, `--help`, `-help`) before any `--`.
+func wantsSubcommandHelp(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--":
+			return false
+		case "-h", "--help", "-help":
+			return true
+		}
+	}
+	return false
 }
 
 func printUsage(w io.Writer) {

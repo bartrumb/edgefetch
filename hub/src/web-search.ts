@@ -31,6 +31,7 @@ import {
   type TraceContext,
 } from './otel';
 import { decodeHtmlEntities } from './scrape';
+import { detectPromptInjection } from './scrape-advanced';
 import { D1FtsSearchIndex, executeExtractCall, resolveUserCollectionId } from './search-index';
 import {
   buildSessionCookieRejectedBody,
@@ -101,9 +102,13 @@ export interface SearchResultEntry {
   lang?: string;
   rawContent?: string;
   chunks?: unknown[];
+  /** Set when the title, snippet or fetched page text carries a prompt-injection directive (Go detector via WASM). */
+  promptInjection?: { detected: true; triggers: string[] };
 }
 
 export interface SearchRequestPayload {
+  /** When true, results flagged for prompt injection are dropped instead of only annotated. */
+  checkPromptInjection?: unknown;
   query?: unknown;
   q?: unknown;
   wikipedia?: unknown;
@@ -197,6 +202,60 @@ function cleanProviderText(raw: string | undefined): string {
     .replace(/[\u200b\u200e\u200f\ufeff]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Per-result snippet ceiling. Upstream engines return ~150-char descriptions; one more excerpt and a date give an
+ * answer extractor the context it lacked (currency, round type, "latest") while staying far below full-page text.
+ */
+export const SEARCH_SNIPPET_MAX_CHARS = 1_200;
+
+function capSnippetChars(text: string): string {
+  if (text.length <= SEARCH_SNIPPET_MAX_CHARS) return text;
+  const cut = text.lastIndexOf(' ', SEARCH_SNIPPET_MAX_CHARS - 1);
+  return `${text.slice(0, cut > SEARCH_SNIPPET_MAX_CHARS * 0.6 ? cut : SEARCH_SNIPPET_MAX_CHARS - 1).trimEnd()}…`;
+}
+
+/**
+ * Appends the excerpts of `extra` (joined with " … ") that `base` does not already contain, then caps the result.
+ * Excerpt-level dedupe matters when two engines quote the same sentence among different ones.
+ */
+export function mergeSnippetText(base: string, extra: string): string {
+  const b = base.trim();
+  const e = extra.trim();
+  if (!e) return b;
+  if (!b) return capSnippetChars(e);
+  const el = e.toLowerCase();
+  if (el.includes(b.toLowerCase())) return capSnippetChars(e);
+  let out = b;
+  for (const seg of e.split(' … ')) {
+    const s = seg.trim();
+    if (!s || out.toLowerCase().includes(s.toLowerCase())) continue;
+    if (out.length >= SEARCH_SNIPPET_MAX_CHARS) break;
+    out = `${out} … ${s}`;
+  }
+  return capSnippetChars(out);
+}
+
+/**
+ * Builds a result snippet from a provider's description plus any extra excerpts, prefixed with the publication date
+ * when the provider gives an absolute one. Relative ages ("2 days ago") are dropped: they go stale in caches.
+ */
+export function composeSnippet(date: string | undefined, parts: Array<string | undefined>): string {
+  let text = '';
+  for (const p of parts) {
+    if (p) text = mergeSnippetText(text, p);
+  }
+  const d = (date ?? '').trim();
+  if (!text || !d || !/\b(?:19|20)\d{2}\b/.test(d)) return text;
+  return capSnippetChars(`${d} — ${text}`);
+}
+
+/** Brave's `page_age` is ISO 8601; keep the calendar date only. */
+function braveAbsoluteDate(pageAge: unknown, age: unknown): string | undefined {
+  if (typeof pageAge === 'string' && /^\d{4}-\d{2}-\d{2}/.test(pageAge)) return pageAge.slice(0, 10);
+  if (typeof age === 'string' && /\b(?:19|20)\d{2}\b/.test(age)) return cleanProviderText(age);
+  return undefined;
 }
 
 function humanizeUrlTitle(urlStr: string): string {
@@ -537,7 +596,7 @@ async function querySerperWebSearch(params: {
 
       const json = (await resp.json()) as {
         knowledgeGraph?: { title?: string; website?: string; description?: string };
-        organic?: Array<{ link?: string; title?: string; snippet?: string }>;
+        organic?: Array<{ link?: string; title?: string; snippet?: string; date?: string }>;
       };
       const out: RawSearchHit[] = [];
       if (typeof json.knowledgeGraph?.website === 'string') {
@@ -559,7 +618,7 @@ async function querySerperWebSearch(params: {
           url: canon,
           ...(fetchUrl ? { fetchUrl } : {}),
           title: cleanProviderText(r.title) || humanizeUrlTitle(canon),
-          snippet: cleanProviderText(r.snippet),
+          snippet: composeSnippet(cleanProviderText(r.date), [cleanProviderText(r.snippet)]),
         });
       }
       span?.setAttribute('search.result_count', out.length);
@@ -582,6 +641,9 @@ async function queryBraveWebSearch(params: {
   u.searchParams.set('count', String(Math.min(20, Math.max(1, count))));
   const freshness = mapBraveFreshness(timeRange);
   if (freshness) u.searchParams.set('freshness', freshness);
+  const plainRequestUrl = u.toString();
+  // Up to 5 extra excerpts per result. Plans without the feature ignore it; a 400/422 retries without it below.
+  u.searchParams.set('extra_snippets', 'true');
   const requestUrl = u.toString();
 
   return runWithProviderSpan({
@@ -590,14 +652,20 @@ async function queryBraveWebSearch(params: {
     method: 'GET',
     requestUrl,
     fn: async (span) => {
-      const resp = await fetchFn(requestUrl, {
-        method: 'GET',
-        headers: {
-          accept: 'application/json',
-          'x-subscription-token': apiKey,
-        },
-        signal: AbortSignal.timeout(12_000),
-      });
+      const braveGet = (target: string) =>
+        fetchFn(target, {
+          method: 'GET',
+          headers: {
+            accept: 'application/json',
+            'x-subscription-token': apiKey,
+          },
+          signal: AbortSignal.timeout(12_000),
+        });
+      let resp = await braveGet(requestUrl);
+      if (resp.status === 400 || resp.status === 422) {
+        await resp.body?.cancel().catch(() => undefined);
+        resp = await braveGet(plainRequestUrl);
+      }
       span?.setAttribute('http.response.status_code', resp.status);
       if (resp.status === 429) {
         const retryMs = parseRetryAfterHeaderMs(resp.headers.get('retry-after'));
@@ -609,7 +677,16 @@ async function queryBraveWebSearch(params: {
         throw new Error(`brave_http_${resp.status}`);
       }
       const json = (await resp.json()) as {
-        web?: { results?: Array<{ url?: string; title?: string; description?: string }> };
+        web?: {
+          results?: Array<{
+            url?: string;
+            title?: string;
+            description?: string;
+            extra_snippets?: unknown;
+            page_age?: unknown;
+            age?: unknown;
+          }>;
+        };
       };
       const out: RawSearchHit[] = [];
       for (const r of json.web?.results ?? []) {
@@ -617,11 +694,17 @@ async function queryBraveWebSearch(params: {
         const canon = canonicalizeSearchResultUrl(r.url);
         if (!canon) continue;
         const fetchUrl = searchResultFetchUrl(r.url, canon);
+        const extras = Array.isArray(r.extra_snippets)
+          ? r.extra_snippets
+              .filter((s): s is string => typeof s === 'string')
+              .slice(0, 5)
+              .map((s) => cleanProviderText(s))
+          : [];
         out.push({
           url: canon,
           ...(fetchUrl ? { fetchUrl } : {}),
           title: cleanProviderText(r.title) || humanizeUrlTitle(canon),
-          snippet: cleanProviderText(r.description),
+          snippet: composeSnippet(braveAbsoluteDate(r.page_age, r.age), [cleanProviderText(r.description), ...extras]),
         });
       }
       span?.setAttribute('search.result_count', out.length);
@@ -1096,6 +1179,7 @@ export async function executeSearchCall(params: {
   const rawTimeRange = payload.time_range ?? payload.timeRange;
   const timeRange = typeof rawTimeRange === 'string' ? rawTimeRange.trim().toLowerCase() : '';
   const includeRawContent = Boolean(payload.include_raw_content ?? payload.includeRawContent);
+  const dropPromptInjection = payload.checkPromptInjection === true;
   const rawChunksPer = payload.chunks_per_source ?? payload.chunksPerSource ?? 3;
   const chunksPerSource =
     typeof rawChunksPer === 'number' && Number.isFinite(rawChunksPer) ? Math.min(10, Math.max(1, Math.floor(rawChunksPer))) : 3;
@@ -1816,6 +1900,9 @@ export async function executeSearchCall(params: {
           (!existing.content || (isSyntheticMapSnippet(existing.content) && !isSyntheticMapSnippet(item.snippet)))
         ) {
           existing.content = item.snippet;
+        } else if (item.snippet && !isSyntheticMapSnippet(item.snippet) && !isSyntheticMapSnippet(existing.content)) {
+          // Two engines returned this URL: keep both excerpts (deduplicated, capped) instead of only the first.
+          existing.content = mergeSnippetText(existing.content, item.snippet);
         }
         if (!item.isFiller) {
           existing.isFiller = false;
@@ -1915,6 +2002,21 @@ export async function executeSearchCall(params: {
     }
   }
 
+  // Search results are third-party text an agent will read. Flag the ones carrying prompt-injection directives
+  // (title, snippet and any fetched page text, scanned by the Go detector via WASM); drop them on request.
+  let promptInjectionFlagged = 0;
+  for (const r of results) {
+    const scanText = [r.title, r.content, r.rawContent ?? ''].filter(Boolean).join('\n');
+    if (!scanText) continue;
+    const pi = detectPromptInjection({ markdown: scanText });
+    if (pi.detected) {
+      r.promptInjection = { detected: true, triggers: pi.triggers };
+      promptInjectionFlagged++;
+    }
+  }
+  const returnedResults = dropPromptInjection ? results.filter((r) => !r.promptInjection) : results;
+  setActiveSpanAttribute('search.prompt_injection_flagged', promptInjectionFlagged, activeTracer ?? undefined);
+
   const cachedFlag = Boolean(viaParts.some((v) => v.startsWith('cache:d1')));
   setActiveSpanAttribute('search.mode', waterfallMode ? 'waterfall' : 'rrf', activeTracer ?? undefined);
   setActiveSpanAttribute('search.query_length', query.length, activeTracer ?? undefined);
@@ -1929,7 +2031,15 @@ export async function executeSearchCall(params: {
       ...(isPrivateSearch ? { visibility: 'private' as const } : {}),
       query,
       cached: cachedFlag,
-      results,
+      results: returnedResults,
+      ...(promptInjectionFlagged > 0
+        ? {
+            promptInjection: {
+              flagged: promptInjectionFlagged,
+              ...(dropPromptInjection ? { dropped: promptInjectionFlagged } : {}),
+            },
+          }
+        : {}),
       ...(unhonoredOptions.length > 0 ? { unhonoredOptions } : {}),
       ...(providerErrors.length > 0 ? { providerErrors } : {}),
     },

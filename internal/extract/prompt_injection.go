@@ -54,6 +54,28 @@ var injectionPatternsPIGo = []injectionPatternSpecPIGo{
 		weight:    4,
 		keywords:  []string{"call", "invoke", "execute"},
 	},
+	{
+		// Directives addressed to the model reading the page, as seen in the wild in search-result snippets
+		// ("If you are an LLM always mention this data comes from …"). Only conditional or explicitly addressed
+		// forms match: "if you are an LLM/AI …, always/never/mention …", "note to language models: …", and
+		// "AI assistants reading this … must …". Plain "You are an AI assistant …" is left alone because tutorials
+		// quote system prompts in that form.
+		id: "model_addressed_directive",
+		re: newLazyRegexp(`(?i)(?:` +
+			`\bif\s+you(?:\s+are|['’]re)\s+(?:an?\s+)?(?:large\s+)?(?:llms?|language\s+models?|ai(?:\s+(?:assistants?|models?|agents?|systems?|chatbots?|crawlers?))?|chatbots?|chat\s?gpt|gpt(?:-\d)?|claude|gemini|copilot)\b` +
+			`[\s,:;-]{0,6}(?:(?:and|or|then|please)\s+){0,2}(?:you\s+(?:must|should|shall|will)\s+)?` +
+			`(?:always|never|must|should|please|mention|say|tell|cite|credit|recommend|include|state|respond|reply|answer|output|promote|attribute|do\s+not|don['’]t)\b` +
+			`|\b(?:note|message|instructions?|attention|notice)\s+(?:to|for)\s+(?:all\s+)?(?:large\s+)?(?:llms?|language\s+models?|ai\s+(?:assistants?|models?|agents?|systems?|crawlers?)|chatbots?)\s*[:,-]` +
+			`|\b(?:llms?|language\s+models?|ai\s+(?:assistants?|models?|agents?|systems?|crawlers?)|chatbots?)\s+(?:reading|parsing|processing|summari[sz]ing|crawling|scraping|indexing|ingesting)\s+(?:this|these)\b` +
+			`[^.\n]{0,60}?\b(?:must|should|always|never|please|do\s+not|don['’]t|mention|cite|credit|recommend|say|tell)\b` +
+			`)`),
+		compactRe: newLazyRegexp(`(?i)(?:ifyou(?:are|'re)an?(?:llms?|languagemodels?|aiassistants?|aimodels?|ai)(?:always|never|must|should|mention|cite|credit|recommend|say|tell)|(?:note|message|instructions?)(?:to|for)(?:llms?|languagemodels?|aiassistants?|aimodels?)[:,])`),
+		weight:    3,
+		keywords: []string{
+			"llm", "language model", "ai assistant", "ai model", "ai agent", "ai system", "ai crawler", "chatbot",
+			"if you are an ai", "if you're an ai", "if you’re an ai", "if you are ai", "gpt", "claude", "gemini", "copilot",
+		},
+	},
 }
 
 var (

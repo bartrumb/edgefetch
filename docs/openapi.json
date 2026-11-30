@@ -4816,6 +4816,11 @@
             "default": false,
             "description": "When true, fetches the top result URLs and attaches ranked Markdown chunks."
           },
+          "checkPromptInjection": {
+            "type": "boolean",
+            "default": false,
+            "description": "Results whose title, snippet or fetched text carries a prompt-injection directive are always flagged (promptInjection on the result); when true they are dropped instead."
+          },
           "chunksPerSource": {
             "type": "integer",
             "minimum": 1,
@@ -7254,6 +7259,11 @@
             "type": "boolean",
             "default": false,
             "description": "When true, fetches the top result URLs and attaches ranked Markdown chunks."
+          },
+          "checkPromptInjection": {
+            "type": "boolean",
+            "default": false,
+            "description": "Results whose title, snippet or fetched text carries a prompt-injection directive are always flagged (promptInjection on the result); when true they are dropped instead."
           },
           "chunksPerSource": {
             "type": "integer",

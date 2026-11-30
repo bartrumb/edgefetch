@@ -10,7 +10,7 @@
 Licensing is split: the worker, CLI, SDKs and adapters are [MIT](LICENSE); the hub is fair source ([FSL-1.1](hub/LICENSE)), and each release becomes MIT two years after it ships.
 
 <p align="center">
-  <img src="docs/assets/demo.svg" alt="A local edgefetch serve hub turning a crates.io page into Markdown via the official crates.io API" width="760">
+  <img src="docs/assets/demo.svg" alt="edgefetch scrape turning a crates.io page into Markdown via the official crates.io API" width="760">
 </p>
 
 > Polite by default: enforces `robots.txt` and `Content-Signal` on every hop, identifies itself honestly (with optional RFC 9421 Web Bot Auth signatures), stops on anti-bot challenges instead of bypassing them, and makes **zero** background telemetry or update-check calls unless explicitly opted in (`DO_NOT_TRACK=1` hard-disables both). When running the Hub (`hub/`), the Hub makes one conditional daily `GET` to [`https://easylist.to/easylist/easyprivacy.txt`](https://easylist.to/easylist/easyprivacy.txt) ([EasyPrivacy Licence](https://easylist.to/pages/licence.html)) to block third-party tracking subresources during headless Chromium renders; set `EDGEFETCH_TRACKER_LIST=off` to disable that fetch completely (`0` requests). Standalone CLI (`edgefetch scrape`), local `stdio` MCP (`edgefetch mcp`), and worker nodes never fetch the list.
@@ -81,11 +81,10 @@ Many sites that block scrapers publish an official API for the same data. EdgeFe
 | `https://www.npmjs.com/package/<name>` | the npm registry (`registry.npmjs.org/<name>`, falling back to the per-version document for very large packages) |
 | `https://news.ycombinator.com/item?id=<id>` | the official Hacker News API |
 
-When an API is disallowed by `robots.txt`, the adapter reads the robots-allowed public HTML instead. The response's `extractorId` names the adapter that served it. Adapter routing runs wherever a hub handles the request: `edgefetch serve`, `edgefetch desktop`, `edgefetch --mode=hub`, the Docker stack and the Cloudflare Worker. Browse every adapter with the `find_extractors` MCP tool or in [docs/ADAPTERS.md](docs/ADAPTERS.md).
+When an API is disallowed by `robots.txt`, the adapter reads the robots-allowed public HTML instead. The response's `extractorId` names the adapter that served it. Adapters apply everywhere: `edgefetch scrape`, the local `edgefetch mcp`, and every hub. Browse every adapter with the `find_extractors` MCP tool or in [docs/ADAPTERS.md](docs/ADAPTERS.md).
 
 ## Known Limitations
 
-- **The standalone `scrape` and `mcp` commands do not use adapters yet.** `edgefetch scrape` and the local stdio `edgefetch mcp` fetch the page itself, so a JavaScript-rendered page such as crates.io comes back thin without Chromium. Run `edgefetch serve` (or any hub) to get adapter routing.
 - **No bypassing.** Pages behind logins, CAPTCHAs or anti-bot challenges come back as `blocked` with a suggestion (an official API or feed when one exists), not as content.
 - **Open-web search needs your own engine.** `search` queries the providers you configure (Serper, Brave, Tavily, a self-hosted SearXNG, and others), so result quality follows those engines. With none configured, open-web queries return `search_providers_not_configured`; only site-scoped queries (`site:example.com`, answered from the site's sitemap and `/llms.txt`), Wikipedia lookups and your own indexed collections still work.
 - **Politeness costs latency on some hosts.** A site whose `robots.txt` sets a long `Crawl-delay` is paced to that delay. EdgeFetch skips optional `/llms.txt` probes on those hosts, but the page fetch itself still waits.

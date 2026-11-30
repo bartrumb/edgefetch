@@ -2,6 +2,23 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.37] - 2026-11-30
+
+### Added
+- A relay hub for the Cloudflare Workers free plan. `npm run deploy:relay` deploys a 4 KB Worker that authenticates callers and forwards each API and MCP request to one of your worker nodes, which answers it with the full Go hub running inside the node. Nothing is processed on Cloudflare, so it fits the free plan's 3 MB and CPU limits. It needs at least one node on 2.8.37 or later. See `docs/RELAY.md` (#185, #186).
+- Worker nodes (`edgefetch --mode=agent`) can answer whole hub API requests for a relay hub. Only the REST API, `/mcp` and `/openapi.json` are accepted, callers' `Authorization` headers are never forwarded, and request and response sizes are capped (#185).
+- Releases publish the hub's prebuilt engine (`edgefetch-core.wasm`), its adapter list (`compiled.json`) and a ready-to-deploy `edgefetch-hub.tar.gz`, all covered by the Ed25519-signed checksums (#183).
+- Wayback Machine snapshot links (`web.archive.org/web/<time>/<url>`) are read as the raw archived page instead of the script-heavy replay page, so they no longer need a browser. The Go hub, the Cloudflare hub, `edgefetch scrape` and the local MCP server all do this (#182).
+
+### Changed
+- The Deploy to Cloudflare button works. It cloned only `hub/` but tried to build Go code from outside it, and it deployed with the maintainer's database IDs. Deploys from a `hub/`-only copy now download the prebuilt engine and adapter list for the hub's version and check them against the release's signed checksums first. `npm run deploy` deploys the storage-optional config; the owner production deploy is `npm run deploy:production`. The README also explains the GitHub repository the button creates, the Workers Paid requirement, and a deploy route that needs no GitHub connection (#183).
+- Product and collection pages of four Shopify stores the adapter gap radar flagged (aventon, heybike, ridealso, aipasbike) go straight to the stores' public product JSON, instead of first fetching a page that is often a bot challenge. Other Shopify stores are still detected after the page fetch (#182).
+- Importing the extraction package no longer pulls in every HTML extractor. Built-in HTML modes now register on first use instead of at package load, which cuts a WASM build of the hub's own package from 6.4 MB to 2.2 MB compressed (#184).
+- `/llms.txt` is never probed on `web.archive.org` (#182).
+
+### Removed
+- The "Deploy Hub on Cloudflare" button in the hub's own `/admin` page (#187).
+
 ## [2.8.36] - 2026-11-30
 
 ### Added

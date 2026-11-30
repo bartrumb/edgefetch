@@ -268,6 +268,17 @@ EdgeFetch supports four composable HA layers with zero external consensus broker
 
 ---
 
+### Node processing (`NODE_PROCESSING`, off by default)
+
+Set `NODE_PROCESSING=on` on the hub to have your nodes do the page processing instead of the hub. In this first stage it covers `POST /v1/scrape` from owner-level callers (`CALLER_TOKEN`, named caller keys, the owner's OAuth sign-in). The hub authenticates and checks the request as usual, then a node running v2.8.37 or later answers it with its built-in Go hub. Such responses carry `x-edgefetch-processing: node`.
+
+Requests stay on the hub when:
+- the caller is a member;
+- they use connected MCP servers (`preferMcp`, `useConnectedMcp`, `allowedMcpTools`), a `collectionId` or `visibility: "private"`;
+- no eligible node is connected.
+
+The plan for the remaining routes is in `docs/HUB-NODE-PROCESSING-PLAN.md`.
+
 ## 9. Desktop (`stdio` MCP), Kubernetes, Homelab NAS, Routers & Mobile Egress
 
 - **Zero-Daemon Local `stdio` MCP (`Claude Desktop` / `Cursor` / `VS Code` / `Windsurf`):**

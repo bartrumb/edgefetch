@@ -76,7 +76,10 @@ import {
   type HostHealthStore,
   type HostWindowStore,
   type HubSocketLike,
+  type NodeRelayResult,
 } from './agent-hub';
+import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from './node-processing';
+import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './relay/relay';
 import {
   cancelAgentRun,
   findRelevantAdapters,
@@ -255,6 +258,8 @@ import {
 interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHubAuthEnv {
   AGENT_HUB: DurableObjectNamespace<AgentHubDO>;
   HUB_SHARDS?: string;
+  /** `on`: hand processing to connected nodes (docs/HUB-NODE-PROCESSING-PLAN.md). Off by default. */
+  NODE_PROCESSING?: string;
   SAFE_FETCH?: typeof fetch;
   SAFE_PUBLIC_FETCH?: typeof fetch;
   CALLER_TOKEN?: string;
@@ -777,6 +782,19 @@ export class AgentHubDO extends DurableObject<Env> {
 
   async listAffinities(): Promise<AffinityPin[]> {
     return this.engine.listAffinities();
+  }
+
+  /** Node processing: forwards one hub API request to a connected node and returns its reply (null: no node). */
+  async relayToNode(envelope: RelayRequestBody): Promise<NodeRelayResult | null> {
+    return await this.engine.relayToNode(envelope);
+  }
+
+  async hasPendingRelay(jobId: string, nonce: string, siteId: string): Promise<boolean> {
+    return this.engine.hasPendingRelay(jobId, nonce, siteId);
+  }
+
+  async deliverRelayReply(jobId: string, nonce: string, siteId: string, reply: RelayReplyBody): Promise<boolean> {
+    return this.engine.deliverRelayReply(jobId, nonce, siteId, reply);
   }
 
   async clearAffinities(siteId?: string): Promise<void> {
@@ -2037,6 +2055,45 @@ export default {
             return lastAuth!;
           },
         });
+      }
+      if (request.method === 'POST' && url.pathname === '/agent/relay-reply') {
+        // A node's answer to a node-processing request (NODE_PROCESSING=on). Only the node the job was sent to, with
+        // the job's nonce, can complete it; the body is read only once a shard confirms it is waiting for it.
+        const auth = authorizeAgent(request, env);
+        if (!auth.ok) {
+          await request.body?.cancel().catch(() => undefined);
+          return Response.json({ error: 'unauthorized' }, { status: 401 });
+        }
+        const jobId = (request.headers.get('x-job-id') ?? '').trim();
+        const jobNonce = (request.headers.get('x-job-nonce') ?? '').trim();
+        if (!JOB_ID_RE.test(jobId) || !JOB_ID_RE.test(jobNonce)) {
+          await request.body?.cancel().catch(() => undefined);
+          return Response.json({ error: 'bad_job_headers' }, { status: 400 });
+        }
+        let waiting: DurableObjectStub<AgentHubDO> | null = null;
+        for (const sName of shardNames) {
+          const cand = hubShard(sName);
+          if (await cand.hasPendingRelay(jobId, jobNonce, auth.siteId)) {
+            waiting = cand;
+            break;
+          }
+        }
+        if (!waiting) {
+          await request.body?.cancel().catch(() => undefined);
+          return Response.json({ error: 'unknown_job' }, { status: 404 });
+        }
+        let parsed: unknown;
+        try {
+          parsed = await readGzipJson(request, MAX_RELAY_REPLY_BYTES);
+        } catch (e) {
+          return Response.json({ error: e instanceof Error ? e.message : 'bad_reply' }, { status: 400 });
+        }
+        const reply = parsed as RelayReplyBody;
+        if (!reply || typeof reply !== 'object' || typeof reply.status !== 'number') {
+          return Response.json({ error: 'bad_reply' }, { status: 400 });
+        }
+        const delivered = await waiting.deliverRelayReply(jobId, jobNonce, auth.siteId, reply);
+        return Response.json({ ok: delivered }, { status: delivered ? 200 : 404 });
       }
       if (request.method === 'POST' && url.pathname === '/agent/reply') {
         const auth = authorizeAgent(request, env);
@@ -3618,6 +3675,23 @@ export default {
               },
               { status: 403, headers: { 'cache-control': isPrivateScrapeReq ? 'private, no-store' : 'no-store' } },
             );
+          }
+          // Node processing (phase 1): an owner-level scrape that needs nothing hub-only is answered by a node's
+          // built-in Go hub. With no eligible node, or the switch off, it is processed here as before.
+          if (nodeProcessingEnabled(env) && scrapeNeedsHub(cleanScrapeObj, callerUserId) === null) {
+            const fwdHeaders = new Headers({ 'content-type': 'application/json' });
+            for (const h of ['accept', 'traceparent', 'tracestate']) {
+              const v = request.headers.get(h);
+              if (v) fwdHeaders.set(h, v);
+            }
+            const onNode = await processOnNode({
+              shards: shardNames.map((n) => hubShard(n)),
+              url,
+              method: 'POST',
+              headers: fwdHeaders,
+              bodyText: JSON.stringify(cleanScrapeObj),
+            });
+            if (onNode) return onNode;
           }
           if (hasScrapeAllowedMcpTools) {
             const parsedAllowed = parseAllowedMcpTools(cleanScrapeObj.allowedMcpTools);

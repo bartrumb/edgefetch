@@ -30,9 +30,11 @@ import {
   invalidateHubSecretsCache,
   listHubSecretStatus,
   managedSecretNames,
+  resetValidatedKeyMemoForTests,
   setHubSecret,
   type HubSecretsStore,
 } from '../src/hub-secrets.ts';
+import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 import { createMemoryMcpVaultStore, type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault.ts';
 import type { SqlStorageLike } from '../src/oauth.ts';
 
@@ -406,4 +408,27 @@ test('access policy: MCP server shares resolve to the owner row, default deny, n
   assert.equal((await resolveMcpServerForCaller({ ...opts, callerUserId: 'gh_5', ref: 'notes' })).ok, false);
   assert.ok((await deleteMcpServerShare({ store, ownerUserId: 'gh_1', slug: 'crm', subject: 'gh_2' })).ok);
   assert.equal((await resolveMcpServerForCaller({ ...opts, callerUserId: 'gh_2', ref: 'crm' })).ok, false);
+});
+
+test('hub secrets: the per-request overlay validates VAULT_MASTER_KEY in the engine once per isolate, not on every request', async () => {
+  invalidateHubSecretsCache();
+  resetValidatedKeyMemoForTests();
+  const { sql } = freshDb();
+  const store = createSqliteHubSecretsStore(sql);
+  const env = { VAULT_MASTER_KEY: KEY, SERPER_API_KEY: 'env-serper' };
+  countWasmCallsForTests(true);
+  try {
+    for (let i = 0; i < 25; i++) await applyHubSecretOverlay(env, store, KEY, { now: 1_000 + i });
+    const counts = countWasmCallsForTests(true);
+    assert.equal(counts.get('mcp_vault_validate_master_key') ?? 0, 1, 'one engine validation for 25 overlays');
+
+    // A different key (a rotated VAULT_MASTER_KEY) is validated again, and a bad one still fails closed.
+    await applyHubSecretOverlay(env, store, KEY + 'x', { now: 2_000 });
+    assert.equal(countWasmCallsForTests(true).get('mcp_vault_validate_master_key') ?? 0, 1);
+    const bad = await setHubSecret({ store, vaultMasterKey: 'short', name: 'SERPER_API_KEY', value: 'v', actorUserId: 'gh_1', now: 3_000 });
+    assert.equal(bad.ok, false);
+  } finally {
+    countWasmCallsForTests(false);
+    resetValidatedKeyMemoForTests();
+  }
 });

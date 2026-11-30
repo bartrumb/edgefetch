@@ -583,6 +583,10 @@ export class LocalAgentHubCoordinator {
       listAgents: async () => this.engine.listAgents(),
       syncTrackerList: async (version: string | null, frames: string[]) => this.syncTrackerList(version, frames),
       listAffinities: async () => this.engine.listAffinities(),
+      relayToNode: async (envelope: Parameters<AgentHubEngine['relayToNode']>[0]) => this.engine.relayToNode(envelope),
+      hasPendingRelay: async (jobId: string, nonce: string, siteId: string) => this.engine.hasPendingRelay(jobId, nonce, siteId),
+      deliverRelayReply: async (jobId: string, nonce: string, siteId: string, reply: Parameters<AgentHubEngine['deliverRelayReply']>[3]) =>
+        this.engine.deliverRelayReply(jobId, nonce, siteId, reply),
       clearAffinities: async (siteId?: string) => this.engine.clearAffinities(siteId),
       listHostHealth: async (limit = 100) => this.engine.listHostHealth(limit),
       recordHostOutcome: async (p: Parameters<AgentHubEngine['recordHostOutcome']>[0]) => this.engine.recordHostOutcome(p),

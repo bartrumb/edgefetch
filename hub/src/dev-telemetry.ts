@@ -10,7 +10,7 @@
  *       `{ schemaVersion: 1, version, runtime, os, arch, mode, spanName, adapterId, wafVendor, httpStatus, errorClass }`
  *     — ZERO URLs, ZERO hostnames, ZERO paths, ZERO query strings, ZERO vault server/tool names, ZERO stack messages, ZERO tokens!
  */
-import compiledBundleJson from './generated/compiled.json' with { type: 'json' };
+import compiledBundleJson from './generated/compiled.json';
 import hubPkg from '../package.json';
 import type { SqlStorageLike } from './oauth';
 import type { OtlpSpanInput } from './otel';

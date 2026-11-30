@@ -165,3 +165,14 @@ Once the batch completes (or drains under `SIGTERM`), the Go agent uploads the g
   * `X-Job-Id: <jobId>`
   * `X-Job-Nonce: <jobNonce>`
 * **Cooldown Propagation:** If any `Result` in `FetchReply.Results` reports `outcome: "stop"` or `outcome: "challenge"` (or `retryAfterMs > 0`), `AgentHubDO` marks `(site, hostname)` cooled down so subsequent requests for that origin automatically fail over to a healthy node on a different residential/VPS egress IP.
+
+---
+
+## Node processing: `relay` messages from the Cloudflare hub
+
+With `NODE_PROCESSING=on`, the Cloudflare hub can hand a whole API request to a node instead of processing it itself (see `docs/HUB-NODE-PROCESSING-PLAN.md`). It uses the same `relay` message the relay hub (`docs/RELAY.md`) sends, which every node since v2.8.37 answers with its built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`).
+
+* **Hub → node (WebSocket):** `{"type":"relay","jobId":"rly_…","jobNonce":"…","relay":{"method","path","rawQuery","headers","bodyB64"}}`. Only `accept`, `content-type`, `mcp-protocol-version`, `mcp-session-id`, `traceparent` and `tracestate` are forwarded. The caller's `Authorization`, `x-api-key` and cookies never reach the node.
+* **Node → hub:** `POST /agent/relay-reply` with the node's agent token, `X-Agent-Site`, `X-Job-Id`, `X-Job-Nonce` and a gzip JSON body `{"status","headers","bodyB64"}`. The hub reads the body only after a shard confirms it is waiting for that job from that node, with that nonce (constant-time compare); anything else gets `404 unknown_job`.
+* **Limits:** a 4 MiB request body, a 16 MiB response body (24 MiB as a reply envelope), and 120 s on the node (130 s on the hub, then `504 relay_timeout`). A node that is at its limit of 4 concurrent relays answers `503 relay_node_busy`, and the hub tries the next node.
+* **Which nodes:** only nodes reporting v2.8.37 or later. With none connected, the hub processes the request itself.

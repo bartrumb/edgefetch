@@ -674,3 +674,60 @@ test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /
     h.coordinator.close();
   }
 });
+
+test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 2.8.37+ node through /agent/relay-reply', async () => {
+  const h = await setup();
+  try {
+    const AGENT_TOKEN = 'agent-token-for-node-processing-0123456789';
+    Object.assign(h.env, { NODE_PROCESSING: 'on', AGENT_TOKEN });
+    const relayed: Array<{ jobId: string; jobNonce: string; relay: { method: string; path: string; headers: Record<string, string>; bodyB64?: string } }> = [];
+    const nodeAnswer = { ok: true, url: 'https://example.com/', markdown: '# answered by the node' };
+    const reply = (m: { jobId: string; jobNonce: string }, site: string, nonce = m.jobNonce) =>
+      h.call('/agent/relay-reply', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${AGENT_TOKEN}`, 'x-agent-site': site, 'x-job-id': m.jobId, 'x-job-nonce': nonce, 'content-type': 'application/json' },
+        body: JSON.stringify({ status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify(nodeAnswer)) }),
+      });
+    const replies: Promise<Response>[] = [];
+    const wrongReplies: Promise<Response>[] = [];
+    h.coordinator.connectMockAgent({
+      siteId: 'site-node',
+      version: '2.8.38',
+      onServerMessage: (raw) => {
+        const m = JSON.parse(raw) as { type: string; jobId: string; jobNonce: string; relay: (typeof relayed)[number]['relay'] };
+        if (m.type !== 'relay') return;
+        relayed.push(m);
+        // Wrong node, then wrong nonce: both refused. Then the real answer.
+        wrongReplies.push(reply(m, 'site-other'));
+        wrongReplies.push(reply(m, 'site-node', 'x'.repeat(32)));
+        replies.push(reply(m, 'site-node'));
+      },
+    });
+
+    const res = await h.call('/v1/scrape', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://example.com/', formats: ['markdown'], interact: { smuggled: true } }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-edgefetch-processing'), 'node');
+    assert.deepEqual(await res.json(), nodeAnswer);
+
+    assert.equal(relayed.length, 1);
+    const env = relayed[0]!.relay;
+    assert.equal(env.method, 'POST');
+    assert.equal(env.path, '/v1/scrape');
+    assert.ok(!('authorization' in env.headers) && !('cookie' in env.headers), 'caller credentials never reach the node');
+    const sentBody = JSON.parse(atob(env.bodyB64!)) as Record<string, unknown>;
+    assert.equal(sentBody.url, 'https://example.com/');
+    assert.ok(!('interact' in sentBody), 'smuggled fields are stripped before forwarding');
+
+    const wrong = await Promise.all(wrongReplies);
+    for (const w of wrong) assert.equal(w.status, 404, 'only the right node with the right nonce can answer');
+    assert.equal((await Promise.all(replies))[0]!.status, 200);
+    const unauth = await h.call('/agent/relay-reply', { method: 'POST', headers: { 'x-job-id': 'abcdefgh', 'x-job-nonce': 'abcdefgh' }, body: '{}' });
+    assert.equal(unauth.status, 401, 'nodes must authenticate to reply');
+  } finally {
+    h.coordinator.close();
+  }
+});

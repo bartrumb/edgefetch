@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import test from 'node:test';
+import { nodeProcessingEnabled, scrapeNeedsHub } from '../src/node-processing.ts';
 import { gzipSync } from 'node:zlib';
 import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.ts';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
@@ -14091,4 +14092,78 @@ test('scrape skips the speculative llms.txt probe on site-adapter hosts unless a
   assert.equal(await sentDiscover({ url: adapterUrl }), false, 'adapter host must not auto-probe /llms.txt');
   assert.equal(await sentDiscover({ url: adapterUrl, discoverLlmsTxt: true }), true, 'explicit discoverLlmsTxt still probes');
   assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
+});
+
+test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply to the node and nonce, skips busy nodes, times out', async () => {
+  const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
+  let n = 0;
+  const engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: memoryCooldowns(),
+    uuid: () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`,
+  });
+  const envelope = { method: 'POST', path: '/v1/scrape', headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"url":"https://example.com/"}') };
+  const lastRelay = (s: { sent: string[] }) => {
+    const msgs = s.sent.map((m) => JSON.parse(m) as { type: string; jobId?: string; jobNonce?: string; relay?: unknown }).filter((m) => m.type === 'relay');
+    return msgs[msgs.length - 1];
+  };
+  const okReply = { status: 200, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":true}') };
+
+  // Only an old node: nothing is relayed.
+  const old = makeFakeSocket(['site:site-old']);
+  sockets.push(old);
+  engine.registerAgent(old, 'site-old', 'amd64', { version: '2.8.35' });
+  assert.equal(await engine.relayToNode(envelope), null, 'nodes before 2.8.37 cannot answer relay messages');
+  assert.equal(lastRelay(old), undefined);
+
+  // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
+  const cur = makeFakeSocket(['site:site-new']);
+  sockets.push(cur);
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.38' });
+  const pending = engine.relayToNode(envelope);
+  await new Promise((r) => setImmediate(r));
+  const msg = lastRelay(cur)!;
+  assert.ok(msg && msg.jobId && msg.jobNonce);
+  assert.deepEqual(msg.relay, envelope, 'the envelope is sent unchanged');
+  assert.equal(lastRelay(old), undefined, 'the old node is never asked');
+  assert.equal(engine.hasPendingRelay(msg.jobId!, msg.jobNonce!, 'site-old'), false, 'another node cannot answer');
+  assert.equal(engine.deliverRelayReply(msg.jobId!, 'wrong-nonce', 'site-new', okReply), false, 'a wrong nonce cannot answer');
+  assert.equal(engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, 'site-new', okReply), true);
+  assert.deepEqual(await pending, { siteId: 'site-new', reply: okReply });
+  assert.equal(engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, 'site-new', okReply), false, 'a reply completes a job once');
+
+  // A busy node is skipped for the next one.
+  const cur2 = makeFakeSocket(['site:site-new2']);
+  sockets.push(cur2);
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.38' });
+  const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
+  const p2 = engine.relayToNode(envelope);
+  await new Promise((r) => setImmediate(r));
+  const first = [cur, cur2].find((s) => lastRelay(s) && engine.hasPendingRelay(lastRelay(s)!.jobId!, lastRelay(s)!.jobNonce!, s === cur ? 'site-new' : 'site-new2'))!;
+  const firstSite = first === cur ? 'site-new' : 'site-new2';
+  engine.deliverRelayReply(lastRelay(first)!.jobId!, lastRelay(first)!.jobNonce!, firstSite, busy);
+  await new Promise((r) => setImmediate(r));
+  const second = first === cur ? cur2 : cur;
+  const secondSite = second === cur ? 'site-new' : 'site-new2';
+  assert.ok(engine.deliverRelayReply(lastRelay(second)!.jobId!, lastRelay(second)!.jobNonce!, secondSite, okReply));
+  assert.deepEqual(await p2, { siteId: secondSite, reply: okReply });
+
+  // No reply in time: 504 relay_timeout, and the job is forgotten.
+  const p3 = engine.relayToNode(envelope, { timeoutMs: 20 });
+  const timedOut = await p3;
+  assert.equal(timedOut?.reply.status, 504);
+  assert.match(atob(timedOut!.reply.bodyB64!), /relay_timeout/);
+});
+
+test('node processing: off unless NODE_PROCESSING=on; only owner-level scrapes with no hub-only fields leave the hub', () => {
+  assert.equal(nodeProcessingEnabled({}), false);
+  assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: 'off' }), false);
+  for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(nodeProcessingEnabled({ NODE_PROCESSING: v }), true, v);
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'owner'), null);
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/' }, 'gh_101'), 'member_caller');
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: true }, 'owner'), 'hub_only_field:preferMcp');
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', preferMcp: false }, 'owner'), null);
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
+  assert.equal(scrapeNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
 });

@@ -380,7 +380,18 @@ export function getWasmRuntimeMemStats(): { init: WasmGoMemStatsSnapshot; curren
   return callCoreWasm<{ init: WasmGoMemStatsSnapshot; current: WasmGoMemStatsSnapshot }>('wasm_mem_stats', {});
 }
 
+// Off unless a test turns it on: counts engine calls per op, so tests can prove a hot path makes none.
+let wasmCallCountsForTests: Map<string, number> | null = null;
+
+/** Test hook: start (true) or stop (false) counting `callCoreWasm` calls per op; returns the counts so far. */
+export function countWasmCallsForTests(enable: boolean): Map<string, number> {
+  const prev = wasmCallCountsForTests ?? new Map<string, number>();
+  wasmCallCountsForTests = enable ? new Map<string, number>() : null;
+  return prev;
+}
+
 export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: unknown): T {
+  if (wasmCallCountsForTests) wasmCallCountsForTests.set(op, (wasmCallCountsForTests.get(op) ?? 0) + 1);
   let reactor = getReactor();
   const reqBytes = utf8Encoder.encode(JSON.stringify({ op, payload }));
   if (reqBytes.byteLength > MAX_WASM_INPUT_BYTES) {

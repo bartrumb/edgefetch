@@ -24,6 +24,8 @@
 import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
+import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './relay/relay';
+import { compareSemver, normalizeSemverVersion } from './update-check';
 
 export const DEFAULT_429_COOLDOWN_MS = 5 * 60_000; // 5m per-site/IP 429 cooldown when Retry-After is shorter/absent
 export const DEFAULT_429_NO_HEADER_WAIT_MS = 15_000; // 15s shared host wait before failover when 429 lacks Retry-After
@@ -448,6 +450,35 @@ function isAttachment(v: unknown): v is AgentAttachment {
   return typeof a.siteId === 'string' && typeof a.connectedAt === 'number' && a.replaced !== true;
 }
 
+/** Nodes answer `relay` messages with their built-in Go hub from this version on (internal/agent/relay.go). */
+export const MIN_RELAY_NODE_VERSION = '2.8.37';
+/** The node allows 120 s per relayed request, plus the reply upload. */
+export const NODE_RELAY_TIMEOUT_MS = RELAY_TIMEOUT_MS;
+
+export interface NodeRelayResult {
+  siteId: string;
+  reply: RelayReplyBody;
+}
+
+function nodeSupportsRelay(version: string | undefined): boolean {
+  const v = normalizeSemverVersion(version);
+  return v !== null && compareSemver(v, MIN_RELAY_NODE_VERSION) >= 0;
+}
+
+function relayErrorReply(status: number, code: string): RelayReplyBody {
+  return { status, headers: { 'content-type': 'application/json' }, bodyB64: btoa(JSON.stringify({ ok: false, error: code })) };
+}
+
+function relayReplyError(reply: RelayReplyBody): string | null {
+  if (!reply.bodyB64 || reply.bodyB64.length > 4096) return null;
+  try {
+    const parsed = JSON.parse(atob(reply.bodyB64)) as { error?: unknown };
+    return typeof parsed.error === 'string' ? parsed.error : null;
+  } catch {
+    return null;
+  }
+}
+
 function isOpenSocket(ws: HubSocketLike): boolean {
   return typeof ws.readyState !== 'number' || ws.readyState === 1;
 }
@@ -610,6 +641,8 @@ export class AgentHubEngine {
   private readonly siteClaims = new Map<string, number>();
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
+  private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
+  private relayCursor = 0;
 
   constructor(deps: AgentHubDeps) {
     this.getSockets = deps.getSockets;
@@ -1194,6 +1227,65 @@ export class AgentHubEngine {
       }
     }
     return [...bySite.values()];
+  }
+
+  /**
+   * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
+   * the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`), and waits for the reply the node posts
+   * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
+   * A node that answers `relay_node_busy` is skipped for the next one.
+   */
+  async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
+    const candidates = this.activeSocketsBySite()
+      .filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version))
+      .sort((a, b) => a.att.siteId.localeCompare(b.att.siteId));
+    if (candidates.length === 0) return null;
+    const start = this.relayCursor++;
+    for (let attempt = 0; attempt < candidates.length; attempt++) {
+      const { ws, att } = candidates[(start + attempt) % candidates.length]!;
+      const reply = await this.sendRelay(ws, att.siteId, envelope, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
+      if (reply.status === 503 && relayReplyError(reply) === 'relay_node_busy' && attempt + 1 < candidates.length) continue;
+      return { siteId: att.siteId, reply };
+    }
+    return null;
+  }
+
+  private sendRelay(ws: HubSocketLike, siteId: string, envelope: RelayRequestBody, timeoutMs: number): Promise<RelayReplyBody> {
+    const jobId = `rly_${this.uuid().replace(/-/g, '')}`;
+    const nonce = this.uuid().replace(/-/g, '');
+    return new Promise<RelayReplyBody>((resolve) => {
+      const timer = setTimeout(() => {
+        this.pendingRelays.delete(jobId);
+        resolve(relayErrorReply(504, 'relay_timeout'));
+      }, timeoutMs);
+      this.pendingRelays.set(jobId, {
+        nonce,
+        siteId,
+        resolve: (r) => {
+          clearTimeout(timer);
+          this.pendingRelays.delete(jobId);
+          resolve(r);
+        },
+      });
+      try {
+        ws.send(JSON.stringify({ type: 'relay', jobId, jobNonce: nonce, relay: envelope }));
+      } catch {
+        this.pendingRelays.get(jobId)?.resolve(relayErrorReply(502, 'relay_node_unreachable'));
+      }
+    });
+  }
+
+  /** True when this hub instance is waiting for this relay reply from this node (checked before reading the body). */
+  hasPendingRelay(jobId: string, nonce: string, siteId: string): boolean {
+    const p = this.pendingRelays.get(jobId);
+    return Boolean(p && p.siteId === siteId && sameBytes(p.nonce, nonce));
+  }
+
+  /** Delivers a node's relay reply; only the node the job was sent to, with the job's nonce, can complete it. */
+  deliverRelayReply(jobId: string, nonce: string, siteId: string, reply: RelayReplyBody): boolean {
+    if (!this.hasPendingRelay(jobId, nonce, siteId)) return false;
+    this.pendingRelays.get(jobId)!.resolve(reply);
+    return true;
   }
 
   /** Lists all currently connected HAOS remote agents and their health, version, and publicIp metadata. */

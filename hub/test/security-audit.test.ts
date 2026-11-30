@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createConnection, createServer as createTcpServer } from 'node:net';
 import http, { createServer as createHttpServer } from 'node:http';
 import https from 'node:https';
@@ -85,7 +85,27 @@ import {
 import { buildDeterministicSummary, completeLlmTurn, redactLlmConfigForLog, resolveLlmConfig } from '../src/llm.ts';
 import { deliverSignedWebhook, executeMapCall, matchesSafeCrawlPattern } from '../src/map-crawl.ts';
 import { handleMcpRequest, truncateResultBodies } from '../src/mcp.ts';
-import { ADMIN_COOKIE_NAME, createAdminSessionValue, createMemoryOAuthStore } from '../src/oauth.ts';
+import {
+  ADMIN_COOKIE_NAME,
+  authorizeMcpRequest,
+  authorizeRawCallerRequest,
+  createAdminSessionValue,
+  createMemoryOAuthStore,
+  mcpAuthFailureResponse,
+} from '../src/oauth.ts';
+import {
+  CALLER_KEY_LAST_USED_WRITE_MS,
+  callerRouteLabel,
+  createMemoryCallerKeyMethods,
+  createSqliteCallerKeyMethods,
+  generateCallerKey,
+  noteLegacyCallerTokenUse,
+  normalizeCallerKeyScopes,
+  parseCallerKeyPrefix,
+  requiredCallerKeyScope,
+  resetLegacyCallerTokenUsageBufferForTests,
+  type CallerKeyScope,
+} from '../src/caller-keys.ts';
 import {
   buildCrawlChildSpans,
   buildOtlpTracePayload,
@@ -8002,4 +8022,222 @@ test('search without crawl:fetch never makes the hub fetch a caller-chosen site'
   assert.match(index, /allowLiveFetch: auth\.scopes\.includes\('crawl:fetch'\)/);
   const mcp = readFileSync(join(process.cwd(), 'src/mcp.ts'), 'utf8');
   assert.match(mcp, /deps\.executeSearch\(\{ args, principal, userId, scopes \}\)/);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Named caller keys (admin Access tab): format, constant-time lookup, scopes, usage buffering, events, no key leaks.
+
+async function callerKeyBackends() {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(':memory:');
+  const sql = {
+    exec: <T = Record<string, unknown>>(query: string, ...bindings: unknown[]) => {
+      const stmt = db.prepare(query);
+      const upper = query.trimStart().toUpperCase();
+      if (upper.startsWith('SELECT')) return { toArray: () => stmt.all(...(bindings as never[])) as T[] };
+      stmt.run(...(bindings as never[]));
+      return { toArray: () => [] as T[] };
+    },
+  };
+  return [
+    { label: 'sqlite', methods: createSqliteCallerKeyMethods(sql), db },
+    { label: 'memory', methods: createMemoryCallerKeyMethods(), db: null },
+  ] as const;
+}
+
+async function newCallerKey(methods: ReturnType<typeof createMemoryCallerKeyMethods>, scopes: CallerKeyScope[], now = 1_000) {
+  const gen = await generateCallerKey();
+  await methods.createCallerKey({ id: gen.id, name: `key ${gen.prefix}`, prefix: gen.prefix, keyHash: gen.keyHash, scopes, createdAt: now, createdBy: 'owner' });
+  return gen;
+}
+
+test('caller keys: ef_<prefix>_<secret> with a 12-char public prefix and 32 random bytes; scopes and routes map as documented', async () => {
+  const a = await generateCallerKey();
+  const b = await generateCallerKey();
+  assert.match(a.key, /^ef_[A-Za-z0-9]{12}_[A-Za-z0-9_-]{43}$/);
+  assert.equal(Buffer.from(a.key.split('_').slice(2).join('_'), 'base64url').length, 32, 'secret is 32 random bytes');
+  assert.notEqual(a.key, b.key);
+  assert.notEqual(a.prefix, b.prefix);
+  assert.equal(parseCallerKeyPrefix(a.key), a.prefix);
+  assert.equal(a.keyHash, createHash('sha256').update(a.key).digest('base64url'), 'only SHA-256(key) is stored');
+  for (const bad of ['', 'efa_abc', `ef_${a.prefix}`, `ef_${a.prefix}_short`, `ef_${a.prefix.slice(1)}_${'A'.repeat(43)}`, `ef_${a.prefix}_${'A'.repeat(43)} `]) {
+    assert.equal(parseCallerKeyPrefix(bad), null, bad);
+  }
+
+  assert.deepEqual(normalizeCallerKeyScopes(undefined), ['fetch'], 'default scope is fetch only');
+  assert.deepEqual(normalizeCallerKeyScopes(['mcp', 'fetch', 'mcp']), ['fetch', 'mcp']);
+  for (const bad of [[], ['admin'], 'fetch', [1], ['fetch', 'mcp', 'admin-read', 'fetch']]) {
+    assert.equal(normalizeCallerKeyScopes(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(requiredCallerKeyScope('/mcp'), 'mcp');
+  assert.equal(requiredCallerKeyScope('/agents'), 'admin-read');
+  for (const p of ['/fetch', '/fetch/batch', '/v1/scrape', '/compat/firecrawl/v2/scrape']) assert.equal(requiredCallerKeyScope(p), 'fetch', p);
+  assert.equal(callerRouteLabel(new Request('https://hub.test/fetch?url=https%3A%2F%2Fsecret.example%2F&token=x', { method: 'POST' })), 'POST /fetch', 'no query string in usage records');
+});
+
+test('caller keys: lookup is by prefix with a constant-time hash compare; wrong secret, revoked key and missing scope never authorize (sqlite + memory)', async () => {
+  for (const { label, methods } of await callerKeyBackends()) {
+    const k = await newCallerKey(methods, ['fetch']);
+    const base = { prefix: k.prefix, scope: 'fetch' as const, route: 'POST /fetch', now: 2_000, countUse: false };
+    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'ok', label);
+    const forged = createHash('sha256').update(`ef_${k.prefix}_${'A'.repeat(43)}`).digest('base64url');
+    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: forged })).status, 'invalid', `${label}: right prefix, wrong secret`);
+    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash.slice(0, -1) })).status, 'invalid', `${label}: length mismatch`);
+    assert.equal((await methods.resolveCallerKey({ ...base, prefix: 'ZZZZZZZZZZZZ', keyHash: k.keyHash })).status, 'invalid', `${label}: unknown prefix`);
+    const denied = await methods.resolveCallerKey({ ...base, scope: 'mcp', keyHash: k.keyHash });
+    assert.equal(denied.status, 'scope_denied', label);
+    assert.ok(await methods.revokeCallerKey(k.id, 3_000, 'owner'));
+    assert.equal((await methods.resolveCallerKey({ ...base, keyHash: k.keyHash })).status, 'invalid', `${label}: revoked`);
+    assert.equal(await methods.revokeCallerKey(k.id, 3_001, 'owner'), false, `${label}: revoke is one-shot`);
+  }
+  const src = readFileSync(join(process.cwd(), 'src/caller-keys.ts'), 'utf8');
+  assert.match(src, /sameBytes\(p\.keyHash, String\(r\.key_hash\)\)/, 'sqlite compares hashes with sameBytes');
+  assert.match(src, /sameBytes\(p\.keyHash, k\.keyHash\)/, 'memory compares hashes with sameBytes');
+  assert.doesNotMatch(src, /WHERE key_hash = \?/, 'never look a key up by its hash in SQL');
+});
+
+test('caller keys: use counts are buffered in memory and flushed with the once-a-minute last-used write; events are append-only', async () => {
+  for (const { label, methods, db } of await callerKeyBackends()) {
+    const k = await newCallerKey(methods, ['fetch', 'mcp']);
+    const use = (now: number, route: string, countUse = true) =>
+      methods.resolveCallerKey({ prefix: k.prefix, keyHash: k.keyHash, scope: 'fetch', route, now, countUse });
+    await use(10_000, 'POST /fetch');
+    await use(10_001, 'POST /fetch/batch');
+    await use(10_002, 'GET /v1/capabilities');
+    await use(10_003, 'GET /v1/capabilities', false);
+    let row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+    assert.equal(row.useCount, 3, `${label}: listed count includes buffered uses`);
+    assert.equal(row.lastUsedAt, 10_000, `${label}: last-used write is throttled`);
+    assert.equal(row.lastUsedRoute, 'GET /v1/capabilities', `${label}: listed route is the latest`);
+    if (db) {
+      const stored = db.prepare('SELECT use_count, last_used_route FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number; last_used_route: string };
+      assert.equal(stored.use_count, 1, 'sqlite: only the first use is written before the interval passes');
+      assert.equal(stored.last_used_route, 'POST /fetch');
+    }
+    await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS, 'POST /fetch');
+    row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+    assert.equal(row.useCount, 4, label);
+    assert.equal(row.lastUsedAt, 10_000 + CALLER_KEY_LAST_USED_WRITE_MS, label);
+    if (db) {
+      const stored = db.prepare('SELECT use_count FROM caller_keys WHERE id = ?').get(k.id) as { use_count: number };
+      assert.equal(stored.use_count, 4, 'sqlite: the flush writes the buffered count');
+    }
+    await use(10_000 + CALLER_KEY_LAST_USED_WRITE_MS + 1, 'POST /fetch');
+    assert.ok(await methods.renameCallerKey(k.id, 'renamed', 80_000, 'owner'));
+    assert.ok(await methods.revokeCallerKey(k.id, 90_000, 'owner'));
+    row = (await methods.listCallerKeys()).find((x) => x.id === k.id)!;
+    assert.equal(row.useCount, 5, `${label}: revoking flushes buffered uses`);
+    assert.equal(row.revokedBy, 'owner');
+    const events = (await methods.listCallerKeyEvents(50)).filter((e) => e.keyId === k.id);
+    assert.deepEqual(events.map((e) => e.event), ['revoked', 'renamed', 'first_use', 'created'], `${label}: newest first, first_use once`);
+    assert.ok(events.every((e) => e.prefix === k.prefix));
+  }
+  const src = readFileSync(join(process.cwd(), 'src/caller-keys.ts'), 'utf8');
+  assert.doesNotMatch(src, /UPDATE\s+caller_key_events|DELETE\s+FROM\s+caller_key_events/i, 'caller_key_events is append-only');
+});
+
+test('caller keys: raw /fetch auth takes CALLER_TOKEN, CALLER_TOKEN_PREVIOUS or a fetch-scoped key, never an OAuth token (U1); /mcp needs the mcp scope', async () => {
+  resetLegacyCallerTokenUsageBufferForTests();
+  const store = createMemoryOAuthStore();
+  const CALLER = 'raw-caller-token-0123456789abcdef0123';
+  const PREVIOUS = 'raw-caller-token-previous-0123456789ab';
+  const fetchKey = await newCallerKey(store as unknown as ReturnType<typeof createMemoryCallerKeyMethods>, ['fetch']);
+  const mcpKey = await newCallerKey(store as unknown as ReturnType<typeof createMemoryCallerKeyMethods>, ['mcp']);
+  const raw = (token: string | null, path = '/fetch') =>
+    authorizeRawCallerRequest({
+      request: new Request(`https://hub.test${path}`, { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {} }),
+      callerToken: CALLER,
+      callerTokenPrevious: PREVIOUS,
+      store,
+      scope: 'fetch',
+      now: 5_000,
+    });
+  assert.deepEqual(await raw(CALLER), { ok: true, principal: 'owner_token' });
+  assert.deepEqual(await raw(PREVIOUS), { ok: true, principal: 'owner_token_previous' });
+  assert.deepEqual(await raw(fetchKey.key), { ok: true, principal: `key:${fetchKey.id}` });
+  assert.deepEqual(await raw(mcpKey.key), { ok: false, status: 403, error: 'insufficient_scope' });
+  assert.deepEqual(await raw(null), { ok: false, status: 401, error: 'unauthorized' });
+  assert.deepEqual(await raw(`efa_${'x'.repeat(40)}`), { ok: false, status: 401, error: 'unauthorized' }, 'OAuth tokens are refused on raw routes');
+  const oauthSrc = readFileSync(join(process.cwd(), 'src/oauth.ts'), 'utf8');
+  const rawFn = oauthSrc.slice(oauthSrc.indexOf('export async function authorizeRawCallerRequest'), oauthSrc.indexOf('export function mcpAuthFailureResponse'));
+  assert.doesNotMatch(rawFn, /getAccessToken|resolveMcpAccessToken/, 'raw auth never consults OAuth access tokens');
+  const index = readFileSync(join(process.cwd(), 'src/index.ts'), 'utf8');
+  assert.match(index, /authorizeRawCallerRequest\(\{\s*request,\s*callerToken: env\.CALLER_TOKEN,\s*callerTokenPrevious: env\.CALLER_TOKEN_PREVIOUS,\s*store: oauthStore,\s*scope: 'fetch',/);
+  assert.match(index, /scope: 'admin-read',/);
+
+  const legacy = (await store.listLegacyCallerTokenUsage!()).find((u) => u.kind === 'caller_token')!;
+  assert.equal(legacy.useCount, 1);
+  assert.equal(legacy.lastUsedRoute, 'POST /fetch');
+
+  const mcp = (token: string) =>
+    authorizeMcpRequest({
+      request: new Request('https://hub.test/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}` } }),
+      origin: 'https://hub.test',
+      ownerSecret: CALLER,
+      store,
+      now: 6_000,
+    });
+  const ok = await mcp(mcpKey.key);
+  assert.ok(ok.ok && ok.principal === `key:${mcpKey.id}` && ok.userId === 'owner');
+  const denied = await mcp(fetchKey.key);
+  assert.ok(!denied.ok && denied.status === 403 && denied.error === 'insufficient_scope');
+  assert.equal(mcpAuthFailureResponse(denied as Extract<typeof denied, { ok: false }>).status, 403);
+  const forged = await mcp(`ef_${mcpKey.prefix}_${'B'.repeat(43)}`);
+  assert.ok(!forged.ok && forged.status === 401, 'a caller-key-shaped token that does not match is a 401');
+});
+
+test('caller keys: legacy token use is buffered per isolate (one hub write a minute) and each request counts once', async () => {
+  resetLegacyCallerTokenUsageBufferForTests();
+  const writes: Array<{ kind: string; count: number; route: string }> = [];
+  const store = { recordLegacyCallerTokenUse: (b: { kind: string; count: number; route: string }) => void writes.push(b) };
+  const req = () => new Request('https://hub.test/fetch', { method: 'POST' });
+  const first = req();
+  await noteLegacyCallerTokenUse({ store, request: first, kind: 'caller_token', now: 1_000 });
+  await noteLegacyCallerTokenUse({ store, request: first, kind: 'caller_token', now: 1_001 });
+  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_002 });
+  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_003 });
+  assert.deepEqual(writes.map((w) => w.count), [1], 'the first use is written at once, later ones are buffered');
+  await noteLegacyCallerTokenUse({ store, request: req(), kind: 'caller_token', now: 1_000 + CALLER_KEY_LAST_USED_WRITE_MS });
+  assert.deepEqual(writes.map((w) => w.count), [1, 3], 'the same request is counted once');
+  await noteLegacyCallerTokenUse({ store: undefined, request: req(), kind: 'caller_token', now: 1 });
+  const failing = { recordLegacyCallerTokenUse: () => { throw new Error('hub down'); } };
+  resetLegacyCallerTokenUsageBufferForTests();
+  await noteLegacyCallerTokenUse({ store: failing, request: req(), kind: 'mcp_token', now: 1 });
+});
+
+test('caller keys: auth failures and scope denials log the prefix at most, never the key or its secret', async () => {
+  const store = createMemoryOAuthStore();
+  const k = await newCallerKey(store as unknown as ReturnType<typeof createMemoryCallerKeyMethods>, ['fetch']);
+  const logged: string[] = [];
+  const orig = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  for (const level of ['log', 'info', 'warn', 'error'] as const) {
+    console[level] = (...args: unknown[]) => void logged.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+  }
+  try {
+    for (const path of ['/mcp', '/v1/scrape']) {
+      await authorizeMcpRequest({
+        request: new Request(`https://hub.test${path}`, { method: 'POST', headers: { authorization: `Bearer ${k.key}` } }),
+        origin: 'https://hub.test',
+        store,
+        callerKeyScope: path === '/mcp' ? 'mcp' : 'fetch',
+      });
+      await authorizeMcpRequest({
+        request: new Request(`https://hub.test${path}`, { method: 'POST', headers: { authorization: `Bearer ef_${k.prefix}_${'C'.repeat(43)}` } }),
+        origin: 'https://hub.test',
+        store,
+      });
+    }
+    await authorizeRawCallerRequest({
+      request: new Request('https://hub.test/agents', { headers: { 'x-api-key': k.key } }),
+      store,
+      scope: 'admin-read',
+    });
+  } finally {
+    Object.assign(console, orig);
+  }
+  const all = logged.join('\n');
+  assert.ok(all.includes('caller_key_scope_denied') && all.includes(k.prefix), 'scope denials are logged by prefix');
+  assert.ok(!all.includes(k.key), 'the full key is never logged');
+  assert.ok(!all.includes(k.key.split('_').slice(2).join('_')), 'the secret part is never logged');
+  assert.ok(!all.includes('C'.repeat(43)), 'a rejected secret is never logged');
 });

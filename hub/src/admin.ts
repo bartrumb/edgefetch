@@ -92,11 +92,9 @@ import {
   type HubUserRecord,
   type OAuthGrantSummary,
   type OAuthStore,
-  generateCallerKey,
-  MAX_CALLER_KEYS,
-  normalizeCallerKeyName,
   type UserRole,
 } from './oauth';
+import { generateCallerKey, MAX_CALLER_KEYS, normalizeCallerKeyName, normalizeCallerKeyScopes } from './caller-keys';
 
 const RATE_LIMIT_WINDOW_MS = 5 * 60_000;
 const RATE_LIMIT_MAX_FAILURES = 5;
@@ -750,20 +748,36 @@ function renderDashboardHtml(params: {
         <span>Caller API Keys (<span id="caller-keys-count">0</span> active)</span>
         <button type="button" id="caller-keys-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
       </h2>
-      <p class="muted" style="margin:0 0 12px">Give each caller (an app, script or teammate) its own key for <code>/v1/*</code> and <code>/mcp</code>, sent as <code>Authorization: Bearer &lt;key&gt;</code>. A key is shown once when you create it; only its hash is stored, so you can see when each key was last used and revoke one without affecting the others. <code>CALLER_TOKEN</code> keeps working as a fallback.</p>
+      <p class="muted" style="margin:0 0 12px">Give each caller (an app, script or teammate) its own key, sent as <code>Authorization: Bearer &lt;key&gt;</code>. Scopes: <code>fetch</code> covers <code>POST /fetch</code>, <code>/fetch/batch</code>, <code>/v1/*</code> and <code>/compat/*</code>; <code>mcp</code> covers <code>/mcp</code>; <code>admin-read</code> covers <code>GET /agents</code>. A key is shown once when you create it and only its hash is stored, so you can see what each key does and revoke one without affecting the others. The shared <code>CALLER_TOKEN</code> keeps working as a fallback.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
         <input type="text" id="caller-key-name" maxlength="64" placeholder="Key name, e.g. benchmark runner" style="min-width:240px">
+        <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-caller-key-scope="fetch" checked> fetch</label>
+        <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-caller-key-scope="mcp"> mcp</label>
+        <label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-caller-key-scope="admin-read"> admin-read</label>
         <button type="button" class="primary" id="caller-key-create-btn">Create key</button>
         <span class="muted" id="caller-keys-status" aria-live="polite"></span>
       </div>
       <div id="caller-key-new" style="display:none;margin-bottom:12px;padding:10px 12px;background:#052e16;border:1px solid #16a34a;border-radius:8px;color:#dcfce7;font-size:0.85rem">
         <strong>Copy this key now.</strong> It will not be shown again.
-        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code id="caller-key-new-value" style="word-break:break-all"></code><button type="button" id="caller-key-copy-btn" style="padding:2px 8px;font-size:0.75rem">Copy</button></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code id="caller-key-new-value" style="word-break:break-all"></code><button type="button" id="caller-key-copy-btn" style="padding:2px 8px;font-size:0.75rem">Copy</button><button type="button" id="caller-key-hide-btn" style="padding:2px 8px;font-size:0.75rem">Done</button></div>
       </div>
       <table>
-        <thead><tr><th>Name</th><th>Fingerprint</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead>
-        <tbody id="caller-keys-tbody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
+        <thead><tr><th>Name</th><th>Prefix</th><th>Scopes</th><th>Created</th><th>Last used</th><th>Uses</th><th>Status</th><th></th></tr></thead>
+        <tbody id="caller-keys-tbody"><tr><td colspan="8" class="muted">Loading...</td></tr></tbody>
       </table>
+      <h3 style="margin:16px 0 6px;font-size:0.9rem">Shared tokens (legacy)</h3>
+      <p class="muted" style="margin:0 0 8px">Use of the shared tokens, so you can tell when no caller sends them any more. Counts can lag by up to a minute.</p>
+      <table>
+        <thead><tr><th>Token</th><th>Last used</th><th>Route</th><th>Uses</th></tr></thead>
+        <tbody id="caller-tokens-legacy-tbody"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+      </table>
+      <details id="caller-key-events" style="margin-top:14px">
+        <summary style="cursor:pointer">Key events</summary>
+        <table style="margin-top:8px">
+          <thead><tr><th>When</th><th>Key</th><th>Event</th><th>By</th><th>Detail</th></tr></thead>
+          <tbody id="caller-key-events-tbody"><tr><td colspan="5" class="muted">Open to load.</td></tr></tbody>
+        </table>
+      </details>
     </section>
     <section class="card" id="users-card" style="display:none">
       <h2>
@@ -1539,52 +1553,115 @@ function renderDashboardHtml(params: {
       if (ev.key === 'Escape') document.querySelectorAll('.key-info.open').forEach((n) => n.classList.remove('open'));
     });
 
+    const callerKeysById = new Map();
+    const LEGACY_TOKEN_LABELS = { caller_token: 'CALLER_TOKEN', caller_token_previous: 'CALLER_TOKEN_PREVIOUS', mcp_token: 'MCP_TOKEN' };
     async function loadCallerKeysCard() {
       const tbody = el('caller-keys-tbody');
       const { status, out } = await adminApi('GET', '/admin/api/caller-keys');
       if (status === 403) { el('caller-keys-card').style.display = 'none'; return; }
       if (status !== 200 || !out.ok) {
-        tbody.innerHTML = '<tr><td colspan="6" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
         return;
       }
       const keys = Array.isArray(out.keys) ? out.keys : [];
+      callerKeysById.clear();
+      for (const k of keys) callerKeysById.set(k.id, k);
       el('caller-keys-count').textContent = String(keys.filter((k) => !k.revokedAt).length);
       tbody.innerHTML = keys.map((k) => {
-        const st = k.revokedAt ? '<span class="badge lvl-warn">revoked</span>' : '<span class="badge lvl-info">active</span>';
-        const act = k.revokedAt ? '' : '<button type="button" class="danger" data-caller-key-revoke="' + esc(k.id) + '" data-caller-key-name="' + esc(k.name) + '">Revoke</button>';
+        const st = k.revokedAt
+          ? '<span class="badge lvl-warn">revoked</span> <span class="muted">' + esc(relTime(k.revokedAt)) + (k.revokedBy ? ' by ' + esc(k.revokedBy) : '') + '</span>'
+          : '<span class="badge lvl-info">active</span>';
+        const act = k.revokedAt ? '' :
+          '<button type="button" data-caller-key-rename="' + esc(k.id) + '" style="padding:2px 8px;font-size:0.75rem">Rename</button> ' +
+          '<button type="button" class="danger" data-caller-key-revoke="' + esc(k.id) + '" style="padding:2px 8px;font-size:0.75rem">Revoke</button>';
+        const last = k.lastUsedAt
+          ? esc(relTime(k.lastUsedAt)) + (k.lastUsedRoute ? ' <code class="muted">' + esc(k.lastUsedRoute) + '</code>' : '')
+          : '<span class="muted">never</span>';
         return '<tr>' +
           '<td>' + esc(k.name) + '</td>' +
-          '<td><code>' + esc(k.fingerprint) + '</code></td>' +
+          '<td><code>ef_' + esc(k.prefix) + '_…</code></td>' +
+          '<td>' + (k.scopes || []).map((sc) => '<code>' + esc(sc) + '</code>').join(' ') + '</td>' +
           '<td>' + esc(relTime(k.createdAt)) + ' <span class="muted">by ' + esc(k.createdBy) + '</span></td>' +
-          '<td>' + (k.lastUsedAt ? esc(relTime(k.lastUsedAt)) : '<span class="muted">never</span>') + '</td>' +
+          '<td>' + last + '</td>' +
+          '<td>' + esc(String(k.useCount || 0)) + '</td>' +
           '<td>' + st + '</td>' +
-          '<td>' + act + '</td>' +
+          '<td style="white-space:nowrap">' + act + '</td>' +
         '</tr>';
-      }).join('') || '<tr><td colspan="6" class="muted">No caller keys yet. Callers use CALLER_TOKEN until you create some.</td></tr>';
+      }).join('') || '<tr><td colspan="8" class="muted">No caller keys yet. Callers use CALLER_TOKEN until you create some.</td></tr>';
+      const legacy = Array.isArray(out.legacy) ? out.legacy : [];
+      el('caller-tokens-legacy-tbody').innerHTML = legacy.map((u) =>
+        '<tr>' +
+          '<td><code>' + esc(LEGACY_TOKEN_LABELS[u.kind] || u.kind) + '</code></td>' +
+          '<td>' + (u.lastUsedAt ? esc(relTime(u.lastUsedAt)) : '<span class="muted">never</span>') + '</td>' +
+          '<td>' + (u.lastUsedRoute ? '<code>' + esc(u.lastUsedRoute) + '</code>' : '') + '</td>' +
+          '<td>' + esc(String(u.useCount || 0)) + '</td>' +
+        '</tr>').join('') || '<tr><td colspan="4" class="muted">No usage recorded.</td></tr>';
+      if (el('caller-key-events').open) loadCallerKeyEvents();
     }
 
+    async function loadCallerKeyEvents() {
+      const tbody = el('caller-key-events-tbody');
+      const { status, out } = await adminApi('GET', '/admin/api/caller-keys/events?limit=100');
+      if (status !== 200 || !out.ok) {
+        tbody.innerHTML = '<tr><td colspan="5" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+        return;
+      }
+      const events = Array.isArray(out.events) ? out.events : [];
+      tbody.innerHTML = events.map((e) => {
+        const k = callerKeysById.get(e.keyId);
+        return '<tr>' +
+          '<td>' + esc(relTime(e.at)) + '</td>' +
+          '<td>' + (k ? esc(k.name) + ' ' : '') + '<code class="muted">ef_' + esc(e.prefix) + '_…</code></td>' +
+          '<td>' + esc(String(e.event).replace('_', ' ')) + '</td>' +
+          '<td>' + esc(e.actor || '') + '</td>' +
+          '<td>' + esc(e.detail || '') + '</td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">No events yet.</td></tr>';
+    }
+
+    el('caller-key-events').addEventListener('toggle', () => { if (el('caller-key-events').open) loadCallerKeyEvents(); });
     el('caller-key-create-btn').addEventListener('click', async () => {
       const name = el('caller-key-name').value.trim();
       if (!name) { el('caller-keys-status').textContent = 'Give the key a name first.'; return; }
-      const { out } = await adminApi('POST', '/admin/api/caller-keys', { name });
+      const scopes = Array.from(document.querySelectorAll('[data-caller-key-scope]')).filter((c) => c.checked).map((c) => c.getAttribute('data-caller-key-scope'));
+      if (scopes.length === 0) { el('caller-keys-status').textContent = 'Pick at least one scope.'; return; }
+      const { out } = await adminApi('POST', '/admin/api/caller-keys', { name, scopes });
       if (!out.ok) { el('caller-keys-status').textContent = 'Error: ' + (out.message || out.error); return; }
       el('caller-key-name').value = '';
       el('caller-key-new-value').textContent = out.key;
       el('caller-key-new').style.display = 'block';
-      el('caller-keys-status').textContent = 'Created "' + out.name + '" (' + out.fingerprint + ').';
+      el('caller-keys-status').textContent = 'Created "' + out.name + '" (ef_' + out.prefix + '_…).';
       loadCallerKeysCard();
     });
     el('caller-key-copy-btn').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(el('caller-key-new-value').textContent || ''); el('caller-keys-status').textContent = 'Key copied.'; } catch { el('caller-keys-status').textContent = 'Copy failed; select the key and copy it.'; }
     });
+    el('caller-key-hide-btn').addEventListener('click', () => {
+      // Drop the only copy of the key from the page once the owner has saved it.
+      el('caller-key-new-value').textContent = '';
+      el('caller-key-new').style.display = 'none';
+    });
     el('caller-keys-tbody').addEventListener('click', async (ev) => {
+      const renameBtn = ev.target.closest('[data-caller-key-rename]');
+      if (renameBtn) {
+        const id = renameBtn.getAttribute('data-caller-key-rename');
+        const cur = callerKeysById.get(id);
+        const name = prompt('New name for "' + (cur ? cur.name : id) + '":', cur ? cur.name : '');
+        if (name === null || !name.trim()) return;
+        const { out } = await adminApi('PATCH', '/admin/api/caller-keys/' + encodeURIComponent(id), { name: name.trim() });
+        el('caller-keys-status').textContent = out.ok ? ('Renamed to "' + out.name + '".') : ('Error: ' + (out.message || out.error));
+        loadCallerKeysCard();
+        return;
+      }
       const btn = ev.target.closest('[data-caller-key-revoke]');
       if (!btn) return;
       const id = btn.getAttribute('data-caller-key-revoke');
-      const name = btn.getAttribute('data-caller-key-name');
+      const cur = callerKeysById.get(id);
+      const name = cur ? cur.name : id;
       if (!confirm('Revoke "' + name + '"? Callers using it get 401 right away. This cannot be undone.')) return;
       const { out } = await adminApi('DELETE', '/admin/api/caller-keys/' + encodeURIComponent(id));
       el('caller-keys-status').textContent = out.ok ? ('Revoked "' + name + '".') : ('Error: ' + (out.message || out.error));
+      el('caller-key-new-value').textContent = '';
       el('caller-key-new').style.display = 'none';
       loadCallerKeysCard();
     });
@@ -2010,6 +2087,7 @@ async function withAdminAuditSpan<T>(
     | 'api_keys_delete'
     | 'caller_key_create'
     | 'caller_key_revoke'
+    | 'caller_key_rename'
     | 'secret_set'
     | 'secret_delete'
     | 'policy_set'
@@ -2330,7 +2408,9 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
                           : path === '/admin/api/caller-keys' || path.startsWith('/admin/api/caller-keys/')
                             ? request.method === 'DELETE'
                               ? ('caller_key_revoke' as const)
-                              : ('caller_key_create' as const)
+                              : request.method === 'PATCH'
+                                ? ('caller_key_rename' as const)
+                                : ('caller_key_create' as const)
                           : path === '/admin/api/secrets' || path.startsWith('/admin/api/secrets/')
                             ? request.method === 'DELETE'
                               ? ('secret_delete' as const)
@@ -2522,7 +2602,15 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
   if (path === '/admin/api/caller-keys' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
     if (typeof deps.oauthStore.listCallerKeys !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
-    return adminJson({ ok: true, keys: await deps.oauthStore.listCallerKeys() }, 200);
+    const legacy = typeof deps.oauthStore.listLegacyCallerTokenUsage === 'function' ? await deps.oauthStore.listLegacyCallerTokenUsage() : [];
+    return adminJson({ ok: true, keys: await deps.oauthStore.listCallerKeys(), legacy }, 200);
+  }
+
+  if (path === '/admin/api/caller-keys/events' && request.method === 'GET') {
+    if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    if (typeof deps.oauthStore.listCallerKeyEvents !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
+    const limit = Number(new URL(request.url).searchParams.get('limit') ?? '100');
+    return adminJson({ ok: true, events: await deps.oauthStore.listCallerKeyEvents(Number.isFinite(limit) ? limit : 100) }, 200);
   }
 
   if (path === '/admin/api/secrets' && request.method === 'GET') {
@@ -3587,21 +3675,33 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     }
 
     const callerKeyPathMatch = /^\/admin\/api\/caller-keys(?:\/([A-Za-z0-9]{1,32}))?$/.exec(path);
-    if (callerKeyPathMatch && (request.method === 'POST' || (request.method === 'DELETE' && callerKeyPathMatch[1]))) {
-      const isRevoke = request.method === 'DELETE';
-      return withAdminAuditSpan(isRevoke ? 'caller_key_revoke' : 'caller_key_create', async (span) => {
+    const callerKeyOp =
+      callerKeyPathMatch && request.method === 'POST' && !callerKeyPathMatch[1]
+        ? ('caller_key_create' as const)
+        : callerKeyPathMatch && request.method === 'DELETE' && callerKeyPathMatch[1]
+          ? ('caller_key_revoke' as const)
+          : callerKeyPathMatch && request.method === 'PATCH' && callerKeyPathMatch[1]
+            ? ('caller_key_rename' as const)
+            : null;
+    if (callerKeyPathMatch && callerKeyOp) {
+      return withAdminAuditSpan(callerKeyOp, async (span) => {
         span.setAttribute('admin.user_id', session.userId);
         const store = deps.oauthStore;
-        if (typeof store.createCallerKey !== 'function' || typeof store.listCallerKeys !== 'function' || typeof store.revokeCallerKey !== 'function') {
+        if (
+          typeof store.createCallerKey !== 'function' ||
+          typeof store.listCallerKeys !== 'function' ||
+          typeof store.revokeCallerKey !== 'function' ||
+          typeof store.renameCallerKey !== 'function'
+        ) {
           span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
           span.setStatus(false, 'unsupported');
           return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
         }
         const now = Date.now();
-        if (isRevoke) {
-          const id = callerKeyPathMatch[1]!;
+        const id = callerKeyPathMatch[1] ?? '';
+        if (callerKeyOp === 'caller_key_revoke') {
           const existing = (await store.listCallerKeys()).find((k) => k.id === id);
-          const revoked = await store.revokeCallerKey(id, now);
+          const revoked = await store.revokeCallerKey(id, now, session.userId);
           span.setAttributes({ 'admin.outcome': revoked ? 'ok' : 'not_found', 'http.response.status_code': revoked ? 200 : 404 });
           if (!revoked) return adminJson({ ok: false, error: 'caller_key_not_found' }, 404);
           await deps.recordAdminEvent?.({
@@ -3609,7 +3709,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
             category: 'admin',
             event: 'caller_key_revoke',
             summary: `Caller key "${existing?.name ?? id}" revoked`,
-            details: { id, name: existing?.name ?? '', fingerprint: existing?.fingerprint ?? '', actor: session.userId },
+            details: { id, name: existing?.name ?? '', prefix: existing?.prefix ?? '', actor: session.userId },
           });
           return adminJson({ ok: true, id }, 200);
         }
@@ -3624,23 +3724,53 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           span.setAttributes({ 'admin.outcome': 'invalid_name', 'http.response.status_code': 400 });
           return adminJson({ ok: false, error: 'invalid_name', message: 'Give the key a name (who or what will use it).' }, 400);
         }
+        if (callerKeyOp === 'caller_key_rename') {
+          const existing = (await store.listCallerKeys()).find((k) => k.id === id);
+          const renamed = existing ? await store.renameCallerKey(id, name, now, session.userId) : false;
+          span.setAttributes({ 'admin.outcome': renamed ? 'ok' : 'not_found', 'http.response.status_code': renamed ? 200 : 404 });
+          if (!renamed || !existing) return adminJson({ ok: false, error: 'caller_key_not_found' }, 404);
+          await deps.recordAdminEvent?.({
+            level: 'info',
+            category: 'admin',
+            event: 'caller_key_rename',
+            summary: `Caller key "${existing.name}" renamed to "${name}"`,
+            details: { id, prefix: existing.prefix, from: existing.name, to: name, actor: session.userId },
+          });
+          return adminJson({ ok: true, id, name }, 200);
+        }
+        const scopes = normalizeCallerKeyScopes(body.value.scopes);
+        if (!scopes) {
+          span.setAttributes({ 'admin.outcome': 'invalid_scopes', 'http.response.status_code': 400 });
+          return adminJson(
+            { ok: false, error: 'invalid_scopes', message: 'Pick at least one scope: fetch, mcp or admin-read.' },
+            400,
+          );
+        }
         const live = (await store.listCallerKeys()).filter((k) => k.revokedAt === null).length;
         if (live >= MAX_CALLER_KEYS) {
           span.setAttributes({ 'admin.outcome': 'too_many_keys', 'http.response.status_code': 409 });
           return adminJson({ ok: false, error: 'too_many_keys', message: `Revoke an unused key first (limit ${MAX_CALLER_KEYS}).` }, 409);
         }
         const gen = await generateCallerKey();
-        await store.createCallerKey({ id: gen.id, name, keyHash: gen.keyHash, fingerprint: gen.fingerprint, createdAt: now, createdBy: session.userId });
+        await store.createCallerKey({
+          id: gen.id,
+          name,
+          prefix: gen.prefix,
+          keyHash: gen.keyHash,
+          scopes,
+          createdAt: now,
+          createdBy: session.userId,
+        });
         span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
         await deps.recordAdminEvent?.({
           level: 'info',
           category: 'admin',
           event: 'caller_key_create',
           summary: `Caller key "${name}" created`,
-          details: { id: gen.id, name, fingerprint: gen.fingerprint, actor: session.userId },
+          details: { id: gen.id, name, prefix: gen.prefix, scopes: scopes.join(','), actor: session.userId },
         });
-        // The key is returned exactly once; only its hash is stored.
-        return adminJson({ ok: true, id: gen.id, name, fingerprint: gen.fingerprint, key: gen.key }, 200);
+        // The key is returned exactly once (this response only); the hub stores only its SHA-256.
+        return adminJson({ ok: true, id: gen.id, name, prefix: gen.prefix, scopes, key: gen.key }, 200);
       });
     }
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
 import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache } from '../src/hub-secrets.ts';
@@ -516,53 +517,160 @@ test('policy integration: dashboard renders the three new cards and its script p
   }
 });
 
-test('caller keys: owner-only, CSRF-gated; a named key works for /mcp until revoked, is shown once, and CALLER_TOKEN keeps working', async () => {
+test('caller keys: owner-only and CSRF-gated; scoped keys work on /fetch, /v1, /mcp and /agents until revoked; legacy CALLER_TOKEN use is tracked; no key is ever echoed', async () => {
+  resetLegacyCallerTokenUsageBufferForTests();
+  const logged: string[] = [];
+  const origConsole = { log: console.log, info: console.info, warn: console.warn, error: console.error };
+  for (const level of ['log', 'info', 'warn', 'error'] as const) {
+    console[level] = (...args: unknown[]) => {
+      logged.push(args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' '));
+    };
+  }
   const h = await setup();
   try {
     const alice = h.memberSessions.gh_101!;
+    const responses: string[] = [];
+    const keep = async (res: Response) => {
+      responses.push(await res.clone().text());
+      return res;
+    };
     const mcpWith = (token: string) =>
-      h.call('/mcp', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-      });
+      h
+        .call('/mcp', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+        })
+        .then(keep);
+    const fetchWith = (token: string, path = '/fetch') =>
+      h
+        .call(path, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          body: JSON.stringify(path === '/fetch' ? { url: 'https://example.com/' } : { requests: [{ url: 'https://example.com/' }] }),
+        })
+        .then(keep);
+    const agentsWith = (token: string) => h.call('/agents', { headers: { authorization: `Bearer ${token}` } }).then(keep);
+    const capsWith = (token: string) => h.call('/v1/capabilities', { headers: { authorization: `Bearer ${token}` } }).then(keep);
+    type Listed = {
+      keys: Array<{ id: string; name: string; prefix: string; scopes: string[]; lastUsedAt: number | null; lastUsedRoute: string | null; useCount: number; revokedAt: number | null; revokedBy: string | null }>;
+      legacy: Array<{ kind: string; lastUsedAt: number | null; lastUsedRoute: string | null; useCount: number }>;
+    };
+    const list = async () => {
+      const res = await keep(await h.admin('/admin/api/caller-keys', h.owner));
+      assert.equal(res.status, 200);
+      return (await res.json()) as Listed;
+    };
+    const create = async (body: Record<string, unknown>) => {
+      const res = await keep(await h.admin('/admin/api/caller-keys', h.owner, 'POST', body, true));
+      return { status: res.status, out: (await res.json()) as { ok: boolean; id: string; name: string; prefix: string; scopes: string[]; key: string } };
+    };
 
+    // Owner-only, CSRF-gated, validated input.
     assert.equal((await h.admin('/admin/api/caller-keys', alice)).status, 403, 'members cannot list caller keys');
+    assert.equal((await h.admin('/admin/api/caller-keys/events', alice)).status, 403, 'members cannot read key events');
     assert.equal((await h.admin('/admin/api/caller-keys', alice, 'POST', { name: 'x' }, true)).status, 403, 'members cannot create keys');
-    const noCsrf = await h.admin('/admin/api/caller-keys', { cookie: h.owner.cookie }, 'POST', { name: 'bench' });
-    assert.equal(noCsrf.status, 403);
-    assert.equal((await h.admin('/admin/api/caller-keys', h.owner, 'POST', { name: '   ' }, true)).status, 400, 'a name is required');
+    assert.equal((await h.admin('/admin/api/caller-keys', { cookie: h.owner.cookie }, 'POST', { name: 'bench' })).status, 403, 'CSRF required');
+    assert.equal((await create({ name: '   ' })).status, 400, 'a name is required');
+    assert.equal((await create({ name: 'x', scopes: [] })).status, 400, 'an empty scope list is refused');
+    assert.equal((await create({ name: 'x', scopes: ['fetch', 'root'] })).status, 400, 'unknown scopes are refused');
 
-    const created = await h.admin('/admin/api/caller-keys', h.owner, 'POST', { name: 'benchmark runner' }, true);
-    assert.equal(created.status, 200);
-    const out = (await created.json()) as { ok: boolean; id: string; name: string; fingerprint: string; key: string };
-    assert.ok(out.ok && /^efk_[A-Za-z0-9]+_[A-Za-z0-9_-]{20,}$/.test(out.key), out.key);
-    assert.equal(out.name, 'benchmark runner');
+    // Create: default scope is fetch only; the key has the ef_<prefix>_<secret> shape and is shown once.
+    const fetchKey = (await create({ name: 'crawler app' })).out;
+    assert.ok(fetchKey.ok);
+    assert.match(fetchKey.key, /^ef_[A-Za-z0-9]{12}_[A-Za-z0-9_-]{43}$/);
+    assert.equal(fetchKey.key.split('_')[1], fetchKey.prefix);
+    assert.deepEqual(fetchKey.scopes, ['fetch']);
+    const mcpKey = (await create({ name: 'kb assistant', scopes: ['mcp'] })).out;
+    const opsKey = (await create({ name: 'ops dashboard', scopes: ['admin-read'] })).out;
+    assert.deepEqual(mcpKey.scopes, ['mcp']);
 
-    const listed = await (await h.admin('/admin/api/caller-keys', h.owner)).json();
-    const listedText = JSON.stringify(listed);
-    assert.ok(!listedText.includes(out.key), 'the key is never listed again');
+    const listed0 = await list();
+    const listedText = JSON.stringify(listed0);
+    for (const k of [fetchKey, mcpKey, opsKey]) assert.ok(!listedText.includes(k.key), 'a key is never listed again');
     assert.ok(!/keyHash|key_hash/.test(listedText), 'the stored hash is never returned');
-    const before = (listed as { keys: Array<{ id: string; lastUsedAt: number | null; revokedAt: number | null }> }).keys.find((k) => k.id === out.id);
-    assert.ok(before && before.lastUsedAt === null && before.revokedAt === null);
+    const fresh = listed0.keys.find((k) => k.id === fetchKey.id)!;
+    assert.equal(fresh.lastUsedAt, null);
+    assert.equal(fresh.useCount, 0);
+    assert.equal(fresh.prefix, fetchKey.prefix);
 
-    assert.equal((await mcpWith(out.key)).status, 200, 'a live named key authenticates /mcp');
-    const afterUse = ((await (await h.admin('/admin/api/caller-keys', h.owner)).json()) as { keys: Array<{ id: string; lastUsedAt: number | null }> }).keys.find(
-      (k) => k.id === out.id,
-    );
-    assert.ok(afterUse && typeof afterUse.lastUsedAt === 'number', 'last use is recorded');
+    // Auth: the fetch key works on raw /fetch, /fetch/batch and /v1/*; it is refused (403) on /mcp and /agents.
+    for (const path of ['/fetch', '/fetch/batch']) {
+      const res = await fetchWith(fetchKey.key, path);
+      assert.ok(res.status !== 401 && res.status !== 403, `${path} with a fetch key -> ${res.status}`);
+    }
+    assert.equal((await capsWith(fetchKey.key)).status, 200, '/v1/* accepts a fetch key');
+    const deniedMcp = await mcpWith(fetchKey.key);
+    assert.equal(deniedMcp.status, 403, 'a fetch-only key cannot call /mcp');
+    assert.equal(((await deniedMcp.json()) as { error: string }).error, 'insufficient_scope');
+    assert.equal((await agentsWith(fetchKey.key)).status, 403, 'a fetch-only key cannot list agents');
 
-    const revoked = await h.admin(`/admin/api/caller-keys/${out.id}`, h.owner, 'DELETE', undefined, true);
+    // The mcp key works on /mcp only; the admin-read key works on /agents only.
+    assert.equal((await mcpWith(mcpKey.key)).status, 200);
+    assert.equal((await fetchWith(mcpKey.key)).status, 403, 'an mcp-only key cannot use raw /fetch');
+    assert.equal((await capsWith(mcpKey.key)).status, 403, 'an mcp-only key cannot use /v1/*');
+    assert.equal((await agentsWith(opsKey.key)).status, 200, 'admin-read covers GET /agents');
+    assert.equal((await fetchWith(opsKey.key)).status, 403);
+
+    // A forged key with a real prefix but a wrong secret is a plain 401.
+    const forged = `ef_${fetchKey.prefix}_${'A'.repeat(43)}`;
+    assert.equal((await fetchWith(forged)).status, 401);
+    assert.equal((await capsWith(forged)).status, 401);
+
+    // Usage: last used, route and count (each request counted once even when a route authorizes twice).
+    const used = (await list()).keys.find((k) => k.id === fetchKey.id)!;
+    assert.equal(typeof used.lastUsedAt, 'number');
+    assert.equal(used.useCount, 3, 'fetch + fetch/batch + capabilities');
+    assert.equal(used.lastUsedRoute, 'GET /v1/capabilities');
+    assert.equal((await list()).keys.find((k) => k.id === mcpKey.id)!.useCount, 1, 'scope denials are not counted as uses');
+
+    // Rename keeps the key working; the events log records created, first_use, renamed and revoked.
+    const renamed = await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, h.owner, 'PATCH', { name: 'crawler app (prod)' }, true);
+    assert.equal(renamed.status, 200);
+    assert.equal((await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, { cookie: h.owner.cookie }, 'PATCH', { name: 'x' })).status, 403, 'rename is CSRF-gated');
+    assert.equal((await h.admin('/admin/api/caller-keys/nosuchkey', h.owner, 'PATCH', { name: 'x' }, true)).status, 404);
+    assert.equal((await capsWith(fetchKey.key)).status, 200, 'renaming does not change the key');
+
+    const revoked = await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, h.owner, 'DELETE', undefined, true);
     assert.equal(revoked.status, 200);
-    assert.equal((await mcpWith(out.key)).status, 401, 'a revoked key is rejected at once');
-    assert.equal((await h.admin(`/admin/api/caller-keys/${out.id}`, h.owner, 'DELETE', undefined, true)).status, 404, 'revoking twice is a 404');
-    assert.equal((await mcpWith(OWNER_SECRET)).status, 200, 'CALLER_TOKEN still works as a fallback');
+    assert.equal((await fetchWith(fetchKey.key)).status, 401, 'a revoked key is rejected on /fetch at once');
+    assert.equal((await capsWith(fetchKey.key)).status, 401, 'and on /v1/*');
+    assert.equal((await h.admin(`/admin/api/caller-keys/${fetchKey.id}`, h.owner, 'DELETE', undefined, true)).status, 404, 'revoking twice is a 404');
+    assert.equal((await mcpWith(mcpKey.key)).status, 200, 'revoking one key leaves the others working');
+    const afterRevoke = (await list()).keys.find((k) => k.id === fetchKey.id)!;
+    assert.equal(afterRevoke.name, 'crawler app (prod)');
+    assert.equal(typeof afterRevoke.revokedAt, 'number');
+    assert.ok(afterRevoke.revokedBy, 'who revoked it is recorded');
+
+    const eventsRes = await keep(await h.admin('/admin/api/caller-keys/events', h.owner));
+    const events = ((await eventsRes.json()) as { events: Array<{ keyId: string; event: string; prefix: string }> }).events;
+    const mine = events.filter((e) => e.keyId === fetchKey.id).map((e) => e.event);
+    assert.deepEqual(mine.sort(), ['created', 'first_use', 'renamed', 'revoked']);
+    assert.ok(events.every((e) => /^[A-Za-z0-9]{12}$/.test(e.prefix)));
+
+    // Legacy fallback: CALLER_TOKEN keeps working everywhere, and its use is tracked by route.
+    assert.ok(![401, 403].includes((await fetchWith(OWNER_SECRET)).status), 'CALLER_TOKEN still works on /fetch');
+    assert.equal((await mcpWith(OWNER_SECRET)).status, 200, 'CALLER_TOKEN still works on /mcp');
+    assert.equal((await agentsWith(OWNER_SECRET)).status, 200, 'CALLER_TOKEN still works on /agents');
+    const legacy = (await list()).legacy.find((u) => u.kind === 'caller_token')!;
+    assert.ok(legacy.useCount >= 1 && typeof legacy.lastUsedAt === 'number', JSON.stringify(legacy));
+    assert.equal(legacy.lastUsedRoute, 'POST /fetch', 'the first use flushes at once; later ones within a minute are buffered');
 
     const spanNames = h.otlpSpans.map((s) => s.name);
-    assert.ok(spanNames.includes('edgefetch.admin.caller_key_create'), spanNames.join(','));
-    assert.ok(spanNames.includes('edgefetch.admin.caller_key_revoke'), spanNames.join(','));
-    assert.ok(!h.otlpBodies.join('\n').includes(out.key), 'OTLP spans never carry the key');
+    for (const op of ['caller_key_create', 'caller_key_rename', 'caller_key_revoke']) {
+      assert.ok(spanNames.includes(`edgefetch.admin.${op}`), spanNames.join(','));
+    }
+
+    // No full key in any response body (other than the one-time create response), log line or OTLP span.
+    const createBodies = responses.filter((r) => r.includes('"key":"ef_'));
+    assert.equal(createBodies.length, 3, 'only the three create responses carry a key');
+    const elsewhere = [...responses.filter((r) => !createBodies.includes(r)), ...logged, ...h.otlpBodies].join('\n');
+    for (const k of [fetchKey, mcpKey, opsKey]) {
+      assert.ok(!elsewhere.includes(k.key), `key ${k.prefix} leaked`);
+      assert.ok(!elsewhere.includes(k.key.split('_').slice(2).join('_')), `secret part of ${k.prefix} leaked`);
+    }
   } finally {
+    Object.assign(console, origConsole);
     h.coordinator.close();
   }
 });

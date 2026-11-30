@@ -159,6 +159,8 @@ import {
 import { handleOpenApiRoute } from './openapi';
 import {
   authorizeMcpRequest,
+  authorizeRawCallerRequest,
+  mcpAuthFailureResponse,
   createSqliteOAuthStore,
   getActiveCallerAuthContext,
   handleOAuthRoute,
@@ -167,8 +169,15 @@ import {
   runWithCallerAuthContext,
 } from './oauth';
 import type {
+  CallerKeyEvent,
+  CallerKeyResolution,
   CallerKeyRow,
   CallerKeySummary,
+  LegacyCallerTokenUsage,
+  LegacyCallerTokenUseBatch,
+  ResolveCallerKeyParams,
+} from './caller-keys';
+import type {
   HubUserRecord,
   OAuthClientRecord,
   OAuthCodeRecord,
@@ -941,11 +950,23 @@ export class AgentHubDO extends DurableObject<Env> {
   async oauthListCallerKeys(): Promise<CallerKeySummary[]> {
     return (await this.oauth.listCallerKeys?.()) ?? [];
   }
-  async oauthRevokeCallerKey(id: string, now: number): Promise<boolean> {
-    return (await this.oauth.revokeCallerKey?.(id, now)) ?? false;
+  async oauthRevokeCallerKey(id: string, now: number, actor: string): Promise<boolean> {
+    return (await this.oauth.revokeCallerKey?.(id, now, actor)) ?? false;
   }
-  async oauthResolveCallerKey(keyHash: string, now: number): Promise<CallerKeySummary | null> {
-    return (await this.oauth.resolveCallerKey?.(keyHash, now)) ?? null;
+  async oauthRenameCallerKey(id: string, name: string, now: number, actor: string): Promise<boolean> {
+    return (await this.oauth.renameCallerKey?.(id, name, now, actor)) ?? false;
+  }
+  async oauthResolveCallerKey(params: ResolveCallerKeyParams): Promise<CallerKeyResolution> {
+    return (await this.oauth.resolveCallerKey?.(params)) ?? { status: 'invalid' };
+  }
+  async oauthListCallerKeyEvents(limit: number): Promise<CallerKeyEvent[]> {
+    return (await this.oauth.listCallerKeyEvents?.(limit)) ?? [];
+  }
+  async oauthRecordLegacyCallerTokenUse(batch: LegacyCallerTokenUseBatch): Promise<void> {
+    await this.oauth.recordLegacyCallerTokenUse?.(batch);
+  }
+  async oauthListLegacyCallerTokenUsage(): Promise<LegacyCallerTokenUsage[]> {
+    return (await this.oauth.listLegacyCallerTokenUsage?.()) ?? [];
   }
   async oauthRevokeByTokenHash(h: string): Promise<void> {
     await this.oauth.revokeByTokenHash(h);
@@ -1200,13 +1221,29 @@ function hubOAuthStore(hub: () => DurableObjectStub<AgentHubDO>): OAuthStore {
       const stub = hub() as unknown as Partial<AgentHubDO>;
       return typeof stub.oauthListCallerKeys === 'function' ? await stub.oauthListCallerKeys() : [];
     },
-    revokeCallerKey: async (id, now) => {
+    revokeCallerKey: async (id, now, actor) => {
       const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthRevokeCallerKey === 'function' ? await stub.oauthRevokeCallerKey(id, now) : false;
+      return typeof stub.oauthRevokeCallerKey === 'function' ? await stub.oauthRevokeCallerKey(id, now, actor) : false;
     },
-    resolveCallerKey: async (h, now) => {
+    renameCallerKey: async (id, name, now, actor) => {
       const stub = hub() as unknown as Partial<AgentHubDO>;
-      return typeof stub.oauthResolveCallerKey === 'function' ? await stub.oauthResolveCallerKey(h, now) : null;
+      return typeof stub.oauthRenameCallerKey === 'function' ? await stub.oauthRenameCallerKey(id, name, now, actor) : false;
+    },
+    resolveCallerKey: async (params) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthResolveCallerKey === 'function' ? await stub.oauthResolveCallerKey(params) : { status: 'invalid' as const };
+    },
+    listCallerKeyEvents: async (limit) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthListCallerKeyEvents === 'function' ? await stub.oauthListCallerKeyEvents(limit) : [];
+    },
+    recordLegacyCallerTokenUse: async (batch) => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      if (typeof stub.oauthRecordLegacyCallerTokenUse === 'function') await stub.oauthRecordLegacyCallerTokenUse(batch);
+    },
+    listLegacyCallerTokenUsage: async () => {
+      const stub = hub() as unknown as Partial<AgentHubDO>;
+      return typeof stub.oauthListLegacyCallerTokenUsage === 'function' ? await stub.oauthListLegacyCallerTokenUsage() : [];
     },
     checkAuthLockout: (b, now, m) => hub().oauthCheckAuthLockout(b, now, m),
     recordAuthFailure: (b, now, w, m) => hub().oauthRecordAuthFailure(b, now, w, m),
@@ -3052,12 +3089,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -3080,12 +3112,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -3114,12 +3141,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -3148,12 +3170,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -3343,12 +3360,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -3377,12 +3389,7 @@ export default {
             mcpToken: env.MCP_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const isPriv = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             return Response.json(
@@ -3411,12 +3418,7 @@ export default {
             mcpToken: env.MCP_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const isPrivReg = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             return Response.json(
@@ -3448,12 +3450,7 @@ export default {
             mcpToken: env.MCP_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch') && !auth.scopes.includes('mcp:call')) {
             return Response.json({ error: 'insufficient_scope', visibility: 'private' as const }, { status: 403, headers: { 'cache-control': 'private, no-store' } });
           }
@@ -3480,12 +3477,7 @@ export default {
             mcpToken: env.MCP_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const userId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(userId) !== 'owner';
           const privHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -3561,12 +3553,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           if (!auth.scopes.includes('crawl:fetch')) {
@@ -3745,12 +3732,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { ...corsHeaders, 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth, corsHeaders);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const privCorsHeaders = {
@@ -3933,12 +3915,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           if (!auth.scopes.includes('crawl:fetch')) {
@@ -4033,12 +4010,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4125,12 +4097,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4209,12 +4176,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -4288,12 +4250,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -4347,12 +4304,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4482,12 +4434,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4555,12 +4502,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4655,12 +4597,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -4719,12 +4656,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4790,12 +4722,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -4935,12 +4862,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -5015,12 +4937,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -5126,12 +5043,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -5241,12 +5153,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -5291,12 +5198,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -5341,12 +5243,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           const callerUserId = resolveCallerUserId(auth as { userId?: string; principal?: string });
           const isCallerPrivate = sanitizeStorageUserId(callerUserId) !== 'owner';
           const callerHdrs = { 'cache-control': isCallerPrivate ? 'private, no-store' : 'no-store' };
@@ -5422,12 +5319,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -5493,12 +5385,7 @@ export default {
             ownerSecret: env.CALLER_TOKEN,
             store: oauthStore,
           });
-          if (!auth.ok) {
-            return Response.json(
-              { error: 'unauthorized' },
-              { status: 401, headers: { 'cache-control': 'no-store', 'www-authenticate': auth.wwwAuthenticate } },
-            );
-          }
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
           if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
             const isPriv403 = sanitizeStorageUserId(resolveCallerUserId(auth as { userId?: string; principal?: string })) !== 'owner';
             return Response.json(
@@ -5540,11 +5427,18 @@ export default {
 
       if (request.method === 'POST' && (url.pathname === '/fetch' || url.pathname === '/fetch/batch')) {
         return withRouteSpan('edgefetch.fetch', {}, async () => {
-          // U1 Security Invariant: Raw `/fetch` and `/fetch/batch` require `CALLER_TOKEN` strictly.
-          // OAuth tokens (`efa_*` / `efu_*`) MUST use `/v1/*` or `/mcp` where per-user ownership, header stripping,
-          // and robots policy guardrails are enforced.
-          if (!isCallerAuthorized(request, env.CALLER_TOKEN, env.CALLER_TOKEN_PREVIOUS)) {
-            return Response.json({ error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } });
+          // U1 Security Invariant: Raw `/fetch` and `/fetch/batch` take only owner-level credentials: `CALLER_TOKEN`
+          // (or `CALLER_TOKEN_PREVIOUS`) or a named caller key with the `fetch` scope. OAuth user tokens (`efa_*` /
+          // `efu_*`) MUST use `/v1/*` or `/mcp` where per-user ownership, header stripping, and robots policy apply.
+          const rawAuth = await authorizeRawCallerRequest({
+            request,
+            callerToken: env.CALLER_TOKEN,
+            callerTokenPrevious: env.CALLER_TOKEN_PREVIOUS,
+            store: oauthStore,
+            scope: 'fetch',
+          });
+          if (!rawAuth.ok) {
+            return Response.json({ error: rawAuth.error }, { status: rawAuth.status, headers: { 'cache-control': 'no-store' } });
           }
           const parsedTarget = parseFetchTarget(url);
           if (!parsedTarget.ok) return Response.json({ error: 'bad_target', message: parsedTarget.message }, { status: 400, headers: { 'cache-control': 'no-store' } });
@@ -5677,11 +5571,22 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && url.pathname === '/agents') {
+        // Owner tokens, or a named caller key with the `admin-read` scope.
+        const agentsAuth = await authorizeRawCallerRequest({
+          request,
+          callerToken: env.CALLER_TOKEN,
+          callerTokenPrevious: env.CALLER_TOKEN_PREVIOUS,
+          store: oauthStore,
+          scope: 'admin-read',
+        });
+        if (!agentsAuth.ok) {
+          return Response.json({ error: agentsAuth.error }, { status: agentsAuth.status, headers: { 'cache-control': 'no-store' } });
+        }
+        return withRouteSpan('edgefetch.agents', {}, async () => Response.json(await hub().listAgents()));
+      }
       if (!isCallerAuthorized(request, env.CALLER_TOKEN, env.CALLER_TOKEN_PREVIOUS)) {
         return Response.json({ error: 'unauthorized' }, { status: 401 });
-      }
-      if (request.method === 'GET' && url.pathname === '/agents') {
-        return withRouteSpan('edgefetch.agents', {}, async () => Response.json(await hub().listAgents()));
       }
       return Response.json({ error: 'not_found' }, { status: 404 });
     };

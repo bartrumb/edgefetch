@@ -21,7 +21,11 @@ from harness.tool_base import WebAdapter, hit
 
 def _parse(payload: Any) -> list[Hit]:
     body = payload or {}
+    # The MCP tool reports `via`; REST /v1/search does not, so fall back to the union of the hits' upstreams.
     via = str(body.get("via") or "")
+    if not via:
+        upstreams = sorted({p for row in body.get("results") or [] for p in (row.get("providers") or [])})
+        via = "+".join(upstreams)
     hits: list[Hit] = []
     for row in body.get("results") or []:
         item = hit(

@@ -41,8 +41,15 @@ jobs:
       - run: npm test
       - run: npm run type-check
       - run: npm run deploy:dry
+      # Deploying on a tag is opt-in: set the repository variable DEPLOY_HUB=true to deploy each release to this
+      # repository's own Cloudflare account. Without it, tags only validate (tests, type-check, dry run) above.
+      # A manual workflow_dispatch always deploys, since running it by hand is the opt-in.
+      - name: Note that the deploy is skipped
+        if: github.event_name != 'workflow_dispatch' && vars.DEPLOY_HUB != 'true'
+        run: echo "::notice title=Hub deploy skipped::Validation passed. Set the repository variable DEPLOY_HUB=true to deploy tagged releases, or run this workflow by hand."
       - name: Deploy Worker & AgentHubDO to Cloudflare
         id: deploy
+        if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_HUB == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -71,6 +78,7 @@ jobs:
             echo "label=${label}"
           } >> "$GITHUB_OUTPUT"
       - name: Verify live deployment (version at 100%, tag, live version, health)
+        if: steps.deploy.outcome == 'success'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

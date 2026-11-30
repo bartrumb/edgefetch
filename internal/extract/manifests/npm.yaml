@@ -1,16 +1,24 @@
 # Shared Go + TypeScript Declarative Site Adapter: npm Package Registry
+#
+# npmjs.com package pages sit behind a Cloudflare bot challenge, so every page goes to the registry API instead.
+# The twin reads the per-version document (/{pkg}/latest, or /{pkg}/{version} for /v/<version> URLs), a few KB
+# for any package. The full packument (/{pkg}) carries every version ever published plus the README: 7 MB for
+# react, 31 MB for next, far past the 2 MiB JSON twin ceiling, so popular packages fell through to the challenged
+# page and failed. Per-version documents have no README; the extract still reads full-packument fields first, so
+# both shapes render.
 id: npm-registry
 name: npm Package Registry
 category: developer
-description: "Upgrades npmjs.com package pages to registry.npmjs.org JSON metadata, TypeScript declarations, dependency list, and README."
+description: "Upgrades npmjs.com package pages to registry.npmjs.org per-version metadata: version, description, license, TypeScript declarations, dependencies, homepage and repository."
 domains:
   - npmjs.com
   - www.npmjs.com
 exampleUrls:
   - "https://www.npmjs.com/package/@cfworker/json-schema"
+  - "https://www.npmjs.com/package/react"
 
 routes:
-  # Route 1: Scoped npm package /package/@<scopeNoAt>/<pkg>[/v/<requestedVer>]
+  # Route 1: scoped package at a requested version /package/@<scopeNoAt>/<pkg>/v/<requestedVer>
   - match:
       anyOf:
         - pathPrefix: "/package/@"
@@ -25,17 +33,8 @@ routes:
             - v
             - param: requestedVer
               charset: url_seg
-        - pathPrefix: "/package/@"
-          exactSegments: false
-          pathSegments:
-            - package
-            - param: scopeNoAt
-              stripPrefix: "@"
-              charset: npm_pkg
-            - param: pkg
-              charset: npm_pkg
     twin:
-      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}"
+      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/{requestedVer}"
       kind: json
       accept: application/json
     extract:
@@ -45,9 +44,11 @@ routes:
         name:
           paths:
             - name
+        # Per-version documents carry `version`; full packuments carry `dist-tags.latest`.
         latestTag:
           paths:
             - "dist-tags.latest"
+            - version
         ver:
           template: "{requestedVer}"
           whenVars:
@@ -131,12 +132,17 @@ routes:
             base: versions
             keyVar: ver
             subPath: typings
+        rootTypes:
+          paths:
+            - types
+            - typings
         hasTypes:
           template: "Bundled declarations included"
           whenAnyVars:
             - verTypes
             - verTypings
-        depsDisplay:
+            - rootTypes
+        verDeps:
           dynamicKeyPath:
             base: versions
             keyVar: ver
@@ -144,7 +150,19 @@ routes:
           format: object_keys
           limit: 10
           join: ", "
+        rootDeps:
+          paths:
+            - dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
           default: "0 (zero dependencies)"
+        depsDisplay:
+          template: "{verDeps}"
+          whenVars:
+            - verDeps
+          fallbackVar: rootDeps
+        # Only full packuments carry the README; per-version documents do not.
         readme:
           paths:
             - readme
@@ -179,24 +197,20 @@ routes:
           whenVar: repoClean
       bodyVar: readme
 
-  # Route 2: Unscoped npm package /package/<pkg>[/v/<requestedVer>]
+  # Route 2: scoped package /package/@<scopeNoAt>/<pkg>
   - match:
       anyOf:
-        - exactSegments: false
+        - pathPrefix: "/package/@"
+          exactSegments: false
           pathSegments:
             - package
-            - param: pkg
+            - param: scopeNoAt
+              stripPrefix: "@"
               charset: npm_pkg
-            - v
-            - param: requestedVer
-              charset: url_seg
-        - exactSegments: false
-          pathSegments:
-            - package
             - param: pkg
               charset: npm_pkg
     twin:
-      fetchUrl: "https://registry.npmjs.org/{pkg}"
+      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/latest"
       kind: json
       accept: application/json
     extract:
@@ -206,9 +220,11 @@ routes:
         name:
           paths:
             - name
+        # Per-version documents carry `version`; full packuments carry `dist-tags.latest`.
         latestTag:
           paths:
             - "dist-tags.latest"
+            - version
         ver:
           template: "{requestedVer}"
           whenVars:
@@ -292,12 +308,17 @@ routes:
             base: versions
             keyVar: ver
             subPath: typings
+        rootTypes:
+          paths:
+            - types
+            - typings
         hasTypes:
           template: "Bundled declarations included"
           whenAnyVars:
             - verTypes
             - verTypings
-        depsDisplay:
+            - rootTypes
+        verDeps:
           dynamicKeyPath:
             base: versions
             keyVar: ver
@@ -305,7 +326,366 @@ routes:
           format: object_keys
           limit: 10
           join: ", "
+        rootDeps:
+          paths:
+            - dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
           default: "0 (zero dependencies)"
+        depsDisplay:
+          template: "{verDeps}"
+          whenVars:
+            - verDeps
+          fallbackVar: rootDeps
+        # Only full packuments carry the README; per-version documents do not.
+        readme:
+          paths:
+            - readme
+          excludeEquals: "ERROR: No README data found!"
+          format: strip_leading_h1
+          trim: true
+      titleTemplate: "{name}@{ver}"
+      titleWhenVar: ver
+      titleFallbackTemplate: "{name}"
+      descriptionVar: desc
+      introVar: desc
+      bullets:
+        - label: Install
+          template: "`npm install {name}`"
+        - label: Latest Version
+          template: "`{ver}`"
+          whenVar: ver
+        - label: License
+          template: "{license}"
+          whenVar: license
+        - label: TypeScript
+          template: "{hasTypes}"
+          whenVar: hasTypes
+        - label: Runtime Dependencies
+          template: "{depsDisplay}"
+          whenVar: depsDisplay
+        - label: Homepage
+          template: "{homepage}"
+          whenVar: homepage
+        - label: Repository
+          template: "{repoClean}"
+          whenVar: repoClean
+      bodyVar: readme
+
+  # Route 3: unscoped package at a requested version /package/<pkg>/v/<requestedVer>
+  - match:
+      anyOf:
+        - exactSegments: false
+          pathSegments:
+            - package
+            - param: pkg
+              charset: npm_pkg
+            - v
+            - param: requestedVer
+              charset: url_seg
+    twin:
+      fetchUrl: "https://registry.npmjs.org/{pkg}/{requestedVer}"
+      kind: json
+      accept: application/json
+    extract:
+      requireFields:
+        - name
+      vars:
+        name:
+          paths:
+            - name
+        # Per-version documents carry `version`; full packuments carry `dist-tags.latest`.
+        latestTag:
+          paths:
+            - "dist-tags.latest"
+            - version
+        ver:
+          template: "{requestedVer}"
+          whenVars:
+            - requestedVer
+          fallbackVar: latestTag
+        verDesc:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: description
+          trim: true
+        rootDesc:
+          paths:
+            - description
+          trim: true
+        desc:
+          template: "{verDesc}"
+          whenVars:
+            - verDesc
+          fallbackVar: rootDesc
+        verLicense:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: license
+        rootLicense:
+          paths:
+            - license
+        license:
+          template: "{verLicense}"
+          whenVars:
+            - verLicense
+          fallbackVar: rootLicense
+        verHomepage:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: homepage
+        rootHomepage:
+          paths:
+            - homepage
+        homepage:
+          template: "{verHomepage}"
+          whenVars:
+            - verHomepage
+          fallbackVar: rootHomepage
+        verRepoUrl:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: "repository.url"
+        verRepoStr:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: repository
+        verRepo:
+          template: "{verRepoUrl}"
+          whenVars:
+            - verRepoUrl
+          fallbackVar: verRepoStr
+        rootRepo:
+          paths:
+            - "repository.url"
+            - repository
+        repoClean:
+          template: "{verRepo}"
+          whenVars:
+            - verRepo
+          fallbackVar: rootRepo
+          stripPrefix: "git+"
+          stripSuffix: ".git"
+          requireHttpPrefix: true
+        verTypes:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: types
+        verTypings:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: typings
+        rootTypes:
+          paths:
+            - types
+            - typings
+        hasTypes:
+          template: "Bundled declarations included"
+          whenAnyVars:
+            - verTypes
+            - verTypings
+            - rootTypes
+        verDeps:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
+        rootDeps:
+          paths:
+            - dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
+          default: "0 (zero dependencies)"
+        depsDisplay:
+          template: "{verDeps}"
+          whenVars:
+            - verDeps
+          fallbackVar: rootDeps
+        # Only full packuments carry the README; per-version documents do not.
+        readme:
+          paths:
+            - readme
+          excludeEquals: "ERROR: No README data found!"
+          format: strip_leading_h1
+          trim: true
+      titleTemplate: "{name}@{ver}"
+      titleWhenVar: ver
+      titleFallbackTemplate: "{name}"
+      descriptionVar: desc
+      introVar: desc
+      bullets:
+        - label: Install
+          template: "`npm install {name}`"
+        - label: Latest Version
+          template: "`{ver}`"
+          whenVar: ver
+        - label: License
+          template: "{license}"
+          whenVar: license
+        - label: TypeScript
+          template: "{hasTypes}"
+          whenVar: hasTypes
+        - label: Runtime Dependencies
+          template: "{depsDisplay}"
+          whenVar: depsDisplay
+        - label: Homepage
+          template: "{homepage}"
+          whenVar: homepage
+        - label: Repository
+          template: "{repoClean}"
+          whenVar: repoClean
+      bodyVar: readme
+
+  # Route 4: unscoped package /package/<pkg>
+  - match:
+      anyOf:
+        - exactSegments: false
+          pathSegments:
+            - package
+            - param: pkg
+              charset: npm_pkg
+    twin:
+      fetchUrl: "https://registry.npmjs.org/{pkg}/latest"
+      kind: json
+      accept: application/json
+    extract:
+      requireFields:
+        - name
+      vars:
+        name:
+          paths:
+            - name
+        # Per-version documents carry `version`; full packuments carry `dist-tags.latest`.
+        latestTag:
+          paths:
+            - "dist-tags.latest"
+            - version
+        ver:
+          template: "{requestedVer}"
+          whenVars:
+            - requestedVer
+          fallbackVar: latestTag
+        verDesc:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: description
+          trim: true
+        rootDesc:
+          paths:
+            - description
+          trim: true
+        desc:
+          template: "{verDesc}"
+          whenVars:
+            - verDesc
+          fallbackVar: rootDesc
+        verLicense:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: license
+        rootLicense:
+          paths:
+            - license
+        license:
+          template: "{verLicense}"
+          whenVars:
+            - verLicense
+          fallbackVar: rootLicense
+        verHomepage:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: homepage
+        rootHomepage:
+          paths:
+            - homepage
+        homepage:
+          template: "{verHomepage}"
+          whenVars:
+            - verHomepage
+          fallbackVar: rootHomepage
+        verRepoUrl:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: "repository.url"
+        verRepoStr:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: repository
+        verRepo:
+          template: "{verRepoUrl}"
+          whenVars:
+            - verRepoUrl
+          fallbackVar: verRepoStr
+        rootRepo:
+          paths:
+            - "repository.url"
+            - repository
+        repoClean:
+          template: "{verRepo}"
+          whenVars:
+            - verRepo
+          fallbackVar: rootRepo
+          stripPrefix: "git+"
+          stripSuffix: ".git"
+          requireHttpPrefix: true
+        verTypes:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: types
+        verTypings:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: typings
+        rootTypes:
+          paths:
+            - types
+            - typings
+        hasTypes:
+          template: "Bundled declarations included"
+          whenAnyVars:
+            - verTypes
+            - verTypings
+            - rootTypes
+        verDeps:
+          dynamicKeyPath:
+            base: versions
+            keyVar: ver
+            subPath: dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
+        rootDeps:
+          paths:
+            - dependencies
+          format: object_keys
+          limit: 10
+          join: ", "
+          default: "0 (zero dependencies)"
+        depsDisplay:
+          template: "{verDeps}"
+          whenVars:
+            - verDeps
+          fallbackVar: rootDeps
+        # Only full packuments carry the README; per-version documents do not.
         readme:
           paths:
             - readme

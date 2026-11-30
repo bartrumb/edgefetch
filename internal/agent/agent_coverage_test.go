@@ -758,13 +758,17 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		w.Header().Set("Server-Timing", "authz;dur=3, read;dur=1, verify;dur=1, confirm;dur=2, meta;dur=0, r2;dur=40, total;dur=47")
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer artRetrySrv.Close()
 
-	ref, err := uploadArtifact(context.Background(), artRetrySrv.Client(), Config{HubURL: artRetrySrv.URL, AgentToken: "tok", SiteID: "s1", UserAgent: "UA"}, "j1", "n1", "r1", "transient", []byte("hello"))
+	ref, hubTiming, err := uploadArtifact(context.Background(), artRetrySrv.Client(), Config{HubURL: artRetrySrv.URL, AgentToken: "tok", SiteID: "s1", UserAgent: "UA"}, "j1", "n1", "r1", "transient", []byte("hello"))
 	if err != nil || ref == nil || artAttempts.Load() != 2 {
 		t.Fatalf("expected uploadArtifact to succeed on retry 2, got ref=%+v err=%v attempts=%d", ref, err, artAttempts.Load())
+	}
+	if hubTiming == nil || hubTiming.StorageMs != 40 || hubTiming.Storage != "r2" || hubTiming.TotalMs != 47 {
+		t.Fatalf("expected the hub's Server-Timing breakdown, got %+v", hubTiming)
 	}
 
 	// SleepCtx cancel during uploadArtifact retry.
@@ -775,21 +779,21 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 	defer artAlways503.Close()
 	shortArtCtx, cancelArtShort := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancelArtShort()
-	if _, err := uploadArtifact(shortArtCtx, artAlways503.Client(), Config{HubURL: artAlways503.URL}, "j", "n", "r", "transient", []byte("hi")); !errors.Is(err, context.DeadlineExceeded) {
+	if _, _, err := uploadArtifact(shortArtCtx, artAlways503.Client(), Config{HubURL: artAlways503.URL}, "j", "n", "r", "transient", []byte("hi")); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected DeadlineExceeded during uploadArtifact retry sleep, got %v", err)
 	}
 
 	// Invalid URL -> http.NewRequestWithContext error.
-	if _, err := uploadArtifact(context.Background(), http.DefaultClient, Config{HubURL: "http://127.0.0.1\x7f"}, "j", "n", "r", "transient", []byte("hi")); err == nil {
+	if _, _, err := uploadArtifact(context.Background(), http.DefaultClient, Config{HubURL: "http://127.0.0.1\x7f"}, "j", "n", "r", "transient", []byte("hi")); err == nil {
 		t.Fatal("expected NewRequestWithContext error for invalid URL in uploadArtifact")
 	}
 
 	// Transport error -> 3 attempts, returns transport error; and 3x503 exhaustion without short ctx.
 	ert := &errRoundTripper{err: errors.New("dial reset")}
-	if _, err := uploadArtifact(context.Background(), &http.Client{Transport: ert}, Config{HubURL: "http://127.0.0.1:1"}, "j", "n", "r", "transient", []byte("hi")); err == nil || ert.calls.Load() != 3 {
+	if _, _, err := uploadArtifact(context.Background(), &http.Client{Transport: ert}, Config{HubURL: "http://127.0.0.1:1"}, "j", "n", "r", "transient", []byte("hi")); err == nil || ert.calls.Load() != 3 {
 		t.Fatalf("expected 3 transport attempts in uploadArtifact, got calls=%d err=%v", ert.calls.Load(), err)
 	}
-	if _, err := uploadArtifact(context.Background(), artAlways503.Client(), Config{HubURL: artAlways503.URL}, "j", "n", "r", "transient", []byte("hi")); err == nil || !strings.Contains(err.Error(), "HTTP 503") {
+	if _, _, err := uploadArtifact(context.Background(), artAlways503.Client(), Config{HubURL: artAlways503.URL}, "j", "n", "r", "transient", []byte("hi")); err == nil || !strings.Contains(err.Error(), "HTTP 503") {
 		t.Fatalf("expected HTTP 503 after 3 retries in uploadArtifact, got %v", err)
 	}
 

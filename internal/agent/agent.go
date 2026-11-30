@@ -704,9 +704,13 @@ func newR2ArtifactSink(
 		uploadMu.Lock()
 		upStart := time.Now()
 		artCtx, cancelArt := context.WithTimeout(context.Background(), uploadTimeout)
-		artRef, upErr := uploadArtifact(artCtx, replyClient, cfg, jobID, jobNonce, res.ID, retention, rawBytes)
+		artRef, hubTiming, upErr := uploadArtifact(artCtx, replyClient, cfg, jobID, jobNonce, res.ID, retention, rawBytes)
 		cancelArt()
 		res.Timing.ArtifactUploadMs = time.Since(upStart).Milliseconds()
+		if hubTiming != nil {
+			hubTiming.NetworkMs = max(0, res.Timing.ArtifactUploadMs-hubTiming.TotalMs)
+			res.Timing.ArtifactHub = hubTiming
+		}
 		uploadMu.Unlock()
 		if upErr != nil {
 			res.BodyOmitted = true
@@ -849,7 +853,7 @@ func uploadArtifact(
 	cfg Config,
 	jobID, jobNonce, requestID, retention string,
 	rawBytes []byte,
-) (*crawl.ArtifactRef, error) {
+) (*crawl.ArtifactRef, *crawl.ArtifactHubTiming, error) {
 	contentDigest := sha256.Sum256(rawBytes)
 	contentSHA := hex.EncodeToString(contentDigest[:])
 
@@ -857,10 +861,10 @@ func uploadArtifact(
 	gz := gzip.NewWriter(&gzBuf)
 	if _, err := gz.Write(rawBytes); err != nil {
 		_ = gz.Close()
-		return nil, fmt.Errorf("gzip artifact: %w", err)
+		return nil, nil, fmt.Errorf("gzip artifact: %w", err)
 	}
 	if err := gz.Close(); err != nil {
-		return nil, fmt.Errorf("gzip close: %w", err)
+		return nil, nil, fmt.Errorf("gzip close: %w", err)
 	}
 	gzBytes := gzBuf.Bytes()
 	blobDigest := sha256.Sum256(gzBytes)
@@ -871,12 +875,12 @@ func uploadArtifact(
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
 			if err := crawl.SleepCtx(ctx, time.Duration(attempt)*400*time.Millisecond); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, bytes.NewReader(gzBytes))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		req.ContentLength = int64(len(gzBytes))
 		req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
@@ -899,6 +903,7 @@ func uploadArtifact(
 		_ = resp.Body.Close()
 
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			hubTiming := crawl.ParseArtifactServerTiming(resp.Header.Get("Server-Timing"))
 			return &crawl.ArtifactRef{
 				BlobSHA256:    blobSHA,
 				ContentSHA256: contentSHA,
@@ -906,14 +911,14 @@ func uploadArtifact(
 				StoredBytes:   len(gzBytes),
 				Encoding:      "gzip",
 				Retention:     retention,
-			}, nil
+			}, hubTiming, nil
 		}
 		lastErr = fmt.Errorf("HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 		if resp.StatusCode != http.StatusBadGateway && resp.StatusCode != http.StatusServiceUnavailable && resp.StatusCode != http.StatusGatewayTimeout && resp.StatusCode != http.StatusConflict {
-			return nil, lastErr
+			return nil, nil, lastErr
 		}
 	}
-	return nil, lastErr
+	return nil, nil, lastErr
 }
 
 func uploadReply(

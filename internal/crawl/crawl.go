@@ -87,15 +87,80 @@ type Request struct {
 // Timing records where a single HTTP attempt spent wall-clock milliseconds via Go's `net/http/httptrace` hooks.
 // When `Reused == true` (warm HTTP/2 or keep-alive socket), `DNSMs`, `ConnectMs`, and `TLSMs` are `0`.
 type Timing struct {
-	DNSMs            int64  `json:"dnsMs"`
-	ConnectMs        int64  `json:"connectMs"`
-	TLSMs            int64  `json:"tlsMs"`
-	TTFBMs           int64  `json:"ttfbMs"`
-	RobotsMs         int64  `json:"robotsMs,omitempty"`
-	ArtifactUploadMs int64  `json:"artifactUploadMs,omitempty"`
-	Reused           bool   `json:"reused"`
-	RemoteAddr       string `json:"remoteAddr,omitempty"`
-	Proto            string `json:"proto,omitempty"`
+	DNSMs            int64 `json:"dnsMs"`
+	ConnectMs        int64 `json:"connectMs"`
+	TLSMs            int64 `json:"tlsMs"`
+	TTFBMs           int64 `json:"ttfbMs"`
+	RobotsMs         int64 `json:"robotsMs,omitempty"`
+	ArtifactUploadMs int64 `json:"artifactUploadMs,omitempty"`
+	// ArtifactHub is the hub's own per-step breakdown of the artifact upload (from its Server-Timing header).
+	ArtifactHub *ArtifactHubTiming `json:"artifactHub,omitempty"`
+	Reused      bool               `json:"reused"`
+	RemoteAddr  string             `json:"remoteAddr,omitempty"`
+	Proto       string             `json:"proto,omitempty"`
+}
+
+// ArtifactHubTiming is where the hub spent an artifact upload, in milliseconds: authz (job authorization RPC),
+// read (request body), verify (compressed + uncompressed SHA-256), confirm (job confirmation RPC), meta (time
+// still waiting on the overlapped META dedupe lookup), cache / r2head / r2 (the storage step that finished the
+// upload) and total (handler wall clock). NetworkMs is the node-measured upload time minus total: transit to and
+// from the hub plus Worker routing.
+type ArtifactHubTiming struct {
+	AuthzMs   int64  `json:"authzMs"`
+	ReadMs    int64  `json:"readMs"`
+	VerifyMs  int64  `json:"verifyMs"`
+	ConfirmMs int64  `json:"confirmMs"`
+	MetaMs    int64  `json:"metaMs"`
+	StorageMs int64  `json:"storageMs"`
+	Storage   string `json:"storage,omitempty"`
+	TotalMs   int64  `json:"totalMs"`
+	NetworkMs int64  `json:"networkMs"`
+}
+
+// ParseArtifactServerTiming reads the hub's `Server-Timing` header from an artifact upload response. It returns nil
+// when the header is absent (an older hub) or carries no total.
+func ParseArtifactServerTiming(header string) *ArtifactHubTiming {
+	if strings.TrimSpace(header) == "" {
+		return nil
+	}
+	out := &ArtifactHubTiming{}
+	sawTotal := false
+	for _, metric := range strings.Split(header, ",") {
+		parts := strings.Split(strings.TrimSpace(metric), ";")
+		name := strings.TrimSpace(parts[0])
+		var dur int64 = -1
+		for _, p := range parts[1:] {
+			p = strings.TrimSpace(p)
+			if v, ok := strings.CutPrefix(p, "dur="); ok {
+				if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 && f < 1e9 {
+					dur = int64(f)
+				}
+			}
+		}
+		if dur < 0 {
+			continue
+		}
+		switch name {
+		case "authz":
+			out.AuthzMs = dur
+		case "read":
+			out.ReadMs = dur
+		case "verify":
+			out.VerifyMs = dur
+		case "confirm":
+			out.ConfirmMs = dur
+		case "meta":
+			out.MetaMs = dur
+		case "cache", "r2head", "r2":
+			out.StorageMs, out.Storage = dur, name
+		case "total":
+			out.TotalMs, sawTotal = dur, true
+		}
+	}
+	if !sawTotal {
+		return nil
+	}
+	return out
 }
 
 // ArtifactRef references a gzipped response body uploaded directly to R2 (`PUT /agent/artifacts/<blobSha256>`) so

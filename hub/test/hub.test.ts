@@ -6152,6 +6152,12 @@ test('M1-C Core Infra 1: storage, ingest, activity-log, agent-hub cooldowns, Age
       now: Date.now() - Math.floor(STORED_RETENTION_MS * 0.75),
     });
     assert.equal(uploadOk.status, 200);
+    // Server-Timing breaks the upload into steps so worker nodes can record where the time went.
+    const uploadTiming = uploadOk.headers.get('server-timing') ?? '';
+    for (const stepName of ['authz', 'read', 'verify', 'confirm', 'meta', 'total']) {
+      assert.match(uploadTiming, new RegExp(`(^|, )${stepName};dur=\\d+`), `server-timing missing ${stepName}: ${uploadTiming}`);
+    }
+    assert.match(uploadTiming, /(^|, )(r2|r2head|cache);dur=\d+/, `server-timing missing the storage step: ${uploadTiming}`);
 
     // Mark verified_at NULL so verifyStoredArtifact executes full gunzip + DigestStream fallback path
     await metaDb

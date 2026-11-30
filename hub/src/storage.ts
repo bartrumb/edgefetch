@@ -730,6 +730,24 @@ export async function handleAgentArtifactUpload(params: {
   now?: number;
 }): Promise<Response> {
   const { request, blobSha256, siteId, bucket, metaDb, authorizeJobUpload, now = Date.now() } = params;
+  // Per-step wall-clock timings, returned as `Server-Timing` so worker nodes can record where upload time goes.
+  const steps: Array<[string, number]> = [];
+  let mark = Date.now();
+  const handlerStart = mark;
+  const step = (name: string): void => {
+    const t = Date.now();
+    steps.push([name, t - mark]);
+    mark = t;
+  };
+  const timed = (resp: Response): Response => {
+    steps.push(['total', Date.now() - handlerStart]);
+    try {
+      resp.headers.set('server-timing', steps.map(([n, d]) => `${n};dur=${d}`).join(', '));
+    } catch {
+      // Immutable headers (never for Response.json): skip timings rather than fail the upload.
+    }
+    return resp;
+  };
   if (!bucket) {
     await request.body?.cancel().catch(() => undefined);
     return Response.json({ error: 'artifacts_not_configured' }, { status: 503 });
@@ -805,6 +823,18 @@ export async function handleAgentArtifactUpload(params: {
     await request.body.cancel().catch(() => undefined);
     return Response.json({ error: preAuthz.error }, { status: preAuthz.status });
   }
+  step('authz');
+
+  // Start the META dedupe lookup now (it needs only the blob hash) so it overlaps the body read, both hash checks and
+  // the confirm RPC instead of adding a D1 round trip after them. Its result is used only after proof-of-possession.
+  let metaWaitStart = 0;
+  const metaLookup: Promise<{ retention?: string | null; last_seen_at: number | null } | null> = metaDb
+    ? metaDb
+        .prepare('SELECT retention, last_seen_at FROM artifacts WHERE blob_sha256 = ? LIMIT 1')
+        .bind(blobSha256)
+        .first<{ retention?: string | null; last_seen_at: number | null }>()
+        .catch(() => null)
+    : Promise.resolve(null);
 
   // Single-buffer streaming read directly into `Uint8Array(storedBytes)` (`Low` — avoids 36 MiB double-buffering!).
   const reader = request.body.getReader();
@@ -831,6 +861,7 @@ export async function handleAgentArtifactUpload(params: {
   if (actualReadBytes !== storedBytes) {
     return Response.json({ error: 'content_length_mismatch' }, { status: 400 });
   }
+  step('read');
   const actualBlobShaBuf = await crypto.subtle.digest('SHA-256', fullPayload);
   const actualBlobSha = Array.from(new Uint8Array(actualBlobShaBuf), (b) => b.toString(16).padStart(2, '0')).join('');
   if (actualBlobSha !== blobSha256) {
@@ -877,6 +908,7 @@ export async function handleAgentArtifactUpload(params: {
   if (actualContentSha !== contentSha256) {
     return Response.json({ error: 'content_sha256_mismatch' }, { status: 400 });
   }
+  step('verify');
 
   // Record `blobSha256` on the pending job ONLY after compressed + uncompressed proof-of-possession succeeded!
   await authorizeJobUpload({
@@ -890,22 +922,24 @@ export async function handleAgentArtifactUpload(params: {
     storedBytes: 0,
     contentBytes: 0,
   });
+  step('confirm');
 
   const key = r2ArtifactKey(rawRetention, blobSha256);
   const cachedUploadAt = recentArtifactUploads.get(key);
   if (cachedUploadAt !== undefined && !shouldRefreshDedupedObject(cachedUploadAt, rawRetention, now)) {
     rememberDecodedArtifactForHydration(bucket, rawRetention, blobSha256, actualContentSha, gunzippedPayload, now);
-    return Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 });
+    step('cache');
+    return timed(Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 }));
   }
 
   let existing: R2Object | null = null;
   let knownNewInMeta = false;
   if (metaDb) {
-    const metaRow = await metaDb
-      .prepare('SELECT retention, last_seen_at FROM artifacts WHERE blob_sha256 = ? LIMIT 1')
-      .bind(blobSha256)
-      .first<{ retention?: string | null; last_seen_at: number | null }>()
-      .catch(() => null);
+    metaWaitStart = Date.now();
+    const metaRow = await metaLookup;
+    // `meta` is only the time still spent waiting here after the overlapped steps finished.
+    steps.push(['meta', Date.now() - metaWaitStart]);
+    mark = Date.now();
     const metaRet: ArtifactRetention = metaRow?.retention === 'stored' ? 'stored' : rawRetention;
     const canSatisfyRetention = metaRow?.retention === rawRetention || (rawRetention === 'transient' && metaRow?.retention === 'stored');
     if (canSatisfyRetention && metaRow?.last_seen_at && !shouldRefreshDedupedObject(metaRow.last_seen_at, metaRet, now)) {
@@ -914,7 +948,8 @@ export async function handleAgentArtifactUpload(params: {
       if (existing && !shouldRefreshDedupedObject(existing.uploaded.getTime(), metaRet, now)) {
         rememberUploadedArtifact(key, existing.uploaded.getTime());
         rememberDecodedArtifactForHydration(bucket, metaRet, blobSha256, actualContentSha, gunzippedPayload, now);
-        return Response.json({ ok: true, stored: false, deduplicated: true, key: checkKey }, { status: 200 });
+        step('r2head');
+        return timed(Response.json({ ok: true, stored: false, deduplicated: true, key: checkKey }, { status: 200 }));
       }
       if (checkKey !== key) {
         existing = null;
@@ -928,7 +963,8 @@ export async function handleAgentArtifactUpload(params: {
       if (existing && !shouldRefreshDedupedObject(existing.uploaded.getTime(), rawRetention, now)) {
         rememberUploadedArtifact(key, existing.uploaded.getTime());
         rememberDecodedArtifactForHydration(bucket, rawRetention, blobSha256, actualContentSha, gunzippedPayload, now);
-        return Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 });
+        step('r2head');
+        return timed(Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 }));
       }
     }
   } else {
@@ -936,7 +972,8 @@ export async function handleAgentArtifactUpload(params: {
     if (existing && !shouldRefreshDedupedObject(existing.uploaded.getTime(), rawRetention, now)) {
       rememberUploadedArtifact(key, existing.uploaded.getTime());
       rememberDecodedArtifactForHydration(bucket, rawRetention, blobSha256, actualContentSha, gunzippedPayload, now);
-      return Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 });
+      step('r2head');
+      return timed(Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 }));
     }
   }
 
@@ -952,11 +989,12 @@ export async function handleAgentArtifactUpload(params: {
       },
     };
     const stored = await bucket.put(key, fullPayload, putOpts);
+    step('r2');
     if (stored !== null) {
       rememberUploadedArtifact(key, now);
     }
     rememberDecodedArtifactForHydration(bucket, rawRetention, blobSha256, actualContentSha, gunzippedPayload, now);
-    return Response.json({ ok: true, stored: stored !== null, deduplicated: stored === null, key }, { status: 200 });
+    return timed(Response.json({ ok: true, stored: stored !== null, deduplicated: stored === null, key }, { status: 200 }));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     const isBadDigest = /sha-?256|checksum|digest/i.test(msg);
@@ -966,7 +1004,8 @@ export async function handleAgentArtifactUpload(params: {
       if (afterErr) {
         rememberUploadedArtifact(key, afterErr.uploaded.getTime());
         rememberDecodedArtifactForHydration(bucket, rawRetention, blobSha256, actualContentSha, gunzippedPayload, now);
-        return Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 });
+        step('r2head');
+        return timed(Response.json({ ok: true, stored: false, deduplicated: true, key }, { status: 200 }));
       }
     }
     return Response.json(

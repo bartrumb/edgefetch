@@ -3253,7 +3253,7 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
       fetchFn: v24Fetch,
     });
     const caps = await sdk.capabilities();
-    assert.equal(caps.version, '2.8.38');
+    assert.equal(caps.version, '2.8.39');
     assert.equal((caps.capabilities as { webBotAuth: boolean }).webBotAuth, true);
     const hostsOut = await sdk.hosts(25);
     assert.equal(hostsOut.ok, true);
@@ -14119,7 +14119,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.38' });
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.39' });
   const pending = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const msg = lastRelay(cur)!;
@@ -14135,7 +14135,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.38' });
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.39' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));

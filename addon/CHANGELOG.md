@@ -2,6 +2,27 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.39] - 2026-11-30
+
+### Added
+- hand owner scrapes to nodes behind NODE_PROCESSING; bundle the adapter list once (#193)
+
+### Changed
+- linear tag scan on long quoted tags; skip regexes that cannot match (#194)
+- make the tag-time Cloudflare deploy opt-in (#192)
+
+## [2.8.39] - 2026-11-30
+
+### Added
+- Node processing, off by default. With `NODE_PROCESSING=on`, the hub hands an owner-level `POST /v1/scrape` that needs nothing hub-only to a connected node on 2.8.37 or later, which answers it with its built-in Go hub, instead of turning the page into Markdown on the hub itself. Replies arrive on a new `/agent/relay-reply` route and are accepted only from the node the job was sent to, with that job's nonce. Member callers, connected MCP servers, collections, private visibility, and every request while no eligible node is connected stay on the hub. This is the first step of `docs/HUB-NODE-PROCESSING-PLAN.md` (#193).
+
+### Changed
+- The hub's bundle carries the adapter list once instead of twice: the hub's JS shrinks from 679 to 537 KiB gzipped (#193).
+- The hub no longer starts its WASM engine on every request to validate `VAULT_MASTER_KEY`; it is checked once per isolate (#193).
+
+### Fixed
+- HTML extraction no longer slows down quadratically on long tags with many quoted values (for example 100 KB of unterminated `<div class="x"` tags): the tag scanner remembers where the next `>` and quotes are instead of rescanning the page for every quoted value. Two checks that could not match on such pages (empty root-div shells, AZLyrics comments) no longer run their regexes over the whole page. On that input, the slowest HTML modes run 5-8x faster under WASM, which fixes an intermittent CI budget failure (#194).
+
 ## [2.8.38] - 2026-11-30
 
 ### Added

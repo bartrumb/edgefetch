@@ -340,6 +340,24 @@ function renderDashboardHtml(params: {
     .pill-warn { background: #78350f; color: #fde68a; border-color: #d97706; }
     .pill-muted { background: #1e293b; color: #94a3b8; border-color: #475569; }
     .wrap { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+    .panes { position: sticky; top: 0; z-index: 20; background: rgba(11, 17, 32, 0.94); border-bottom: 1px solid #1f2937; backdrop-filter: blur(6px); }
+    .panes-inner { max-width: 1240px; margin: 0 auto; padding: 0 20px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+    .panes-inner::-webkit-scrollbar { display: none; }
+    .pane-tab { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 13px 14px 11px; color: #94a3b8; font-size: 0.88rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
+    .pane-tab:hover { background: none; color: #e2e8f0; }
+    .pane-tab[aria-selected="true"] { color: #f8fafc; border-bottom-color: #38bdf8; }
+    .pane-tab:focus-visible { outline: 2px solid #38bdf8; outline-offset: -4px; border-radius: 6px; }
+    .pane-tab[hidden] { display: none; }
+    .pane-count { font-size: 0.72rem; font-weight: 700; color: #cbd5e1; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 0 6px; min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+    .pane-count:empty { display: none; }
+    .pane-tab[aria-selected="true"] .pane-count { color: #0b1120; background: #38bdf8; border-color: #38bdf8; }
+    .pane { display: grid; gap: 18px; }
+    .pane[hidden] { display: none; }
+    .pane:focus { outline: none; }
+    @media (max-width: 720px) {
+      .wrap { padding: 14px; }
+      .pane > .card { overflow-x: auto; }
+    }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     .kpi { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px 16px; }
     .kpi .k-label { font-size: 0.76rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
@@ -417,7 +435,18 @@ function renderDashboardHtml(params: {
     </div>
   </header>
 
+  <nav class="panes" aria-label="Control center sections">
+    <div class="panes-inner" role="tablist" id="pane-tabs">
+      <button type="button" class="pane-tab" role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true" data-pane="overview">Overview <span class="pane-count" id="pane-count-overview"></span></button>
+      <button type="button" class="pane-tab" role="tab" id="tab-fleet" aria-controls="pane-fleet" aria-selected="false" tabindex="-1" data-pane="fleet">Fleet <span class="pane-count" id="pane-count-fleet"></span></button>
+      <button type="button" class="pane-tab" role="tab" id="tab-connectors" aria-controls="pane-connectors" aria-selected="false" tabindex="-1" data-pane="connectors">Connectors <span class="pane-count" id="pane-count-connectors"></span></button>
+      <button type="button" class="pane-tab" role="tab" id="tab-access" aria-controls="pane-access" aria-selected="false" tabindex="-1" data-pane="access">Access <span class="pane-count" id="pane-count-access"></span></button>
+      <button type="button" class="pane-tab" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" tabindex="-1" data-pane="settings">Settings <span class="pane-count" id="pane-count-settings"></span></button>
+    </div>
+  </nav>
+
   <div class="wrap">
+    <div class="pane" id="pane-overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
     <div class="kpi-grid">
       <div class="kpi">
         <div class="k-label">Remote Fleet Online</div>
@@ -459,6 +488,21 @@ function renderDashboardHtml(params: {
     </section>
 
     <section class="card">
+      <h2><span>Cloudflare Workers Observability — Single Pane of Glass Filters</span></h2>
+      <p class="muted" style="margin:0">Open <strong>Cloudflare Dashboard -&gt; Workers &amp; Pages -&gt; Observability (Traces &amp; Logs)</strong> for long-term retention &amp; OTel waterfall traces:</p>
+      <div class="chips">
+        <code class="chip">crawler.via</code>
+        <code class="chip">net.ttfb_ms &gt; 500</code>
+        <code class="chip">net.conn_reused = true</code>
+        <code class="chip">event = "agent_ready"</code>
+        <code class="chip">event = "agent_failover"</code>
+        <code class="chip">crawler.outcome = "ok"</code>
+      </div>
+    </section>
+    </div>
+
+    <div class="pane" id="pane-fleet" role="tabpanel" aria-labelledby="tab-fleet" tabindex="-1" hidden>
+    <section class="card">
       <h2>
         <span>Connected Remote Fleet (<span id="site-count">0</span>)</span>
         <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -490,6 +534,17 @@ function renderDashboardHtml(params: {
         <pre class="out" id="wiz-code" style="margin:0;color:#7dd3fc"></pre>
       </div>
       <div id="fleet-grid" class="grid-3"><div class="muted">Loading connected agents...</div></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Remote Site 429 Cooldowns</span>
+        <button type="button" id="clear-affinity-btn" style="padding:4px 10px;font-size:0.76rem">Clear Cooldowns</button>
+      </h2>
+      <table>
+        <thead><tr><th>Origin Host</th><th>Cooled-Down Site</th><th>Cooldown Left</th></tr></thead>
+        <tbody id="affinity-tbody"><tr><td colspan="3" class="muted">No active 429 site cooldowns</td></tr></tbody>
+      </table>
     </section>
 
     <section class="card">
@@ -544,44 +599,6 @@ function renderDashboardHtml(params: {
       </div>
     </section>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px">
-      <section class="card">
-        <h2>
-          <span>Remote Site 429 Cooldowns</span>
-          <button type="button" id="clear-affinity-btn" style="padding:4px 10px;font-size:0.76rem">Clear Cooldowns</button>
-        </h2>
-        <table>
-          <thead><tr><th>Origin Host</th><th>Cooled-Down Site</th><th>Cooldown Left</th></tr></thead>
-          <tbody id="affinity-tbody"><tr><td colspan="3" class="muted">No active 429 site cooldowns</td></tr></tbody>
-        </table>
-      </section>
-
-      <section class="card">
-        <h2>
-          <span>MCP Clients &amp; OAuth 2.1 Grants</span>
-          <span style="display:inline-flex;gap:6px;flex-wrap:wrap">
-            <a class="btn-link" id="cursor-mcp-btn" href="#">+ Cursor MCP</a>
-            <a class="btn-link" id="vscode-mcp-btn" href="#">+ VS Code MCP</a>
-          </span>
-        </h2>
-        <div style="margin-bottom:10px">
-          <div class="cmd-bar">
-            <code id="mcp-cmd">${escapeHtml(mcpCmd)}</code>
-            <button type="button" id="copy-mcp-btn">Copy</button>
-          </div>
-        </div>
-        <table>
-          <thead><tr><th>Active MCP Client</th><th>Auth</th><th>Calls</th><th>Last Method</th><th>Seen</th></tr></thead>
-          <tbody id="mcp-clients-tbody"><tr><td colspan="5" class="muted">No MCP calls recorded yet</td></tr></tbody>
-        </table>
-        <h2 style="margin-top:14px;font-size:0.86rem;color:#cbd5e1"><span>Issued OAuth 2.1 Grants</span></h2>
-        <table>
-          <thead><tr><th>Client</th><th>Scopes</th><th>Expires</th><th></th></tr></thead>
-          <tbody id="grants-tbody"><tr><td colspan="4" class="muted">No OAuth 2.1 grants issued yet</td></tr></tbody>
-        </table>
-      </section>
-    </div>
-
     <section class="card" id="gap-radar-card" style="display:none">
       <h2>
         <span>Adapter Gap Radar (7d Browser Fallbacks &amp; Non-OK Hosts)</span>
@@ -593,16 +610,28 @@ function renderDashboardHtml(params: {
       </table>
     </section>
 
-    <section class="card" id="users-card" style="display:none">
+    ${
+      (params.principal?.role ?? 'owner') === 'owner'
+        ? `<section class="card" id="tracker-list-card">
       <h2>
-        <span>Hub Users &amp; Stored OAuth Tokens (<span id="users-count">0</span> users &middot; <span id="users-total-tokens">0</span> stored token rows)</span>
+        <span>Headless Chromium Third-Party Tracker Blocking (EasyPrivacy)</span>
+        <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="badge cat" id="tracker-list-badge">Pending daily fetch</span>
+          <button type="button" id="tracker-refresh-btn" style="padding:5px 12px;font-size:0.78rem">Refresh Now</button>
+        </span>
       </h2>
-      <table>
-        <thead><tr><th>User</th><th>Role</th><th>Stored Token Rows (Active / Used)</th><th>Active Grants</th><th>Last Login</th></tr></thead>
-        <tbody id="users-tbody"><tr><td colspan="5" class="muted">No users registered yet</td></tr></tbody>
-      </table>
-    </section>
+      <p class="muted" style="margin:0 0 8px">Hub-fetched once daily at runtime and distributed over <code>/agent/ws</code> to browser workers (set <code>EDGEFETCH_TRACKER_LIST=off</code> to disable; pass <code>blockTrackers: false</code> per <code>scrape</code>/<code>interact</code> request to bypass). Source: <a href="${escapeHtml(EASYPRIVACY_SOURCE_URL)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(EASYPRIVACY_SOURCE_URL)}</code></a> &middot; <a href="${escapeHtml(EASYPRIVACY_LICENCE_URL)}" target="_blank" rel="noopener noreferrer">EasyPrivacy Licence</a>.</p>
+      <div class="chips" style="margin-top:6px">
+        <code class="chip" id="tracker-list-version">version: none</code>
+        <code class="chip" id="tracker-list-count">hostCount: 0</code>
+        <code class="chip" id="tracker-list-fetched">fetchedAt: never</code>
+      </div>
+    </section>`
+        : ''
+    }
+    </div>
 
+    <div class="pane" id="pane-connectors" role="tabpanel" aria-labelledby="tab-connectors" tabindex="-1" hidden>
     <section class="card" id="mcp-connectors">
       <h2>
         <span>MCP Registry &amp; Encrypted Connectors (<span id="mcp-conn-count">0</span> connected)</span>
@@ -688,18 +717,58 @@ function renderDashboardHtml(params: {
       <div id="mcp-reg-grid" class="grid-3"><div class="muted">Click "Search Registry" to browse live remote MCP connectors from registry.modelcontextprotocol.io and glama.ai.</div></div>
     </section>
 
-    <section class="card" id="secrets-card" style="display:none">
-      <h2>
-        <span>Secrets &amp; Provider Keys</span>
-        <button type="button" id="secrets-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
-      </h2>
-      <div id="secrets-vault-banner" style="display:none;margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">VAULT_MASTER_KEY is not configured: overrides can't be saved or applied until it is set via deployment (<code>wrangler secret put VAULT_MASTER_KEY</code>).</div>
-      <p class="muted" style="margin:0 0 12px">Overrides are sealed with <code>AES-256-GCM</code> (bound to each secret's name) and win over deployment env within ~30&nbsp;s. Secret values are never shown again, only a fingerprint (first 8 hex of SHA-256). Plain-config values (provider ids, base URLs, model names) are shown in full. Bootstrap secrets are read-only here; set them via deployment.</p>
+    <section class="card" id="sharing-card">
+      <h2><span>MCP Server Sharing</span></h2>
+      <p class="muted" style="margin:0 0 12px">Share your connected MCP servers with everyone or specific hub users. Credentials stay sealed in your vault: others see only the server's name, slug, and tools, and call it through the hub as <code>&lt;yourUserId&gt;/&lt;slug&gt;</code>.</p>
       <table>
-        <thead><tr><th>Name</th><th>Type</th><th>Source</th><th>Fingerprint / value</th><th>Updated</th><th>Set / rotate</th></tr></thead>
-        <tbody id="secrets-tbody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
+        <thead><tr><th>Your server</th><th>Shared with</th><th>Share</th></tr></thead>
+        <tbody id="sharing-tbody"><tr><td colspan="3" class="muted">No connected servers to share.</td></tr></tbody>
       </table>
-      <div id="secrets-status" class="muted" style="margin-top:8px"></div>
+      <div id="sharing-all-wrap" style="display:none;margin-top:12px">
+        <div class="muted" style="margin-bottom:6px">All shares on this hub (owner view):</div>
+        <table>
+          <thead><tr><th>Owner</th><th>Server</th><th>Subject</th><th>Actions</th></tr></thead>
+          <tbody id="sharing-all-tbody"></tbody>
+        </table>
+      </div>
+      <div id="sharing-status" class="muted" style="margin-top:8px"></div>
+    </section>
+    </div>
+
+    <div class="pane" id="pane-access" role="tabpanel" aria-labelledby="tab-access" tabindex="-1" hidden>
+    <section class="card" id="users-card" style="display:none">
+      <h2>
+        <span>Hub Users &amp; Stored OAuth Tokens (<span id="users-count">0</span> users &middot; <span id="users-total-tokens">0</span> stored token rows)</span>
+      </h2>
+      <table>
+        <thead><tr><th>User</th><th>Role</th><th>Stored Token Rows (Active / Used)</th><th>Active Grants</th><th>Last Login</th></tr></thead>
+        <tbody id="users-tbody"><tr><td colspan="5" class="muted">No users registered yet</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>MCP Clients &amp; OAuth 2.1 Grants</span>
+        <span style="display:inline-flex;gap:6px;flex-wrap:wrap">
+          <a class="btn-link" id="cursor-mcp-btn" href="#">+ Cursor MCP</a>
+          <a class="btn-link" id="vscode-mcp-btn" href="#">+ VS Code MCP</a>
+        </span>
+      </h2>
+      <div style="margin-bottom:10px">
+        <div class="cmd-bar">
+          <code id="mcp-cmd">${escapeHtml(mcpCmd)}</code>
+          <button type="button" id="copy-mcp-btn">Copy</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Active MCP Client</th><th>Auth</th><th>Calls</th><th>Last Method</th><th>Seen</th></tr></thead>
+        <tbody id="mcp-clients-tbody"><tr><td colspan="5" class="muted">No MCP calls recorded yet</td></tr></tbody>
+      </table>
+      <h2 style="margin-top:14px;font-size:0.86rem;color:#cbd5e1"><span>Issued OAuth 2.1 Grants</span></h2>
+      <table>
+        <thead><tr><th>Client</th><th>Scopes</th><th>Expires</th><th></th></tr></thead>
+        <tbody id="grants-tbody"><tr><td colspan="4" class="muted">No OAuth 2.1 grants issued yet</td></tr></tbody>
+      </table>
     </section>
 
     <section class="card" id="policy-card" style="display:none">
@@ -729,43 +798,22 @@ function renderDashboardHtml(params: {
         <tbody id="policy-tbody"><tr><td colspan="5" class="muted">No rules: defaults apply.</td></tr></tbody>
       </table>
     </section>
+    </div>
 
-    <section class="card" id="sharing-card">
-      <h2><span>MCP Server Sharing</span></h2>
-      <p class="muted" style="margin:0 0 12px">Share your connected MCP servers with everyone or specific hub users. Credentials stay sealed in your vault: others see only the server's name, slug, and tools, and call it through the hub as <code>&lt;yourUserId&gt;/&lt;slug&gt;</code>.</p>
-      <table>
-        <thead><tr><th>Your server</th><th>Shared with</th><th>Share</th></tr></thead>
-        <tbody id="sharing-tbody"><tr><td colspan="3" class="muted">No connected servers to share.</td></tr></tbody>
-      </table>
-      <div id="sharing-all-wrap" style="display:none;margin-top:12px">
-        <div class="muted" style="margin-bottom:6px">All shares on this hub (owner view):</div>
-        <table>
-          <thead><tr><th>Owner</th><th>Server</th><th>Subject</th><th>Actions</th></tr></thead>
-          <tbody id="sharing-all-tbody"></tbody>
-        </table>
-      </div>
-      <div id="sharing-status" class="muted" style="margin-top:8px"></div>
-    </section>
-
-    ${
-      (params.principal?.role ?? 'owner') === 'owner'
-        ? `<section class="card" id="tracker-list-card">
+    <div class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="-1" hidden>
+    <section class="card" id="secrets-card" style="display:none">
       <h2>
-        <span>Headless Chromium Third-Party Tracker Blocking (EasyPrivacy)</span>
-        <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <span class="badge cat" id="tracker-list-badge">Pending daily fetch</span>
-          <button type="button" id="tracker-refresh-btn" style="padding:5px 12px;font-size:0.78rem">Refresh Now</button>
-        </span>
+        <span>Secrets &amp; Provider Keys</span>
+        <button type="button" id="secrets-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
       </h2>
-      <p class="muted" style="margin:0 0 8px">Hub-fetched once daily at runtime and distributed over <code>/agent/ws</code> to browser workers (set <code>EDGEFETCH_TRACKER_LIST=off</code> to disable; pass <code>blockTrackers: false</code> per <code>scrape</code>/<code>interact</code> request to bypass). Source: <a href="${escapeHtml(EASYPRIVACY_SOURCE_URL)}" target="_blank" rel="noopener noreferrer"><code>${escapeHtml(EASYPRIVACY_SOURCE_URL)}</code></a> &middot; <a href="${escapeHtml(EASYPRIVACY_LICENCE_URL)}" target="_blank" rel="noopener noreferrer">EasyPrivacy Licence</a>.</p>
-      <div class="chips" style="margin-top:6px">
-        <code class="chip" id="tracker-list-version">version: none</code>
-        <code class="chip" id="tracker-list-count">hostCount: 0</code>
-        <code class="chip" id="tracker-list-fetched">fetchedAt: never</code>
-      </div>
-    </section>`
-        : ''
-    }
+      <div id="secrets-vault-banner" style="display:none;margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">VAULT_MASTER_KEY is not configured: overrides can't be saved or applied until it is set via deployment (<code>wrangler secret put VAULT_MASTER_KEY</code>).</div>
+      <p class="muted" style="margin:0 0 12px">Overrides are sealed with <code>AES-256-GCM</code> (bound to each secret's name) and win over deployment env within ~30&nbsp;s. Secret values are never shown again, only a fingerprint (first 8 hex of SHA-256). Plain-config values (provider ids, base URLs, model names) are shown in full. Bootstrap secrets are read-only here; set them via deployment.</p>
+      <table>
+        <thead><tr><th>Name</th><th>Type</th><th>Source</th><th>Fingerprint / value</th><th>Updated</th><th>Set / rotate</th></tr></thead>
+        <tbody id="secrets-tbody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
+      </table>
+      <div id="secrets-status" class="muted" style="margin-top:8px"></div>
+    </section>
 
     <section class="card">
       <h2>
@@ -789,25 +837,74 @@ function renderDashboardHtml(params: {
       </div>
       <div class="muted" id="update-fleet-hint" style="margin-top:8px;display:none"></div>
     </section>
-
-    <section class="card">
-      <h2><span>Cloudflare Workers Observability — Single Pane of Glass Filters</span></h2>
-      <p class="muted" style="margin:0">Open <strong>Cloudflare Dashboard -&gt; Workers &amp; Pages -&gt; Observability (Traces &amp; Logs)</strong> for long-term retention &amp; OTel waterfall traces:</p>
-      <div class="chips">
-        <code class="chip">crawler.via</code>
-        <code class="chip">net.ttfb_ms &gt; 500</code>
-        <code class="chip">net.conn_reused = true</code>
-        <code class="chip">event = "agent_ready"</code>
-        <code class="chip">event = "agent_failover"</code>
-        <code class="chip">crawler.outcome = "ok"</code>
-      </div>
-    </section>
+    </div>
   </div>
 
   <script>
     const CSRF = ${safeJsonForInlineScript(params.csrf)};
     const HUB_ORIGIN = ${safeJsonForInlineScript(params.origin)};
     const el = (id) => document.getElementById(id);
+
+    // Section tabs. Cards keep their ids and scripts; a tab only decides which group is shown.
+    const PANES = ['overview', 'fleet', 'connectors', 'access', 'settings'];
+    const PANE_STORE = 'edgefetch.admin.pane';
+    const paneTab = (name) => el('tab-' + name);
+    const tabVisible = (name) => !paneTab(name).hidden;
+    function showPane(name, opts) {
+      if (!PANES.includes(name) || !tabVisible(name)) name = 'overview';
+      for (const p of PANES) {
+        const on = p === name;
+        el('pane-' + p).hidden = !on;
+        paneTab(p).setAttribute('aria-selected', on ? 'true' : 'false');
+        paneTab(p).tabIndex = on ? 0 : -1;
+      }
+      if (opts && opts.focusTab) paneTab(name).focus();
+      if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+      try { localStorage.setItem(PANE_STORE, name); } catch (e) { /* storage unavailable */ }
+    }
+    function activePane() {
+      return PANES.find((p) => paneTab(p).getAttribute('aria-selected') === 'true') || 'overview';
+    }
+    el('pane-tabs').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-pane]');
+      if (btn) showPane(btn.dataset.pane);
+    });
+    el('pane-tabs').addEventListener('keydown', (ev) => {
+      const visible = PANES.filter(tabVisible);
+      const i = visible.indexOf(activePane());
+      let next = null;
+      if (ev.key === 'ArrowRight') next = visible[(i + 1) % visible.length];
+      else if (ev.key === 'ArrowLeft') next = visible[(i - 1 + visible.length) % visible.length];
+      else if (ev.key === 'Home') next = visible[0];
+      else if (ev.key === 'End') next = visible[visible.length - 1];
+      if (next) { ev.preventDefault(); showPane(next, { focusTab: true }); }
+    });
+    window.addEventListener('hashchange', () => {
+      const h = location.hash.slice(1);
+      if (PANES.includes(h)) showPane(h);
+    });
+    // Hide a tab whose cards are all hidden for this role (e.g. owner-only cards), and keep the counts live.
+    const countOf = (id) => { const n = el(id); const v = n ? parseInt(n.textContent, 10) : NaN; return Number.isFinite(v) && v > 0 ? String(v) : ''; };
+    function syncPaneTabs() {
+      // Role-gated cards start hidden until the first state poll; only judge tab visibility after it.
+      for (const p of (lastStateData ? PANES : [])) {
+        if (p === 'overview') continue;
+        const cards = [...el('pane-' + p).children];
+        paneTab(p).hidden = !cards.some((c) => c.style.display !== 'none');
+      }
+      if (!tabVisible(activePane())) showPane('overview');
+      el('pane-count-overview').textContent = countOf('event-count');
+      el('pane-count-fleet').textContent = countOf('site-count');
+      el('pane-count-connectors').textContent = countOf('mcp-conn-count');
+      el('pane-count-access').textContent = countOf('users-count');
+    }
+    {
+      let initial = location.hash.slice(1);
+      if (!PANES.includes(initial)) { try { initial = localStorage.getItem(PANE_STORE) || 'overview'; } catch (e) { initial = 'overview'; } }
+      showPane(initial);
+      setInterval(syncPaneTabs, 1000);
+      setTimeout(syncPaneTabs, 0);
+    }
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     let latestEvents = [];
     let lastStateData = null;

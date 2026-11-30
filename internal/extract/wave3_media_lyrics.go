@@ -3778,7 +3778,12 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 			}
 			searchSlice = rawHTML[start:end]
 		}
-		if m := wave3MediaRxAZLyricsComment.FindStringSubmatch(searchSlice); len(m) >= 2 {
+		// Both alternatives of the regex contain the literal `azlyrics.com`; without it in the page (only in the URL)
+		// the regex cannot match, so it is not run over the whole page.
+		if indexFoldASCIIExtract(searchSlice, "azlyrics.com") < 0 {
+			searchSlice = ""
+		}
+		if m := wave3MediaRxAZLyricsComment.FindStringSubmatch(searchSlice); searchSlice != "" && len(m) >= 2 {
 			rawLyrics := m[1]
 			if rawLyrics == "" && len(m) >= 3 {
 				rawLyrics = m[2]

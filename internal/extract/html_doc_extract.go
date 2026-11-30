@@ -618,9 +618,23 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 
 	if !dead.noCloseDbl && !dead.noCloseSgl {
 		j := p
+		// Absolute positions of the next '>', '"' and '\'' at or after j (-2 = not looked up yet, -1 = none left).
+		// Each is searched again only once j has moved past it, so a tag with thousands of balanced quoted values
+		// before a distant '>' (e.g. 100 KB of `<div class="x" ` with no '>' until `</body>`) is scanned once,
+		// not once per quote pair (which was quadratic in the input size).
+		gtAbs, dblAbs, sglAbs := -2, -2, -2
+		nextAt := func(cached int, from int, b byte) int {
+			if cached == -1 || cached >= from {
+				return cached
+			}
+			if rel := strings.IndexByte(src[from:], b); rel >= 0 {
+				return from + rel
+			}
+			return -1
+		}
 		for j < n {
-			gtRel := strings.IndexByte(src[j:], '>')
-			if gtRel < 0 {
+			gtAbs = nextAt(gtAbs, j, '>')
+			if gtAbs < 0 {
 				if strings.IndexByte(src[j:], '"') >= 0 {
 					dead.noCloseDbl = true
 				}
@@ -630,9 +644,16 @@ func tryParseTagAtFullDocGo(src string, pos int, dead *scannerDeadStateFullDocGo
 				dead.nextGtPos = -1
 				return scannedTagFullDocGo{}, false
 			}
-			attrWin := src[j : j+gtRel]
-			qDbl := strings.IndexByte(attrWin, '"')
-			qSgl := strings.IndexByte(attrWin, '\'')
+			gtRel := gtAbs - j
+			dblAbs = nextAt(dblAbs, j, '"')
+			sglAbs = nextAt(sglAbs, j, '\'')
+			qDbl, qSgl := -1, -1
+			if dblAbs >= 0 && dblAbs < gtAbs {
+				qDbl = dblAbs - j
+			}
+			if sglAbs >= 0 && sglAbs < gtAbs {
+				qSgl = sglAbs - j
+			}
 			if qDbl < 0 && qSgl < 0 {
 				endGt := j + gtRel
 				attrEnd := endGt

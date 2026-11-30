@@ -45,13 +45,41 @@ func wave3HasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bo
 	if includeMainContent {
 		rx = wave3RxEmptyRootDivMain
 	}
-	if strings.Contains(probeLower, "<div") && rx.MatchString(probeLower) {
+	if strings.Contains(probeLower, "<div") && wave3HasRootDivIDLiteral(probeLower, includeMainContent) && rx.MatchString(probeLower) {
 		return true
 	}
 	if len(rawHTML) > 65536 && len(rawHTML) <= 262144 {
 		tail := rawHTML[65400:]
-		if indexFoldASCIIExtract(tail, "<div") >= 0 && rx.MatchString(tail) {
+		if indexFoldASCIIExtract(tail, "<div") >= 0 && wave3HasRootDivIDLiteral(tail, includeMainContent) && rx.MatchString(tail) {
 			return true
+		}
+	}
+	return false
+}
+
+// wave3RootDivIDLiterals are the only `id=` values the empty-root-div regexes accept, quoted either way.
+var wave3RootDivIDLiterals = []string{
+	`id="root"`, `id='root'`, `id="app"`, `id='app'`, `id="__next"`, `id='__next'`, `id="react-root"`, `id='react-root'`,
+}
+
+var wave3MainContentIDLiterals = []string{`id="main-content"`, `id='main-content'`}
+
+// wave3HasRootDivIDLiteral is a literal pre-check for wave3RxEmptyRootDiv[Main]: those regexes can only match text
+// containing one of these `id=` literals, so skipping the regex without one never changes the result. It keeps the
+// regex off pages full of `<div` starts with no such id (a long unterminated tag made it the slowest step).
+func wave3HasRootDivIDLiteral(s string, includeMainContent bool) bool {
+	// Case-insensitive like the regexes ((?i)), whatever case the caller's text is in.
+	has := func(lit string) bool { return indexFoldASCIIExtract(s, lit) >= 0 }
+	for _, lit := range wave3RootDivIDLiterals {
+		if has(lit) {
+			return true
+		}
+	}
+	if includeMainContent {
+		for _, lit := range wave3MainContentIDLiterals {
+			if has(lit) {
+				return true
+			}
 		}
 	}
 	return false

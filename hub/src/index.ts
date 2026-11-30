@@ -114,9 +114,11 @@ import {
   MAX_CONCURRENT_EXTRACTS_PER_USER,
   MAX_CONCURRENT_MAPS_PER_USER,
   previewCrawlParams,
+  SMALL_CRAWL_SYNC_LIMIT,
   startOrExecuteBatchScrape,
   tryAcquireUserExtractSlots,
   tryAcquireUserMapSlot,
+  waitForSmallCrawl,
   type MapRequestPayload,
 } from './map-crawl';
 import { handleMcpRequest, isMcpRootRequest } from './mcp';
@@ -2566,6 +2568,19 @@ export default {
                 trackedCtx.waitUntil(jobPromise);
               } else {
                 await jobPromise;
+              }
+            }
+            // Small crawls (the tool's documented contract): wait for the pages instead of returning a crawlId,
+            // unless the caller asked for `async: true`. Past the wait, fall through to the usual queued response.
+            if (crawlArgs.async !== true && created.options.limit <= SMALL_CRAWL_SYNC_LIMIT) {
+              const done = await waitForSmallCrawl({
+                crawlId: created.crawlId,
+                metaDb: env.META,
+                bucket: env.ARTIFACTS,
+                userId: effectiveUserId,
+              });
+              if (done) {
+                return { status: 200, body: done };
               }
             }
             return {

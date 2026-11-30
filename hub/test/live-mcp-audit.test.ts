@@ -690,7 +690,8 @@ test('A.5: wrangler.toml binds CRAWL CrawlWorkflow in production, and MCP crawl 
         method: 'tools/call',
         params: {
           name: 'crawl',
-          arguments: { url: 'https://iana.example.org/', limit, maxDepth: 1 },
+          // Small crawls wait for their pages unless async: true; this test covers the queued dispatch path.
+          arguments: { url: 'https://iana.example.org/', limit, maxDepth: 1, ...(limit <= 5 ? { async: true } : {}) },
         },
       }),
     });
@@ -704,6 +705,53 @@ test('A.5: wrangler.toml binds CRAWL CrawlWorkflow in production, and MCP crawl 
     assert.equal(crawlBody.pollUrl, undefined);
     assert.match(String(crawlBody.pollHint), /crawlId/);
   }
+});
+
+test('A.5b: MCP crawl with limit <= 5 waits for the crawl and returns its pages instead of a queued crawlId', async () => {
+  const pending: Promise<unknown>[] = [];
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: 'owner-secret-token-for-small-crawl-test-1234',
+    META: createSqliteD1(META_SQL),
+    SEARCH: createSqliteD1(SEARCH_SQL),
+    ARTIFACTS: createMemoryR2Bucket(),
+    SAFE_PUBLIC_FETCH: (async (u: RequestInfo | URL) => {
+      const s = String(u);
+      if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      if (s.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
+      return new Response('<html><head><title>Small Crawl</title></head><body><h1>Small Crawl</h1><p>One page of documentation.</p></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }) as typeof fetch,
+  };
+  const ctx = { waitUntil(p: Promise<unknown>) { pending.push(p); }, passThroughOnException() {} };
+
+  const mcpRes = await hubWorker.fetch(
+    new Request('https://hub.example.com/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.CALLER_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'crawl', arguments: { url: 'https://small.example.org/', limit: 2, maxDepth: 1 } },
+      }),
+    }),
+    env as never,
+    ctx as never,
+  );
+  await Promise.allSettled(pending);
+  assert.equal(mcpRes.status, 200);
+  const rpc = (await mcpRes.json()) as { result: { content: Array<{ text: string }> } };
+  const crawlBody = JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+  assert.notEqual(crawlBody.status, 'queued', `small crawl should return its result, got ${JSON.stringify(crawlBody)}`);
+  assert.match(String(crawlBody.id), /^crw_/);
+  assert.equal(crawlBody.status, 'completed');
+  const pages = crawlBody.data as Array<{ url: string; outcome: string; markdown?: string }>;
+  assert.ok(Array.isArray(pages) && pages.length >= 1, `expected crawled pages inline, got ${JSON.stringify(crawlBody)}`);
+  assert.equal(pages[0]!.outcome, 'ok');
+  assert.equal(new URL(pages[0]!.url).hostname, 'small.example.org');
 });
 
 test('B.1 & B.2: scriptless static HTML never triggers browser-auto, preserves primary <h1>, and strips Wikipedia edit chrome & RFC pilcrows', async () => {

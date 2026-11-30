@@ -1,11 +1,13 @@
 # Zero-Cloud Local Stack (`docker compose up --build`)
 # Launches the full EdgeFetch Hub (`/admin`, OAuth 2.1, 14-tool `/mcp`, SQLite FTS5, `/data` artifacts) bound strictly
-# to loopback `http://127.0.0.1:8787` plus 2 multi-node Go worker containers (`node-1`, `node-2`) — zero cloud account needed!
+# to loopback `http://127.0.0.1:8787` plus 2 Go worker containers (`agent-1`, `agent-2`) — zero cloud account needed!
 #
 # Quickstart:
 #   export CALLER_TOKEN="$(openssl rand -hex 24)"
 #   export AGENT_TOKEN="$(openssl rand -hex 24)"
+#   export VAULT_MASTER_KEY="$(openssl rand -hex 24)"   # optional: encrypts stored MCP/provider credentials
 #   docker compose up --build -d
+#   curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/json' #     -d '{"url":"https://example.com"}' http://127.0.0.1:8787/v1/scrape
 services:
   hub:
     build:
@@ -23,6 +25,7 @@ services:
       EDGEFETCH_DISABLE_LOCAL_AGENT: "1"
       CALLER_TOKEN: ${CALLER_TOKEN:?Set CALLER_TOKEN (>=24 random chars), e.g. export CALLER_TOKEN=$(openssl rand -hex 24)}
       AGENT_TOKEN: ${AGENT_TOKEN:?Set AGENT_TOKEN (>=24 random chars), e.g. export AGENT_TOKEN=$(openssl rand -hex 24)}
+      VAULT_MASTER_KEY: ${VAULT_MASTER_KEY:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     volumes:

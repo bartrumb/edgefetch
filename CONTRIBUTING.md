@@ -16,6 +16,7 @@ EdgeFetch is a maintainer-driven, AI-built system with strict privilege boundari
 - **Code pull requests are by invitation ([`.github/VOUCHED.td`](.github/VOUCHED.td)):**
   - Pull requests from unvouched GitHub accounts are blocked by `.github/workflows/vouch.yml` (reading `.github/VOUCHED.td` from `BASE_SHA`) before privileged CI workflows run, ensuring untrusted inputs never steer privileged runners or release gates.
   - If you would like to contribute an adapter or fix directly, open an issue first with the proposed target/approach so the maintainer can coordinate and vouch your GitHub handle.
+- **Good first contribution: a site adapter.** Adapters are pure YAML (no executable code), so they are the easiest way in. Pick an open [`good first issue`](https://github.com/bartrumb/edgefetch/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), comment that you want it (the maintainer will vouch you), then follow [docs/ADAPTERS.md](docs/ADAPTERS.md): `npm run adapter:new`, record a fixture with `npm run adapter:test <id> <url> --record`, and run `npm run adapter:check && npm run adapter:test`. Check the site's `robots.txt` first: if its API is disallowed, write an `htmlRoutes` adapter for the public HTML instead of a twin.
 - **Security vulnerabilities:** Report privately via **[SECURITY.md](SECURITY.md)** (never in public issues). Past security and parser-differential bugs caught across our 8-round audit loop are documented in **[docs/SECURITY-LOG.md](docs/SECURITY-LOG.md)**.
 
 ---

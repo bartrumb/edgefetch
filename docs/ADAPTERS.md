@@ -1,6 +1,6 @@
 # Declarative YAML Site Adapters (`internal/extract/manifests/`)
 
-EdgeFetch includes **`57` open-source (`MIT`) declarative YAML site, commerce, open-data, and ATS adapters** across 7 categories (`developer`, `genai`, `jobs`, `finance`, `public-records`, `research-health`, `commerce-social`), aligned with EdgeFetch's license split: *open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)*.
+EdgeFetch includes **`486` open-source (`MIT`) declarative YAML site, commerce, open-data, and ATS adapters** across 7 categories (`developer`, `genai`, `jobs`, `finance`, `public-records`, `research-health`, `commerce-social`), aligned with EdgeFetch's license split: *open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)*.
 
 Every site adapter is authored as a `#`-commented YAML 1.2 Core manifest in [`internal/extract/manifests/<slug>.yaml`](../internal/extract/manifests) and compiled by `npm run adapter:compile` ([`hub/scripts/compile-manifests.mjs`](../hub/scripts/compile-manifests.mjs)) into the canonical IR `internal/extract/manifests/compiled.json`, which is shared by both the TypeScript Hub and the standalone Go Hub (`//go:embed manifests/compiled.json`).
 

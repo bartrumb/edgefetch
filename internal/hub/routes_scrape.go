@@ -275,101 +275,30 @@ func (h *RouteHandler) tryPreFetchTwin(ctx context.Context, u string, req Scrape
 	if h.deps.DispatchFetch == nil {
 		return nil, "", false
 	}
-	var twinID, fetchURL, accept string
-	var twinKind classify.Kind
-	var formatFn func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
-
-	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
-		twinID = firstNonEmpty(twin.ID, twin.AdapterID)
-		fetchURL, accept, twinKind = twin.FetchURL, twin.Accept, twin.Kind
-		formatFn = func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
-			if !twin.ValidateRedirectTarget(finalURL) {
-				return "", "", "", "", "", nil, false
-			}
-			doc, ok := twin.Format(rawBody)
-			if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-				return "", "", "", "", "", nil, false
-			}
-			return doc.Title, doc.Description, doc.Author, doc.PublishedTime, doc.Markdown, doc.Links, true
-		}
-	} else if wiki := extract.ParseWikipediaArticleURL(u); wiki != nil {
-		twinID = "wikipedia"
-		fetchURL = "https://" + wiki.Host + "/api/rest_v1/page/summary/" + wiki.EncodedTitle
-		accept, twinKind = "application/json", classify.KindJSON
-		formatFn = func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
-			fu, fErr := url.Parse(finalURL)
-			if fErr != nil || fu.Scheme != "https" || !strings.EqualFold(fu.Hostname(), wiki.Host) {
-				return "", "", "", "", "", nil, false
-			}
-			var sum struct {
-				Title       string `json:"title"`
-				Description string `json:"description"`
-				Extract     string `json:"extract"`
-			}
-			if json.Unmarshal([]byte(rawBody), &sum) != nil || strings.TrimSpace(sum.Extract) == "" {
-				return "", "", "", "", "", nil, false
-			}
-			return sum.Title, sum.Description, "", "", "# " + sum.Title + "\n\n" + extract.CleanMediaWikiMarkdown(sum.Extract), []string{wiki.CanonicalURL}, true
-		}
+	dispatch := func(fctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
+		rep, via, _, err := h.deps.DispatchFetch(fctx, call, req.Target, req.Site, hdr)
+		return rep, via, err
 	}
-	if twinID == "" || fetchURL == "" {
+	doc, ok := ResolvePreFetchTwin(ctx, u, h.allowURL, dispatch, h.deps.OtelExporter)
+	if !ok {
 		return nil, "", false
 	}
-	if tu, err := url.Parse(fetchURL); err != nil || h.allowURL(tu) != nil {
-		return nil, "", false
-	}
-
-	twinCtx, twinSpan, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.hub.twin", 1, map[string]any{
-		"edgefetch.twin.candidate": twinID,
-		"url.full":                 otel.SanitizeURL(fetchURL),
-	})
-	rep, via, _, dErr := h.deps.DispatchFetch(twinCtx, crawl.FetchCall{
-		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-1", URL: fetchURL, Kind: twinKind, Accept: accept}},
-	}, req.Target, req.Site, hdr)
-	if dErr != nil || len(rep.Results) == 0 {
-		twinSpan.SetAttribute("edgefetch.twin.hit", false)
-		twinSpan.End(false, "twin_fetch_failed")
-		return nil, "", false
-	}
-	tRes := rep.Results[0]
-	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
-	if fu, fErr := url.Parse(finalURL); fErr != nil || h.allowURL(fu) != nil || tRes.Status != http.StatusOK || tRes.Outcome != classify.OutcomeOK {
-		twinSpan.SetAttribute("edgefetch.twin.hit", false)
-		twinSpan.End(false, "twin_non_200")
-		return nil, "", false
-	}
-	title, desc, author, pub, rawMD, links, fmtOK := formatFn(decodeReplyBodyString(tRes), finalURL)
-	cleanMD := strings.TrimSpace(extract.SanitizeScrapedMarkdown(rawMD))
-	if !fmtOK || cleanMD == "" {
-		twinSpan.SetAttribute("edgefetch.twin.hit", false)
-		twinSpan.End(false, "twin_format_failed")
-		return nil, "", false
-	}
-
-	twinSpan.SetAttribute("edgefetch.adapter_id", twinID)
-	twinSpan.SetAttribute("edgefetch.twin.hit", true)
-	twinSpan.SetAttribute("crawler.via", via)
-	twinSpan.End(true, "")
-
-	cleanTitle := extract.SanitizeScrapedMeta(title)
-	cleanDesc := extract.SanitizeScrapedMeta(desc)
 	out := map[string]any{
-		"ok": true, "cached": false, "url": u, "finalUrl": finalURL, "via": via, "status": http.StatusOK, "outcome": classify.OutcomeOK,
-		"extractorId": twinID, "contentSource": "twin:" + twinID,
-		"title": cleanTitle, "description": cleanDesc, "markdown": cleanMD, "text": cleanMD,
-		"links": nonNilStrings(links), "metadata": map[string]any{"title": cleanTitle, "description": cleanDesc, "sourceURL": u},
-		"rendered": false, "timing": tRes.Timing,
+		"ok": true, "cached": false, "url": u, "finalUrl": doc.FinalURL, "via": doc.Via, "status": http.StatusOK, "outcome": classify.OutcomeOK,
+		"extractorId": doc.AdapterID, "contentSource": "twin:" + doc.AdapterID,
+		"title": doc.Title, "description": doc.Description, "markdown": doc.Markdown, "text": doc.Markdown,
+		"links": doc.Links, "metadata": map[string]any{"title": doc.Title, "description": doc.Description, "sourceURL": u},
+		"rendered": false, "timing": doc.Result.Timing,
 	}
-	if author != "" {
-		out["author"] = extract.SanitizeScrapedMeta(author)
+	if doc.Author != "" {
+		out["author"] = doc.Author
 	}
-	if pub != "" {
-		out["publishedTime"] = extract.SanitizeScrapedMeta(pub)
+	if doc.PublishedTime != "" {
+		out["publishedTime"] = doc.PublishedTime
 	}
-	originETag := firstNonEmpty(tRes.ETag, lowerHeadersMap(tRes.ResponseHeaders)["etag"])
-	h.applyScrapePagingAndCache(ctx, out, cleanMD, req, u, ownerID, originETag)
-	return out, via, true
+	originETag := firstNonEmpty(doc.Result.ETag, lowerHeadersMap(doc.Result.ResponseHeaders)["etag"])
+	h.applyScrapePagingAndCache(ctx, out, doc.Markdown, req, u, ownerID, originETag)
+	return out, doc.Via, true
 }
 
 func (h *RouteHandler) buildExtractedScrapeOutput(

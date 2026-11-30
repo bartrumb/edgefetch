@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"net"
@@ -428,5 +429,63 @@ func TestSubcommandHelpPrintsUsageWithoutRunning(t *testing.T) {
 	}
 	if wantsSubcommandHelp([]string{"--", "--help"}) {
 		t.Fatal("--help after -- is a positional argument, not a help request")
+	}
+}
+
+func TestStandaloneScrapeUsesSiteAdapterTwin(t *testing.T) {
+	var pageHits, registryHits int
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			w.Header().Set("content-type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case r.Host == "registry.npmjs.org" && r.URL.Path == "/left-pad/latest":
+			registryHits++
+			w.Header().Set("content-type", "application/json")
+			_, _ = w.Write([]byte(`{"name":"left-pad","version":"1.3.0","description":"String left pad","license":"WTFPL"}`))
+		case r.Host == "www.npmjs.com":
+			pageHits++
+			w.Header().Set("content-type", "text/html")
+			_, _ = w.Write([]byte(`<html><body><div id="app"></div></body></html>`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer origin.Close()
+	originAddr := origin.Listener.Addr().String()
+	deps := cliDeps{
+		getenv: func(string) string { return "" },
+		transport: &http.Transport{
+			// httptest's certificate only covers example.com; this test routes real adapter hostnames to it.
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // test-only loopback origin
+			DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, network, originAddr)
+			},
+		},
+		allow: func(*url.URL) error { return nil },
+	}
+
+	var out, errBuf bytes.Buffer
+	if code := runOneShotCLI(context.Background(), []string{"scrape", "--json", "https://www.npmjs.com/package/left-pad"}, &out, &errBuf, deps); code != 0 {
+		t.Fatalf("scrape failed: code=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"extractorId": "npm-registry"`) || !strings.Contains(out.String(), "1.3.0") {
+		t.Fatalf("CLI scrape should be served by the npm adapter, got: %s", out.String())
+	}
+	if registryHits != 1 || pageHits != 0 {
+		t.Fatalf("expected the registry API instead of the page (registry=%d page=%d)", registryHits, pageHits)
+	}
+
+	stdin := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scrape","arguments":{"url":"https://www.npmjs.com/package/left-pad"}}}` + "\n")
+	out.Reset()
+	deps.stdin = stdin
+	if code := runOneShotCLI(context.Background(), []string{"mcp"}, &out, &errBuf, deps); code != 0 {
+		t.Fatalf("mcp failed: code=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `npm-registry`) || !strings.Contains(out.String(), "1.3.0") {
+		t.Fatalf("stdio MCP scrape should be served by the npm adapter, got: %s", out.String())
+	}
+	if pageHits != 0 {
+		t.Fatalf("stdio MCP fetched the page instead of the registry (page=%d)", pageHits)
 	}
 }

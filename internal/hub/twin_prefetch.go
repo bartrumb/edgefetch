@@ -1,0 +1,173 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/otel"
+)
+
+// TwinFetch performs one robots-checked fetch of a twin URL and returns the reply plus a `via` label. The hub passes
+// its node dispatcher; the standalone CLI and stdio MCP pass their local crawler.
+type TwinFetch func(ctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error)
+
+// PreFetchTwinDoc is a page served from its site adapter's twin (an official API, feed or companion document)
+// instead of its HTML.
+type PreFetchTwinDoc struct {
+	AdapterID     string
+	FetchURL      string
+	FinalURL      string
+	Via           string
+	Title         string
+	Description   string
+	Author        string
+	PublishedTime string
+	Markdown      string
+	Links         []string
+	// Result is the raw twin fetch result (timing, ETag, headers).
+	Result crawl.Result
+}
+
+type twinCandidate struct {
+	id, fetchURL, fallbackURL, accept string
+	kind                              classify.Kind
+	format                            func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
+}
+
+func resolveTwinCandidate(u string) (twinCandidate, bool) {
+	if twin, ok := extract.ResolveDeclarativeTwin(u); ok {
+		return twinCandidate{
+			id:          firstNonEmpty(twin.ID, twin.AdapterID),
+			fetchURL:    twin.FetchURL,
+			fallbackURL: twin.FallbackFetchURL,
+			accept:      twin.Accept,
+			kind:        twin.Kind,
+			format: func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
+				if !twin.ValidateRedirectTarget(finalURL) {
+					return "", "", "", "", "", nil, false
+				}
+				doc, ok := twin.Format(rawBody)
+				if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+					return "", "", "", "", "", nil, false
+				}
+				return doc.Title, doc.Description, doc.Author, doc.PublishedTime, doc.Markdown, doc.Links, true
+			},
+		}, true
+	}
+	if wiki := extract.ParseWikipediaArticleURL(u); wiki != nil {
+		return twinCandidate{
+			id:       "wikipedia",
+			fetchURL: "https://" + wiki.Host + "/api/rest_v1/page/summary/" + wiki.EncodedTitle,
+			accept:   "application/json",
+			kind:     classify.KindJSON,
+			format: func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
+				fu, fErr := url.Parse(finalURL)
+				if fErr != nil || fu.Scheme != "https" || !strings.EqualFold(fu.Hostname(), wiki.Host) {
+					return "", "", "", "", "", nil, false
+				}
+				var sum struct {
+					Title       string `json:"title"`
+					Description string `json:"description"`
+					Extract     string `json:"extract"`
+				}
+				if json.Unmarshal([]byte(rawBody), &sum) != nil || strings.TrimSpace(sum.Extract) == "" {
+					return "", "", "", "", "", nil, false
+				}
+				return sum.Title, sum.Description, "", "", "# " + sum.Title + "\n\n" + extract.CleanMediaWikiMarkdown(sum.Extract), []string{wiki.CanonicalURL}, true
+			},
+		}, true
+	}
+	return twinCandidate{}, false
+}
+
+// ResolvePreFetchTwin serves u from its site adapter's twin when one matches: it fetches the twin URL through fetch
+// (robots-checked like any fetch), retries the adapter's fallbackFetchUrl when the primary yields nothing (for
+// example a response over the adapter's size cap), and formats the result as sanitized Markdown. It returns false
+// when no adapter matches or neither URL produces content, so callers fall back to fetching the page itself.
+func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	if fetch == nil {
+		return nil, false
+	}
+	if allow == nil {
+		allow = crawl.PublicHTTPS
+	}
+	cand, ok := resolveTwinCandidate(u)
+	if !ok || cand.id == "" || cand.fetchURL == "" {
+		return nil, false
+	}
+	for _, fetchURL := range []string{cand.fetchURL, cand.fallbackURL} {
+		if fetchURL == "" {
+			continue
+		}
+		if doc, ok := fetchTwinURL(ctx, cand, fetchURL, allow, fetch, exp); ok {
+			return doc, true
+		}
+	}
+	return nil, false
+}
+
+func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	if tu, err := url.Parse(fetchURL); err != nil || allow(tu) != nil {
+		return nil, false
+	}
+	twinCtx, twinSpan, _ := otel.StartChildSpan(ctx, exp, "edgefetch.hub.twin", 1, map[string]any{
+		"edgefetch.twin.candidate": cand.id,
+		"url.full":                 otel.SanitizeURL(fetchURL),
+	})
+	rep, via, err := fetch(twinCtx, crawl.FetchCall{
+		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
+		Requests: []crawl.Request{{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept}},
+	})
+	if err != nil || len(rep.Results) == 0 {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_fetch_failed")
+		return nil, false
+	}
+	tRes := rep.Results[0]
+	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
+	if fu, fErr := url.Parse(finalURL); fErr != nil || allow(fu) != nil || tRes.Status != http.StatusOK || tRes.Outcome != classify.OutcomeOK {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_non_200")
+		return nil, false
+	}
+	title, desc, author, pub, rawMD, links, fmtOK := cand.format(decodeReplyBodyString(tRes), finalURL)
+	cleanMD := strings.TrimSpace(extract.SanitizeScrapedMarkdown(rawMD))
+	if !fmtOK || cleanMD == "" {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_format_failed")
+		return nil, false
+	}
+	twinSpan.SetAttribute("edgefetch.adapter_id", cand.id)
+	twinSpan.SetAttribute("edgefetch.twin.hit", true)
+	twinSpan.SetAttribute("crawler.via", via)
+	twinSpan.End(true, "")
+	return &PreFetchTwinDoc{
+		AdapterID:     cand.id,
+		FetchURL:      fetchURL,
+		FinalURL:      finalURL,
+		Via:           via,
+		Title:         extract.SanitizeScrapedMeta(title),
+		Description:   extract.SanitizeScrapedMeta(desc),
+		Author:        extract.SanitizeScrapedMeta(author),
+		PublishedTime: extract.SanitizeScrapedMeta(pub),
+		Markdown:      cleanMD,
+		Links:         nonNilStrings(links),
+		Result:        tRes,
+	}, true
+}
+
+// LocalTwinFetch adapts a standalone crawler (CLI, stdio MCP) to TwinFetch.
+func LocalTwinFetch(c *crawl.Crawler, via string) TwinFetch {
+	silent := slog.New(slog.NewTextHandler(io.Discard, nil))
+	return func(ctx context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
+		return crawl.ExecuteCallWithTrace(ctx, c, call, nil, silent, nil), via, nil
+	}
+}

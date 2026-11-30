@@ -2,10 +2,20 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.8.34] - 2026-11-29
+## [2.8.35] - 2026-11-29
+
+### Added
+- Search results carry prompt-injection flags. Every result's title, snippet and fetched page text goes through the Go detector (via WASM). A flagged result carries `promptInjection.triggers` and the response reports `promptInjection.flagged`. Set `checkPromptInjection: true` to drop flagged results instead, as `scrape` does. The option is in the MCP `search` schema and `docs/openapi.json` (#166).
+- The prompt-injection detector has a new `model_addressed_directive` rule. It flags instructions written for an AI model reading the page, and leaves pages that only quote a system prompt unflagged (#166).
+- `/v1/search` and `/v1/scrape` response bodies include `via`, as the MCP tools do. The `x-crawler-via` header is unchanged (#166).
+- `bench/compare`: scripts that compare EdgeFetch with Tavily, Firecrawl and TinyFish on search and fetch quality. Search runs can be graded blind with Claude, and an EdgeFetch run that uses Serper alone can be compared with the default Brave and Serper setup (#161, #164).
+
+### Changed
+- Search snippets carry more context. Brave is asked for up to 5 extra excerpts per result, and the request is retried without them if the plan rejects that with a 400 or 422. Absolute publication dates from Serper and Brave are kept as a short prefix. When two engines return the same URL, their excerpts are merged, and a sentence both engines quote appears once. Each result's snippet is capped at 1,200 characters (#166).
+- The hub admin page (`/admin`) is split into five tabs that group related controls: Overview (summary, live activity, observability), Fleet (nodes, 429 cooldowns, crawl tester, adapter gap radar, tracker blocking), Connectors (MCP registry and sharing), Access (users and tokens, MCP clients and OAuth grants, access policy) and Settings (secrets and provider keys, auto-updates and telemetry). The selected tab is kept in the URL (`/admin#fleet`) and remembered across reloads, arrow keys, Home and End move between tabs, and a tab whose cards are all hidden for the viewer's role is hidden as well. On narrow screens a wide table scrolls inside its own card instead of widening the page (#165).
 
 ### Fixed
-- small MCP crawls wait for their pages, as the tool documents (#160)
+- npm package pages for large packages such as `react`, `typescript` and `next` resolve again. The `npm-registry` twin fetched the full packument, which for these packages is 7–32 MB and over the 2 MiB JSON twin limit, so the scrape fell back to npmjs.com's bot challenge and returned 403. The twin now reads the per-version document (`/{pkg}/latest`, or `/{pkg}/{version}` for `/v/<version>` URLs), which is a few KB for any package. These documents have no README, so package pages no longer include the README text (#163).
 
 ## [2.8.34] - 2026-11-29
 

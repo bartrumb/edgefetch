@@ -10,3 +10,12 @@ setups:
       # upstreams (`via`) alongside the score. 0.0 here means "not priced", not "free".
       list_usd: 0.0
       basis: list
+  # Upstream A/B: the same deployment restricted to Serper alone, next to the fused setup above.
+  edgefetch_serper:
+    class: main
+    settings:
+      mode: rrf
+      providers: [serper]
+    pricing:
+      list_usd: 0.0
+      basis: list

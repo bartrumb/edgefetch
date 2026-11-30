@@ -114,6 +114,7 @@ const suiteSpecs = [
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],
+  ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
 ];
 
 try {

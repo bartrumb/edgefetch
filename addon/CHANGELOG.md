@@ -2,6 +2,22 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.38] - 2026-11-30
+
+### Added
+- scoped caller keys on /fetch, usage, events and legacy-token tracking (#190)
+- named caller keys, one per caller, revocable on their own (#189)
+
+## [2.8.38] - 2026-11-30
+
+### Added
+- Named caller keys. Each app, script or teammate that calls a hub can have its own key instead of sharing `CALLER_TOKEN`, so you can see who is calling and revoke one caller without rotating the token for everyone. Create keys in the admin Access tab. A key (`ef_<prefix>_<secret>`) is shown once; the hub stores only its SHA-256 and finds it by its public prefix with a constant-time compare (#189, #190).
+- Caller keys have scopes: `fetch` (the default) covers `POST /fetch`, `/fetch/batch`, `/v1/*` and `/compat/*`; `mcp` covers `/mcp`; `admin-read` covers `GET /agents`. A key used outside its scopes gets `403 insufficient_scope`, and `/admin` never accepts one. OAuth user tokens are still refused on raw `/fetch` (#190).
+- The Access tab shows each key's prefix, scopes, last use (time and route), use count and status, with rename, revoke and a log of key events (created, renamed, revoked, first use). A shared-token table shows when `CALLER_TOKEN`, `CALLER_TOKEN_PREVIOUS` and `MCP_TOKEN` were last used, so you can tell when no caller sends them any more. Usage is written at most once a minute, so it adds no work to each request (#190).
+
+### Changed
+- A full caller key is never logged, listed or put in traces or audit events; only its public prefix is (#190).
+
 ## [2.8.37] - 2026-11-30
 
 ### Added

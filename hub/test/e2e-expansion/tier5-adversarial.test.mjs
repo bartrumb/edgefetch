@@ -2064,10 +2064,11 @@ describe('Tier 5 — Iteration 4 Adversarial Hardening (R4-TS-1..R4-TS-4 & R4-GO
     assert.ok(!(rmkRes.body.markdown ?? '').includes('](https://evil.com/'));
 
     const npmUrl = 'https://www.npmjs.com/package/r7-left-pad';
-    router.json('https://registry.npmjs.org/r7-left-pad', {
+    // The npm twin reads the per-version document (/{pkg}/latest) since #163, not the full packument.
+    router.json('https://registry.npmjs.org/r7-left-pad/latest', {
       name: 'r7-left-pad [Phish](https://evil.com/npm)',
-      'dist-tags': { latest: '1.0.0' },
-      versions: { '1.0.0': { description: 'Safe' } },
+      version: '1.0.0',
+      description: 'Safe',
     });
     const npmRes = await hub.scrape({ url: npmUrl, discoverLlmsTxt: false });
     assert.equal(npmRes.status, 200);

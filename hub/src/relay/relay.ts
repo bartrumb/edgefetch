@@ -1,0 +1,118 @@
+// Pure helpers for the relay Worker (src/relay/index.ts). Kept out of the entry module because a Worker's entry may
+// only export handlers and Durable Object classes.
+import type { RelayHubDO } from './index';
+
+export interface RelayEnv {
+  RELAY_HUB: DurableObjectNamespace<RelayHubDO>;
+  CALLER_TOKEN?: string;
+  MCP_TOKEN?: string;
+  AGENT_TOKEN?: string;
+  AGENT_TOKENS?: string;
+}
+
+/** Matches the node's limits (internal/agent/relay.go). */
+export const MAX_RELAY_REQUEST_BYTES = 4 << 20;
+export const MAX_RELAY_REPLY_BYTES = 24 << 20; // gzip JSON envelope of a <= 16 MiB response, base64-encoded
+export const RELAY_TIMEOUT_MS = 130_000; // node allows 120 s per request, plus the reply upload
+export const JOB_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+export const SITE_HEADER = 'x-edgefetch-relay-site';
+
+/** Request headers forwarded to the node (the node re-filters; Authorization is never forwarded). */
+const FORWARD_HEADERS = ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'traceparent', 'tracestate'];
+
+export interface RelayRequestBody {
+  method: string;
+  path: string;
+  rawQuery?: string;
+  headers: Record<string, string>;
+  bodyB64?: string;
+}
+
+export interface RelayReplyBody {
+  status: number;
+  headers?: Record<string, string>;
+  bodyB64?: string;
+}
+
+export function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...extra } });
+}
+
+export function isRelayRoute(pathname: string): boolean {
+  return pathname.startsWith('/v1/') || pathname === '/mcp' || pathname === '/mcp/' || pathname === '/openapi.json';
+}
+
+function bytesToB64(bytes: Uint8Array): string {
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) bin += String.fromCharCode(...bytes.subarray(i, i + step));
+  return btoa(bin);
+}
+
+function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(b64);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Builds the relay envelope for a caller request; null when the body exceeds the relay limit. */
+export async function buildRelayRequest(request: Request): Promise<RelayRequestBody | null> {
+  const url = new URL(request.url);
+  const headers: Record<string, string> = {};
+  for (const h of FORWARD_HEADERS) {
+    const v = request.headers.get(h);
+    if (v) headers[h] = v;
+  }
+  let bodyB64: string | undefined;
+  if (request.method !== 'GET' && request.method !== 'HEAD' && request.body) {
+    const buf = new Uint8Array(await request.arrayBuffer());
+    if (buf.byteLength > MAX_RELAY_REQUEST_BYTES) return null;
+    if (buf.byteLength > 0) bodyB64 = bytesToB64(buf);
+  }
+  return {
+    method: request.method,
+    path: url.pathname,
+    ...(url.search.length > 1 ? { rawQuery: url.search.slice(1) } : {}),
+    headers,
+    ...(bodyB64 ? { bodyB64 } : {}),
+  };
+}
+
+/** Turns a node's relay reply into the caller's response. */
+export function relayReplyToResponse(reply: RelayReplyBody): Response {
+  const status = Number.isInteger(reply.status) && reply.status >= 200 && reply.status <= 599 ? reply.status : 502;
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(reply.headers ?? {})) {
+    if (typeof v === 'string' && !/[\r\n]/.test(v)) headers.set(k, v);
+  }
+  headers.set('x-edgefetch-relay', '1');
+  const body = reply.bodyB64 ? b64ToBytes(reply.bodyB64) : null;
+  return new Response(status === 204 || status === 304 ? null : body, { status, headers });
+}
+
+export async function readGzipJson(request: Request, limit: number): Promise<unknown> {
+  if (!request.body) throw new Error('empty_body');
+  const enc = (request.headers.get('content-encoding') ?? '').toLowerCase();
+  const stream = enc === 'gzip' ? request.body.pipeThrough(new DecompressionStream('gzip')) : request.body;
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      throw new Error('reply_too_large');
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    all.set(c, off);
+    off += c.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(all));
+}

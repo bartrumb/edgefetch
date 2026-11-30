@@ -115,6 +115,7 @@ const suiteSpecs = [
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
+  ['test/relay.test.ts', 'relay.test.mjs'],
 ];
 
 try {

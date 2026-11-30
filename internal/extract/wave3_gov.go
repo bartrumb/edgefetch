@@ -30,7 +30,8 @@ var (
 	wave3GovRxDateLike      = newLazyRegexp(`\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Gov registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Gov() {
 	for _, mode := range []string{
 		"govdelivery_html",
 		"municipal_cms_html",
@@ -46,7 +47,7 @@ func init() {
 		"junar_tyler_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave3GovRunHTMLModeCore(m, rawHTML, baseURL, extractorID)
 		})
 	}

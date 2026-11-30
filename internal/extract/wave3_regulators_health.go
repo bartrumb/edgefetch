@@ -36,7 +36,8 @@ var (
 	wave3K2RxISODate       = newLazyRegexp(`\b(\d{4}-\d{2}-\d{2})\b`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3RegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3RegulatorsHealth() {
 	for _, mode := range []string{
 		"gao_reports_html",
 		"cbo_html",
@@ -51,7 +52,7 @@ func init() {
 		"sba_dsbs_loans_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3RegulatorsHealthRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

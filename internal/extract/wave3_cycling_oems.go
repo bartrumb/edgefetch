@@ -40,7 +40,8 @@ var (
 	wave3CyclingRxStateName     = newLazyRegexp(`\b(Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)\b`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3CyclingOems registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3CyclingOems() {
 	registerWave3CyclingOEMsHTMLModes()
 }
 
@@ -62,7 +63,7 @@ func registerWave3CyclingOEMsHTMLModes() {
 		"cpsc_ebike_incidents_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3CyclingOEMsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

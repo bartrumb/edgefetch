@@ -35,7 +35,8 @@ var (
 	wave3StoreRxHydratedTrack = newLazyRegexp(`(?i)(?:"trackingNumber"|"tracking_number"|"checkpoints"|"trackingStatus"|"deliveryStatus"|"orderNumber"|"order_number"|"courierSlug"|"slug"\s*:\s*"(?:ups|usps|fedex|dhl|ontrac|lasership|dpd|royal-mail))`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3StoreAddons registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3StoreAddons() {
 	for _, mode := range []string{
 		"shopify_hydrogen_html",
 		"recharge_bold_subscriptions_html",
@@ -47,7 +48,7 @@ func init() {
 		"klaviyo_attentive_forms_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3StoreAddonsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

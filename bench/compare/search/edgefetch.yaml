@@ -1,0 +1,12 @@
+tool: edgefetch
+setups:
+  edgefetch:
+    class: main
+    settings:
+      mode: rrf
+    pricing:
+      # EdgeFetch is self-hosted and has no list price. The cost of a query is whatever the deployment's upstream
+      # search keys charge. Set this to your upstream's per-query price before publishing a run, and report the
+      # upstreams (`via`) alongside the score. 0.0 here means "not priced", not "free".
+      list_usd: 0.0
+      basis: list

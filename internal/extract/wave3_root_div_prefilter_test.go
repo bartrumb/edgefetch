@@ -58,3 +58,19 @@ func TestTryParseTagFullDocLongQuotedTagIsLinear(t *testing.T) {
 		t.Fatalf("quoted '>' handling changed: ok=%v raw=%q", ok, tag.rawTag)
 	}
 }
+
+// Many short tags without quotes, followed by a single quote far away: each tag must cost only its own length (the
+// quote search is bounded by the tag's '>'), so scanning the whole document stays linear.
+func TestScanManyShortTagsBeforeDistantQuoteIsLinear(t *testing.T) {
+	src := strings.Repeat(`<img src=x onerror=alert(1)>`, 20000) + `<p title="far">end</p>`
+	count := 0
+	start := time.Now()
+	scanHTMLTagsLinearFullDocGo(src, func(scannedTagFullDocGo) bool { count++; return true }, len(src)+1, false)
+	elapsed := time.Since(start)
+	if count != 20002 {
+		t.Fatalf("parsed %d tags, want 20002", count)
+	}
+	if elapsed > 250*time.Millisecond {
+		t.Fatalf("scanning 20,000 short tags took %v; each tag should cost only its own length", elapsed)
+	}
+}

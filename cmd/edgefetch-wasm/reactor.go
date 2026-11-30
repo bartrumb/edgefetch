@@ -1865,6 +1865,16 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"article": extract.ParseWikipediaArticleURL(p.URL)}, nil
 
+	case "wayback_raw_snapshot_url":
+		var p struct {
+			URL string `json:"url"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		raw, ok := extract.WaybackRawSnapshotURL(p.URL)
+		return map[string]any{"url": raw, "rewritten": ok}, nil
+
 	case "wiki_canonical_final":
 		var p struct {
 			RequestedURL     string `json:"requestedUrl"`

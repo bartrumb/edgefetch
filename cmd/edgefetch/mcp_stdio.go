@@ -276,6 +276,7 @@ func executeMCPStdioToolCall(
 			MaxChars int    `json:"maxChars"`
 		}
 		_ = json.Unmarshal(arguments, &sp)
+		sp.URL = standaloneScrapeURL(strings.TrimSpace(sp.URL))
 		if sp.URL != "" {
 			toolSpan.SetAttribute("url.full", otel.SanitizeURL(sp.URL))
 		}

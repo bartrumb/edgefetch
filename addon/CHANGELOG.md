@@ -2,6 +2,25 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.36] - 2026-11-30
+
+### Added
+- The standalone `edgefetch scrape` command and the local stdio `edgefetch mcp` server now use the site adapters, as a hub does. A page with an adapter is read from the site's official API or feed, through the same robots.txt checks and pacing, so `edgefetch scrape https://crates.io/crates/serde` returns the crate's record instead of empty Markdown. `--render` still fetches the page itself (#177).
+- The hub's `/admin` page has an **i** button next to every key in Secrets & Provider Keys. It explains what the key does, what setting it adds, and where to get it. The same text is published as `docs/api-keys.json` and on edgefetch.dev (#176).
+- Artifact uploads from worker nodes report where their time goes. The hub returns a per-step breakdown, and results carry it in `timing.artifactHub` next to `artifactUploadMs` (#178).
+
+### Changed
+- The npm adapter reads the full registry document again, so package pages include the README. Packages whose document is over 4 MiB (such as `react`, `typescript` and `next`) fall back to the per-version document, which has no README. Adapters can now declare this kind of fallback with `twin.fallbackFetchUrl` (#169).
+- A scrape no longer tries `/llms.txt` on hosts whose robots.txt sets a `Crawl-delay` above 2 seconds, or on hosts with a site adapter, unless the request asks for it. Each probe waited out the host's delay first, which added about 20 seconds on a host with `Crawl-delay: 10` (#170).
+- During an artifact upload, the hub's duplicate check now runs alongside the body checks instead of after them (#178).
+- The prompt-injection scanner is faster on large pages. The rule added in 2.8.35 made a 2 MiB scan 62% slower; it now skips keyword scans that cannot match, which brings a 2 MiB scan from 28.7 ms to 22.3 ms with the same detections (#179).
+- The README has a short "We use the front door" section, a Known limitations section, an animated demo and the current adapter count. The Docker quickstart passes `VAULT_MASTER_KEY` through and shows a first API call (#171).
+
+### Fixed
+- `edgefetch init --help` printed nothing useful and wrote MCP entries into your agent configs. `--help`, `-h` and `-help` on any subcommand now print usage and change nothing (#170).
+- The Go hub now retries an adapter's fallback URL when the primary twin fetch fails, as the Cloudflare hub already did (#177).
+- Three intermittent CI failures on unchanged code. A live Chromium session test waited a fixed time per step and now waits for the page's own signal, three hub adapter suites with 75 ms budgets run one at a time, and 14 Go tests with wall-clock budgets now run in the uninstrumented `-race` step their budgets were set for. No budget or assertion changed (#180).
+
 ## [2.8.35] - 2026-11-29
 
 ### Added

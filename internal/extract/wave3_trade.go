@@ -32,7 +32,8 @@ var (
 	wave3TradeRxFDAField      = newLazyRegexp(`(?i)(Import\s+Alert\s*#\s*:?|(?:Published\s+Date|Type|Import\s+Alert\s+Name|Reason\s+for\s+Alert)\s*:)\s*`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Trade registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Trade() {
 	for _, mode := range []string{
 		"usitc_hts_html",
 		"cbp_cross_html",
@@ -44,7 +45,7 @@ func init() {
 		"import_alerts_fda_aphis_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3TradeRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

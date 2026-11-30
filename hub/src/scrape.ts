@@ -194,6 +194,7 @@ import {
   isWikipediaHost,
   parseWikipediaArticleUrl,
   resolveWikipediaCanonicalFinalUrl,
+  waybackRawSnapshotUrl,
 } from './wikipedia';
 import {
   extractJsonWithOptionalLlm,
@@ -2650,6 +2651,8 @@ export function formatFeedXmlToMarkdown(
 }
 
 const SKIP_SPECULATIVE_LLMS_HOSTS = new Set([
+  // Wayback snapshots: /llms.txt here is the archive's own, never the archived site's, and each probe is paced.
+  'web.archive.org',
   'news.ycombinator.com',
   'npmjs.com',
   'www.npmjs.com',
@@ -3471,6 +3474,14 @@ export async function executeScrapeCall(params: {
     parsedUrl = new URL(normalizedUrl);
   }
   const parsedWikiArticle = prelimWikiArticle ? parseWikipediaArticleUrl(normalizedUrl) : null;
+  // Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
+  if (parsedUrl.hostname.toLowerCase() === 'web.archive.org') {
+    const waybackRaw = waybackRawSnapshotUrl(normalizedUrl);
+    if (waybackRaw) {
+      normalizedUrl = waybackRaw;
+      parsedUrl = new URL(normalizedUrl);
+    }
+  }
   const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
   if (unboundedBlocked) {
     return unboundedBlocked;

@@ -57,7 +57,8 @@ func wave3HasEmptyRootDivShell(rawHTML, probeLower string, includeMainContent bo
 	return false
 }
 
-func init() {
+// registerBuiltinHTMLModesWave3Regulators registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Regulators() {
 	for _, mode := range []string{
 		"dol_enforcement_html",
 		"osha_establishment_html",
@@ -71,7 +72,7 @@ func init() {
 		"oversight_gov_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave3K1RunHTMLModeCore(m, rawHTML, baseURL, extractorID)
 		})
 	}

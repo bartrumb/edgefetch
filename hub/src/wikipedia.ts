@@ -65,6 +65,15 @@ export function parseWikipediaArticleUrl(rawUrl: string): ParsedWikipediaArticle
   }).article;
 }
 
+/**
+ * Wayback Machine HTML replay URL -> raw `id_` snapshot URL (Go: `extract.WaybackRawSnapshotURL`), or null when the
+ * URL is not a rewritable replay link. Replay pages are script-heavy shells; the raw snapshot is the archived page.
+ */
+export function waybackRawSnapshotUrl(rawUrl: string): string | null {
+  const res = callCoreWasm<{ url?: string; rewritten?: boolean }>('wayback_raw_snapshot_url', { url: String(rawUrl ?? '') });
+  return res.rewritten && typeof res.url === 'string' && res.url ? res.url : null;
+}
+
 export function resolveWikipediaCanonicalFinalUrl(params: {
   requestedUrl: string;
   storedFinalUrl?: string;

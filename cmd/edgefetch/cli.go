@@ -424,6 +424,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		_, _ = fmt.Fprintln(stderr, "usage: edgefetch scrape [--json] [--render] [--query=...] <https://url>")
 		return 2
 	}
+	targetURL = standaloneScrapeURL(targetURL)
 
 	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
 	if err := crawl.ValidateUserAgent(ua); err != nil {

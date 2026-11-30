@@ -33,7 +33,8 @@ var (
 	wave3GTINRxCASNumber     = newLazyRegexp(`\b(\d{2,7}-\d{2}-\d)\b`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3GtinIdentity registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3GtinIdentity() {
 	registerWave3GTINIdentityHTMLModes()
 }
 
@@ -54,7 +55,7 @@ func registerWave3GTINIdentityHTMLModes() {
 		"prop65_warnings_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3GTINIdentityRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

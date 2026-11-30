@@ -68,6 +68,17 @@ curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/j
   </a>
 </p>
 
+**Cloudflare notes.** The Deploy to Cloudflare button always creates a repository in your GitHub account and builds from it; that is how Cloudflare's button works. The hub needs the Workers Paid plan (its bundle is about 9 MB compressed, over the free plan's 3 MB limit). Either way, the deploy downloads the hub's prebuilt engine (`edgefetch-core.wasm`) and adapter list from the matching GitHub release and checks them against the release's Ed25519-signed checksums before deploying.
+
+To deploy **without connecting GitHub**, use the release bundle and a Cloudflare login:
+
+```bash
+curl -fsSLO https://github.com/bartrumb/edgefetch/releases/latest/download/edgefetch-hub.tar.gz
+tar -xzf edgefetch-hub.tar.gz && cd hub
+npm ci && npx wrangler login && npm run deploy
+npx wrangler secret put CALLER_TOKEN   # 24+ random characters, e.g. openssl rand -hex 24
+```
+
 ---
 
 ## We Use the Front Door

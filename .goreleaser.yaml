@@ -53,6 +53,12 @@ archives:
 
 checksum:
   name_template: "checksums.txt"
+  # Hub deploy assets built by release.yml before GoReleaser runs; listing them here puts them under the
+  # Ed25519-signed checksums.txt that hub/scripts/prepare-deploy.mjs verifies.
+  extra_files:
+    - glob: ./release-extra/edgefetch-core.wasm
+    - glob: ./release-extra/compiled.json
+    - glob: ./release-extra/edgefetch-hub.tar.gz
 
 changelog:
   sort: asc

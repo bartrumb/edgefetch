@@ -3,6 +3,7 @@
 /edgefetch.exe
 /edgefetch-wasm.wasm
 hub/src/edgefetch-core.wasm
+hub/src/generated/
 *.out
 coverage.html
 
@@ -12,6 +13,7 @@ node_modules/
 .dev.vars
 .edgefetch-data/
 dist/
+release-extra/
 
 # Python bytecode
 __pycache__/

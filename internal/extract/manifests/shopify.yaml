@@ -88,6 +88,17 @@ routes:
             maxLen: 160
         - hosts:
             - "*.myshopify.com"
+            # Custom-domain stores whose page HTML is often a Cloudflare challenge or a thin shell (seen on the
+            # hub's adapter gap radar): route product pages to the public product JSON before any page fetch.
+            # Post-fetch detection (isShopifyHtmlOrHeaders) still covers every other custom-domain store.
+            - aventon.com
+            - www.aventon.com
+            - heybike.com
+            - www.heybike.com
+            - ridealso.com
+            - www.ridealso.com
+            - aipasbike.com
+            - www.aipasbike.com
           scanSegment:
             afterLiteral: products
             param: handle
@@ -106,6 +117,14 @@ routes:
   - match:
       hosts:
         - "*.myshopify.com"
+        - aventon.com
+        - www.aventon.com
+        - heybike.com
+        - www.heybike.com
+        - ridealso.com
+        - www.ridealso.com
+        - aipasbike.com
+        - www.aipasbike.com
       optionalLeadingLocale: true
       exactSegments: true
       pathSegments:

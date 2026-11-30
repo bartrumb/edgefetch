@@ -9,7 +9,7 @@
  * embedded by both TypeScript and Go (`//go:embed manifests/compiled.json`).
  */
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isAlias, isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
@@ -20,6 +20,17 @@ const hubRoot = process.env.EDGEFETCH_HUB_ROOT
 const repoRoot = resolve(hubRoot, '..');
 const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
 const outPath = join(manifestsDir, 'compiled.json');
+// Hub-local copy the Worker imports (gitignored). A hub-only checkout (the Deploy to Cloudflare button clones just
+// hub/) has no internal/, so scripts/prepare-deploy.mjs fetches this file from the signed release instead.
+const hubGeneratedPath = join(hubRoot, 'src', 'generated', 'compiled.json');
+
+function syncHubGeneratedCopy(canonicalJson) {
+  const existing = existsSync(hubGeneratedPath) ? readFileSync(hubGeneratedPath, 'utf8').replace(/\r\n/g, '\n') : '';
+  if (existing !== canonicalJson) {
+    mkdirSync(dirname(hubGeneratedPath), { recursive: true });
+    writeFileSync(hubGeneratedPath, canonicalJson, 'utf8');
+  }
+}
 const checkOnly = process.argv.includes('--check');
 
 const VALID_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -1482,12 +1493,14 @@ if (isMainModule) {
       console.error('internal/extract/manifests/compiled.json is out of date. Run: npm run adapter:compile');
       process.exit(1);
     }
+    syncHubGeneratedCopy(canonicalJson);
     console.log(`✔ Verified ${manifests.length} declarative YAML manifests match compiled.json.`);
   } else {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       writeFileSync(outPath, canonicalJson, 'utf8');
     }
+    syncHubGeneratedCopy(canonicalJson);
     console.log(`✔ Compiled ${manifests.length} declarative YAML manifests -> internal/extract/manifests/compiled.json`);
   }
 }

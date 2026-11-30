@@ -31,7 +31,8 @@ var (
 	wave3EduRxCourseCredits = newLazyRegexp(`\(\s*([0-9]+(?:\.[0-9]+)?(?:\s*[-\x{2013}]\s*[0-9]+(?:\.[0-9]+)?)?)\s*(?:credits?|credit\s+hours?|units?|hrs?\.?)?\s*\)`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Edu registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Edu() {
 	for _, mode := range []string{
 		"finalsite_html",
 		"blackboard_wcm_html",
@@ -43,7 +44,7 @@ func init() {
 		"schema_course_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3EduRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

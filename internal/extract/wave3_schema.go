@@ -23,7 +23,8 @@ var (
 	wave3SchemaRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Schema registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Schema() {
 	for _, mode := range []string{
 		"schema_vehicle_html",
 		"schema_faq_howto_html",
@@ -32,7 +33,7 @@ func init() {
 		"schema_medical_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3SchemaRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

@@ -81,7 +81,8 @@ var wave3CycISO5775BSDs = map[int]bool{
 	635: true,
 }
 
-func init() {
+// registerBuiltinHTMLModesWave3CyclingComponents registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3CyclingComponents() {
 	registerWave3CyclingComponentsHTMLModes()
 }
 
@@ -103,7 +104,7 @@ func registerWave3CyclingComponentsHTMLModes() {
 		"suspension_cockpit_compat_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3CyclingComponentsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

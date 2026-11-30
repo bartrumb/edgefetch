@@ -7,7 +7,7 @@
  * compiled into `edgefetch-core.wasm` — zero `yaml` or `htmlparser2` runtime dependencies.
  */
 
-import compiledBundleJson from '../../../internal/extract/manifests/compiled.json';
+import compiledBundleJson from '../generated/compiled.json';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from '../wasm-bridge';
 import {
   buildDeclarativeCatalogSpec,

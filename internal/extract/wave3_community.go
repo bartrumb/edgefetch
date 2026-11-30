@@ -30,7 +30,8 @@ var (
 	wave3CommRxTitleSep      = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Community registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Community() {
 	for _, mode := range []string{
 		"wild_apricot_html",
 		"association_ams_html",
@@ -42,7 +43,7 @@ func init() {
 		"fediverse_pack_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3CommunityRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

@@ -53,12 +53,12 @@ jobs:
           # A skipped deploy must not look like a successful one: v2.8.1's tag run passed green here while the live
           # Worker stayed on the previous build. Fail loudly so the missing secret is noticed.
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "::error title=Cloudflare Secret Not Set::CLOUDFLARE_API_TOKEN is not configured in environment 'production'; dry-run validation passed but NOTHING WAS DEPLOYED. Add the secret or deploy manually with 'npm run deploy' from a clean checkout of this tag."
+            echo "::error title=Cloudflare Secret Not Set::CLOUDFLARE_API_TOKEN is not configured in environment 'production'; dry-run validation passed but NOTHING WAS DEPLOYED. Add the secret or deploy manually with 'npm run deploy:production' from a clean checkout of this tag."
             exit 1
           fi
           # Label the Cloudflare Worker Version with the release tag (or main@sha for manual dispatches) and commit.
           if [ "$REF_TYPE" = "tag" ]; then label="$REF_NAME"; else label="main-${GITHUB_SHA::7}"; fi
-          npm run deploy -- --tag "$label" --message "edgefetch ${label} ${GITHUB_SHA}" 2>&1 | tee deploy.log
+          npm run deploy:production -- --tag "$label" --message "edgefetch ${label} ${GITHUB_SHA}" 2>&1 | tee deploy.log
           version_id="$(grep -oE 'Current Version ID: [0-9a-f-]{36}' deploy.log | awk '{print $4}' | tail -1)"
           url="$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1)"
           if [ -z "$version_id" ] || [ -z "$url" ]; then

@@ -40,7 +40,8 @@ var (
 	wave3FinRxAmount        = newLazyRegexp(`(?i)\b(?:par\s+amount|offering\s+amount|principal\s+amount|issue\s+amount)\s*:?\s*(\$[0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Finance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Finance() {
 	registerWave3FinanceHTMLModes()
 }
 
@@ -56,7 +57,7 @@ func registerWave3FinanceHTMLModes() {
 		"ffiec_cdr_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3FinanceRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

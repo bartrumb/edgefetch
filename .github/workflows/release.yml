@@ -88,6 +88,25 @@ jobs:
           go-version: '1.27.x'
           cache: false
 
+      - name: Build Hub Deploy Assets (one-click / no-git deploys verify these against the signed checksums)
+        run: |
+          set -euo pipefail
+          mkdir -p release-extra
+          export GOTOOLCHAIN=local GOFLAGS=-mod=readonly
+          crypto=$(GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -deps ./cmd/edgefetch-wasm | grep -c '^crypto' || true)
+          if [ "$crypto" != "0" ]; then echo "::error::./cmd/edgefetch-wasm imports stdlib crypto (32 MiB BSS); see hub/scripts/build-wasm.mjs" >&2; exit 1; fi
+          GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags='-s -w' -o release-extra/edgefetch-core.wasm ./cmd/edgefetch-wasm
+          cp internal/extract/manifests/compiled.json release-extra/compiled.json
+          # hub/ alone with both build outputs in place: `npm ci && npx wrangler login && npm run deploy`, no git needed.
+          stage=$(mktemp -d)
+          git archive HEAD hub | tar -x -C "$stage"
+          rm -rf "$stage/hub/test"
+          mkdir -p "$stage/hub/src/generated"
+          cp release-extra/edgefetch-core.wasm "$stage/hub/src/edgefetch-core.wasm"
+          cp release-extra/compiled.json "$stage/hub/src/generated/compiled.json"
+          tar -C "$stage" --owner=0 --group=0 --sort=name -czf release-extra/edgefetch-hub.tar.gz hub
+          ls -l release-extra
+
       - name: Build Release Archives Locally (Publish Held Until Signature Verified)
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v6
         with:
@@ -131,6 +150,9 @@ jobs:
             dist/checksums.txt.sig \
             dist/release-manifest.json \
             dist/release-manifest.json.sig \
+            release-extra/edgefetch-core.wasm \
+            release-extra/compiled.json \
+            release-extra/edgefetch-hub.tar.gz \
             --verify-tag \
             --generate-notes
 
@@ -144,6 +166,9 @@ jobs:
             dist/checksums.txt.sig
             dist/release-manifest.json
             dist/release-manifest.json.sig
+            release-extra/edgefetch-core.wasm
+            release-extra/compiled.json
+            release-extra/edgefetch-hub.tar.gz
 
   ghcr-release:
     name: Publish & Attest GHCR Images (agent:latest, agent:lite & all-in-one)

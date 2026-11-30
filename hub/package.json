@@ -19,8 +19,9 @@
     "adapter:test": "node scripts/test-adapter.mjs",
     "deploy:relay": "wrangler deploy -c wrangler.relay.toml",
     "deploy:relay:dry": "wrangler deploy --dry-run -c wrangler.relay.toml",
-    "deploy:dry": "node scripts/compile-manifests.mjs && node scripts/build-wasm.mjs && wrangler deploy --dry-run -c wrangler.toml --env=\"\" && wrangler deploy --dry-run -c wrangler.toml -e production",
-    "deploy": "node scripts/compile-manifests.mjs && node scripts/build-wasm.mjs && wrangler deploy -c wrangler.toml -e production"
+    "deploy:dry": "node scripts/prepare-deploy.mjs && wrangler deploy --dry-run -c wrangler.toml --env=\"\" && wrangler deploy --dry-run -c wrangler.toml -e production",
+    "deploy": "node scripts/prepare-deploy.mjs && wrangler deploy -c wrangler.toml",
+    "deploy:production": "node scripts/prepare-deploy.mjs && wrangler deploy -c wrangler.toml -e production"
   },
   "cloudflare": {
     "bindings": {

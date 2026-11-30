@@ -59,7 +59,7 @@ export type CallerAuthFailureReason = 'missing_token' | 'token_rejected' | 'gran
 const CALLER_AUTH_FAILURE_MESSAGES: Record<CallerAuthFailureReason, string> = {
   missing_token: 'No caller token was sent. Use Authorization: Bearer <token>.',
   token_rejected:
-    "The token was not accepted: it is not this hub's CALLER_TOKEN, CALLER_TOKEN_PREVIOUS, MCP_TOKEN, or a live OAuth access token for this resource.",
+    "The token was not accepted: it is not this hub's CALLER_TOKEN, CALLER_TOKEN_PREVIOUS, MCP_TOKEN, a live named caller key, or a live OAuth access token for this resource.",
   grant_revoked: 'The OAuth grant behind this token was revoked (user disabled or no longer allowed). Sign in again.',
 };
 
@@ -337,6 +337,47 @@ export type RotateRefreshResult =
       clientId?: string;
     };
 
+/** A named caller key as stored: the key itself is never stored, only its SHA-256 (base64url). */
+export interface CallerKeyRow {
+  id: string;
+  name: string;
+  keyHash: string;
+  fingerprint: string;
+  createdAt: number;
+  createdBy: string;
+}
+
+/** A named caller key as shown in /admin (never includes the key or its hash). */
+export interface CallerKeySummary {
+  id: string;
+  name: string;
+  fingerprint: string;
+  createdAt: number;
+  createdBy: string;
+  lastUsedAt: number | null;
+  revokedAt: number | null;
+}
+
+/** Writes of a key's last-used time are throttled to one per this interval. */
+export const CALLER_KEY_LAST_USED_WRITE_MS = 60_000;
+export const CALLER_KEY_NAME_MAX = 64;
+export const MAX_CALLER_KEYS = 200;
+
+/** Generates a named caller key `efk_<id>_<secret>`, shown to the owner once. */
+export async function generateCallerKey(): Promise<{ id: string; key: string; keyHash: string; fingerprint: string }> {
+  const id = randomUrlToken(9).replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+  const key = `efk_${id}_${randomUrlToken(32)}`;
+  const keyHash = await sha256Base64Url(key);
+  return { id, key, keyHash, fingerprint: keyHash.slice(0, 10) };
+}
+
+/** Normalizes an owner-supplied key name (no control characters, trimmed, bounded). */
+export function normalizeCallerKeyName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, CALLER_KEY_NAME_MAX);
+  return name.length > 0 ? name : null;
+}
+
 export interface OAuthStore {
   putClient(client: OAuthClientRecord): Promise<void> | void;
   getClient(clientId: string): Promise<OAuthClientRecord | null> | OAuthClientRecord | null;
@@ -372,6 +413,12 @@ export interface OAuthStore {
   countUsers?(): Promise<number> | number;
   updateUserRole?(userId: string, role: UserRole, promotedByOwnerId?: string | null): Promise<boolean> | boolean;
   enforcePinnedFounderOwners?(pinnedOwnerId: string): Promise<number> | number;
+  /** Named caller keys (admin Access tab): one API key per caller, stored only as a SHA-256 hash. */
+  createCallerKey?(key: CallerKeyRow): Promise<void> | void;
+  listCallerKeys?(): Promise<CallerKeySummary[]> | CallerKeySummary[];
+  revokeCallerKey?(id: string, now: number): Promise<boolean> | boolean;
+  /** Returns the live (unrevoked) key with this hash and records its use (at most once a minute). */
+  resolveCallerKey?(keyHash: string, now: number): Promise<CallerKeySummary | null> | CallerKeySummary | null;
   resolveMcpAccessToken?(params: {
     tokenHash: string;
     now: number;
@@ -469,6 +516,23 @@ function normalizeRoleForUser(userId: string, rawRole?: string | null): UserRole
 
 /** SQLite-backed `OAuthStore` living inside `AgentHubDO` (requires zero separate KV namespaces). */
 export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore {
+  let callerKeysReady = false;
+  const ensureCallerKeysTable = () => {
+    if (callerKeysReady) return;
+    sql.exec(`
+      CREATE TABLE IF NOT EXISTS caller_keys (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        fingerprint TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        created_by TEXT NOT NULL,
+        last_used_at INTEGER,
+        revoked_at INTEGER
+      );
+    `);
+    callerKeysReady = true;
+  };
   let multiUserMigrated = false;
   const ensureMultiUserColumns = () => {
     if (multiUserMigrated) return;
@@ -1384,6 +1448,72 @@ export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore {
       sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', grantId);
       return Boolean(existing && existing.c > 0);
     },
+    createCallerKey(k) {
+      ensureCallerKeysTable();
+      sql.exec(
+        'INSERT INTO caller_keys (id, name, key_hash, fingerprint, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+        k.id,
+        k.name,
+        k.keyHash,
+        k.fingerprint,
+        k.createdAt,
+        k.createdBy,
+      );
+    },
+    listCallerKeys() {
+      ensureCallerKeysTable();
+      return sql
+        .exec<{
+          id: string;
+          name: string;
+          fingerprint: string;
+          created_at: number;
+          created_by: string;
+          last_used_at: number | null;
+          revoked_at: number | null;
+        }>('SELECT id, name, fingerprint, created_at, created_by, last_used_at, revoked_at FROM caller_keys ORDER BY created_at DESC')
+        .toArray()
+        .map((r) => ({
+          id: String(r.id),
+          name: String(r.name),
+          fingerprint: String(r.fingerprint),
+          createdAt: Number(r.created_at),
+          createdBy: String(r.created_by),
+          lastUsedAt: r.last_used_at == null ? null : Number(r.last_used_at),
+          revokedAt: r.revoked_at == null ? null : Number(r.revoked_at),
+        }));
+    },
+    revokeCallerKey(id, now) {
+      ensureCallerKeysTable();
+      const live = sql
+        .exec<{ n: number }>('SELECT COUNT(*) AS n FROM caller_keys WHERE id = ? AND revoked_at IS NULL', id)
+        .toArray()[0];
+      if (!live || Number(live.n) === 0) return false;
+      sql.exec('UPDATE caller_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', now, id);
+      return true;
+    },
+    resolveCallerKey(keyHash, now) {
+      ensureCallerKeysTable();
+      const r = sql
+        .exec<{ id: string; name: string; fingerprint: string; created_at: number; created_by: string; last_used_at: number | null }>(
+          'SELECT id, name, fingerprint, created_at, created_by, last_used_at FROM caller_keys WHERE key_hash = ? AND revoked_at IS NULL',
+          keyHash,
+        )
+        .toArray()[0];
+      if (!r) return null;
+      const last = r.last_used_at == null ? null : Number(r.last_used_at);
+      const touch = last === null || now - last >= CALLER_KEY_LAST_USED_WRITE_MS;
+      if (touch) sql.exec('UPDATE caller_keys SET last_used_at = ? WHERE id = ?', now, r.id);
+      return {
+        id: String(r.id),
+        name: String(r.name),
+        fingerprint: String(r.fingerprint),
+        createdAt: Number(r.created_at),
+        createdBy: String(r.created_by),
+        lastUsedAt: touch ? now : last,
+        revokedAt: null,
+      };
+    },
     revokeByTokenHash(tokenHash) {
       const row = sql
         .exec<{ grant_id: string }>('SELECT grant_id FROM oauth_tokens WHERE token_hash = ?', tokenHash)
@@ -2142,6 +2272,7 @@ export function createMemoryOAuthStore(): OAuthStore {
   const users = new Map<string, HubUserRecord>();
   const failures = new Map<string, { count: number; resetAt: number }>();
   const adminRevocations = new Map<string, number>();
+  const callerKeys = new Map<string, CallerKeyRow & { lastUsedAt: number | null; revokedAt: number | null }>();
 
   const computeMemoryUserTokenStats = (targetUserId: string) => {
     let totalRows = 0;
@@ -2659,6 +2790,30 @@ export function createMemoryOAuthStore(): OAuthStore {
       }
       if (removed) grantRefreshRateLimits.delete(grantId);
       return removed;
+    },
+    createCallerKey(k) {
+      callerKeys.set(k.id, { ...k, lastUsedAt: null, revokedAt: null });
+    },
+    listCallerKeys() {
+      return [...callerKeys.values()]
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(({ keyHash: _hash, ...rest }) => ({ ...rest }));
+    },
+    revokeCallerKey(id, now) {
+      const k = callerKeys.get(id);
+      if (!k || k.revokedAt !== null) return false;
+      k.revokedAt = now;
+      return true;
+    },
+    resolveCallerKey(keyHash, now) {
+      for (const k of callerKeys.values()) {
+        if (k.keyHash === keyHash && k.revokedAt === null) {
+          if (k.lastUsedAt === null || now - k.lastUsedAt >= CALLER_KEY_LAST_USED_WRITE_MS) k.lastUsedAt = now;
+          const { keyHash: _hash, ...rest } = k;
+          return { ...rest };
+        }
+      }
+      return null;
     },
     revokeByTokenHash(tokenHash) {
       const t = tokens.get(tokenHash);
@@ -4871,6 +5026,22 @@ export async function authorizeMcpRequest(params: {
         u.promotedByOwnerId !== 'owner',
     );
   const tokenHash = await sha256Base64Url(tok);
+  // Named caller keys (admin Access tab): one key per caller, so a key can be revoked or traced without touching the
+  // shared CALLER_TOKEN. Checked by hash after the shared tokens and before OAuth access tokens.
+  if (typeof params.store.resolveCallerKey === 'function') {
+    const key = await params.store.resolveCallerKey(tokenHash, nowMs);
+    if (key) {
+      const res: McpAuthResult = {
+        ok: true,
+        scopes: [...SUPPORTED_MCP_SCOPES],
+        principal: `key:${key.id}`,
+        userId: 'owner',
+        role: 'owner',
+      };
+      setActiveCallerAuthContext(res);
+      return res;
+    }
+  }
   let record: OAuthTokenRecord | null;
   let preloadedUser: HubUserRecord | null | undefined;
   if (typeof params.store.resolveMcpAccessToken === 'function') {

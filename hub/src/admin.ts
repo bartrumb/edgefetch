@@ -92,6 +92,9 @@ import {
   type HubUserRecord,
   type OAuthGrantSummary,
   type OAuthStore,
+  generateCallerKey,
+  MAX_CALLER_KEYS,
+  normalizeCallerKeyName,
   type UserRole,
 } from './oauth';
 
@@ -742,6 +745,26 @@ function renderDashboardHtml(params: {
     </div>
 
     <div class="pane" id="pane-access" role="tabpanel" aria-labelledby="tab-access" tabindex="-1" hidden>
+    <section class="card" id="caller-keys-card" style="display:none">
+      <h2>
+        <span>Caller API Keys (<span id="caller-keys-count">0</span> active)</span>
+        <button type="button" id="caller-keys-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
+      </h2>
+      <p class="muted" style="margin:0 0 12px">Give each caller (an app, script or teammate) its own key for <code>/v1/*</code> and <code>/mcp</code>, sent as <code>Authorization: Bearer &lt;key&gt;</code>. A key is shown once when you create it; only its hash is stored, so you can see when each key was last used and revoke one without affecting the others. <code>CALLER_TOKEN</code> keeps working as a fallback.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <input type="text" id="caller-key-name" maxlength="64" placeholder="Key name, e.g. benchmark runner" style="min-width:240px">
+        <button type="button" class="primary" id="caller-key-create-btn">Create key</button>
+        <span class="muted" id="caller-keys-status" aria-live="polite"></span>
+      </div>
+      <div id="caller-key-new" style="display:none;margin-bottom:12px;padding:10px 12px;background:#052e16;border:1px solid #16a34a;border-radius:8px;color:#dcfce7;font-size:0.85rem">
+        <strong>Copy this key now.</strong> It will not be shown again.
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code id="caller-key-new-value" style="word-break:break-all"></code><button type="button" id="caller-key-copy-btn" style="padding:2px 8px;font-size:0.75rem">Copy</button></div>
+      </div>
+      <table>
+        <thead><tr><th>Name</th><th>Fingerprint</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+        <tbody id="caller-keys-tbody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
+      </table>
+    </section>
     <section class="card" id="users-card" style="display:none">
       <h2>
         <span>Hub Users &amp; Stored OAuth Tokens (<span id="users-count">0</span> users &middot; <span id="users-total-tokens">0</span> stored token rows)</span>
@@ -1516,6 +1539,57 @@ function renderDashboardHtml(params: {
       if (ev.key === 'Escape') document.querySelectorAll('.key-info.open').forEach((n) => n.classList.remove('open'));
     });
 
+    async function loadCallerKeysCard() {
+      const tbody = el('caller-keys-tbody');
+      const { status, out } = await adminApi('GET', '/admin/api/caller-keys');
+      if (status === 403) { el('caller-keys-card').style.display = 'none'; return; }
+      if (status !== 200 || !out.ok) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+        return;
+      }
+      const keys = Array.isArray(out.keys) ? out.keys : [];
+      el('caller-keys-count').textContent = String(keys.filter((k) => !k.revokedAt).length);
+      tbody.innerHTML = keys.map((k) => {
+        const st = k.revokedAt ? '<span class="badge lvl-warn">revoked</span>' : '<span class="badge lvl-info">active</span>';
+        const act = k.revokedAt ? '' : '<button type="button" class="danger" data-caller-key-revoke="' + esc(k.id) + '" data-caller-key-name="' + esc(k.name) + '">Revoke</button>';
+        return '<tr>' +
+          '<td>' + esc(k.name) + '</td>' +
+          '<td><code>' + esc(k.fingerprint) + '</code></td>' +
+          '<td>' + esc(relTime(k.createdAt)) + ' <span class="muted">by ' + esc(k.createdBy) + '</span></td>' +
+          '<td>' + (k.lastUsedAt ? esc(relTime(k.lastUsedAt)) : '<span class="muted">never</span>') + '</td>' +
+          '<td>' + st + '</td>' +
+          '<td>' + act + '</td>' +
+        '</tr>';
+      }).join('') || '<tr><td colspan="6" class="muted">No caller keys yet. Callers use CALLER_TOKEN until you create some.</td></tr>';
+    }
+
+    el('caller-key-create-btn').addEventListener('click', async () => {
+      const name = el('caller-key-name').value.trim();
+      if (!name) { el('caller-keys-status').textContent = 'Give the key a name first.'; return; }
+      const { out } = await adminApi('POST', '/admin/api/caller-keys', { name });
+      if (!out.ok) { el('caller-keys-status').textContent = 'Error: ' + (out.message || out.error); return; }
+      el('caller-key-name').value = '';
+      el('caller-key-new-value').textContent = out.key;
+      el('caller-key-new').style.display = 'block';
+      el('caller-keys-status').textContent = 'Created "' + out.name + '" (' + out.fingerprint + ').';
+      loadCallerKeysCard();
+    });
+    el('caller-key-copy-btn').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(el('caller-key-new-value').textContent || ''); el('caller-keys-status').textContent = 'Key copied.'; } catch { el('caller-keys-status').textContent = 'Copy failed; select the key and copy it.'; }
+    });
+    el('caller-keys-tbody').addEventListener('click', async (ev) => {
+      const btn = ev.target.closest('[data-caller-key-revoke]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-caller-key-revoke');
+      const name = btn.getAttribute('data-caller-key-name');
+      if (!confirm('Revoke "' + name + '"? Callers using it get 401 right away. This cannot be undone.')) return;
+      const { out } = await adminApi('DELETE', '/admin/api/caller-keys/' + encodeURIComponent(id));
+      el('caller-keys-status').textContent = out.ok ? ('Revoked "' + name + '".') : ('Error: ' + (out.message || out.error));
+      el('caller-key-new').style.display = 'none';
+      loadCallerKeysCard();
+    });
+    el('caller-keys-refresh-btn').addEventListener('click', () => loadCallerKeysCard());
+
     async function loadSecretsCard() {
       const { status, out } = await adminApi('GET', '/admin/api/secrets');
       const tbody = el('secrets-tbody');
@@ -1691,7 +1765,9 @@ function renderDashboardHtml(params: {
       const isOwner = Boolean(data && data.viewer && data.viewer.role === 'owner');
       el('secrets-card').style.display = isOwner ? 'block' : 'none';
       el('policy-card').style.display = isOwner ? 'block' : 'none';
+      el('caller-keys-card').style.display = isOwner ? 'block' : 'none';
       if (isOwner) {
+        loadCallerKeysCard();
         loadSecretsCard();
         loadPolicyCard();
       }
@@ -1932,6 +2008,8 @@ async function withAdminAuditSpan<T>(
     | 'mcp_oauth'
     | 'api_keys_set'
     | 'api_keys_delete'
+    | 'caller_key_create'
+    | 'caller_key_revoke'
     | 'secret_set'
     | 'secret_delete'
     | 'policy_set'
@@ -2249,6 +2327,10 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
                             ? request.method === 'DELETE'
                               ? ('api_keys_delete' as const)
                               : ('api_keys_set' as const)
+                          : path === '/admin/api/caller-keys' || path.startsWith('/admin/api/caller-keys/')
+                            ? request.method === 'DELETE'
+                              ? ('caller_key_revoke' as const)
+                              : ('caller_key_create' as const)
                           : path === '/admin/api/secrets' || path.startsWith('/admin/api/secrets/')
                             ? request.method === 'DELETE'
                               ? ('secret_delete' as const)
@@ -2435,6 +2517,12 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
       },
       200,
     );
+  }
+
+  if (path === '/admin/api/caller-keys' && request.method === 'GET') {
+    if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    if (typeof deps.oauthStore.listCallerKeys !== 'function') return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
+    return adminJson({ ok: true, keys: await deps.oauthStore.listCallerKeys() }, 200);
   }
 
   if (path === '/admin/api/secrets' && request.method === 'GET') {
@@ -3496,6 +3584,64 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
         });
       }
       return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    }
+
+    const callerKeyPathMatch = /^\/admin\/api\/caller-keys(?:\/([A-Za-z0-9]{1,32}))?$/.exec(path);
+    if (callerKeyPathMatch && (request.method === 'POST' || (request.method === 'DELETE' && callerKeyPathMatch[1]))) {
+      const isRevoke = request.method === 'DELETE';
+      return withAdminAuditSpan(isRevoke ? 'caller_key_revoke' : 'caller_key_create', async (span) => {
+        span.setAttribute('admin.user_id', session.userId);
+        const store = deps.oauthStore;
+        if (typeof store.createCallerKey !== 'function' || typeof store.listCallerKeys !== 'function' || typeof store.revokeCallerKey !== 'function') {
+          span.setAttributes({ 'admin.outcome': 'unsupported', 'http.response.status_code': 501 });
+          span.setStatus(false, 'unsupported');
+          return adminJson({ ok: false, error: 'caller_keys_unavailable' }, 501);
+        }
+        const now = Date.now();
+        if (isRevoke) {
+          const id = callerKeyPathMatch[1]!;
+          const existing = (await store.listCallerKeys()).find((k) => k.id === id);
+          const revoked = await store.revokeCallerKey(id, now);
+          span.setAttributes({ 'admin.outcome': revoked ? 'ok' : 'not_found', 'http.response.status_code': revoked ? 200 : 404 });
+          if (!revoked) return adminJson({ ok: false, error: 'caller_key_not_found' }, 404);
+          await deps.recordAdminEvent?.({
+            level: 'info',
+            category: 'admin',
+            event: 'caller_key_revoke',
+            summary: `Caller key "${existing?.name ?? id}" revoked`,
+            details: { id, name: existing?.name ?? '', fingerprint: existing?.fingerprint ?? '', actor: session.userId },
+          });
+          return adminJson({ ok: true, id }, 200);
+        }
+        const body = await readAdminJsonObject(request, 4_096);
+        if (!body.ok) {
+          span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
+          span.setStatus(false, body.error);
+          return adminJson({ ok: false, error: body.error }, body.status);
+        }
+        const name = normalizeCallerKeyName(body.value.name);
+        if (!name) {
+          span.setAttributes({ 'admin.outcome': 'invalid_name', 'http.response.status_code': 400 });
+          return adminJson({ ok: false, error: 'invalid_name', message: 'Give the key a name (who or what will use it).' }, 400);
+        }
+        const live = (await store.listCallerKeys()).filter((k) => k.revokedAt === null).length;
+        if (live >= MAX_CALLER_KEYS) {
+          span.setAttributes({ 'admin.outcome': 'too_many_keys', 'http.response.status_code': 409 });
+          return adminJson({ ok: false, error: 'too_many_keys', message: `Revoke an unused key first (limit ${MAX_CALLER_KEYS}).` }, 409);
+        }
+        const gen = await generateCallerKey();
+        await store.createCallerKey({ id: gen.id, name, keyHash: gen.keyHash, fingerprint: gen.fingerprint, createdAt: now, createdBy: session.userId });
+        span.setAttributes({ 'admin.outcome': 'ok', 'http.response.status_code': 200 });
+        await deps.recordAdminEvent?.({
+          level: 'info',
+          category: 'admin',
+          event: 'caller_key_create',
+          summary: `Caller key "${name}" created`,
+          details: { id: gen.id, name, fingerprint: gen.fingerprint, actor: session.userId },
+        });
+        // The key is returned exactly once; only its hash is stored.
+        return adminJson({ ok: true, id: gen.id, name, fingerprint: gen.fingerprint, key: gen.key }, 200);
+      });
     }
 
     const secretPathMatch = /^\/admin\/api\/secrets(?:\/([A-Za-z0-9_]{1,64}))?$/.exec(path);

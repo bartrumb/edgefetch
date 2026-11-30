@@ -1720,6 +1720,20 @@ func makeVariantPIGo(s string) variantWithLowerPIGo {
 	}
 }
 
+// piKeywordGatesGo maps a prefilter keyword to a shorter substring it always contains. When the gate is absent from
+// the text the keyword cannot be present, so one scan for the gate replaces a scan per keyword in its group.
+var piKeywordGatesGo = map[string]string{
+	"ai assistant":     "ai ",
+	"ai model":         "ai ",
+	"ai agent":         "ai ",
+	"ai system":        "ai ",
+	"ai crawler":       "ai ",
+	"if you are an ai": "if you",
+	"if you're an ai":  "if you",
+	"if you’re an ai":  "if you",
+	"if you are ai":    "if you",
+}
+
 func matchRegexBoundedByKeywordsPIGo(re *lazyRegexp, v variantWithLowerPIGo, keywords []string, requireCh byte, postMargin int) bool {
 	if v.raw == "" {
 		return false
@@ -1729,7 +1743,28 @@ func matchRegexBoundedByKeywordsPIGo(re *lazyRegexp, v variantWithLowerPIGo, key
 	}
 	firstHit := -1
 	lastHit := -1
+	// Each keyword below is a full scan of the text, so skip scans that cannot hit: a keyword containing a space can
+	// never occur in a space-free variant (the collapsed one), and a keyword whose gate substring (piKeywordGatesGo)
+	// is absent cannot occur either. Both are exact: they change cost, never the result.
+	hasSpace := strings.IndexByte(v.lower, ' ') >= 0
+	var gateSeen map[string]bool
 	for _, kw := range keywords {
+		if !hasSpace && strings.IndexByte(kw, ' ') >= 0 {
+			continue
+		}
+		if gate, ok := piKeywordGatesGo[kw]; ok {
+			present, cached := gateSeen[gate]
+			if !cached {
+				present = strings.Contains(v.lower, gate)
+				if gateSeen == nil {
+					gateSeen = make(map[string]bool, 2)
+				}
+				gateSeen[gate] = present
+			}
+			if !present {
+				continue
+			}
+		}
 		idx := strings.Index(v.lower, kw)
 		if idx < 0 {
 			continue

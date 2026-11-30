@@ -1139,6 +1139,7 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
     'includeDomains',
     'excludeDomains',
     'includeRawContent',
+    'checkPromptInjection',
     'chunksPerSource',
     'mode',
     'providers',

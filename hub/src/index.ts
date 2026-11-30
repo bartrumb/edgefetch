@@ -3681,7 +3681,8 @@ export default {
             const isPrivateScrape =
               (out.body as { visibility?: string }).visibility === 'private' ||
               isPrivateRequestPayload(cleanPayload, callerUserId);
-            return Response.json(out.body, {
+            // `via` in the body as well as the header, matching the MCP scrape tool, for clients that read JSON only.
+            return Response.json({ via: out.via, ...out.body }, {
               status: out.status,
               headers: {
                 'cache-control': isPrivateScrape ? 'private, no-store' : 'no-store',
@@ -4236,8 +4237,9 @@ export default {
             allowLiveFetch: auth.scopes.includes('crawl:fetch'),
           });
           const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
+          // `via` (the upstream search providers used) in the body too, matching the MCP search tool.
           return Response.json(
-            { ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
+            { via: out.via, ...out.body, ...(isPrivOut ? { visibility: 'private' as const } : {}) },
             {
               status: out.status,
               headers: { 'cache-control': isPrivOut ? 'private, no-store' : 'no-store', 'x-crawler-via': out.via },

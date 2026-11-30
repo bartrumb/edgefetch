@@ -7064,6 +7064,11 @@ test('M1-C Closure 2: AgentHubDO full dispatch/reply/artifact/OAuth lifecycle, W
         wCtx,
       );
       assert.ok(r.status < 500, `Worker ${method} ${path} -> ${r.status}`);
+      if ((path === '/v1/search' || path === '/v1/scrape') && r.headers.get('x-crawler-via')) {
+        // REST bodies carry `via` like the MCP tools, not only the x-crawler-via header.
+        const viaBody = (await r.json()) as { via?: string };
+        assert.equal(viaBody.via, r.headers.get('x-crawler-via'), `${path} body.via`);
+      }
     }
 
     // 3. D1FtsSearchIndex full lifecycle + CrawlWorkflow + executeCrawlJob with META/SEARCH

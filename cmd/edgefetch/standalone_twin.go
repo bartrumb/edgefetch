@@ -16,6 +16,14 @@ import (
 // routing as a hub: when targetURL has an adapter twin (an official API or feed), it is fetched through the local
 // crawler (robots.txt, pacing and SSRF checks unchanged) and returned as the scrape result. Browser renders keep
 // fetching the page itself. ok=false means no adapter matched or the twin produced nothing.
+// standaloneScrapeURL applies the pre-fetch URL rewrites a hub applies (Wayback replay -> raw `id_` snapshot).
+func standaloneScrapeURL(targetURL string) string {
+	if raw, ok := extract.WaybackRawSnapshotURL(targetURL); ok {
+		return raw
+	}
+	return targetURL
+}
+
 func standaloneTwinResult(ctx context.Context, id, targetURL, query string, crawler *crawl.Crawler, allow func(*url.URL) error, exp *otel.Exporter) (crawl.Result, bool) {
 	doc, ok := hub.ResolvePreFetchTwin(ctx, targetURL, allow, hub.LocalTwinFetch(crawler, "local"), exp)
 	if !ok {

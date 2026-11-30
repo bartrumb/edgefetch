@@ -194,6 +194,7 @@ import {
   isWikipediaHost,
   parseWikipediaArticleUrl,
   resolveWikipediaCanonicalFinalUrl,
+  waybackRawSnapshotUrl,
 } from './wikipedia';
 import {
   extractJsonWithOptionalLlm,
@@ -3471,6 +3472,14 @@ export async function executeScrapeCall(params: {
     parsedUrl = new URL(normalizedUrl);
   }
   const parsedWikiArticle = prelimWikiArticle ? parseWikipediaArticleUrl(normalizedUrl) : null;
+  // Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
+  if (parsedUrl.hostname.toLowerCase() === 'web.archive.org') {
+    const waybackRaw = waybackRawSnapshotUrl(normalizedUrl);
+    if (waybackRaw) {
+      normalizedUrl = waybackRaw;
+      parsedUrl = new URL(normalizedUrl);
+    }
+  }
   const unboundedBlocked = checkUnboundedTwinEndpointGuard(parsedUrl, normalizedUrl);
   if (unboundedBlocked) {
     return unboundedBlocked;

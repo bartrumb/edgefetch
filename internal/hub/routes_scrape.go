@@ -99,6 +99,10 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, int) {
 	started := time.Now()
 	u := strings.TrimSpace(req.URL)
+	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
+	if raw, ok := extract.WaybackRawSnapshotURL(u); ok {
+		u = raw
+	}
 	var span *otel.ActiveSpan
 	if !req.skipRouteSpan {
 		ctx, span, _ = otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.scrape", 1, map[string]any{

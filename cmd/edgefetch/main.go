@@ -714,7 +714,8 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		_ = crawler.WarmUp(warmCtx)
 		cancelWarm()
 
-		if err := deps.runAgent(ctx, cfg, crawler, allow, hubTr, siteLog, agent.RuntimeOpts{}); err != nil {
+		relayOpts := agent.RuntimeOpts{HubRelay: newLocalHubRelay(crawler, allow, siteLog)}
+		if err := deps.runAgent(ctx, cfg, crawler, allow, hubTr, siteLog, relayOpts); err != nil {
 			log.Error("agent_stopped", slog.String("error", err.Error()))
 			return 1
 		}

@@ -50,6 +50,8 @@ type RuntimeOpts struct {
 	ShutdownUploadTimeout time.Duration
 	WarmUpOnStart         bool
 	OnConnected           func()
+	// HubRelay answers "relay" messages from a relay hub with an in-process Go hub; nil means the node refuses them.
+	HubRelay HubRelayFunc
 }
 
 func (o RuntimeOpts) withDefaults() RuntimeOpts {
@@ -95,6 +97,8 @@ type controlMessage struct {
 	TotalChunks     int                     `json:"totalChunks,omitempty"`
 	ChunkData       string                  `json:"data,omitempty"`
 	NeverBlockHosts []string                `json:"neverBlockHosts,omitempty"`
+	// Relay is set on "relay" messages: a whole hub API request for this node's in-process Go hub (relay.go).
+	Relay *RelayRequest `json:"relay,omitempty"`
 }
 
 const (
@@ -441,6 +445,7 @@ func runSession(
 	busySem chan struct{},
 	dispatchWG *sync.WaitGroup,
 ) error {
+	relaySem := make(chan struct{}, maxConcurrentRelays)
 	caps := crawler.Capabilities()
 	bVer, bSandbox := crawler.BrowserInfo()
 	wsHeaders := map[string]string{
@@ -610,6 +615,29 @@ func runSession(
 				})
 				_ = conn.WriteText(string(ackBytes))
 			}
+		case "relay":
+			if msg.JobID == "" || msg.JobNonce == "" {
+				log.Warn("agent_relay_missing_job_id")
+				continue
+			}
+			relayMsg := msg
+			dispatchWG.Add(1)
+			go func() {
+				defer dispatchWG.Done()
+				var resp RelayResponse
+				select {
+				case relaySem <- struct{}{}:
+					resp = executeRelay(ctx, rtOpts.HubRelay, relayMsg.Relay)
+					<-relaySem
+				default:
+					resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
+				}
+				uctx, ucancel := context.WithTimeout(context.Background(), rtOpts.UploadTimeout)
+				defer ucancel()
+				if err := uploadRelayReply(uctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, resp); err != nil {
+					log.Warn("agent_relay_reply_failed", slog.String("job_id", relayMsg.JobID), slog.String("error", err.Error()))
+				}
+			}()
 		case "dispatch":
 			if msg.JobID == "" || msg.JobNonce == "" {
 				log.Warn("agent_missing_job_id")

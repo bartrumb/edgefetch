@@ -2651,6 +2651,8 @@ export function formatFeedXmlToMarkdown(
 }
 
 const SKIP_SPECULATIVE_LLMS_HOSTS = new Set([
+  // Wayback snapshots: /llms.txt here is the archive's own, never the archived site's, and each probe is paced.
+  'web.archive.org',
   'news.ycombinator.com',
   'npmjs.com',
   'www.npmjs.com',

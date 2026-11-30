@@ -14057,3 +14057,29 @@ test('M6 P1 R5: BOM-prefixed JSON, JSON-array, XML, and anti-XSSI error shells a
     metaDb.close();
   }
 });
+
+test('scrape skips the speculative llms.txt probe on site-adapter hosts unless asked', async () => {
+  const sentDiscover = async (payload: Record<string, unknown>): Promise<unknown> => {
+    let discover: unknown;
+    await executeScrapeCall({
+      payload,
+      env: {},
+      executeHubFetch: async (_target, rawBody) => {
+        const call = JSON.parse(rawBody) as { options?: { discoverLlms?: unknown }; requests: Array<{ url: string }> };
+        discover ??= call.options?.discoverLlms;
+        return {
+          status: 200,
+          via: 'agent',
+          bodyText: JSON.stringify({
+            results: [{ id: 'scrape-1', url: call.requests[0]!.url, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><body><main><h1>Page</h1><p>Body copy for the page.</p></main></body></html>' }],
+          }),
+        };
+      },
+    });
+    return discover;
+  };
+  const adapterUrl = 'https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO';
+  assert.equal(await sentDiscover({ url: adapterUrl }), false, 'adapter host must not auto-probe /llms.txt');
+  assert.equal(await sentDiscover({ url: adapterUrl, discoverLlmsTxt: true }), true, 'explicit discoverLlmsTxt still probes');
+  assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
+});

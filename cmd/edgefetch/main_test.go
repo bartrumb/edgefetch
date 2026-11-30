@@ -408,3 +408,25 @@ func TestBugReportUnreachableURLScrubsEmbeddedQueryAndFragment(t *testing.T) {
 		}
 	}
 }
+
+func TestSubcommandHelpPrintsUsageWithoutRunning(t *testing.T) {
+	var want bytes.Buffer
+	printUsage(&want)
+	for _, args := range [][]string{
+		{"init", "--help"},
+		{"init", "--agent=all", "-h"},
+		{"mcp", "--help"},
+		{"doctor", "-h"},
+		{"scrape", "--help"},
+		{"crawl", "-help", "https://example.com"},
+	} {
+		var out, errBuf bytes.Buffer
+		code := runOneShotCLI(context.Background(), args, &out, &errBuf, cliDeps{})
+		if code != 0 || out.String() != want.String() || errBuf.Len() != 0 {
+			t.Fatalf("%v: code=%d stderr=%q; want usage only (got %d bytes stdout)", args, code, errBuf.String(), out.Len())
+		}
+	}
+	if wantsSubcommandHelp([]string{"--", "--help"}) {
+		t.Fatal("--help after -- is a positional argument, not a help request")
+	}
+}

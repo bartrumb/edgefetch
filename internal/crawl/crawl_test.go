@@ -2043,3 +2043,42 @@ func TestCrawlerUserAgentProfileAndMinIntervalPacing(t *testing.T) {
 		t.Fatalf("expected unallowlisted profile fallback to DefaultUserAgent, got %q", got)
 	}
 }
+
+func TestScrapeSkipsLlmsProbesOnLongCrawlDelay(t *testing.T) {
+	var llmsHits int
+	c, sleeps := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			if r.Host == "slow.test" {
+				_, _ = w.Write([]byte("User-agent: *\nCrawl-delay: 10\n"))
+				return
+			}
+			_, _ = w.Write([]byte("User-agent: *\nCrawl-delay: 1\n"))
+		case "/llms.txt", "/.well-known/llms.txt":
+			llmsHits++
+			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+			_, _ = w.Write([]byte("# Site\n> Summary.\n\n## Docs\n- [Page](/page): page\n"))
+		default:
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><body><main><h1>Page</h1><p>Body copy.</p></main></body></html>"))
+		}
+	}))
+	res := c.Run(context.Background(), []Request{{ID: "slow", URL: "http://slow.test/page", Kind: classify.KindScrape}}, Options{PauseMs: 5})
+	if res[0].Outcome != classify.OutcomeOK || res[0].Llms == nil || res[0].Llms.Found {
+		t.Fatalf("long Crawl-delay host should scrape without llms discovery: %+v (llms=%+v)", res[0], res[0].Llms)
+	}
+	if llmsHits != 0 {
+		t.Fatalf("expected no /llms.txt probes on a Crawl-delay 10 host, got %d", llmsHits)
+	}
+	for _, d := range sleeps.all {
+		if d >= 10*time.Second {
+			t.Fatalf("scrape waited out the 10s Crawl-delay for an llms probe (sleeps=%v)", sleeps.all)
+		}
+	}
+
+	res = c.Run(context.Background(), []Request{{ID: "fast", URL: "http://fast.test/page", Kind: classify.KindScrape}}, Options{PauseMs: 5})
+	if res[0].Llms == nil || !res[0].Llms.Found || llmsHits == 0 {
+		t.Fatalf("short Crawl-delay host should still discover llms.txt: %+v (hits=%d)", res[0].Llms, llmsHits)
+	}
+}

@@ -6,6 +6,9 @@
 # Usage: bench/compare/search/run-search.sh [--limit N] [--search-only] [--endpoints a,b,c]
 # Keys come from bench/compare/.env (see bench/compare/.env.example). Nothing is printed or saved unredacted.
 set -euo pipefail
+# The harness writes snippets with open() defaults; on Windows that is cp1252, which cannot encode characters such
+# as "→" in result text. UTF-8 mode makes every file read and write UTF-8 on every platform.
+export PYTHONUTF8=1
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPARE="$(cd "$HERE/.." && pwd)"

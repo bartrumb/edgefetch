@@ -215,21 +215,24 @@ type DeclarativePathOverrideSpec struct {
 
 // DeclarativeTwinSpec describes the 1-hop HTTPS JSON/text endpoint upgrade.
 type DeclarativeTwinSpec struct {
-	ID                   string                       `json:"id,omitempty"`
-	FetchURL             string                       `json:"fetchUrl"`
-	RawPathParams        []string                     `json:"rawPathParams,omitempty"`
-	OverridePathIf       *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
-	SetQueryParams       map[string]string            `json:"setQueryParams,omitempty"`
-	DefaultQueryParams   map[string]string            `json:"defaultQueryParams,omitempty"`
-	Kind                 string                       `json:"kind"`
-	Accept               string                       `json:"accept"`
-	Method               string                       `json:"method,omitempty"`
-	RequestBody          string                       `json:"requestBody,omitempty"`
-	ContentType          string                       `json:"contentType,omitempty"`
-	Headers              map[string]string            `json:"headers,omitempty"`
-	MaxBytes             int                          `json:"maxBytes,omitempty"`
-	RequiresPageKeyOptIn bool                         `json:"requires_page_key_opt_in,omitempty"`
-	AuthMode             string                       `json:"auth_mode,omitempty"`
+	ID                 string                       `json:"id,omitempty"`
+	FetchURL           string                       `json:"fetchUrl"`
+	RawPathParams      []string                     `json:"rawPathParams,omitempty"`
+	OverridePathIf     *DeclarativePathOverrideSpec `json:"overridePathIf,omitempty"`
+	SetQueryParams     map[string]string            `json:"setQueryParams,omitempty"`
+	DefaultQueryParams map[string]string            `json:"defaultQueryParams,omitempty"`
+	Kind               string                       `json:"kind"`
+	Accept             string                       `json:"accept"`
+	Method             string                       `json:"method,omitempty"`
+	RequestBody        string                       `json:"requestBody,omitempty"`
+	ContentType        string                       `json:"contentType,omitempty"`
+	Headers            map[string]string            `json:"headers,omitempty"`
+	MaxBytes           int                          `json:"maxBytes,omitempty"`
+	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
+	// for example when its response exceeds MaxBytes.
+	FallbackFetchURL     string `json:"fallbackFetchUrl,omitempty"`
+	RequiresPageKeyOptIn bool   `json:"requires_page_key_opt_in,omitempty"`
+	AuthMode             string `json:"auth_mode,omitempty"`
 }
 
 // DeclarativeDetectOnlySpec describes structured guidance for detect-only / official-API-only targets.
@@ -1461,6 +1464,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		if r.Twin.MaxBytes != 0 && (r.Twin.MaxBytes < 16_384 || r.Twin.MaxBytes > (4<<20)) {
 			return fmt.Errorf("manifest %q route %d twin.maxBytes (%d) must be between 16384 and %d", m.ID, i, r.Twin.MaxBytes, 4<<20)
 		}
+		if !validTwinFallbackFetchURLGo(r.Twin.FallbackFetchURL) {
+			return fmt.Errorf("manifest %q route %d twin.fallbackFetchUrl must be an absolute https:// URL template", m.ID, i)
+		}
 		fu := r.Twin.FetchURL
 		if fu != "{requestUrl}" {
 			if !strings.HasPrefix(fu, "https://") && !strings.HasPrefix(fu, "{origin}/") {
@@ -2327,6 +2333,14 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 			fallbackFetchURL = candInf
 		}
 	}
+	if fallbackFetchURL == "" && route.Twin.FallbackFetchURL != "" {
+		fbRoute := route
+		fbRoute.Twin.FetchURL = route.Twin.FallbackFetchURL
+		fbRoute.Twin.OverridePathIf = nil
+		if fb, okFb := buildResolvedTwinURLGo(fbRoute, u, host, params); okFb && isSafePublicTwinURL(fb) && sameURLHostGo(fb, fetchURL) {
+			fallbackFetchURL = fb
+		}
+	}
 	var hdrsCopy map[string]string
 	if len(route.Twin.Headers) > 0 {
 		hdrsCopy = make(map[string]string, len(route.Twin.Headers))
@@ -2771,6 +2785,27 @@ func FormatJSONWithExtractSpec(rawBody string, ext DeclarativeExtractSpec, param
 		return nil, false
 	}
 	return sanitizeDeclarativeFormattedDocGo(doc)
+}
+
+// validTwinFallbackFetchURLGo accepts an empty value or an absolute https:// template without {host}/{origin}
+// placeholders or backslashes. Resolution additionally requires the expanded URL to share the primary's host.
+func validTwinFallbackFetchURLGo(fb string) bool {
+	if fb == "" {
+		return true
+	}
+	return strings.HasPrefix(fb, "https://") && !strings.Contains(fb, `\`) &&
+		!strings.Contains(fb, "{host}") && !strings.Contains(fb, "{origin}")
+}
+
+// sameURLHostGo reports whether two absolute URLs share a hostname (case-insensitive), so a declared twin
+// fallback can never reach a host the primary twin did not.
+func sameURLHostGo(a, b string) bool {
+	ua, errA := url.Parse(a)
+	ub, errB := url.Parse(b)
+	if errA != nil || errB != nil || ua.Hostname() == "" {
+		return false
+	}
+	return strings.EqualFold(ua.Hostname(), ub.Hostname())
 }
 
 func isSafePublicTwinURL(raw string) bool {

@@ -1644,8 +1644,9 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   // 1. npm (@scope/pkg) -> registry.npmjs.org
   const npmTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/@cloudflare/workers-types/v/4.20260101.0');
   assert.equal(npmTwin?.id, 'npm-registry');
-  // A /v/<version> URL reads that version's document directly (a few KB) instead of the full packument.
-  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types/4.20260101.0');
+  // The full packument first (it carries the README); that version's own document if the packument is too large.
+  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types');
+  assert.equal(npmTwin?.fallbackFetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types/4.20260101.0');
   const npmDoc = npmTwin?.formatTwin(
     JSON.stringify({
       name: '@cloudflare/workers-types',
@@ -1659,11 +1660,13 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   assert.match(npmDoc?.markdown ?? '', /npm install @cloudflare\/workers-types/);
   assert.match(npmDoc?.markdown ?? '', /Promise<Response>/);
 
-  // Popular unscoped packages: the full packument is 7 MB (react) to 31 MB (next), past the 2 MiB JSON twin cap, so the
-  // twin reads the per-version /latest document and renders from its root fields.
+  // Popular unscoped packages: the full packument is 7 MB (react) to 31 MB (next), past the 4 MiB twin ceiling, so the
+  // twin falls back to the per-version /latest document and renders from its root fields.
   const reactTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/react');
   assert.equal(reactTwin?.id, 'npm-registry');
-  assert.equal(reactTwin?.fetchUrl, 'https://registry.npmjs.org/react/latest');
+  assert.equal(reactTwin?.fetchUrl, 'https://registry.npmjs.org/react');
+  assert.equal(reactTwin?.fallbackFetchUrl, 'https://registry.npmjs.org/react/latest');
+  assert.equal(reactTwin?.maxBytes, 4 * 1024 * 1024);
   const reactDoc = reactTwin?.formatTwin(
     JSON.stringify({
       name: 'react',

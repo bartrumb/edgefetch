@@ -125,13 +125,23 @@ try {
   // 350ms for 40k unclosed tags; R7-PI: 2 MiB within 16x of 256 KiB). Beside the other core files, test-file
   // parallelism on a 4-vCPU runner moved M4's best-of-5 between ~300ms and ~460ms for the same commit and pushed R7-PI
   // to 16.06x on an unchanged scanner, so they run one file at a time in their own pass. Budgets are unchanged.
-  const perfIsolatedOutNames = new Set(['security-audit.test.mjs', 'sanitizer-extraction.test.mjs']);
+  // The wave3 b4/b5/b6 adapter suites hold the same kind of unscaled budget (h1+unclosed-div-100k < 75ms): inside the
+  // 6-wide adapter pass a runner measured 76.3ms for unchanged code, so they join the one-at-a-time pass too.
+  const perfIsolatedOutNames = new Set([
+    'security-audit.test.mjs',
+    'sanitizer-extraction.test.mjs',
+    'wave3-b4-research-security-dev.test.mjs',
+    'wave3-b5-cycling-resale.test.mjs',
+    'wave3-b6-gtin-media-finance-social.test.mjs',
+  ]);
   const isPerfIsolated = (outName) => perfIsolatedOutNames.has(outName);
   const nodeTestFiles = wave2Only
     ? []
     : suiteSpecs.filter(([, o]) => !isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
   const perfIsolatedFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
-  const adapterSuiteFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isAdapterSuite(o)).map(([, o]) => join(dir, o));
+  const adapterSuiteFiles = wave2Only
+    ? []
+    : suiteSpecs.filter(([, o]) => isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
   const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
   const wave2Dir = resolve('test/e2e-wave2');
   const wave2TestFiles =

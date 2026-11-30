@@ -727,7 +727,7 @@ func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *t
 				</body></html>`))
 			} else {
 				_, _ = w.Write([]byte(`<!doctype html><html><body>
-					<script>fetch('/api/from-root-step4');</script>
+					<script>fetch('/api/from-root-step4').then(() => { document.body.dataset.done = '1'; });</script>
 					<main>Root Step 4</main>
 				</body></html>`))
 			}
@@ -765,28 +765,34 @@ func TestR10P2LiveChromiumRetainedSessionSlowStepHeaderIsolationIfInstalled(t *t
 		URL:         "https://r10-live.example.com/page-b",
 		Headers:     map[string]string{"X-R10-Step-Secret": "SECRET_B"},
 		KeepSession: true,
-		WaitForMs:   200,
+		// Page B appends an iframe only after both of its fetches resolve. Waiting for it (rather than a fixed delay)
+		// keeps a slow runner from ending the step before /api/from-b-post-noref is sent; a request sent after the
+		// step ends correctly loses the step's header, which made this assertion flaky.
+		WaitSelector: "iframe",
+		WaitForMs:    200,
 	})
 	if err != nil || !strings.Contains(out2.HTML, "Page B") {
 		t.Fatalf("live Step 2 failed: err=%v html=%q", err, out2.HTML)
 	}
 
 	out3, err := r.Execute(ctx, Task{
-		SessionID:   out1.SessionID,
-		URL:         "https://r10-live.example.com/",
-		Headers:     map[string]string{"X-R10-Step-Secret": "SECRET_C_ROOT"},
-		KeepSession: true,
-		WaitForMs:   150,
+		SessionID:    out1.SessionID,
+		URL:          "https://r10-live.example.com/",
+		Headers:      map[string]string{"X-R10-Step-Secret": "SECRET_C_ROOT"},
+		KeepSession:  true,
+		WaitSelector: "iframe", // appended after /api/from-root-step3 resolves
+		WaitForMs:    150,
 	})
 	if err != nil || !strings.Contains(out3.HTML, "Root Step 3") {
 		t.Fatalf("live Step 3 failed: err=%v html=%q", err, out3.HTML)
 	}
 
 	out4, err := r.Execute(ctx, Task{
-		SessionID: out1.SessionID,
-		URL:       "https://r10-live.example.com/",
-		Headers:   map[string]string{"X-R10-Step-Secret": "SECRET_D_SAME_URL"},
-		WaitForMs: 150,
+		SessionID:    out1.SessionID,
+		URL:          "https://r10-live.example.com/",
+		Headers:      map[string]string{"X-R10-Step-Secret": "SECRET_D_SAME_URL"},
+		WaitSelector: "body[data-done]", // set after /api/from-root-step4 resolves
+		WaitForMs:    150,
 	})
 	if err != nil || !strings.Contains(out4.HTML, "Root Step 4") {
 		t.Fatalf("live Step 4 failed: err=%v html=%q", err, out4.HTML)

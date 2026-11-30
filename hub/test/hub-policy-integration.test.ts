@@ -462,6 +462,42 @@ test('policy integration: members share their own MCP server; shared calls unsea
   }
 });
 
+test('admin dashboard is split into section tabs that each hold their related cards', async () => {
+  const h = await setup();
+  try {
+    const res = await h.call('/admin', { headers: { cookie: h.owner.cookie } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    const panes = ['overview', 'fleet', 'connectors', 'access', 'settings'];
+    assert.match(html, /role="tablist"/);
+    for (const p of panes) {
+      assert.match(html, new RegExp(`id="tab-${p}"[^>]*aria-controls="pane-${p}"`), `tab ${p} controls its pane`);
+      assert.match(html, new RegExp(`id="pane-${p}" role="tabpanel" aria-labelledby="tab-${p}"`), `pane ${p}`);
+    }
+    // Each card lives inside the pane for its topic (sections are matched by the pane div that precedes them).
+    const paneOf = (cardId: string) => {
+      const at = html.indexOf(`id="${cardId}"`);
+      assert.ok(at > 0, `${cardId} rendered`);
+      const opened = [...html.slice(0, at).matchAll(/id="pane-([a-z]+)" role="tabpanel"/g)];
+      return opened.at(-1)?.[1];
+    };
+    assert.equal(paneOf('event-count'), 'overview');
+    assert.equal(paneOf('site-count'), 'fleet');
+    assert.equal(paneOf('affinity-tbody'), 'fleet');
+    assert.equal(paneOf('gap-radar-card'), 'fleet');
+    assert.equal(paneOf('mcp-connectors'), 'connectors');
+    assert.equal(paneOf('sharing-card'), 'connectors');
+    assert.equal(paneOf('users-card'), 'access');
+    assert.equal(paneOf('policy-card'), 'access');
+    assert.equal(paneOf('secrets-card'), 'settings');
+    assert.equal(paneOf('telemetry-toggle-btn'), 'settings');
+    // Only the first pane is shown before the script restores the remembered tab.
+    assert.equal((html.match(/role="tabpanel" aria-labelledby="tab-[a-z]+" tabindex="-1" hidden>/g) ?? []).length, 4);
+  } finally {
+    h.coordinator.close();
+  }
+});
+
 test('policy integration: dashboard renders the three new cards and its script parses', async () => {
   const h = await setup();
   try {

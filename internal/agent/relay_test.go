@@ -1,0 +1,130 @@
+package agent
+
+import (
+	"compress/gzip"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/coder/websocket"
+)
+
+func TestRelayRequestValidation(t *testing.T) {
+	for path, ok := range map[string]bool{
+		"/v1/scrape": true, "/v1/collections/c1/search": true, "/mcp": true, "/openapi.json": true,
+		"/admin": false, "/admin/api/secrets": false, "/agent/ws": false, "/agent/reply": false, "/oauth/token": false,
+		"/": false, "": false, "v1/scrape": false, "/v1/../admin": false, `/v1/x\y`: false,
+	} {
+		if got := IsRelayablePath(path); got != ok {
+			t.Errorf("IsRelayablePath(%q) = %v, want %v", path, got, ok)
+		}
+	}
+	req := RelayRequest{Method: "post", Path: "/v1/scrape", Headers: map[string]string{
+		"Content-Type": "application/json", "Authorization": "Bearer stolen", "Cookie": "a=b", "X-Evil": "1",
+		"Mcp-Session-Id": "s1", "Accept": "x\r\nInjected: 1",
+	}}
+	if status, code := ValidateRelayRequest(&req); status != 0 {
+		t.Fatalf("valid request rejected: %d %s", status, code)
+	}
+	if req.Method != "POST" || req.Headers["content-type"] != "application/json" || req.Headers["mcp-session-id"] != "s1" {
+		t.Fatalf("headers/method not normalized: %+v", req)
+	}
+	for _, k := range []string{"authorization", "cookie", "x-evil", "accept"} {
+		if _, present := req.Headers[k]; present {
+			t.Errorf("header %q must not be forwarded", k)
+		}
+	}
+	for _, bad := range []RelayRequest{
+		{Method: "PUT", Path: "/v1/scrape"},
+		{Method: "GET", Path: "/admin"},
+		{Method: "POST", Path: "/v1/scrape", BodyB64: strings.Repeat("A", base64.StdEncoding.EncodedLen(MaxRelayRequestBytes)+4)},
+	} {
+		b := bad
+		if status, _ := ValidateRelayRequest(&b); status == 0 {
+			t.Errorf("request %s %s should be rejected", bad.Method, bad.Path)
+		}
+	}
+}
+
+func TestExecuteRelayRefusesWithoutHandlerAndBadPaths(t *testing.T) {
+	if r := executeRelay(context.Background(), nil, &RelayRequest{Method: "GET", Path: "/v1/hosts"}); r.Status != http.StatusNotImplemented {
+		t.Fatalf("node without relay support: status %d", r.Status)
+	}
+	called := false
+	relay := func(context.Context, RelayRequest) RelayResponse { called = true; return RelayResponse{Status: 200} }
+	if r := executeRelay(context.Background(), relay, &RelayRequest{Method: "GET", Path: "/admin"}); r.Status != http.StatusForbidden || called {
+		t.Fatalf("admin path must be refused before the handler runs: status %d called=%v", r.Status, called)
+	}
+	if r := executeRelay(context.Background(), relay, &RelayRequest{Method: "GET", Path: "/v1/hosts"}); r.Status != 200 || !called {
+		t.Fatalf("valid relay not executed: %+v", r)
+	}
+	huge := func(context.Context, RelayRequest) RelayResponse {
+		return RelayResponse{Status: 200, BodyB64: strings.Repeat("A", base64.StdEncoding.EncodedLen(MaxRelayResponseBytes)+8)}
+	}
+	if r := executeRelay(context.Background(), huge, &RelayRequest{Method: "GET", Path: "/v1/hosts"}); r.Status != http.StatusBadGateway {
+		t.Fatalf("oversized response must fail closed, got %d", r.Status)
+	}
+}
+
+// End to end over the agent WebSocket: a "relay" message is answered through RuntimeOpts.HubRelay and the result is
+// POSTed to /agent/relay-reply with the job's ID and nonce.
+func TestRunSessionAnswersRelayMessages(t *testing.T) {
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	cr := crawl.NewCrawler(http.DefaultTransport, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
+	queue := newDispatchQueue()
+	busySem := make(chan struct{}, maxQueuedDispatches)
+	var dispatchWG sync.WaitGroup
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var got RelayResponse
+	var gotJob, gotNonce string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/agent/relay-reply" {
+			gotJob, gotNonce = r.Header.Get("X-Job-Id"), r.Header.Get("X-Job-Nonce")
+			zr, err := gzip.NewReader(r.Body)
+			if err == nil {
+				_ = json.NewDecoder(zr).Decode(&got)
+			}
+			w.WriteHeader(http.StatusOK)
+			cancel()
+			return
+		}
+		sc, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer sc.CloseNow()
+		_, _, _ = sc.Read(r.Context()) // hello
+		_ = sc.Write(r.Context(), websocket.MessageText, []byte(`{"type":"relay","jobId":"j-relay","jobNonce":"n-relay","relay":{"method":"GET","path":"/v1/hosts","headers":{"Authorization":"Bearer x"}}}`))
+		_, _, _ = sc.Read(r.Context())
+	}))
+	defer srv.Close()
+
+	var seen RelayRequest
+	opts := RuntimeOpts{PingInterval: time.Second, ReadWatchdog: 2 * time.Second, HubRelay: func(_ context.Context, req RelayRequest) RelayResponse {
+		seen = req
+		return RelayResponse{Status: 200, Headers: map[string]string{"content-type": "application/json"}, BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"ok":true}`))}
+	}}.withDefaults()
+	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay", UserAgent: crawl.DefaultUserAgent},
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG)
+	dispatchWG.Wait()
+	if err != nil {
+		t.Fatalf("runSession: %v", err)
+	}
+	if gotJob != "j-relay" || gotNonce != "n-relay" || got.Status != 200 {
+		t.Fatalf("relay reply job=%q nonce=%q resp=%+v", gotJob, gotNonce, got)
+	}
+	if seen.Path != "/v1/hosts" || seen.Headers["authorization"] != "" {
+		t.Fatalf("relay handler got %+v; Authorization must be stripped", seen)
+	}
+}

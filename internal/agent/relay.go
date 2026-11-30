@@ -1,0 +1,203 @@
+package agent
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+)
+
+// Hub relay: a thin relay hub (for example a Cloudflare Worker on the free plan, with no extraction engine of its
+// own) forwards whole API requests to a connected node, which answers them with the full Go hub running in-process.
+// All request handling stays in Go; the relay only authenticates callers and moves bytes.
+
+const (
+	// MaxRelayRequestBytes caps a relayed request body (decoded).
+	MaxRelayRequestBytes = 4 << 20
+	// MaxRelayResponseBytes caps a relayed response body; larger responses fail with 502 relay_response_too_large.
+	MaxRelayResponseBytes = 16 << 20
+	// maxConcurrentRelays bounds in-flight relayed requests per node.
+	maxConcurrentRelays = 4
+	relayTimeout        = 120 * time.Second
+)
+
+// RelayRequest is one hub HTTP request forwarded by a relay hub.
+type RelayRequest struct {
+	Method   string            `json:"method"`
+	Path     string            `json:"path"`
+	RawQuery string            `json:"rawQuery,omitempty"`
+	Headers  map[string]string `json:"headers,omitempty"`
+	BodyB64  string            `json:"bodyB64,omitempty"`
+}
+
+// RelayResponse is the node's answer to a RelayRequest.
+type RelayResponse struct {
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers,omitempty"`
+	BodyB64 string            `json:"bodyB64,omitempty"`
+}
+
+// HubRelayFunc answers a validated RelayRequest (cmd/edgefetch wires it to an in-process Go hub).
+type HubRelayFunc func(ctx context.Context, req RelayRequest) RelayResponse
+
+// relayRequestHeaders are the only request headers forwarded; Authorization is never forwarded (the in-process hub
+// authenticates with its own per-process token).
+var relayRequestHeaders = map[string]bool{
+	"accept":               true,
+	"content-type":         true,
+	"mcp-protocol-version": true,
+	"mcp-session-id":       true,
+	"traceparent":          true,
+	"tracestate":           true,
+}
+
+// relayResponseHeaders are the only response headers returned to the relay hub.
+var relayResponseHeaders = map[string]bool{
+	"content-type":      true,
+	"mcp-session-id":    true,
+	"retry-after":       true,
+	"x-crawler-via":     true,
+	"x-edgefetch-cache": true,
+	"x-request-id":      true,
+	"cache-control":     true,
+}
+
+// IsRelayablePath reports whether path is part of the API surface a relay hub may forward: the REST API (/v1/...),
+// the MCP endpoint and the OpenAPI document. Admin, agent, OAuth and every other hub-internal route are refused.
+func IsRelayablePath(path string) bool {
+	if path == "" || !strings.HasPrefix(path, "/") || strings.Contains(path, "..") || strings.ContainsAny(path, "\\\x00") {
+		return false
+	}
+	switch {
+	case strings.HasPrefix(path, "/v1/"):
+		return true
+	case path == "/mcp" || path == "/mcp/":
+		return true
+	case path == "/openapi.json":
+		return true
+	}
+	return false
+}
+
+// ValidateRelayRequest normalizes req and reports a client-facing error when it must not be executed.
+func ValidateRelayRequest(req *RelayRequest) (int, string) {
+	req.Method = strings.ToUpper(strings.TrimSpace(req.Method))
+	switch req.Method {
+	case http.MethodGet, http.MethodPost, http.MethodDelete, http.MethodHead:
+	default:
+		return http.StatusMethodNotAllowed, "relay_method_not_allowed"
+	}
+	if !IsRelayablePath(req.Path) {
+		return http.StatusForbidden, "relay_path_not_allowed"
+	}
+	if len(req.BodyB64) > base64.StdEncoding.EncodedLen(MaxRelayRequestBytes) {
+		return http.StatusRequestEntityTooLarge, "relay_request_too_large"
+	}
+	clean := make(map[string]string, len(req.Headers))
+	for k, v := range req.Headers {
+		lk := strings.ToLower(strings.TrimSpace(k))
+		if relayRequestHeaders[lk] && !strings.ContainsAny(v, "\r\n") && len(v) <= 1024 {
+			clean[lk] = v
+		}
+	}
+	req.Headers = clean
+	return 0, ""
+}
+
+// FilterRelayResponseHeaders keeps only the response headers a relay hub may pass back to callers.
+func FilterRelayResponseHeaders(h http.Header) map[string]string {
+	out := map[string]string{}
+	for k, vs := range h {
+		lk := strings.ToLower(k)
+		if relayResponseHeaders[lk] && len(vs) > 0 {
+			out[lk] = vs[0]
+		}
+	}
+	return out
+}
+
+func relayError(status int, code string) RelayResponse {
+	body, _ := json.Marshal(map[string]any{"ok": false, "error": code})
+	return RelayResponse{
+		Status:  status,
+		Headers: map[string]string{"content-type": "application/json"},
+		BodyB64: base64.StdEncoding.EncodeToString(body),
+	}
+}
+
+// executeRelay validates and runs one relayed request.
+func executeRelay(ctx context.Context, relay HubRelayFunc, req *RelayRequest) RelayResponse {
+	if req == nil {
+		return relayError(http.StatusBadRequest, "relay_request_missing")
+	}
+	if relay == nil {
+		return relayError(http.StatusNotImplemented, "relay_not_supported_by_node")
+	}
+	if status, code := ValidateRelayRequest(req); status != 0 {
+		return relayError(status, code)
+	}
+	rctx, cancel := context.WithTimeout(ctx, relayTimeout)
+	defer cancel()
+	resp := relay(rctx, *req)
+	if base64.StdEncoding.DecodedLen(len(resp.BodyB64)) > MaxRelayResponseBytes {
+		return relayError(http.StatusBadGateway, "relay_response_too_large")
+	}
+	return resp
+}
+
+// uploadRelayReply POSTs a gzip JSON RelayResponse to the hub's /agent/relay-reply, bound to the job ID and nonce.
+func uploadRelayReply(ctx context.Context, client *http.Client, cfg Config, jobID, jobNonce string, resp RelayResponse) error {
+	var gzBuf bytes.Buffer
+	gz := gzip.NewWriter(&gzBuf)
+	if err := json.NewEncoder(gz).Encode(resp); err != nil {
+		_ = gz.Close()
+		return fmt.Errorf("encode relay reply: %w", err)
+	}
+	if err := gz.Close(); err != nil {
+		return fmt.Errorf("gzip close: %w", err)
+	}
+	payload := gzBuf.Bytes()
+	endpoint := cfg.HubURL + "/agent/relay-reply"
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			if err := crawl.SleepCtx(ctx, time.Duration(attempt)*500*time.Millisecond); err != nil {
+				return err
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", "Bearer "+cfg.AgentToken)
+		req.Header.Set("User-Agent", cfg.UserAgent)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Encoding", "gzip")
+		req.Header.Set("X-Agent-Site", cfg.SiteID)
+		req.Header.Set("X-Job-Id", jobID)
+		req.Header.Set("X-Job-Nonce", jobNonce)
+		res, err := client.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
+		_ = res.Body.Close()
+		if res.StatusCode >= 200 && res.StatusCode < 300 {
+			return nil
+		}
+		lastErr = fmt.Errorf("HTTP %d: %s", res.StatusCode, strings.TrimSpace(string(body)))
+		if res.StatusCode < 500 && res.StatusCode != http.StatusTooManyRequests {
+			return lastErr
+		}
+	}
+	return lastErr
+}

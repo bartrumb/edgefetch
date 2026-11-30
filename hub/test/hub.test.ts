@@ -1644,7 +1644,8 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   // 1. npm (@scope/pkg) -> registry.npmjs.org
   const npmTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/@cloudflare/workers-types/v/4.20260101.0');
   assert.equal(npmTwin?.id, 'npm-registry');
-  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types');
+  // A /v/<version> URL reads that version's document directly (a few KB) instead of the full packument.
+  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types/4.20260101.0');
   const npmDoc = npmTwin?.formatTwin(
     JSON.stringify({
       name: '@cloudflare/workers-types',
@@ -1657,6 +1658,29 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   );
   assert.match(npmDoc?.markdown ?? '', /npm install @cloudflare\/workers-types/);
   assert.match(npmDoc?.markdown ?? '', /Promise<Response>/);
+
+  // Popular unscoped packages: the full packument is 7 MB (react) to 31 MB (next), past the 2 MiB JSON twin cap, so the
+  // twin reads the per-version /latest document and renders from its root fields.
+  const reactTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/react');
+  assert.equal(reactTwin?.id, 'npm-registry');
+  assert.equal(reactTwin?.fetchUrl, 'https://registry.npmjs.org/react/latest');
+  const reactDoc = reactTwin?.formatTwin(
+    JSON.stringify({
+      name: 'react',
+      version: '19.3.1',
+      description: 'React is a JavaScript library for building user interfaces.',
+      license: 'MIT',
+      homepage: 'https://react.dev/',
+      repository: { type: 'git', url: 'git+https://github.com/react/react.git' },
+      dependencies: { 'loose-envify': '^1.1.0' },
+    }),
+    'https://www.npmjs.com/package/react',
+    htmlToMd,
+  );
+  assert.match(reactDoc?.markdown ?? '', /# react@19\.3\.1/);
+  assert.match(reactDoc?.markdown ?? '', /library for building user interfaces/);
+  assert.match(reactDoc?.markdown ?? '', /\*\*Runtime Dependencies\*\*: loose-envify/);
+  assert.match(reactDoc?.markdown ?? '', /\*\*Repository\*\*: https:\/\/github\.com\/react\/react/);
 
   // 2. crates.io -> /api/v1/crates/serde
   const crateTwin = resolveSiteExtractorTwin('https://crates.io/crates/serde');

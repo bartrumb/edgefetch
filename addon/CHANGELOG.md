@@ -2,6 +2,17 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.34] - 2026-11-29
+
+### Fixed
+- small MCP crawls wait for their pages, as the tool documents (#160)
+
+## [2.8.34] - 2026-11-29
+
+### Fixed
+- Small MCP crawls (`limit` of 5 or fewer) now wait up to 25 seconds and return the crawled pages directly, as the `crawl` tool has documented since 2.7.1. They used to return `{ status: "queued", crawlId }` straight away. Set `async: true` to get the crawl ID right away. A crawl still running after 25 seconds returns the queued response as before (#160).
+- Wall-clock budget tests no longer fail CI on busy runners: the Go budget tests run in the uninstrumented `-race` step, each fuzz command runs only its own target, and the hub files with unscaled budgets run one at a time (#156, #158, #159).
+
 ## [2.8.33] - 2026-11-29
 
 ### Added

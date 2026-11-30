@@ -175,6 +175,13 @@ test('hub secrets: overlay precedence, values never stored or listed in clear, 3
   assert.equal(by.get('BRAVE_API_KEY')?.source, 'env');
   assert.equal(by.get('TAVILY_API_KEY')?.source, 'unset');
   assert.equal(by.get('CALLER_TOKEN')?.managed, false);
+  // Every admin row carries the Go-owned explanation the /admin info button renders.
+  for (const row of status) {
+    assert.ok(row.info && row.info.what && row.info.benefit && row.info.obtain, `${row.name} must carry info`);
+    assert.ok(row.info.url === undefined || row.info.url.startsWith('https://'), `${row.name} info url must be https`);
+  }
+  assert.equal(by.get('SERPER_API_KEY')?.info?.url, 'https://serper.dev');
+  assert.ok(by.get('VAULT_MASTER_KEY')?.info?.benefit.includes('unreadable'));
   assert.equal(by.get('CALLER_TOKEN')?.source, 'env');
   assert.equal(by.get('CALLER_TOKEN')?.fingerprint, null);
   assert.equal(by.get('SEARXNG_URL')?.secret, false);

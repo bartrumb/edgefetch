@@ -1,0 +1,293 @@
+{
+  "generatedBy": "internal/mcpfed/hub_secret_info.go (go test ./internal/mcpfed/ -run TestHubSecretInfoDocsExport)",
+  "keys": [
+    {
+      "name": "SERPER_API_KEY",
+      "what": "Google results for the search tool through Serper.dev's SERP API.",
+      "benefit": "Broad, fresh open-web results; the default first engine for search. Each query costs one Serper credit.",
+      "obtain": "Sign up at Serper.dev and copy the API key from the dashboard.",
+      "url": "https://serper.dev",
+      "kind": "secret"
+    },
+    {
+      "name": "BRAVE_API_KEY",
+      "what": "Brave Search API results for the search tool, from Brave's independent index.",
+      "benefit": "A second independent index for better coverage and fallback when another engine is rate limited.",
+      "obtain": "Subscribe to a Brave Search API plan and create a key in the API dashboard.",
+      "url": "https://brave.com/search/api/",
+      "kind": "secret"
+    },
+    {
+      "name": "TAVILY_API_KEY",
+      "what": "Tavily Search API as a search fallback (basic depth, one credit per query).",
+      "benefit": "Keeps search answering when the primary engines fail or return too few results.",
+      "obtain": "Create an account at Tavily and copy the API key.",
+      "url": "https://app.tavily.com",
+      "kind": "secret"
+    },
+    {
+      "name": "CERAMIC_API_KEY",
+      "what": "Direct Ceramic.ai search, used only when a request asks for providers: [\"ceramic\"].",
+      "benefit": "Lets you compare or use Ceramic's index explicitly; never used by default.",
+      "obtain": "Request an API key from Ceramic.ai.",
+      "url": "https://ceramic.ai",
+      "kind": "secret"
+    },
+    {
+      "name": "SEARXNG_URL",
+      "what": "Base URL of a SearXNG metasearch instance you run, queried through its JSON API.",
+      "benefit": "Keyless, self-hosted open-web search with no per-query cost. http:// is allowed only for localhost.",
+      "obtain": "Deploy SearXNG (with the json output format enabled) and enter its base URL.",
+      "url": "https://docs.searxng.org",
+      "kind": "config"
+    },
+    {
+      "name": "EDGEFETCH_LLM_PROVIDER",
+      "what": "Which LLM provider the agent tool and /v1/agent use when a request does not name one.",
+      "benefit": "Pins research and JSON-schema extraction to the provider you pay for or trust.",
+      "obtain": "Plain config: enter a provider name supported by your deployment (for example openai or anthropic).",
+      "kind": "config"
+    },
+    {
+      "name": "EDGEFETCH_LLM_BASE_URL",
+      "what": "Base URL of an OpenAI-compatible chat API for the agent tool (Ollama, LM Studio, vLLM, a gateway).",
+      "benefit": "Runs agent research on your own or a self-hosted model; per-request llm.baseUrl must match this prefix.",
+      "obtain": "Plain config: the /v1 base URL of your OpenAI-compatible server.",
+      "kind": "config"
+    },
+    {
+      "name": "EDGEFETCH_LLM_API_KEY",
+      "what": "API key sent to EDGEFETCH_LLM_BASE_URL.",
+      "benefit": "Authenticates the agent tool to a hosted OpenAI-compatible endpoint.",
+      "obtain": "From the provider behind EDGEFETCH_LLM_BASE_URL (leave unset for a local Ollama).",
+      "kind": "secret"
+    },
+    {
+      "name": "EDGEFETCH_LLM_MODEL",
+      "what": "Default model name for the agent tool.",
+      "benefit": "Chooses the cost and quality trade-off for research and extraction without per-request settings.",
+      "obtain": "Plain config: a model id your configured provider serves.",
+      "kind": "config"
+    },
+    {
+      "name": "OPENAI_API_KEY",
+      "what": "OpenAI models for the agent tool and LLM-assisted extraction.",
+      "benefit": "Enables multi-step research and semantic JSON-schema extraction using OpenAI models.",
+      "obtain": "Create a secret key in the OpenAI platform dashboard.",
+      "url": "https://platform.openai.com/api-keys",
+      "kind": "secret"
+    },
+    {
+      "name": "OPENROUTER_API_KEY",
+      "what": "OpenRouter as the LLM provider for the agent tool.",
+      "benefit": "One key for many hosted models, so you can switch models without new accounts.",
+      "obtain": "Create a key in your OpenRouter account.",
+      "url": "https://openrouter.ai/keys",
+      "kind": "secret"
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "what": "Anthropic Claude models for the agent tool and LLM-assisted extraction.",
+      "benefit": "Enables multi-step research and JSON-schema extraction using Claude.",
+      "obtain": "Create an API key in the Anthropic Console.",
+      "url": "https://console.anthropic.com/settings/keys",
+      "kind": "secret"
+    },
+    {
+      "name": "GEMINI_API_KEY",
+      "what": "Google Gemini models for the agent tool and LLM-assisted extraction.",
+      "benefit": "Enables agent research using Gemini models.",
+      "obtain": "Create an API key in Google AI Studio.",
+      "url": "https://aistudio.google.com/apikey",
+      "kind": "secret"
+    },
+    {
+      "name": "OLLAMA_HOST",
+      "what": "URL of an Ollama server for local models in the agent tool.",
+      "benefit": "Offline, no-cost agent research on your own hardware. http:// is allowed only for localhost.",
+      "obtain": "Install Ollama and enter its URL (default http://127.0.0.1:11434).",
+      "url": "https://ollama.com",
+      "kind": "config"
+    },
+    {
+      "name": "FIRECRAWL_API_URL",
+      "what": "Firecrawl endpoint for the heavy-SPA scrape fallback (defaults to Firecrawl's cloud API when a key is set).",
+      "benefit": "Lets a self-hosted Firecrawl handle JavaScript-heavy pages when no browser node is available.",
+      "obtain": "Plain config: the base URL of your self-hosted Firecrawl, or leave unset for the cloud API.",
+      "url": "https://docs.firecrawl.dev",
+      "kind": "config"
+    },
+    {
+      "name": "FIRECRAWL_API_KEY",
+      "what": "Firecrawl API key for the heavy-SPA scrape fallback.",
+      "benefit": "Rescues JavaScript-only pages that return empty HTML. Never used on robots.txt blocks, 403/429 responses or challenges.",
+      "obtain": "Create an API key in the Firecrawl dashboard.",
+      "url": "https://www.firecrawl.dev/app/api-keys",
+      "kind": "secret"
+    },
+    {
+      "name": "CRAWL4AI_API_URL",
+      "what": "URL of a self-hosted Crawl4AI server used as a rendering fallback.",
+      "benefit": "Adds a self-hosted browser renderer for JavaScript-heavy pages.",
+      "obtain": "Plain config: deploy Crawl4AI and enter its base URL.",
+      "url": "https://docs.crawl4ai.com",
+      "kind": "config"
+    },
+    {
+      "name": "CRAWL4AI_API_TOKEN",
+      "what": "Bearer token for an authenticated Crawl4AI instance.",
+      "benefit": "Lets EdgeFetch call a Crawl4AI server that requires authentication.",
+      "obtain": "The API token configured on your Crawl4AI deployment.",
+      "kind": "secret"
+    },
+    {
+      "name": "PDF_OCR_URL",
+      "what": "Endpoint of an OCR service for scanned PDFs (used together with PDF_OCR_TOKEN).",
+      "benefit": "Turns image-only PDF pages into text instead of returning them empty.",
+      "obtain": "Plain config: the base URL of your OCR service.",
+      "kind": "config"
+    },
+    {
+      "name": "PDF_OCR_TOKEN",
+      "what": "Bearer token for the PDF OCR service at PDF_OCR_URL.",
+      "benefit": "Authenticates OCR requests so scanned PDFs can be read.",
+      "obtain": "The token issued by your OCR service.",
+      "kind": "secret"
+    },
+    {
+      "name": "OTEL_EXPORTER_OTLP_HEADERS",
+      "what": "Headers (for example an API key) sent with OpenTelemetry traces to your OTLP collector.",
+      "benefit": "Ships request traces to your own observability backend (Honeycomb, Grafana, etc.).",
+      "obtain": "From your observability vendor, in key=value form (for example x-honeycomb-team=...).",
+      "url": "https://opentelemetry.io/docs/specs/otel/protocol/exporter/",
+      "kind": "secret"
+    },
+    {
+      "name": "WEBHOOK_SECRET",
+      "what": "Default HMAC-SHA256 signing secret for async /v1/crawl webhooks.",
+      "benefit": "Receivers can verify that webhook deliveries really came from this hub.",
+      "obtain": "Generate a random value (for example openssl rand -hex 32) and share it with the receiver.",
+      "kind": "secret"
+    },
+    {
+      "name": "GOOGLE_MAPS_API_KEY",
+      "what": "Google Places API (New) Text Search for the company tool when no Google Maps MCP is connected.",
+      "benefit": "Adds business addresses, phone numbers and ratings to company lookups. Billed to your Google Cloud project.",
+      "obtain": "Enable the Places API (New) in Google Cloud and create an API key.",
+      "url": "https://developers.google.com/maps/documentation/places/web-service/get-api-key",
+      "kind": "secret"
+    },
+    {
+      "name": "GLAMA_API_KEY",
+      "what": "Glama MCP directory search for discover_mcps (skipped without a key).",
+      "benefit": "Finds more remote MCP connectors than the official MCP Registry alone.",
+      "obtain": "Request API access from Glama.",
+      "url": "https://glama.ai",
+      "kind": "secret"
+    },
+    {
+      "name": "CLOUDFLARE_ACCOUNT_ID",
+      "what": "Cloudflare account that owns the Web Search (AI Gateway) usage, paired with CLOUDFLARE_WEBSEARCH_API_TOKEN.",
+      "benefit": "Enables Cloudflare Web Search over REST when the Worker has no AI binding.",
+      "obtain": "Copy it from the Cloudflare dashboard (account home or any zone overview).",
+      "url": "https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/",
+      "kind": "secret"
+    },
+    {
+      "name": "CLOUDFLARE_WEBSEARCH_API_TOKEN",
+      "what": "Cloudflare API token for the Web Search API.",
+      "benefit": "Adds Cloudflare Web Search (Ceramic, Exa or Linkup engines) as a search provider.",
+      "obtain": "Create a Cloudflare API token with AI Gateway permissions.",
+      "url": "https://dash.cloudflare.com/profile/api-tokens",
+      "kind": "secret"
+    },
+    {
+      "name": "CLOUDFLARE_AI_GATEWAY_ID",
+      "what": "AI Gateway id that Cloudflare Web Search requests go through (default: \"default\").",
+      "benefit": "Routes search usage through the gateway where you track logs and spend.",
+      "obtain": "Plain config: the gateway name in Cloudflare AI \u003e AI Gateway.",
+      "url": "https://developers.cloudflare.com/ai-gateway/",
+      "kind": "config"
+    },
+    {
+      "name": "CLOUDFLARE_WEBSEARCH_PROVIDER",
+      "what": "Engine behind Cloudflare Web Search: ceramic, exa or linkup.",
+      "benefit": "exa or linkup joins the default search fallback chain; ceramic stays opt-in per request.",
+      "obtain": "Plain config: choose one of ceramic, exa, linkup.",
+      "kind": "config"
+    },
+    {
+      "name": "CLOUDFLARE_WEBSEARCH_BYOK_ALIAS",
+      "what": "Alias of your own engine key stored in AI Gateway (bring your own key).",
+      "benefit": "Bills Web Search to your own Exa or Linkup account instead of Cloudflare's.",
+      "obtain": "Plain config: the alias you gave the provider key in AI Gateway.",
+      "url": "https://developers.cloudflare.com/ai-gateway/",
+      "kind": "config"
+    },
+    {
+      "name": "CALLER_TOKEN",
+      "what": "Owner token for /admin, the REST API (/v1/*) and /mcp.",
+      "benefit": "Required: it is how you and your tools authenticate to the hub.",
+      "obtain": "Generate 24+ random characters (openssl rand -hex 24) and set it at deployment.",
+      "kind": "deployment"
+    },
+    {
+      "name": "CALLER_TOKEN_PREVIOUS",
+      "what": "Previous owner token, still accepted while you rotate CALLER_TOKEN.",
+      "benefit": "Rotate the owner token without breaking clients that still use the old one; remove it after the switch.",
+      "obtain": "Set it to the old CALLER_TOKEN value during rotation.",
+      "kind": "deployment"
+    },
+    {
+      "name": "MCP_TOKEN",
+      "what": "Separate bearer token accepted by /mcp and the API.",
+      "benefit": "Give MCP clients their own token so you can revoke it without changing the owner token.",
+      "obtain": "Generate 24+ random characters and set it at deployment.",
+      "kind": "deployment"
+    },
+    {
+      "name": "VAULT_MASTER_KEY",
+      "what": "Master key that encrypts stored MCP connector credentials, per-user API keys and these overrides (AES-256-GCM).",
+      "benefit": "Required to save any secret from /admin. Changing it makes previously stored secrets unreadable.",
+      "obtain": "Generate 24+ random characters, set it at deployment and keep a backup.",
+      "kind": "deployment"
+    },
+    {
+      "name": "SESSION_SECRET",
+      "what": "HS256 signing secret for admin session tokens (falls back to CALLER_TOKEN when unset).",
+      "benefit": "Lets you rotate sessions independently of the owner token.",
+      "obtain": "Generate 24+ random characters and set it at deployment.",
+      "kind": "deployment"
+    },
+    {
+      "name": "GITHUB_CLIENT_SECRET",
+      "what": "GitHub OAuth App client secret for multi-user sign-in.",
+      "benefit": "Lets teammates sign in to /admin with GitHub instead of sharing the owner token.",
+      "obtain": "Create a GitHub OAuth App (Settings \u003e Developer settings) and generate a client secret.",
+      "url": "https://github.com/settings/developers",
+      "kind": "deployment"
+    },
+    {
+      "name": "AGENT_TOKEN",
+      "what": "Shared token crawler nodes present when they connect to the hub (WSS /agent/ws).",
+      "benefit": "Required for your own crawler nodes to join; keeps strangers from registering workers.",
+      "obtain": "Generate 24+ random characters; use the same value on the hub and each node.",
+      "kind": "deployment"
+    },
+    {
+      "name": "AGENT_TOKENS",
+      "what": "Per-node tokens as a JSON map {\"site-id\": \"token\"}, instead of one shared AGENT_TOKEN.",
+      "benefit": "Revoke one node without re-keying the whole fleet.",
+      "obtain": "Generate a 24+ character token per node and set the JSON map at deployment.",
+      "kind": "deployment"
+    },
+    {
+      "name": "BOT_SIGNING_PRIVATE_KEY",
+      "what": "Ed25519 private key for RFC 9421 Web Bot Auth request signatures.",
+      "benefit": "Sites can cryptographically verify that requests come from your EdgeFetch deployment.",
+      "obtain": "Generate it with edgefetch keygen-bot-auth and publish the public key it prints.",
+      "url": "https://datatracker.ietf.org/doc/draft-meunier-web-bot-auth-architecture/",
+      "kind": "deployment"
+    }
+  ]
+}

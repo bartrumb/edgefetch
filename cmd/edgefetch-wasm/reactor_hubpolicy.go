@@ -18,6 +18,7 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"urlNames":      mcpfed.HubSecretURLNames(),
 			"plainConfig":   mcpfed.HubPlainConfigNames(),
 			"maxValueBytes": mcpfed.MaxHubSecretValueBytes,
+			"info":          mcpfed.HubSecretInfos(),
 		}, true, nil
 
 	case "hub_secrets_prepare_seal":

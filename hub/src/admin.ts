@@ -396,6 +396,15 @@ function renderDashboardHtml(params: {
     .log-line { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
     .log-ts { color: #64748b; white-space: nowrap; }
     .badge { font-size: 0.7rem; padding: 1px 6px; border-radius: 4px; font-weight: 700; text-transform: uppercase; }
+    .key-info { position: relative; display: inline-block; vertical-align: middle; margin-left: 4px; }
+    .key-info > button { display: inline-block; width: auto; padding: 0 6px; font-size: 0.72rem; line-height: 1.4; border-radius: 999px; background: #0f172a; border-color: #475569; color: #7dd3fc; }
+    .key-info .key-pop { display: none; position: absolute; left: 0; top: calc(100% + 6px); z-index: 20; width: min(360px, 80vw); background: #0f172a; border: 1px solid #3b82f6; border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; line-height: 1.45; color: #e2e8f0; box-shadow: 0 8px 24px rgba(0,0,0,0.5); white-space: normal; }
+    .key-info:hover .key-pop, .key-info:focus-within .key-pop, .key-info.open .key-pop { display: block; }
+    .key-pop dt { color: #7dd3fc; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; margin-top: 6px; }
+    .key-pop dt:first-child { margin-top: 0; }
+    .key-pop dd { margin: 2px 0 0; }
+    .key-pop a { color: #38bdf8; }
+    @media (max-width: 720px) { .key-info { display: block; margin: 4px 0 0; } .key-info .key-pop { position: static; width: auto; margin-top: 6px; box-shadow: none; } }
     .lvl-info { background: #0c4a6e; color: #7dd3fc; }
     .lvl-warn { background: #78350f; color: #fcd34d; }
     .lvl-error { background: #7f1d1d; color: #fca5a5; }
@@ -807,7 +816,7 @@ function renderDashboardHtml(params: {
         <button type="button" id="secrets-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
       </h2>
       <div id="secrets-vault-banner" style="display:none;margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">VAULT_MASTER_KEY is not configured: overrides can't be saved or applied until it is set via deployment (<code>wrangler secret put VAULT_MASTER_KEY</code>).</div>
-      <p class="muted" style="margin:0 0 12px">Overrides are sealed with <code>AES-256-GCM</code> (bound to each secret's name) and win over deployment env within ~30&nbsp;s. Secret values are never shown again, only a fingerprint (first 8 hex of SHA-256). Plain-config values (provider ids, base URLs, model names) are shown in full. Bootstrap secrets are read-only here; set them via deployment.</p>
+      <p class="muted" style="margin:0 0 12px">Overrides are sealed with <code>AES-256-GCM</code> (bound to each secret's name) and win over deployment env within ~30&nbsp;s. Secret values are never shown again, only a fingerprint (first 8 hex of SHA-256). Plain-config values (provider ids, base URLs, model names) are shown in full. Bootstrap secrets are read-only here; set them via deployment. Select <strong>i</strong> next to a name for what the key does and where to get it, or see <a href="https://edgefetch.dev/reference/api-keys/" target="_blank" rel="noopener noreferrer" style="color:#38bdf8">every key on edgefetch.dev</a>.</p>
       <table>
         <thead><tr><th>Name</th><th>Type</th><th>Source</th><th>Fingerprint / value</th><th>Updated</th><th>Set / rotate</th></tr></thead>
         <tbody id="secrets-tbody"><tr><td colspan="6" class="muted">Loading...</td></tr></tbody>
@@ -1480,6 +1489,36 @@ function renderDashboardHtml(params: {
       return { status: res.status, out };
     }
 
+    function keyInfoHtml(s) {
+      const i = s && s.info;
+      if (!i) return '';
+      const id = 'key-pop-' + String(s.name).replace(/[^A-Za-z0-9_]/g, '');
+      const link = (typeof i.url === 'string' && i.url.indexOf('https://') === 0)
+        ? ' <a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.url.replace(/^https:[/][/]/, '')) + '</a>'
+        : '';
+      return '<span class="key-info"><button type="button" data-key-info aria-expanded="false" aria-controls="' + id + '" aria-label="About ' + esc(s.name) + '">i</button>' +
+        '<span class="key-pop" id="' + id + '" role="tooltip"><dl>' +
+        '<dt>What it does</dt><dd>' + esc(i.what) + '</dd>' +
+        '<dt>Benefit</dt><dd>' + esc(i.benefit) + '</dd>' +
+        '<dt>Where to get it</dt><dd>' + esc(i.obtain) + link + '</dd>' +
+        '</dl></span></span>';
+    }
+
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target.closest ? ev.target.closest('[data-key-info]') : null;
+      document.querySelectorAll('.key-info.open').forEach((n) => {
+        if (!btn || n !== btn.parentElement) { n.classList.remove('open'); const b = n.querySelector('[data-key-info]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      });
+      if (btn) {
+        const wrap = btn.parentElement;
+        const open = wrap.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') document.querySelectorAll('.key-info.open').forEach((n) => n.classList.remove('open'));
+    });
+
     async function loadSecretsCard() {
       const { status, out } = await adminApi('GET', '/admin/api/secrets');
       const tbody = el('secrets-tbody');
@@ -1503,7 +1542,7 @@ function renderDashboardHtml(params: {
             '</div>';
         }
         return '<tr>' +
-          '<td><code>' + esc(s.name) + '</code></td>' +
+          '<td><code>' + esc(s.name) + '</code>' + keyInfoHtml(s) + '</td>' +
           '<td><span class="badge ' + kindCls + '">' + esc(kind) + '</span></td>' +
           '<td>' + esc(s.source) + '</td>' +
           '<td>' + shown + '</td>' +

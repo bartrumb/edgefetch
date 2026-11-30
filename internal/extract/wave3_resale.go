@@ -38,7 +38,8 @@ var (
 	wave3ResaleRxCondText      = newLazyRegexp(`(?i)\bcondition\s*:?\s*([A-Za-z0-9 ,/&\-]{2,80})`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Resale registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Resale() {
 	registerWave3ResaleHTMLModes()
 }
 
@@ -59,7 +60,7 @@ func registerWave3ResaleHTMLModes() {
 		"chairish_1stdibs_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3ResaleRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

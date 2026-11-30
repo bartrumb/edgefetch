@@ -41,7 +41,8 @@ var (
 	wave3MediaRxImdbGZLink      = newLazyRegexp(`https?://datasets\.imdbws\.com/[A-Za-z0-9._-]+\.tsv\.gz`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3MediaLyrics() {
 	registerWave3MediaLyricsHTMLModes()
 }
 
@@ -66,7 +67,7 @@ func registerWave3MediaLyricsHTMLModes() {
 		"genius_lyrics_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3MediaLyricsRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

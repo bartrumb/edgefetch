@@ -28,7 +28,8 @@ var (
 	wave3JobsRxHTMLTagProbe  = newLazyRegexp(`<[a-zA-Z!/]`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3JobsPublic registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3JobsPublic() {
 	for _, mode := range []string{
 		"neogov_html",
 		"bullhorn_portal_html",
@@ -40,7 +41,7 @@ func init() {
 		"healthcare_careers_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3JobsPublicRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

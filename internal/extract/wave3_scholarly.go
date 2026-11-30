@@ -48,7 +48,8 @@ var (
 	wave3ScholarlyRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3Scholarly registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3Scholarly() {
 	RegisterWave3ScholarlyHTMLModes()
 }
 
@@ -71,7 +72,7 @@ func RegisterWave3ScholarlyHTMLModes() {
 		"ssrn_nber_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3ScholarlyRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

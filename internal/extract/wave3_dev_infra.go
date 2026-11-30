@@ -36,7 +36,8 @@ var (
 	wave3DevRxCWSVersion    = newLazyRegexp(`(?i)Version\s*</[^>]+>\s*<[^>]+>\s*([0-9][0-9A-Za-z._+-]{0,32})`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3DevInfra registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3DevInfra() {
 	registerWave3DevInfraHTMLModes()
 }
 
@@ -62,7 +63,7 @@ func registerWave3DevInfraHTMLModes() {
 		"bundle_packagephobia_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3DevInfraRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

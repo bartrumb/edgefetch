@@ -34,7 +34,8 @@ var (
 	wave2UpgradedRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave2UpgradedExtractors registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 	for _, mode := range []string{
 		"costco_sams_club_html",
 		"dining_reservations_html",
@@ -45,7 +46,7 @@ func init() {
 		"state_court_portals_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave2UpgradedRunHTMLModeCore(m, rawHTML, baseURL, extractorID)
 		})
 	}

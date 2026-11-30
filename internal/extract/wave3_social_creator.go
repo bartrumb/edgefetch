@@ -35,7 +35,8 @@ var (
 	wave3SocialRxJSLink        = newLazyRegexp(`(?i)(?:javascript|vbscript|data|file|blob):`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3SocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3SocialCreator() {
 	registerWave3SocialCreatorHTMLModes()
 }
 
@@ -55,7 +56,7 @@ func registerWave3SocialCreatorHTMLModes() {
 		"patreon_public_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3SocialCreatorRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

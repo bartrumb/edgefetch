@@ -37,7 +37,8 @@ var (
 	wave3SecRxPreCode       = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
 )
 
-func init() {
+// registerBuiltinHTMLModesWave3SecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+func registerBuiltinHTMLModesWave3SecurityIntel() {
 	registerWave3SecurityIntelHTMLModes()
 }
 
@@ -58,7 +59,7 @@ func registerWave3SecurityIntelHTMLModes() {
 		"bgp_he_html",
 	} {
 		m := mode
-		RegisterExternalHTMLModeLazy(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return Wave3SecurityIntelRunHTML(m, rawHTML, baseURL, extractorID)
 		})
 	}

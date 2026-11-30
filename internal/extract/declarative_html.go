@@ -4437,6 +4437,7 @@ func RegisterExternalHTMLMode(mode string, fn func(rawHTML, baseURL, currentMD, 
 	if mode == "" || fn == nil {
 		return
 	}
+	ensureBuiltinHTMLModesRegistered()
 	externalHTMLModesMu.Lock()
 	externalHTMLModes[mode] = fn
 	externalHTMLModesMu.Unlock()
@@ -4445,6 +4446,13 @@ func RegisterExternalHTMLMode(mode string, fn func(rawHTML, baseURL, currentMD, 
 // RegisterExternalHTMLModeLazy registers an external HTML extractor mode that receives a lazy
 // getter for currentMD, avoiding generic Readability+Markdown work when currentMD is unused.
 func RegisterExternalHTMLModeLazy(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
+	ensureBuiltinHTMLModesRegistered()
+	registerExternalHTMLModeLazyBuiltin(mode, fn)
+}
+
+// registerExternalHTMLModeLazyBuiltin stores a lazy HTML mode without triggering built-in registration (used by
+// the built-in registrations themselves, inside ensureBuiltinHTMLModesRegistered's sync.Once).
+func registerExternalHTMLModeLazyBuiltin(mode string, fn func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult) {
 	if mode == "" || fn == nil {
 		return
 	}
@@ -4453,7 +4461,42 @@ func RegisterExternalHTMLModeLazy(mode string, fn func(rawHTML, baseURL string, 
 	externalHTMLModesMu.Unlock()
 }
 
+var builtinHTMLModesOnce sync.Once
+
+// ensureBuiltinHTMLModesRegistered registers the built-in HTML extractor modes on first use of the registry instead
+// of in package init(). Registering in init() made every program importing this package keep every HTML extractor
+// (the Go linker cannot drop code an init references), so even a WASM build that only sanitizes Markdown carried
+// ~25 MB of extractors. The calls are written out here, not collected in a package-level slice, because a slice of
+// function values is itself initialized at package load and would retain them again. Every registry entry point
+// calls this first, so built-ins are always present and later registrations still override them.
+func ensureBuiltinHTMLModesRegistered() {
+	builtinHTMLModesOnce.Do(func() {
+		registerBuiltinHTMLModesWave2UpgradedExtractors()
+		registerBuiltinHTMLModesWave3Community()
+		registerBuiltinHTMLModesWave3CyclingComponents()
+		registerBuiltinHTMLModesWave3CyclingOems()
+		registerBuiltinHTMLModesWave3DevInfra()
+		registerBuiltinHTMLModesWave3Edu()
+		registerBuiltinHTMLModesWave3Finance()
+		registerBuiltinHTMLModesWave3Gov()
+		registerBuiltinHTMLModesWave3GtinIdentity()
+		registerBuiltinHTMLModesWave3JobsPublic()
+		registerBuiltinHTMLModesWave3MediaLyrics()
+		registerBuiltinHTMLModesWave3PropRestIr()
+		registerBuiltinHTMLModesWave3Regulators()
+		registerBuiltinHTMLModesWave3RegulatorsHealth()
+		registerBuiltinHTMLModesWave3Resale()
+		registerBuiltinHTMLModesWave3Schema()
+		registerBuiltinHTMLModesWave3Scholarly()
+		registerBuiltinHTMLModesWave3SecurityIntel()
+		registerBuiltinHTMLModesWave3SocialCreator()
+		registerBuiltinHTMLModesWave3StoreAddons()
+		registerBuiltinHTMLModesWave3Trade()
+	})
+}
+
 func getExternalHTMLModeLazy(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+	ensureBuiltinHTMLModesRegistered()
 	externalHTMLModesMu.RLock()
 	lazyFn := externalHTMLModesLazy[mode]
 	fn := externalHTMLModes[mode]

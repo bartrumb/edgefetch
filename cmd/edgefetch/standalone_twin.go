@@ -1,0 +1,45 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hub"
+	"github.com/bartrumb/edgefetch/v2/internal/otel"
+)
+
+// standaloneTwinResult gives the standalone `edgefetch scrape` and stdio `edgefetch mcp` the same site-adapter
+// routing as a hub: when targetURL has an adapter twin (an official API or feed), it is fetched through the local
+// crawler (robots.txt, pacing and SSRF checks unchanged) and returned as the scrape result. Browser renders keep
+// fetching the page itself. ok=false means no adapter matched or the twin produced nothing.
+func standaloneTwinResult(ctx context.Context, id, targetURL, query string, crawler *crawl.Crawler, allow func(*url.URL) error, exp *otel.Exporter) (crawl.Result, bool) {
+	doc, ok := hub.ResolvePreFetchTwin(ctx, targetURL, allow, hub.LocalTwinFetch(crawler, "local"), exp)
+	if !ok {
+		return crawl.Result{}, false
+	}
+	md := doc.Markdown
+	if query != "" {
+		md = extract.RerankPassages(md, query, 24_000)
+	}
+	return crawl.Result{
+		ID:            id,
+		URL:           targetURL,
+		FinalURL:      doc.FinalURL,
+		Kind:          classify.KindScrape,
+		Outcome:       classify.OutcomeOK,
+		Status:        http.StatusOK,
+		ContentSource: "twin:" + doc.AdapterID,
+		ExtractorID:   doc.AdapterID,
+		Title:         doc.Title,
+		Description:   doc.Description,
+		Markdown:      md,
+		Links:         doc.Links,
+		Timing:        doc.Result.Timing,
+		Attempts:      doc.Result.Attempts,
+		DurationMs:    doc.Result.DurationMs,
+	}, true
+}

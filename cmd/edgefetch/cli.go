@@ -448,12 +448,18 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		traceHdr = http.Header{}
 		otel.InjectHeaders(traceHdr, tc, tc.SpanID)
 	}
-	reply := crawl.ExecuteCallWithTrace(ctx, crawler, call, traceHdr, silentLog, nil)
-	if len(reply.Results) == 0 {
-		_, _ = fmt.Fprintln(stderr, "scrape produced no result")
-		return 1
+	res, twinOK := crawl.Result{}, false
+	if !render {
+		res, twinOK = standaloneTwinResult(ctx, "cli-1", targetURL, query, crawler, deps.allow, otelExp)
 	}
-	res := reply.Results[0]
+	if !twinOK {
+		reply := crawl.ExecuteCallWithTrace(ctx, crawler, call, traceHdr, silentLog, nil)
+		if len(reply.Results) == 0 {
+			_, _ = fmt.Fprintln(stderr, "scrape produced no result")
+			return 1
+		}
+		res = reply.Results[0]
+	}
 	sanitizeStandaloneCrawlResult(&res)
 	if maxChars > 0 && len(res.Markdown) > maxChars {
 		cut := maxChars

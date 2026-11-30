@@ -231,7 +231,12 @@ func TestR10P4HubTwinRedirectEnforcesValidateRedirectTarget(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile(routes_scrape.go): %v", err)
 	}
-	combinedSrc := string(hubSrc) + "\n" + string(routesScrapeSrc)
+	// The pre-fetch twin step lives in twin_prefetch.go (shared with the standalone CLI and stdio MCP).
+	twinSrc, err := os.ReadFile("twin_prefetch.go")
+	if err != nil {
+		t.Fatalf("ReadFile(twin_prefetch.go): %v", err)
+	}
+	combinedSrc := string(hubSrc) + "\n" + string(routesScrapeSrc) + "\n" + string(twinSrc)
 	if strings.Contains(combinedSrc, "isSameTwinOriginDomain") {
 		t.Fatal("isSameTwinOriginDomain must be completely removed from internal/hub")
 	}

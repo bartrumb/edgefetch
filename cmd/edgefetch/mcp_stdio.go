@@ -311,13 +311,22 @@ func executeMCPStdioToolCall(
 			errMsg = code + ": " + msg
 			return stdioToolResult(id, errMsg, true)
 		}
-		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
-		if len(rep.Results) == 0 {
-			isErr = true
-			errMsg = "empty_reply"
-			return stdioToolResult(id, "empty_reply", true)
+		res, twinOK := crawl.Result{}, false
+		if !sp.Render {
+			res, twinOK = standaloneTwinResult(callCtx, "stdio-1", strings.TrimSpace(sp.URL), sp.Query, crawler, deps.allow, otelExp)
 		}
-		res := rep.Results[0]
+		if !twinOK {
+			rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
+			if len(rep.Results) == 0 {
+				isErr = true
+				errMsg = "empty_reply"
+				return stdioToolResult(id, "empty_reply", true)
+			}
+			res = rep.Results[0]
+		}
+		if twinOK {
+			toolSpan.SetAttribute("edgefetch.adapter_id", res.ExtractorID)
+		}
 		sanitizeStandaloneCrawlResult(&res)
 		if sp.MaxChars > 0 {
 			res.Markdown = truncateUTF8Safe(res.Markdown, sp.MaxChars)

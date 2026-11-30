@@ -2435,6 +2435,46 @@ export async function executeCrawlJob(params: {
   return activeTracer ? activeTracer.run(runCrawl) : runCrawl();
 }
 
+/** Crawls with at most this many pages return their pages inline unless the caller sets `async: true`. */
+export const SMALL_CRAWL_SYNC_LIMIT = 5;
+/** How long a small crawl call waits for the crawl to finish before falling back to `{ status: 'queued', crawlId }`. */
+export const SMALL_CRAWL_SYNC_WAIT_MS = 25_000;
+const SMALL_CRAWL_TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+
+/**
+ * Polls a just-dispatched crawl until it reaches a terminal status or `waitMs` elapses. Returns the same body a
+ * `{ crawlId }` poll returns (pages included) once the crawl is done, or `null` if it is still running, so the caller
+ * can answer with the usual queued response.
+ */
+export async function waitForSmallCrawl(params: {
+  crawlId: string;
+  metaDb?: D1Database;
+  bucket?: R2Bucket;
+  userId?: string;
+  waitMs?: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<Record<string, unknown> | null> {
+  const now = params.now ?? Date.now;
+  const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const deadline = now() + (params.waitMs ?? SMALL_CRAWL_SYNC_WAIT_MS);
+  let delayMs = 250;
+  for (;;) {
+    const st = await getCrawlJobStatus({
+      crawlId: params.crawlId,
+      metaDb: params.metaDb,
+      bucket: params.bucket,
+      userId: params.userId,
+    });
+    if (!st.ok) return null;
+    if (SMALL_CRAWL_TERMINAL_STATUSES.has(String(st.crawl.status))) return st.crawl;
+    const remaining = deadline - now();
+    if (remaining <= 0) return null;
+    await sleep(Math.min(delayMs, remaining));
+    delayMs = Math.min(delayMs * 2, 2_000);
+  }
+}
+
 export async function getCrawlJobStatus(params: {
   crawlId: string;
   metaDb?: D1Database;

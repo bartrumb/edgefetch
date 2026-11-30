@@ -500,6 +500,8 @@ type HubSecretStatus struct {
 	EnvSet      bool    `json:"envSet"`
 	UpdatedAt   *int64  `json:"updatedAt"`
 	UpdatedBy   *string `json:"updatedBy"`
+	// Info explains the key for the /admin info button (nil only if a name lacks an entry, which tests forbid).
+	Info *HubSecretInfo `json:"info,omitempty"`
 }
 
 func cleanFingerprint(raw string) (string, bool) {
@@ -541,6 +543,7 @@ func BuildHubSecretStatus(env []HubSecretEnvProbe, overrides []HubSecretOverride
 	out := make([]HubSecretStatus, 0, len(hubManagedSecretNames)+len(hubBootstrapSecretNames))
 	for _, name := range hubManagedSecretNames {
 		st := HubSecretStatus{Name: name, Managed: true, Secret: !hubPlainConfigNames[name], Source: hubSecretSourceUnset}
+		st.Info = hubSecretInfoFor(name)
 		envFP, envSet := envByName[name]
 		st.EnvSet = envSet
 		if ov, has := ovByName[name]; has {
@@ -571,6 +574,7 @@ func BuildHubSecretStatus(env []HubSecretEnvProbe, overrides []HubSecretOverride
 	for _, name := range hubBootstrapSecretNames {
 		_, envSet := envByName[name]
 		st := HubSecretStatus{Name: name, Managed: false, Secret: true, Source: hubSecretSourceUnset, EnvSet: envSet}
+		st.Info = hubSecretInfoFor(name)
 		if envSet {
 			st.Source = hubSecretSourceEnv
 		}

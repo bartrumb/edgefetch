@@ -66,6 +66,16 @@ export interface HubSecretStatus {
   envSet: boolean;
   updatedAt: number | null;
   updatedBy: string | null;
+  /** Go-owned explanation for the /admin info button (`internal/mcpfed/hub_secret_info.go`). */
+  info?: HubSecretInfo;
+}
+
+export interface HubSecretInfo {
+  name: string;
+  what: string;
+  benefit: string;
+  obtain: string;
+  url?: string;
 }
 
 export interface HubSecretCatalog {
@@ -74,6 +84,7 @@ export interface HubSecretCatalog {
   urlNames: string[];
   plainConfig: string[];
   maxValueBytes: number;
+  info: HubSecretInfo[];
 }
 
 export type HubSecretFailure = {

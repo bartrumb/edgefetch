@@ -17,7 +17,7 @@ OB_REPO="https://github.com/openbenchmarks-labs/OB-Company-News.git"
 OB_SHA="3795e8cc801e61b360e39e0721eaf51da8c98ed6"
 DATASET_SHA="cc30689f26647d28a673bbaa7b2f18dd2630e70d"
 DATASET_URL="https://huggingface.co/datasets/openbenchmarks/OB-Company-News/resolve/$DATASET_SHA/data/eval.jsonl"
-ENDPOINTS="edgefetch,tavily_basic,tavily_advanced,firecrawl,tinyfish"
+ENDPOINTS="edgefetch,edgefetch_serper,tavily_basic,tavily_advanced,firecrawl,tinyfish"
 LIMIT=0
 SEARCH_ONLY=""
 

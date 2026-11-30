@@ -40,7 +40,9 @@ def _parse(payload: Any) -> list[Hit]:
     return hits
 
 
-def setup(name: str, *, mode: str = "rrf") -> WebAdapter:
+def setup(name: str, *, mode: str = "rrf", providers: list[str] | None = None) -> WebAdapter:
+    """`providers` restricts EdgeFetch to those upstreams (for example ["serper"]) for an upstream A/B."""
+
     def build(case: Case):
         base = os.environ["EDGEFETCH_URL"].rstrip("/")
         headers = {
@@ -48,6 +50,8 @@ def setup(name: str, *, mode: str = "rrf") -> WebAdapter:
             "Content-Type": "application/json",
         }
         body = {"query": case.question, "maxResults": 10, "mode": mode, "noCache": True}
+        if providers:
+            body["providers"] = list(providers)
         return "POST", f"{base}/v1/search", headers, body, None, 45
 
     return WebAdapter(

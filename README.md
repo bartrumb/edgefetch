@@ -5,7 +5,13 @@
 [![Worker, SDKs & Adapters: MIT](https://img.shields.io/badge/Worker%2C%20SDKs%20%26%20Adapters-MIT-blue.svg)](LICENSE)
 [![Hub: FSL-1.1-MIT](https://img.shields.io/badge/Hub-FSL--1.1--MIT%20(Fair%20Source)-0ea5e9.svg)](hub/LICENSE)
 
-**EdgeFetch** turns URLs into clean Markdown and structured JSON for AI agents via CLI, `stdio` MCP, or HTTP — combining an **open-source worker, SDKs, and adapters ([MIT](LICENSE)), fair-source hub ([FSL-1.1](hub/LICENSE), `MIT` after two years)**. The worker and CLI ship as a single static Go binary with `1` external Go dependency ([`github.com/coder/websocket`](go.mod)), enforce `robots.txt` (RFC 9309) and `Content-Signal: ai-input` on every hop including redirects, stop immediately on the first CAPTCHA or anti-bot challenge, and pair with `56` readable declarative YAML site adapters in [`internal/extract/manifests/`](internal/extract/manifests) targeting public APIs, feeds, and pages.
+**EdgeFetch** turns URLs into clean Markdown and structured JSON for AI agents, through a CLI, a local `stdio` MCP server, or HTTP. The worker and CLI are one static Go binary with a single external dependency ([`github.com/coder/websocket`](go.mod)). They honour `robots.txt` (RFC 9309) and `Content-Signal: ai-input` on every hop, including redirects, and stop at the first CAPTCHA or anti-bot challenge instead of trying to get past it. **486** readable YAML site adapters in [`internal/extract/manifests/`](internal/extract/manifests) send pages to each site's official public API, feed or structured HTML instead.
+
+Licensing is split: the worker, CLI, SDKs and adapters are [MIT](LICENSE); the hub is fair source ([FSL-1.1](hub/LICENSE)), and each release becomes MIT two years after it ships.
+
+<p align="center">
+  <img src="docs/assets/demo.svg" alt="edgefetch scrape turning a crates.io page into Markdown via the official crates.io API" width="760">
+</p>
 
 > Polite by default: enforces `robots.txt` and `Content-Signal` on every hop, identifies itself honestly (with optional RFC 9421 Web Bot Auth signatures), stops on anti-bot challenges instead of bypassing them, and makes **zero** background telemetry or update-check calls unless explicitly opted in (`DO_NOT_TRACK=1` hard-disables both). When running the Hub (`hub/`), the Hub makes one conditional daily `GET` to [`https://easylist.to/easylist/easyprivacy.txt`](https://easylist.to/easylist/easyprivacy.txt) ([EasyPrivacy Licence](https://easylist.to/pages/licence.html)) to block third-party tracking subresources during headless Chromium renders; set `EDGEFETCH_TRACKER_LIST=off` to disable that fetch completely (`0` requests). Standalone CLI (`edgefetch scrape`), local `stdio` MCP (`edgefetch mcp`), and worker nodes never fetch the list.
 
@@ -22,7 +28,9 @@ brew install bartrumb/tap/edgefetch
 edgefetch scrape https://go.dev/doc/effective_go
 edgefetch scrape --json --query="concurrency" https://go.dev/doc/effective_go
 
-# Or wire local stdio MCP into Claude Code, Claude Desktop, Cursor, Windsurf, Gemini CLI, or Codex:
+# Or wire local stdio MCP into Claude Code, Claude Desktop, Cursor, Windsurf, Gemini CLI, or Codex
+# (preview the config edits first with --dry-run; `edgefetch <command> --help` never changes anything):
+edgefetch init --dry-run
 edgefetch init && edgefetch doctor
 ```
 
@@ -36,7 +44,8 @@ export CALLER_TOKEN="$(openssl rand -hex 24)" \
        AGENT_TOKEN="$(openssl rand -hex 24)" \
        VAULT_MASTER_KEY="$(openssl rand -hex 24)"
 docker compose up --build -d
-# Open http://127.0.0.1:8787/admin and sign in with $CALLER_TOKEN
+# Open http://127.0.0.1:8787/admin and sign in with $CALLER_TOKEN, or call the API directly:
+curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/json'   -d '{"url":"https://example.com"}' http://127.0.0.1:8787/v1/scrape
 ```
 
 ### 3. Optional Cloud & Home Assistant Deployments
@@ -61,12 +70,33 @@ docker compose up --build -d
 
 ---
 
+## We Use the Front Door
+
+Many sites that block scrapers publish an official API for the same data. EdgeFetch's adapters route a page URL to that API before fetching anything, so the agent gets the publisher's own structured record and the site sees one polite, identified request:
+
+| You ask for | EdgeFetch fetches |
+|---|---|
+| `https://stackoverflow.com/questions/<id>/...` | the [Stack Exchange API](https://api.stackexchange.com/docs) (`api.stackexchange.com/2.3/questions/<id>`) |
+| `https://crates.io/crates/<name>` | `https://crates.io/api/v1/crates/<name>` |
+| `https://www.npmjs.com/package/<name>` | the npm registry (`registry.npmjs.org/<name>`, falling back to the per-version document for very large packages) |
+| `https://news.ycombinator.com/item?id=<id>` | the official Hacker News API |
+
+When an API is disallowed by `robots.txt`, the adapter reads the robots-allowed public HTML instead. The response's `extractorId` names the adapter that served it. Adapters apply everywhere: `edgefetch scrape`, the local `edgefetch mcp`, and every hub. Browse every adapter with the `find_extractors` MCP tool or in [docs/ADAPTERS.md](docs/ADAPTERS.md).
+
+## Known Limitations
+
+- **No bypassing.** Pages behind logins, CAPTCHAs or anti-bot challenges come back as `blocked` with a suggestion (an official API or feed when one exists), not as content.
+- **Open-web search needs your own engine.** `search` queries the providers you configure (Serper, Brave, Tavily, a self-hosted SearXNG, and others), so result quality follows those engines. With none configured, open-web queries return `search_providers_not_configured`; only site-scoped queries (`site:example.com`, answered from the site's sitemap and `/llms.txt`), Wikipedia lookups and your own indexed collections still work.
+- **Politeness costs latency on some hosts.** A site whose `robots.txt` sets a long `Crawl-delay` is paced to that delay. EdgeFetch skips optional `/llms.txt` probes on those hosts, but the page fetch itself still waits.
+- **Very large npm packages.** When a package's full registry document exceeds 4 MiB, the npm adapter falls back to the per-version document, which has no README.
+- **JavaScript-heavy pages need a browser node.** The standalone binary renders with headless Chromium only when Chromium is installed (`edgefetch doctor` checks it).
+
 ## Core Design & Reproducible Properties
 
 - **Single-dependency Go data plane (`cmd/`, `internal/`):** `go list -m all` lists `1` external Go module (`github.com/coder/websocket`, `0` transitive dependencies, `CGO_ENABLED=0`). Handles HTTP/2 fetching, RFC 9309 `robots.txt` + `Content-Signal` checks, dial-time SSRF socket verification, streaming PDF parsing, local `stdio` MCP (`edgefetch mcp`), and standalone Go Hub mode (`edgefetch --mode=hub`).
 - **Dial-time SSRF & browser subresource isolation:** `politeness.RejectNonPublicPeer` inspects resolved peer IPs inside Go's `net.Dialer.Control` immediately before `connect()` (blocking DNS-rebinding TOCTOU against RFC 1918 LANs, loopback, CGNAT/Tailscale `100.64.0.0/10`, and `169.254.169.254`), while headless Chromium subresources are forced through an in-process loopback `CONNECT` proxy (`--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`).
 - **Your own hardware, never a shared proxy pool:** Outbound workers (`edgefetch --mode=agent`) dial *only* your own Hub URL using your private `AGENT_TOKEN` over TLS WebSockets (`WSS /agent/ws`), opening zero inbound ports on your LAN. Outbound requests originate from your worker's WAN IP (or Cloudflare's edge when using overflow) and are paced per host (at most 5 in flight per origin, dispatch starts at least 1 s apart) with `Retry-After` compliance.
-- **56 readable YAML site adapters ([`internal/extract/manifests/`](internal/extract/manifests)):** Pure-data YAML manifests (`MIT`) upgrade noisy HTML pages to public JSON/XML endpoints, registries, ATS job boards (Greenhouse, Ashby, Lever, Workday CXS), and structured HTML selectors while enforcing `robots.txt` on every hop and failing open to standard HTML extraction if an upstream schema changes. When a site blocks automated access via `robots.txt` or an anti-bot challenge, EdgeFetch stops immediately and returns a structured `blocked.suggestion` pointing to official public APIs or feeds.
+- **486 readable YAML site adapters ([`internal/extract/manifests/`](internal/extract/manifests)):** Pure-data YAML manifests (`MIT`) upgrade noisy HTML pages to public JSON/XML endpoints, registries, ATS job boards (Greenhouse, Ashby, Lever, Workday CXS), and structured HTML selectors while enforcing `robots.txt` on every hop and failing open to standard HTML extraction if an upstream schema changes. When a site blocks automated access via `robots.txt` or an anti-bot challenge, EdgeFetch stops immediately and returns a structured `blocked.suggestion` pointing to official public APIs or feeds.
 - **Optional Hub coordinator (`internal/hub/` & `hub/`):** For multi-node fleets, remote HTTP `/mcp`, BM25/FTS5 search collections, encrypted downstream MCP connector credentials (`AES-256-GCM`), and optional BYO-LLM `/v1/agent` workflows, the Hub runs either as the **same single Pure-Go binary (`edgefetch --mode=hub`, zero Node.js)** or at the edge on **Cloudflare Workers** (`hub/src/`, Hibernating Durable Objects + D1 + R2) with only `2` runtime npm packages in [`hub/package.json`](hub/package.json) (`jose`, `oauth4webapi`) plus the embedded pure-Go `edgefetch-core.wasm` engine. Multi-user GitHub OAuth sign-in is disabled by default until explicitly configured by the operator.
 
 <p align="center">
@@ -176,6 +206,8 @@ go test -bench=. -benchmem ./...
 
 Full extraction benchmark tables: **[bench/RESULTS.md](bench/RESULTS.md)**.
 
+**Against other services:** [`bench/compare/`](bench/compare/README.md) is a reproducible harness that runs the same search and fetch tasks through EdgeFetch, Tavily, Firecrawl and TinyFish and grades the answers blind. It needs your own API keys, and its results depend on which search providers each service is configured with, so run it yourself rather than trusting anyone's headline number (ours included).
+
 ---
 
 ## Documentation
@@ -185,7 +217,7 @@ Full extraction benchmark tables: **[bench/RESULTS.md](bench/RESULTS.md)**.
 - **Launch & Design Trade-Off FAQ:** **[docs/LAUNCH-FAQ.md](docs/LAUNCH-FAQ.md)**
 - **Detailed Comparison & When Not to Use EdgeFetch:** **[docs/COMPARISON.md](docs/COMPARISON.md)**
 - **Extraction & Token-Efficiency Benchmarks:** **[bench/RESULTS.md](bench/RESULTS.md)**
-- **Declarative YAML Site Adapter Guide (`56` manifests):** **[docs/ADAPTERS.md](docs/ADAPTERS.md)**
+- **Declarative YAML Site Adapter Guide (`486` manifests):** **[docs/ADAPTERS.md](docs/ADAPTERS.md)**
 - **Operations, OTLP Tracing, HA Mesh & MCP Reference:** **[docs/USAGE.md](docs/USAGE.md)**
 - **Hub ↔ Go Worker Wire Protocol:** **[docs/PROTOCOL.md](docs/PROTOCOL.md)**
 - **Go Concurrency & Internals:** **[docs/INTERNALS.md](docs/INTERNALS.md)**

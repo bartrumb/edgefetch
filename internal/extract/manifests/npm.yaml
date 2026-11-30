@@ -1,15 +1,14 @@
 # Shared Go + TypeScript Declarative Site Adapter: npm Package Registry
 #
 # npmjs.com package pages sit behind a Cloudflare bot challenge, so every page goes to the registry API instead.
-# The twin reads the per-version document (/{pkg}/latest, or /{pkg}/{version} for /v/<version> URLs), a few KB
-# for any package. The full packument (/{pkg}) carries every version ever published plus the README: 7 MB for
-# react, 31 MB for next, far past the 2 MiB JSON twin ceiling, so popular packages fell through to the challenged
-# page and failed. Per-version documents have no README; the extract still reads full-packument fields first, so
-# both shapes render.
+# The twin first reads the full packument (/{pkg}), which carries the README, up to the 4 MiB twin ceiling. Popular
+# packages outgrow it (7 MB for react, 31 MB for next: every version ever published), so the twin then falls back to
+# the per-version document (/{pkg}/latest, or /{pkg}/{version} for /v/<version> URLs), a few KB without the README.
+# The extract reads full-packument fields first and per-version root fields second, so both shapes render.
 id: npm-registry
 name: npm Package Registry
 category: developer
-description: "Upgrades npmjs.com package pages to registry.npmjs.org per-version metadata: version, description, license, TypeScript declarations, dependencies, homepage and repository."
+description: "Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, description, license, TypeScript declarations, dependencies, homepage, repository and README (README omitted for packages whose registry document exceeds 4 MiB)."
 domains:
   - npmjs.com
   - www.npmjs.com
@@ -34,7 +33,10 @@ routes:
             - param: requestedVer
               charset: url_seg
     twin:
-      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/{requestedVer}"
+      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}"
+      # The full packument (README included) when it fits the 4 MiB twin ceiling; the per-version document otherwise.
+      fallbackFetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/{requestedVer}"
+      maxBytes: 4194304
       kind: json
       accept: application/json
     extract:
@@ -210,7 +212,10 @@ routes:
             - param: pkg
               charset: npm_pkg
     twin:
-      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/latest"
+      fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}"
+      # The full packument (README included) when it fits the 4 MiB twin ceiling; the per-version document otherwise.
+      fallbackFetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}/latest"
+      maxBytes: 4194304
       kind: json
       accept: application/json
     extract:
@@ -385,7 +390,10 @@ routes:
             - param: requestedVer
               charset: url_seg
     twin:
-      fetchUrl: "https://registry.npmjs.org/{pkg}/{requestedVer}"
+      fetchUrl: "https://registry.npmjs.org/{pkg}"
+      # The full packument (README included) when it fits the 4 MiB twin ceiling; the per-version document otherwise.
+      fallbackFetchUrl: "https://registry.npmjs.org/{pkg}/{requestedVer}"
+      maxBytes: 4194304
       kind: json
       accept: application/json
     extract:
@@ -557,7 +565,10 @@ routes:
             - param: pkg
               charset: npm_pkg
     twin:
-      fetchUrl: "https://registry.npmjs.org/{pkg}/latest"
+      fetchUrl: "https://registry.npmjs.org/{pkg}"
+      # The full packument (README included) when it fits the 4 MiB twin ceiling; the per-version document otherwise.
+      fallbackFetchUrl: "https://registry.npmjs.org/{pkg}/latest"
+      maxBytes: 4194304
       kind: json
       accept: application/json
     extract:

@@ -1644,8 +1644,9 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   // 1. npm (@scope/pkg) -> registry.npmjs.org
   const npmTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/@cloudflare/workers-types/v/4.20260101.0');
   assert.equal(npmTwin?.id, 'npm-registry');
-  // A /v/<version> URL reads that version's document directly (a few KB) instead of the full packument.
-  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types/4.20260101.0');
+  // The full packument first (it carries the README); that version's own document if the packument is too large.
+  assert.equal(npmTwin?.fetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types');
+  assert.equal(npmTwin?.fallbackFetchUrl, 'https://registry.npmjs.org/@cloudflare%2Fworkers-types/4.20260101.0');
   const npmDoc = npmTwin?.formatTwin(
     JSON.stringify({
       name: '@cloudflare/workers-types',
@@ -1659,11 +1660,13 @@ test('V2-10: Modular Site Extractor Registry (18+ platforms: npm, crates.io, HF,
   assert.match(npmDoc?.markdown ?? '', /npm install @cloudflare\/workers-types/);
   assert.match(npmDoc?.markdown ?? '', /Promise<Response>/);
 
-  // Popular unscoped packages: the full packument is 7 MB (react) to 31 MB (next), past the 2 MiB JSON twin cap, so the
-  // twin reads the per-version /latest document and renders from its root fields.
+  // Popular unscoped packages: the full packument is 7 MB (react) to 31 MB (next), past the 4 MiB twin ceiling, so the
+  // twin falls back to the per-version /latest document and renders from its root fields.
   const reactTwin = resolveSiteExtractorTwin('https://www.npmjs.com/package/react');
   assert.equal(reactTwin?.id, 'npm-registry');
-  assert.equal(reactTwin?.fetchUrl, 'https://registry.npmjs.org/react/latest');
+  assert.equal(reactTwin?.fetchUrl, 'https://registry.npmjs.org/react');
+  assert.equal(reactTwin?.fallbackFetchUrl, 'https://registry.npmjs.org/react/latest');
+  assert.equal(reactTwin?.maxBytes, 4 * 1024 * 1024);
   const reactDoc = reactTwin?.formatTwin(
     JSON.stringify({
       name: 'react',
@@ -14056,4 +14059,30 @@ test('M6 P1 R5: BOM-prefixed JSON, JSON-array, XML, and anti-XSSI error shells a
     searchDb.close();
     metaDb.close();
   }
+});
+
+test('scrape skips the speculative llms.txt probe on site-adapter hosts unless asked', async () => {
+  const sentDiscover = async (payload: Record<string, unknown>): Promise<unknown> => {
+    let discover: unknown;
+    await executeScrapeCall({
+      payload,
+      env: {},
+      executeHubFetch: async (_target, rawBody) => {
+        const call = JSON.parse(rawBody) as { options?: { discoverLlms?: unknown }; requests: Array<{ url: string }> };
+        discover ??= call.options?.discoverLlms;
+        return {
+          status: 200,
+          via: 'agent',
+          bodyText: JSON.stringify({
+            results: [{ id: 'scrape-1', url: call.requests[0]!.url, status: 200, outcome: 'ok', contentType: 'text/html', body: '<html><body><main><h1>Page</h1><p>Body copy for the page.</p></main></body></html>' }],
+          }),
+        };
+      },
+    });
+    return discover;
+  };
+  const adapterUrl = 'https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO';
+  assert.equal(await sentDiscover({ url: adapterUrl }), false, 'adapter host must not auto-probe /llms.txt');
+  assert.equal(await sentDiscover({ url: adapterUrl, discoverLlmsTxt: true }), true, 'explicit discoverLlmsTxt still probes');
+  assert.equal(await sentDiscover({ url: 'https://plain-docs.example.org/guide/start' }), true, 'non-adapter host keeps auto discovery');
 });

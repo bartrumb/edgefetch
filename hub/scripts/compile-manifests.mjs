@@ -751,7 +751,7 @@ const SCHEMA_KEYS = {
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
     'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
-    'method', 'requestBody', 'contentType', 'headers', 'maxBytes',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
   detectOnly: new Set([
@@ -1061,6 +1061,30 @@ function validateTwin(manifest, twin, ctxPath) {
   const fu = twin.fetchUrl;
   if (typeof fu !== 'string' || !fu.trim()) {
     throw new Error(`${ctxPath}.fetchUrl: required`);
+  }
+  if (twin.fallbackFetchUrl !== undefined) {
+    // Fetched when the primary twin yields nothing (e.g. over maxBytes). It must be an absolute HTTPS template on the
+    // same host as fetchUrl, so a fallback can never reach a domain the primary twin was not vetted for.
+    const fb = twin.fallbackFetchUrl;
+    if (
+      typeof fb !== 'string' ||
+      !fb.startsWith('https://') ||
+      fb.includes('\\') ||
+      /%5c/i.test(fb) ||
+      fb.includes('{host}') ||
+      fb.includes('{origin}') ||
+      fu === '{requestUrl}'
+    ) {
+      throw new Error(`${ctxPath}.fallbackFetchUrl: must be an absolute https:// URL template beside an absolute fetchUrl`);
+    }
+    const sampleOf = (t) => t.replace(/\{[A-Za-z0-9_]+\}/g, 'sample');
+    if (
+      !isSafePublicHost(sampleOf(fb)) ||
+      !fu.startsWith('https://') ||
+      new URL(sampleOf(fb)).hostname.toLowerCase() !== new URL(sampleOf(fu)).hostname.toLowerCase()
+    ) {
+      throw new Error(`${ctxPath}.fallbackFetchUrl: must stay on the same host as fetchUrl ("${fb}")`);
+    }
   }
   if (fu !== '{requestUrl}') {
     if (fu.includes('\\') || /%5c/i.test(fu)) {

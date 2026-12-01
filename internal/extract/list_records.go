@@ -712,10 +712,9 @@ func (s *listScan) detectChildRowSigGo(g *listGroup) string {
 	var itemText int64
 	for _, it := range g.items {
 		itemText += int64(s.infos[it].textLen)
-		stack := []*domNodeDOM{}
-		for _, c := range s.infos[it].node.children {
-			stack = append(stack, c)
-		}
+		// Same order as the former element-by-element loop; appending to a fresh slice copies, so popping never
+		// touches the DOM's own children slice.
+		stack := append([]*domNodeDOM{}, s.infos[it].node.children...)
 		for len(stack) > 0 {
 			n := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]

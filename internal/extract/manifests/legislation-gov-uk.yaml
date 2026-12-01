@@ -34,7 +34,7 @@ exampleUrls:
   - https://www.legislation.gov.uk/uksi/2018/1144/contents/made
 
 htmlRoutes:
-  - id: legislation-gov-uk-document
+  - id: legislation-gov-uk
     match:
       exactSegments: false
       # Every path segment: letters, digits, dash or underscore (dates like 2020-01-01, crossheading slugs, regnal

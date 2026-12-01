@@ -2,7 +2,6 @@ package hub
 
 import (
 	"encoding/json"
-	"fmt"
 	"maps"
 	"net/http"
 	"strings"
@@ -198,12 +197,16 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 		if !okBody {
 			return
 		}
-		out, status := h.ExecuteExtract(r.Context(), payload, r.Header, pr.EffectiveOwnerID())
+		out, _, status := h.ExecuteExtract(r.Context(), payload, r.Header, pr.EffectiveOwnerID())
 		if status >= 400 {
 			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "extract_failed")})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "data": out["data"], "results": out["results"]})
+		// Like the Cloudflare hub: the extract answer, with Firecrawl's success flag and the answer again as data.
+		v2 := maps.Clone(out)
+		v2["success"] = true
+		v2["data"] = out
+		writeJSON(w, http.StatusOK, v2)
 
 	case subPath == "/agent" && r.Method == http.MethodPost:
 		pr, ok := h.requireScope(w, r, "crawl:fetch")
@@ -350,28 +353,15 @@ func (h *RouteHandler) handleTavilyCompat(w http.ResponseWriter, r *http.Request
 			writeJSON(w, http.StatusBadRequest, map[string]any{"detail": map[string]any{"error": "urls must contain 1..20 URLs"}})
 			return
 		}
-		results := make([]map[string]any, 0, len(urls))
-		failed := make([]map[string]any, 0)
-		for _, u := range urls {
-			scOut, _, st := h.ExecuteScrape(r.Context(), ScrapeRequest{URL: u}, r.Header, pr.EffectiveOwnerID())
-			if okVal, _ := scOut["ok"].(bool); st == http.StatusOK && okVal {
-				results = append(results, map[string]any{
-					"url":         u,
-					"raw_content": strField(scOut["markdown"]),
-				})
-			} else {
-				failed = append(failed, map[string]any{
-					"url":   u,
-					"error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]), fmt.Sprintf("status_%d", st)),
-				})
-			}
+		// Like the Cloudflare hub: the passages of POST /v1/extract, as Tavily's results and failed_results.
+		extractPayload := maps.Clone(payload)
+		extractPayload["urls"] = urls
+		out, _, status := h.ExecuteExtract(r.Context(), extractPayload, r.Header, pr.EffectiveOwnerID())
+		if status != http.StatusOK {
+			writeJSON(w, status, out)
+			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":             true,
-			"results":        results,
-			"failed_results": failed,
-			"response_time":  time.Since(started).Seconds(),
-		})
+		writeJSON(w, http.StatusOK, map[string]any{"results": out["results"], "failed_results": out["failedResults"]})
 
 	case "/map":
 		if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {

@@ -8,15 +8,17 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
-	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
 
 // HandleExtract serves `POST /v1/extract`.
@@ -29,12 +31,17 @@ func (h *RouteHandler) HandleExtract(w http.ResponseWriter, r *http.Request) {
 	if !okBody {
 		return
 	}
-	out, status := h.ExecuteExtract(r.Context(), payload, r.Header, p.EffectiveOwnerID())
+	out, via, status := h.ExecuteExtract(r.Context(), payload, r.Header, p.EffectiveOwnerID())
+	if via != "" {
+		w.Header().Set("X-Crawler-Via", via)
+	}
 	writeJSON(w, status, out)
 }
 
-// ExecuteExtract scrapes 1..10 URLs and runs BYO-LLM or deterministic structured extraction.
-func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, int) {
+// ExecuteExtract returns the passages of 1..20 URLs that best match a query (BM25, internal/passages), as the
+// Cloudflare hub's `POST /v1/extract` does. Without a query it returns each page's first passages. Structured JSON
+// extraction with a schema is `POST /v1/agent`.
+func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, string, int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.extract", 1, nil)
 	statusOut := http.StatusOK
 	defer func() { span.End(statusOut < 400, "") }()
@@ -45,59 +52,158 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 			urls = []string{strings.TrimSpace(single)}
 		}
 	}
-	if len(urls) == 0 || len(urls) > 10 {
+	if len(urls) == 0 || len(urls) > 20 {
 		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must contain 1 to 10 URLs"}, statusOut
+		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must be an array of 1..20 public https:// URLs"}, "hub", statusOut
 	}
-	prompt, _ := payload["prompt"].(string)
-	schema, _ := payload["schema"].(map[string]any)
+	query := strings.TrimSpace(strField(payload["query"]))
+	chunksPerSource := intField(payload["chunksPerSource"], 3, 1, 10)
+	wantRaw, _ := payload["includeRawContent"].(bool)
+	if raw, ok := payload["include_raw_content"].(bool); ok && raw {
+		wantRaw = true
+	}
 	colID := strings.TrimSpace(strField(payload["collectionId"]))
-	llmCfgOut := agentloop.ResolveLLMConfig(agentloop.ResolveLLMConfigInput{
-		Env:        h.llmEnvConfig(),
-		RequestLLM: rawJSONField(payload["llm"]),
-		SelfHost:   hostOfURL(h.publicOriginOf(nil)),
-	})
+	queryTerms := passages.QueryTerms(query)
 
-	items := make([]map[string]any, 0, len(urls))
-	var combinedMD strings.Builder
-	var firstTitle string
+	results := []map[string]any{}
+	failed := []map[string]any{}
+	via := ""
 	for _, rawU := range urls {
-		scOut, _, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, skipRouteSpan: true}, hdr, ownerID)
-		md := strField(scOut["markdown"])
-		title := strField(scOut["title"])
-		scMeta, _ := scOut["metadata"].(map[string]any)
-		desc := strField(scMeta["description"])
-		if firstTitle == "" {
-			firstTitle = title
+		scOut, scVia, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, Formats: []any{"markdown"}, skipRouteSpan: true}, hdr, ownerID)
+		if okVal, _ := scOut["ok"].(bool); !okVal || scSt != http.StatusOK {
+			item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "error": firstNonEmpty(strField(scOut["error"]), strField(scOut["outcome"]), "not_fetched")}
+			if msg := firstNonEmpty(strField(scOut["message"]), strField(scOut["problem"])); msg != "" {
+				item["message"] = msg
+			}
+			for _, k := range []string{"retryable", "waf", "blocked"} {
+				if v, ok := scOut[k]; ok {
+					item[k] = v
+				}
+			}
+			failed = append(failed, item)
+			continue
 		}
+		via = firstNonEmpty(via, scVia)
+		md := strings.TrimSpace(strField(scOut["markdown"]))
+		finalURL := firstNonEmpty(strField(scOut["finalUrl"]), rawU)
+		title := strField(scOut["title"])
 		if colID != "" && md != "" {
+			scMeta, _ := scOut["metadata"].(map[string]any)
 			h.ingestCollectionDoc(ctx, CollectionDocInput{
 				CollectionID: colID, OwnerID: ownerID, Visibility: firstNonEmpty(strField(payload["visibility"]), "public"),
 				DocumentID: "extract:" + sha256HexStr(ownerID + ":" + rawU)[:24], PageID: sha256HexStr(ownerID + ":" + rawU)[:24],
-				URL: rawU, Title: firstNonEmpty(title, rawU), Description: desc, Markdown: md, FetchedAtMs: time.Now().UnixMilli(),
+				URL: rawU, Title: firstNonEmpty(title, rawU), Description: strField(scMeta["description"]), Markdown: md, FetchedAtMs: time.Now().UnixMilli(),
 			})
 		}
-		combinedMD.WriteString("## " + rawU + "\n" + md + "\n\n")
-		doc := extract.ExtractedDocumentFull{Title: title, Description: desc, Markdown: md}
-		detData, matched, unfilled := extract.ExtractStructuredJSONFromPageWithDiagnostics("", doc, schema, prompt)
-		if scOut["schemaOrg"] != nil && len(detData) == 0 {
-			detData["schemaOrg"] = scOut["schemaOrg"]
+		item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "cached": scOut["cached"] == true}
+		if finalURL != rawU {
+			item["finalUrl"] = finalURL
 		}
-		items = append(items, map[string]any{"url": rawU, "status": scSt, "data": detData, "matchedFields": matched, "unfilledFields": unfilled})
+		if title != "" {
+			item["title"] = title
+		}
+		for _, k := range []string{"extractorId", "contentState", "contentSource", "renderedVia"} {
+			if v := strField(scOut[k]); v != "" {
+				item[k] = v
+			}
+		}
+		all := passages.Split(md, passages.DefaultChunkChars, passages.DefaultChunkOverlap)
+		matched := 0
+		if query != "" && len(queryTerms) > 0 {
+			present := map[string]bool{}
+			for _, c := range all {
+				for _, t := range passages.Tokens(c) {
+					present[t] = true
+				}
+			}
+			for _, q := range queryTerms {
+				if present[q] {
+					matched++
+				}
+			}
+		}
+		if query != "" && matched == 0 {
+			item["matchedQueryTerms"] = 0
+			item["noRelevantMatch"] = true
+			item["score"] = 0
+			item["note"] = "Zero query terms matched any extracted passage on this page."
+			if wantRaw {
+				item["rawContent"] = md
+			}
+			item["chunks"] = []passages.Chunk{}
+			results = append(results, item)
+			continue
+		}
+		var selected []passages.Chunk
+		if query != "" {
+			for _, c := range passages.Rank(all, query, chunksPerSource) {
+				if c.Score > 0 {
+					selected = append(selected, c)
+				}
+			}
+			item["matchedQueryTerms"] = matched
+			item["score"] = 0.0
+			if len(selected) > 0 {
+				item["score"] = selected[0].Score
+			}
+		} else {
+			for _, c := range all[:min(chunksPerSource, len(all))] {
+				c.Score = 1
+				selected = append(selected, c)
+			}
+		}
+		if selected == nil {
+			selected = []passages.Chunk{}
+		}
+		if wantRaw {
+			if query == "" {
+				item["rawContent"] = md
+			} else {
+				ordered := append([]passages.Chunk(nil), selected...)
+				sort.Slice(ordered, func(i, j int) bool { return ordered[i].Ordinal < ordered[j].Ordinal })
+				parts := make([]string, 0, len(ordered))
+				for _, c := range ordered {
+					if c.Heading != "" && !reHeadingStart.MatchString(strings.TrimLeft(c.Text, " \t\r\n")) {
+						parts = append(parts, "## "+c.Heading+"\n"+c.Text)
+					} else {
+						parts = append(parts, c.Text)
+					}
+				}
+				item["rawContent"] = strings.Join(parts, "\n\n...\n\n")
+			}
+		}
+		item["chunks"] = selected
+		results = append(results, item)
 	}
+	out := map[string]any{"ok": true, "results": results, "failedResults": failed}
+	if query != "" {
+		out["query"] = query
+	}
+	if colID != "" {
+		out["collectionId"] = colID
+	}
+	return out, firstNonEmpty(via, "hub"), http.StatusOK
+}
 
-	firstMap, _ := items[0]["data"].(map[string]any)
-	var finalData any = firstMap
-	mode := "deterministic"
-	if llmCfgOut.OK && llmCfgOut.Config != nil {
-		if llmData, viaLLM := agentloop.ExtractJSONWithOptionalLLM(
-			ctx, combinedMD.String(), firstTitle, urls[0], prompt, schema, firstMap, llmCfgOut.Config, h.llmTransportFor(ctx, *llmCfgOut.Config),
-		); viaLLM && llmData != nil {
-			finalData = llmData
-			mode = "llm"
+var reHeadingStart = regexp.MustCompile(`^#{1,6}\s`)
+
+func intAny(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
+	}
+	return 0
+}
+
+func firstPositive(vals ...int) int {
+	for _, v := range vals {
+		if v > 0 {
+			return v
 		}
 	}
-	return map[string]any{"ok": true, "mode": mode, "data": finalData, "results": items}, http.StatusOK
+	return 0
 }
 
 // HandleMap serves `POST /v1/map`.

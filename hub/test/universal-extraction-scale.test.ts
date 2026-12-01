@@ -974,6 +974,29 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
     /cssText: must be string\[\]/,
   );
 
+  // htmlRoutes[].sections decode in Go as {heading, textVar} only (unknown fields disallowed): any other key must be
+  // refused at compile time, or one manifest would stop Go and the WASM engine from loading compiled.json at all.
+  const sectionManifest = (section: Record<string, unknown>) => ({
+    id: 'section-keys',
+    name: 'Section Keys',
+    category: 'developer',
+    description: 'htmlRoute section key check.',
+    domains: ['sections.example.com'],
+    exampleUrls: ['https://sections.example.com/post'],
+    htmlRoutes: [
+      {
+        id: 'doc',
+        match: { minSegments: 1 },
+        mode: 'dom',
+        vars: { title: { cssText: ['h1'] }, body: { cssText: ['main'] } },
+        titleTemplate: '{title}',
+        sections: [section],
+      },
+    ],
+  });
+  assert.throws(() => validateManifest(sectionManifest({ heading: 'Body', textVar: 'body', whenVar: 'body' }), 's.yaml'), /unknown key|not allowed|whenVar/);
+  validateManifest(sectionManifest({ heading: 'Body', textVar: 'body' }), 's-ok.yaml');
+
   // [MEDIUM-1] `distillCapturedJsonResponses` rejects missing/empty `url` and normalizes `structured.endpoint`
   const missingUrlCaptured = distillCapturedJsonResponses(
     [

@@ -975,6 +975,9 @@ func (c *Crawler) runRequestWithRedirects(
 	prevHost := ""
 	totalAttempts := 0
 	anyBotSigned := false
+	// visitedHops holds every URL requested in this redirect chain. The crawler sends no cookies between hops, so a
+	// Location that points back at one of them repeats forever: stop at once instead of spending the full hop budget.
+	visitedHops := map[string]bool{curURLStr: true}
 
 	for hop := 0; hop <= MaxRedirects; hop++ {
 		parsedCur, err := url.Parse(curURLStr)
@@ -1180,7 +1183,17 @@ func (c *Crawler) runRequestWithRedirects(
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
-			curURLStr = parsedCur.ResolveReference(locURL).String()
+			nextURLStr := parsedCur.ResolveReference(locURL).String()
+			if visitedHops[nextURLStr] {
+				res.Outcome = classify.OutcomeError
+				res.Problem = "redirect loop: " + RedactEmbeddedURLs(nextURLStr) + " was already requested in this chain"
+				res.Body = ""
+				res.DurationMs = c.Now().Sub(started).Milliseconds()
+				c.logResult(ctx, log, origReq, res)
+				return res, false
+			}
+			visitedHops[nextURLStr] = true
+			curURLStr = nextURLStr
 			continue
 		}
 

@@ -522,6 +522,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	var (
 		cAuto       *Crawler
 		redirTarget string
+		selfHits    int
 	)
 	cAuto, _ = newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -535,6 +536,13 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		case "/loop":
 			hopN, _ := strconv.Atoi(r.URL.Query().Get("n"))
 			http.Redirect(w, r, fmt.Sprintf("/loop?n=%d", hopN+1), http.StatusFound)
+		case "/self":
+			selfHits++
+			http.Redirect(w, r, "/self", http.StatusMovedPermanently)
+		case "/ab-a":
+			http.Redirect(w, r, "/ab-b", http.StatusFound)
+		case "/ab-b":
+			http.Redirect(w, r, "/ab-a", http.StatusFound)
 		case "/bot-hop0":
 			cAuto.SetBotSigner(nil)
 			http.Redirect(w, r, "/bot-hop1", http.StatusFound)
@@ -576,6 +584,16 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	rMore5 := cAuto.Run(context.Background(), []Request{{ID: "m5", URL: "http://a.test/loop?n=0", Kind: classify.KindPage}}, Options{PauseMs: 1})
 	if !strings.Contains(rMore5[0].Problem, "more than 5 redirects") {
 		t.Fatalf("expected >5 redirects error, got %+v", rMore5[0])
+	}
+	// A Location pointing back at a URL already requested in the chain stops at once (no cookies are sent between
+	// hops, so it would repeat until the hop budget runs out).
+	rSelf := cAuto.Run(context.Background(), []Request{{ID: "self", URL: "http://a.test/self", Kind: classify.KindPage}}, Options{PauseMs: 1})
+	if !strings.Contains(rSelf[0].Problem, "redirect loop") || selfHits != 1 {
+		t.Fatalf("expected an immediate redirect loop after 1 request, got %d requests: %+v", selfHits, rSelf[0])
+	}
+	rAB := cAuto.Run(context.Background(), []Request{{ID: "ab", URL: "http://a.test/ab-a", Kind: classify.KindPage}}, Options{PauseMs: 1})
+	if !strings.Contains(rAB[0].Problem, "redirect loop") {
+		t.Fatalf("expected an A->B->A redirect loop, got %+v", rAB[0])
 	}
 	rBadLoc := cAuto.Run(context.Background(), []Request{{ID: "bl", URL: "http://a.test/bad-loc", Kind: classify.KindPage}}, Options{PauseMs: 1})
 	if rBadLoc[0].Outcome != classify.OutcomeError || !strings.Contains(rBadLoc[0].Problem, "Location") {

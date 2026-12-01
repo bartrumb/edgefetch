@@ -18,7 +18,7 @@
  */
 import type { EventDetailMap, HubEventInput } from './activity-log';
 import { sanitizeDetails } from './activity-log';
-import { openWithVaultKeyAead, sealWithVaultKeyAead } from './mcp-vault';
+import { openWithVaultKeyAead, resetVaultMemosForTests, sealWithVaultKeyAead, validateVaultMasterKey } from './mcp-vault';
 import type { SqlStorageLike } from './oauth';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -168,33 +168,23 @@ async function sha256Fingerprint(value: string): Promise<string> {
   return hex;
 }
 
-// The overlay runs on every request (index.ts default.fetch), so the engine call that validates the key must not: it
-// would start the WASM runtime on every request, /health included. The result depends only on the key, which is fixed
-// for the isolate's lifetime, so the last answer is reused. Only the most recent key is kept.
-let validatedKeyMemo: { input: string; result: { ok: true; key: string } | HubSecretFailure } | null = null;
-
+// The overlay runs on every request (index.ts default.fetch), so it must not call the engine there. The key check is
+// memoized per isolate (shared with mcp-vault.ts), and applyHubSecretOverlay only asks for it when stored overrides
+// exist: a hub with no overrides never starts the engine for the overlay, not even on a fresh isolate's first request.
 function validateKey(vaultMasterKey: string | undefined): { ok: true; key: string } | HubSecretFailure {
-  const input = vaultMasterKey ?? '';
-  if (validatedKeyMemo && validatedKeyMemo.input === input) return validatedKeyMemo.result;
-  const res = callCoreWasm<{ ok: boolean; key?: string; message?: string }>('mcp_vault_validate_master_key', {
-    vaultMasterKey: input,
-  });
-  const result: { ok: true; key: string } | HubSecretFailure =
-    !res.ok || !res.key
-      ? {
-          ok: false,
-          status: 503,
-          error: 'vault_master_key_unconfigured',
-          message: 'VAULT_MASTER_KEY must be configured (>= 24 random characters) before Hub secret overrides can be stored.',
-        }
-      : { ok: true, key: res.key };
-  validatedKeyMemo = { input, result };
-  return result;
+  const res = validateVaultMasterKey(vaultMasterKey);
+  if (res.ok) return res;
+  return {
+    ok: false,
+    status: 503,
+    error: 'vault_master_key_unconfigured',
+    message: 'VAULT_MASTER_KEY must be configured (>= 24 random characters) before Hub secret overrides can be stored.',
+  };
 }
 
 /** Test hook: forget the memoized key validation so the next call asks the engine again. */
 export function resetValidatedKeyMemoForTests(): void {
-  validatedKeyMemo = null;
+  resetVaultMemosForTests();
 }
 
 interface OverlayCacheEntry {
@@ -245,9 +235,10 @@ async function decryptRow(cleanKey: string, row: HubSecretRow): Promise<string |
   return verified.ok && typeof verified.value === 'string' ? verified.value : null;
 }
 
+/** `cleanKey` is a string, or a function asked only when there are stored rows to decrypt (null: key unusable). */
 async function loadOverlay(
   store: HubSecretsStore,
-  cleanKey: string,
+  cleanKey: string | (() => string | null),
   cacheKey: HubCacheKey,
   now: number,
 ): Promise<OverlayCacheEntry> {
@@ -260,8 +251,11 @@ async function loadOverlay(
     const rows = await store.listHubSecretRows();
     const values: Record<string, string> = {};
     const failed: string[] = [];
+    const key = rows.length === 0 ? '' : typeof cleanKey === 'string' ? cleanKey : cleanKey();
+    // No usable key: apply nothing, and cache nothing, so a later call with a valid key still loads the rows.
+    if (key === null) return { expiresAt: 0, values, failed };
     for (const row of rows) {
-      const value = await decryptRow(cleanKey, row);
+      const value = await decryptRow(key, row);
       if (value === null) {
         failed.push(row.name);
       } else {
@@ -291,11 +285,13 @@ export async function applyHubSecretOverlay<E extends object>(
   vaultMasterKey: string | undefined,
   opts: { cacheKey?: HubCacheKey; now?: number } = {},
 ): Promise<E> {
-  const key = validateKey(vaultMasterKey);
-  if (!key.ok) return env;
+  const lazyKey = () => {
+    const key = validateKey(vaultMasterKey);
+    return key.ok ? key.key : null;
+  };
   let entry: OverlayCacheEntry;
   try {
-    entry = await loadOverlay(store, key.key, opts.cacheKey ?? 'default', opts.now ?? Date.now());
+    entry = await loadOverlay(store, lazyKey, opts.cacheKey ?? 'default', opts.now ?? Date.now());
   } catch {
     return env;
   }

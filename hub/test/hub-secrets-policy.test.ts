@@ -410,7 +410,7 @@ test('access policy: MCP server shares resolve to the owner row, default deny, n
   assert.equal((await resolveMcpServerForCaller({ ...opts, callerUserId: 'gh_2', ref: 'crm' })).ok, false);
 });
 
-test('hub secrets: the per-request overlay validates VAULT_MASTER_KEY in the engine once per isolate, not on every request', async () => {
+test('hub secrets: the per-request overlay validates VAULT_MASTER_KEY in the engine once per isolate, and not at all with no overrides stored', async () => {
   invalidateHubSecretsCache();
   resetValidatedKeyMemoForTests();
   const { sql } = freshDb();
@@ -418,14 +418,30 @@ test('hub secrets: the per-request overlay validates VAULT_MASTER_KEY in the eng
   const env = { VAULT_MASTER_KEY: KEY, SERPER_API_KEY: 'env-serper' };
   countWasmCallsForTests(true);
   try {
+    // No overrides stored: nothing to decrypt, so the overlay never asks the engine about the key.
     for (let i = 0; i < 25; i++) await applyHubSecretOverlay(env, store, KEY, { now: 1_000 + i });
+    assert.deepEqual(Object.fromEntries(countWasmCallsForTests(false)), {}, 'no engine call while no overrides are stored');
+
+    const stored = await setHubSecret({ store, vaultMasterKey: KEY, name: 'SERPER_API_KEY', value: 'override', actorUserId: 'gh_1', now: 1_500 });
+    assert.equal(stored.ok, true);
+    invalidateHubSecretsCache();
+    resetValidatedKeyMemoForTests();
+
+    // With an override stored, the key is validated once for 25 overlays, and the override applies.
+    countWasmCallsForTests(true);
+    let applied: typeof env = env;
+    for (let i = 0; i < 25; i++) applied = await applyHubSecretOverlay(env, store, KEY, { now: 2_000 + i });
     const counts = countWasmCallsForTests(true);
     assert.equal(counts.get('mcp_vault_validate_master_key') ?? 0, 1, 'one engine validation for 25 overlays');
+    assert.equal(applied.SERPER_API_KEY, 'override');
 
-    // A different key (a rotated VAULT_MASTER_KEY) is validated again, and a bad one still fails closed.
-    await applyHubSecretOverlay(env, store, KEY + 'x', { now: 2_000 });
+    // A different key (a rotated VAULT_MASTER_KEY) is validated again and cannot decrypt the override, so the env
+    // value stays in effect; a bad one still fails closed.
+    invalidateHubSecretsCache();
+    const rotated = await applyHubSecretOverlay(env, store, KEY + 'x', { now: 3_000 });
     assert.equal(countWasmCallsForTests(true).get('mcp_vault_validate_master_key') ?? 0, 1);
-    const bad = await setHubSecret({ store, vaultMasterKey: 'short', name: 'SERPER_API_KEY', value: 'v', actorUserId: 'gh_1', now: 3_000 });
+    assert.equal(rotated.SERPER_API_KEY, 'env-serper');
+    const bad = await setHubSecret({ store, vaultMasterKey: 'short', name: 'SERPER_API_KEY', value: 'v', actorUserId: 'gh_1', now: 4_000 });
     assert.equal(bad.ok, false);
   } finally {
     countWasmCallsForTests(false);

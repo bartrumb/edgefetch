@@ -4585,6 +4585,22 @@ test('SEC-R2-B2: waf.ts and scrape-advanced.ts line and branch closure', async (
     assert.equal(normActs.actions.length, 8);
     assert.equal(normActs.actions[7]?.type, 'executeJavascript');
   }
+  // observe / hover and integer `ref` targets pass through; out-of-range or non-integer refs are dropped.
+  const refActs = normalizeInlineBrowserActions([
+    { type: 'observe' },
+    { type: 'click', ref: 3 },
+    { type: 'hover', ref: 300 },
+    { type: 'fill', ref: 0, value: 'x' },
+    { type: 'click', ref: 1.5 },
+    { type: 'click', ref: '2' },
+  ]);
+  assert.equal(refActs.ok, true);
+  if (refActs.ok) {
+    assert.deepEqual(
+      refActs.actions.map((a) => [a.type, a.ref]),
+      [['observe', undefined], ['click', 3], ['hover', 300], ['fill', undefined], ['click', undefined], ['click', undefined]],
+    );
+  }
 
   // parsePdfParserOptions & splitPdfPagesAndMarkers & encodeBodyToRawBase64
   assert.equal(parsePdfParserOptions(null).skipPdfParsing, false);

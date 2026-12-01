@@ -211,6 +211,7 @@ import {
   escapeGfmTaskListCheckboxesLinear,
   escapeMarkdownFallbackLinear,
   extractHtmlAttributesBySelectors,
+  extractListRecords,
   extractStructuredProduct,
   isAsciiSpaceOrTabOnly,
   isDisallowedMarkdownLinkDestination,
@@ -1716,6 +1717,7 @@ export type ScrapeFormatInput =
   | 'links'
   | 'images'
   | 'branding'
+  | 'records'
   | 'llmsTxt'
   | 'screenshot'
   | 'changes'
@@ -9289,7 +9291,11 @@ export async function executeScrapeCall(params: {
   if (extractorIdOut) {
     setActiveSpanAttribute('edgefetch.adapter_id', extractorIdOut, activeTracer ?? undefined);
   }
-  const rawAdapterRecords = customShopifyDoc?.records ?? extracted?.records ?? nonEmptyUniversalRecords;
+  const rawAdapterRecords =
+    customShopifyDoc?.records ??
+    extracted?.records ??
+    nonEmptyUniversalRecords ??
+    (stringFormats.has('records') && isHtmlBody && rawBodyStr ? extractListRecords(rawBodyStr, finalUrl) : undefined);
   const urlSafeAdapterRecords = rawAdapterRecords !== undefined ? sanitizeRecordUrlsDeep(rawAdapterRecords) : undefined;
   const adapterRecordsOut =
     urlSafeAdapterRecords !== undefined
@@ -10058,6 +10064,7 @@ export async function executeInteractCall(params: {
     index,
     type: String(a.type ?? ''),
     ...(typeof a.selector === 'string' ? { selector: a.selector } : {}),
+    ...(typeof a.ref === 'number' ? { ref: a.ref } : {}),
     ...(typeof a.url === 'string' ? { url: a.url } : {}),
     status,
     ...(error ? { error } : {}),
@@ -10308,6 +10315,9 @@ export async function executeInteractCall(params: {
         if (afterCheck.ok) base.afterUrl = afterCheck.normalized;
       }
       if (typeof goAct.effect === 'string') base.effect = goAct.effect;
+      if (goAct.dispatch === 'trusted' || goAct.dispatch === 'synthetic') base.dispatch = goAct.dispatch;
+      if (typeof goAct.elements === 'string') base.elements = goAct.elements.slice(0, 64_000);
+      if (typeof goAct.elementCount === 'number' && Number.isFinite(goAct.elementCount)) base.elementCount = Math.max(0, Math.floor(goAct.elementCount));
       if (typeof goAct.warning === 'string' && goAct.warning.trim()) interactWarnings.push(goAct.warning.trim());
     }
     const actType = String(a.type ?? '').toLowerCase();

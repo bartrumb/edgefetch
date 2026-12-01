@@ -1,6 +1,6 @@
 # Plan: the hub stops processing pages; nodes do it
 
-Status: proposal, measured 2026-11-30 on `main` at v2.8.38. Nothing here is built yet.
+Status: phases 0 and 1 are built; phases 2 to 5 are proposals. First measured 2026-11-30 on `main` at v2.8.38; free-plan limits and engine costs updated 2026-12-01.
 
 ## Goal
 
@@ -13,7 +13,7 @@ Status: proposal, measured 2026-11-30 on `main` at v2.8.38. Nothing here is buil
 
 Why:
 1. **Go first.** Processing then runs only in Go on the nodes, never in the hub's WASM copy of the engine.
-2. **The Workers free plan.** The hub stays inside 10 ms CPU per request and the 3 MB script limit (see "Does it fit the free plan").
+2. **The Workers free plan.** The hub stays inside 10 ms CPU per request (see "Does it fit the free plan"). Size is no longer a limit.
 3. **A smaller, simpler hub:** less WASM, no Worker-side fetching, and possibly no Workflows.
 
 ## How it works today
@@ -71,29 +71,26 @@ Today a node's built-in hub treats every relayed request as the owner (a random 
 
 ## Does it fit the free plan
 
-Limits: 3 MB compressed script, 10 ms CPU per request, 100k requests/day.
+Limits (Workers Free, checked 2026-12-01):
+- **10 ms CPU per request.** This is the limit that matters.
+- **The same 10 ms in Durable Objects and in each Workflow step.** The Durable Objects limits page says Workers limits apply to them, and the Workflows pricing page lists 10 ms per step on the free plan. Moving work into the coordinator or a Workflow does not buy CPU on the free plan; only nodes do.
+- 100k requests a day, 50 external subrequests per request, 5 cron triggers.
+- **Size is no longer a limit.** On 2026-09-04 Cloudflare removed the compressed-size caps (3 MB free, 10 MB paid). Both plans now allow 64 MiB uncompressed ([changelog](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/)). The hub is about 35 MB uncompressed (32.2 MB engine plus about 3 MB of JS), so it fits as it is.
 
-### Measured (2026-11-30)
+### What the engine costs in CPU (2026-12-01)
 
-**Size today (paid plan limit: 10 MB compressed):**
+Measured in Node 26 (the V8 engine workerd uses) against the release engine, `edgefetch-core.wasm` at 32.2 MB:
 
-| Piece | gzip |
+| Step | CPU |
 |---|---|
-| Production upload, wrangler "Total Upload" for v2.8.38 | **~8,970 KiB** |
-| Engine (`edgefetch-core.wasm`, 34.6 MB raw) | 8,416 KiB |
-| Hub JS, engine excluded | 679 KiB, or **537 KiB** after phase 0 (adapter list bundled once) |
+| Compile the module | 39-55 ms (part of isolate startup, limit 1 s) |
+| Start the Go runtime (`_initialize`), first engine call in an isolate | **31-46 ms** |
+| First `extract_html_full` in a fresh isolate, 36 KB page | **222-272 ms** |
+| Warm `extract_html_full`, same page | **about 28 ms** |
 
-So the full hub is about 1 MB from the paid-plan limit and roughly 3x over the free plan's 3 MB.
+So on the free plan, any request that calls the engine goes over 10 ms: on a fresh isolate because of the runtime start, and on a warm one as soon as it extracts a page. **The rule for a free-plan hub is that normal requests never call the engine.** Processing must run on nodes, and the control-plane routes the hub keeps must stay engine-free.
 
-**Where the engine's size goes** (built with symbols, code section by package):
-- Code: 25.9 MB raw. **`internal/extract` is 16.2 MB of it**: about 3,000 functions (site formatters, adapters, HTML extraction), none over 140 KiB. Then catalog 0.96 MB, runtime 0.77 MB, jobs 0.68 MB, mcpfed 0.62 MB, classify 0.33 MB, agentloop 0.30 MB.
-- Data: 7.9 MB raw. This includes the embedded adapter list (`compiled.json`, 146 KiB gzipped), which is **also** bundled in the hub's JS, and the public suffix list (45 KiB gzipped).
-
-**Ruled out:**
-- `wasm-opt` (Binaryen 132): `-O2` saves 0.7% gzipped and adds 3 minutes to the build; `-Oz` saves 0.2% and adds 7 minutes. Not worth it.
-- Removing the engine's copy of the adapter list now: saves 146 KiB, but phase 5 removes it anyway, so it isn't worth a cold-start cost and extra wiring today.
-
-**Estimate after phase 5:** the hub's engine keeps only control-plane packages (access policy, hub secrets, MCP vault and federation, registry, PSL). Dropping `internal/extract` and the processing packages that use it (catalog, jobs, company, agentloop, most of classify) removes well over two-thirds of the code. **That is the change that brings the hub under 3 MB. It must be measured, not assumed.**
+**Size work is no longer needed.** The size breakdown measured on 2026-11-30 (`internal/extract` is 16.2 MB of the engine's 25.9 MB of code) and the rejected `wasm-opt` passes no longer drive any decision. A control-plane-only engine (phase 5) still helps only if it starts faster than the full one; measure that before building it.
 
 **CPU per request on routes the hub keeps** (integration harness, real Worker code with SQLite Durable Object storage in the same process, warm, 200 requests per route):
 
@@ -110,10 +107,14 @@ So the full hub is about 1 MB from the paid-plan limit and roughly 3x over the f
 
 **Everything the hub keeps is under 1.6 ms, more than 6x under the limit.**
 
+**Engine calls on those routes** (2026-12-01, enforced by the `engine-free routes` test in `hub/test/hub-policy-integration.test.ts`, which counts every way into the engine):
+- **Warm isolate: none**, on every route above and on `/health`.
+- **Fresh isolate: none** on `/health`, discovery, `/v1/capabilities`, `/agents`, the admin page and `/openapi.json`. The first MCP or admin request resolves its caller's id once (`mcp_vault_resolve_user_id`), and `/admin/api/state` validates the vault key once (`mcp_vault_validate_master_key`). Both answers are then memoized for the isolate.
+
 ### Not proven yet (gates before calling it free-plan ready)
 
-1. **Engine cold start.** The first engine call in a fresh isolate starts the Go runtime (`_initialize`, wasm-bridge.ts:317-327), and that CPU counts against that request. **Measure it in workerd.** Fix: keep engine calls off normal request paths (cache policy evaluation and the vault-key check) so most isolates never start it.
-2. **The vault-key check runs on every request.** `applyHubSecretOverlay` calls `validateKey` → WASM `mcp_vault_validate_master_key` *before* its 30 s cache (hub-secrets.ts:280), so even `/health` starts the engine when `VAULT_MASTER_KEY` is set. Fix: memoize per isolate (phase 0).
+1. **Engine cold start in workerd.** Measured in Node at 31-46 ms (see above); confirm in workerd. The routes the hub keeps no longer call the engine on a warm isolate, and `/health` never does. The once-per-isolate calls on the first MCP or admin request remain; Cloudflare tolerates an isolate going over occasionally, so measure whether that is enough on a free account.
+2. **Done: the vault-key check no longer runs on every request.** #193 memoized it per isolate. Phase 0 (2026-12-01) made one memo serve both the overlay and the admin pages, and made the overlay ask for the key only when overrides are stored, so a hub with none never starts the engine for it. It also memoized `mcp_vault_resolve_user_id`, which ran on every MCP and admin request.
 3. **Large artifacts.** Reading an artifact unzips it and verifies SHA-256, and CPU grows with size up to 16 MiB. Fix: verify once when it is stored, serve verified artifacts without re-hashing, and cap slice sizes.
 4. **Requests per day.** Each processing request is a hub request plus a node reply, so 2 of the 100k.
 
@@ -121,12 +122,12 @@ So the full hub is about 1 MB from the paid-plan limit and roughly 3x over the f
 
 | Phase | Work | Done when |
 |---|---|---|
-| **0. Quick wins** (small, independent) | Import `compiled.json` once (−142 KiB gzip). Memoize the vault-key check per isolate. | Smaller bundle; `/health` makes no engine call |
+| **0. Quick wins** (built) | #193: import `compiled.json` once; memoize the vault-key check per isolate. 2026-12-01: one shared vault-key memo; the overlay validates the key only when overrides are stored; caller-id resolution memoized; the test hook counts every engine entry point; the `engine-free routes` test guards the control-plane routes. | No engine call on a warm isolate for the routes the hub keeps, and none ever on `/health` (test passes) |
 | **1. Hand-off for owner-level scrapes** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.8.37+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | One route (`/v1/scrape`) works end to end through a node with the switch on |
 | **2. Parity** | Run the existing `/v1`, MCP and compat suites with the switch on, against a Go node in the test harness. Close every gap in **Go** (the node's hub), never in TypeScript. | All suites pass in both modes |
 | **3. Storage and identity** | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
 | **4. Switch production** | Turn `NODE_PROCESSING` on for your hub; watch errors, latency and node load. | A week clean |
-| **5. Remove the hub's processing** | Delete the processing code paths and the container target. Build the hub's engine from a control-plane-only entry point, without `internal/extract`, catalog, jobs, company or agentloop. Drop unused Workflows. Measure size, warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails, gzip size over 2.5 MB fails. | Gates pass; free-plan deploy tested on a fresh account |
+| **5. Remove the hub's processing** | Delete the processing code paths and the container target. Build the hub's engine from a control-plane-only entry point, without `internal/extract`, catalog, jobs, company or agentloop. Drop unused Workflows. Measure size, warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails, and the `engine-free routes` test covers every route the hub keeps. Measure whether the smaller engine starts faster; size alone no longer matters. | Gates pass; free-plan deploy tested on a fresh account |
 
 ## Trade-offs
 

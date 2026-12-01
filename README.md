@@ -68,7 +68,7 @@ curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/j
   </a>
 </p>
 
-**Cloudflare notes.** The Deploy to Cloudflare button always creates a repository in your GitHub account and builds from it; that is how Cloudflare's button works. The hub's bundle (about 36 MiB uncompressed) fits Cloudflare's 64 MiB Worker size limit on every plan since September 2026, but the free plan's CPU limits (10 ms per request and per Durable Object call) are too tight for in-Worker extraction, so plan on the Workers Paid plan for real use. Either way, the deploy downloads the hub's prebuilt engine (`edgefetch-core.wasm`) and adapter list from the matching GitHub release and checks them against the release's Ed25519-signed checksums before deploying.
+**Cloudflare notes.** The Deploy to Cloudflare button always creates a repository in your GitHub account and builds from it; that is how Cloudflare's button works. The hub's bundle (about 36 MiB uncompressed) fits Cloudflare's 64 MiB Worker size limit on every plan since September 2026, but the free plan's CPU limits (10 ms per request and per Durable Object call) are too tight for in-Worker extraction, so plan on the Workers Paid plan for real use ([docs/HUB-NODE-PROCESSING-PLAN.md](docs/HUB-NODE-PROCESSING-PLAN.md)). Either way, the deploy downloads the hub's prebuilt engine (`edgefetch-core.wasm`) and adapter list from the matching GitHub release and checks them against the release's Ed25519-signed checksums before deploying.
 
 To deploy **without connecting GitHub**, use the release bundle and a Cloudflare login:
 

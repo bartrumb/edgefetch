@@ -21,6 +21,8 @@ import (
 func TestRelayRequestValidation(t *testing.T) {
 	for path, ok := range map[string]bool{
 		"/v1/scrape": true, "/v1/collections/c1/search": true, "/mcp": true, "/openapi.json": true,
+		"/v2/scrape": true, "/v2/map": true, "/compat/firecrawl/v2/scrape": true, "/compat/tavily/search": true,
+		"/v2": false, "/compat": false, "/v2/../admin": false, "/compat/../agent/ws": false, "/v3/scrape": false,
 		"/admin": false, "/admin/api/secrets": false, "/agent/ws": false, "/agent/reply": false, "/oauth/token": false,
 		"/": false, "": false, "v1/scrape": false, "/v1/../admin": false, `/v1/x\y`: false,
 	} {

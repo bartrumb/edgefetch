@@ -296,8 +296,9 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPToolPayload(out, isErr)
 
 	case "map":
-		out, _, st := h.ExecuteMap(ctx, args, hdr)
+		out, via, st := h.ExecuteMap(ctx, args, hdr)
 		isErr = st != http.StatusOK || out["ok"] == false
+		out["via"] = via // like the hub's map tool
 		return formatMCPToolPayload(out, isErr)
 
 	case "crawl":

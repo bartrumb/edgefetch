@@ -50,11 +50,9 @@ const (
 )
 
 var (
-	reSiteID        = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
-	reJobID         = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	reSHA256        = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	reHubSitemapLoc = regexp.MustCompile(`(?i)<loc>\s*(https?://[^<\s]+)\s*</loc>`)
-	reHubMdURL      = regexp.MustCompile(`\]\((https?://[^)\s]+)\)`)
+	reSiteID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	reJobID  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	reSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // scrapePayload aliases ScrapeRequest for backward test compatibility.

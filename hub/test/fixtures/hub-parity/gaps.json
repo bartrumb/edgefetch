@@ -1,23 +1,6 @@
 {
   "about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). Generated; do not edit by hand. Phase 2 is done when this is empty.",
   "gaps": {
-    "compat firecrawl map": [
-      "missing $.entries",
-      "order $.links"
-    ],
-    "compat tavily map": [
-      "extra $.ok",
-      "extra $.response_time",
-      "order $.results",
-      "value $.base_url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
-    ],
-    "mcp map": [
-      "missing $.content[0].entries",
-      "missing $.content[0].sources",
-      "missing $.content[0].via",
-      "order $.content[0].links",
-      "value $.content[0].url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
-    ],
     "mcp tools/list": [
       "extra $[] \"call_connected_mcp\"",
       "extra $[] \"discover_mcp_servers\"",
@@ -78,17 +61,11 @@
       "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/batch_\\u003cid\\u003e\""
     ],
     "v1 map": [
-      "missing $.entries",
-      "missing $.sources",
-      "order $.links",
-      "value $.url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
+      "value $.sources[1].outcome: want \"not_found\", got \"skip\"",
+      "value $.sources[4].outcome: want \"not_found\", got \"skip\""
     ],
     "v1 scrape 404 page": [
       "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 404\""
-    ],
-    "v2 map": [
-      "missing $.entries",
-      "order $.links"
     ]
   }
 }

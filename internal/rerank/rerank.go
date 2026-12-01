@@ -67,6 +67,59 @@ func AllowedModels() []string {
 	return out
 }
 
+// Choice is the rerank decision for one search request.
+type Choice struct {
+	// Model is the model to call; empty when reranking is off.
+	Model string `json:"model"`
+	// Explicit reports that the caller asked for reranking (so a missing key or bad model is an unhonored option).
+	Explicit bool `json:"explicit"`
+}
+
+// Choose resolves a request's `rerank` option against the operator default (SEARCH_RERANK_MODEL). The option is
+// raw JSON because callers send it loosely: MCP clients that do not know the field pass `false` as the string
+// "false". Absent or null uses the operator default; false, "false", "off", "no", "none" and "0" turn it off; true,
+// "true", "on", "yes" and "1" use the operator default or DefaultModel; any other string names a model (validated
+// later by BuildRequest, so an unknown name is reported, not silently swapped).
+func Choose(option json.RawMessage, operatorDefault string) Choice {
+	operatorDefault = strings.TrimSpace(operatorDefault)
+	raw := strings.TrimSpace(string(option))
+	if raw == "" || raw == "null" {
+		return Choice{Model: operatorDefault}
+	}
+	var v any
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		return Choice{Model: operatorDefault}
+	}
+	on := func() Choice {
+		if operatorDefault != "" {
+			return Choice{Model: operatorDefault, Explicit: true}
+		}
+		return Choice{Model: DefaultModel, Explicit: true}
+	}
+	switch t := v.(type) {
+	case bool:
+		if t {
+			return on()
+		}
+		return Choice{}
+	case float64:
+		if t != 0 {
+			return on()
+		}
+		return Choice{}
+	case string:
+		switch s := strings.TrimSpace(t); strings.ToLower(s) {
+		case "", "false", "off", "no", "none", "0":
+			return Choice{}
+		case "true", "on", "yes", "1":
+			return on()
+		default:
+			return Choice{Model: s, Explicit: true}
+		}
+	}
+	return Choice{Model: operatorDefault}
+}
+
 // Candidate is one fused search hit offered to the reranker, in fused (best-first) order.
 type Candidate struct {
 	Title   string `json:"title"`

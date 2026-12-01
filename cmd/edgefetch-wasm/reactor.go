@@ -1250,6 +1250,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		order, blended := rerank.Blend(p.N, scores, p.Weight)
 		return map[string]any{"ok": true, "order": order, "scores": blended}, nil
 
+	case "rerank_choose":
+		// Resolves a search request's loose `rerank` option against SEARCH_RERANK_MODEL (see rerank.Choose).
+		var p struct {
+			Option          json.RawMessage `json:"option"`
+			OperatorDefault string          `json:"operatorDefault"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return rerank.Choose(p.Option, p.OperatorDefault), nil
+
 	case "rerank_models":
 		return map[string]any{"models": rerank.AllowedModels(), "default": rerank.DefaultModel}, nil
 

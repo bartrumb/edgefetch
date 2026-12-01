@@ -40,8 +40,14 @@ def _parse(payload: Any) -> list[Hit]:
     return hits
 
 
-def setup(name: str, *, mode: str = "rrf", providers: list[str] | None = None) -> WebAdapter:
-    """`providers` restricts EdgeFetch to those upstreams (for example ["serper"]) for an upstream A/B."""
+def setup(
+    name: str, *, mode: str = "rrf", providers: list[str] | None = None, rerank: bool | str = False
+) -> WebAdapter:
+    """`providers` restricts EdgeFetch to those upstreams (for example ["serper"]) for an upstream A/B.
+
+    `rerank` is sent as-is: False pins the fused order even when the deployment sets SEARCH_RERANK_MODEL, and a model
+    ID (for example "cohere/rerank-5-fast") reranks the fused head through OpenRouter, so arms compare on one run.
+    """
 
     def build(case: Case):
         base = os.environ["EDGEFETCH_URL"].rstrip("/")
@@ -49,7 +55,7 @@ def setup(name: str, *, mode: str = "rrf", providers: list[str] | None = None) -
             "Authorization": f"Bearer {os.environ['EDGEFETCH_API_KEY']}",
             "Content-Type": "application/json",
         }
-        body = {"query": case.question, "maxResults": 10, "mode": mode, "noCache": True}
+        body = {"query": case.question, "maxResults": 10, "mode": mode, "noCache": True, "rerank": rerank}
         if providers:
             body["providers"] = list(providers)
         return "POST", f"{base}/v1/search", headers, body, None, 45

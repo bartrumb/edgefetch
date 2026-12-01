@@ -65,6 +65,9 @@ type SearchParams struct {
 	TimeRange  string   `json:"timeRange,omitempty"`
 	Country    string   `json:"country,omitempty"`
 	Language   string   `json:"language,omitempty"`
+	// Rerank is the per-request rerank option (false, true or a model ID; see rerank.Choose). Absent uses
+	// SearchConfig.RerankModel.
+	Rerank json.RawMessage `json:"rerank,omitempty"`
 }
 
 type rawProviderHit struct {
@@ -497,7 +500,11 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		return strings.Compare(a.url, b.url)
 	})
 	var rerankInfo map[string]any
-	if model := strings.TrimSpace(cfg.RerankModel); model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(ranked) >= 2 {
+	choice := rerank.Choose(p.Rerank, cfg.RerankModel)
+	if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) == "" && choice.Explicit {
+		rerankInfo = map[string]any{"model": choice.Model, "applied": false, "candidates": 0, "latencyMs": 0, "fallback": "OPENROUTER_API_KEY is not set"}
+	}
+	if model := choice.Model; model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(ranked) >= 2 {
 		n := rerank.Head(len(ranked))
 		cands := make([]rerank.Candidate, n)
 		for i := range n {

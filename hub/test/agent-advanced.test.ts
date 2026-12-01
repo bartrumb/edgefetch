@@ -7094,6 +7094,11 @@ test('search rerank: OpenRouter reply reorders fused hits via Go blend; failures
   assert.equal(rerankBody, undefined);
   assert.equal(urls(off)[0], 'https://a.example.com/overview');
   assert.equal(off.body.rerank, undefined);
+  // MCP clients that don't know the field send false as the string "false": still off, not a model name.
+  const offString = await run({ OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, { rerank: 'false' }, goodReply);
+  assert.equal(rerankBody, undefined);
+  assert.equal(offString.body.rerank, undefined);
+  assert.equal(offString.body.unhonoredOptions, undefined);
 
   // Unknown model: refused in Go before any call, reported unhonored, fused order kept.
   rerankBody = undefined;

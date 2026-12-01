@@ -1032,6 +1032,11 @@ export function buildCanonicalMcpToolSchemas(options?: {
             items: { type: 'string', enum: ['serper', 'brave', 'searxng', 'tavily', 'cloudflare', 'ceramic'] },
             description: 'Optional allowlist of search providers to use.',
           },
+          rerank: {
+            type: ['boolean', 'string'],
+            description:
+              'Cross-encoder rerank of the fused results through OpenRouter when the hub has a key: false turns it off, true uses the operator default, or name a model (e.g. "cohere/rerank-5-fast", "mongodb/rerank-2.5"). Omitted uses the operator default (usually off).',
+          },
           collectionId: { type: 'string', description: 'Optional indexed collection ID to merge into search results.' },
           noCache: { type: 'boolean', default: false, description: 'Set true to bypass cached search results and fetch fresh results.' },
           visibility: {

@@ -10,6 +10,23 @@ setups:
       # upstreams (`via`) alongside the score. 0.0 here means "not priced", not "free".
       list_usd: 0.0
       basis: list
+  # Rerank A/B: the fused setup above, reranked through OpenRouter (needs OPENROUTER_API_KEY on the hub).
+  edgefetch_rerank_cohere:
+    class: main
+    settings:
+      mode: rrf
+      rerank: cohere/rerank-5-fast
+    pricing:
+      list_usd: 0.0
+      basis: list
+  edgefetch_rerank_voyage:
+    class: main
+    settings:
+      mode: rrf
+      rerank: mongodb/rerank-2.5
+    pricing:
+      list_usd: 0.0
+      basis: list
   # Upstream A/B: the same deployment restricted to Serper alone, next to the fused setup above.
   edgefetch_serper:
     class: main

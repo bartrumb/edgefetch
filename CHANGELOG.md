@@ -2,6 +2,24 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.42] - 2026-12-01
+
+### Added
+- `formats: ["records"]` on scrape extracts repeating items by shape (search results, product grids, job lists, comment threads, link aggregators) on static HTML pages that have no site adapter, returning title, URL, text, price, rating, score, counts, date, author, image, address, phone, labelled fields and nested children. Available on the Cloudflare hub, the self-hosted Go hub and Go worker nodes (#227, #229).
+- Browser `interact` supports an `observe` action that returns numbered interactive element refs (`ref: 1`, `2`, ...), `ref` targeting on `click`/`type`/`fill`/`select`, and real trusted CDP mouse/keyboard events (#225).
+- `/v1/agent` caps each tool result fed back to the model (15,000 characters or 200 lines per result, 60,000 characters per step) while keeping JSON outputs syntactically valid (#224).
+- Five declarative YAML site adapters (491 total): `legislation-gov-uk` (#212), `litespeed` (#213), `batavus` (#214), `kalkhoff-bikes` (#215) and `goodreads` (#216).
+- Per-question blind-graded search benchmark verdicts (`v2.8.40` and `v2.8.41` across no-rerank, Cohere and Voyage arms) in `bench/compare/search/published/`, plus `grade.py export` (#228).
+
+### Changed
+- Node-vs-Cloudflare hub parity (`NODE_PROCESSING` phase 2): a shared corpus compares the node's relayed Go hub (`newLocalHubRelay`, now accepting `/v2/*` and `/compat/*`) against the Cloudflare hub (#218). BM25 passage extraction (`internal/passages`, #223) and site `map` discovery, scoping and scoring (`internal/hub`, #226) now live in Go so the Go hub's `extract` and `map` match the Cloudflare hub's.
+- Control-plane routes (`/health`, OAuth discovery, `/v1/capabilities`, `/agents`, `/admin`, `/openapi.json`, `/mcp` `tools/list`) never call the WASM engine on a warm isolate: vault-key validation is shared and skipped when no secret overrides are stored, and caller-id resolution is memoized per isolate (#210).
+
+### Fixed
+- Nodes render RSS/Atom feeds, JSON documents and other non-HTML bodies with `internal/docformat` instead of passing them to the HTML extractor, and keep inline images by default (#220).
+- Go hub scrape answers carry the Cloudflare hub's envelope (`pipelineVersion`, `contentState`, `wordCount`, `favicon`, `contentType`, `metadata`) and project only the requested formats while keeping adapter `records` (#222, #229).
+- Go hub error answers match the Cloudflare hub: `400 invalid_url` on rejected URLs, `422`/`429`/`403`/`502` structured error bodies when an origin fetch fails instead of returning error-page text as `200`, and `503 search_providers_not_configured` when web search has no configured provider (#221).
+
 ## [2.8.41] - 2026-12-01
 
 ### Added

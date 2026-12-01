@@ -14,7 +14,11 @@ Status: phases 0 and 1 are built; phases 2 to 5 are proposals. First measured 20
 Why:
 1. **Go first.** Processing then runs only in Go on the nodes, never in the hub's WASM copy of the engine.
 2. **The Workers free plan.** The hub stays inside 10 ms CPU per request (see "Does it fit the free plan"). Size is no longer a limit.
-3. **A smaller, simpler hub:** less WASM, no Worker-side fetching, and possibly no Workflows.
+3. **The most efficient hub possible:** it never fetches anything itself, and possibly needs no Workflows.
+
+**Decided 2026-12-01:**
+- **The Cloudflare hub does no fetching at all.** Pages, search providers, federated MCP servers and catalogs are all fetched by nodes. There is no Cloudflare-side fallback.
+- **One engine build.** Size is no longer a constraint, so the hub keeps the same `edgefetch-core.wasm` built from the one Go codebase and simply stops calling its processing ops. No separate control-plane-only build.
 
 ## How it works today
 
@@ -127,7 +131,7 @@ So on the free plan, any request that calls the engine goes over 10 ms: on a fre
 | **2. Parity** (started) | A shared corpus runs on both hubs: the Cloudflare hub records its answers, and the node's relay path (`newLocalHubRelay`) is compared with them (see "Phase 2: the parity harness"). Close every gap in **Go** (the node's hub), never in TypeScript. Nodes accept relayed `/v2` and `/compat` requests from the next release. | `hub/test/fixtures/hub-parity/gaps.json` is empty |
 | **3. Storage and identity** | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
 | **4. Switch production** | Turn `NODE_PROCESSING` on for your hub; watch errors, latency and node load. | A week clean |
-| **5. Remove the hub's processing** | Delete the processing code paths and the container target. Build the hub's engine from a control-plane-only entry point, without `internal/extract`, catalog, jobs, company or agentloop. Drop unused Workflows. Measure size, warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails, and the `engine-free routes` test covers every route the hub keeps. Measure whether the smaller engine starts faster; size alone no longer matters. | Gates pass; free-plan deploy tested on a fresh account |
+| **5. Remove the hub's processing** | Delete the processing code paths and every Worker-side fetch: the `container` target, search provider calls, federated MCP calls and catalog pulls. Keep the one engine build. Drop unused Workflows. Measure warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails; the `engine-free routes` test covers every route the hub keeps; a test fails if hub code fetches anything other than its own bindings. | Gates pass; free-plan deploy tested on a fresh account |
 
 ## Phase 2: the parity harness
 
@@ -145,7 +149,7 @@ Started 2026-12-01. The plan said to rerun the existing hub suites with the swit
 | Gap | Cloudflare hub | Node (Go hub) | Status |
 |---|---|---|---|
 | Relay path allowlist | serves `/v2/*` and `/compat/*` | refused them with `403 relay_path_not_allowed` | **fixed** in this phase: nodes now accept them (`internal/agent/relay.go`); the hub must forward them only to nodes on the release that carries this |
-| Document rendering | renders RSS/Atom feeds and JSON documents as Markdown, and keeps inline images | flattens a feed into run-together text, returns a JSON document as its raw string, and drops inline images | open. The hub picks the formatter in TypeScript and calls it through WASM; move that choice into one Go function both hubs call |
+| Document rendering | renders RSS/Atom feeds and JSON documents as Markdown, and keeps inline images | flattens a feed into run-together text, returns a JSON document as its raw string, and drops inline images | **fixed** on the node: `internal/docformat.Render` chooses the formatter the way the hub does, and the node's scrape path uses it for every non-HTML body instead of sending it to the HTML extractor. The node also honors `includeImages` (default true), so inline images stay. The hub's TypeScript copy of the choice is not switched over: phase 5 deletes it, and this test keeps the two in step until then |
 | Scrape envelope | `pipelineVersion`, `contentState`, `wordCount`, `favicon`, `contentType`, `metadata.{canonicalUrl,language,wordCount,favicon,contentType}` | lacks those; adds `description`, `framework`, `images: null`, `outcome`, `problem`, `text`, `timing`, `metadata.sourceURL` | open |
 | URL errors | `400 invalid_url` for a missing, non-https or loopback URL | `400 missing_url` / `bad_url`, different messages | open |
 | Origin error pages | origin 404 gives `422`, `outcome: not_found` | `200` | open |
@@ -160,7 +164,7 @@ Also seen: the node fetches `/llms.txt` and `/.well-known/llms.txt` on every scr
 
 ## Trade-offs
 
-- **No node, no processing.** Today the hub can fall back to fetching from Cloudflare (the `container` target). After the change, processing routes return `503 no_nodes` when no node is connected. Admin, auth and stored results keep working.
+- **No node, no processing.** Today the hub can fall back to fetching from Cloudflare (the `container` target). After the change there is no fallback (decided 2026-12-01): processing routes return `503 no_nodes` when no node is connected. Admin, auth and stored results keep working.
 - **The node's Go hub must match the Cloudflare hub's features.** Phase 2 finds every gap. Fixes go into Go, which is where the logic should live anyway.
 - **Latency should improve.** Nodes send back processed Markdown instead of raw HTML, so less data travels.
 - **Provider keys** (search APIs and others) must be available to the nodes.

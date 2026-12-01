@@ -20,6 +20,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -343,6 +344,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	if r.OnlyMainContent != nil {
 		onlyMain = *r.OnlyMainContent
 	}
+	inlineImages := r.IncludeImages == nil || *r.IncludeImages
 
 	if res.Outcome == classify.OutcomeOK && len(rawBody) > 0 {
 		sum := sha256.Sum256(rawBody)
@@ -432,6 +434,26 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		return
 	}
 
+	// Non-HTML documents (feeds, JSON, CSV, calendars, patches, source files...) get their own formatter, chosen
+	// exactly as the hub chooses it. Without this, a scrape sent every body to the HTML extractor below: a feed came
+	// out as run-together text and a JSON document as nothing.
+	if !isOriginMarkdown && (wantMarkdown || wantText || wantLinks) && utf8.Valid(rawBody) && !docformat.LooksLikeHTML(string(rawBody), res.ContentType) {
+		baseURL := res.FinalURL
+		if baseURL == "" {
+			baseURL = r.URL
+		}
+		if doc := docformat.Render(docformat.Input{
+			Body: string(rawBody), ContentType: res.ContentType, URL: baseURL, ChunkRecords: true, JSONFilter: r.JSONFilter,
+		}); doc != nil {
+			applyFormattedDoc(r, doc, string(rawBody), wantMarkdown, wantText, wantLinks, res)
+			if !opts.IncludeBody && !wantRawHTML {
+				res.Body = ""
+				res.BodyEncoding = ""
+			}
+			return
+		}
+	}
+
 	isMarkdownOrPlain := isOriginMarkdown || strings.Contains(ct, "text/plain")
 	if isMarkdownOrPlain && (wantMarkdown || wantText) {
 		txt := string(rawBody)
@@ -466,7 +488,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		ext := extract.ExtractHTMLDocumentFull(string(rawBody), extract.FullExtractOptions{
 			BaseURL:         baseURL,
 			OnlyMainContent: onlyMain,
-			IncludeImages:   wantImages,
+			IncludeImages:   inlineImages,
 			RedactPII:       r.RedactPII,
 		})
 		md, text := ext.Markdown, ext.Text
@@ -501,6 +523,36 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			res.Body = ""
 			res.BodyEncoding = ""
 		}
+	}
+}
+
+// applyFormattedDoc fills res from a document docformat.Render formatted.
+func applyFormattedDoc(r Request, doc *docformat.Doc, rawStr string, wantMarkdown, wantText, wantLinks bool, res *Result) {
+	md := doc.Markdown
+	// Like the hub: text is the formatted Markdown for feeds, contact cards, calendars and record arrays, and the
+	// original body for JSON documents, tables, patches and source files.
+	text := md
+	switch doc.Kind {
+	case docformat.KindJSON, docformat.KindCSV, docformat.KindPatch, docformat.KindSource:
+		text = rawStr
+	}
+	if r.Query != "" {
+		md = extract.RerankPassages(md, r.Query, 24_000)
+	}
+	if r.RedactPII {
+		md = extract.RedactPII(md)
+		text = extract.RedactPII(text)
+	}
+	res.Title = doc.Title
+	res.Description = doc.Description
+	if wantMarkdown && res.Markdown == "" {
+		res.Markdown = md
+	}
+	if wantText {
+		res.Text = text
+	}
+	if wantLinks && len(doc.Links) > 0 {
+		res.Links = doc.Links
 	}
 }
 
@@ -590,7 +642,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		full := extract.ExtractHTMLDocumentFull(rawStr, extract.FullExtractOptions{
 			BaseURL:         baseURL,
 			OnlyMainContent: onlyMain,
-			IncludeImages:   wantImages,
+			IncludeImages:   r.IncludeImages == nil || *r.IncludeImages,
 			RedactPII:       r.RedactPII,
 			MaxScanChars:    16 << 20,
 			IncludeTags:     r.IncludeTags,

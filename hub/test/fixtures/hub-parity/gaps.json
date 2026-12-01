@@ -24,8 +24,7 @@
       "missing $.data.metadata.language",
       "missing $.data.metadata.wordCount",
       "missing $.data.pipelineVersion",
-      "missing $.data.wordCount",
-      "value $.data.markdown: want \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..., got \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..."
+      "missing $.data.wordCount"
     ],
     "compat tavily extract": [
       "extra $.ok",
@@ -94,8 +93,7 @@
       "missing $.content[0].metadata.language",
       "missing $.content[0].metadata.wordCount",
       "missing $.content[0].pipelineVersion",
-      "missing $.content[0].wordCount",
-      "value $.content[0].markdown: want \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..., got \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..."
+      "missing $.content[0].wordCount"
     ],
     "mcp tools/list": [
       "extra $[] \"call_connected_mcp\"",
@@ -226,8 +224,7 @@
       "missing $.metadata.language",
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
-      "missing $.wordCount",
-      "value $.markdown: want \"[Home](https://parity.example.com/)\\n\\n# Parity Page\\n\\nFirst paragraph with..., got \"[Home](https://parity.example.com/)\\n\\n# Parity Page\\n\\nFirst paragraph with..."
+      "missing $.wordCount"
     ],
     "v1 scrape html": [
       "extra $.description",
@@ -290,10 +287,7 @@
       "missing $.metadata.favicon",
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
-      "missing $.wordCount",
-      "value $.markdown: want \"# parity\\n\\n```json\\n{\\n  \\\"items\\\": [\\n    1,\\n    2,\\n    3\\n  ],\\n  \\\"nam..., got \"{\\\"name\\\":\\\"parity\\\",\\\"items\\\":[1,2,3],\\\"nested\\\":{\\\"ok\\\":true}}\"",
-      "value $.metadata.title: want \"parity\", got \"\"",
-      "value $.title: want \"parity\", got \"\""
+      "missing $.wordCount"
     ],
     "v1 scrape loopback": [
       "missing $.message",
@@ -319,8 +313,7 @@
       "missing $.metadata.language",
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
-      "missing $.wordCount",
-      "value $.markdown: want \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..., got \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..."
+      "missing $.wordCount"
     ],
     "v1 scrape markdown+links": [
       "extra $.description",
@@ -340,8 +333,7 @@
       "missing $.metadata.language",
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
-      "missing $.wordCount",
-      "value $.markdown: want \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..., got \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..."
+      "missing $.wordCount"
     ],
     "v1 scrape missing url": [
       "missing $.via",
@@ -407,12 +399,10 @@
       "missing $.contentType",
       "missing $.favicon",
       "missing $.metadata.contentType",
-      "missing $.metadata.description",
       "missing $.metadata.favicon",
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
-      "missing $.wordCount",
-      "value $.markdown: want \"# Parity Feed\\n\\nFeed for parity.\\n\\n## [First post](https://parity.example...., got \"Parity Feedhttps://parity.example.com/Feed for parity.First posthttps://pari..."
+      "missing $.wordCount"
     ],
     "v1 search without providers": [
       "extra $.provider",
@@ -463,8 +453,7 @@
       "missing $.data.metadata.language",
       "missing $.data.metadata.wordCount",
       "missing $.data.pipelineVersion",
-      "missing $.data.wordCount",
-      "value $.data.markdown: want \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..., got \"# Parity Page\\n\\nFirst paragraph with a [link](https://parity.example.com/ne..."
+      "missing $.data.wordCount"
     ],
     "v2 search without providers": [
       "extra $.data",

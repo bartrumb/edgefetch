@@ -767,7 +767,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
           actions: {
             type: 'array',
             maxItems: 50,
-            description: 'Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, screenshot, scrape, executeJavascript, pdf).',
+            description: 'Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, hover, observe, screenshot, scrape, executeJavascript, pdf).',
             items: { type: 'object' },
           },
           parsers: {
@@ -1088,7 +1088,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'interact',
       description:
-        'Opens a page in a sandboxed headless browser and executes interactive steps (click, fill, type, press, select, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
+        'Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
       annotations: {
         title: 'Interact with Page in Sandboxed Headless Browser',
         readOnlyHint: false,
@@ -1109,8 +1109,15 @@ export function buildCanonicalMcpToolSchemas(options?: {
             items: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'navigate'] },
+                type: { type: 'string', enum: ['observe', 'click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'hover', 'navigate'] },
                 selector: { type: 'string' },
+                ref: {
+                  type: 'integer',
+                  minimum: 1,
+                  maximum: 300,
+                  description:
+                    'Element number from the latest observe action (alternative to selector for click, fill, type, select, press, hover, scroll). Refs expire on navigation; a stale_ref error means call observe again.',
+                },
                 value: { type: 'string' },
                 key: { type: 'string' },
                 url: { type: 'string' },

@@ -2,6 +2,12 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.43] - 2026-12-01
+
+### Fixed
+- `schema-software-app` yields to normal article extraction on deep content pages (`>= 200` words in `<main>` or `<article>`) when a `SoftwareApplication` / `WebApplication` / `MobileApplication` JSON-LD block describes the site root or another URL rather than the page itself, preserving full documentation and article Markdown while keeping app cards on homepages, matching app/catalog URLs and thin download pages (#231).
+- Tag-time release verification gates (`release.yml` and `addon-ghcr.yml`) use `/usr/bin/google-chrome` with a pre-test warm-up on `ubuntu-24.04`, matching `ci.yml` and avoiding snap Chromium startup flakes (#232).
+
 ## [2.8.42] - 2026-12-01
 
 ### Added

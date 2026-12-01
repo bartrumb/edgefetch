@@ -2,6 +2,27 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.41] - 2026-12-01
+
+### Added
+- Search providers are YAML manifests in `internal/websearch/providers/` (endpoint, request template, result paths, list price, capabilities). Today: Serper, Brave, Tavily, SearXNG, Ceramic and Cloudflare Web Search. Adding an HTTP provider is a YAML file (#207).
+- Search classifies each query (news, docs, academic, reference, general) and plans providers by class: news calls the freshest providers first and skips stale-index engines (#209).
+- Provider health: a provider that fails five times in a row is skipped for 60 seconds, then probed once. A request can set `budgetUsd` and `timeoutMs`; operators can cap monthly spend per provider with `SEARCH_BUDGET_<PROVIDER>_USD_MONTH` (#209).
+- Each provider's results are cached on their own for 1 hour (news), 24 hours (most queries) or 7 days (reference questions) (#209).
+- `detail: "compact" | "standard" | "full"` on search; `full` shows each result's per-source score breakdown (#208, #209).
+- Every search response carries a `trace` with a stable status code, time, hit count and list-price cost per provider; provider error text never reaches callers. Owners can read spend per provider per day at `GET /v1/search/spend` (#209).
+- SearXNG accepts a list of replicas with failover and falls back to its HTML results page when JSON is turned off (#209).
+- `docs/ADAPTER-AGENT-PROMPT.md`: a prompt that has a coding agent check robots.txt, pick the source, write a tested YAML adapter and open a pull request. It was tested on six sites (#211).
+
+### Changed
+- Web search lives once, in Go (`internal/websearch`). The Cloudflare hub calls it through the WASM engine and keeps only the network I/O, so both hubs plan, fuse, rerank and shape results the same way (#207).
+- Fusion counts each source once per result, at its best rank (reciprocal-rank fusion, k = 60), merges results on a normalized URL, and lets at most two results per site lead the list (#208).
+- The free-plan relay Worker is removed; the node relay used by `NODE_PROCESSING` stays (#206).
+
+### Fixed
+- The `rerank` search option is read in Go, accepts the string `"false"` from MCP clients, and is honoured on the Go hub (#205).
+- The manifest compiler rejects `htmlRoutes[].sections` keys other than `heading` and `textVar`, which the Go engine would refuse at load time (#211).
+
 ## [2.8.40] - 2026-11-30
 
 ### Added

@@ -1,0 +1,16 @@
+{
+  "adapterId": "kalkhoff-bikes",
+  "mode": "twin",
+  "inputUrl": "https://www.kalkhoff-bikes.com/de_de/e-bikes/city",
+  "expectedFetchUrl": "https://www.kalkhoff-bikes.com/de_de/e-bikes/city?ajax=true&isLazy=false&page=1",
+  "mockPayload": "{\"products\":[{\"name\":\"IMAGE 5+ ADVANCE BLX\",\"url\":\"https://www.kalkhoff-bikes.com/de_de/image-5-advance-blx\",\"url_key\":\"image-5-advance-blx\",\"price\":\"0.000000\",\"ipmc_identification_model_name\":\"IMAGE 5+ ADVANCE BLX\",\"ipmc_identification_model_number\":\"K295v2025\",\"ipmc_ebike_system_description\":\"Bosch Performance Line PX Smart System, 36 V / 250 W / 90 Nm\",\"ipmc_fork_description\":\"SR Suntour Mobie34, 110x15 mm Steckachse\",\"ipmc_fork_travel\":\"100 mm\",\"ipmc_measurements_bike_max_total_weight_kg\":\"180\",\"ipmc_other_rear_carrier_description\":\"MIK HD Systemgepäckträger, Traglast 27kg\",\"ipmc_marketing_information_dealer_usp1\":\"Integriertes IoT-Modul mit Ortungsfunktion und digitalem Diebstahlschutz per Kalkhoff App\",\"ipmc_marketing_information_dealer_usp2\":\"Aufrechte Sitzposition und breite Bereifung für maximalen Fahrkomfort\",\"ipmc_marketing_information_dealer_usp3\":\"Hohe Zuladung mit bis zu 180 kg zulässigem Gesamtgewicht für Gepäck, Einkäufe oder Kindersitz\",\"ipmc_marketing_information_dealer_usp4\":\"Vielseitiger MIK HD Systemgepäckträger, Frontgepäckträger-Anschraubpunkte und aufgeräumtes Cockpit mit integrierter Kabelführung\"},{\"name\":\"IMAGE 5+ ADVANCE\",\"url\":\"https://www.kalkhoff-bikes.com/de_de/image-5-advance\",\"url_key\":\"image-5-advance\",\"price\":\"0.000000\",\"ipmc_identification_model_name\":\"IMAGE 5+ ADVANCE\",\"ipmc_identification_model_number\":\"K508v2025\",\"ipmc_ebike_system_description\":\"Bosch Performance Line PX Smart System, 36 V / 250 W / 90 Nm\",\"ipmc_fork_description\":\"SR Suntour Mobie34, 110x15 mm Steckachse\",\"ipmc_fork_travel\":\"100 mm\",\"ipmc_measurements_bike_max_total_weight_kg\":\"180\",\"ipmc_other_rear_carrier_description\":\"MIK HD Systemgepäckträger, Traglast 27kg\",\"ipmc_marketing_information_dealer_usp1\":\"Aufrechte, bequeme Sitzposition und breite Bereifung für entspanntes und stabiles Fahrverhalten\",\"ipmc_marketing_information_dealer_usp2\":\"Extra belastbar mit bis zu 180 kg zulässigem Gesamtgewicht für Gepäck, Einkäufe oder Kindersitz\",\"ipmc_marketing_information_dealer_usp3\":\"Vielseitiger MIK HD Systemgepäckträger und Anschraubpunkte für Frontgepäckträger\",\"ipmc_marketing_information_dealer_usp4\":\"Aufgeräumtes Cockpit dank eleganter, vollintegrierter Kabelführung\"}],\"isEnd\":true,\"isLazy\":false,\"page\":1,\"productLimit\":50,\"productsLoaded\":14,\"category\":[],\"toolbar\":{\"back_url\":\"https://www.kalkhoff-bikes.com/de_de/\",\"total_num\":14,\"total_num_html\":\"14 Artikel\"},\"left\":0}",
+  "expectTitleIncludes": "Kalkhoff E-Bikes: city",
+  "expectMarkdownIncludes": [
+    "# Kalkhoff E-Bikes: city",
+    "- **Bikes**: 14",
+    "[IMAGE 5+ ADVANCE BLX](https://www.kalkhoff-bikes.com/de_de/image-5-advance-blx)",
+    "Bosch Performance Line PX Smart System, 36 V / 250 W / 90 Nm",
+    "180 kg",
+    "## Highlights"
+  ]
+}

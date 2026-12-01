@@ -462,7 +462,8 @@ const MaxPerSite = 2
 // len(order) entries, with blended scores), and scores them: blended scores as-is, else RRF normalized so the top hit
 // is 0.95. With diversity on, at most MaxPerSite results per registrable domain lead the list (the rest follow), so the
 // top three span at least two sites whenever the pool has two.
-func Finalize(pool []Entry, maxResults int, order []int, blended []float64, diversity bool) []Result {
+func Finalize(pool []Entry, maxResults int, order []int, blended []float64, opts FinalizeOptions) []Result {
+	diversity := opts.Diversity
 	type scored struct {
 		e       Entry
 		blended float64
@@ -518,7 +519,69 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64, dive
 			RRFScore: s.e.RRFScore, ScoreBreakdown: s.e.Breakdown,
 		})
 	}
-	return out
+	return applyDetail(out, opts.Detail)
+}
+
+// Detail levels for search results.
+const (
+	// DetailCompact returns title, URL, a short snippet and the score only.
+	DetailCompact = "compact"
+	// DetailStandard (the default) adds the full snippet, providers, canonical title and language.
+	DetailStandard = "standard"
+	// DetailFull adds rrfScore and the per-source scoreBreakdown.
+	DetailFull = "full"
+)
+
+// CompactSnippetChars bounds snippets in compact results.
+const CompactSnippetChars = 300
+
+// FinalizeOptions shape the final results.
+type FinalizeOptions struct {
+	Diversity bool   `json:"diversity"`
+	Detail    string `json:"detail,omitempty"`
+}
+
+// NormalizeDetail maps a request's detail option to compact, standard (default) or full.
+func NormalizeDetail(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case DetailCompact:
+		return DetailCompact
+	case DetailFull:
+		return DetailFull
+	}
+	return DetailStandard
+}
+
+func applyDetail(rs []Result, detail string) []Result {
+	switch NormalizeDetail(detail) {
+	case DetailFull:
+		return rs
+	case DetailCompact:
+		for i := range rs {
+			rs[i] = Result{Title: rs[i].Title, URL: rs[i].URL, Content: capRunes(rs[i].Content, CompactSnippetChars), Score: rs[i].Score}
+		}
+		return rs
+	}
+	for i := range rs {
+		rs[i].RRFScore, rs[i].ScoreBreakdown = 0, nil
+	}
+	return rs
+}
+
+// capRunes cuts text at a word boundary within n runes, adding an ellipsis.
+func capRunes(text string, n int) string {
+	r := []rune(text)
+	if len(r) <= n {
+		return text
+	}
+	cut := n - 1
+	for i := n - 1; i > n*6/10; i-- {
+		if r[i] == ' ' {
+			cut = i
+			break
+		}
+	}
+	return strings.TrimRight(string(r[:cut]), " ") + "…"
 }
 
 func hostOf(raw string) (string, error) {

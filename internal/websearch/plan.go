@@ -114,6 +114,8 @@ type Plan struct {
 	CacheKeys  map[string]string `json:"cacheKeys,omitempty"`
 	// Diversity caps results per site (websearch.MaxPerSite); a request turns it off with `diversity: false`.
 	Diversity bool `json:"diversity"`
+	// Detail is compact, standard (default) or full (see FinalizeOptions).
+	Detail string `json:"detail"`
 	// CacheMaxAgeMs is the caller's cache bound (0 = bypass): noCache, or max_age_ms, or the default.
 	CacheMaxAgeMs int64 `json:"cacheMaxAgeMs"`
 	// Unhonored lists request options this hub could not honor.
@@ -153,6 +155,7 @@ type searchPayload struct {
 	Diversity              *bool    `json:"diversity"`
 	BudgetUSD              *float64 `json:"budgetUsd"`
 	Topic                  any      `json:"topic"`
+	Detail                 any      `json:"detail"`
 	CacheTTL               *float64 `json:"cacheTtl"`
 	TimeoutMs              *float64 `json:"timeoutMs"`
 }
@@ -378,6 +381,8 @@ func MakePlan(in PlanInput) Plan {
 	}
 
 	out.Diversity = p.Diversity == nil || *p.Diversity
+	detail, _ := p.Detail.(string)
+	out.Detail = NormalizeDetail(detail)
 	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(*p.TimeoutMs, 0) {
 		out.TimeoutMs = int(min(60_000, max(1_000, *p.TimeoutMs)))
 	}

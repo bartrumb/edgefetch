@@ -173,6 +173,8 @@ interface ProviderRequest {
   binding?: string;
   bindingBody?: Record<string, unknown>;
   skip?: boolean;
+  htmlUrl?: string;
+  replicas?: Array<{ url: string; body?: string; retryUrl?: string; retryBody?: string; htmlUrl?: string }>;
 }
 
 /** websearch.Plan (see internal/websearch/plan.go). */
@@ -202,6 +204,7 @@ interface SearchPlan {
   cacheKeys?: Record<string, string>;
   class: string;
   diversity: boolean;
+  detail: string;
   unhonored?: string[];
   skipped?: CallRecord[];
   breakers?: Record<string, BreakerState>;
@@ -514,10 +517,52 @@ async function callSearchProvider(params: {
               deadline > 0 ? Math.max(1, Math.min(req.timeoutMs, deadline - Date.now())) : req.timeoutMs,
             ),
           });
-        resp = await send(req.url!, req.body);
-        if (req.retryUrl && req.retryOn?.includes(resp.status)) {
-          await resp.body?.cancel().catch(() => undefined);
-          resp = await send(req.retryUrl, req.retryBody);
+        // Replicas (SEARXNG_URL "a;b") in order: a transport error or 5xx moves on to the next one.
+        const replicas = req.replicas ?? [{ url: req.url!, body: req.body, retryUrl: req.retryUrl, retryBody: req.retryBody, htmlUrl: req.htmlUrl }];
+        let lastErr: unknown;
+        let got: { resp: Response; htmlUrl?: string } | null = null;
+        for (const rep of replicas) {
+          try {
+            let r = await send(rep.url, rep.body);
+            if (rep.retryUrl && req.retryOn?.includes(r.status)) {
+              await r.body?.cancel().catch(() => undefined);
+              r = await send(rep.retryUrl, rep.retryBody);
+            }
+            if (r.status >= 500 && replicas.length > 1) {
+              await r.body?.cancel().catch(() => undefined);
+              lastErr = new Error(`${id}_http_${r.status}`);
+              continue;
+            }
+            got = { resp: r, ...(rep.htmlUrl ? { htmlUrl: rep.htmlUrl } : {}) };
+            break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (!got) throw lastErr instanceof Error ? lastErr : new Error(`${id}_unavailable`);
+        resp = got.resp;
+        if (got.htmlUrl) {
+          const text = await resp.text();
+          let reply = callCoreWasm<{ hits?: SearchItem[]; failure?: string; rateLimited?: boolean; retryAfterMs?: number }>(
+            'search_provider_reply',
+            { provider: id, input, status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: text },
+          );
+          if (reply.failure === `${id}_parse_error` || resp.status === 403 || resp.status === 406) {
+            // JSON output disabled on this instance: read its HTML results page instead.
+            const htmlResp = await send(got.htmlUrl);
+            const html = callCoreWasm<{ hits?: SearchItem[]; failure?: string }>('search_provider_html_reply', {
+              provider: id,
+              input,
+              status: htmlResp.status,
+              body: await htmlResp.text(),
+            });
+            if (!html.failure) reply = html;
+          }
+          span?.setAttribute('http.response.status_code', resp.status);
+          if (reply.rateLimited) throw new SearchProviderRateLimitError(id, reply.retryAfterMs ?? 15_000);
+          if (reply.failure) throw new Error(reply.failure);
+          span?.setAttribute('search.result_count', reply.hits?.length ?? 0);
+          return reply.hits ?? [];
         }
       }
       span?.setAttribute('http.response.status_code', resp.status);
@@ -1089,6 +1134,7 @@ export async function executeSearchCall(params: {
     order: rerankOrder ?? [],
     scores: rerankScores ?? [],
     diversity: plan.diversity,
+    detail: plan.detail,
   }).results;
   const waterfallMode = plan.mode === 'waterfall';
 

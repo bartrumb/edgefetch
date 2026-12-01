@@ -1144,6 +1144,7 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
     'mode',
     'providers',
     'rerank',
+    'detail',
     'collectionId',
     'noCache',
     'visibility',

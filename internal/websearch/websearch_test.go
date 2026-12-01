@@ -317,15 +317,15 @@ func TestFuseRanksMergesFiltersAndDemotesMirrors(t *testing.T) {
 			t.Fatalf("excluded or mirrored entry kept in the non-filler pool: %+v", pool)
 		}
 	}
-	res := Finalize(pool, 2, nil, nil, true)
+	res := Finalize(pool, 2, nil, nil, FinalizeOptions{Diversity: true, Detail: DetailFull})
 	if len(res) != 2 || res[0].Score != 0.95 {
 		t.Fatalf("finalize = %+v", res)
 	}
-	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9}, true)
+	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9}, FinalizeOptions{Diversity: true, Detail: DetailFull})
 	if res[0].URL != pool[1].URL || res[0].Score != 0.9 {
 		t.Fatalf("rerank order = %+v", res)
 	}
-	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}, true); res[0].URL != pool[0].URL {
+	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}, FinalizeOptions{Diversity: true, Detail: DetailFull}); res[0].URL != pool[0].URL {
 		t.Fatal("a bad rerank order keeps the fused order")
 	}
 
@@ -399,10 +399,10 @@ func TestFinalizeDiversityCapsSites(t *testing.T) {
 		}
 		return out
 	}
-	if got := sites(Finalize(pool, 4, nil, nil, true)); !slices.Equal(got, []string{"a.com", "a.com", "b.com", "a.com"}) {
+	if got := sites(Finalize(pool, 4, nil, nil, FinalizeOptions{Diversity: true, Detail: DetailFull})); !slices.Equal(got, []string{"a.com", "a.com", "b.com", "a.com"}) {
 		t.Fatalf("diversity order = %v", got)
 	}
-	if got := sites(Finalize(pool, 4, nil, nil, false)); !slices.Equal(got, []string{"a.com", "a.com", "a.com", "b.com"}) {
+	if got := sites(Finalize(pool, 4, nil, nil, FinalizeOptions{Diversity: false, Detail: DetailFull})); !slices.Equal(got, []string{"a.com", "a.com", "a.com", "b.com"}) {
 		t.Fatalf("diversity:false keeps RRF order = %v", got)
 	}
 	if p := plan(t, `{"query":"x","diversity":false}`, PlanInput{}); p.Diversity {
@@ -522,5 +522,35 @@ func TestClassifyRoutesAndCacheKeys(t *testing.T) {
 	}
 	if CacheMaterial("serper", Input{Query: "What is a Monad?"}) != CacheMaterial("serper", Input{Query: "what is a monad"}) {
 		t.Fatal("cache identity ignores case and trailing punctuation")
+	}
+}
+
+func TestSearxngReplicasHTMLFallbackAndDetail(t *testing.T) {
+	r, err := BuildRequest("searxng", Input{Query: "q", Vars: map[string]string{"baseUrl": "https://a.example/ ; https://b.example/sx"}})
+	if err != nil || len(r.Replicas) != 2 || !strings.HasPrefix(r.Replicas[1].URL, "https://b.example/sx/search?q=q&format=json") {
+		t.Fatalf("replicas = %+v %v", r.Replicas, err)
+	}
+	if r.HTMLURL != "https://a.example/search?q=q" || strings.Contains(r.Replicas[1].HTMLURL, "format") {
+		t.Fatalf("html urls drop format=json: %q %q", r.HTMLURL, r.Replicas[1].HTMLURL)
+	}
+	page := `<html><article class="result result-default"><a class="url_header" href="https://x.example/a/?utm_source=s">x</a>
+	<h3><a href="https://x.example/a/?utm_source=s&amp;id=2" rel="noreferrer">X <span>Title</span></a></h3>
+	<p class="content">First &amp; best</p></article>
+	<article class="other"><h3><a href="https://skip.example/">no</a></h3></article>
+	<article class="result"><h3><a href="http://insecure.example/">i</a></h3></article></html>`
+	h := ParseHTMLReply("searxng", Input{Count: 5}, 200, []byte(page))
+	if len(h.Hits) != 1 || h.Hits[0].URL != "https://x.example/a?id=2" || h.Hits[0].Title != "X Title" || h.Hits[0].Snippet != "First & best" {
+		t.Fatalf("html hits = %+v", h)
+	}
+	pool := []Entry{{URL: "https://a.com/", Title: "A", Content: strings.Repeat("word ", 100), RRFScore: 1, Providers: []string{"p"}, Breakdown: []Contribution{{Provider: "p", Score: 1}}}}
+	c := Finalize(pool, 1, nil, nil, FinalizeOptions{Detail: DetailCompact})[0]
+	if c.Providers != nil || c.ScoreBreakdown != nil || len([]rune(c.Content)) > CompactSnippetChars {
+		t.Fatalf("compact = %+v", c)
+	}
+	if s := Finalize(pool, 1, nil, nil, FinalizeOptions{})[0]; s.ScoreBreakdown != nil || s.Providers == nil {
+		t.Fatalf("standard = %+v", s)
+	}
+	if p := plan(t, `{"query":"x","detail":"FULL"}`, PlanInput{}); p.Detail != DetailFull {
+		t.Fatalf("detail = %s", p.Detail)
 	}
 }

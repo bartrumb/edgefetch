@@ -8,15 +8,19 @@ request:
   minGapMs: 50
   params:
     - { name: q, value: "{query}" }
-    - { name: format, value: json }
+    # Dropped for the HTML fallback: some instances turn JSON output off.
+    - { name: format, value: json, jsonOnly: true }
     - { name: time_range, value: "{timeRange}" }
     - { name: categories, value: "{category}" }
     - { name: language, value: "{language}" }
   timeRange: { day: day, week: week, month: month, year: year }
   vars:
-    baseUrl: { required: true, httpBase: true }
+    # One base URL, or several replicas separated by `;` (tried in order; the next one on errors).
+    baseUrl: { required: true, httpBase: true, list: true }
 response:
   maxItemsPerCount: 2
+  # Instances with JSON output disabled answer 403 or HTML; the hub then fetches the HTML results page.
+  htmlFallback: searxng
   lists:
     - { path: results, url: url, title: title, snippet: content }
 cost:

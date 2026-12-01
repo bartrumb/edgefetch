@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -180,18 +181,40 @@ func callProvider(ctx context.Context, cfg SearchConfig, client *http.Client, id
 	send := func(u, body string) (int, string, []byte, error) {
 		return doTracedProviderRequest(ctx, cfg.OtelExporter, client, id, req.Method, u, headers, []byte(body), time.Duration(req.TimeoutMs)*time.Millisecond)
 	}
-	status, retryAfter, body, err := send(req.URL, req.Body)
-	if err == nil && req.RetryURL != "" && slices.Contains(req.RetryOn, status) {
-		status, retryAfter, body, err = send(req.RetryURL, req.RetryBody)
+	replicas := req.Replicas
+	if len(replicas) == 0 {
+		replicas = []websearch.Replica{{URL: req.URL, Body: req.Body, RetryURL: req.RetryURL, RetryBody: req.RetryBody, HTMLURL: req.HTMLURL}}
 	}
-	if err != nil {
-		return nil, err
+	var lastErr error
+	for _, rep := range replicas {
+		status, retryAfter, body, err := send(rep.URL, rep.Body)
+		if err == nil && rep.RetryURL != "" && slices.Contains(req.RetryOn, status) {
+			status, retryAfter, body, err = send(rep.RetryURL, rep.RetryBody)
+		}
+		if err != nil || status >= 500 {
+			// A transport error or 5xx moves on to the next replica.
+			lastErr = err
+			if err == nil {
+				lastErr = errors.New(id + "_http_" + strconv.Itoa(status))
+			}
+			continue
+		}
+		reply := websearch.ParseReply(id, in, status, retryAfter, body)
+		if rep.HTMLURL != "" && (reply.Error == id+"_parse_error" || status == http.StatusForbidden || status == http.StatusNotAcceptable) {
+			// JSON output disabled on this instance: read its HTML results page instead.
+			hs, _, hb, herr := send(rep.HTMLURL, "")
+			if herr == nil {
+				if hr := websearch.ParseHTMLReply(id, in, hs, hb); hr.Error == "" {
+					return hr.Hits, nil
+				}
+			}
+		}
+		if reply.Error != "" {
+			return nil, errors.New(reply.Error)
+		}
+		return reply.Hits, nil
 	}
-	reply := websearch.ParseReply(id, in, status, retryAfter, body)
-	if reply.Error != "" {
-		return nil, errors.New(reply.Error)
-	}
-	return reply.Hits, nil
+	return nil, lastErr
 }
 
 func doTracedProviderRequest(
@@ -434,7 +457,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 			order, blended = o, b
 		}
 	}
-	final := websearch.Finalize(pool, plan.MaxResults, order, blended, plan.Diversity)
+	final := websearch.Finalize(pool, plan.MaxResults, order, blended, websearch.FinalizeOptions{Diversity: plan.Diversity, Detail: plan.Detail})
 
 	providersUsed := []string{}
 	for _, l := range lists {

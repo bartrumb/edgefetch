@@ -1288,6 +1288,19 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return websearch.ParseReply(p.Provider, p.Input, p.Status, p.RetryAfter, []byte(p.Body)), nil
 
+	case "search_provider_html_reply":
+		// Parses a provider's HTML results page (its manifest's htmlFallback), used when JSON output is unavailable.
+		var p struct {
+			Provider string          `json:"provider"`
+			Input    websearch.Input `json:"input"`
+			Status   int             `json:"status"`
+			Body     string          `json:"body"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return websearch.ParseHTMLReply(p.Provider, p.Input, p.Status, []byte(p.Body)), nil
+
 	case "search_count":
 		// Distinct filtered hits (the waterfall's thin-results check) and Wikipedia article hits.
 		var p struct {
@@ -1340,11 +1353,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			Order      []int             `json:"order"`
 			Scores     []float64         `json:"scores"`
 			Diversity  bool              `json:"diversity"`
+			Detail     string            `json:"detail"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores, p.Diversity)}, nil
+		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores, websearch.FinalizeOptions{Diversity: p.Diversity, Detail: p.Detail})}, nil
 
 	case "search_record":
 		// Updates a provider's circuit with one call's outcome (hard failure, or an empty / slow answer).

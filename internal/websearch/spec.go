@@ -66,6 +66,8 @@ type ParamSpec struct {
 	Optional bool   `json:"optional,omitempty"`
 	Rest     bool   `json:"rest,omitempty"`
 	Binding  bool   `json:"binding,omitempty"`
+	// JSONOnly parameters are left out of the HTML-fallback request (for example SearXNG's format=json).
+	JSONOnly bool `json:"jsonOnly,omitempty"`
 }
 
 // CountSpec clamps the {count} placeholder.
@@ -76,12 +78,14 @@ type CountSpec struct {
 
 // VarSpec validates one operator-supplied variable (a base URL, an account id, an engine name).
 type VarSpec struct {
-	Required        bool     `json:"required,omitempty"`
-	RequiredForRest bool     `json:"requiredForRest,omitempty"`
-	HTTPBase        bool     `json:"httpBase,omitempty"`
-	Pattern         string   `json:"pattern,omitempty"`
-	Enum            []string `json:"enum,omitempty"`
-	Default         string   `json:"default,omitempty"`
+	Required        bool `json:"required,omitempty"`
+	RequiredForRest bool `json:"requiredForRest,omitempty"`
+	HTTPBase        bool `json:"httpBase,omitempty"`
+	// List accepts several base URLs separated by ";": replicas tried in order.
+	List    bool     `json:"list,omitempty"`
+	Pattern string   `json:"pattern,omitempty"`
+	Enum    []string `json:"enum,omitempty"`
+	Default string   `json:"default,omitempty"`
 }
 
 // ResponseSpec maps a reply onto hits.
@@ -89,6 +93,8 @@ type ResponseSpec struct {
 	Lists               []ListSpec `json:"lists"`
 	MaxItemsPerCount    int        `json:"maxItemsPerCount,omitempty"`
 	RetryAfterBodyField string     `json:"retryAfterBodyField,omitempty"`
+	// HTMLFallback names the HTML results parser used when JSON is unavailable ("searxng").
+	HTMLFallback string `json:"htmlFallback,omitempty"`
 }
 
 // ListSpec is one list (or single object) of results in the reply.

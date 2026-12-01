@@ -2134,3 +2134,73 @@ func TestScrapeLlmsProbesSkipBetweenRequestPause(t *testing.T) {
 		t.Fatalf("two pages on one host were not paced (sleeps=%v)", sleeps.all)
 	}
 }
+
+// A host that redirects /llms.txt into a locale folder and rate-limits probes must cost one probe per path and no
+// inline 429 waits: auxiliary fetches neither re-run llms discovery nor retry a 429.
+func TestScrapeLlmsAuxiliaryFetchesNeitherRecurseNorRetry429(t *testing.T) {
+	hits := map[string]int{}
+	c, sleeps := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits[r.URL.Path]++
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case "/llms.txt":
+			if r.Host == "rl.test" {
+				http.NotFound(w, r)
+				return
+			}
+			http.Redirect(w, r, "/de_de/llms.txt", http.StatusMovedPermanently)
+		case "/de_de/llms.txt":
+			w.Header().Set("Content-Type", "text/markdown")
+			_, _ = w.Write([]byte("# Shop\n\n> Official store\n\n## Pages\n\n- [Home](http://shop.test/de_de/): start\n"))
+		case "/.well-known/llms.txt":
+			w.Header().Set("Retry-After", "5")
+			w.WriteHeader(http.StatusTooManyRequests)
+		default:
+			if strings.HasSuffix(r.URL.Path, ".md") {
+				hits["companion.md"]++
+				w.Header().Set("Retry-After", "5")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><body><main><h1>Home</h1><p>Body copy for the page.</p></main></body></html>"))
+		}
+	}))
+	// The hub sends discoverLlms: true in the call options, which auxiliary fetches used to inherit.
+	res := c.Run(context.Background(), []Request{{ID: "p", URL: "http://shop.test/de_de/", Kind: classify.KindScrape}}, Options{PauseMs: 1, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
+	if res[0].Outcome != classify.OutcomeOK || res[0].Llms == nil || !res[0].Llms.Found {
+		t.Fatalf("expected the page plus the redirected llms.txt: %+v", res[0])
+	}
+	if hits["/llms.txt"] != 1 || hits["/de_de/llms.txt"] != 1 {
+		t.Fatalf("llms discovery recursed: hits=%v", hits)
+	}
+
+	// A rate-limited probe is asked once and not retried inline (the host still records the Retry-After).
+	sleeps.all = nil
+	before := hits["/.well-known/llms.txt"]
+	res = c.Run(context.Background(), []Request{{ID: "q", URL: "http://rl.test/page", Kind: classify.KindScrape}}, Options{PauseMs: 1, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
+	if res[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("page failed: %+v", res[0])
+	}
+	if got := hits["/.well-known/llms.txt"] - before; got != 1 {
+		t.Fatalf("a 429 on an llms probe was retried: %d requests, hits=%v", got, hits)
+	}
+	for _, d := range sleeps.all {
+		if d >= 4*time.Second {
+			t.Fatalf("an auxiliary 429 was retried inline (sleeps=%v, hits=%v)", sleeps.all, hits)
+		}
+	}
+	// While that Retry-After penalty is active, the next page on the host skips the optional probes entirely
+	// instead of waiting the penalty out (the page fetch itself still honours it).
+	llmsBefore, wkBefore := hits["/llms.txt"], hits["/.well-known/llms.txt"]
+	c.llms = nil // forget the cached "no llms.txt" so discovery would probe again
+	res = c.Run(context.Background(), []Request{{ID: "r", URL: "http://rl.test/other", Kind: classify.KindScrape}}, Options{PauseMs: 1, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
+	if res[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("page failed: %+v", res[0])
+	}
+	if hits["/llms.txt"] != llmsBefore || hits["/.well-known/llms.txt"] != wkBefore {
+		t.Fatalf("optional llms probes ran during an active Retry-After penalty: hits=%v", hits)
+	}
+}

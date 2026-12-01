@@ -50,6 +50,10 @@ type Request struct {
 	// behalf. Like the `/robots.txt` check, it skips the between-requests pause; it still honours Retry-After, 429 and
 	// throttle penalties, the circuit breaker, robots.txt and a declared `Crawl-delay` (internal; never from callers).
 	metadataProbe bool
+	// auxiliary marks an optional secondary GET made while enriching another result (`/llms.txt` probes, companion
+	// `.md` files). An HTTP 429 there is recorded for the host but never retried inline: waiting up to 30 s twice
+	// for an optional file stalled whole page scrapes (internal; never from callers).
+	auxiliary bool
 
 	ID                 string        `json:"id"`
 	URL                string        `json:"url"`
@@ -1518,7 +1522,7 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		// Larger Retry-After windows (> 30s, e.g. 300s or 99999s) record the host cooldown and return immediately without
 		// pinning the worker goroutine for minutes.
 		const maxInline429RetryWait = 30 * time.Second
-		if status == http.StatusTooManyRequests && res.CfMitigated == "" && classify.ClassifyWAF(status, header, body) == nil && attempt < 3 && ra <= maxInline429RetryWait {
+		if status == http.StatusTooManyRequests && !r.auxiliary && res.CfMitigated == "" && classify.ClassifyWAF(status, header, body) == nil && attempt < 3 && ra <= maxInline429RetryWait {
 			var wait time.Duration
 			if ra > 0 {
 				wait = ra + 250*time.Millisecond + c.Jitter(500*time.Millisecond)

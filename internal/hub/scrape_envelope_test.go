@@ -1,7 +1,12 @@
 package hub
 
 import (
+	"context"
+	"net/http"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
 func TestProjectScrapeFormatsKeepsOnlyWhatWasAsked(t *testing.T) {
@@ -93,5 +98,58 @@ func TestRawBodyForContentState(t *testing.T) {
 		if got := rawBodyForContentState(c.raw, c.ct); got != c.want {
 			t.Errorf("rawBodyForContentState(%q, %q) = %q, want %q", c.raw, c.ct, got, c.want)
 		}
+	}
+}
+
+func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testing.T) {
+	const listHTML = `<!doctype html><html><body><main><ul class="jobs-list">` +
+		`<li class="job-row"><a href="/jobs/1">Systems Engineer</a><span>Remote - Engineering</span><p>Build reliable distributed storage services in Go.</p></li>` +
+		`<li class="job-row"><a href="/jobs/2">Security Engineer</a><span>Austin - Security</span><p>Audit network sandboxes, TLS policies and auth flows.</p></li>` +
+		`<li class="job-row"><a href="/jobs/3">Platform Engineer</a><span>Seattle - Infrastructure</span><p>Maintain Linux container fleets and observability pipelines.</p></li>` +
+		`</ul></main></body></html>`
+
+	h := newRouteTestEnv(t, nil).handler
+	res := crawl.Result{
+		URL:         "https://jobs.example/openings",
+		FinalURL:    "https://jobs.example/openings",
+		Status:      200,
+		Outcome:     classify.OutcomeOK,
+		ContentType: "text/html; charset=utf-8",
+	}
+
+	// 1. Generic list records are computed only when formats includes "records".
+	mdOnly, _ := h.buildExtractedScrapeOutput(
+		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", true,
+		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
+	)
+	projectScrapeFormats(mdOnly, []string{"markdown"})
+	if mdOnly["records"] != nil {
+		t.Fatalf("expected no generic records when only markdown requested, got %v", mdOnly["records"])
+	}
+
+	withRecs, _ := h.buildExtractedScrapeOutput(
+		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", true,
+		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown", "records"}}, http.Header{}, "owner",
+	)
+	projectScrapeFormats(withRecs, []string{"markdown", "records"})
+	recs, ok := withRecs["records"].([]map[string]any)
+	if !ok || len(recs) != 3 {
+		t.Fatalf("expected 3 list records when records format requested, got %T %v", withRecs["records"], withRecs["records"])
+	}
+	if recs[0]["title"] != "Systems Engineer" || recs[0]["url"] != "https://jobs.example/jobs/1" {
+		t.Fatalf("unexpected first list record: %+v", recs[0])
+	}
+
+	// 2. Adapter records remain in the Go hub response even when "records" was not requested (Cloudflare hub parity).
+	adapterRes := res
+	adapterRes.Records = []map[string]any{{"title": "Adapter Job", "url": "https://jobs.example/jobs/99"}}
+	adapterOut, _ := h.buildExtractedScrapeOutput(
+		context.Background(), "https://jobs.example/openings", adapterRes, listHTML, "node-1", true,
+		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
+	)
+	projectScrapeFormats(adapterOut, []string{"markdown"})
+	kept, ok := adapterOut["records"].([]map[string]any)
+	if !ok || len(kept) != 1 || kept[0]["title"] != "Adapter Job" {
+		t.Fatalf("expected adapter records kept without formats=[\"records\"], got %v", adapterOut["records"])
 	}
 }

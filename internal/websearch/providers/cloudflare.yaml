@@ -1,0 +1,40 @@
+# Cloudflare Web Search API through AI Gateway (Ceramic by default, or Exa / Linkup). Called through the Workers AI
+# binding when bound, else over REST with an account id and API token. At most 10 results; no documented domain or date
+# filters, so it only serves unscoped queries.
+id: cloudflare
+name: Cloudflare Web Search
+secret: CLOUDFLARE_WEBSEARCH_API_TOKEN
+auth:
+  header: authorization
+  prefix: "Bearer "
+request:
+  method: POST
+  url: "https://api.cloudflare.com/client/v4/accounts/{var.accountId}/ai/websearch/"
+  timeoutMs: 15000
+  minGapMs: 50
+  query:
+    maxChars: 1024
+  params:
+    - { name: query, value: "{query}" }
+    - { name: provider, value: "{var.engine}" }
+    - { name: limit, value: "{count}" }
+    - { name: byokAlias, value: "{var.byokAlias}" }
+    - { name: options, value: { gateway: { id: "{var.gatewayId}" } }, rest: true }
+    - { name: gatewayId, value: "{var.gatewayId}", binding: true }
+  count: { min: 1, max: 10 }
+  binding: AI.websearch
+  vars:
+    accountId: { pattern: "^[0-9a-fA-F]{32}$", requiredForRest: true }
+    engine: { enum: [ceramic, exa, linkup], default: ceramic }
+    gatewayId: { default: default }
+    byokAlias: { pattern: "^[A-Za-z0-9_-]{1,64}$" }
+response:
+  lists:
+    - { path: [items, result.items], url: url, title: title, snippet: description, snippetMaxChars: 2000 }
+cost:
+  usdPerRequest: 0.005
+  basis: "estimate; billed through AI Gateway credits unless a BYOK alias is set"
+capabilities:
+  domainFilter: none
+  timeRange: false
+  freshness: low

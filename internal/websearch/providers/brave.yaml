@@ -1,0 +1,38 @@
+# Brave Search API. Politely paced at about 1 request a second.
+id: brave
+name: Brave Search
+secret: BRAVE_API_KEY
+auth:
+  header: x-subscription-token
+request:
+  method: GET
+  url: https://api.search.brave.com/res/v1/web/search
+  timeoutMs: 12000
+  minGapMs: 1050
+  params:
+    - { name: q, value: "{query}" }
+    - { name: count, value: "{count}" }
+    - { name: freshness, value: "{timeRange}" }
+    - { name: country, value: "{COUNTRY}" }
+    - { name: search_lang, value: "{language}" }
+    # Up to 5 extra excerpts per result. Plans without the feature answer 400/422; the request is retried without it.
+    - { name: extra_snippets, value: "true", optional: true }
+  retryWithoutOptionalOn: [400, 422]
+  count: { min: 1, max: 20 }
+  timeRange: { day: pd, week: pw, month: pm, year: py }
+response:
+  lists:
+    - path: web.results
+      url: url
+      title: title
+      snippet: description
+      extraSnippets: extra_snippets
+      compose: true
+      dates: [page_age, age]
+cost:
+  usdPerRequest: 0.005
+  basis: "Data for AI plan list price, $5 per 1,000 queries"
+capabilities:
+  domainFilter: none
+  timeRange: true
+  freshness: high

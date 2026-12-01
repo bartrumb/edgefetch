@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"strings"
@@ -263,23 +264,42 @@ func (s *Server) initSubsystems() {
 		deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
 			isOwner := req.OwnerID == "" || req.OwnerID == "owner"
 			stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
+			params := hubstore.SearchParams{
+				Query:      req.Query,
+				Limit:      req.Limit,
+				Sources:    req.Sources,
+				Collection: req.Collection,
+			}
+			if req.Payload != nil {
+				body := maps.Clone(req.Payload)
+				body["query"] = req.Query
+				body["maxResults"] = req.Limit
+				if b, mErr := json.Marshal(body); mErr == nil {
+					params.Payload = b
+				}
+			}
+			disableBrave := strings.ToLower(strings.TrimSpace(getenv("SEARCH_DISABLE_BRAVE")))
 			rawRes, err := hubstore.ExecuteWebSearch(ctx, hubstore.SearchConfig{
 				SearxngURL:           getenv("SEARXNG_URL"),
 				SerperAPIKey:         getenv("SERPER_API_KEY"),
 				BraveAPIKey:          getenv("BRAVE_API_KEY"),
 				TavilyAPIKey:         getenv("TAVILY_API_KEY"),
+				CeramicAPIKey:        getenv("CERAMIC_API_KEY"),
+				CloudflareAccountID:  getenv("CLOUDFLARE_ACCOUNT_ID"),
+				CloudflareAPIToken:   getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
+				CloudflareEngine:     getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
+				CloudflareGatewayID:  getenv("CLOUDFLARE_AI_GATEWAY_ID"),
+				CloudflareBYOKAlias:  getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
 				CollectionIndex:      s.colIndex,
 				CollectionStorageKey: stKey,
 				OperatorClient:       opClient,
 				OtelExporter:         s.cfg.OtelExporter,
+				DefaultMode:          "rrf",
+				EnvDefaultMode:       getenv("SEARCH_DEFAULT_MODE"),
+				BraveDisabled:        disableBrave == "1" || disableBrave == "true",
 				OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
 				RerankModel:          getenv("SEARCH_RERANK_MODEL"),
-			}, hubstore.SearchParams{
-				Query:      req.Query,
-				Limit:      req.Limit,
-				Sources:    req.Sources,
-				Collection: req.Collection,
-			})
+			}, params)
 			if err != nil {
 				return nil, err
 			}

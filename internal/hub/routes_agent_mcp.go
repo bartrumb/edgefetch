@@ -330,7 +330,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusServiceUnavailable
 		return map[string]any{"ok": false, "error": "search_not_configured"}, statusOut
 	}
-	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID})
+	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if err != nil || res == nil {
 		statusOut = http.StatusBadGateway
 		return map[string]any{"ok": false, "error": "search_failed"}, statusOut

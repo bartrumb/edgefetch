@@ -1,0 +1,28 @@
+# Self-hosted SearXNG JSON endpoint (SEARXNG_URL). Keyless; costs nothing per query.
+id: searxng
+name: SearXNG
+request:
+  method: GET
+  url: "{var.baseUrl}/search"
+  timeoutMs: 12000
+  minGapMs: 50
+  params:
+    - { name: q, value: "{query}" }
+    - { name: format, value: json }
+    - { name: time_range, value: "{timeRange}" }
+    - { name: categories, value: "{category}" }
+    - { name: language, value: "{language}" }
+  timeRange: { day: day, week: week, month: month, year: year }
+  vars:
+    baseUrl: { required: true, httpBase: true }
+response:
+  maxItemsPerCount: 2
+  lists:
+    - { path: results, url: url, title: title, snippet: content }
+cost:
+  usdPerRequest: 0
+  basis: "self-hosted"
+capabilities:
+  domainFilter: none
+  timeRange: true
+  freshness: normal

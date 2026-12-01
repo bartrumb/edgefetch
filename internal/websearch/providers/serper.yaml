@@ -1,0 +1,32 @@
+# Serper.dev Google SERP API. `num: 10` keeps every query at 1 credit.
+id: serper
+name: Serper (Google)
+secret: SERPER_API_KEY
+auth:
+  header: x-api-key
+request:
+  method: POST
+  url: https://google.serper.dev/search
+  timeoutMs: 12000
+  minGapMs: 50
+  query:
+    # Serper has no domain filter: one include_domains entry becomes `site:<domain>` unless the query has one.
+    siteFromSingleIncludeDomain: true
+  params:
+    - { name: q, value: "{query}" }
+    - { name: num, value: 10 }
+    - { name: tbs, value: "{timeRange}" }
+    - { name: gl, value: "{country}" }
+    - { name: hl, value: "{language}" }
+  timeRange: { day: "qdr:d", week: "qdr:w", month: "qdr:m", year: "qdr:y" }
+response:
+  lists:
+    - { path: knowledgeGraph, single: true, url: website, title: title, snippet: description, fetchUrl: false }
+    - { path: organic, url: link, title: title, snippet: snippet, compose: true, dates: [date] }
+cost:
+  usdPerRequest: 0.001
+  basis: "1 credit per query at num <= 10 (list price, 50k-credit pack)"
+capabilities:
+  domainFilter: site
+  timeRange: true
+  freshness: high

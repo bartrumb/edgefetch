@@ -1,0 +1,32 @@
+# Ceramic.ai Search API (direct). Own index built for agents; up to 20 results with long descriptions. It documents no
+# domain or date filters and rejects unknown fields, so it only serves unscoped queries.
+id: ceramic
+name: Ceramic
+secret: CERAMIC_API_KEY
+auth:
+  header: authorization
+  prefix: "Bearer "
+request:
+  method: POST
+  url: https://api.ceramic.ai/search
+  timeoutMs: 15000
+  minGapMs: 50
+  query:
+    # Ceramic accepts 1-50 whitespace-separated words.
+    maxWords: 50
+  params:
+    - { name: query, value: "{query}" }
+    - { name: maxResults, value: "{count}" }
+    - { name: maxDescriptionLength, value: 2000 }
+  count: { min: 1, max: 20 }
+response:
+  retryAfterBodyField: retry_after_seconds
+  lists:
+    - { path: result.results, url: url, title: title, snippet: description, snippetMaxChars: 2000 }
+cost:
+  usdPerRequest: 0.005
+  basis: "estimate; billed on the caller's Ceramic account"
+capabilities:
+  domainFilter: none
+  timeRange: false
+  freshness: low

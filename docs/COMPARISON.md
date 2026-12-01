@@ -1,12 +1,12 @@
 # EdgeFetch vs. Other AI Web Crawlers & MCP Servers
 
-This document compares **EdgeFetch (`v2.7.7`)** against common open-source and commercial web-data stacks for AI agents across architecture, supply chain, security boundaries, extraction fidelity, observability, and cost — including honest guidance on when another tool is a better fit.
+This document compares **EdgeFetch (`v2.8`)** against common open-source and commercial web-data stacks for AI agents across architecture, supply chain, security boundaries, extraction fidelity, observability, and cost — including honest guidance on when another tool is a better fit.
 
 ---
 
 ## 1. Architecture & Operational Comparison
 
-| Capability / Architecture | **EdgeFetch (`v2.7.7`)** | **Firecrawl (Self-Hosted & `firecrawl-local`)** | **Firecrawl / Tavily (Cloud)** | **Crawl4AI** | **Jina Reader (`reader`)** | **Defuddle / Trafilatura** |
+| Capability / Architecture | **EdgeFetch (`v2.8`)** | **Firecrawl (Self-Hosted & `firecrawl-local`)** | **Firecrawl / Tavily (Cloud)** | **Crawl4AI** | **Jina Reader (`reader`)** | **Defuddle / Trafilatura** |
 |---|---|---|---|---|---|---|
 | **License** | **Open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)** | AGPL-3.0 (core) | Proprietary SaaS | Apache-2.0 (+ attribution) | Apache-2.0 | MIT / Apache-2.0 |
 | **Minimum Self-Hosted Stack** | **1 `~8 MB` static Go binary** (`edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data`, zero Node.js, no Redis, Postgres, or RabbitMQ) | Full stack: Redis + PostgreSQL + RabbitMQ + Playwright + API (`2–4 GB+` RAM); `firecrawl-local` requires Node 22 `npx` + Rust/C toolchain | Cloud API key only | Python 3.10+ + Playwright (`~600 MB–1.5 GB` RAM) | Node.js + Puppeteer / Firebase deps | Library / CLI only (no crawler fleet or MCP server) |
@@ -25,7 +25,7 @@ This document compares **EdgeFetch (`v2.7.7`)** against common open-source and c
 
 Reproduce HTML-to-Markdown extraction, `<T>` generic preservation, code-fence balance, and latency locally in `< 3` seconds via `node bench/run-bench.mjs` (**[bench/RESULTS.md](../bench/RESULTS.md)**).
 
-| Content / RAG Capability | **EdgeFetch (`v2.7.7`)** | **Firecrawl** | **Crawl4AI** | **Jina Reader** | **Tavily** |
+| Content / RAG Capability | **EdgeFetch (`v2.8`)** | **Firecrawl** | **Crawl4AI** | **Jina Reader** | **Tavily** |
 |---|:---:|:---:|:---:|:---:|:---:|
 | **`<code>` & Generic `<T>` Preservation (`Promise<Array<string>>`)** | **Yes** | Yes | Partial | Yes | Partial |
 | **CommonMark/GFM Sanitizer Differential Suite (278 vectors vs `marked` + `micromark`)** | **Yes ([docs/SECURITY-LOG.md](SECURITY-LOG.md))** | N/A | N/A | N/A | N/A |
@@ -34,7 +34,7 @@ Reproduce HTML-to-Markdown extraction, `<T>` generic preservation, code-fence ba
 | **Link-Density Pruning → BM25 Passage Reranking (`query`)** | **Yes (Hub + Go)** | Yes | Yes (`Pruning` + `BM25`) | Partial | Yes (`chunks_per_source`) |
 | **Jupyter Notebooks (`.ipynb`) & OpenAPI 3.x Specs → Structured Markdown** | **Yes** | Partial | Partial | Raw JSON | No |
 | **Streaming PDFs (up to 256 MiB Poppler + pure-Go fallback)** | **Yes** | Yes (credit-tiered per page) | Python PDF | Partial | Partial |
-| **Declarative YAML Site, Commerce & ATS Adapters (`internal/extract/manifests/*.yaml`)** | **`57` built-in (`MIT`, keyless)** | Partial | Custom code | Partial | Partial |
+| **Declarative YAML Site, Commerce & ATS Adapters (`internal/extract/manifests/*.yaml`)** | **`486` built-in (`MIT`, keyless)** | Partial | Custom code | Partial | Partial |
 | **Multi-Provider Search (`Serper` / `Brave` / `Tavily` BYOK + `$0` `SearXNG` + D1/SQLite FTS5)** | **Yes** | Proprietary / SearXNG | Bring-your-own | `s.jina.ai` | Proprietary index |
 
 ---
@@ -44,7 +44,7 @@ Reproduce HTML-to-Markdown extraction, `<T>` generic preservation, code-fence ba
 ### 1. Outbound-Only Edge Workers (Your Own Hardware, Zero Open Ports)
 Self-hosted crawlers usually force a choice between datacenter VPS IPs (which frequently hit `429` rate limits on documentation CDNs and storefronts) or opening inbound ports / tunnels into a home network.
 - EdgeFetch workers (`edgefetch --mode=agent`) dial **outbound** over TLS `WSS /agent/ws` to **your own Hub** using your private `AGENT_TOKEN` (there is never a shared third-party proxy pool).
-- On **Home Assistant OS** (`addon/`, `slug: "edgefetch"`), Protection Mode stays **ON** (`hassio_api: false`, `homeassistant_api: false`, `host_network: false`), handling HTTP/2 and pure-Go PDF jobs while delegating headless Chromium jobs to sandboxed Docker (`ghcr.io/bartrumb/edgefetch-agent:2.7.7` with `--security-opt seccomp=./deploy/seccomp/chromium-sandbox.json`) or desktop/VM nodes.
+- On **Home Assistant OS** (`addon/`, `slug: "edgefetch"`), Protection Mode stays **ON** (`hassio_api: false`, `homeassistant_api: false`, `host_network: false`), handling HTTP/2 and pure-Go PDF jobs while delegating headless Chromium jobs to sandboxed Docker (`ghcr.io/bartrumb/edgefetch-agent:latest` with `--security-opt seccomp=./deploy/seccomp/chromium-sandbox.json`) or desktop/VM nodes.
 
 ### 2. Minimal Dependency Surface
 Running Firecrawl self-hosted requires operating Redis, PostgreSQL, RabbitMQ, Playwright, and a Node API under AGPL-3.0.
@@ -72,5 +72,5 @@ Pointing an HTTP client or headless browser at agent-supplied URLs exposes high-
 EdgeFetch is opinionated about **politeness, clear boundaries, and small infrastructure**. Use a different tool when:
 
 1. **You need anti-bot, CAPTCHA, or login-wall circumvention:** EdgeFetch enforces `robots.txt` on every hop and stops immediately (`outcome: "challenge"`) when gated by Cloudflare Turnstile, reCAPTCHA, DataDome, PerimeterX, or login walls. If your workload requires residential proxy pools or stealth browser patches to bypass bot protection on third-party sites, EdgeFetch will refuse by design.
-2. **You need proprietary B2B contact/enrichment databases (Crunchbase, PitchBook, ZoomInfo, Apollo):** EdgeFetch's `57` declarative YAML adapters target keyless public APIs, registries, ATS job boards, SEC EDGAR, open government portals, and scientific literature. For paid commercial datasets, query those vendor APIs directly.
+2. **You need proprietary B2B contact/enrichment databases (Crunchbase, PitchBook, ZoomInfo, Apollo):** EdgeFetch's `486` declarative YAML adapters target keyless public APIs, registries, ATS job boards, SEC EDGAR, open government portals, and scientific literature. For paid commercial datasets, query those vendor APIs directly.
 3. **You only want an in-process HTML-to-Markdown library inside an existing Python or Node app:** If your application already fetches HTML strings itself and does not need an MCP server, CLI, SSRF-hardened fetcher, or remote worker fleet, `kepano/defuddle` (TypeScript) or `adbar/trafilatura` (Python) are great focused libraries.

@@ -86,11 +86,14 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 		if via != "" {
 			w.Header().Set("X-Crawler-Via", via)
 		}
-		if okVal, _ := out["ok"].(bool); status != http.StatusOK || !okVal {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "map_failed")})
+		// Like the Cloudflare hub: the map's links and entries, or its error body with `success: false`.
+		if status != http.StatusOK {
+			failed := maps.Clone(out)
+			failed["success"] = false
+			writeJSON(w, status, failed)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"success": true, "links": out["links"]})
+		writeJSON(w, http.StatusOK, map[string]any{"success": true, "links": out["links"], "entries": out["entries"]})
 
 	case subPath == "/crawl/params-preview" && r.Method == http.MethodPost:
 		if _, ok := h.requireScope(w, r, "crawl:read"); !ok {
@@ -367,21 +370,17 @@ func (h *RouteHandler) handleTavilyCompat(w http.ResponseWriter, r *http.Request
 		if _, ok := h.requireScope(w, r, "crawl:fetch"); !ok {
 			return
 		}
-		baseURL := firstNonEmpty(strField(payload["url"]), strField(payload["base_url"]))
-		out, _, status := h.ExecuteMap(r.Context(), map[string]any{
-			"url":   baseURL,
-			"limit": intField(payload["limit"], 100, 1, 500),
-		}, r.Header)
-		if status >= 400 {
-			writeJSON(w, status, map[string]any{"detail": map[string]any{"error": firstNonEmpty(strField(out["error"]), "map_failed")}})
+		// Like the Cloudflare hub: the request body is the map request; the answer is the map's url and links.
+		mapPayload := maps.Clone(payload)
+		if strings.TrimSpace(strField(mapPayload["url"])) == "" && strField(payload["base_url"]) != "" {
+			mapPayload["url"] = payload["base_url"]
+		}
+		out, _, status := h.ExecuteMap(r.Context(), mapPayload, r.Header)
+		if status != http.StatusOK {
+			writeJSON(w, status, out)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"ok":            true,
-			"base_url":      out["url"],
-			"results":       out["links"],
-			"response_time": time.Since(started).Seconds(),
-		})
+		writeJSON(w, http.StatusOK, map[string]any{"base_url": out["url"], "results": out["links"]})
 
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"detail": map[string]any{"error": "not_found"}})

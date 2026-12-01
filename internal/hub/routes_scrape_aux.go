@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
-	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -220,78 +219,6 @@ func (h *RouteHandler) HandleMap(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Crawler-Via", via)
 	}
 	writeJSON(w, status, out)
-}
-
-// ExecuteMap discovers URLs from `/llms.txt`, `/sitemap.xml`, and page links.
-func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
-	rawU := strings.TrimSpace(strField(payload["url"]))
-	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.map", 1, map[string]any{"url.full": otel.SanitizeURL(rawU)})
-	statusOut := http.StatusOK
-	defer func() { span.End(statusOut < 400, "") }()
-
-	pu, err := url.Parse(rawU)
-	if err != nil || pu.Host == "" || h.allowURL(pu) != nil {
-		statusOut = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "invalid_url"}, "hub", statusOut
-	}
-	limit := intField(payload["limit"], 100, 1, 500)
-	searchFilter := strings.ToLower(strings.TrimSpace(strField(payload["search"])))
-	origin := pu.Scheme + "://" + pu.Host
-	if h.deps.DispatchFetch == nil {
-		statusOut = http.StatusServiceUnavailable
-		return map[string]any{"ok": false, "error": "hub_unavailable"}, "hub", statusOut
-	}
-	rep, via, dSt, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
-		MaxSeconds: 30, Options: crawl.Options{Concurrency: 2, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{
-			{ID: "llms", URL: origin + "/llms.txt", Kind: classify.KindText, Accept: "text/plain"},
-			{ID: "sitemap", URL: origin + "/sitemap.xml", Kind: classify.KindText, Accept: "application/xml"},
-			{ID: "home", URL: pu.String(), Kind: classify.KindScrape, Formats: []string{"links"}},
-		},
-	}, strField(payload["target"]), strField(payload["site"]), hdr)
-	if dErr != nil {
-		statusOut = firstPositiveStatus(dSt, http.StatusServiceUnavailable)
-		return map[string]any{"ok": false, "error": dErr.Error()}, via, statusOut
-	}
-	seen := map[string]bool{}
-	links := make([]string, 0, 16)
-	add := func(c string) {
-		c = strings.TrimSpace(c)
-		if c == "" || len(links) >= limit || seen[c] {
-			return
-		}
-		if cu, e := url.Parse(c); e != nil || h.allowURL(cu) != nil {
-			return
-		}
-		if searchFilter != "" && !strings.Contains(strings.ToLower(c), searchFilter) {
-			return
-		}
-		seen[c] = true
-		links = append(links, c)
-	}
-	for _, it := range rep.Results {
-		bodyStr := decodeReplyBodyString(it)
-		for _, l := range it.Links {
-			add(l)
-		}
-		for _, m := range reHubSitemapLoc.FindAllStringSubmatch(bodyStr, 500) {
-			if len(m) > 1 {
-				add(m[1])
-			}
-		}
-		for _, m := range reHubMdURL.FindAllStringSubmatch(bodyStr, 500) {
-			if len(m) > 1 {
-				add(m[1])
-			}
-		}
-		if strings.Contains(bodyStr, "<") {
-			doc := extract.ExtractHTMLDocumentFull(bodyStr, extract.FullExtractOptions{BaseURL: origin})
-			for _, l := range doc.Links {
-				add(l)
-			}
-		}
-	}
-	return map[string]any{"ok": true, "url": origin, "total": len(links), "links": links}, via, http.StatusOK
 }
 
 // HandleInteract serves `POST /v1/interact`.

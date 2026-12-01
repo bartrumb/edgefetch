@@ -20,6 +20,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: No secret env files are tracked
+        # bench/compare/.env (provider keys) was committed by a release script's `git add -A` before its .gitignore
+        # rule applied. Fail on any tracked .env or wrangler .dev.vars file; only *.example templates belong in git.
+        run: |
+          set -euo pipefail
+          tracked="$(git ls-files | grep -E '(^|/)(\.env(\.[^/]*)?|\.dev\.vars)$' | grep -vE '\.example$' || true)"
+          if [ -n "$tracked" ]; then
+            echo "::error::Tracked env files (they hold secrets; remove with git rm --cached):"
+            echo "$tracked"
+            exit 1
+          fi
+
       - name: Show the browsers available to live-Chromium tests
         run: |
           "$EDGEFETCH_CHROME_BIN" --version

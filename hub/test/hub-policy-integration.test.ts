@@ -3,11 +3,12 @@ import test from 'node:test';
 import { resetLegacyCallerTokenUsageBufferForTests } from '../src/caller-keys.ts';
 import { invalidateAccessPolicyCache } from '../src/access-policy.ts';
 import { mintSessionJwt } from '../src/github-auth.ts';
-import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache } from '../src/hub-secrets.ts';
+import { applyHubSecretOverlayFromBinding, invalidateHubSecretsCache, resetValidatedKeyMemoForTests } from '../src/hub-secrets.ts';
 import hubWorker from '../src/index.ts';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
 const VAULT_KEY = 'policy-int-vault-master-key-0123456789abcdef';
@@ -728,6 +729,61 @@ test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 
     const unauth = await h.call('/agent/relay-reply', { method: 'POST', headers: { 'x-job-id': 'abcdefgh', 'x-job-nonce': 'abcdefgh' }, body: '{}' });
     assert.equal(unauth.status, 401, 'nodes must authenticate to reply');
   } finally {
+    h.coordinator.close();
+  }
+});
+
+// Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
+// (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
+// isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
+// request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
+const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
+  'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
+  'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
+  'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1 },
+};
+
+test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list and admin pages never call the Go engine', async () => {
+  const h = await setup();
+  try {
+    const ownerBearer = { authorization: `Bearer ${OWNER_SECRET}` };
+    const routes: Array<[string, () => Promise<Response>]> = [
+      ['GET /health', () => h.call('/health')],
+      ['GET /.well-known/oauth-protected-resource', () => h.call('/.well-known/oauth-protected-resource')],
+      ['GET /v1/capabilities (CALLER_TOKEN)', () => h.call('/v1/capabilities', { headers: ownerBearer })],
+      ['GET /agents (CALLER_TOKEN)', () => h.call('/agents', { headers: ownerBearer })],
+      [
+        'POST /mcp tools/list (CALLER_TOKEN)',
+        () =>
+          h.call('/mcp', {
+            method: 'POST',
+            headers: { ...ownerBearer, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+          }),
+      ],
+      ['POST /mcp tools/list (OAuth member)', () => h.mcp('gh_101', { jsonrpc: '2.0', id: 1, method: 'tools/list' })],
+      ['GET /admin', () => h.call('/admin', { headers: { cookie: h.owner.cookie } })],
+      ['GET /admin/api/state', () => h.admin('/admin/api/state', h.owner)],
+      ['GET /admin/api/caller-keys', () => h.admin('/admin/api/caller-keys', h.owner)],
+      ['GET /openapi.json', () => h.call('/openapi.json')],
+    ];
+    // Cold: the hub's per-isolate memos (vault key, overlay, policy) start empty, as in a fresh isolate.
+    invalidateHubSecretsCache();
+    invalidateAccessPolicyCache();
+    resetValidatedKeyMemoForTests();
+    const engineCalls: Record<string, Record<string, number>> = {};
+    for (const pass of ['cold', 'warm']) {
+      for (const [label, send] of routes) {
+        countWasmCallsForTests(true);
+        const res = await send();
+        const calls = countWasmCallsForTests(false);
+        assert.ok(res.status < 500, `${pass} ${label}: status ${res.status}`);
+        if (calls.size > 0) engineCalls[`${pass} ${label}`] = Object.fromEntries(calls);
+      }
+    }
+    assert.deepEqual(engineCalls, COLD_ISOLATE_ENGINE_CALLS, 'routes that called the engine (route -> op -> calls)');
+  } finally {
+    countWasmCallsForTests(false);
     h.coordinator.close();
   }
 });

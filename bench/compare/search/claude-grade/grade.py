@@ -144,6 +144,68 @@ def score(args):
               f"{round(statistics.mean(tok)):,} | {cost} |")
 
 
+def export(args):
+    """Write the per-question verdicts of a graded run where anyone can check them.
+
+    Rows are keyed by the dataset's question id (`public-001` ...), pinned to the dataset commit run-search.sh uses.
+    The question text, gold answer and snippet text are not copied: the dataset declares no licence and snippets are
+    third-party text. What is published is ours (the extracted answer, the verdict) plus result URLs and ranks.
+    """
+    key = json.load(open(os.path.join(args.out, "key.json"), encoding="utf-8"))
+    verdicts, answers = {}, {}
+    for f in sorted(glob.glob(os.path.join(args.out, "verdicts-*.json"))):
+        for x in json.load(open(f, encoding="utf-8")):
+            verdicts[x["item_id"]] = x
+    for f in sorted(glob.glob(os.path.join(args.out, "answers-*.json"))):
+        for x in json.load(open(f, encoding="utf-8")):
+            answers[x["item_id"]] = x
+    missing = set(key) - set(verdicts)
+    if missing:
+        raise SystemExit(f"{len(missing)} items have no verdict, e.g. {sorted(missing)[:3]}")
+    dirs = endpoint_dirs(args.run)
+    rows = []
+    for iid, k in key.items():
+        ep, case = k["endpoint"], k["case_id"]
+        cell = json.load(open(os.path.join(dirs[ep], "cells", case, f"{ep}.json"), encoding="utf-8"))
+        v, a = verdicts[iid], answers.get(iid, {})
+        ranks = sorted(r for r in (v.get("bearing_ranks") or []) if 1 <= r <= 5)
+        hits = cell.get("hits") or []
+        rows.append({
+            "question_id": case,
+            "endpoint": ep,
+            "correct": bool(v["correct"]),
+            "answer_in_top1": 1 in ranks,
+            "answer_in_top5": bool(ranks),
+            "answer_bearing_ranks": " ".join(map(str, ranks)),
+            "extracted_answer": a.get("answer", ""),
+            "cited_rank": a.get("cited_rank") or "",
+            "latency_ms": cell.get("latency_ms") or 0,
+            "top5_urls": " ".join(h["url"] for h in hits[:5]),
+        })
+    rows.sort(key=lambda r: (r["question_id"], r["endpoint"]))
+    os.makedirs(args.dest, exist_ok=True)
+    import csv
+    with open(os.path.join(args.dest, "verdicts.csv"), "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    summary = {"label": args.label, "grader": args.grader, "dataset": "openbenchmarks/OB-Company-News public split",
+               "endpoints": {}}
+    for ep in sorted({r["endpoint"] for r in rows}):
+        rs = [r for r in rows if r["endpoint"] == ep]
+        summary["endpoints"][ep] = {
+            "questions": len(rs),
+            "accuracy": round(sum(r["correct"] for r in rs) / len(rs), 4),
+            "ar_at_1": round(sum(r["answer_in_top1"] for r in rs) / len(rs), 4),
+            "ar_at_5": round(sum(r["answer_in_top5"] for r in rs) / len(rs), 4),
+            "p50_latency_ms": statistics.median(r["latency_ms"] for r in rs),
+        }
+    with open(os.path.join(args.dest, "summary.json"), "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, indent=2)
+        fh.write("\n")
+    print(f"{len(rows)} verdicts -> {args.dest}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -157,8 +219,14 @@ def main():
     s = sub.add_parser("score")
     s.add_argument("--out", required=True)
     s.add_argument("--run", action="append", required=True)
+    e = sub.add_parser("export")
+    e.add_argument("--out", required=True)
+    e.add_argument("--run", action="append", required=True)
+    e.add_argument("--dest", required=True)
+    e.add_argument("--label", required=True)
+    e.add_argument("--grader", default="Claude Sonnet, blind, PROMPTS.md")
     args = ap.parse_args()
-    {"pack": pack, "judge-inputs": judge_inputs, "score": score}[args.cmd](args)
+    {"pack": pack, "judge-inputs": judge_inputs, "score": score, "export": export}[args.cmd](args)
 
 
 if __name__ == "__main__":

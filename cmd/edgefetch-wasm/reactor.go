@@ -533,6 +533,15 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			"product": extract.ExtractStructuredProduct(rawStr, p.FinalURL, p.FallbackTitle, p.FallbackDescription),
 		}, nil
 
+	case "extract_list_records":
+		var p struct {
+			BaseURL string `json:"baseUrl"`
+		}
+		if len(env.Meta) > 0 {
+			_ = json.Unmarshal(env.Meta, &p)
+		}
+		return map[string]any{"records": extract.ExtractListRecords(rawStr, p.BaseURL)}, nil
+
 	case "format_payload":
 		var p struct {
 			Kind        string `json:"kind"`

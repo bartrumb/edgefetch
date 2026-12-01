@@ -50,7 +50,7 @@ type RuntimeOpts struct {
 	ShutdownUploadTimeout time.Duration
 	WarmUpOnStart         bool
 	OnConnected           func()
-	// HubRelay answers "relay" messages from a relay hub with an in-process Go hub; nil means the node refuses them.
+	// HubRelay answers "relay" messages from the hub with an in-process Go hub; nil means the node refuses them.
 	HubRelay HubRelayFunc
 }
 

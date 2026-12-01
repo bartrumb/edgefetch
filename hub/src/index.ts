@@ -79,7 +79,7 @@ import {
   type NodeRelayResult,
 } from './agent-hub';
 import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from './node-processing';
-import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './relay/relay';
+import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import {
   cancelAgentRun,
   findRelevantAdapters,

@@ -1,21 +1,11 @@
-// Pure helpers for the relay Worker (src/relay/index.ts). Kept out of the entry module because a Worker's entry may
-// only export handlers and Durable Object classes.
-import type { RelayHubDO } from './index';
-
-export interface RelayEnv {
-  RELAY_HUB: DurableObjectNamespace<RelayHubDO>;
-  CALLER_TOKEN?: string;
-  MCP_TOKEN?: string;
-  AGENT_TOKEN?: string;
-  AGENT_TOKENS?: string;
-}
+// Relay envelope helpers for node processing (NODE_PROCESSING=on): the Cloudflare hub hands a whole API request to a
+// connected node as a `relay` message, and the node answers it with its built-in Go hub (internal/agent/relay.go).
+// These only move bytes; all request handling stays in Go on the node.
 
 /** Matches the node's limits (internal/agent/relay.go). */
 export const MAX_RELAY_REQUEST_BYTES = 4 << 20;
 export const MAX_RELAY_REPLY_BYTES = 24 << 20; // gzip JSON envelope of a <= 16 MiB response, base64-encoded
 export const RELAY_TIMEOUT_MS = 130_000; // node allows 120 s per request, plus the reply upload
-export const JOB_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
-export const SITE_HEADER = 'x-edgefetch-relay-site';
 
 /** Request headers forwarded to the node (the node re-filters; Authorization is never forwarded). */
 const FORWARD_HEADERS = ['accept', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'traceparent', 'tracestate'];
@@ -32,14 +22,6 @@ export interface RelayReplyBody {
   status: number;
   headers?: Record<string, string>;
   bodyB64?: string;
-}
-
-export function json(status: number, body: unknown, extra: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...extra } });
-}
-
-export function isRelayRoute(pathname: string): boolean {
-  return pathname.startsWith('/v1/') || pathname === '/mcp' || pathname === '/mcp/' || pathname === '/openapi.json';
 }
 
 function bytesToB64(bytes: Uint8Array): string {

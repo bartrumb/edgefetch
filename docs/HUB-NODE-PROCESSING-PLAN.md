@@ -29,7 +29,7 @@ Why:
 - Nodes only extract pages **over 4 MiB** themselves (`offloadOverBudgetDocumentOnNode`, internal/crawl/llms_scrape.go:499; hub accepts it at scrape.ts:6867). Even then, some formats (links, images, branding, JSON schema) still need the hub.
 - Crawls are orchestrated by the hub: CrawlWorkflow → `executeCrawlJob` (map-crawl.ts:1970), which extracts and indexes each page on the hub.
 - Some routes fetch **from the Worker itself**: the `container` target (`cloudflareOverflowFetch`, overflow.ts:1467), search providers (web-search.ts), federated MCP calls (mcp-federation.ts) and catalog pulls.
-- Every node already contains a **complete Go hub**: `cmd/edgefetch/hub_relay.go` (`newLocalHubRelay` → `hub.NewServer`), which the relay Worker uses to answer whole API requests.
+- Every node already contains a **complete Go hub**: `cmd/edgefetch/hub_relay.go` (`newLocalHubRelay` → `hub.NewServer`), which answers whole API requests relayed to the node.
 
 ## Design
 

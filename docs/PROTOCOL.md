@@ -170,7 +170,7 @@ Once the batch completes (or drains under `SIGTERM`), the Go agent uploads the g
 
 ## Node processing: `relay` messages from the Cloudflare hub
 
-With `NODE_PROCESSING=on`, the Cloudflare hub can hand a whole API request to a node instead of processing it itself (see `docs/HUB-NODE-PROCESSING-PLAN.md`). It uses the same `relay` message the relay hub (`docs/RELAY.md`) sends, which every node since v2.8.37 answers with its built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`).
+With `NODE_PROCESSING=on`, the Cloudflare hub can hand a whole API request to a node instead of processing it itself (see `docs/HUB-NODE-PROCESSING-PLAN.md`). It sends a `relay` message, which every node since v2.8.37 answers with its built-in Go hub (`internal/agent/relay.go`, `cmd/edgefetch/hub_relay.go`).
 
 * **Hub → node (WebSocket):** `{"type":"relay","jobId":"rly_…","jobNonce":"…","relay":{"method","path","rawQuery","headers","bodyB64"}}`. Only `accept`, `content-type`, `mcp-protocol-version`, `mcp-session-id`, `traceparent` and `tracestate` are forwarded. The caller's `Authorization`, `x-api-key` and cookies never reach the node.
 * **Node → hub:** `POST /agent/relay-reply` with the node's agent token, `X-Agent-Site`, `X-Job-Id`, `X-Job-Nonce` and a gzip JSON body `{"status","headers","bodyB64"}`. The hub reads the body only after a shard confirms it is waiting for that job from that node, with that nonce (constant-time compare); anything else gets `404 unknown_job`.

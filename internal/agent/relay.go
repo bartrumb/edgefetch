@@ -15,9 +15,9 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
-// Hub relay: a thin relay hub (for example a Cloudflare Worker on the free plan, with no extraction engine of its
-// own) forwards whole API requests to a connected node, which answers them with the full Go hub running in-process.
-// All request handling stays in Go; the relay only authenticates callers and moves bytes.
+// Hub relay: with node processing on (NODE_PROCESSING=on), the Cloudflare hub forwards whole API requests to a
+// connected node, which answers them with the full Go hub running in-process. All request handling stays in Go; the
+// hub only authenticates callers and moves bytes.
 
 const (
 	// MaxRelayRequestBytes caps a relayed request body (decoded).
@@ -29,7 +29,7 @@ const (
 	relayTimeout        = 120 * time.Second
 )
 
-// RelayRequest is one hub HTTP request forwarded by a relay hub.
+// RelayRequest is one hub HTTP request forwarded to this node.
 type RelayRequest struct {
 	Method   string            `json:"method"`
 	Path     string            `json:"path"`
@@ -59,7 +59,7 @@ var relayRequestHeaders = map[string]bool{
 	"tracestate":           true,
 }
 
-// relayResponseHeaders are the only response headers returned to the relay hub.
+// relayResponseHeaders are the only response headers returned to the hub.
 var relayResponseHeaders = map[string]bool{
 	"content-type":      true,
 	"mcp-session-id":    true,
@@ -70,7 +70,7 @@ var relayResponseHeaders = map[string]bool{
 	"cache-control":     true,
 }
 
-// IsRelayablePath reports whether path is part of the API surface a relay hub may forward: the REST API (/v1/...),
+// IsRelayablePath reports whether path is part of the API surface the hub may forward: the REST API (/v1/...),
 // the MCP endpoint and the OpenAPI document. Admin, agent, OAuth and every other hub-internal route are refused.
 func IsRelayablePath(path string) bool {
 	if path == "" || !strings.HasPrefix(path, "/") || strings.Contains(path, "..") || strings.ContainsAny(path, "\\\x00") {
@@ -112,7 +112,7 @@ func ValidateRelayRequest(req *RelayRequest) (int, string) {
 	return 0, ""
 }
 
-// FilterRelayResponseHeaders keeps only the response headers a relay hub may pass back to callers.
+// FilterRelayResponseHeaders keeps only the response headers the hub may pass back to callers.
 func FilterRelayResponseHeaders(h http.Header) map[string]string {
 	out := map[string]string{}
 	for k, vs := range h {

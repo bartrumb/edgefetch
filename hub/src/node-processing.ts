@@ -9,7 +9,7 @@
  * - no hub-only features (connected MCP servers, hub collections, private visibility).
  * Everything else, and every request while no node can take it, is processed on the hub exactly as before.
  */
-import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './relay/relay';
+import { buildRelayRequest, relayReplyToResponse, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody): Promise<{ siteId: string; reply: RelayReplyBody } | null>;

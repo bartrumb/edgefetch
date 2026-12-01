@@ -32,6 +32,7 @@ import type {
   PostFetchSiteResult,
   SiteAdapter,
   SiteExtractorTwin,
+  TwinCompanion,
   TwinFormattedDoc,
   TwinMatchContext,
 } from './types';
@@ -1430,6 +1431,7 @@ interface ResolvedTwinWasmPayload {
   adapterId?: string;
   fetchUrl?: string;
   fallbackFetchUrl?: string;
+  companion?: TwinCompanion;
   kind?: 'json' | 'text';
   accept?: string;
   rawAccept?: string;
@@ -1462,6 +1464,9 @@ function buildTwinFromResolvedWasm(
     id: resolved.id || fallbackId,
     fetchUrl: resolved.fetchUrl,
     ...(resolved.fallbackFetchUrl ? { fallbackFetchUrl: resolved.fallbackFetchUrl } : {}),
+    ...(resolved.companion?.fetchUrl && resolved.companion.intoField
+      ? { companion: resolved.companion }
+      : {}),
     kind: resolved.kind,
     accept:
       resolved.rawAccept || resolved.accept || (resolved.kind === 'json' ? 'application/json' : 'text/plain'),

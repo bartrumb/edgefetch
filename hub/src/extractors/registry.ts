@@ -307,6 +307,9 @@ export function resolveSiteExtractorTwin(
       ...(twin.fallbackFetchUrl && isSafePublicTwinUrl(twin.fallbackFetchUrl)
         ? { fallbackFetchUrl: twin.fallbackFetchUrl }
         : { fallbackFetchUrl: undefined }),
+      ...(twin.companion && isSafePublicTwinUrl(twin.companion.fetchUrl)
+        ? { companion: twin.companion }
+        : { companion: undefined }),
       accept: normalizeTwinAcceptForGo(twin.kind, twin.accept),
       formatTwin: (rawBody, originalUrl, htmlToMd) => {
         const fmtRes = runAdapterSyncInBulkhead(

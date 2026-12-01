@@ -230,10 +230,26 @@ type DeclarativeTwinSpec struct {
 	MaxBytes           int                          `json:"maxBytes,omitempty"`
 	// FallbackFetchURL is fetched (same route params, same host as FetchURL) when the primary twin yields nothing,
 	// for example when its response exceeds MaxBytes.
-	FallbackFetchURL     string `json:"fallbackFetchUrl,omitempty"`
-	RequiresPageKeyOptIn bool   `json:"requires_page_key_opt_in,omitempty"`
-	AuthMode             string `json:"auth_mode,omitempty"`
+	FallbackFetchURL string `json:"fallbackFetchUrl,omitempty"`
+	// Companion names one extra text document fetched when the served twin document (primary or fallback) lacks a
+	// non-empty IntoField (npm: the README, empty in many packuments and absent from per-version documents).
+	Companion            *DeclarativeTwinCompanionSpec `json:"companion,omitempty"`
+	RequiresPageKeyOptIn bool                          `json:"requires_page_key_opt_in,omitempty"`
+	AuthMode             string                        `json:"auth_mode,omitempty"`
 }
+
+// DeclarativeTwinCompanionSpec is a bounded text fetch whose body is spliced into the twin's JSON object as
+// IntoField before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin
+// host (H7), like any twin host.
+type DeclarativeTwinCompanionSpec struct {
+	FetchURL  string `json:"fetchUrl"`
+	IntoField string `json:"intoField"`
+	Accept    string `json:"accept,omitempty"`
+	MaxBytes  int    `json:"maxBytes,omitempty"`
+}
+
+// defaultTwinCompanionMaxBytes caps a companion document when the manifest sets no maxBytes.
+const defaultTwinCompanionMaxBytes = 512 << 10
 
 // DeclarativeDetectOnlySpec describes structured guidance for detect-only / official-API-only targets.
 type DeclarativeDetectOnlySpec struct {
@@ -764,10 +780,16 @@ type DeclarativeFormattedDoc struct {
 
 // DeclarativeTwinMatch represents a resolved 1-hop declarative twin upgrade ready to fetch and format.
 type DeclarativeTwinMatch struct {
-	ID                   string
-	AdapterID            string
-	FetchURL             string
-	FallbackFetchURL     string
+	ID               string
+	AdapterID        string
+	FetchURL         string
+	FallbackFetchURL string
+	// CompanionURL, when set, is fetched when TwinNeedsCompanion reports the served document lacks CompanionField;
+	// MergeTwinCompanion splices its body in.
+	CompanionURL         string
+	CompanionField       string
+	CompanionAccept      string
+	CompanionMaxBytes    int
 	Kind                 classify.Kind
 	Accept               string
 	Method               string
@@ -1027,7 +1049,7 @@ var approvedCrossDomainTwinHostsGo = map[string]map[string]bool{
 	"hackernews":    {"hn.algolia.com": true, "hacker-news.firebaseio.com": true},
 	"jazzhr":        {"app.jazz.co": true},
 	"maven-central": {"search.maven.org": true},
-	"npm-registry":  {"registry.npmjs.org": true},
+	"npm-registry":  {"registry.npmjs.org": true, "cdn.jsdelivr.net": true},
 	"osv-ghsa":      {"api.osv.dev": true},
 	"pubmed-pmc":    {"www.ebi.ac.uk": true},
 }
@@ -1467,6 +1489,23 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		if !validTwinFallbackFetchURLGo(r.Twin.FallbackFetchURL) {
 			return fmt.Errorf("manifest %q route %d twin.fallbackFetchUrl must be an absolute https:// URL template", m.ID, i)
 		}
+		if c := r.Twin.Companion; c != nil {
+			if r.Twin.Kind != "json" {
+				return fmt.Errorf("manifest %q route %d twin.companion requires a json twin", m.ID, i)
+			}
+			if c.FetchURL == "" || !validTwinFallbackFetchURLGo(c.FetchURL) {
+				return fmt.Errorf("manifest %q route %d twin.companion.fetchUrl must be an absolute https:// URL template", m.ID, i)
+			}
+			if !isValidCompanionFieldGo(c.IntoField) {
+				return fmt.Errorf("manifest %q route %d twin.companion.intoField %q must be a simple field name", m.ID, i, c.IntoField)
+			}
+			if c.MaxBytes != 0 && (c.MaxBytes < 4096 || c.MaxBytes > (1<<20)) {
+				return fmt.Errorf("manifest %q route %d twin.companion.maxBytes (%d) must be between 4096 and %d", m.ID, i, c.MaxBytes, 1<<20)
+			}
+			if len(c.Accept) > 128 {
+				return fmt.Errorf("manifest %q route %d twin.companion.accept exceeds 128 chars", m.ID, i)
+			}
+		}
 		fu := r.Twin.FetchURL
 		if fu != "{requestUrl}" {
 			if !strings.HasPrefix(fu, "https://") && !strings.HasPrefix(fu, "{origin}/") {
@@ -1656,8 +1695,14 @@ func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error 
 		}
 
 		for rIdx, r := range m.Routes {
-			fu := r.Twin.FetchURL
-			if fu != "{requestUrl}" && !strings.HasPrefix(fu, "https://{host}/") && !strings.HasPrefix(fu, "{origin}/") {
+			twinURLs := []string{r.Twin.FetchURL}
+			if r.Twin.Companion != nil {
+				twinURLs = append(twinURLs, r.Twin.Companion.FetchURL)
+			}
+			for _, fu := range twinURLs {
+				if fu == "{requestUrl}" || strings.HasPrefix(fu, "https://{host}/") || strings.HasPrefix(fu, "{origin}/") {
+					continue
+				}
 				sample := expandTemplate(fu, func(string) string { return "sample" })
 				parsedSample, pErr := url.Parse(sample)
 				if pErr != nil {
@@ -2341,6 +2386,28 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 			fallbackFetchURL = fb
 		}
 	}
+	var companionURL, companionField, companionAccept string
+	companionMax := 0
+	if c := route.Twin.Companion; c != nil {
+		cRoute := route
+		cRoute.Twin.FetchURL = c.FetchURL
+		cRoute.Twin.OverridePathIf = nil
+		cRoute.Twin.SetQueryParams = nil
+		cRoute.Twin.DefaultQueryParams = nil
+		if cu, okC := buildResolvedTwinURLGo(cRoute, u, host, params); okC && isSafePublicTwinURL(cu) {
+			companionURL = cu
+			companionField = c.IntoField
+			// Companions are fetched as KindText, which takes a single supported MIME type.
+			companionAccept = "text/markdown"
+			if strings.TrimSpace(c.Accept) != "" {
+				companionAccept = normalizeDeclarativeAccept("text", c.Accept)
+			}
+			companionMax = c.MaxBytes
+			if companionMax == 0 {
+				companionMax = defaultTwinCompanionMaxBytes
+			}
+		}
+	}
 	var hdrsCopy map[string]string
 	if len(route.Twin.Headers) > 0 {
 		hdrsCopy = make(map[string]string, len(route.Twin.Headers))
@@ -2372,6 +2439,10 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 		AdapterID:            adapter.ID,
 		FetchURL:             fetchURL,
 		FallbackFetchURL:     fallbackFetchURL,
+		CompanionURL:         companionURL,
+		CompanionField:       companionField,
+		CompanionAccept:      companionAccept,
+		CompanionMaxBytes:    companionMax,
 		Kind:                 kind,
 		Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
 		Method:               strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
@@ -2795,6 +2866,67 @@ func validTwinFallbackFetchURLGo(fb string) bool {
 	}
 	return strings.HasPrefix(fb, "https://") && !strings.Contains(fb, `\`) &&
 		!strings.Contains(fb, "{host}") && !strings.Contains(fb, "{origin}")
+}
+
+// isValidCompanionFieldGo accepts a top-level JSON field name of ASCII letters, digits, '_' or '-' (1-64 chars).
+func isValidCompanionFieldGo(f string) bool {
+	if f == "" || len(f) > 64 {
+		return false
+	}
+	for i := 0; i < len(f); i++ {
+		c := f[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// TwinNeedsCompanion reports whether a twin's JSON object lacks a non-empty string at field, so the companion
+// document is worth fetching. A body that is not a JSON object never needs one.
+func TwinNeedsCompanion(rawJSON, field string) bool {
+	if !isValidCompanionFieldGo(field) {
+		return false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(rawJSON), &obj); err != nil || obj == nil {
+		return false
+	}
+	cur, ok := obj[field]
+	if !ok {
+		return true
+	}
+	var str string
+	return json.Unmarshal(cur, &str) != nil || strings.TrimSpace(str) == ""
+}
+
+// MergeTwinCompanion splices a companion document's text into the twin's JSON object as field, unless the
+// object already carries a non-empty string there. It returns the merged JSON and true, or the input and false
+// when the body is not a JSON object, the field name is invalid, or the companion text is empty.
+func MergeTwinCompanion(rawJSON, field, companion string) (string, bool) {
+	if !isValidCompanionFieldGo(field) || strings.TrimSpace(companion) == "" {
+		return rawJSON, false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(rawJSON), &obj); err != nil || obj == nil {
+		return rawJSON, false
+	}
+	if cur, ok := obj[field]; ok {
+		var str string
+		if json.Unmarshal(cur, &str) == nil && strings.TrimSpace(str) != "" {
+			return rawJSON, false
+		}
+	}
+	enc, err := json.Marshal(companion)
+	if err != nil {
+		return rawJSON, false
+	}
+	obj[field] = enc
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return rawJSON, false
+	}
+	return string(out), true
 }
 
 // sameURLHostGo reports whether two absolute URLs share a hostname (case-insensitive), so a declared twin

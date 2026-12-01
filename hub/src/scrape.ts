@@ -4427,6 +4427,7 @@ export async function executeScrapeCall(params: {
     requestBody,
     contentType,
     headers,
+    maxBytes,
   }) => {
     const epRes = await executeHubFetch(
       target,
@@ -4435,7 +4436,7 @@ export async function executeScrapeCall(params: {
         options: {
           includeBody: true,
           respectRobots: true,
-          maxBytes: MAX_WASM_INPUT_BYTES,
+          maxBytes: maxBytes && maxBytes > 0 ? Math.min(maxBytes, MAX_WASM_INPUT_BYTES) : MAX_WASM_INPUT_BYTES,
           maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
         },
         requests: [
@@ -5389,6 +5390,42 @@ export async function executeScrapeCall(params: {
             twinBody = fbReply.body;
             activeFetchUrl = fbUrl;
             twinVia = fbReply.via;
+          }
+        }
+      }
+
+      // The served twin document may lack a field the adapter renders (npm: the README, empty in many packuments and
+      // absent from per-version documents). Go decides whether it is missing and splices the manifest's companion
+      // text in; any companion failure keeps the document as served.
+      const companion = registryTwin.companion;
+      if (
+        companion &&
+        formatted &&
+        formatted.markdown.trim() &&
+        twinBody.trim() &&
+        callCoreWasm<{ needed?: boolean }>('twin_needs_companion', { body: twinBody, field: companion.intoField }).needed
+      ) {
+        const companionText = await fetchBoundedTwin({
+          url: companion.fetchUrl,
+          tag: `${registryTwin.id}-companion`,
+          kind: 'text',
+          accept: companion.accept,
+          trustAdapterId: registryTwin.id,
+          maxBytes: companion.maxBytes,
+        })
+          .then((r) => r?.body ?? '')
+          .catch(() => '');
+        if (companionText.trim()) {
+          const merged = callCoreWasm<{ merged?: boolean; body?: string }>('merge_twin_companion', {
+            body: twinBody,
+            field: companion.intoField,
+            companion: companionText,
+          });
+          const withCompanion =
+            merged.merged && merged.body ? registryTwin.formatTwin(merged.body, normalizedUrl, htmlFragToMd) : null;
+          if (withCompanion && withCompanion.markdown.trim()) {
+            formatted = withCompanion;
+            twinBody = merged.body!;
           }
         }
       }

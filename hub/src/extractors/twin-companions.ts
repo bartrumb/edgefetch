@@ -28,6 +28,8 @@ export type FetchBoundedTwinFn = (params: {
   requestBody?: string;
   contentType?: string;
   headers?: Record<string, string>;
+  /** Response cap; defaults to the WASM input budget. */
+  maxBytes?: number;
 }) => Promise<BoundedTwinFetchReply | null>;
 
 const ZENDESK_ARTICLE_TWIN_RE = /^https:\/\/([^/]+)\/api\/v2\/help_center\/([a-z0-9-]+)\/articles\/(\d+)\.json(?:\?|$)/i;

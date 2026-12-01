@@ -39,7 +39,11 @@ type PreFetchTwinDoc struct {
 type twinCandidate struct {
 	id, fetchURL, fallbackURL, accept string
 	kind                              classify.Kind
-	format                            func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
+	// companion* describe the optional text document spliced into a twin body that lacks companionField
+	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
+	companionURL, companionField, companionAccept string
+	companionMaxBytes                             int
+	format                                        func(rawBody, finalURL string) (title, desc, author, pub, md string, links []string, ok bool)
 }
 
 func resolveTwinCandidate(u string) (twinCandidate, bool) {
@@ -49,7 +53,12 @@ func resolveTwinCandidate(u string) (twinCandidate, bool) {
 			fetchURL:    twin.FetchURL,
 			fallbackURL: twin.FallbackFetchURL,
 			accept:      twin.Accept,
-			kind:        twin.Kind,
+
+			companionURL:      twin.CompanionURL,
+			companionField:    twin.CompanionField,
+			companionAccept:   twin.CompanionAccept,
+			companionMaxBytes: twin.CompanionMaxBytes,
+			kind:              twin.Kind,
 			format: func(rawBody, finalURL string) (string, string, string, string, string, []string, bool) {
 				if !twin.ValidateRedirectTarget(finalURL) {
 					return "", "", "", "", "", nil, false
@@ -138,7 +147,16 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 		twinSpan.End(false, "twin_non_200")
 		return nil, false
 	}
-	title, desc, author, pub, rawMD, links, fmtOK := cand.format(decodeReplyBodyString(tRes), finalURL)
+	body := decodeReplyBodyString(tRes)
+	if cand.companionURL != "" && extract.TwinNeedsCompanion(body, cand.companionField) {
+		if text, ok := fetchTwinCompanion(twinCtx, cand, allow, fetch); ok {
+			if merged, mOK := extract.MergeTwinCompanion(body, cand.companionField, text); mOK {
+				body = merged
+				twinSpan.SetAttribute("edgefetch.twin.companion", true)
+			}
+		}
+	}
+	title, desc, author, pub, rawMD, links, fmtOK := cand.format(body, finalURL)
 	cleanMD := strings.TrimSpace(extract.SanitizeScrapedMarkdown(rawMD))
 	if !fmtOK || cleanMD == "" {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
@@ -162,6 +180,34 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, fetchURL string, allo
 		Links:         nonNilStrings(links),
 		Result:        tRes,
 	}, true
+}
+
+// fetchTwinCompanion fetches cand's companion document (robots-checked, size-capped) and returns its text when the
+// origin answers 200 on the companion's own host. Any failure returns false so the twin doc is served as is.
+func fetchTwinCompanion(ctx context.Context, cand twinCandidate, allow func(*url.URL) error, fetch TwinFetch) (string, bool) {
+	cu, err := url.Parse(cand.companionURL)
+	if err != nil || allow(cu) != nil {
+		return "", false
+	}
+	rep, _, err := fetch(ctx, crawl.FetchCall{
+		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: cand.companionMaxBytes, RespectRobots: crawl.Bool(true)},
+		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept}},
+	})
+	if err != nil || len(rep.Results) == 0 {
+		return "", false
+	}
+	res := rep.Results[0]
+	final := firstNonEmpty(res.FinalURL, cand.companionURL)
+	fu, fErr := url.Parse(final)
+	if fErr != nil || allow(fu) != nil || !strings.EqualFold(fu.Hostname(), cu.Hostname()) ||
+		res.Status != http.StatusOK || res.Outcome != classify.OutcomeOK {
+		return "", false
+	}
+	text := decodeReplyBodyString(res)
+	if strings.TrimSpace(text) == "" {
+		return "", false
+	}
+	return text, true
 }
 
 // LocalTwinFetch adapts a standalone crawler (CLI, stdio MCP) to TwinFetch.

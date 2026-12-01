@@ -36,11 +36,15 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 		_, _ = io.WriteString(w, `{"results":[{"url":"https://a.example.com/","title":"Overview","content":"general"},{"url":"https://b.example.com/","title":"Related","content":"nearby"},{"url":"https://c.example.com/","title":"Exact answer","content":"the precise answer"}]}`)
 	}))
 	defer searx.Close()
-	run := func(rt *openRouterRoundTripper, model string) map[string]any {
+	run := func(rt *openRouterRoundTripper, model string, option ...string) map[string]any {
+		var opt json.RawMessage
+		if len(option) > 0 {
+			opt = json.RawMessage(option[0])
+		}
 		out, err := ExecuteWebSearch(context.Background(), SearchConfig{
 			SearxngURL: searx.URL, OperatorClient: &http.Client{Transport: rt, Timeout: 5 * time.Second},
 			OpenRouterAPIKey: "or-k", RerankModel: model,
-		}, SearchParams{Query: "precise answer", Limit: 3, Sources: []string{"web"}})
+		}, SearchParams{Query: "precise answer", Limit: 3, Sources: []string{"web"}, Rerank: opt})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,5 +70,18 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 	out = run(off, "")
 	if off.called != 0 || out["rerank"] != nil || first(out) != "https://a.example.com/" {
 		t.Fatalf("no model configured must not rerank: %+v", out)
+	}
+
+	// Per-request option: the string "false" (as some MCP clients send it) overrides the operator default, and a
+	// named model reranks even when the operator set none.
+	optOut := &openRouterRoundTripper{reply: good.reply}
+	out = run(optOut, "cohere/rerank-5-fast", `"false"`)
+	if optOut.called != 0 || out["rerank"] != nil {
+		t.Fatalf(`rerank "false" must skip the call: %+v`, out)
+	}
+	optIn := &openRouterRoundTripper{reply: good.reply}
+	out = run(optIn, "", `"mongodb/rerank-2.5"`)
+	if optIn.called != 1 || first(out) != "https://c.example.com/" || out["rerank"].(map[string]any)["model"] != "mongodb/rerank-2.5" {
+		t.Fatalf("a named per-request model must rerank: %+v", out)
 	}
 }

@@ -100,16 +100,15 @@ export interface SearchBindings extends OptionalStorageBindings {
 const SEARCH_RERANK_TIMEOUT_MS = 2_500;
 
 /**
- * Resolves the rerank model for one search: `rerank: false` disables it, a string names a model (validated by Go
- * against the allowlist), `true` uses the operator default (or Go's default model), and an omitted option uses
- * SEARCH_RERANK_MODEL. Returns null when reranking is off or no OpenRouter key is bound.
+ * Resolves the rerank model for one search through Go (`rerank.Choose`): absent uses SEARCH_RERANK_MODEL, false or
+ * "false"/"off" disables it, true or "true" uses the operator default, and any other string names a model. Returns
+ * null when reranking is off.
  */
 function resolveSearchRerankModel(raw: unknown, env: SearchBindings): { model: string; explicit: boolean } | null {
-  if (raw === false || !env.OPENROUTER_API_KEY?.trim()) return null;
   const operatorDefault = env.SEARCH_RERANK_MODEL?.trim() ?? '';
-  if (typeof raw === 'string' && raw.trim()) return { model: raw.trim(), explicit: true };
-  if (raw === true) return { model: operatorDefault || 'cohere/rerank-5-fast', explicit: true };
-  return operatorDefault ? { model: operatorDefault, explicit: false } : null;
+  if (raw === undefined && !operatorDefault) return null;
+  const choice = callCoreWasm<{ model?: string; explicit?: boolean }>('rerank_choose', { option: raw, operatorDefault });
+  return choice.model ? { model: choice.model, explicit: choice.explicit === true } : null;
 }
 
 export interface SearchResultEntry {
@@ -1974,12 +1973,11 @@ export async function executeSearchCall(params: {
 
   // Optional cross-encoder rerank of the fused head (Go builds the request and blends the reply via WASM; this only
   // sends it). Any failure keeps the fused order and is reported in `rerank.fallback`.
-  const rerankChoice = resolveSearchRerankModel(payload.rerank, env);
+  const requestedRerank = resolveSearchRerankModel(payload.rerank, env);
+  const rerankChoice = env.OPENROUTER_API_KEY?.trim() ? requestedRerank : null;
   let rerankInfo: { model: string; applied: boolean; candidates: number; latencyMs: number; fallback?: string } | undefined;
   let blendedScores: Map<(typeof pool)[number], number> | undefined;
-  if (payload.rerank !== undefined && payload.rerank !== false && !env.OPENROUTER_API_KEY?.trim()) {
-    unhonoredOptions.push('rerank');
-  }
+  if (requestedRerank?.explicit && !rerankChoice) unhonoredOptions.push('rerank');
   if (rerankChoice && pool.length >= 2) {
     const rerankStarted = Date.now();
     const head = pool.slice(0, 25);

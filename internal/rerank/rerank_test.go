@@ -17,6 +17,31 @@ func TestDocumentCombinesTitleHostSnippetAndBoundsLength(t *testing.T) {
 	}
 }
 
+func TestChooseAcceptsLooseOptionForms(t *testing.T) {
+	for _, tc := range []struct {
+		option, operator string
+		want             Choice
+	}{
+		{"", "", Choice{}},
+		{"null", "mongodb/rerank-2.5", Choice{Model: "mongodb/rerank-2.5"}},
+		{"", "cohere/rerank-5-pro", Choice{Model: "cohere/rerank-5-pro"}},
+		{"false", "cohere/rerank-5-pro", Choice{}},
+		{`"false"`, "cohere/rerank-5-pro", Choice{}},
+		{`" OFF "`, "", Choice{}},
+		{"0", "x", Choice{}},
+		{"true", "", Choice{Model: DefaultModel, Explicit: true}},
+		{`"true"`, "mongodb/rerank-2.5", Choice{Model: "mongodb/rerank-2.5", Explicit: true}},
+		{"1", "", Choice{Model: DefaultModel, Explicit: true}},
+		{`" cohere/rerank-5-fast "`, "", Choice{Model: "cohere/rerank-5-fast", Explicit: true}},
+		{`"bogus/model"`, "", Choice{Model: "bogus/model", Explicit: true}},
+		{`{"x":1}`, "d", Choice{Model: "d"}},
+	} {
+		if got := Choose(json.RawMessage(tc.option), tc.operator); got != tc.want {
+			t.Errorf("Choose(%s, %q) = %+v, want %+v", tc.option, tc.operator, got, tc.want)
+		}
+	}
+}
+
 func TestBuildRequestValidatesAndCapsCandidates(t *testing.T) {
 	cands := make([]Candidate, 40)
 	for i := range cands {

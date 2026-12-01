@@ -103,15 +103,14 @@ type axInfo struct {
 }
 
 type observedElement struct {
-	ref           elementRef
-	role, name    string
-	value, href   string
-	checked       string
-	disabled      bool
-	password      bool
-	showValue     bool
-	x, y, w, h    float64
-	paint, anchor int
+	ref         elementRef
+	role, name  string
+	value, href string
+	checked     string
+	disabled    bool
+	password    bool
+	showValue   bool
+	x, y, w, h  float64
 }
 
 type observeOverlay struct {

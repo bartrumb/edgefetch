@@ -48,6 +48,16 @@ func TestValidateTargetURLGivesTheHubsReasonsAndMessages(t *testing.T) {
 	if reason, _ := validateTargetURL("https://blocked.example.com/", deny); reason != targetURLSSRF {
 		t.Errorf("policy-denied host: reason %q", reason)
 	}
+	// A hub whose operator allows private addresses (--allow-private) fetches what its policy accepts.
+	allowAll := func(*url.URL) error { return nil }
+	for _, raw := range []string{"http://127.0.0.1:8080/page", "https://10.0.0.5/"} {
+		if reason, msg := validateTargetURL(raw, allowAll); reason != "" {
+			t.Errorf("policy accepts %q, got (%q, %q)", raw, reason, msg)
+		}
+	}
+	if reason, _ := validateTargetURL("", allowAll); reason != targetURLInvalid {
+		t.Errorf("an empty URL is invalid under any policy, got %q", reason)
+	}
 }
 
 func TestOriginErrorResponseMatchesTheHub(t *testing.T) {

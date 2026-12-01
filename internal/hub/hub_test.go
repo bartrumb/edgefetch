@@ -642,3 +642,171 @@ func TestGoHubOpenAPISpecAndHostSanitization(t *testing.T) {
 		t.Fatalf("expected poisoned Host to fall back to https://edgefetch.dev, got %+v", poisonSpec.Servers)
 	}
 }
+
+func TestGoHubThreeNodeLRULoadDistributionAndReconnectStatsPersistence(t *testing.T) {
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" || r.URL.Path == "/llms.txt" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head><title>Origin Doc</title></head><body><main><h1>Origin Doc</h1><p>Balanced across 3 nodes.</p></main></body></html>`))
+	}))
+	defer origin.Close()
+
+	originAddr := origin.Listener.Addr().String()
+	originTr := &http.Transport{
+		TLSClientConfig: origin.Client().Transport.(*http.Transport).TLSClientConfig,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, originAddr)
+		},
+	}
+	allowAllHTTPS := func(u *url.URL) error {
+		if u.Scheme != "https" {
+			return io.ErrUnexpectedEOF
+		}
+		return nil
+	}
+	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	const callerTok = "caller-secret-token-0123456789ab"
+	const agentTok = "agent-shared-token-0123456789abc"
+
+	hubSrv := NewServer(Config{
+		CallerToken: callerTok,
+		AgentToken:  agentTok,
+		Allow:       allowAllHTTPS,
+		Logger:      silentLog,
+	})
+	defer hubSrv.Close()
+	ts := httptest.NewServer(hubSrv)
+	defer ts.Close()
+
+	startNode := func(siteID string) context.CancelFunc {
+		c := crawl.NewCrawler(originTr, allowAllHTTPS, crawl.DefaultUserAgent, silentLog)
+		c.Sleep = func(context.Context, time.Duration) error { return nil }
+		cfg, err := agent.LoadConfigFrom("", func(k string) string {
+			switch k {
+			case "EDGEFETCH_ALLOW_INSECURE_HUB":
+				return "1"
+			case "EDGEFETCH_HUB_URL":
+				return ts.URL
+			case "EDGEFETCH_AGENT_TOKEN":
+				return agentTok
+			case "EDGEFETCH_SITE_ID":
+				return siteID
+			default:
+				return ""
+			}
+		})
+		if err != nil {
+			t.Fatalf("LoadConfigFrom(%s): %v", siteID, err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			defer c.Close()
+			_ = agent.RunAll(ctx, cfg, c, allowAllHTTPS, http.DefaultTransport, silentLog, agent.RuntimeOpts{
+				PingInterval: 2 * time.Second,
+				ReadWatchdog: 5 * time.Second,
+			})
+		}()
+		return func() {
+			cancel()
+			<-done
+		}
+	}
+
+	stopArm := startNode("site-arm64")
+	defer stopArm()
+	stopWin := startNode("site-win-vm")
+	stopX86 := startNode("site-x86")
+	defer stopX86()
+
+	waitConnected := func(want int) {
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if got, _ := hubSrv.ListAgents()["connected"].(int); got == want {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("timed out waiting for %d connected agents (got %+v)", want, hubSrv.ListAgents())
+	}
+	waitConnected(3)
+
+	scrapeHost := func(host string) string {
+		body := `{"url":"https://` + host + `/guide"}`
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/scrape", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+callerTok)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("scrape %s failed: %v", host, err)
+		}
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("scrape %s returned %d: %+v", host, resp.StatusCode, out)
+		}
+		via, _ := out["via"].(string)
+		return via
+	}
+
+	// 1. Six unpinned scrapes across six distinct hosts distribute 2 / 2 / 2 across all 3 connected nodes.
+	hosts1 := []string{
+		"alpha.example.com",
+		"bravo.example.com",
+		"charlie.example.com",
+		"delta.example.com",
+		"echo.example.com",
+		"foxtrot.example.com",
+	}
+	for _, h := range hosts1 {
+		via := scrapeHost(h)
+		if !strings.HasPrefix(via, "agent:site-") {
+			t.Fatalf("expected remote agent via, got %q", via)
+		}
+	}
+
+	agentsSnap, _ := hubSrv.ListAgents()["agents"].([]AgentInfo)
+	if len(agentsSnap) != 3 {
+		t.Fatalf("expected 3 agents, got %d", len(agentsSnap))
+	}
+	for _, a := range agentsSnap {
+		if a.JobsOK != 2 || a.LastJobAt == 0 {
+			t.Fatalf("expected 2 jobs & non-zero LastJobAt on %s before reconnect, got %+v", a.SiteID, a)
+		}
+	}
+
+	// 2. Disconnect and reconnect site-win-vm: cumulative JobsOK and LastJobAt must persist!
+	stopWin()
+	waitConnected(2)
+	stopWin2 := startNode("site-win-vm")
+	defer stopWin2()
+	waitConnected(3)
+
+	afterReconnect, _ := hubSrv.ListAgents()["agents"].([]AgentInfo)
+	for _, a := range afterReconnect {
+		if a.JobsOK != 2 || a.LastJobAt == 0 {
+			t.Fatalf("expected %s to retain JobsOK=2 & LastJobAt>0 across reconnect, got %+v", a.SiteID, a)
+		}
+	}
+
+	// 3. Three more unpinned scrapes across three new hosts still split 1 / 1 / 1 across all 3 nodes.
+	seenAfter := make(map[string]bool)
+	for _, h := range []string{"golf.example.com", "hotel.example.com", "india.example.com"} {
+		seenAfter[scrapeHost(h)] = true
+	}
+	if len(seenAfter) != 3 {
+		t.Fatalf("expected all 3 nodes used after reconnect, got %v", seenAfter)
+	}
+	finalSnap, _ := hubSrv.ListAgents()["agents"].([]AgentInfo)
+	for _, a := range finalSnap {
+		if a.JobsOK != 3 || a.JobsErr != 0 {
+			t.Fatalf("expected 3 cumulative jobs on %s, got %+v", a.SiteID, a)
+		}
+	}
+}

@@ -57,6 +57,7 @@ import {
   AgentHubEngine,
   computeNextHostHealth,
   MAX_CALL_UTF8_BYTES,
+  extractDistinctHostsFromBody,
   parseFetchTarget,
   parseQueueWaitHeader,
   QUEUE_WAIT_HEADER,
@@ -77,6 +78,7 @@ import {
   type HostWindowStore,
   type HubSocketLike,
   type NodeRelayResult,
+  type SiteStatsStore,
 } from './agent-hub';
 import { nodeProcessingEnabled, processOnNode, scrapeNeedsHub } from './node-processing';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody, type RelayRequestBody } from './node-relay';
@@ -311,6 +313,16 @@ const MAX_CONCURRENT_INTERACTS_PER_USER = 4;
 
 const inFlightScrapesByUser = new Map<string, number>();
 const inFlightInteractsByUser = new Map<string, number>();
+let multiShardCursor = 0;
+
+function fnv1aShardOffset(key: string, shardCount: number): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h % shardCount;
+}
 
 function tryAcquireUserConcurrencySlot(
   buckets: Map<string, number>,
@@ -373,6 +385,13 @@ export class AgentHubDO extends DurableObject<Env> {
           host TEXT PRIMARY KEY,
           site_id TEXT NOT NULL,
           expires_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS site_stats (
+          site_id TEXT PRIMARY KEY,
+          last_job_at INTEGER NOT NULL DEFAULT 0,
+          jobs_ok INTEGER NOT NULL DEFAULT 0,
+          jobs_err INTEGER NOT NULL DEFAULT 0,
+          updated_at INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS host_health (
           host TEXT PRIMARY KEY,
@@ -615,6 +634,53 @@ export class AgentHubDO extends DurableObject<Env> {
       },
     };
 
+    const siteStats: SiteStatsStore = {
+      getStats: (siteId) => {
+        const key = siteId.trim().toLowerCase();
+        if (!key) return null;
+        const row = this.ctx.storage.sql
+          .exec<{ site_id: string; last_job_at: number; jobs_ok: number; jobs_err: number }>(
+            'SELECT site_id, last_job_at, jobs_ok, jobs_err FROM site_stats WHERE site_id = ?',
+            key,
+          )
+          .toArray()[0];
+        if (!row) return null;
+        return {
+          siteId: row.site_id,
+          lastJobAt: row.last_job_at,
+          jobsOk: row.jobs_ok,
+          jobsErr: row.jobs_err,
+        };
+      },
+      setStats: (record) => {
+        const key = record.siteId.trim().toLowerCase();
+        if (!key) return;
+        const now = Date.now();
+        this.ctx.storage.sql.exec(
+          `INSERT INTO site_stats (site_id, last_job_at, jobs_ok, jobs_err, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(site_id) DO UPDATE SET
+             last_job_at = MAX(site_stats.last_job_at, excluded.last_job_at),
+             jobs_ok = MAX(site_stats.jobs_ok, excluded.jobs_ok),
+             jobs_err = MAX(site_stats.jobs_err, excluded.jobs_err),
+             updated_at = excluded.updated_at`,
+          key,
+          Math.max(0, Math.floor(record.lastJobAt || 0)),
+          Math.max(0, Math.floor(record.jobsOk || 0)),
+          Math.max(0, Math.floor(record.jobsErr || 0)),
+          now,
+        );
+        this.ctx.storage.sql.exec(
+          `DELETE FROM site_stats
+           WHERE site_id IN (SELECT site_id FROM site_stats ORDER BY updated_at DESC LIMIT -1 OFFSET ?)`,
+          MAX_SQLITE_TRACKED_HOSTS,
+        );
+      },
+      clearAll: () => {
+        this.ctx.storage.sql.exec('DELETE FROM site_stats');
+      },
+    };
+
     let selfHost: string | undefined;
     if (env.EDGEFETCH_PUBLIC_ORIGIN) {
       try {
@@ -629,6 +695,7 @@ export class AgentHubDO extends DurableObject<Env> {
       hostWindows,
       affinities,
       hostHealth,
+      siteStats,
       ...(selfHost ? { selfHost } : {}),
     });
     this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike);
@@ -1537,6 +1604,86 @@ export default {
           },
         } as unknown as ExecutionContext)
       : undefined;
+    const rotatedShardNames = (hostHint?: string, preferredSite?: string): string[] => {
+      if (shardNames.length <= 1 || preferredSite) return shardNames;
+      const offset = hostHint ? fnv1aShardOffset(hostHint, shardNames.length) : multiShardCursor++ % shardNames.length;
+      if (offset === 0) return shardNames;
+      return [...shardNames.slice(offset), ...shardNames.slice(0, offset)];
+    };
+
+    const mergeAgentsAcrossShards = async () => {
+      if (shardNames.length === 1) return hub().listAgents();
+      const parts = await Promise.all(shardNames.map((n) => hubShard(n).listAgents()));
+      const bySite = new Map<string, AgentAttachment>();
+      let trackerListVersion: string | null = null;
+      for (const p of parts) {
+        if (!trackerListVersion && p.trackerListVersion) trackerListVersion = p.trackerListVersion;
+        for (const a of p.agents) {
+          const prev = bySite.get(a.siteId);
+          if (!prev || a.connectedAt >= prev.connectedAt) {
+            bySite.set(a.siteId, {
+              ...a,
+              lastJobAt: Math.max(a.lastJobAt, prev?.lastJobAt ?? 0),
+              jobsOk: Math.max(a.jobsOk, prev?.jobsOk ?? 0),
+              jobsErr: Math.max(a.jobsErr, prev?.jobsErr ?? 0),
+            });
+          }
+        }
+      }
+      const agents = [...bySite.values()].sort((a, b) => a.siteId.localeCompare(b.siteId));
+      const distinctPublicIps = new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size;
+      return {
+        connected: agents.length,
+        distinctPublicIps,
+        trackerListVersion,
+        agents,
+      };
+    };
+
+    const getMergedPortalState = async (now: number) => {
+      const primary = await hub().getPortalState(now);
+      if (shardNames.length === 1) return primary;
+      const extras = await Promise.all(
+        shardNames.slice(1).map(async (sName) => ({
+          fleet: await hubShard(sName).listAgents(),
+          affinities: await hubShard(sName).listAffinities(),
+        })),
+      );
+      const bySite = new Map<string, AgentAttachment>(primary.agents.map((a) => [a.siteId, a]));
+      const affByKey = new Map<string, AffinityPin>(primary.affinities.map((p) => [`${p.host}|${p.siteId}`, p]));
+      let trackerListVersion = primary.trackerListVersion;
+      for (const ex of extras) {
+        if (!trackerListVersion && ex.fleet.trackerListVersion) trackerListVersion = ex.fleet.trackerListVersion;
+        for (const a of ex.fleet.agents) {
+          const prev = bySite.get(a.siteId);
+          if (!prev || a.connectedAt >= prev.connectedAt) {
+            bySite.set(a.siteId, {
+              ...a,
+              lastJobAt: Math.max(a.lastJobAt, prev?.lastJobAt ?? 0),
+              jobsOk: Math.max(a.jobsOk, prev?.jobsOk ?? 0),
+              jobsErr: Math.max(a.jobsErr, prev?.jobsErr ?? 0),
+            });
+          }
+        }
+        for (const pin of ex.affinities) {
+          const k = `${pin.host}|${pin.siteId}`;
+          const prevPin = affByKey.get(k);
+          if (!prevPin || pin.expiresAt > prevPin.expiresAt) affByKey.set(k, pin);
+        }
+      }
+      const agents = [...bySite.values()].sort((a, b) => a.siteId.localeCompare(b.siteId));
+      const distinctPublicIps = new Set(agents.map((a) => a.publicIp ?? `site:${a.siteId}`)).size;
+      const affinities = [...affByKey.values()].sort((a, b) => a.host.localeCompare(b.host) || a.siteId.localeCompare(b.siteId));
+      return {
+        ...primary,
+        connected: agents.length,
+        distinctPublicIps,
+        trackerListVersion,
+        agents,
+        affinities,
+      };
+    };
+
     const dispatchAcrossShards = async (
       rawBody: string,
       traceMap: Record<string, string>,
@@ -1545,7 +1692,11 @@ export default {
     ): Promise<AgentDispatchResult> => {
       let lastRes: AgentDispatchResult | undefined;
       let lastErr: unknown;
-      for (const sName of shardNames) {
+      const ordered =
+        shardNames.length > 1 && !preferredSite
+          ? rotatedShardNames(extractDistinctHostsFromBody(rawBody)[0], preferredSite)
+          : shardNames;
+      for (const sName of ordered) {
         try {
           const out = await hubShard(sName).dispatchFetch(rawBody, traceMap, preferredSite, policy);
           if (out.ok || shardNames.length === 1 || out.error === 'bad_request' || out.error === 'too_large') {
@@ -2371,7 +2522,7 @@ export default {
           allowedTargets: ALLOWED_TARGETS,
           defaultTarget: 'auto',
           listFleet: async () => {
-            const state = await hub().getPortalState(Date.now());
+            const state = await getMergedPortalState(Date.now());
             if (getActiveCallerAuthContext()?.role === 'member') {
               return { connected: state.connected, agents: [], affinities: [] };
             }
@@ -3006,7 +3157,7 @@ export default {
         onEvent: (ev) => activity.recordEvent({ ...ev, details: sanitizeDetails(ev.details) }),
         allowedTargets: ALLOWED_TARGETS,
         defaultTarget: 'auto',
-        getState: () => hub().getPortalState(Date.now()),
+        getState: () => getMergedPortalState(Date.now()),
         getUpdateStatus: (agents) =>
           checkHubUpdateStatus({
             currentVersion: HUB_VERSION,
@@ -3705,8 +3856,16 @@ export default {
               const v = request.headers.get(h);
               if (v) fwdHeaders.set(h, v);
             }
+            let scrapeHostHint: string | undefined;
+            if (shardNames.length > 1 && typeof cleanScrapeObj.url === 'string') {
+              try {
+                scrapeHostHint = new URL(cleanScrapeObj.url).hostname.toLowerCase();
+              } catch {
+                // ignore malformed URL; hub handles validation downstream
+              }
+            }
             const onNode = await processOnNode({
-              shards: shardNames.map((n) => hubShard(n)),
+              shards: rotatedShardNames(scrapeHostHint).map((n) => hubShard(n)),
               url,
               method: 'POST',
               headers: fwdHeaders,
@@ -5678,7 +5837,7 @@ export default {
         if (!agentsAuth.ok) {
           return Response.json({ error: agentsAuth.error }, { status: agentsAuth.status, headers: { 'cache-control': 'no-store' } });
         }
-        return withRouteSpan('edgefetch.agents', {}, async () => Response.json(await hub().listAgents()));
+        return withRouteSpan('edgefetch.agents', {}, async () => Response.json(await mergeAgentsAcrossShards()));
       }
       if (!isCallerAuthorized(request, env.CALLER_TOKEN, env.CALLER_TOKEN_PREVIOUS)) {
         return Response.json({ error: 'unauthorized' }, { status: 401 });

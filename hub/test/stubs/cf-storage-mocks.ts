@@ -27,6 +27,7 @@ import {
   type HostHealthStore,
   type HostWindowStore,
   type HubSocketLike,
+  type SiteStatsStore,
 } from '../../src/agent-hub';
 import {
   createSqliteHubSettingsStore,
@@ -390,6 +391,10 @@ export class LocalAgentHubCoordinator {
       CREATE TABLE IF NOT EXISTS site_cooldowns (host TEXT NOT NULL, site_id TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY (host, site_id));
       CREATE TABLE IF NOT EXISTS host_windows (host TEXT PRIMARY KEY, next_allowed_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS host_affinities (host TEXT PRIMARY KEY, site_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS site_stats (
+        site_id TEXT PRIMARY KEY, last_job_at INTEGER NOT NULL DEFAULT 0,
+        jobs_ok INTEGER NOT NULL DEFAULT 0, jobs_err INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0
+      );
       CREATE TABLE IF NOT EXISTS host_health (
         host TEXT PRIMARY KEY, ok_count INTEGER NOT NULL, rate_limit_count INTEGER NOT NULL, challenge_count INTEGER NOT NULL,
         error_5xx_count INTEGER NOT NULL, rate_limit_streak INTEGER NOT NULL, ewma_ttfb_ms INTEGER NOT NULL,
@@ -472,12 +477,40 @@ export class LocalAgentHubCoordinator {
       clearAll: () => sqlLike.exec('DELETE FROM host_health'),
     };
 
+    const siteStats: SiteStatsStore = {
+      getStats: (siteId) => {
+        const key = siteId.trim().toLowerCase();
+        const row = sqlLike.exec<{ site_id: string; last_job_at: number; jobs_ok: number; jobs_err: number }>('SELECT site_id, last_job_at, jobs_ok, jobs_err FROM site_stats WHERE site_id = ?', key).toArray()[0];
+        return row ? { siteId: row.site_id, lastJobAt: row.last_job_at, jobsOk: row.jobs_ok, jobsErr: row.jobs_err } : null;
+      },
+      setStats: (record) => {
+        const key = record.siteId.trim().toLowerCase();
+        if (!key) return;
+        sqlLike.exec(
+          `INSERT INTO site_stats (site_id, last_job_at, jobs_ok, jobs_err, updated_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(site_id) DO UPDATE SET
+             last_job_at = MAX(site_stats.last_job_at, excluded.last_job_at),
+             jobs_ok = MAX(site_stats.jobs_ok, excluded.jobs_ok),
+             jobs_err = MAX(site_stats.jobs_err, excluded.jobs_err),
+             updated_at = excluded.updated_at`,
+          key,
+          Math.max(0, Math.floor(record.lastJobAt || 0)),
+          Math.max(0, Math.floor(record.jobsOk || 0)),
+          Math.max(0, Math.floor(record.jobsErr || 0)),
+          Date.now(),
+        );
+      },
+      clearAll: () => sqlLike.exec('DELETE FROM site_stats'),
+    };
+
     this.engine = new AgentHubEngine({
       getSockets: (tag) => (tag ? [...this.sockets].filter((s) => s.tags.includes(tag)) : [...this.sockets]),
       cooldowns,
       hostWindows,
       affinities,
       hostHealth,
+      siteStats,
     });
     this.oauth = createSqliteOAuthStore(sqlLike);
     this.mcpVault = createSqliteMcpVaultStore(sqlLike);

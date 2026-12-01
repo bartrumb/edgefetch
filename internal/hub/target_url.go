@@ -21,7 +21,9 @@ const (
 var reNumericTLD = regexp.MustCompile(`(?i)^(?:\d+|0x[0-9a-f]+)$`)
 
 // validateTargetURL checks a caller-supplied target URL. It returns an empty reason when the URL may be fetched,
-// otherwise the reason and the message to show. allow is the node's URL policy, which has the final say on hosts.
+// otherwise the reason and the message to show. allow is the hub's URL policy and has the final say: a URL it
+// accepts is fetched (a self-hosted hub run with --allow-private may reach private addresses). The checks below only
+// explain a rejection, with the Cloudflare hub's reasons and messages, and apply on their own when there is no policy.
 func validateTargetURL(raw string, allow func(*url.URL) error) (reason, message string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -31,6 +33,20 @@ func validateTargetURL(raw string, allow func(*url.URL) error) (reason, message 
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return targetURLInvalid, "invalid URL: " + raw
 	}
+	if allow != nil && allow(u) == nil {
+		return "", ""
+	}
+	if reason, message := classifyTargetURLRejection(u); reason != "" {
+		return reason, message
+	}
+	if allow != nil {
+		return targetURLSSRF, "disallowed hostname: " + u.Hostname()
+	}
+	return "", ""
+}
+
+// classifyTargetURLRejection names what makes u unfit as a public https:// target, or returns an empty reason.
+func classifyTargetURLRejection(u *url.URL) (reason, message string) {
 	if !strings.EqualFold(u.Scheme, "https") {
 		return targetURLScheme, "only https:// URLs are permitted"
 	}
@@ -51,9 +67,6 @@ func validateTargetURL(raw string, allow func(*url.URL) error) (reason, message 
 	if reNumericTLD.MatchString(labels[len(labels)-1]) {
 		// Shorthand and hex IPv4 forms (127.1, 0x7f.1) reach internal addresses.
 		return targetURLSSRF, "disallowed non-public IP address (" + host + "): private, loopback, and metadata IPs are blocked"
-	}
-	if allow != nil && allow(u) != nil {
-		return targetURLSSRF, "disallowed hostname: " + host
 	}
 	return "", ""
 }

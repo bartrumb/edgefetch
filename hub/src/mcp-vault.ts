@@ -264,36 +264,64 @@ export const MCP_VAULT_SQLITE_SCHEMA = `
   );
 `;
 
+// resolveCallerUserId runs on every MCP and admin request. Its answer depends only on its two inputs, and an isolate
+// sees few distinct callers, so answers are cached per isolate: a warm isolate never starts the engine for it.
+// The rule itself stays in Go (mcpfed.ResolveCallerUserID); this is a cache, not a copy.
+const RESOLVED_USER_ID_MEMO_MAX = 256;
+const resolvedUserIdMemo = new Map<string, string>();
+
 export function resolveCallerUserId(auth?: { userId?: string; principal?: string } | null): string {
   const rawUserId = typeof auth?.userId === 'string' ? auth.userId : '';
   const rawPrincipal = typeof auth?.principal === 'string' ? auth.principal : '';
-  return callCoreWasm<{ userId: string }>('mcp_vault_resolve_user_id', {
+  const memoKey = `${rawUserId}\u0000${rawPrincipal}`;
+  const memo = resolvedUserIdMemo.get(memoKey);
+  if (memo !== undefined) return memo;
+  const userId = callCoreWasm<{ userId: string }>('mcp_vault_resolve_user_id', {
     userId: rawUserId,
     principal: rawPrincipal,
   }).userId;
+  if (resolvedUserIdMemo.size >= RESOLVED_USER_ID_MEMO_MAX) resolvedUserIdMemo.clear();
+  resolvedUserIdMemo.set(memoKey, userId);
+  return userId;
 }
 
 export function toPublicMcpServerSummary(row: StoredMcpServerRow): PublicMcpServerSummary {
   return callCoreWasm<{ summary: PublicMcpServerSummary }>('mcp_vault_public_summary', { row }).summary;
 }
 
-export function validateVaultMasterKey(
-  vaultMasterKey: string | undefined,
-): { ok: true; key: string } | { ok: false; status: 503; error: 'vault_master_key_unconfigured'; message: string } {
+type VaultMasterKeyCheck =
+  | { ok: true; key: string }
+  | { ok: false; status: 503; error: 'vault_master_key_unconfigured'; message: string };
+
+// The key is fixed for the isolate's lifetime and admin pages check it on every load, so the last answer is reused
+// (only the most recent key is kept). hub-secrets.ts shares this memo, so an isolate validates its key once.
+let vaultMasterKeyMemo: { input: string; result: VaultMasterKeyCheck } | null = null;
+
+export function validateVaultMasterKey(vaultMasterKey: string | undefined): VaultMasterKeyCheck {
+  const input = vaultMasterKey ?? '';
+  if (vaultMasterKeyMemo && vaultMasterKeyMemo.input === input) return vaultMasterKeyMemo.result;
   const res = callCoreWasm<{
     ok: boolean;
     key?: string;
     message?: string;
-  }>('mcp_vault_validate_master_key', { vaultMasterKey: vaultMasterKey ?? '' });
-  if (!res.ok || !res.key) {
-    return {
-      ok: false,
-      status: 503,
-      error: 'vault_master_key_unconfigured',
-      message: res.message ?? 'VAULT_MASTER_KEY unconfigured',
-    };
-  }
-  return { ok: true, key: res.key };
+  }>('mcp_vault_validate_master_key', { vaultMasterKey: input });
+  const result: VaultMasterKeyCheck =
+    !res.ok || !res.key
+      ? {
+          ok: false,
+          status: 503,
+          error: 'vault_master_key_unconfigured',
+          message: res.message ?? 'VAULT_MASTER_KEY unconfigured',
+        }
+      : { ok: true, key: res.key };
+  vaultMasterKeyMemo = { input, result };
+  return result;
+}
+
+/** Test hook: forget memoized vault-key checks and caller ids so the next call asks the engine again. */
+export function resetVaultMemosForTests(): void {
+  vaultMasterKeyMemo = null;
+  resolvedUserIdMemo.clear();
 }
 
 const vaultTextEncoder = new TextEncoder();

@@ -641,6 +641,17 @@ export function extractStructuredProduct(params: {
   return res.product ?? null;
 }
 
+/** Generic shape-based list records (`formats: ["records"]` with no site adapter); all logic lives in Go WASM. */
+export function extractListRecords(rawHtml: string, baseUrl: string): Array<Record<string, unknown>> | undefined {
+  if (!rawHtml) return undefined;
+  const res = callCoreWasmRaw<{ records?: Array<Record<string, unknown>> | null }>(
+    'extract_list_records',
+    { baseUrl },
+    rawHtml,
+  );
+  return Array.isArray(res.records) && res.records.length > 0 ? res.records : undefined;
+}
+
 const SUPPORTED_INLINE_ACTIONS = new Set([
   'wait',
   'click',
@@ -650,6 +661,8 @@ const SUPPORTED_INLINE_ACTIONS = new Set([
   'select',
   'press',
   'scroll',
+  'hover',
+  'observe',
   'navigate',
   'screenshot',
   'scrape',
@@ -710,6 +723,7 @@ export function normalizeInlineBrowserActions(
     out.push({
       type: lowerType === 'executejavascript' ? 'executeJavascript' : lowerType,
       ...(typeof a.selector === 'string' ? { selector: a.selector.slice(0, 240) } : {}),
+      ...(typeof a.ref === 'number' && Number.isInteger(a.ref) && a.ref >= 1 && a.ref <= 300 ? { ref: a.ref } : {}),
       ...(a.all === true ? { all: true } : {}),
       ...(textVal !== undefined ? { value: textVal, text: textVal } : {}),
       ...(keyVal !== undefined ? { key: keyVal } : {}),

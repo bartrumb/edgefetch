@@ -64,6 +64,9 @@ export async function processOnNode(params: {
     const headers = new Headers(res.headers);
     headers.delete('x-edgefetch-relay');
     headers.set('x-edgefetch-processing', 'node');
+    if (!headers.has('x-crawler-via')) {
+      headers.set('x-crawler-via', `agent:${result.siteId}`);
+    }
     return new Response(res.body, { status: res.status, headers });
   }
   return null;

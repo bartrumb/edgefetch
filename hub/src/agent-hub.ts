@@ -146,6 +146,23 @@ export interface AffinityStore {
   clearAll(): void;
 }
 
+export interface SiteStatsRecord {
+  siteId: string;
+  lastJobAt: number;
+  jobsOk: number;
+  jobsErr: number;
+}
+
+/**
+ * Persists per-node job telemetry (`lastJobAt`, `jobsOk`, `jobsErr`) in Durable Object SQLite so routine WebSocket
+ * reconnects and DO hibernation wakeups neither wipe `/admin` Fleet counters to `0 / 0` nor reset LRU ordering.
+ */
+export interface SiteStatsStore {
+  getStats(siteId: string): SiteStatsRecord | null;
+  setStats(record: SiteStatsRecord): void;
+  clearAll(): void;
+}
+
 export interface HostHealthRecord {
   host: string;
   okCount: number;
@@ -258,6 +275,38 @@ export function createMemoryHostHealthStore(): HostHealthStore {
       return [...map.values()]
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .slice(0, Math.max(1, Math.min(500, limit)));
+    },
+    clearAll() {
+      map.clear();
+    },
+  };
+}
+
+export function createMemorySiteStatsStore(): SiteStatsStore {
+  const map = new Map<string, SiteStatsRecord>();
+  return {
+    getStats(siteId) {
+      const k = siteId.trim().toLowerCase();
+      const hit = map.get(k);
+      return hit ? { ...hit } : null;
+    },
+    setStats(record) {
+      const k = record.siteId.trim().toLowerCase();
+      if (!k) return;
+      const prev = map.get(k);
+      const merged: SiteStatsRecord = {
+        siteId: k,
+        lastJobAt: Math.max(prev?.lastJobAt ?? 0, Math.max(0, Math.floor(record.lastJobAt || 0))),
+        jobsOk: Math.max(prev?.jobsOk ?? 0, Math.max(0, Math.floor(record.jobsOk || 0))),
+        jobsErr: Math.max(prev?.jobsErr ?? 0, Math.max(0, Math.floor(record.jobsErr || 0))),
+      };
+      map.delete(k);
+      map.set(k, merged);
+      while (map.size > MAX_TRACKED_HOSTS) {
+        const oldest = map.keys().next().value;
+        if (oldest === undefined) break;
+        map.delete(oldest);
+      }
     },
     clearAll() {
       map.clear();
@@ -613,6 +662,7 @@ export interface AgentHubDeps {
   hostWindows?: HostWindowStore;
   affinities?: AffinityStore;
   hostHealth?: HostHealthStore;
+  siteStats?: SiteStatsStore;
   selfHost?: string;
   now?: () => number;
   uuid?: () => string;
@@ -627,6 +677,7 @@ export class AgentHubEngine {
   private readonly hostWindows: HostWindowStore;
   private readonly affinities: AffinityStore;
   private readonly hostHealth: HostHealthStore;
+  private readonly siteStats: SiteStatsStore;
   private readonly selfHost?: string;
   private readonly now: () => number;
   private readonly uuid: () => string;
@@ -642,7 +693,7 @@ export class AgentHubEngine {
   private activeTrackerListVersion: string | null = null;
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<string, { nonce: string; siteId: string; resolve: (r: RelayReplyBody) => void }>();
-  private relayCursor = 0;
+  private lastIssuedJobStamp = 0;
 
   constructor(deps: AgentHubDeps) {
     this.getSockets = deps.getSockets;
@@ -650,6 +701,7 @@ export class AgentHubEngine {
     this.hostWindows = deps.hostWindows ?? createMemoryHostWindowStore();
     this.affinities = deps.affinities ?? createMemoryAffinityStore();
     this.hostHealth = deps.hostHealth ?? createMemoryHostHealthStore();
+    this.siteStats = deps.siteStats ?? createMemorySiteStatsStore();
     this.selfHost = deps.selfHost;
     this.now = deps.now ?? Date.now;
     this.uuid = deps.uuid ?? (() => crypto.randomUUID());
@@ -664,10 +716,40 @@ export class AgentHubEngine {
         : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   }
 
+  private nextJobStamp(floor = 0): number {
+    const next = Math.max(this.now(), this.lastIssuedJobStamp + 1, floor);
+    this.lastIssuedJobStamp = next;
+    return next;
+  }
+
+  private mergeDurableSiteStats(att: AgentAttachment): AgentAttachment {
+    const stored = this.siteStats.getStats(att.siteId);
+    if (!stored) {
+      if (att.lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = att.lastJobAt;
+      return att;
+    }
+    const lastJobAt = Math.max(att.lastJobAt, stored.lastJobAt);
+    const jobsOk = Math.max(att.jobsOk, stored.jobsOk);
+    const jobsErr = Math.max(att.jobsErr, stored.jobsErr);
+    if (lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = lastJobAt;
+    if (lastJobAt === att.lastJobAt && jobsOk === att.jobsOk && jobsErr === att.jobsErr) {
+      return att;
+    }
+    return { ...att, lastJobAt, jobsOk, jobsErr };
+  }
+
   private mutateSocketAttachment(ws: HubSocketLike, fallback: AgentAttachment, mutate: (att: AgentAttachment) => void): AgentAttachment {
     const raw = ws.deserializeAttachment();
-    const fresh: AgentAttachment = isAttachment(raw) ? { ...raw } : { ...fallback };
+    const base: AgentAttachment = isAttachment(raw) ? { ...raw } : { ...fallback };
+    const fresh = this.mergeDurableSiteStats(base);
     mutate(fresh);
+    if (fresh.lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = fresh.lastJobAt;
+    this.siteStats.setStats({
+      siteId: fresh.siteId,
+      lastJobAt: fresh.lastJobAt,
+      jobsOk: fresh.jobsOk,
+      jobsErr: fresh.jobsErr,
+    });
     ws.serializeAttachment(fresh);
     return fresh;
   }
@@ -1057,10 +1139,30 @@ export class AgentHubEngine {
     },
   ): AgentAttachment {
     const normalized = siteId.trim().toLowerCase();
+    const stored = this.siteStats.getStats(normalized);
+    let prevLastJobAt = stored?.lastJobAt ?? 0;
+    let prevJobsOk = stored?.jobsOk ?? 0;
+    let prevJobsErr = stored?.jobsErr ?? 0;
     for (const old of this.getSockets(`site:${normalized}`)) {
       if (old === ws) continue;
+      const oldRaw = old.deserializeAttachment();
+      if (oldRaw && typeof oldRaw === 'object') {
+        const oldAtt = oldRaw as Partial<AgentAttachment>;
+        if (typeof oldAtt.lastJobAt === 'number' && oldAtt.lastJobAt > prevLastJobAt) prevLastJobAt = oldAtt.lastJobAt;
+        if (typeof oldAtt.jobsOk === 'number' && oldAtt.jobsOk > prevJobsOk) prevJobsOk = oldAtt.jobsOk;
+        if (typeof oldAtt.jobsErr === 'number' && oldAtt.jobsErr > prevJobsErr) prevJobsErr = oldAtt.jobsErr;
+      }
       this.abortJobsForSocket(old, `site ${normalized} reconnected`);
       retireSocket(old, 'replaced');
+    }
+    if (prevLastJobAt > 0 || prevJobsOk > 0 || prevJobsErr > 0) {
+      if (prevLastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = prevLastJobAt;
+      this.siteStats.setStats({
+        siteId: normalized,
+        lastJobAt: prevLastJobAt,
+        jobsOk: prevJobsOk,
+        jobsErr: prevJobsErr,
+      });
     }
     const version = sanitizeVersion(meta?.version);
     const goVersion = sanitizeGoVersion(meta?.goVersion);
@@ -1078,9 +1180,9 @@ export class AgentHubEngine {
       ...(publicIp ? { publicIp } : {}),
       ...(capabilities ? { capabilities } : {}),
       connectedAt: this.now(),
-      lastJobAt: 0,
-      jobsOk: 0,
-      jobsErr: 0,
+      lastJobAt: prevLastJobAt,
+      jobsOk: prevJobsOk,
+      jobsErr: prevJobsErr,
     };
     ws.serializeAttachment(att);
     return att;
@@ -1214,37 +1316,110 @@ export class AgentHubEngine {
       if (!isOpenSocket(ws)) continue;
       const raw = ws.deserializeAttachment();
       if (!isAttachment(raw)) continue;
-      const prev = bySite.get(raw.siteId);
+      const merged = this.mergeDurableSiteStats({ ...raw });
+      const prev = bySite.get(merged.siteId);
       if (!prev) {
-        bySite.set(raw.siteId, { ws, att: { ...raw } });
-      } else if (raw.connectedAt >= prev.att.connectedAt) {
-        this.abortJobsForSocket(prev.ws, `site ${raw.siteId} superseded`);
+        bySite.set(merged.siteId, { ws, att: merged });
+      } else if (merged.connectedAt >= prev.att.connectedAt) {
+        const carry: AgentAttachment = {
+          ...merged,
+          lastJobAt: Math.max(merged.lastJobAt, prev.att.lastJobAt),
+          jobsOk: Math.max(merged.jobsOk, prev.att.jobsOk),
+          jobsErr: Math.max(merged.jobsErr, prev.att.jobsErr),
+        };
+        this.abortJobsForSocket(prev.ws, `site ${merged.siteId} superseded`);
         retireSocket(prev.ws, 'replaced');
-        bySite.set(raw.siteId, { ws, att: { ...raw } });
+        bySite.set(merged.siteId, { ws, att: carry });
       } else {
-        this.abortJobsForSocket(ws, `site ${raw.siteId} superseded`);
+        this.abortJobsForSocket(ws, `site ${merged.siteId} superseded`);
         retireSocket(ws, 'replaced');
       }
     }
     return [...bySite.values()];
   }
 
+  private orderCandidatesByPublicIpLru(
+    subset: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
+  ): Array<{ ws: HubSocketLike; att: AgentAttachment }> {
+    if (subset.length <= 1) return subset;
+    const groups = new Map<
+      string,
+      { key: string; groupLastUsed: number; groupConnectedAt: number; members: Array<{ ws: HubSocketLike; att: AgentAttachment }> }
+    >();
+    for (const c of subset) {
+      const key = c.att.publicIp ? `ip:${c.att.publicIp}` : `site:${c.att.siteId}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = { key, groupLastUsed: c.att.lastJobAt, groupConnectedAt: c.att.connectedAt, members: [] };
+        groups.set(key, g);
+      } else {
+        g.groupLastUsed = Math.max(g.groupLastUsed, c.att.lastJobAt);
+        g.groupConnectedAt = Math.min(g.groupConnectedAt, c.att.connectedAt);
+      }
+      g.members.push(c);
+    }
+    const orderedGroups = [...groups.values()].sort(
+      (a, b) =>
+        a.groupLastUsed - b.groupLastUsed ||
+        a.groupConnectedAt - b.groupConnectedAt ||
+        a.key.localeCompare(b.key),
+    );
+    for (const g of orderedGroups) {
+      g.members.sort(
+        (a, b) =>
+          a.att.lastJobAt - b.att.lastJobAt ||
+          a.att.connectedAt - b.att.connectedAt ||
+          a.att.siteId.localeCompare(b.att.siteId),
+      );
+    }
+    // Interleave across distinct public-IP groups first so failover / sequential tries rotate WAN IPs cleanly.
+    const interleaved: Array<{ ws: HubSocketLike; att: AgentAttachment }> = [];
+    const maxLen = Math.max(...orderedGroups.map((g) => g.members.length));
+    for (let depth = 0; depth < maxLen; depth++) {
+      for (const g of orderedGroups) {
+        if (depth < g.members.length) interleaved.push(g.members[depth]!);
+      }
+    }
+    return interleaved;
+  }
+
   /**
    * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
    * the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`), and waits for the reply the node posts
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
-   * A node that answers `relay_node_busy` is skipped for the next one.
+   * Orders candidates by public-IP-grouped LRU (`lastJobAt`) persisted in SQLite so DO hibernation wakeups and
+   * WebSocket reconnects distribute load evenly across all connected nodes and record Fleet job counters.
    */
   async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
-    const candidates = this.activeSocketsBySite()
-      .filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version))
-      .sort((a, b) => a.att.siteId.localeCompare(b.att.siteId));
-    if (candidates.length === 0) return null;
-    const start = this.relayCursor++;
+    const eligible = this.activeSocketsBySite().filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version));
+    if (eligible.length === 0) return null;
+
+    const busyRelaySites = new Set<string>();
+    for (const pending of this.pendingRelays.values()) busyRelaySites.add(pending.siteId);
+    const idleSubset = eligible.filter(({ att }) => !this.isSiteBusy(att.siteId) && !busyRelaySites.has(att.siteId));
+    const busySubset = eligible.filter(({ att }) => this.isSiteBusy(att.siteId) || busyRelaySites.has(att.siteId));
+    const candidates = [
+      ...this.orderCandidatesByPublicIpLru(idleSubset),
+      ...this.orderCandidatesByPublicIpLru(busySubset),
+    ];
+
     for (let attempt = 0; attempt < candidates.length; attempt++) {
-      const { ws, att } = candidates[(start + attempt) % candidates.length]!;
+      const { ws, att } = candidates[attempt]!;
       const reply = await this.sendRelay(ws, att.siteId, envelope, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
-      if (reply.status === 503 && relayReplyError(reply) === 'relay_node_busy' && attempt + 1 < candidates.length) continue;
+      const errCode = relayReplyError(reply);
+      if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < candidates.length) continue;
+      if (errCode === 'relay_node_unreachable' || errCode === 'relay_timeout') {
+        this.mutateSocketAttachment(ws, att, (cur) => {
+          cur.jobsErr++;
+        });
+        if (errCode === 'relay_node_unreachable' && attempt + 1 < candidates.length) continue;
+        return { siteId: att.siteId, reply };
+      }
+      const finishStamp = this.nextJobStamp();
+      this.mutateSocketAttachment(ws, att, (cur) => {
+        cur.jobsOk++;
+        cur.lastJobAt = finishStamp;
+      });
       return { siteId: att.siteId, reply };
     }
     return null;
@@ -1450,6 +1625,7 @@ export class AgentHubEngine {
         const bySiteBatch = new Map<string, { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[] }>();
         const chosenByHost = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
         const virtualLastJobAt = new Map<string, number>();
+        const virtualBase = activeCandidates.reduce((mx, c) => Math.max(mx, c.att.lastJobAt), roundLookupNow);
         let virtualTick = 0;
 
         for (const reqIdx of pendingIndices) {
@@ -1470,7 +1646,7 @@ export class AgentHubEngine {
           if (!chosen || !eligible.some((c) => c.att.siteId === chosen!.att.siteId)) {
             chosen = this.chooseCandidateForHost(host, eligible, virtualLastJobAt, roundLookupNow, wantSite);
             virtualTick++;
-            virtualLastJobAt.set(chosen.att.siteId, roundLookupNow + virtualTick);
+            virtualLastJobAt.set(chosen.att.siteId, virtualBase + virtualTick);
             if (host) chosenByHost.set(host, chosen);
           }
 
@@ -1535,9 +1711,10 @@ export class AgentHubEngine {
 
             const startJob = () => {
               const sendNow = this.now();
+              const startStamp = this.nextJobStamp(sendNow + sitesUsed.length);
               let currentAtt!: AgentAttachment;
               currentAtt = this.mutateSocketAttachment(ws, att, (cur) => {
-                cur.lastJobAt = sendNow + sitesUsed.length;
+                cur.lastJobAt = startStamp;
               });
 
               const remainingBudgetMs = Math.max(1_000, budgetDeadlineAt - sendNow);
@@ -1654,9 +1831,10 @@ export class AgentHubEngine {
               if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
 
               const { bodyText, authorizedBlobs } = jobResult;
+              const finishStamp = this.nextJobStamp();
               this.mutateSocketAttachment(ws, att, (cur) => {
                 cur.jobsOk++;
-                cur.lastJobAt = this.now();
+                cur.lastJobAt = finishStamp;
               });
               sitesUsed.push(att.siteId);
 

@@ -33,6 +33,7 @@ import {
   createMemoryCooldownStore,
   createMemoryHostHealthStore,
   createMemoryHostWindowStore,
+  createMemorySiteStatsStore,
   extractPrimaryHost,
   routeFetchWithFailover,
   type CooldownStore,
@@ -14154,4 +14155,188 @@ test('node processing: off unless NODE_PROCESSING=on; only owner-level scrapes w
   assert.equal(scrapeNeedsHub({ url: 'https://example.com/', collectionId: 'c1' }, 'owner'), 'hub_only_field:collectionId');
   assert.equal(scrapeNeedsHub({ url: 'https://example.com/', allowedMcpTools: [] }, 'owner'), 'hub_only_field:allowedMcpTools');
   assert.equal(scrapeNeedsHub({ url: 'https://example.com/', visibility: 'private' }, 'owner'), 'private_visibility');
+});
+
+test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {
+  let clock = 1_796_157_000_000;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  const cooldowns = createMemoryCooldownStore();
+  const hostWindows = createMemoryHostWindowStore();
+  const affinities = createMemoryAffinityStore();
+  const hostHealth = createMemoryHostHealthStore();
+  const siteStats = createMemorySiteStatsStore();
+  let engine!: AgentHubEngine;
+
+  const newEngine = () =>
+    new AgentHubEngine({
+      getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+      cooldowns,
+      hostWindows,
+      affinities,
+      hostHealth,
+      siteStats,
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+    });
+  engine = newEngine();
+
+  const attachWorker = (siteId: string, arch: string, publicIp: string) => {
+    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+      const msg = JSON.parse(raw) as {
+        type?: string;
+        jobId?: string;
+        jobNonce?: string;
+        call?: { requests: Array<{ id: string; url: string; kind: string }> };
+      };
+      if (msg.type !== 'dispatch' || !msg.call) return;
+      queueMicrotask(() => {
+        clock += 25;
+        const results = msg.call!.requests.map((r) => ({ id: r.id, url: r.url, kind: r.kind, status: 200, outcome: 'ok' }));
+        engine.completeJob(msg.jobId!, msg.jobNonce!, siteId, JSON.stringify({ results }));
+      });
+    });
+    sockets.push(ws);
+    engine.registerAgent(ws, siteId, arch, { version: '2.8.43', publicIp });
+    return ws;
+  };
+
+  attachWorker('site-x86', 'amd64', '70.131.10.25');
+  clock += 10;
+  attachWorker('site-arm64', 'arm64', '70.131.10.132');
+  clock += 10;
+  attachWorker('site-win-vm', 'amd64', '174.86.20.64');
+
+  // 1. Six unpinned calls across six distinct origins distribute 2 / 2 / 2 across all 3 nodes.
+  for (let i = 1; i <= 6; i++) {
+    const out = await engine.dispatchFetch(
+      JSON.stringify({ requests: [{ id: `r${i}`, url: `https://origin-${i}.example.org/doc`, kind: 'page' }] }),
+    );
+    assert.equal(out.ok, true);
+  }
+  for (const agent of engine.listAgents().agents) {
+    assert.equal(agent.jobsOk, 2, `${agent.siteId} expected 2 jobs before reconnect`);
+    assert.ok(agent.lastJobAt > 0, `${agent.siteId} expected non-zero lastJobAt`);
+  }
+
+  // 2. Routine WebSocket rollovers reconnect all 3 nodes at staggered times, followed by DO hibernation wakeup.
+  clock += 60_000;
+  attachWorker('site-x86', 'amd64', '70.131.10.25');
+  clock += 72;
+  attachWorker('site-arm64', 'arm64', '70.131.10.132');
+  clock += 45_000;
+  attachWorker('site-win-vm', 'amd64', '174.86.20.64');
+
+  // Re-instantiate AgentHubEngine from SQLite/durable stores as Cloudflare does after WebSocket hibernation.
+  engine = newEngine();
+  const postReconnectFleet = engine.listAgents().agents;
+  assert.equal(postReconnectFleet.length, 3);
+  for (const agent of postReconnectFleet) {
+    assert.equal(agent.jobsOk, 2, `${agent.siteId} must retain jobsOk across WS reconnect + DO hibernation`);
+    assert.ok(agent.lastJobAt > 0, `${agent.siteId} must retain lastJobAt across WS reconnect + DO hibernation`);
+  }
+
+  // 3. Three more unpinned calls across three new origins still split 1 + 1 + 1 (bringing all 3 nodes to jobsOk = 3)
+  // rather than skewing onto whichever node reconnected last.
+  const nextRoundSites = new Set<string>();
+  for (let i = 7; i <= 9; i++) {
+    const out = await engine.dispatchFetch(
+      JSON.stringify({ requests: [{ id: `r${i}`, url: `https://origin-${i}.example.org/doc`, kind: 'page' }] }),
+    );
+    assert.equal(out.ok, true);
+    if (out.ok) nextRoundSites.add(out.siteId);
+  }
+  assert.equal(nextRoundSites.size, 3, `expected all 3 nodes used after reconnect, got ${[...nextRoundSites].join(',')}`);
+  for (const agent of engine.listAgents().agents) {
+    assert.equal(agent.jobsOk, 3, `${agent.siteId} expected 3 cumulative jobs`);
+    assert.equal(agent.jobsErr, 0);
+  }
+});
+
+test('node processing: relayToNode distributes evenly across 3 nodes across DO hibernations and records Fleet counters', async () => {
+  let clock = 1_796_160_000_000;
+  let seq = 0;
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  const cooldowns = createMemoryCooldownStore();
+  const siteStats = createMemorySiteStatsStore();
+  let engine!: AgentHubEngine;
+
+  const newEngine = () =>
+    new AgentHubEngine({
+      getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+      cooldowns,
+      siteStats,
+      now: () => clock,
+      uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+    });
+  engine = newEngine();
+
+  let brokenArm64 = false;
+  const attachRelayNode = (siteId: string, arch: string, publicIp: string) => {
+    const ws = makeFakeSocket([`site:${siteId}`], (raw) => {
+      const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
+      if (msg.type !== 'relay') return;
+      if (siteId === 'site-arm64' && brokenArm64) {
+        throw new Error('socket closed');
+      }
+      queueMicrotask(() => {
+        clock += 15;
+        engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, siteId, {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          bodyB64: btoa('{"ok":true}'),
+        });
+      });
+    });
+    sockets.push(ws);
+    engine.registerAgent(ws, siteId, arch, { version: '2.8.43', publicIp });
+    return ws;
+  };
+
+  attachRelayNode('site-arm64', 'arm64', '70.131.10.132');
+  clock += 5;
+  attachRelayNode('site-win-vm', 'amd64', '174.86.20.64');
+  clock += 5;
+  attachRelayNode('site-x86', 'amd64', '70.131.10.25');
+
+  const envelope = {
+    method: 'POST',
+    path: '/v1/scrape',
+    headers: { 'content-type': 'application/json' },
+    bodyB64: btoa('{"url":"https://example.org/"}'),
+  };
+
+  // Re-instantiate AgentHubEngine before EVERY request to simulate DO hibernation between requests!
+  const picked: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    clock += 15_000;
+    engine = newEngine();
+    const res = await engine.relayToNode(envelope);
+    assert.ok(res);
+    assert.equal(res!.reply.status, 200);
+    picked.push(res!.siteId);
+  }
+
+  const bySiteCounts = new Map<string, number>();
+  for (const s of picked) bySiteCounts.set(s, (bySiteCounts.get(s) ?? 0) + 1);
+  assert.equal(bySiteCounts.get('site-arm64'), 2);
+  assert.equal(bySiteCounts.get('site-win-vm'), 2);
+  assert.equal(bySiteCounts.get('site-x86'), 2);
+
+  for (const agent of engine.listAgents().agents) {
+    assert.equal(agent.jobsOk, 2, `${agent.siteId} relay jobsOk should be 2`);
+    assert.equal(agent.jobsErr, 0);
+    assert.ok(agent.lastJobAt > 0);
+  }
+
+  // Unreachable socket increments jobsErr on the failed node and fails over transparently to the next LRU node.
+  brokenArm64 = true;
+  // Advance so site-arm64 is LRU when picked next (it already is LRU since it went 1st & 4th).
+  const failoverRes = await engine.relayToNode(envelope);
+  assert.ok(failoverRes);
+  assert.equal(failoverRes!.reply.status, 200);
+  assert.notEqual(failoverRes!.siteId, 'site-arm64');
+  const armAfterErr = engine.listAgents().agents.find((a) => a.siteId === 'site-arm64')!;
+  assert.equal(armAfterErr.jobsErr, 1);
 });

@@ -664,6 +664,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
                     'links',
                     'images',
                     'branding',
+                    'records',
                     'llmsTxt',
                     'screenshot',
                     'changes',

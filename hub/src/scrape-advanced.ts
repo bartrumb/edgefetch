@@ -641,6 +641,17 @@ export function extractStructuredProduct(params: {
   return res.product ?? null;
 }
 
+/** Generic shape-based list records (`formats: ["records"]` with no site adapter); all logic lives in Go WASM. */
+export function extractListRecords(rawHtml: string, baseUrl: string): Array<Record<string, unknown>> | undefined {
+  if (!rawHtml) return undefined;
+  const res = callCoreWasmRaw<{ records?: Array<Record<string, unknown>> | null }>(
+    'extract_list_records',
+    { baseUrl },
+    rawHtml,
+  );
+  return Array.isArray(res.records) && res.records.length > 0 ? res.records : undefined;
+}
+
 const SUPPORTED_INLINE_ACTIONS = new Set([
   'wait',
   'click',

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Packet Inspector — Northstar Extension Catalog</title>
+  <link rel="canonical" href="https://catalog.northstar-mesh.example/apps/packet-inspector">
+  <script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Packet Inspector",
+    "url": "https://catalog.northstar-mesh.example/apps/packet-inspector",
+    "downloadUrl": "https://catalog.northstar-mesh.example/releases/packet-inspector-1.9.3.tar.gz",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS",
+    "softwareVersion": "1.9.3",
+    "author": {"@type": "Organization", "name": "Northstar Labs"},
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+    "aggregateRating": {"@type": "AggregateRating", "ratingValue": "4.9", "ratingCount": "310"},
+    "description": "Live HTTP/2 and gRPC frame analyzer for Northstar Mesh sidecars."
+  }</script>
+</head>
+<body>
+  <main>
+    <article>
+      <h1>Packet Inspector</h1>
+      <p>Packet Inspector attaches to Northstar Mesh diagnostic sockets over a read-only local Unix domain pipe and decodes live HTTP/2 frames, gRPC status trailers, and TLS handshake metadata without writing plaintext payloads to disk.</p>
+      <p>Engineers use Packet Inspector during staging canaries and production incident triage to filter streams by route ID, authority header, latency threshold, or upstream reset code. Built-in redaction rules mask authorization headers, session cookies, and bearer tokens before rendering terminal summaries or exporting structured trace snapshots.</p>
+      <p>Version 1.9.3 adds streaming histogram diffs across canary and baseline pools, zero-allocation header table decoding, and automatic symbol resolution for protobuf descriptor sets bundled with your service deployment manifests. Compatible with Linux x86_64, Linux arm64, and macOS Apple Silicon workstations.</p>
+      <p>Install the binary from the signed tarball or verify its checksum manifest with your organization key before attaching to any staging workload. Every release archive ships with reproducible build provenance and offline manual pages so air-gapped clusters never need outbound registry access during troubleshooting sessions.</p>
+    </article>
+  </main>
+</body>
+</html>

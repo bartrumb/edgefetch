@@ -570,7 +570,7 @@ const APPROVED_CROSS_DOMAIN_TWIN_HOSTS = Object.freeze(
     ['hackernews', Object.freeze(new Set(['hn.algolia.com', 'hacker-news.firebaseio.com']))],
     ['jazzhr', Object.freeze(new Set(['app.jazz.co']))],
     ['maven-central', Object.freeze(new Set(['search.maven.org']))],
-    ['npm-registry', Object.freeze(new Set(['registry.npmjs.org']))],
+    ['npm-registry', Object.freeze(new Set(['registry.npmjs.org', 'cdn.jsdelivr.net']))],
     ['osv-ghsa', Object.freeze(new Set(['api.osv.dev']))],
     ['pubmed-pmc', Object.freeze(new Set(['www.ebi.ac.uk']))],
   ]),
@@ -762,7 +762,7 @@ const SCHEMA_KEYS = {
   derivedParam: new Set(['fromParam', 'transform']),
   twin: new Set([
     'id', 'fetchUrl', 'rawPathParams', 'overridePathIf', 'setQueryParams', 'defaultQueryParams', 'kind', 'accept',
-    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl',
+    'method', 'requestBody', 'contentType', 'headers', 'maxBytes', 'fallbackFetchUrl', 'companion',
     'requires_page_key_opt_in', 'auth_mode',
   ]),
   detectOnly: new Set([
@@ -1095,6 +1095,38 @@ function validateTwin(manifest, twin, ctxPath) {
       new URL(sampleOf(fb)).hostname.toLowerCase() !== new URL(sampleOf(fu)).hostname.toLowerCase()
     ) {
       throw new Error(`${ctxPath}.fallbackFetchUrl: must stay on the same host as fetchUrl ("${fb}")`);
+    }
+  }
+  if (twin.companion !== undefined) {
+    // A text document spliced into a twin body that lacks intoField (mirrors Go validateDeclarativeManifest). Its host passes
+    // the same H7 cross-domain allowlist as fetchUrl below.
+    const c = twin.companion;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`${ctxPath}.companion: must be an object`);
+    assertAllowedKeys(c, new Set(['fetchUrl', 'intoField', 'accept', 'maxBytes']), `${ctxPath}.companion`);
+    if (twin.kind !== 'json') throw new Error(`${ctxPath}.companion: requires a json twin`);
+    const cu = c.fetchUrl;
+    if (
+      typeof cu !== 'string' || !cu.startsWith('https://') || cu.includes('\\') || /%5c/i.test(cu) ||
+      cu.includes('{host}') || cu.includes('{origin}') || !isSafePublicHost(cu.replace(/\{[A-Za-z0-9_]+\}/g, 'sample'))
+    ) {
+      throw new Error(`${ctxPath}.companion.fetchUrl: must be an absolute https:// URL template`);
+    }
+    if (typeof c.intoField !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(c.intoField)) {
+      throw new Error(`${ctxPath}.companion.intoField: must be a simple field name`);
+    }
+    if (c.accept !== undefined && (typeof c.accept !== 'string' || !isAsciiPrintable(c.accept) || c.accept.length > 128)) {
+      throw new Error(`${ctxPath}.companion.accept: must be printable ASCII <= 128 chars`);
+    }
+    if (c.maxBytes !== undefined && (!Number.isInteger(c.maxBytes) || c.maxBytes < 4096 || c.maxBytes > 1 << 20)) {
+      throw new Error(`${ctxPath}.companion.maxBytes: must be an integer between 4096 and 1048576`);
+    }
+    const cHost = new URL(cu.replace(/\{[A-Za-z0-9_]+\}/g, 'sample')).hostname.toLowerCase().replace(/\.+$/, '');
+    const cReg = getRegistrableDomain(cHost);
+    const cApproved = APPROVED_CROSS_DOMAIN_TWIN_HOSTS.get(manifest.id);
+    if ((!cReg || !claimedRegistrableDomains(manifest.domains).has(cReg)) && !(cApproved && cApproved.has(cHost))) {
+      throw new Error(
+        `${ctxPath}.companion.fetchUrl: cross-domain host "${cHost}" is not in APPROVED_CROSS_DOMAIN_TWIN_HOSTS (H7)`,
+      );
     }
   }
   if (fu !== '{requestUrl}') {

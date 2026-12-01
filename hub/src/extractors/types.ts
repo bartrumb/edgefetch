@@ -113,10 +113,19 @@ export interface HtmlFragmentConverter {
   };
 }
 
+export interface TwinCompanion {
+  fetchUrl: string;
+  intoField: string;
+  accept: string;
+  maxBytes: number;
+}
+
 export interface SiteExtractorTwin {
   id: string;
   fetchUrl: string;
   fallbackFetchUrl?: string;
+  /** Text document Go splices into a twin body lacking `intoField` (`twin_needs_companion` / `merge_twin_companion`). */
+  companion?: TwinCompanion;
   kind: 'json' | 'text';
   accept: string;
   method?: string;

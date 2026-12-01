@@ -1192,6 +1192,14 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
 		}
+		if m.CompanionURL != "" {
+			out["companion"] = map[string]any{
+				"fetchUrl":  m.CompanionURL,
+				"intoField": m.CompanionField,
+				"accept":    m.CompanionAccept,
+				"maxBytes":  m.CompanionMaxBytes,
+			}
+		}
 		if m.Method != "" {
 			out["method"] = m.Method
 		}
@@ -1205,6 +1213,31 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			out["headers"] = m.Headers
 		}
 		return out, nil
+
+	case "twin_needs_companion":
+		var p struct {
+			Body  string `json:"body"`
+			Field string `json:"field"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return map[string]any{"needed": extract.TwinNeedsCompanion(p.Body, p.Field)}, nil
+
+	case "merge_twin_companion":
+		var p struct {
+			Body      string `json:"body"`
+			Field     string `json:"field"`
+			Companion string `json:"companion"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		merged, ok := extract.MergeTwinCompanion(p.Body, p.Field, p.Companion)
+		if !ok {
+			return map[string]any{"merged": false}, nil
+		}
+		return map[string]any{"merged": true, "body": merged}, nil
 
 	case "validate_twin_redirect":
 		var p struct {
@@ -1364,6 +1397,14 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		if m.FallbackFetchURL != "" {
 			out["fallbackFetchUrl"] = m.FallbackFetchURL
+		}
+		if m.CompanionURL != "" {
+			out["companion"] = map[string]any{
+				"fetchUrl":  m.CompanionURL,
+				"intoField": m.CompanionField,
+				"accept":    m.CompanionAccept,
+				"maxBytes":  m.CompanionMaxBytes,
+			}
 		}
 		if m.Method != "" {
 			out["method"] = m.Method

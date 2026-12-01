@@ -52,8 +52,33 @@ func TestResolvePreFetchTwinServesAdapterAPI(t *testing.T) {
 	if !ok || !strings.Contains(doc.Markdown, "1.3.0") || doc.FetchURL != "https://registry.npmjs.org/left-pad/latest" {
 		t.Fatalf("expected the per-version fallback to serve the page (fetched %v, doc %+v)", seen, doc)
 	}
-	if len(seen) != 2 {
-		t.Fatalf("expected packument then fallback, got %v", seen)
+	if len(seen) != 3 || seen[2] != "https://cdn.jsdelivr.net/npm/left-pad@latest/README.md" {
+		t.Fatalf("expected packument, fallback, then the README companion, got %v", seen)
+	}
+	if strings.Contains(doc.Markdown, "Pads strings") {
+		t.Fatalf("a missing companion must leave the fallback doc without a README: %q", doc.Markdown)
+	}
+
+	// Fallback hit with the README companion available: Go splices it in as the packument's readme field.
+	seen = nil
+	fetch = fakeTwinFetch(map[string]string{
+		"https://registry.npmjs.org/left-pad/latest":             `{"name":"left-pad","version":"1.3.0","description":"String left pad","license":"WTFPL"}`,
+		"https://cdn.jsdelivr.net/npm/left-pad@latest/README.md": "# left-pad\n\nPads strings on the left.",
+	}, &seen)
+	doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil)
+	if !ok || !strings.Contains(doc.Markdown, "1.3.0") || !strings.Contains(doc.Markdown, "Pads strings on the left") {
+		t.Fatalf("expected per-version metadata plus the jsDelivr README (fetched %v, doc %+v)", seen, doc)
+	}
+
+	// Full packument served but its readme is empty (react): the companion fills it, with no fallback fetch.
+	seen = nil
+	fetch = fakeTwinFetch(map[string]string{
+		"https://registry.npmjs.org/left-pad":                    `{"name":"left-pad","dist-tags":{"latest":"1.3.0"},"versions":{"1.3.0":{"name":"left-pad","version":"1.3.0","description":"String left pad"}},"readme":""}`,
+		"https://cdn.jsdelivr.net/npm/left-pad@latest/README.md": "# left-pad\n\nPads strings on the left.",
+	}, &seen)
+	doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil)
+	if !ok || !strings.Contains(doc.Markdown, "Pads strings on the left") || len(seen) != 2 {
+		t.Fatalf("expected packument then companion with the README spliced in (fetched %v, doc %+v)", seen, doc)
 	}
 
 	if _, ok := ResolvePreFetchTwin(context.Background(), "https://plain.example.org/page", nil, fetch, nil); ok {

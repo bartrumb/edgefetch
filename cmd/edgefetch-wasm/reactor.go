@@ -1346,6 +1346,28 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores, p.Diversity)}, nil
 
+	case "search_record":
+		// Updates a provider's circuit with one call's outcome (hard failure, or an empty / slow answer).
+		var p struct {
+			State websearch.BreakerState `json:"state"`
+			Call  websearch.CallRecord   `json:"call"`
+			NowMs int64                  `json:"nowMs"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		failed := p.Call.Code != "" || websearch.SoftFailure(p.Call)
+		next := websearch.BreakerRecord(p.State, failed, p.NowMs)
+		return map[string]any{"state": next, "breaker": websearch.BreakerLabel(next, p.NowMs), "code": websearch.ErrorCode(p.Call.Code)}, nil
+
+	case "search_summarize":
+		// One search's telemetry row (without the query) and the compact trace returned to the caller.
+		var p websearch.SummaryInput
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return websearch.Summarize(p), nil
+
 	case "rerank_choose":
 		// Resolves a search request's loose `rerank` option against SEARCH_RERANK_MODEL (see rerank.Choose).
 		var p struct {

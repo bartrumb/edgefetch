@@ -527,6 +527,8 @@ func (h *RouteHandler) TryServeRoute(w http.ResponseWriter, r *http.Request) boo
 		h.HandleCollectionSearch(w, r, strings.TrimSuffix(strings.TrimPrefix(p, "/v1/collections/"), "/search"))
 	case p == "/v1/search" && r.Method == http.MethodPost:
 		h.HandleSearch(w, r)
+	case p == "/v1/search/spend" && r.Method == http.MethodGet:
+		h.HandleSearchSpend(w, r)
 	case p == "/v1/hosts" && r.Method == http.MethodGet:
 		h.HandleHosts(w, r, false)
 	case p == "/v1/hosts/gaps" && r.Method == http.MethodGet:

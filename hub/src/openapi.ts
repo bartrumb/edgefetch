@@ -421,6 +421,32 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
         },
       },
+      '/v1/search/spend': {
+        get: {
+          tags: ['System'],
+          operationId: 'getSearchSpend',
+          summary: 'Search-provider spend per provider per day (owner only)',
+          description:
+            'Sums the list-price cost of every search-provider call recorded in `META` D1 `search_spend` (from each provider manifest `cost.usdPerRequest`), by UTC day and provider. Estimates, not bills.',
+          security: authReadSecurity(),
+          parameters: [
+            {
+              name: 'days',
+              in: 'query',
+              required: false,
+              description: 'Lookback window in days (`1..400`, default `30`).',
+              schema: { type: 'integer', minimum: 1, maximum: 400, default: 30 },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Spend rows `{day, provider, calls, costUsd}`, newest first.',
+              content: jsonContent(schemaRef('GenericOkResponse')),
+            },
+            ...standardAuthErrorResponses(),
+          },
+        },
+      },
       '/v1/hosts/gaps': {
         get: {
           tags: ['System'],

@@ -39,6 +39,14 @@ type PlanInput struct {
 	CollectionsRequested int `json:"collectionsRequested"`
 	// HasCollectionSearch is true when the hub can search stored collections at all.
 	HasCollectionSearch bool `json:"hasCollectionSearch"`
+	// Breakers are the hub's circuit states by provider; NowMs is the hub's clock.
+	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	NowMs    int64                   `json:"nowMs,omitempty"`
+	// MonthCapUSD are operator caps (SEARCH_BUDGET_<PROVIDER>_USD_MONTH) and MonthSpentUSD this month's spend.
+	// SpendKnown false with a cap set skips the provider (fail closed).
+	MonthCapUSD   map[string]float64 `json:"monthCapUsd,omitempty"`
+	MonthSpentUSD map[string]float64 `json:"monthSpentUsd,omitempty"`
+	SpendKnown    bool               `json:"spendKnown,omitempty"`
 }
 
 // EdgeMapSpec is what a query's site: operators and include_domains say about crawling the target site directly.
@@ -91,6 +99,13 @@ type Plan struct {
 	EdgeMap                 EdgeMapSpec   `json:"edgeMap"`
 	CanEdgeMap              bool          `json:"canEdgeMap"`
 
+	// Skipped are providers the plan left out (open circuit, budget); Breakers are the circuit states to store now
+	// (a half-open probe marks its circuit before the call goes out).
+	Skipped  []CallRecord            `json:"skipped,omitempty"`
+	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	// BudgetUSD (request budgetUsd) and TimeoutMs (request timeoutMs, 1-60 s) bound this search; 0 = none.
+	BudgetUSD float64 `json:"budgetUsd,omitempty"`
+	TimeoutMs int     `json:"timeoutMs,omitempty"`
 	// Diversity caps results per site (websearch.MaxPerSite); a request turns it off with `diversity: false`.
 	Diversity bool `json:"diversity"`
 	// CacheMaxAgeMs is the caller's cache bound (0 = bypass): noCache, or max_age_ms, or the default.
@@ -130,6 +145,8 @@ type searchPayload struct {
 	Language               any      `json:"language"`
 	Category               any      `json:"category"`
 	Diversity              *bool    `json:"diversity"`
+	BudgetUSD              *float64 `json:"budgetUsd"`
+	TimeoutMs              *float64 `json:"timeoutMs"`
 }
 
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
@@ -348,6 +365,16 @@ func MakePlan(in PlanInput) Plan {
 	}
 
 	out.Diversity = p.Diversity == nil || *p.Diversity
+	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(*p.TimeoutMs, 0) {
+		out.TimeoutMs = int(min(60_000, max(1_000, *p.TimeoutMs)))
+	}
+	if p.BudgetUSD != nil && *p.BudgetUSD >= 0 && !math.IsInf(*p.BudgetUSD, 0) {
+		out.BudgetUSD = *p.BudgetUSD
+		if out.BudgetUSD == 0 {
+			out.BudgetUSD = 1e-12 // a zero budget allows only free providers
+		}
+	}
+	applyHealthAndBudgets(&out, in)
 
 	// Cache bound.
 	out.CacheMaxAgeMs = DefaultCacheMaxAgeMs
@@ -496,4 +523,58 @@ func truthy(v any) bool {
 		return false
 	}
 	return true
+}
+
+// applyHealthAndBudgets drops providers whose monthly cap is spent (or unknown with a cap set), whose cost would exceed
+// the request budget (worst case: every phase and the fallback run), or whose circuit is open, recording why.
+func applyHealthAndBudgets(out *Plan, in PlanInput) {
+	out.Breakers = map[string]BreakerState{}
+	spent := 0.0
+	keep := func(id string) bool {
+		cost := CostOf(id)
+		if capUSD := in.MonthCapUSD[id]; capUSD > 0 && (!in.SpendKnown || in.MonthSpentUSD[id] >= capUSD) {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
+			return false
+		}
+		if out.BudgetUSD > 0 && spent+cost > out.BudgetUSD+1e-12 {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
+			return false
+		}
+		ok, next := BreakerAllow(in.Breakers[id], in.NowMs)
+		if !ok {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "breaker_open", Skipped: true, Breaker: "open"})
+			return false
+		}
+		if next != in.Breakers[id] {
+			out.Breakers[id] = next
+		}
+		spent += cost
+		return true
+	}
+	var phases [][]string
+	for _, ph := range out.Phases {
+		var kept []string
+		for _, id := range ph {
+			if keep(id) {
+				kept = append(kept, id)
+			}
+		}
+		if len(kept) > 0 {
+			phases = append(phases, kept)
+		}
+	}
+	if phases == nil {
+		phases = [][]string{}
+	}
+	out.Phases = phases
+	var fb []string
+	for _, id := range out.Fallback {
+		if keep(id) {
+			fb = append(fb, id)
+		}
+	}
+	if fb == nil {
+		fb = []string{}
+	}
+	out.Fallback = fb
 }

@@ -50,6 +50,8 @@ type SearchConfig struct {
 	// rerank failure keeps the fused order.
 	OpenRouterAPIKey string
 	RerankModel      string
+	// MonthCapUSD are operator monthly caps by provider (SEARCH_BUDGET_<PROVIDER>_USD_MONTH).
+	MonthCapUSD map[string]float64
 }
 
 // SearchParams configures one search. Payload, when set, is the caller's JSON body and wins over the typed fields.
@@ -259,7 +261,13 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if useColl {
 		collReq = 1
 	}
+	started := time.Now()
 	plan := websearch.MakePlan(websearch.PlanInput{
+		Breakers:             health.snapshot(),
+		NowMs:                started.UnixMilli(),
+		MonthCapUSD:          cfg.MonthCapUSD,
+		MonthSpentUSD:        health.monthSpent(started),
+		SpendKnown:           true,
 		Payload:              payload,
 		Configured:           cfg.configured(),
 		CloudflareEngine:     cfg.CloudflareEngine,
@@ -276,9 +284,15 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		}
 		return nil, ErrSearchNotConfigured
 	}
+	health.store(plan.Breakers)
 	client := cfg.OperatorClient
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second}
+	}
+	if plan.TimeoutMs > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(plan.TimeoutMs)*time.Millisecond)
+		defer cancel()
 	}
 	filters := websearch.Filters{IncludeDomains: plan.EffectiveIncludeDomains, ExcludeDomains: plan.ExcludeDomains, SitePrefixes: plan.EdgeMap.SitePrefixes}
 
@@ -305,9 +319,9 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	}
 
 	var (
-		mu             sync.Mutex
-		results        = map[string][]websearch.Hit{}
-		providerErrors []map[string]string
+		mu      sync.Mutex
+		results = map[string][]websearch.Hit{}
+		calls   = append([]websearch.CallRecord(nil), plan.Skipped...)
 	)
 	runPhase := func(ids []string) {
 		var wg sync.WaitGroup
@@ -315,14 +329,19 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				callStart := time.Now()
 				hits, err := callProvider(ctx, cfg, client, id, plan.Inputs[id])
+				rec := websearch.CallRecord{Provider: id, Ms: time.Since(callStart).Milliseconds(), Hits: len(hits), CostUSD: websearch.CostOf(id)}
+				if err != nil {
+					rec.Code = websearch.ErrorCode(err.Error())
+				}
+				rec.Breaker = health.record(rec, time.Now())
 				mu.Lock()
 				defer mu.Unlock()
-				if err != nil {
-					providerErrors = append(providerErrors, map[string]string{"provider": id, "error": err.Error()})
-					return
+				calls = append(calls, rec)
+				if err == nil {
+					results[id] = hits
 				}
-				results[id] = hits
 			}()
 		}
 		wg.Wait()
@@ -352,13 +371,16 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		if plan.Mode == "waterfall" && len(called) > 0 && !thin() {
 			break
 		}
+		if ctx.Err() != nil {
+			break
+		}
 		ids := slices.DeleteFunc(slices.Clone(phase), func(id string) bool {
 			return id == "cloudflare" && plan.SkipCloudflareUnlessCeramicFailed && !ceramicFailed()
 		})
 		called = append(called, ids...)
 		runPhase(ids)
 	}
-	if len(plan.Fallback) > 0 && thin() {
+	if len(plan.Fallback) > 0 && thin() && ctx.Err() == nil {
 		called = append(called, plan.Fallback...)
 		runPhase(plan.Fallback)
 	}
@@ -419,11 +441,26 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if len(plan.Unhonored) > 0 {
 		resp["unhonoredOptions"] = plan.Unhonored
 	}
+	var providerErrors []map[string]string
+	for _, c := range calls {
+		if c.Code != "" {
+			providerErrors = append(providerErrors, map[string]string{"provider": c.Provider, "code": c.Code})
+		}
+	}
 	if len(providerErrors) > 0 {
 		resp["providerErrors"] = providerErrors
 	}
 	if rerankInfo != nil {
 		resp["rerank"] = rerankInfo
 	}
+	sum := websearch.SummaryInput{Mode: plan.Mode, Cache: "none", Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
+	if rerankInfo != nil {
+		sum.RerankModel, _ = rerankInfo["model"].(string)
+		sum.RerankMs, _ = rerankInfo["latencyMs"].(int64)
+		sum.RerankApplied, _ = rerankInfo["applied"].(bool)
+	}
+	summary := websearch.Summarize(sum)
+	resp["trace"] = summary.Trace
+	resp["costUsd"] = summary.CostUSD
 	return resp, nil
 }

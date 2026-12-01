@@ -10,8 +10,10 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -772,4 +774,18 @@ func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOri
 		return &mcpfed.VaultSecretPayload{Kind: "headers", PinnedOrigin: remoteOrigin, Headers: ord}, true
 	}
 	return &mcpfed.VaultSecretPayload{Kind: "none", PinnedOrigin: remoteOrigin}, true
+}
+
+// HandleSearchSpend returns search-provider spend per provider per day (owner only): GET /v1/search/spend?days=30.
+func (h *RouteHandler) HandleSearchSpend(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.requireScope(w, r, "crawl:read")
+	if !ok {
+		return
+	}
+	if !p.IsOwner && p.Kind != "owner" && p.Kind != "loopback" {
+		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "owner_only"})
+		return
+	}
+	days := intField(r.URL.Query().Get("days"), 30, 1, 400)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "days": days, "spend": hubstore.SearchSpend(days, time.Now())})
 }

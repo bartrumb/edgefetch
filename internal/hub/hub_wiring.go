@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 func (s *Server) initSubsystems() {
@@ -299,6 +301,7 @@ func (s *Server) initSubsystems() {
 				BraveDisabled:        disableBrave == "1" || disableBrave == "true",
 				OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
 				RerankModel:          getenv("SEARCH_RERANK_MODEL"),
+				MonthCapUSD:          searchMonthCaps(getenv),
 			}, params)
 			if err != nil {
 				return nil, err
@@ -540,4 +543,16 @@ func (s *Server) executeScrape(ctx context.Context, p ScrapeRequest, hdr http.He
 		return out, via, st
 	}
 	return map[string]any{"ok": false, "error": "hub_unavailable"}, "hub", http.StatusServiceUnavailable
+}
+
+// searchMonthCaps reads SEARCH_BUDGET_<PROVIDER>_USD_MONTH for every known search provider.
+func searchMonthCaps(getenv func(string) string) map[string]float64 {
+	out := map[string]float64{}
+	for _, id := range websearch.IDs() {
+		raw := strings.TrimSpace(getenv("SEARCH_BUDGET_" + strings.ToUpper(id) + "_USD_MONTH"))
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v > 0 {
+			out[id] = v
+		}
+	}
+	return out
 }

@@ -409,3 +409,80 @@ func TestFinalizeDiversityCapsSites(t *testing.T) {
 		t.Fatal("diversity:false is honored")
 	}
 }
+
+func TestBreakerOpensProbesAndCloses(t *testing.T) {
+	var s BreakerState
+	for i := 0; i < BreakerThreshold; i++ {
+		s = BreakerRecord(s, true, 1000)
+	}
+	if ok, _ := BreakerAllow(s, 1000+BreakerOpenMs-1); ok || BreakerLabel(s, 1000) != "open" {
+		t.Fatalf("open circuit refuses: %+v", s)
+	}
+	ok, probing := BreakerAllow(s, 1000+BreakerOpenMs)
+	if !ok || !probing.Probing {
+		t.Fatalf("one half-open probe: %+v", probing)
+	}
+	if ok2, _ := BreakerAllow(probing, 1000+BreakerOpenMs+1); ok2 {
+		t.Fatal("only one probe at a time")
+	}
+	if re := BreakerRecord(probing, true, 70_000); re.OpenUntil != 70_000+BreakerOpenMs {
+		t.Fatalf("a failed probe reopens: %+v", re)
+	}
+	if closed := BreakerRecord(probing, false, 70_000); closed != (BreakerState{}) {
+		t.Fatalf("a good probe closes: %+v", closed)
+	}
+	if !SoftFailure(CallRecord{Provider: "x", Ms: 100}) || !SoftFailure(CallRecord{Hits: 3, Ms: SlowCallMs}) || SoftFailure(CallRecord{Hits: 3, Ms: 10}) {
+		t.Fatal("empty or slow answers are soft failures")
+	}
+}
+
+func TestPlanBudgetsBreakersAndCaps(t *testing.T) {
+	cfg := map[string]bool{"serper": true, "brave": true, "tavily": true}
+	p := plan(t, `{"query":"x","budgetUsd":0.002}`, PlanInput{Configured: cfg, DefaultMode: "rrf"})
+	if !slices.Equal(p.Phases[0], []string{"serper"}) || len(p.Fallback) != 0 || len(p.Skipped) != 2 {
+		t.Fatalf("budget keeps the cheapest in order: phases %v fallback %v skipped %+v", p.Phases, p.Fallback, p.Skipped)
+	}
+	open := map[string]BreakerState{"serper": {Failures: 5, OpenUntil: 99_999}}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, Breakers: open, NowMs: 1})
+	if p.Phases[0][0] != "brave" || p.Skipped[0].Code != "breaker_open" {
+		t.Fatalf("open circuit skipped: %+v %+v", p.Phases, p.Skipped)
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, Breakers: open, NowMs: 100_000})
+	if p.Phases[0][0] != "serper" || !p.Breakers["serper"].Probing {
+		t.Fatalf("half-open probe planned: %+v", p.Breakers)
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}})
+	if len(p.Fallback) != 0 {
+		t.Fatal("a cap with unknown spend fails closed")
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}, MonthSpentUSD: map[string]float64{"tavily": 1}, SpendKnown: true})
+	if len(p.Fallback) != 1 {
+		t.Fatal("under the cap the provider stays")
+	}
+	if p = plan(t, `{"query":"x","timeoutMs":500}`, PlanInput{Configured: cfg}); p.TimeoutMs != 1000 {
+		t.Fatalf("timeout clamps to 1 s, got %d", p.TimeoutMs)
+	}
+}
+
+func TestSummarizeAndErrorCodes(t *testing.T) {
+	for raw, want := range map[string]string{
+		"serper_http_429": "rate_limited", "brave_http_503": "upstream_error", "TimeoutError: signal timed out": "timeout",
+		"tavily_http_401": "auth_rejected", "websearch: searxng: missing baseUrl": "misconfigured", "TypeError: fetch failed for host x": "unavailable",
+	} {
+		if got := ErrorCode(raw); got != want {
+			t.Errorf("ErrorCode(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	s := Summarize(SummaryInput{Mode: "rrf", Cache: "miss", TotalMs: 900, ResultCount: 5, RerankModel: "m", RerankMs: 200, RerankApplied: true, Calls: []CallRecord{
+		{Provider: "serper", Ms: 400, Hits: 10}, {Provider: "brave", Code: "brave_http_500 upstream said secret-host", Ms: 300},
+		{Provider: "tavily", Code: "budget_exceeded", Skipped: true},
+	}})
+	if s.CostUSD != 0.006 || s.Providers[1].Code != "upstream_error" || len(s.Trace) != 5 || s.Trace[4].Step != "rerank" {
+		t.Fatalf("summary = %+v", s)
+	}
+	for _, st := range s.Trace {
+		if strings.Contains(st.Code, "secret-host") {
+			t.Fatal("raw provider error text leaked into the trace")
+		}
+	}
+}

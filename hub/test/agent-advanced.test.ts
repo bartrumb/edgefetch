@@ -7106,3 +7106,44 @@ test('search rerank: OpenRouter reply reorders fused hits via Go blend; failures
   assert.equal(urls(nokey)[0], 'https://a.example.com/overview');
   assert.ok((nokey.body.unhonoredOptions as string[]).includes('rerank'));
 });
+
+test('search health: stable error codes, a trace in every response, an open circuit after 5 failures, and budgets', async () => {
+  resetSearchProviderPacingForTests();
+  let serperCalls = 0;
+  const fetchFn = (async (input: RequestInfo | URL) => {
+    const u = String(input);
+    if (u.includes('google.serper.dev')) {
+      serperCalls++;
+      return new Response('upstream said: internal-host-42 exploded', { status: 503 });
+    }
+    if (u.includes('api.search.brave.com')) {
+      return Response.json({ web: { results: [{ url: 'https://ok.example.com/a', title: 'A', description: 'a' }] } });
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  const run = (payload: Record<string, unknown>) =>
+    executeSearchCall({
+      payload: { mode: 'rrf', ...payload },
+      env: { SERPER_API_KEY: 's-k', BRAVE_API_KEY: 'b-k' },
+      executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }),
+      providerFetchFn: fetchFn,
+    });
+
+  const first = await run({ query: 'health one' });
+  const errs = first.body.providerErrors as Array<{ provider: string; error: string }>;
+  assert.deepEqual(errs, [{ provider: 'serper', error: 'upstream_error' }]);
+  assert.ok(!JSON.stringify(first.body).includes('internal-host-42'), 'raw provider text never reaches callers');
+  const trace = first.body.trace as Array<{ step: string; code?: string }>;
+  assert.deepEqual(trace.map((t) => t.step), ['cache', 'serper', 'brave']);
+
+  for (let i = 0; i < 4; i++) await run({ query: `health ${i}` });
+  assert.equal(serperCalls, 5);
+  const skipped = await run({ query: 'health open' });
+  assert.equal(serperCalls, 5, 'an open circuit skips the provider');
+  assert.ok((skipped.body.trace as Array<{ step: string; code?: string }>).some((t) => t.step === 'serper' && t.code === 'breaker_open'));
+
+  resetSearchProviderPacingForTests();
+  const cheap = await run({ query: 'budget', budgetUsd: 0.002 });
+  assert.ok((cheap.body.trace as Array<{ step: string; code?: string }>).some((t) => t.step === 'brave' && t.code === 'budget_exceeded'));
+  assert.equal(typeof cheap.body.costUsd, 'number');
+});

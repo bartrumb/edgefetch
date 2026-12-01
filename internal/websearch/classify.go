@@ -1,7 +1,6 @@
 package websearch
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
 )
@@ -29,26 +28,26 @@ const MaxCacheTTLMs = int64(7 * 24 * 60 * 60 * 1000)
 
 var (
 	// Strong news words win over every other class; weak ones only when nothing more specific matches.
-	reStrongNews = regexp.MustCompile(`(?i)\b(?:news|today|tonight|yesterday|this (?:week|month|morning)|breaking|just announced|live (?:score|results?)|stock price|price today|election results?|right now)\b`)
-	reNews       = regexp.MustCompile(`(?i)\b(?:latest|announces?|announced|released? (?:today|this)|current(?:ly)?|recent(?:ly)?|20[2-9]\d)\b`)
-	reDocs       = regexp.MustCompile(`(?i)(?:\b(?:api|sdk|docs?|documentation|reference manual|install(?:ation)?|configure|config|error|exception|stack ?trace|function|method|class|module|package|library|cli|command|flag|syntax|example code|tutorial|github|npm|pypi|crate|golang|python|javascript|typescript|rust|java|kotlin|swift|c\+\+|sql|regex|http \d{3})\b|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*\(|::|\(\)|` + "`" + `|\.(?:js|ts|py|go|rs|java|json|yaml|toml)\b)`)
-	reAcademic   = regexp.MustCompile(`(?i)\b(?:paper|papers|arxiv|doi|journal|study|studies|peer[- ]reviewed|meta-analysis|systematic review|preprint|citation|et al\.?|thesis|dissertation|conference proceedings|pubmed)\b`)
-	reReference  = regexp.MustCompile(`(?i)^(?:what (?:is|are|was|were)|who (?:is|was|were)|define|definition of|meaning of|history of|when was .* (?:born|founded|built)|where is|how (?:many|tall|old|far|big)\b)`)
+	reStrongNews = lazyRegexp(`(?i)\b(?:news|today|tonight|yesterday|this (?:week|month|morning)|breaking|just announced|live (?:score|results?)|stock price|price today|election results?|right now)\b`)
+	reNews       = lazyRegexp(`(?i)\b(?:latest|announces?|announced|released? (?:today|this)|current(?:ly)?|recent(?:ly)?|20[2-9]\d)\b`)
+	reDocs       = lazyRegexp(`(?i)(?:\b(?:api|sdk|docs?|documentation|reference manual|install(?:ation)?|configure|config|error|exception|stack ?trace|function|method|class|module|package|library|cli|command|flag|syntax|example code|tutorial|github|npm|pypi|crate|golang|python|javascript|typescript|rust|java|kotlin|swift|c\+\+|sql|regex|http \d{3})\b|[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*\(|::|\(\)|` + "`" + `|\.(?:js|ts|py|go|rs|java|json|yaml|toml)\b)`)
+	reAcademic   = lazyRegexp(`(?i)\b(?:paper|papers|arxiv|doi|journal|study|studies|peer[- ]reviewed|meta-analysis|systematic review|preprint|citation|et al\.?|thesis|dissertation|conference proceedings|pubmed)\b`)
+	reReference  = lazyRegexp(`(?i)^(?:what (?:is|are|was|were)|who (?:is|was|were)|define|definition of|meaning of|history of|when was .* (?:born|founded|built)|where is|how (?:many|tall|old|far|big)\b)`)
 )
 
 // Classify sorts a query into news, docs, academic, reference or general. A time range or news topic always means news.
 func Classify(query, timeRange, topic string) string {
 	q := strings.TrimSpace(query)
 	switch {
-	case NormalizeTimeRange(timeRange) != "" || strings.EqualFold(strings.TrimSpace(topic), "news") || reStrongNews.MatchString(q):
+	case NormalizeTimeRange(timeRange) != "" || strings.EqualFold(strings.TrimSpace(topic), "news") || reStrongNews().MatchString(q):
 		return ClassNews
-	case reAcademic.MatchString(q):
+	case reAcademic().MatchString(q):
 		return ClassAcademic
-	case reDocs.MatchString(q):
+	case reDocs().MatchString(q):
 		return ClassDocs
-	case reNews.MatchString(q):
+	case reNews().MatchString(q):
 		return ClassNews
-	case reReference.MatchString(q):
+	case reReference().MatchString(q):
 		return ClassReference
 	}
 	return ClassGeneral
@@ -75,7 +74,7 @@ func freshnessRank(id string) int {
 	return 2
 }
 
-var reTrailingQueryPunct = regexp.MustCompile(`[\s?!.,;:]+$`)
+var reTrailingQueryPunct = lazyRegexp(`[\s?!.,;:]+$`)
 
 // NormalizeQuery is the cache identity of a query: compatibility forms folded (the NFKC cases that matter for search
 // text: full-width ASCII, compatibility spaces, common ligatures; Go's standard library has no full NFKC), case
@@ -104,7 +103,7 @@ func NormalizeQuery(q string) string {
 		b.WriteRune(unicode.ToLower(r))
 	}
 	s := strings.Join(strings.Fields(b.String()), " ")
-	return reTrailingQueryPunct.ReplaceAllString(s, "")
+	return reTrailingQueryPunct().ReplaceAllString(s, "")
 }
 
 // CacheMaterial is the per-provider cache identity: provider, normalized query and the inputs that change its answer.

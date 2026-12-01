@@ -3,7 +3,6 @@ package websearch
 import (
 	"encoding/json"
 	"math"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -17,7 +16,7 @@ const DefaultMaxResults = 5
 // MaxMaxResults bounds maxResults.
 const MaxMaxResults = 20
 
-var reSafeDomain = regexp.MustCompile(`(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
+var reSafeDomain = lazyRegexp(`(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
 // PlanInput is a search request plus what the hub has configured. Payload is the caller's JSON body.
 type PlanInput struct {
@@ -308,7 +307,7 @@ func MakePlan(in PlanInput) Plan {
 	if out.Wikipedia.Resolver {
 		bare := out.EdgeMap.FilterTerms
 		if bare == "" {
-			bare = strings.TrimSpace(reSiteToken.ReplaceAllString(query, ""))
+			bare = strings.TrimSpace(reSiteToken().ReplaceAllString(query, ""))
 		}
 		out.Wikipedia.GuessURL = extract.BuildWikipediaDirectTitleGuessURL(bare, out.Wikipedia.Lang)
 	}
@@ -457,7 +456,7 @@ func normalizeDomainList(raw any) []string {
 			continue
 		}
 		d := strings.TrimRight(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "*."), ".")
-		if reSafeDomain.MatchString(d) {
+		if reSafeDomain().MatchString(d) {
 			out = append(out, d)
 		}
 		if len(out) == 30 {
@@ -467,22 +466,22 @@ func normalizeDomainList(raw any) []string {
 	return out
 }
 
-var reSiteOperator = regexp.MustCompile(`(?i)\bsite:([A-Za-z0-9.-]+\.[A-Za-z]{2,})((?:/[^\s"')]*)?)`)
-var reTrailingPunct = regexp.MustCompile(`[.,;:!?]+$`)
-var reSiteToken = regexp.MustCompile(`(?i)\bsite:\S+`)
+var reSiteOperator = lazyRegexp(`(?i)\bsite:([A-Za-z0-9.-]+\.[A-Za-z]{2,})((?:/[^\s"')]*)?)`)
+var reTrailingPunct = lazyRegexp(`[.,;:!?]+$`)
+var reSiteToken = lazyRegexp(`(?i)\bsite:\S+`)
 
 // ExtractEdgeMap reads site: operators (with optional paths) and include_domains: with one or two target domains the
 // hub may crawl the site's /llms.txt and sitemap directly. FilterTerms is the query without its site: operators.
 func ExtractEdgeMap(query string, includeDomains []string) EdgeMapSpec {
 	spec := EdgeMapSpec{Domains: []string{}, SiteDomains: []string{}, SiteURLs: []string{}, SitePrefixes: []string{}}
-	stripped := reSiteOperator.ReplaceAllStringFunc(query, func(m string) string {
-		sub := reSiteOperator.FindStringSubmatch(m)
+	stripped := reSiteOperator().ReplaceAllStringFunc(query, func(m string) string {
+		sub := reSiteOperator().FindStringSubmatch(m)
 		dom := strings.TrimRight(strings.TrimPrefix(strings.ToLower(sub[1]), "*."), ".")
-		if reSafeDomain.MatchString(dom) {
+		if reSafeDomain().MatchString(dom) {
 			if !slices.Contains(spec.SiteDomains, dom) {
 				spec.SiteDomains = append(spec.SiteDomains, dom)
 			}
-			cleanPath := strings.TrimRight(reTrailingPunct.ReplaceAllString(sub[2], ""), "/")
+			cleanPath := strings.TrimRight(reTrailingPunct().ReplaceAllString(sub[2], ""), "/")
 			target := "https://" + dom + "/"
 			if cleanPath != "" {
 				target = "https://" + dom + cleanPath + "/"

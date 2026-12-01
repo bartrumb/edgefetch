@@ -72,8 +72,8 @@ type Replica struct {
 var ErrUnknownProvider = errors.New("websearch: unknown provider")
 
 var (
-	reInlineSite  = regexp.MustCompile(`(?i)\bsite:`)
-	rePlaceholder = regexp.MustCompile(`\{([A-Za-z.]+)\}`)
+	reInlineSite  = lazyRegexp(`(?i)\bsite:`)
+	rePlaceholder = lazyRegexp(`\{([A-Za-z.]+)\}`)
 )
 
 // NormalizeTimeRange maps "d"/"day", "w"/"week", "m"/"month", "y"/"year" to the long form; anything else is "".
@@ -92,7 +92,7 @@ func NormalizeTimeRange(tr string) string {
 }
 
 // HasInlineSite reports whether the query already carries a site: operator.
-func HasInlineSite(query string) bool { return reInlineSite.MatchString(query) }
+func HasInlineSite(query string) bool { return reInlineSite().MatchString(query) }
 
 // BuildRequest returns the request for one provider call.
 func BuildRequest(id string, in Input) (*Request, error) {
@@ -324,11 +324,11 @@ func (c *fillContext) placeholder(name string) (any, bool) {
 func (c *fillContext) fill(value any) (any, bool) {
 	switch t := value.(type) {
 	case string:
-		if m := rePlaceholder.FindStringSubmatch(t); m != nil && m[0] == t {
+		if m := rePlaceholder().FindStringSubmatch(t); m != nil && m[0] == t {
 			return c.placeholder(m[1])
 		}
 		missing := false
-		s := rePlaceholder.ReplaceAllStringFunc(t, func(ph string) string {
+		s := rePlaceholder().ReplaceAllStringFunc(t, func(ph string) string {
 			v, ok := c.placeholder(ph[1 : len(ph)-1])
 			if !ok {
 				missing = true
@@ -352,7 +352,7 @@ func (c *fillContext) fill(value any) (any, bool) {
 
 func (c *fillContext) fillURL(tmpl string) (string, error) {
 	var missing string
-	s := rePlaceholder.ReplaceAllStringFunc(tmpl, func(ph string) string {
+	s := rePlaceholder().ReplaceAllStringFunc(tmpl, func(ph string) string {
 		v, ok := c.placeholder(ph[1 : len(ph)-1])
 		if !ok {
 			missing = ph

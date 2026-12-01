@@ -61,6 +61,7 @@ step that fails, saying why.
    - Politeness settings (min_interval_ms, max_concurrent, strict_robots) only when the site needs them: match a
      robots.txt Crawl-delay, and slow down for sites that answer bursts with 429.
    - htmlRoutes sections take only heading and textVar.
+   - Name a single route after the adapter (route id = adapter id); the fixture test compares them.
 
 4. Test against the live site.
    cd hub

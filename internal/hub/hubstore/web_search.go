@@ -323,12 +323,26 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		results = map[string][]websearch.Hit{}
 		calls   = append([]websearch.CallRecord(nil), plan.Skipped...)
 	)
+	maxAge := time.Duration(plan.CacheMaxAgeMs) * time.Millisecond
+	useCache := maxAge > 0
+	cacheHits, cacheMisses := 0, 0
 	runPhase := func(ids []string) {
 		var wg sync.WaitGroup
 		for _, id := range ids {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				key := plan.CacheKeys[id]
+				if useCache && key != "" {
+					if hits, ok := cacheGet(key, maxAge, time.Now()); ok {
+						mu.Lock()
+						defer mu.Unlock()
+						cacheHits++
+						calls = append(calls, websearch.CallRecord{Provider: id, Hits: len(hits), Cached: true})
+						results[id] = hits
+						return
+					}
+				}
 				callStart := time.Now()
 				hits, err := callProvider(ctx, cfg, client, id, plan.Inputs[id])
 				rec := websearch.CallRecord{Provider: id, Ms: time.Since(callStart).Milliseconds(), Hits: len(hits), CostUSD: websearch.CostOf(id)}
@@ -336,8 +350,14 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 					rec.Code = websearch.ErrorCode(err.Error())
 				}
 				rec.Breaker = health.record(rec, time.Now())
+				if err == nil && useCache && key != "" {
+					cachePut(key, hits, time.Duration(plan.CacheTTLMs)*time.Millisecond, time.Now())
+				}
 				mu.Lock()
 				defer mu.Unlock()
+				if useCache {
+					cacheMisses++
+				}
 				calls = append(calls, rec)
 				if err == nil {
 					results[id] = hits
@@ -453,7 +473,17 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if rerankInfo != nil {
 		resp["rerank"] = rerankInfo
 	}
-	sum := websearch.SummaryInput{Mode: plan.Mode, Cache: "none", Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
+	cacheOutcome := "bypass"
+	switch {
+	case useCache && cacheHits > 0 && cacheMisses == 0:
+		cacheOutcome = "hit"
+	case useCache && cacheHits > 0:
+		cacheOutcome = "partial"
+	case useCache:
+		cacheOutcome = "miss"
+	}
+	resp["class"] = plan.Class
+	sum := websearch.SummaryInput{Mode: plan.Mode, Class: plan.Class, Cache: cacheOutcome, Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
 	if rerankInfo != nil {
 		sum.RerankModel, _ = rerankInfo["model"].(string)
 		sum.RerankMs, _ = rerankInfo["latencyMs"].(int64)

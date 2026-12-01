@@ -486,3 +486,41 @@ func TestSummarizeAndErrorCodes(t *testing.T) {
 		}
 	}
 }
+
+func TestClassifyRoutesAndCacheKeys(t *testing.T) {
+	for q, want := range map[string]string{
+		"latest iPhone announcement":                    ClassNews,
+		"how to configure nginx reverse proxy error":    ClassDocs,
+		"arxiv paper on retrieval augmented generation": ClassAcademic,
+		"what is the capital of Australia":              ClassReference,
+		"best hiking boots":                             ClassGeneral,
+		"useEffect() cleanup":                           ClassDocs,
+	} {
+		if got := Classify(q, "", ""); got != want {
+			t.Errorf("Classify(%q) = %s, want %s", q, got, want)
+		}
+	}
+	if Classify("anything", "week", "") != ClassNews || Classify("anything", "", "news") != ClassNews {
+		t.Fatal("a time range or news topic is news")
+	}
+	if a, b := NormalizeQuery("  Ｗhat  is RUST?? "), "what is rust"; a != b {
+		t.Fatalf("normalize = %q", a)
+	}
+	cfg := map[string]bool{"serper": true, "searxng": true, "cloudflare": true}
+	p := plan(t, `{"query":"latest rust release news"}`, PlanInput{Configured: cfg, CloudflareEngine: "exa"})
+	if p.Class != ClassNews || p.CacheTTLMs != 3_600_000 {
+		t.Fatalf("news plan = %s %d", p.Class, p.CacheTTLMs)
+	}
+	for _, ph := range p.Phases {
+		if slices.Contains(ph, "cloudflare") {
+			t.Fatalf("low-freshness engine dropped for news: %v", p.Phases)
+		}
+	}
+	p = plan(t, `{"query":"what is a monad","cacheTtl":60}`, PlanInput{})
+	if p.Class != ClassReference || p.CacheTTLMs != 60_000 || p.CacheKeys["serper"] == "" || p.CacheKeys["serper"] == p.CacheKeys["brave"] {
+		t.Fatalf("reference plan = %s %d %v", p.Class, p.CacheTTLMs, p.CacheKeys)
+	}
+	if CacheMaterial("serper", Input{Query: "What is a Monad?"}) != CacheMaterial("serper", Input{Query: "what is a monad"}) {
+		t.Fatal("cache identity ignores case and trailing punctuation")
+	}
+}

@@ -38,6 +38,7 @@ type TraceStep struct {
 	Ms      int64   `json:"ms,omitempty"`
 	Hits    int     `json:"hits,omitempty"`
 	CostUSD float64 `json:"costUsd,omitempty"`
+	Cached  bool    `json:"cached,omitempty"`
 }
 
 // Summarize builds a search's telemetry. Calls whose Code is raw error text are normalized with ErrorCode; skipped
@@ -52,12 +53,14 @@ func Summarize(in SummaryInput) Summary {
 		c.Code = normalizeCode(c.Code)
 		if c.Skipped {
 			c.CostUSD, c.Ms, c.Hits = 0, 0, 0
+		} else if c.Cached {
+			c.CostUSD = 0
 		} else if c.CostUSD == 0 {
 			c.CostUSD = CostOf(c.Provider)
 		}
 		s.CostUSD += c.CostUSD
 		s.Providers = append(s.Providers, c)
-		s.Trace = append(s.Trace, TraceStep{Step: c.Provider, Code: c.Code, Ms: c.Ms, Hits: c.Hits, CostUSD: c.CostUSD})
+		s.Trace = append(s.Trace, TraceStep{Step: c.Provider, Code: c.Code, Ms: c.Ms, Hits: c.Hits, CostUSD: c.CostUSD, Cached: c.Cached})
 	}
 	if in.RerankModel != "" {
 		code := ""

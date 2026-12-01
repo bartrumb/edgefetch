@@ -106,6 +106,12 @@ type Plan struct {
 	// BudgetUSD (request budgetUsd) and TimeoutMs (request timeoutMs, 1-60 s) bound this search; 0 = none.
 	BudgetUSD float64 `json:"budgetUsd,omitempty"`
 	TimeoutMs int     `json:"timeoutMs,omitempty"`
+	// Class is the query class (news, docs, academic, reference, general); it orders providers for news and sets the
+	// cache lifetime. CacheTTLMs is how long fresh provider lists are kept (class default or the request's cacheTtl), and
+	// CacheKeys hold each planned provider's cache identity (hubs hash and store each provider's list separately).
+	Class      string            `json:"class"`
+	CacheTTLMs int64             `json:"cacheTtlMs"`
+	CacheKeys  map[string]string `json:"cacheKeys,omitempty"`
 	// Diversity caps results per site (websearch.MaxPerSite); a request turns it off with `diversity: false`.
 	Diversity bool `json:"diversity"`
 	// CacheMaxAgeMs is the caller's cache bound (0 = bypass): noCache, or max_age_ms, or the default.
@@ -146,6 +152,8 @@ type searchPayload struct {
 	Category               any      `json:"category"`
 	Diversity              *bool    `json:"diversity"`
 	BudgetUSD              *float64 `json:"budgetUsd"`
+	Topic                  any      `json:"topic"`
+	CacheTTL               *float64 `json:"cacheTtl"`
 	TimeoutMs              *float64 `json:"timeoutMs"`
 }
 
@@ -185,6 +193,8 @@ func MakePlan(in PlanInput) Plan {
 	if s, ok := firstNonNil(p.TimeRangeSnake, p.TimeRange).(string); ok {
 		out.TimeRange = strings.ToLower(strings.TrimSpace(s))
 	}
+	topic, _ := p.Topic.(string)
+	out.Class = Classify(query, out.TimeRange, topic)
 	requestedMode, _ := p.Mode.(string)
 	requestedMode = strings.ToLower(strings.TrimSpace(requestedMode))
 	var explicit map[string]bool
@@ -330,6 +340,9 @@ func MakePlan(in PlanInput) Plan {
 			out.Phases = append(out.Phases, []string{"cloudflare"})
 		}
 	}
+	if out.Class == ClassNews {
+		out.Phases = orderForFreshness(out.Phases, explicit == nil, waterfall)
+	}
 	if out.Phases == nil {
 		out.Phases = [][]string{}
 	}
@@ -375,6 +388,16 @@ func MakePlan(in PlanInput) Plan {
 		}
 	}
 	applyHealthAndBudgets(&out, in)
+	out.CacheTTLMs = ClassTTLMs(out.Class)
+	if p.CacheTTL != nil && !math.IsNaN(*p.CacheTTL) && !math.IsInf(*p.CacheTTL, 0) {
+		out.CacheTTLMs = min(MaxCacheTTLMs, max(0, int64(*p.CacheTTL*1000)))
+	}
+	out.CacheKeys = map[string]string{}
+	for _, ph := range append(slices.Clone(out.Phases), out.Fallback) {
+		for _, id := range ph {
+			out.CacheKeys[id] = CacheMaterial(id, out.Inputs[id])
+		}
+	}
 
 	// Cache bound.
 	out.CacheMaxAgeMs = DefaultCacheMaxAgeMs
@@ -577,4 +600,33 @@ func applyHealthAndBudgets(out *Plan, in PlanInput) {
 		fb = []string{}
 	}
 	out.Fallback = fb
+}
+
+// orderForFreshness drops low-freshness engines for news queries when the caller named no providers (stale indexes
+// answer recent questions confidently and wrongly) and, in waterfall mode, calls high-freshness providers first.
+// Parallel phases keep their shape.
+func orderForFreshness(phases [][]string, dropLow, waterfall bool) [][]string {
+	if !waterfall {
+		var out [][]string
+		for _, ph := range phases {
+			kept := slices.DeleteFunc(slices.Clone(ph), func(id string) bool { return dropLow && freshnessRank(id) == 2 })
+			if len(kept) > 0 {
+				out = append(out, kept)
+			}
+		}
+		return out
+	}
+	var ids []string
+	for _, ph := range phases {
+		ids = append(ids, ph...)
+	}
+	if dropLow {
+		ids = slices.DeleteFunc(ids, func(id string) bool { return freshnessRank(id) == 2 })
+	}
+	slices.SortStableFunc(ids, func(a, b string) int { return freshnessRank(a) - freshnessRank(b) })
+	out := make([][]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, []string{id})
+	}
+	return out
 }

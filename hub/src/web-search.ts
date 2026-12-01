@@ -198,6 +198,9 @@ interface SearchPlan {
   canEdgeMap: boolean;
   timeRange: string;
   cacheMaxAgeMs: number;
+  cacheTtlMs: number;
+  cacheKeys?: Record<string, string>;
+  class: string;
   diversity: boolean;
   unhonored?: string[];
   skipped?: CallRecord[];
@@ -322,6 +325,7 @@ interface CallRecord {
   costUsd?: number;
   breaker?: string;
   skipped?: boolean;
+  cached?: boolean;
 }
 
 /** Provider circuits for this isolate (the policy is Go: websearch.BreakerAllow / BreakerRecord). */
@@ -565,32 +569,25 @@ async function ensureSearchCacheTable(metaDb: D1Database): Promise<void> {
   initializedSearchCacheDbs.add(metaDb);
 }
 
-async function readCachedExternalLists(
-  metaDb: D1Database,
-  cacheKey: string,
-  now: number,
-): Promise<Array<{ provider: string; items: SearchItem[] }> | null> {
+/** One provider's cached list, if no older than maxAgeMs and not expired. */
+async function readCachedList(metaDb: D1Database, cacheKey: string, now: number, maxAgeMs: number): Promise<SearchItem[] | null> {
   try {
     await ensureSearchCacheTable(metaDb);
     const row = await metaDb
-      .prepare('SELECT payload_json FROM search_cache WHERE cache_key = ? AND expires_at > ? LIMIT 1')
-      .bind(cacheKey, now)
+      .prepare('SELECT payload_json FROM search_cache WHERE cache_key = ? AND expires_at > ? AND created_at >= ? LIMIT 1')
+      .bind(cacheKey, now, now - maxAgeMs)
       .first<{ payload_json: string }>();
     if (!row?.payload_json) return null;
     const parsed = JSON.parse(row.payload_json) as unknown;
-    return Array.isArray(parsed) ? (parsed as Array<{ provider: string; items: SearchItem[] }>) : null;
+    return Array.isArray(parsed) ? (parsed as SearchItem[]) : null;
   } catch {
     return null;
   }
 }
 
-async function writeCachedExternalLists(
-  metaDb: D1Database,
-  cacheKey: string,
-  lists: Array<{ provider: string; items: SearchItem[] }>,
-  now: number,
-  ttlMs: number,
-): Promise<void> {
+/** Stores one provider's list for ttlMs (the query class's lifetime from Go). */
+async function writeCachedList(metaDb: D1Database, cacheKey: string, items: SearchItem[], now: number, ttlMs: number): Promise<void> {
+  if (ttlMs <= 0) return;
   try {
     await ensureSearchCacheTable(metaDb);
     const shouldPruneExpired = (++searchCacheWriteCounter & 15) === 1;
@@ -603,7 +600,7 @@ async function writeCachedExternalLists(
            created_at = excluded.created_at,
            expires_at = excluded.expires_at`,
       )
-      .bind(cacheKey, JSON.stringify(lists), now, now + ttlMs);
+      .bind(cacheKey, JSON.stringify(items), now, now + ttlMs);
     if (shouldPruneExpired) {
       await metaDb.batch([metaDb.prepare('DELETE FROM search_cache WHERE expires_at <= ?').bind(now), upsertStmt]);
     } else {
@@ -833,57 +830,30 @@ export async function executeSearchCall(params: {
     );
   };
 
-  // Tier 1+: external search providers, in the plan's phases (24 h D1 cache, isolate pacing, Tavily as the fallback).
+  // Tier 1+: external search providers, in the plan's phases. Each provider's list is cached on its own (key: Go
+  // websearch.CacheMaterial, hashed here) for the query class's lifetime; isolate pacing; Tavily as the fallback.
   const runExternalSearch = async () => {
     if (!plan.hasExternal) return;
-    const now = Date.now();
-    const cacheMaxAgeMs = plan.cacheMaxAgeMs;
-    const providerSig = [...plan.phases.flat(), ...plan.fallback, plan.mode === 'waterfall' ? 'wf' : 'fed'].join(',');
-    const cacheKey =
-      !isPrivateSearch && env.META && cacheMaxAgeMs > 0 && enforcePacing
-        ? await sha256HexString(
-            JSON.stringify({
-              v: 3,
-              p: providerSig,
-              q: plan.serpQuery.toLowerCase(),
-              tr: plan.timeRange,
-              inc: plan.effectiveIncludeDomains,
-              exc: plan.excludeDomains,
-            }),
-          )
-        : '';
-
+    const useCache = !isPrivateSearch && Boolean(env.META) && plan.cacheMaxAgeMs > 0 && enforcePacing;
     const cacheStartMs = Date.now();
-    const cachedExternal = cacheKey && env.META ? await readCachedExternalLists(env.META, cacheKey, now) : null;
-    if (cacheKey) cacheOutcome = cachedExternal && cachedExternal.length > 0 ? 'hit' : 'miss';
-    if (cachedExternal && cachedExternal.length > 0) {
-      for (const list of cachedExternal) externalLists.push(list);
-      externalVia.push(`cache:d1(${cachedExternal.map((c) => c.provider).join('+')})`);
-      const extTracer = getActiveRequestTracer() ?? activeTracer;
-      if (extTracer) {
-        const cacheSpan = extTracer.startSpan('edgefetch.search.cache', {
-          kind: 1,
-          startTimeMs: cacheStartMs,
-          attributes: {
-            'db.system': 'sqlite',
-            'cache.hit': true,
-            'cache.tier': 'd1-search-cache',
-            'search.cache.providers': cachedExternal.map((c) => c.provider).join(','),
-            'search.hit_count': cachedExternal.reduce((acc, c) => acc + c.items.length, 0),
-          },
-        });
-        cacheSpan.setStatus(true);
-        cacheSpan.end();
-      }
-      return;
-    }
-
+    let cacheHits = 0;
+    let cacheMisses = 0;
     const freshExternal: SearchList[] = [];
     const providerTracer = getActiveRequestTracer() ?? activeTracer;
     const failed = new Set<string>();
     const runPhase = async (ids: string[]) => {
       const lists = await Promise.all(
         ids.map(async (id) => {
+          const material = plan.cacheKeys?.[id];
+          const cacheKey = useCache && material ? await sha256HexString(material) : '';
+          if (cacheKey) {
+            const cachedItems = await readCachedList(env.META!, cacheKey, Date.now(), plan.cacheMaxAgeMs);
+            if (cachedItems) {
+              cacheHits++;
+              callRecords.push({ provider: id, ms: 0, hits: cachedItems.length, cached: true });
+              return { provider: id, items: cachedItems, cached: true };
+            }
+          }
           const callStart = Date.now();
           let items: SearchItem[] = [];
           let raw = '';
@@ -901,6 +871,7 @@ export async function executeSearchCall(params: {
             failed.add(id);
             raw = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
           }
+          if (cacheKey) cacheMisses++;
           const rec: CallRecord = { provider: id, ms: Date.now() - callStart, hits: items.length, ...(raw ? { code: raw } : {}) };
           const health = callCoreWasm<{ state: BreakerState; breaker: string; code: string }>('search_record', {
             state: providerBreakers.get(id) ?? { failures: 0 },
@@ -914,11 +885,19 @@ export async function executeSearchCall(params: {
             providerErrors.push({ provider: id, error: health.code });
           }
           callRecords.push(rec);
-          return raw ? null : { provider: id, items };
+          if (!raw && cacheKey && items.length > 0) {
+            await writeCachedList(env.META!, cacheKey, items, Date.now(), plan.cacheTtlMs);
+          }
+          return raw ? null : { provider: id, items, cached: false };
         }),
       );
-      for (const l of lists) if (l) freshExternal.push(l);
+      for (const l of lists) {
+        if (!l) continue;
+        freshExternal.push({ provider: l.provider, items: l.items });
+        if (l.cached) cachedProviders.add(l.provider);
+      }
     };
+    const cachedProviders = new Set<string>();
     const thin = () => countMatching(freshExternal, filters) < plan.minSatisfiedHits;
     let calledAny = false;
     for (const phase of plan.phases) {
@@ -933,17 +912,31 @@ export async function executeSearchCall(params: {
     }
     if (plan.fallback.length > 0 && thin() && !(deadline > 0 && Date.now() >= deadline)) await runPhase(plan.fallback);
 
+    if (useCache) cacheOutcome = cacheHits > 0 && cacheMisses === 0 ? 'hit' : cacheHits > 0 ? 'partial' : 'miss';
+    const cachedNames = freshExternal.filter((l) => cachedProviders.has(l.provider)).map((l) => l.provider);
+    if (cachedNames.length > 0) {
+      externalVia.push(`cache:d1(${cachedNames.join('+')})`);
+      const extTracer = getActiveRequestTracer() ?? activeTracer;
+      if (extTracer) {
+        const cacheSpan = extTracer.startSpan('edgefetch.search.cache', {
+          kind: 1,
+          startTimeMs: cacheStartMs,
+          attributes: {
+            'db.system': 'sqlite',
+            'cache.hit': true,
+            'cache.tier': 'd1-search-cache',
+            'search.cache.providers': cachedNames.join(','),
+            'search.hit_count': freshExternal.filter((l) => cachedProviders.has(l.provider)).reduce((a, l) => a + l.items.length, 0),
+          },
+        });
+        cacheSpan.setStatus(true);
+        cacheSpan.end();
+      }
+    }
     for (const list of freshExternal) {
       externalLists.push(list);
+      if (cachedProviders.has(list.provider)) continue;
       if (countMatching([list], filters) > 0 || !plan.canEdgeMap) externalVia.push(list.provider);
-    }
-    if (
-      !isPrivateSearch &&
-      cacheKey &&
-      env.META &&
-      countMatching(freshExternal, { ...filters, sitePrefixes: [] }) > 0
-    ) {
-      await writeCachedExternalLists(env.META, cacheKey, freshExternal, now, cacheMaxAgeMs);
     }
   };
 
@@ -1168,6 +1161,7 @@ export async function executeSearchCall(params: {
     trace: Array<Record<string, unknown>>;
   }>('search_summarize', {
     mode: plan.mode,
+    class: plan.class,
     cache: cacheOutcome,
     calls: callRecords,
     ...(rerankInfo ? { rerankModel: rerankInfo.model, rerankMs: rerankInfo.latencyMs, rerankApplied: rerankInfo.applied } : {}),
@@ -1202,6 +1196,7 @@ export async function executeSearchCall(params: {
       ...(unhonoredOptions.length > 0 ? { unhonoredOptions } : {}),
       ...(providerErrors.length > 0 ? { providerErrors } : {}),
       ...(rerankInfo ? { rerank: rerankInfo } : {}),
+      class: plan.class,
       costUsd: summary.costUsd,
       trace: summary.trace,
     },

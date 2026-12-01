@@ -61,11 +61,13 @@ type CallRecord struct {
 	// Breaker is the circuit state after the call: closed, open or half_open.
 	Breaker string `json:"breaker,omitempty"`
 	Skipped bool   `json:"skipped,omitempty"`
+	// Cached is set when the list came from the search cache (no call, no cost).
+	Cached bool `json:"cached,omitempty"`
 }
 
 // SoftFailure reports a successful call that should still count against the provider: no hits, or very slow.
 func SoftFailure(r CallRecord) bool {
-	return r.Code == "" && !r.Skipped && (r.Hits == 0 || r.Ms >= SlowCallMs)
+	return r.Code == "" && !r.Skipped && !r.Cached && (r.Hits == 0 || r.Ms >= SlowCallMs)
 }
 
 // ErrorCode maps a provider failure to a stable code. Raw error text (which can carry hostnames, upstream messages

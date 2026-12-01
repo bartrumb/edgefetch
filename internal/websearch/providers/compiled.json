@@ -251,7 +251,8 @@
           },
           {
             "name": "format",
-            "value": "json"
+            "value": "json",
+            "jsonOnly": true
           },
           {
             "name": "time_range",
@@ -275,12 +276,14 @@
         "vars": {
           "baseUrl": {
             "required": true,
-            "httpBase": true
+            "httpBase": true,
+            "list": true
           }
         }
       },
       "response": {
         "maxItemsPerCount": 2,
+        "htmlFallback": "searxng",
         "lists": [
           {
             "path": "results",

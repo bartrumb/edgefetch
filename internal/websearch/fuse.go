@@ -3,7 +3,6 @@ package websearch
 import (
 	"math"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -246,11 +245,11 @@ type FuseInput struct {
 }
 
 var (
-	reForeignLocaleSeg = regexp.MustCompile(`(?i)^/(ja|ko|zh(?:-[a-z]{2,4})?|es(?:-[a-z]{2})?|fr(?:-[a-z]{2})?|de(?:-[a-z]{2})?|pt(?:-[a-z]{2})?|ru|uk|pl|it|tr|vi|id|ar|nl|sv|cs|hu|th|he|hi|ro|el|da|fi|no)/`)
-	reEnLocaleSeg      = regexp.MustCompile(`(?i)^/en(?:-[a-z]{2})?/`)
-	reVersionSeg       = regexp.MustCompile(`(?i)^/(?:dev|latest|stable|main|v?\d+(?:\.\d+){0,2})/`)
-	reSyntheticSnippet = regexp.MustCompile(`(?i)^Listed in \S+ on \S+$`)
-	reNonASCII         = regexp.MustCompile(`[^\x00-\x7f]`)
+	reForeignLocaleSeg = lazyRegexp(`(?i)^/(ja|ko|zh(?:-[a-z]{2,4})?|es(?:-[a-z]{2})?|fr(?:-[a-z]{2})?|de(?:-[a-z]{2})?|pt(?:-[a-z]{2})?|ru|uk|pl|it|tr|vi|id|ar|nl|sv|cs|hu|th|he|hi|ro|el|da|fi|no)/`)
+	reEnLocaleSeg      = lazyRegexp(`(?i)^/en(?:-[a-z]{2})?/`)
+	reVersionSeg       = lazyRegexp(`(?i)^/(?:dev|latest|stable|main|v?\d+(?:\.\d+){0,2})/`)
+	reSyntheticSnippet = lazyRegexp(`(?i)^Listed in \S+ on \S+$`)
+	reNonASCII         = lazyRegexp(`[^\x00-\x7f]`)
 )
 
 // Fuse merges source lists with reciprocal-rank fusion (each list's weight / (k + rank)), drops hits outside the
@@ -311,9 +310,9 @@ func Fuse(in FuseInput) []Entry {
 					e.Providers = append(e.Providers, l.Provider)
 				}
 				switch {
-				case it.Snippet != "" && (e.Content == "" || (reSyntheticSnippet.MatchString(e.Content) && !reSyntheticSnippet.MatchString(it.Snippet))):
+				case it.Snippet != "" && (e.Content == "" || (reSyntheticSnippet().MatchString(e.Content) && !reSyntheticSnippet().MatchString(it.Snippet))):
 					e.Content = it.Snippet
-				case it.Snippet != "" && !reSyntheticSnippet.MatchString(it.Snippet) && !reSyntheticSnippet.MatchString(e.Content):
+				case it.Snippet != "" && !reSyntheticSnippet().MatchString(it.Snippet) && !reSyntheticSnippet().MatchString(e.Content):
 					// Two engines returned this URL: keep both excerpts (deduplicated, capped).
 					e.Content = MergeSnippets(e.Content, it.Snippet)
 				}
@@ -400,11 +399,11 @@ func Fuse(in FuseInput) []Entry {
 }
 
 func preferEnglish(query string, prefixes []string) bool {
-	if reNonASCII.MatchString(query) || reForeignLocaleSeg.MatchString(query) {
+	if reNonASCII().MatchString(query) || reForeignLocaleSeg().MatchString(query) {
 		return false
 	}
 	for _, p := range prefixes {
-		if u, err := url.Parse(p); err == nil && reForeignLocaleSeg.MatchString(u.Path) {
+		if u, err := url.Parse(p); err == nil && reForeignLocaleSeg().MatchString(u.Path) {
 			return false
 		}
 	}
@@ -418,13 +417,13 @@ func localeKey(raw string) (bool, string) {
 	}
 	p := u.Path
 	foreign := false
-	if loc := reForeignLocaleSeg.FindStringIndex(p); loc != nil {
+	if loc := reForeignLocaleSeg().FindStringIndex(p); loc != nil {
 		foreign = true
 		p = p[loc[1]-1:]
-	} else if loc := reEnLocaleSeg.FindStringIndex(p); loc != nil {
+	} else if loc := reEnLocaleSeg().FindStringIndex(p); loc != nil {
 		p = p[loc[1]-1:]
 	}
-	if loc := reVersionSeg.FindStringIndex(p); loc != nil {
+	if loc := reVersionSeg().FindStringIndex(p); loc != nil {
 		p = p[loc[1]-1:]
 	}
 	p = strings.TrimRight(p, "/")
@@ -462,7 +461,8 @@ const MaxPerSite = 2
 // len(order) entries, with blended scores), and scores them: blended scores as-is, else RRF normalized so the top hit
 // is 0.95. With diversity on, at most MaxPerSite results per registrable domain lead the list (the rest follow), so the
 // top three span at least two sites whenever the pool has two.
-func Finalize(pool []Entry, maxResults int, order []int, blended []float64, diversity bool) []Result {
+func Finalize(pool []Entry, maxResults int, order []int, blended []float64, opts FinalizeOptions) []Result {
+	diversity := opts.Diversity
 	type scored struct {
 		e       Entry
 		blended float64
@@ -518,7 +518,69 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64, dive
 			RRFScore: s.e.RRFScore, ScoreBreakdown: s.e.Breakdown,
 		})
 	}
-	return out
+	return applyDetail(out, opts.Detail)
+}
+
+// Detail levels for search results.
+const (
+	// DetailCompact returns title, URL, a short snippet and the score only.
+	DetailCompact = "compact"
+	// DetailStandard (the default) adds the full snippet, providers, canonical title and language.
+	DetailStandard = "standard"
+	// DetailFull adds rrfScore and the per-source scoreBreakdown.
+	DetailFull = "full"
+)
+
+// CompactSnippetChars bounds snippets in compact results.
+const CompactSnippetChars = 300
+
+// FinalizeOptions shape the final results.
+type FinalizeOptions struct {
+	Diversity bool   `json:"diversity"`
+	Detail    string `json:"detail,omitempty"`
+}
+
+// NormalizeDetail maps a request's detail option to compact, standard (default) or full.
+func NormalizeDetail(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case DetailCompact:
+		return DetailCompact
+	case DetailFull:
+		return DetailFull
+	}
+	return DetailStandard
+}
+
+func applyDetail(rs []Result, detail string) []Result {
+	switch NormalizeDetail(detail) {
+	case DetailFull:
+		return rs
+	case DetailCompact:
+		for i := range rs {
+			rs[i] = Result{Title: rs[i].Title, URL: rs[i].URL, Content: capRunes(rs[i].Content, CompactSnippetChars), Score: rs[i].Score}
+		}
+		return rs
+	}
+	for i := range rs {
+		rs[i].RRFScore, rs[i].ScoreBreakdown = 0, nil
+	}
+	return rs
+}
+
+// capRunes cuts text at a word boundary within n runes, adding an ellipsis.
+func capRunes(text string, n int) string {
+	r := []rune(text)
+	if len(r) <= n {
+		return text
+	}
+	cut := n - 1
+	for i := n - 1; i > n*6/10; i-- {
+		if r[i] == ' ' {
+			cut = i
+			break
+		}
+	}
+	return strings.TrimRight(string(r[:cut]), " ") + "…"
 }
 
 func hostOf(raw string) (string, error) {

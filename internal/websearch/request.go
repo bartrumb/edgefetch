@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -50,14 +51,29 @@ type Request struct {
 	BindingBody map[string]any `json:"bindingBody,omitempty"`
 	// Skip is true when the query is empty after the provider's query rules; the provider is not called.
 	Skip bool `json:"skip,omitempty"`
+	// HTMLURL is the request for the provider's HTML results page (JSON-only parameters left out), used when the JSON
+	// reply is refused or unparseable; parse it with ParseHTMLReply.
+	HTMLURL string `json:"htmlUrl,omitempty"`
+	// Replicas are the same request against each configured replica, in order (the first equals URL / Body). Send to
+	// the next on a transport error or a 5xx.
+	Replicas []Replica `json:"replicas,omitempty"`
+}
+
+// Replica is one replica's request.
+type Replica struct {
+	URL       string `json:"url"`
+	Body      string `json:"body,omitempty"`
+	RetryURL  string `json:"retryUrl,omitempty"`
+	RetryBody string `json:"retryBody,omitempty"`
+	HTMLURL   string `json:"htmlUrl,omitempty"`
 }
 
 // ErrUnknownProvider is returned for a provider id with no manifest.
 var ErrUnknownProvider = errors.New("websearch: unknown provider")
 
 var (
-	reInlineSite  = regexp.MustCompile(`(?i)\bsite:`)
-	rePlaceholder = regexp.MustCompile(`\{([A-Za-z.]+)\}`)
+	reInlineSite  = lazyRegexp(`(?i)\bsite:`)
+	rePlaceholder = lazyRegexp(`\{([A-Za-z.]+)\}`)
 )
 
 // NormalizeTimeRange maps "d"/"day", "w"/"week", "m"/"month", "y"/"year" to the long form; anything else is "".
@@ -76,7 +92,7 @@ func NormalizeTimeRange(tr string) string {
 }
 
 // HasInlineSite reports whether the query already carries a site: operator.
-func HasInlineSite(query string) bool { return reInlineSite.MatchString(query) }
+func HasInlineSite(query string) bool { return reInlineSite().MatchString(query) }
 
 // BuildRequest returns the request for one provider call.
 func BuildRequest(id string, in Input) (*Request, error) {
@@ -92,7 +108,7 @@ func BuildRequest(id string, in Input) (*Request, error) {
 		return out, nil
 	}
 	useBinding := in.UseBinding && r.Binding != ""
-	vars, err := resolveVars(r.Vars, in.Vars, useBinding)
+	vars, lists, err := resolveVars(r.Vars, in.Vars, useBinding)
 	if err != nil {
 		return nil, fmt.Errorf("websearch: %s: %w", id, err)
 	}
@@ -113,10 +129,6 @@ func BuildRequest(id string, in Input) (*Request, error) {
 		return out, nil
 	}
 
-	base, err := ctx.fillURL(r.URL)
-	if err != nil {
-		return nil, fmt.Errorf("websearch: %s: %w", id, err)
-	}
 	if spec.Secret != "" && spec.Auth != nil {
 		out.SecretEnv, out.SecretHeader, out.SecretPrefix = spec.Secret, spec.Auth.Header, spec.Auth.Prefix
 	}
@@ -124,22 +136,51 @@ func BuildRequest(id string, in Input) (*Request, error) {
 	if r.Method == "POST" {
 		out.Headers["content-type"] = "application/json"
 	}
-	full, plain, hasOptional, err := ctx.render(r.Method)
+	full, plain, htmlQuery, hasOptional, err := ctx.render(r.Method)
 	if err != nil {
 		return nil, fmt.Errorf("websearch: %s: %w", id, err)
 	}
-	if r.Method == "GET" {
-		out.URL = joinQuery(base, full)
-	} else {
-		out.URL, out.Body = base, full
-	}
 	if hasOptional && len(r.RetryWithoutOptionalOn) > 0 {
 		out.RetryOn = slices.Clone(r.RetryWithoutOptionalOn)
-		if r.Method == "GET" {
-			out.RetryURL = joinQuery(base, plain)
-		} else {
-			out.RetryURL, out.RetryBody = base, plain
+	}
+	// One replica per value of a list var (SEARXNG_URL "a;b"), else one.
+	replicaVars := []map[string]string{vars}
+	for name, values := range lists {
+		replicaVars = replicaVars[:0]
+		for _, v := range values {
+			m := maps.Clone(vars)
+			m[name] = v
+			replicaVars = append(replicaVars, m)
 		}
+	}
+	for _, rv := range replicaVars {
+		ctx.vars = rv
+		base, err := ctx.fillURL(r.URL)
+		if err != nil {
+			return nil, fmt.Errorf("websearch: %s: %w", id, err)
+		}
+		rep := Replica{}
+		if r.Method == "GET" {
+			rep.URL = joinQuery(base, full)
+			if spec.Response.HTMLFallback != "" {
+				rep.HTMLURL = joinQuery(base, htmlQuery)
+			}
+		} else {
+			rep.URL, rep.Body = base, full
+		}
+		if out.RetryOn != nil {
+			if r.Method == "GET" {
+				rep.RetryURL = joinQuery(base, plain)
+			} else {
+				rep.RetryURL, rep.RetryBody = base, plain
+			}
+		}
+		out.Replicas = append(out.Replicas, rep)
+	}
+	first := out.Replicas[0]
+	out.URL, out.Body, out.RetryURL, out.RetryBody, out.HTMLURL = first.URL, first.Body, first.RetryURL, first.RetryBody, first.HTMLURL
+	if len(out.Replicas) == 1 {
+		out.Replicas = nil
 	}
 	return out, nil
 }
@@ -158,8 +199,9 @@ func applyQueryRules(rules QueryRules, q string, include []string) string {
 	return q
 }
 
-func resolveVars(specs map[string]VarSpec, given map[string]string, useBinding bool) (map[string]string, error) {
+func resolveVars(specs map[string]VarSpec, given map[string]string, useBinding bool) (map[string]string, map[string][]string, error) {
 	out := make(map[string]string, len(specs))
+	lists := map[string][]string{}
 	names := make([]string, 0, len(specs))
 	for n := range specs {
 		names = append(names, n)
@@ -168,6 +210,28 @@ func resolveVars(specs map[string]VarSpec, given map[string]string, useBinding b
 	for _, name := range names {
 		vs := specs[name]
 		v := strings.TrimSpace(given[name])
+		if vs.List && strings.Contains(v, ";") {
+			var values []string
+			for _, part := range strings.Split(v, ";") {
+				part = strings.TrimSpace(part)
+				if part == "" {
+					continue
+				}
+				clean, err := httpBase(part)
+				if err != nil {
+					return nil, nil, fmt.Errorf("invalid %s", name)
+				}
+				values = append(values, clean)
+			}
+			if len(values) == 0 {
+				return nil, nil, fmt.Errorf("missing %s", name)
+			}
+			out[name] = values[0]
+			if len(values) > 1 {
+				lists[name] = values
+			}
+			continue
+		}
 		if len(vs.Enum) > 0 && !slices.Contains(vs.Enum, strings.ToLower(v)) {
 			v = ""
 		} else if len(vs.Enum) > 0 {
@@ -175,28 +239,37 @@ func resolveVars(specs map[string]VarSpec, given map[string]string, useBinding b
 		}
 		if v != "" && vs.Pattern != "" && !regexp.MustCompile(vs.Pattern).MatchString(v) {
 			if vs.Required || (vs.RequiredForRest && !useBinding) {
-				return nil, fmt.Errorf("invalid %s", name)
+				return nil, nil, fmt.Errorf("invalid %s", name)
 			}
 			v = ""
 		}
 		if v != "" && vs.HTTPBase {
-			u, err := url.Parse(v)
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-				return nil, fmt.Errorf("invalid %s", name)
+			clean, err := httpBase(v)
+			if err != nil {
+				return nil, nil, fmt.Errorf("invalid %s", name)
 			}
-			// Userinfo is kept: an operator may put SearXNG basic-auth credentials in SEARXNG_URL (spans strip them).
-			u.RawQuery, u.Fragment = "", ""
-			v = strings.TrimRight(u.String(), "/")
+			v = clean
 		}
 		if v == "" {
 			v = vs.Default
 		}
 		if v == "" && (vs.Required || (vs.RequiredForRest && !useBinding)) {
-			return nil, fmt.Errorf("missing %s", name)
+			return nil, nil, fmt.Errorf("missing %s", name)
 		}
 		out[name] = v
 	}
-	return out, nil
+	return out, lists, nil
+}
+
+// httpBase validates an operator base URL (http or https with a host) and strips its query, fragment and trailing
+// slash. Userinfo is kept: an operator may put SearXNG basic-auth credentials in SEARXNG_URL (spans strip them).
+func httpBase(v string) (string, error) {
+	u, err := url.Parse(v)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return "", errors.New("invalid base url")
+	}
+	u.RawQuery, u.Fragment = "", ""
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 type fillContext struct {
@@ -251,11 +324,11 @@ func (c *fillContext) placeholder(name string) (any, bool) {
 func (c *fillContext) fill(value any) (any, bool) {
 	switch t := value.(type) {
 	case string:
-		if m := rePlaceholder.FindStringSubmatch(t); m != nil && m[0] == t {
+		if m := rePlaceholder().FindStringSubmatch(t); m != nil && m[0] == t {
 			return c.placeholder(m[1])
 		}
 		missing := false
-		s := rePlaceholder.ReplaceAllStringFunc(t, func(ph string) string {
+		s := rePlaceholder().ReplaceAllStringFunc(t, func(ph string) string {
 			v, ok := c.placeholder(ph[1 : len(ph)-1])
 			if !ok {
 				missing = true
@@ -279,7 +352,7 @@ func (c *fillContext) fill(value any) (any, bool) {
 
 func (c *fillContext) fillURL(tmpl string) (string, error) {
 	var missing string
-	s := rePlaceholder.ReplaceAllStringFunc(tmpl, func(ph string) string {
+	s := rePlaceholder().ReplaceAllStringFunc(tmpl, func(ph string) string {
 		v, ok := c.placeholder(ph[1 : len(ph)-1])
 		if !ok {
 			missing = ph
@@ -298,11 +371,12 @@ func (c *fillContext) fillURL(tmpl string) (string, error) {
 }
 
 // render returns the query string (GET) or JSON body (POST), with and without optional parameters.
-func (c *fillContext) render(method string) (full, plain string, hasOptional bool, err error) {
+func (c *fillContext) render(method string) (full, plain, html string, hasOptional bool, err error) {
 	type kv struct {
 		name     string
 		value    any
 		optional bool
+		jsonOnly bool
 	}
 	var fields []kv
 	for _, p := range c.spec.Request.Params {
@@ -310,15 +384,15 @@ func (c *fillContext) render(method string) (full, plain string, hasOptional boo
 			continue
 		}
 		if v, ok := c.fill(p.Value); ok {
-			fields = append(fields, kv{p.Name, v, p.Optional})
+			fields = append(fields, kv{p.Name, v, p.Optional, p.JSONOnly})
 			hasOptional = hasOptional || p.Optional
 		}
 	}
-	encode := func(withOptional bool) (string, error) {
+	encode := func(withOptional, withJSONOnly bool) (string, error) {
 		if method == "GET" {
 			var parts []string
 			for _, f := range fields {
-				if f.optional && !withOptional {
+				if (f.optional && !withOptional) || (f.jsonOnly && !withJSONOnly) {
 					continue
 				}
 				parts = append(parts, url.QueryEscape(f.name)+"="+url.QueryEscape(fmt.Sprint(f.value)))
@@ -349,13 +423,16 @@ func (c *fillContext) render(method string) (full, plain string, hasOptional boo
 		b.WriteByte('}')
 		return b.String(), nil
 	}
-	if full, err = encode(true); err != nil {
-		return "", "", false, err
+	if full, err = encode(true, true); err != nil {
+		return "", "", "", false, err
 	}
-	if plain, err = encode(false); err != nil {
-		return "", "", false, err
+	if plain, err = encode(false, true); err != nil {
+		return "", "", "", false, err
 	}
-	return full, plain, hasOptional, nil
+	if html, err = encode(false, false); err != nil {
+		return "", "", "", false, err
+	}
+	return full, plain, html, hasOptional, nil
 }
 
 func joinQuery(base, query string) string {

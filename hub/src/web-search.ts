@@ -173,6 +173,8 @@ interface ProviderRequest {
   binding?: string;
   bindingBody?: Record<string, unknown>;
   skip?: boolean;
+  htmlUrl?: string;
+  replicas?: Array<{ url: string; body?: string; retryUrl?: string; retryBody?: string; htmlUrl?: string }>;
 }
 
 /** websearch.Plan (see internal/websearch/plan.go). */
@@ -198,8 +200,15 @@ interface SearchPlan {
   canEdgeMap: boolean;
   timeRange: string;
   cacheMaxAgeMs: number;
+  cacheTtlMs: number;
+  cacheKeys?: Record<string, string>;
+  class: string;
   diversity: boolean;
+  detail: string;
   unhonored?: string[];
+  skipped?: CallRecord[];
+  breakers?: Record<string, BreakerState>;
+  timeoutMs?: number;
 }
 
 /** websearch.Entry: one fused candidate. */
@@ -237,6 +246,7 @@ const providerNextAllowedAt = new Map<string, number>();
 export function resetSearchProviderPacingForTests(): void {
   providerLocks.clear();
   providerNextAllowedAt.clear();
+  resetSearchHealthForTests();
 }
 
 /** Serializes calls per provider in this isolate, keeps `minGapMs` between them, and honors 429 cooldowns. */
@@ -273,6 +283,9 @@ async function runWithProviderPoliteness<T>(
       throw new Error(`${provider}_cooldown_${Math.ceil((cd - now) / 1_000)}s`);
     }
     const nextAt = providerNextAllowedAt.get(provider) ?? 0;
+    if (nextAt - now > MAX_PACING_WAIT_MS) {
+      throw new Error(`${provider}_pacing_wait`);
+    }
     if (nextAt > now) {
       await new Promise((r) => setTimeout(r, nextAt - now));
     }
@@ -301,6 +314,142 @@ export function hasCloudflareWebSearch(env: SearchBindings): boolean {
   );
 }
 
+/** websearch.BreakerState / CallRecord (internal/websearch/health.go). */
+interface BreakerState {
+  failures: number;
+  openUntil?: number;
+  probing?: boolean;
+}
+interface CallRecord {
+  provider: string;
+  code?: string;
+  ms: number;
+  hits: number;
+  costUsd?: number;
+  breaker?: string;
+  skipped?: boolean;
+  cached?: boolean;
+}
+
+/** Provider circuits for this isolate (the policy is Go: websearch.BreakerAllow / BreakerRecord). */
+const providerBreakers = new Map<string, BreakerState>();
+/** Longest wait in a provider's pacing queue (websearch.MaxPacingWaitMs); past it the provider is skipped. */
+const MAX_PACING_WAIT_MS = 30_000;
+
+export function resetSearchHealthForTests(): void {
+  providerBreakers.clear();
+  monthSpendCache = null;
+}
+
+/** SEARCH_BUDGET_<PROVIDER>_USD_MONTH caps by provider id. */
+function searchMonthCaps(env: SearchBindings): Record<string, number> {
+  const out: Record<string, number> = {};
+  const vars = env as unknown as Record<string, string | undefined>;
+  for (const id of Object.keys(configuredSearchProviders(env))) {
+    const v = Number(vars[`SEARCH_BUDGET_${id.toUpperCase()}_USD_MONTH`]?.trim());
+    if (Number.isFinite(v) && v > 0) out[id] = v;
+  }
+  return out;
+}
+
+const initializedSearchTelemetryDbs = new WeakSet<D1Database>();
+async function ensureSearchTelemetryTables(metaDb: D1Database): Promise<void> {
+  if (initializedSearchTelemetryDbs.has(metaDb)) return;
+  await metaDb.batch([
+    metaDb.prepare(
+      `CREATE TABLE IF NOT EXISTS search_events (
+        ts INTEGER NOT NULL, query_hash TEXT NOT NULL, mode TEXT, class TEXT, cache TEXT, providers_json TEXT,
+        rerank_model TEXT, rerank_ms INTEGER, total_ms INTEGER, cost_usd REAL, result_count INTEGER
+      )`,
+    ),
+    metaDb.prepare('CREATE INDEX IF NOT EXISTS idx_search_events_ts ON search_events(ts)'),
+    metaDb.prepare(
+      `CREATE TABLE IF NOT EXISTS search_spend (
+        day TEXT NOT NULL, provider TEXT NOT NULL, calls INTEGER NOT NULL, cost_usd REAL NOT NULL,
+        PRIMARY KEY (day, provider)
+      )`,
+    ),
+  ]);
+  initializedSearchTelemetryDbs.add(metaDb);
+}
+
+let monthSpendCache: { month: string; at: number; spent: Record<string, number> } | null = null;
+
+/** This month's spend by provider from D1 (cached 60 s per isolate); null when it cannot be read. */
+async function readMonthSpend(metaDb: D1Database | undefined, now: number): Promise<Record<string, number> | null> {
+  if (!metaDb) return null;
+  const month = new Date(now).toISOString().slice(0, 7);
+  if (monthSpendCache && monthSpendCache.month === month && now - monthSpendCache.at < 60_000) return monthSpendCache.spent;
+  try {
+    await ensureSearchTelemetryTables(metaDb);
+    const rows = await metaDb
+      .prepare('SELECT provider, SUM(cost_usd) AS spent FROM search_spend WHERE day >= ? GROUP BY provider')
+      .bind(`${month}-01`)
+      .all<{ provider: string; spent: number }>();
+    const spent: Record<string, number> = {};
+    for (const r of rows.results ?? []) spent[r.provider] = Number(r.spent) || 0;
+    monthSpendCache = { month, at: now, spent };
+    return spent;
+  } catch {
+    return null;
+  }
+}
+
+/** Search-provider spend per provider per day (owner endpoint GET /v1/search/spend). */
+export async function readSearchSpend(
+  metaDb: D1Database,
+  days: number,
+): Promise<Array<{ day: string; provider: string; calls: number; costUsd: number }>> {
+  await ensureSearchTelemetryTables(metaDb);
+  const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const rows = await metaDb
+    .prepare('SELECT day, provider, calls, cost_usd FROM search_spend WHERE day >= ? ORDER BY day DESC, provider')
+    .bind(since)
+    .all<{ day: string; provider: string; calls: number; cost_usd: number }>();
+  return (rows.results ?? []).map((r) => ({ day: r.day, provider: r.provider, calls: r.calls, costUsd: r.cost_usd }));
+}
+
+/** Stores one search's telemetry row (query hash only) and adds its provider calls to the daily spend. */
+async function writeSearchTelemetry(
+  metaDb: D1Database,
+  queryHash: string,
+  summary: { mode: string; class?: string; cache: string; providers: CallRecord[]; rerankModel?: string; rerankMs?: number; totalMs: number; costUsd: number; resultCount: number },
+): Promise<void> {
+  try {
+    await ensureSearchTelemetryTables(metaDb);
+    const now = Date.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    const stmts = [
+      metaDb
+        .prepare(
+          `INSERT INTO search_events (ts, query_hash, mode, class, cache, providers_json, rerank_model, rerank_ms, total_ms, cost_usd, result_count)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(now, queryHash, summary.mode, summary.class ?? null, summary.cache, JSON.stringify(summary.providers),
+          summary.rerankModel ?? null, summary.rerankMs ?? null, summary.totalMs, summary.costUsd, summary.resultCount),
+    ];
+    for (const c of summary.providers) {
+      if (c.skipped) continue;
+      stmts.push(
+        metaDb
+          .prepare(
+            `INSERT INTO search_spend (day, provider, calls, cost_usd) VALUES (?, ?, 1, ?)
+             ON CONFLICT(day, provider) DO UPDATE SET calls = calls + 1, cost_usd = cost_usd + excluded.cost_usd`,
+          )
+          .bind(day, c.provider, c.costUsd ?? 0),
+      );
+    }
+    await metaDb.batch(stmts);
+    if (monthSpendCache) {
+      for (const c of summary.providers) {
+        if (!c.skipped) monthSpendCache.spent[c.provider] = (monthSpendCache.spent[c.provider] ?? 0) + (c.costUsd ?? 0);
+      }
+    }
+  } catch {
+    // Telemetry is best-effort and never fails a search.
+  }
+}
+
 function configuredSearchProviders(env: SearchBindings): Record<string, boolean> {
   return {
     serper: Boolean(env.SERPER_API_KEY?.trim()),
@@ -323,8 +472,11 @@ async function callSearchProvider(params: {
   fetchFn: typeof fetch;
   enforcePacing: boolean;
   tracer?: RequestTracer | null;
+  /** Absolute deadline (ms epoch) from the request's timeoutMs; 0 = none. */
+  deadline?: number;
 }): Promise<SearchItem[]> {
   const { id, env, fetchFn, enforcePacing, tracer } = params;
+  const deadline = params.deadline ?? 0;
   const input: ProviderInput = {
     ...params.input,
     vars: {
@@ -361,12 +513,56 @@ async function callSearchProvider(params: {
             method: req.method,
             headers,
             ...(body ? { body } : {}),
-            signal: AbortSignal.timeout(req.timeoutMs),
+            signal: AbortSignal.timeout(
+              deadline > 0 ? Math.max(1, Math.min(req.timeoutMs, deadline - Date.now())) : req.timeoutMs,
+            ),
           });
-        resp = await send(req.url!, req.body);
-        if (req.retryUrl && req.retryOn?.includes(resp.status)) {
-          await resp.body?.cancel().catch(() => undefined);
-          resp = await send(req.retryUrl, req.retryBody);
+        // Replicas (SEARXNG_URL "a;b") in order: a transport error or 5xx moves on to the next one.
+        const replicas = req.replicas ?? [{ url: req.url!, body: req.body, retryUrl: req.retryUrl, retryBody: req.retryBody, htmlUrl: req.htmlUrl }];
+        let lastErr: unknown;
+        let got: { resp: Response; htmlUrl?: string } | null = null;
+        for (const rep of replicas) {
+          try {
+            let r = await send(rep.url, rep.body);
+            if (rep.retryUrl && req.retryOn?.includes(r.status)) {
+              await r.body?.cancel().catch(() => undefined);
+              r = await send(rep.retryUrl, rep.retryBody);
+            }
+            if (r.status >= 500 && replicas.length > 1) {
+              await r.body?.cancel().catch(() => undefined);
+              lastErr = new Error(`${id}_http_${r.status}`);
+              continue;
+            }
+            got = { resp: r, ...(rep.htmlUrl ? { htmlUrl: rep.htmlUrl } : {}) };
+            break;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (!got) throw lastErr instanceof Error ? lastErr : new Error(`${id}_unavailable`);
+        resp = got.resp;
+        if (got.htmlUrl) {
+          const text = await resp.text();
+          let reply = callCoreWasm<{ hits?: SearchItem[]; failure?: string; rateLimited?: boolean; retryAfterMs?: number }>(
+            'search_provider_reply',
+            { provider: id, input, status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: text },
+          );
+          if (reply.failure === `${id}_parse_error` || resp.status === 403 || resp.status === 406) {
+            // JSON output disabled on this instance: read its HTML results page instead.
+            const htmlResp = await send(got.htmlUrl);
+            const html = callCoreWasm<{ hits?: SearchItem[]; failure?: string }>('search_provider_html_reply', {
+              provider: id,
+              input,
+              status: htmlResp.status,
+              body: await htmlResp.text(),
+            });
+            if (!html.failure) reply = html;
+          }
+          span?.setAttribute('http.response.status_code', resp.status);
+          if (reply.rateLimited) throw new SearchProviderRateLimitError(id, reply.retryAfterMs ?? 15_000);
+          if (reply.failure) throw new Error(reply.failure);
+          span?.setAttribute('search.result_count', reply.hits?.length ?? 0);
+          return reply.hits ?? [];
         }
       }
       span?.setAttribute('http.response.status_code', resp.status);
@@ -418,32 +614,25 @@ async function ensureSearchCacheTable(metaDb: D1Database): Promise<void> {
   initializedSearchCacheDbs.add(metaDb);
 }
 
-async function readCachedExternalLists(
-  metaDb: D1Database,
-  cacheKey: string,
-  now: number,
-): Promise<Array<{ provider: string; items: SearchItem[] }> | null> {
+/** One provider's cached list, if no older than maxAgeMs and not expired. */
+async function readCachedList(metaDb: D1Database, cacheKey: string, now: number, maxAgeMs: number): Promise<SearchItem[] | null> {
   try {
     await ensureSearchCacheTable(metaDb);
     const row = await metaDb
-      .prepare('SELECT payload_json FROM search_cache WHERE cache_key = ? AND expires_at > ? LIMIT 1')
-      .bind(cacheKey, now)
+      .prepare('SELECT payload_json FROM search_cache WHERE cache_key = ? AND expires_at > ? AND created_at >= ? LIMIT 1')
+      .bind(cacheKey, now, now - maxAgeMs)
       .first<{ payload_json: string }>();
     if (!row?.payload_json) return null;
     const parsed = JSON.parse(row.payload_json) as unknown;
-    return Array.isArray(parsed) ? (parsed as Array<{ provider: string; items: SearchItem[] }>) : null;
+    return Array.isArray(parsed) ? (parsed as SearchItem[]) : null;
   } catch {
     return null;
   }
 }
 
-async function writeCachedExternalLists(
-  metaDb: D1Database,
-  cacheKey: string,
-  lists: Array<{ provider: string; items: SearchItem[] }>,
-  now: number,
-  ttlMs: number,
-): Promise<void> {
+/** Stores one provider's list for ttlMs (the query class's lifetime from Go). */
+async function writeCachedList(metaDb: D1Database, cacheKey: string, items: SearchItem[], now: number, ttlMs: number): Promise<void> {
+  if (ttlMs <= 0) return;
   try {
     await ensureSearchCacheTable(metaDb);
     const shouldPruneExpired = (++searchCacheWriteCounter & 15) === 1;
@@ -456,7 +645,7 @@ async function writeCachedExternalLists(
            created_at = excluded.created_at,
            expires_at = excluded.expires_at`,
       )
-      .bind(cacheKey, JSON.stringify(lists), now, now + ttlMs);
+      .bind(cacheKey, JSON.stringify(items), now, now + ttlMs);
     if (shouldPruneExpired) {
       await metaDb.batch([metaDb.prepare('DELETE FROM search_cache WHERE expires_at <= ?').bind(now), upsertStmt]);
     } else {
@@ -557,7 +746,15 @@ export async function executeSearchCall(params: {
   }
 
   const braveFlag = (env.SEARCH_DISABLE_BRAVE ?? '').trim();
+  const searchStarted = Date.now();
+  const monthCaps = searchMonthCaps(env);
+  const monthSpent = Object.keys(monthCaps).length > 0 ? await readMonthSpend(env.META, searchStarted) : {};
   const plan = callCoreWasm<SearchPlan>('search_plan', {
+    breakers: Object.fromEntries(providerBreakers),
+    nowMs: searchStarted,
+    monthCapUsd: monthCaps,
+    monthSpentUsd: monthSpent ?? {},
+    spendKnown: monthSpent !== null,
     payload,
     configured: configuredSearchProviders(env),
     cloudflareEngine: env.CLOUDFLARE_WEBSEARCH_PROVIDER ?? '',
@@ -575,6 +772,10 @@ export async function executeSearchCall(params: {
       body: { ok: false, ...(plan.status === 400 ? visibilityMark : {}), error: plan.error, message: plan.message },
     };
   }
+  for (const [id, st] of Object.entries(plan.breakers ?? {})) providerBreakers.set(id, st);
+  const deadline = plan.timeoutMs ? searchStarted + plan.timeoutMs : 0;
+  const callRecords: CallRecord[] = [...(plan.skipped ?? [])];
+  let cacheOutcome = 'bypass';
   const query = plan.query;
   const maxResults = plan.maxResults;
   const unhonoredOptions: string[] = [...(plan.unhonored ?? [])];
@@ -665,7 +866,8 @@ export async function executeSearchCall(params: {
               }
             }
           } catch (e) {
-            providerErrors.push({ provider: `edge-map:${domain}`, error: e instanceof Error ? e.message : String(e) });
+            void e;
+            providerErrors.push({ provider: `edge-map:${domain}`, error: 'unavailable' });
           }
         };
         return mapTracer ? mapTracer.run(execMap) : execMap();
@@ -673,31 +875,92 @@ export async function executeSearchCall(params: {
     );
   };
 
-  // Tier 1+: external search providers, in the plan's phases (24 h D1 cache, isolate pacing, Tavily as the fallback).
+  // Tier 1+: external search providers, in the plan's phases. Each provider's list is cached on its own (key: Go
+  // websearch.CacheMaterial, hashed here) for the query class's lifetime; isolate pacing; Tavily as the fallback.
   const runExternalSearch = async () => {
     if (!plan.hasExternal) return;
-    const now = Date.now();
-    const cacheMaxAgeMs = plan.cacheMaxAgeMs;
-    const providerSig = [...plan.phases.flat(), ...plan.fallback, plan.mode === 'waterfall' ? 'wf' : 'fed'].join(',');
-    const cacheKey =
-      !isPrivateSearch && env.META && cacheMaxAgeMs > 0 && enforcePacing
-        ? await sha256HexString(
-            JSON.stringify({
-              v: 3,
-              p: providerSig,
-              q: plan.serpQuery.toLowerCase(),
-              tr: plan.timeRange,
-              inc: plan.effectiveIncludeDomains,
-              exc: plan.excludeDomains,
-            }),
-          )
-        : '';
-
+    const useCache = !isPrivateSearch && Boolean(env.META) && plan.cacheMaxAgeMs > 0 && enforcePacing;
     const cacheStartMs = Date.now();
-    const cachedExternal = cacheKey && env.META ? await readCachedExternalLists(env.META, cacheKey, now) : null;
-    if (cachedExternal && cachedExternal.length > 0) {
-      for (const list of cachedExternal) externalLists.push(list);
-      externalVia.push(`cache:d1(${cachedExternal.map((c) => c.provider).join('+')})`);
+    let cacheHits = 0;
+    let cacheMisses = 0;
+    const freshExternal: SearchList[] = [];
+    const providerTracer = getActiveRequestTracer() ?? activeTracer;
+    const failed = new Set<string>();
+    const runPhase = async (ids: string[]) => {
+      const lists = await Promise.all(
+        ids.map(async (id) => {
+          const material = plan.cacheKeys?.[id];
+          const cacheKey = useCache && material ? await sha256HexString(material) : '';
+          if (cacheKey) {
+            const cachedItems = await readCachedList(env.META!, cacheKey, Date.now(), plan.cacheMaxAgeMs);
+            if (cachedItems) {
+              cacheHits++;
+              callRecords.push({ provider: id, ms: 0, hits: cachedItems.length, cached: true });
+              return { provider: id, items: cachedItems, cached: true };
+            }
+          }
+          const callStart = Date.now();
+          let items: SearchItem[] = [];
+          let raw = '';
+          try {
+            items = await callSearchProvider({
+              id,
+              input: plan.inputs[id]!,
+              env,
+              fetchFn: providerFetchFn,
+              enforcePacing,
+              tracer: providerTracer,
+              deadline,
+            });
+          } catch (e) {
+            failed.add(id);
+            raw = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+          }
+          if (cacheKey) cacheMisses++;
+          const rec: CallRecord = { provider: id, ms: Date.now() - callStart, hits: items.length, ...(raw ? { code: raw } : {}) };
+          const health = callCoreWasm<{ state: BreakerState; breaker: string; code: string }>('search_record', {
+            state: providerBreakers.get(id) ?? { failures: 0 },
+            call: rec,
+            nowMs: Date.now(),
+          });
+          providerBreakers.set(id, health.state);
+          rec.breaker = health.breaker;
+          if (raw) {
+            rec.code = health.code;
+            providerErrors.push({ provider: id, error: health.code });
+          }
+          callRecords.push(rec);
+          if (!raw && cacheKey && items.length > 0) {
+            await writeCachedList(env.META!, cacheKey, items, Date.now(), plan.cacheTtlMs);
+          }
+          return raw ? null : { provider: id, items, cached: false };
+        }),
+      );
+      for (const l of lists) {
+        if (!l) continue;
+        freshExternal.push({ provider: l.provider, items: l.items });
+        if (l.cached) cachedProviders.add(l.provider);
+      }
+    };
+    const cachedProviders = new Set<string>();
+    const thin = () => countMatching(freshExternal, filters) < plan.minSatisfiedHits;
+    let calledAny = false;
+    for (const phase of plan.phases) {
+      if (plan.mode === 'waterfall' && calledAny && !thin()) break;
+      if (deadline > 0 && Date.now() >= deadline) break;
+      const ids = phase.filter(
+        (id) => !(id === 'cloudflare' && plan.skipCloudflareUnlessCeramicFailed && !failed.has('ceramic')),
+      );
+      if (ids.length === 0) continue;
+      calledAny = true;
+      await runPhase(ids);
+    }
+    if (plan.fallback.length > 0 && thin() && !(deadline > 0 && Date.now() >= deadline)) await runPhase(plan.fallback);
+
+    if (useCache) cacheOutcome = cacheHits > 0 && cacheMisses === 0 ? 'hit' : cacheHits > 0 ? 'partial' : 'miss';
+    const cachedNames = freshExternal.filter((l) => cachedProviders.has(l.provider)).map((l) => l.provider);
+    if (cachedNames.length > 0) {
+      externalVia.push(`cache:d1(${cachedNames.join('+')})`);
       const extTracer = getActiveRequestTracer() ?? activeTracer;
       if (extTracer) {
         const cacheSpan = extTracer.startSpan('edgefetch.search.cache', {
@@ -707,65 +970,18 @@ export async function executeSearchCall(params: {
             'db.system': 'sqlite',
             'cache.hit': true,
             'cache.tier': 'd1-search-cache',
-            'search.cache.providers': cachedExternal.map((c) => c.provider).join(','),
-            'search.hit_count': cachedExternal.reduce((acc, c) => acc + c.items.length, 0),
+            'search.cache.providers': cachedNames.join(','),
+            'search.hit_count': freshExternal.filter((l) => cachedProviders.has(l.provider)).reduce((a, l) => a + l.items.length, 0),
           },
         });
         cacheSpan.setStatus(true);
         cacheSpan.end();
       }
-      return;
     }
-
-    const freshExternal: SearchList[] = [];
-    const providerTracer = getActiveRequestTracer() ?? activeTracer;
-    const failed = new Set<string>();
-    const runPhase = async (ids: string[]) => {
-      const lists = await Promise.all(
-        ids.map(async (id) => {
-          try {
-            const items = await callSearchProvider({
-              id,
-              input: plan.inputs[id]!,
-              env,
-              fetchFn: providerFetchFn,
-              enforcePacing,
-              tracer: providerTracer,
-            });
-            return { provider: id, items };
-          } catch (e) {
-            failed.add(id);
-            providerErrors.push({ provider: id, error: e instanceof Error ? e.message : String(e) });
-            return null;
-          }
-        }),
-      );
-      for (const l of lists) if (l) freshExternal.push(l);
-    };
-    const thin = () => countMatching(freshExternal, filters) < plan.minSatisfiedHits;
-    let calledAny = false;
-    for (const phase of plan.phases) {
-      if (plan.mode === 'waterfall' && calledAny && !thin()) break;
-      const ids = phase.filter(
-        (id) => !(id === 'cloudflare' && plan.skipCloudflareUnlessCeramicFailed && !failed.has('ceramic')),
-      );
-      if (ids.length === 0) continue;
-      calledAny = true;
-      await runPhase(ids);
-    }
-    if (plan.fallback.length > 0 && thin()) await runPhase(plan.fallback);
-
     for (const list of freshExternal) {
       externalLists.push(list);
+      if (cachedProviders.has(list.provider)) continue;
       if (countMatching([list], filters) > 0 || !plan.canEdgeMap) externalVia.push(list.provider);
-    }
-    if (
-      !isPrivateSearch &&
-      cacheKey &&
-      env.META &&
-      countMatching(freshExternal, { ...filters, sitePrefixes: [] }) > 0
-    ) {
-      await writeCachedExternalLists(env.META, cacheKey, freshExternal, now, cacheMaxAgeMs);
     }
   };
 
@@ -918,6 +1134,7 @@ export async function executeSearchCall(params: {
     order: rerankOrder ?? [],
     scores: rerankScores ?? [],
     diversity: plan.diversity,
+    detail: plan.detail,
   }).results;
   const waterfallMode = plan.mode === 'waterfall';
 
@@ -977,6 +1194,29 @@ export async function executeSearchCall(params: {
   setActiveSpanAttribute('search.prompt_injection_flagged', promptInjectionFlagged, activeTracer ?? undefined);
 
   const cachedFlag = Boolean(viaParts.some((v) => v.startsWith('cache:d1')));
+  const summary = callCoreWasm<{
+    mode: string;
+    class?: string;
+    cache: string;
+    providers: CallRecord[];
+    rerankModel?: string;
+    rerankMs?: number;
+    totalMs: number;
+    costUsd: number;
+    resultCount: number;
+    trace: Array<Record<string, unknown>>;
+  }>('search_summarize', {
+    mode: plan.mode,
+    class: plan.class,
+    cache: cacheOutcome,
+    calls: callRecords,
+    ...(rerankInfo ? { rerankModel: rerankInfo.model, rerankMs: rerankInfo.latencyMs, rerankApplied: rerankInfo.applied } : {}),
+    totalMs: Date.now() - searchStarted,
+    resultCount: returnedResults.length,
+  });
+  if (env.META && !isPrivateSearch) {
+    await writeSearchTelemetry(env.META, await sha256HexString(query.toLowerCase()), summary);
+  }
   setActiveSpanAttribute('search.mode', waterfallMode ? 'waterfall' : 'rrf', activeTracer ?? undefined);
   setActiveSpanAttribute('search.query_length', query.length, activeTracer ?? undefined);
   setActiveSpanAttribute('search.cached', cachedFlag, activeTracer ?? undefined);
@@ -1002,6 +1242,9 @@ export async function executeSearchCall(params: {
       ...(unhonoredOptions.length > 0 ? { unhonoredOptions } : {}),
       ...(providerErrors.length > 0 ? { providerErrors } : {}),
       ...(rerankInfo ? { rerank: rerankInfo } : {}),
+      class: plan.class,
+      costUsd: summary.costUsd,
+      trace: summary.trace,
     },
   };
   };

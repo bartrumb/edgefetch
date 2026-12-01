@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,8 @@ type SearchConfig struct {
 	// rerank failure keeps the fused order.
 	OpenRouterAPIKey string
 	RerankModel      string
+	// MonthCapUSD are operator monthly caps by provider (SEARCH_BUDGET_<PROVIDER>_USD_MONTH).
+	MonthCapUSD map[string]float64
 }
 
 // SearchParams configures one search. Payload, when set, is the caller's JSON body and wins over the typed fields.
@@ -178,18 +181,40 @@ func callProvider(ctx context.Context, cfg SearchConfig, client *http.Client, id
 	send := func(u, body string) (int, string, []byte, error) {
 		return doTracedProviderRequest(ctx, cfg.OtelExporter, client, id, req.Method, u, headers, []byte(body), time.Duration(req.TimeoutMs)*time.Millisecond)
 	}
-	status, retryAfter, body, err := send(req.URL, req.Body)
-	if err == nil && req.RetryURL != "" && slices.Contains(req.RetryOn, status) {
-		status, retryAfter, body, err = send(req.RetryURL, req.RetryBody)
+	replicas := req.Replicas
+	if len(replicas) == 0 {
+		replicas = []websearch.Replica{{URL: req.URL, Body: req.Body, RetryURL: req.RetryURL, RetryBody: req.RetryBody, HTMLURL: req.HTMLURL}}
 	}
-	if err != nil {
-		return nil, err
+	var lastErr error
+	for _, rep := range replicas {
+		status, retryAfter, body, err := send(rep.URL, rep.Body)
+		if err == nil && rep.RetryURL != "" && slices.Contains(req.RetryOn, status) {
+			status, retryAfter, body, err = send(rep.RetryURL, rep.RetryBody)
+		}
+		if err != nil || status >= 500 {
+			// A transport error or 5xx moves on to the next replica.
+			lastErr = err
+			if err == nil {
+				lastErr = errors.New(id + "_http_" + strconv.Itoa(status))
+			}
+			continue
+		}
+		reply := websearch.ParseReply(id, in, status, retryAfter, body)
+		if rep.HTMLURL != "" && (reply.Error == id+"_parse_error" || status == http.StatusForbidden || status == http.StatusNotAcceptable) {
+			// JSON output disabled on this instance: read its HTML results page instead.
+			hs, _, hb, herr := send(rep.HTMLURL, "")
+			if herr == nil {
+				if hr := websearch.ParseHTMLReply(id, in, hs, hb); hr.Error == "" {
+					return hr.Hits, nil
+				}
+			}
+		}
+		if reply.Error != "" {
+			return nil, errors.New(reply.Error)
+		}
+		return reply.Hits, nil
 	}
-	reply := websearch.ParseReply(id, in, status, retryAfter, body)
-	if reply.Error != "" {
-		return nil, errors.New(reply.Error)
-	}
-	return reply.Hits, nil
+	return nil, lastErr
 }
 
 func doTracedProviderRequest(
@@ -259,7 +284,13 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if useColl {
 		collReq = 1
 	}
+	started := time.Now()
 	plan := websearch.MakePlan(websearch.PlanInput{
+		Breakers:             health.snapshot(),
+		NowMs:                started.UnixMilli(),
+		MonthCapUSD:          cfg.MonthCapUSD,
+		MonthSpentUSD:        health.monthSpent(started),
+		SpendKnown:           true,
 		Payload:              payload,
 		Configured:           cfg.configured(),
 		CloudflareEngine:     cfg.CloudflareEngine,
@@ -276,9 +307,15 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		}
 		return nil, ErrSearchNotConfigured
 	}
+	health.store(plan.Breakers)
 	client := cfg.OperatorClient
 	if client == nil {
 		client = &http.Client{Timeout: 15 * time.Second}
+	}
+	if plan.TimeoutMs > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(plan.TimeoutMs)*time.Millisecond)
+		defer cancel()
 	}
 	filters := websearch.Filters{IncludeDomains: plan.EffectiveIncludeDomains, ExcludeDomains: plan.ExcludeDomains, SitePrefixes: plan.EdgeMap.SitePrefixes}
 
@@ -305,24 +342,49 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	}
 
 	var (
-		mu             sync.Mutex
-		results        = map[string][]websearch.Hit{}
-		providerErrors []map[string]string
+		mu      sync.Mutex
+		results = map[string][]websearch.Hit{}
+		calls   = append([]websearch.CallRecord(nil), plan.Skipped...)
 	)
+	maxAge := time.Duration(plan.CacheMaxAgeMs) * time.Millisecond
+	useCache := maxAge > 0
+	cacheHits, cacheMisses := 0, 0
 	runPhase := func(ids []string) {
 		var wg sync.WaitGroup
 		for _, id := range ids {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				key := plan.CacheKeys[id]
+				if useCache && key != "" {
+					if hits, ok := cacheGet(key, maxAge, time.Now()); ok {
+						mu.Lock()
+						defer mu.Unlock()
+						cacheHits++
+						calls = append(calls, websearch.CallRecord{Provider: id, Hits: len(hits), Cached: true})
+						results[id] = hits
+						return
+					}
+				}
+				callStart := time.Now()
 				hits, err := callProvider(ctx, cfg, client, id, plan.Inputs[id])
+				rec := websearch.CallRecord{Provider: id, Ms: time.Since(callStart).Milliseconds(), Hits: len(hits), CostUSD: websearch.CostOf(id)}
+				if err != nil {
+					rec.Code = websearch.ErrorCode(err.Error())
+				}
+				rec.Breaker = health.record(rec, time.Now())
+				if err == nil && useCache && key != "" {
+					cachePut(key, hits, time.Duration(plan.CacheTTLMs)*time.Millisecond, time.Now())
+				}
 				mu.Lock()
 				defer mu.Unlock()
-				if err != nil {
-					providerErrors = append(providerErrors, map[string]string{"provider": id, "error": err.Error()})
-					return
+				if useCache {
+					cacheMisses++
 				}
-				results[id] = hits
+				calls = append(calls, rec)
+				if err == nil {
+					results[id] = hits
+				}
 			}()
 		}
 		wg.Wait()
@@ -352,13 +414,16 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		if plan.Mode == "waterfall" && len(called) > 0 && !thin() {
 			break
 		}
+		if ctx.Err() != nil {
+			break
+		}
 		ids := slices.DeleteFunc(slices.Clone(phase), func(id string) bool {
 			return id == "cloudflare" && plan.SkipCloudflareUnlessCeramicFailed && !ceramicFailed()
 		})
 		called = append(called, ids...)
 		runPhase(ids)
 	}
-	if len(plan.Fallback) > 0 && thin() {
+	if len(plan.Fallback) > 0 && thin() && ctx.Err() == nil {
 		called = append(called, plan.Fallback...)
 		runPhase(plan.Fallback)
 	}
@@ -392,7 +457,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 			order, blended = o, b
 		}
 	}
-	final := websearch.Finalize(pool, plan.MaxResults, order, blended, plan.Diversity)
+	final := websearch.Finalize(pool, plan.MaxResults, order, blended, websearch.FinalizeOptions{Diversity: plan.Diversity, Detail: plan.Detail})
 
 	providersUsed := []string{}
 	for _, l := range lists {
@@ -419,11 +484,36 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	if len(plan.Unhonored) > 0 {
 		resp["unhonoredOptions"] = plan.Unhonored
 	}
+	var providerErrors []map[string]string
+	for _, c := range calls {
+		if c.Code != "" {
+			providerErrors = append(providerErrors, map[string]string{"provider": c.Provider, "code": c.Code})
+		}
+	}
 	if len(providerErrors) > 0 {
 		resp["providerErrors"] = providerErrors
 	}
 	if rerankInfo != nil {
 		resp["rerank"] = rerankInfo
 	}
+	cacheOutcome := "bypass"
+	switch {
+	case useCache && cacheHits > 0 && cacheMisses == 0:
+		cacheOutcome = "hit"
+	case useCache && cacheHits > 0:
+		cacheOutcome = "partial"
+	case useCache:
+		cacheOutcome = "miss"
+	}
+	resp["class"] = plan.Class
+	sum := websearch.SummaryInput{Mode: plan.Mode, Class: plan.Class, Cache: cacheOutcome, Calls: calls, TotalMs: time.Since(started).Milliseconds(), ResultCount: len(out)}
+	if rerankInfo != nil {
+		sum.RerankModel, _ = rerankInfo["model"].(string)
+		sum.RerankMs, _ = rerankInfo["latencyMs"].(int64)
+		sum.RerankApplied, _ = rerankInfo["applied"].(bool)
+	}
+	summary := websearch.Summarize(sum)
+	resp["trace"] = summary.Trace
+	resp["costUsd"] = summary.CostUSD
 	return resp, nil
 }

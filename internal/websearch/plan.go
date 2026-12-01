@@ -3,7 +3,6 @@ package websearch
 import (
 	"encoding/json"
 	"math"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -17,7 +16,7 @@ const DefaultMaxResults = 5
 // MaxMaxResults bounds maxResults.
 const MaxMaxResults = 20
 
-var reSafeDomain = regexp.MustCompile(`(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
+var reSafeDomain = lazyRegexp(`(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
 // PlanInput is a search request plus what the hub has configured. Payload is the caller's JSON body.
 type PlanInput struct {
@@ -39,6 +38,14 @@ type PlanInput struct {
 	CollectionsRequested int `json:"collectionsRequested"`
 	// HasCollectionSearch is true when the hub can search stored collections at all.
 	HasCollectionSearch bool `json:"hasCollectionSearch"`
+	// Breakers are the hub's circuit states by provider; NowMs is the hub's clock.
+	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	NowMs    int64                   `json:"nowMs,omitempty"`
+	// MonthCapUSD are operator caps (SEARCH_BUDGET_<PROVIDER>_USD_MONTH) and MonthSpentUSD this month's spend.
+	// SpendKnown false with a cap set skips the provider (fail closed).
+	MonthCapUSD   map[string]float64 `json:"monthCapUsd,omitempty"`
+	MonthSpentUSD map[string]float64 `json:"monthSpentUsd,omitempty"`
+	SpendKnown    bool               `json:"spendKnown,omitempty"`
 }
 
 // EdgeMapSpec is what a query's site: operators and include_domains say about crawling the target site directly.
@@ -91,8 +98,23 @@ type Plan struct {
 	EdgeMap                 EdgeMapSpec   `json:"edgeMap"`
 	CanEdgeMap              bool          `json:"canEdgeMap"`
 
+	// Skipped are providers the plan left out (open circuit, budget); Breakers are the circuit states to store now
+	// (a half-open probe marks its circuit before the call goes out).
+	Skipped  []CallRecord            `json:"skipped,omitempty"`
+	Breakers map[string]BreakerState `json:"breakers,omitempty"`
+	// BudgetUSD (request budgetUsd) and TimeoutMs (request timeoutMs, 1-60 s) bound this search; 0 = none.
+	BudgetUSD float64 `json:"budgetUsd,omitempty"`
+	TimeoutMs int     `json:"timeoutMs,omitempty"`
+	// Class is the query class (news, docs, academic, reference, general); it orders providers for news and sets the
+	// cache lifetime. CacheTTLMs is how long fresh provider lists are kept (class default or the request's cacheTtl), and
+	// CacheKeys hold each planned provider's cache identity (hubs hash and store each provider's list separately).
+	Class      string            `json:"class"`
+	CacheTTLMs int64             `json:"cacheTtlMs"`
+	CacheKeys  map[string]string `json:"cacheKeys,omitempty"`
 	// Diversity caps results per site (websearch.MaxPerSite); a request turns it off with `diversity: false`.
 	Diversity bool `json:"diversity"`
+	// Detail is compact, standard (default) or full (see FinalizeOptions).
+	Detail string `json:"detail"`
 	// CacheMaxAgeMs is the caller's cache bound (0 = bypass): noCache, or max_age_ms, or the default.
 	CacheMaxAgeMs int64 `json:"cacheMaxAgeMs"`
 	// Unhonored lists request options this hub could not honor.
@@ -130,6 +152,11 @@ type searchPayload struct {
 	Language               any      `json:"language"`
 	Category               any      `json:"category"`
 	Diversity              *bool    `json:"diversity"`
+	BudgetUSD              *float64 `json:"budgetUsd"`
+	Topic                  any      `json:"topic"`
+	Detail                 any      `json:"detail"`
+	CacheTTL               *float64 `json:"cacheTtl"`
+	TimeoutMs              *float64 `json:"timeoutMs"`
 }
 
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
@@ -168,6 +195,8 @@ func MakePlan(in PlanInput) Plan {
 	if s, ok := firstNonNil(p.TimeRangeSnake, p.TimeRange).(string); ok {
 		out.TimeRange = strings.ToLower(strings.TrimSpace(s))
 	}
+	topic, _ := p.Topic.(string)
+	out.Class = Classify(query, out.TimeRange, topic)
 	requestedMode, _ := p.Mode.(string)
 	requestedMode = strings.ToLower(strings.TrimSpace(requestedMode))
 	var explicit map[string]bool
@@ -278,7 +307,7 @@ func MakePlan(in PlanInput) Plan {
 	if out.Wikipedia.Resolver {
 		bare := out.EdgeMap.FilterTerms
 		if bare == "" {
-			bare = strings.TrimSpace(reSiteToken.ReplaceAllString(query, ""))
+			bare = strings.TrimSpace(reSiteToken().ReplaceAllString(query, ""))
 		}
 		out.Wikipedia.GuessURL = extract.BuildWikipediaDirectTitleGuessURL(bare, out.Wikipedia.Lang)
 	}
@@ -312,6 +341,9 @@ func MakePlan(in PlanInput) Plan {
 		if usable("cloudflare") {
 			out.Phases = append(out.Phases, []string{"cloudflare"})
 		}
+	}
+	if out.Class == ClassNews {
+		out.Phases = orderForFreshness(out.Phases, explicit == nil, waterfall)
 	}
 	if out.Phases == nil {
 		out.Phases = [][]string{}
@@ -348,6 +380,28 @@ func MakePlan(in PlanInput) Plan {
 	}
 
 	out.Diversity = p.Diversity == nil || *p.Diversity
+	detail, _ := p.Detail.(string)
+	out.Detail = NormalizeDetail(detail)
+	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(*p.TimeoutMs, 0) {
+		out.TimeoutMs = int(min(60_000, max(1_000, *p.TimeoutMs)))
+	}
+	if p.BudgetUSD != nil && *p.BudgetUSD >= 0 && !math.IsInf(*p.BudgetUSD, 0) {
+		out.BudgetUSD = *p.BudgetUSD
+		if out.BudgetUSD == 0 {
+			out.BudgetUSD = 1e-12 // a zero budget allows only free providers
+		}
+	}
+	applyHealthAndBudgets(&out, in)
+	out.CacheTTLMs = ClassTTLMs(out.Class)
+	if p.CacheTTL != nil && !math.IsNaN(*p.CacheTTL) && !math.IsInf(*p.CacheTTL, 0) {
+		out.CacheTTLMs = min(MaxCacheTTLMs, max(0, int64(*p.CacheTTL*1000)))
+	}
+	out.CacheKeys = map[string]string{}
+	for _, ph := range append(slices.Clone(out.Phases), out.Fallback) {
+		for _, id := range ph {
+			out.CacheKeys[id] = CacheMaterial(id, out.Inputs[id])
+		}
+	}
 
 	// Cache bound.
 	out.CacheMaxAgeMs = DefaultCacheMaxAgeMs
@@ -402,7 +456,7 @@ func normalizeDomainList(raw any) []string {
 			continue
 		}
 		d := strings.TrimRight(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(s)), "*."), ".")
-		if reSafeDomain.MatchString(d) {
+		if reSafeDomain().MatchString(d) {
 			out = append(out, d)
 		}
 		if len(out) == 30 {
@@ -412,22 +466,22 @@ func normalizeDomainList(raw any) []string {
 	return out
 }
 
-var reSiteOperator = regexp.MustCompile(`(?i)\bsite:([A-Za-z0-9.-]+\.[A-Za-z]{2,})((?:/[^\s"')]*)?)`)
-var reTrailingPunct = regexp.MustCompile(`[.,;:!?]+$`)
-var reSiteToken = regexp.MustCompile(`(?i)\bsite:\S+`)
+var reSiteOperator = lazyRegexp(`(?i)\bsite:([A-Za-z0-9.-]+\.[A-Za-z]{2,})((?:/[^\s"')]*)?)`)
+var reTrailingPunct = lazyRegexp(`[.,;:!?]+$`)
+var reSiteToken = lazyRegexp(`(?i)\bsite:\S+`)
 
 // ExtractEdgeMap reads site: operators (with optional paths) and include_domains: with one or two target domains the
 // hub may crawl the site's /llms.txt and sitemap directly. FilterTerms is the query without its site: operators.
 func ExtractEdgeMap(query string, includeDomains []string) EdgeMapSpec {
 	spec := EdgeMapSpec{Domains: []string{}, SiteDomains: []string{}, SiteURLs: []string{}, SitePrefixes: []string{}}
-	stripped := reSiteOperator.ReplaceAllStringFunc(query, func(m string) string {
-		sub := reSiteOperator.FindStringSubmatch(m)
+	stripped := reSiteOperator().ReplaceAllStringFunc(query, func(m string) string {
+		sub := reSiteOperator().FindStringSubmatch(m)
 		dom := strings.TrimRight(strings.TrimPrefix(strings.ToLower(sub[1]), "*."), ".")
-		if reSafeDomain.MatchString(dom) {
+		if reSafeDomain().MatchString(dom) {
 			if !slices.Contains(spec.SiteDomains, dom) {
 				spec.SiteDomains = append(spec.SiteDomains, dom)
 			}
-			cleanPath := strings.TrimRight(reTrailingPunct.ReplaceAllString(sub[2], ""), "/")
+			cleanPath := strings.TrimRight(reTrailingPunct().ReplaceAllString(sub[2], ""), "/")
 			target := "https://" + dom + "/"
 			if cleanPath != "" {
 				target = "https://" + dom + cleanPath + "/"
@@ -496,4 +550,87 @@ func truthy(v any) bool {
 		return false
 	}
 	return true
+}
+
+// applyHealthAndBudgets drops providers whose monthly cap is spent (or unknown with a cap set), whose cost would exceed
+// the request budget (worst case: every phase and the fallback run), or whose circuit is open, recording why.
+func applyHealthAndBudgets(out *Plan, in PlanInput) {
+	out.Breakers = map[string]BreakerState{}
+	spent := 0.0
+	keep := func(id string) bool {
+		cost := CostOf(id)
+		if capUSD := in.MonthCapUSD[id]; capUSD > 0 && (!in.SpendKnown || in.MonthSpentUSD[id] >= capUSD) {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
+			return false
+		}
+		if out.BudgetUSD > 0 && spent+cost > out.BudgetUSD+1e-12 {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
+			return false
+		}
+		ok, next := BreakerAllow(in.Breakers[id], in.NowMs)
+		if !ok {
+			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "breaker_open", Skipped: true, Breaker: "open"})
+			return false
+		}
+		if next != in.Breakers[id] {
+			out.Breakers[id] = next
+		}
+		spent += cost
+		return true
+	}
+	var phases [][]string
+	for _, ph := range out.Phases {
+		var kept []string
+		for _, id := range ph {
+			if keep(id) {
+				kept = append(kept, id)
+			}
+		}
+		if len(kept) > 0 {
+			phases = append(phases, kept)
+		}
+	}
+	if phases == nil {
+		phases = [][]string{}
+	}
+	out.Phases = phases
+	var fb []string
+	for _, id := range out.Fallback {
+		if keep(id) {
+			fb = append(fb, id)
+		}
+	}
+	if fb == nil {
+		fb = []string{}
+	}
+	out.Fallback = fb
+}
+
+// orderForFreshness drops low-freshness engines for news queries when the caller named no providers (stale indexes
+// answer recent questions confidently and wrongly) and, in waterfall mode, calls high-freshness providers first.
+// Parallel phases keep their shape.
+func orderForFreshness(phases [][]string, dropLow, waterfall bool) [][]string {
+	if !waterfall {
+		var out [][]string
+		for _, ph := range phases {
+			kept := slices.DeleteFunc(slices.Clone(ph), func(id string) bool { return dropLow && freshnessRank(id) == 2 })
+			if len(kept) > 0 {
+				out = append(out, kept)
+			}
+		}
+		return out
+	}
+	var ids []string
+	for _, ph := range phases {
+		ids = append(ids, ph...)
+	}
+	if dropLow {
+		ids = slices.DeleteFunc(ids, func(id string) bool { return freshnessRank(id) == 2 })
+	}
+	slices.SortStableFunc(ids, func(a, b string) int { return freshnessRank(a) - freshnessRank(b) })
+	out := make([][]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, []string{id})
+	}
+	return out
 }

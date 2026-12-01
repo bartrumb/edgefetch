@@ -997,7 +997,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
           query: {
             type: 'string',
             description:
-              'Search query (1..500 characters). Supports site:domain.com filtering (including site:<lang>.wikipedia.org or wikipedia=true for robots-compliant Wikipedia article discovery).',
+              'Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org).',
           },
           maxResults: { type: 'integer', minimum: 1, maximum: 20, default: 5, description: 'Maximum search results to return (1..20).' },
           timeRange: { type: 'string', enum: ['day', 'week', 'month', 'year'], description: 'Optional recency filter.' },
@@ -1011,8 +1011,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
           checkPromptInjection: {
             type: 'boolean',
             default: false,
-            description:
-              'Results whose title, snippet or fetched text carries a prompt-injection directive are always flagged (promptInjection on the result); when true they are dropped instead.',
+            description: 'Drop results flagged for prompt injection (they are always flagged).',
           },
           chunksPerSource: {
             type: 'integer',
@@ -1024,8 +1023,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
           mode: {
             type: 'string',
             enum: ['waterfall', 'rrf', 'serper'],
-            description:
-              'Provider strategy. Default: "rrf" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise "waterfall". "waterfall" queries Serper first and falls back to Brave and others only when results are sparse; "serper" uses only Serper.',
+            description: 'rrf: providers in parallel, fused. waterfall: next provider only while results are thin. serper: Serper only.',
           },
           providers: {
             type: 'array',
@@ -1034,8 +1032,13 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           rerank: {
             type: ['boolean', 'string'],
-            description:
-              'Cross-encoder rerank of the fused results through OpenRouter when the hub has a key: false turns it off, true uses the operator default, or name a model (e.g. "cohere/rerank-5-fast", "mongodb/rerank-2.5"). Omitted uses the operator default (usually off).',
+            description: 'Rerank results: false, true (operator default) or a model such as "cohere/rerank-5-fast".',
+          },
+          detail: {
+            type: 'string',
+            enum: ['compact', 'standard', 'full'],
+            default: 'standard',
+            description: 'compact: title, URL, short snippet, score. full: adds score breakdown.',
           },
           collectionId: { type: 'string', description: 'Optional indexed collection ID to merge into search results.' },
           noCache: { type: 'boolean', default: false, description: 'Set true to bypass cached search results and fetch fresh results.' },

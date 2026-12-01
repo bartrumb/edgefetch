@@ -230,6 +230,7 @@ import {
 } from './search-index';
 import {
   executeSearchCall,
+  readSearchSpend,
   type SearchRequestPayload,
 } from './web-search';
 import { listRegisteredAdapters } from './extractors/registry';
@@ -3216,6 +3217,26 @@ export default {
           const safeLimit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(500, Math.floor(rawLimit))) : 100;
           const hosts = await hub().listHostHealth(safeLimit);
           return Response.json({ ok: true, hosts }, { status: 200, headers: { 'cache-control': 'no-store' } });
+        });
+      }
+
+      if (request.method === 'GET' && url.pathname === '/v1/search/spend') {
+        return withRouteSpan('edgefetch.search_spend', {}, async () => {
+          const auth = await authorizeMcpRequest({ request, origin: url.origin, ownerSecret: env.CALLER_TOKEN, store: oauthStore });
+          if (!auth.ok) return mcpAuthFailureResponse(auth);
+          if (!auth.scopes.includes('crawl:read') && !auth.scopes.includes('crawl:fetch')) {
+            return Response.json({ error: 'insufficient_scope' }, { status: 403, headers: { 'cache-control': 'no-store' } });
+          }
+          if (auth.role !== 'owner') {
+            return Response.json({ ok: false, error: 'owner_only' }, { status: 403, headers: { 'cache-control': 'no-store' } });
+          }
+          if (!env.META) return Response.json({ ok: false, error: 'meta_not_bound' }, { status: 503 });
+          const rawDays = Number(url.searchParams.get('days') ?? 30);
+          const days = Number.isFinite(rawDays) ? Math.max(1, Math.min(400, Math.floor(rawDays))) : 30;
+          return Response.json(
+            { ok: true, days, spend: await readSearchSpend(env.META, days) },
+            { headers: { 'cache-control': 'no-store' } },
+          );
         });
       }
 

@@ -2,7 +2,6 @@ package websearch
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,11 +20,11 @@ var trackingQueryParams = map[string]bool{
 }
 
 var (
-	reYear      = regexp.MustCompile(`\b(?:19|20)\d{2}\b`)
-	reISODate   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}`)
-	reIndexFile = regexp.MustCompile(`(?i)^index\.[a-z0-9]+$`)
-	reFileExt   = regexp.MustCompile(`(?i)\.[a-z0-9]{1,5}$`)
-	reDashRuns  = regexp.MustCompile(`[-_]+`)
+	reYear      = lazyRegexp(`\b(?:19|20)\d{2}\b`)
+	reISODate   = lazyRegexp(`^\d{4}-\d{2}-\d{2}`)
+	reIndexFile = lazyRegexp(`(?i)^index\.[a-z0-9]+$`)
+	reFileExt   = lazyRegexp(`(?i)\.[a-z0-9]{1,5}$`)
+	reDashRuns  = lazyRegexp(`[-_]+`)
 )
 
 // CanonicalizeURL is the dedupe key for a result URL: https only, no credentials or fragment, lowercase host without a
@@ -188,7 +187,7 @@ func ComposeSnippet(date string, parts []string) string {
 		}
 	}
 	d := strings.TrimSpace(date)
-	if text == "" || d == "" || !reYear.MatchString(d) {
+	if text == "" || d == "" || !reYear().MatchString(d) {
 		return text
 	}
 	return CapSnippet(d + " — " + text)
@@ -206,7 +205,7 @@ func HumanizeURLTitle(raw string) string {
 			s = d
 		}
 		s = strings.TrimSpace(s)
-		if s == "" || reIndexFile.MatchString(s) {
+		if s == "" || reIndexFile().MatchString(s) {
 			continue
 		}
 		segs = append(segs, s)
@@ -218,8 +217,8 @@ func HumanizeURLTitle(raw string) string {
 		return u.Hostname()
 	}
 	for i, s := range segs {
-		s = reFileExt.ReplaceAllString(s, "")
-		s = reDashRuns.ReplaceAllString(s, " ")
+		s = reFileExt().ReplaceAllString(s, "")
+		s = reDashRuns().ReplaceAllString(s, " ")
 		segs[i] = capitalizeWordStarts(s)
 	}
 	return strings.Join(segs, " › ") + " — " + u.Hostname()
@@ -242,10 +241,10 @@ func capitalizeWordStarts(s string) string {
 
 // absoluteDate returns a publication date usable in a snippet: an ISO date's calendar part, or text with a year.
 func absoluteDate(raw string) string {
-	if reISODate.MatchString(raw) {
+	if reISODate().MatchString(raw) {
 		return raw[:10]
 	}
-	if reYear.MatchString(raw) {
+	if reYear().MatchString(raw) {
 		return CleanText(raw)
 	}
 	return ""

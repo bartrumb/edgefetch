@@ -317,15 +317,15 @@ func TestFuseRanksMergesFiltersAndDemotesMirrors(t *testing.T) {
 			t.Fatalf("excluded or mirrored entry kept in the non-filler pool: %+v", pool)
 		}
 	}
-	res := Finalize(pool, 2, nil, nil, true)
+	res := Finalize(pool, 2, nil, nil, FinalizeOptions{Diversity: true, Detail: DetailFull})
 	if len(res) != 2 || res[0].Score != 0.95 {
 		t.Fatalf("finalize = %+v", res)
 	}
-	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9}, true)
+	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9}, FinalizeOptions{Diversity: true, Detail: DetailFull})
 	if res[0].URL != pool[1].URL || res[0].Score != 0.9 {
 		t.Fatalf("rerank order = %+v", res)
 	}
-	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}, true); res[0].URL != pool[0].URL {
+	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}, FinalizeOptions{Diversity: true, Detail: DetailFull}); res[0].URL != pool[0].URL {
 		t.Fatal("a bad rerank order keeps the fused order")
 	}
 
@@ -399,13 +399,158 @@ func TestFinalizeDiversityCapsSites(t *testing.T) {
 		}
 		return out
 	}
-	if got := sites(Finalize(pool, 4, nil, nil, true)); !slices.Equal(got, []string{"a.com", "a.com", "b.com", "a.com"}) {
+	if got := sites(Finalize(pool, 4, nil, nil, FinalizeOptions{Diversity: true, Detail: DetailFull})); !slices.Equal(got, []string{"a.com", "a.com", "b.com", "a.com"}) {
 		t.Fatalf("diversity order = %v", got)
 	}
-	if got := sites(Finalize(pool, 4, nil, nil, false)); !slices.Equal(got, []string{"a.com", "a.com", "a.com", "b.com"}) {
+	if got := sites(Finalize(pool, 4, nil, nil, FinalizeOptions{Diversity: false, Detail: DetailFull})); !slices.Equal(got, []string{"a.com", "a.com", "a.com", "b.com"}) {
 		t.Fatalf("diversity:false keeps RRF order = %v", got)
 	}
 	if p := plan(t, `{"query":"x","diversity":false}`, PlanInput{}); p.Diversity {
 		t.Fatal("diversity:false is honored")
+	}
+}
+
+func TestBreakerOpensProbesAndCloses(t *testing.T) {
+	var s BreakerState
+	for i := 0; i < BreakerThreshold; i++ {
+		s = BreakerRecord(s, true, 1000)
+	}
+	if ok, _ := BreakerAllow(s, 1000+BreakerOpenMs-1); ok || BreakerLabel(s, 1000) != "open" {
+		t.Fatalf("open circuit refuses: %+v", s)
+	}
+	ok, probing := BreakerAllow(s, 1000+BreakerOpenMs)
+	if !ok || !probing.Probing {
+		t.Fatalf("one half-open probe: %+v", probing)
+	}
+	if ok2, _ := BreakerAllow(probing, 1000+BreakerOpenMs+1); ok2 {
+		t.Fatal("only one probe at a time")
+	}
+	if re := BreakerRecord(probing, true, 70_000); re.OpenUntil != 70_000+BreakerOpenMs {
+		t.Fatalf("a failed probe reopens: %+v", re)
+	}
+	if closed := BreakerRecord(probing, false, 70_000); closed != (BreakerState{}) {
+		t.Fatalf("a good probe closes: %+v", closed)
+	}
+	if !SoftFailure(CallRecord{Provider: "x", Ms: 100}) || !SoftFailure(CallRecord{Hits: 3, Ms: SlowCallMs}) || SoftFailure(CallRecord{Hits: 3, Ms: 10}) {
+		t.Fatal("empty or slow answers are soft failures")
+	}
+}
+
+func TestPlanBudgetsBreakersAndCaps(t *testing.T) {
+	cfg := map[string]bool{"serper": true, "brave": true, "tavily": true}
+	p := plan(t, `{"query":"x","budgetUsd":0.002}`, PlanInput{Configured: cfg, DefaultMode: "rrf"})
+	if !slices.Equal(p.Phases[0], []string{"serper"}) || len(p.Fallback) != 0 || len(p.Skipped) != 2 {
+		t.Fatalf("budget keeps the cheapest in order: phases %v fallback %v skipped %+v", p.Phases, p.Fallback, p.Skipped)
+	}
+	open := map[string]BreakerState{"serper": {Failures: 5, OpenUntil: 99_999}}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, Breakers: open, NowMs: 1})
+	if p.Phases[0][0] != "brave" || p.Skipped[0].Code != "breaker_open" {
+		t.Fatalf("open circuit skipped: %+v %+v", p.Phases, p.Skipped)
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, Breakers: open, NowMs: 100_000})
+	if p.Phases[0][0] != "serper" || !p.Breakers["serper"].Probing {
+		t.Fatalf("half-open probe planned: %+v", p.Breakers)
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}})
+	if len(p.Fallback) != 0 {
+		t.Fatal("a cap with unknown spend fails closed")
+	}
+	p = plan(t, `{"query":"x"}`, PlanInput{Configured: cfg, MonthCapUSD: map[string]float64{"tavily": 5}, MonthSpentUSD: map[string]float64{"tavily": 1}, SpendKnown: true})
+	if len(p.Fallback) != 1 {
+		t.Fatal("under the cap the provider stays")
+	}
+	if p = plan(t, `{"query":"x","timeoutMs":500}`, PlanInput{Configured: cfg}); p.TimeoutMs != 1000 {
+		t.Fatalf("timeout clamps to 1 s, got %d", p.TimeoutMs)
+	}
+}
+
+func TestSummarizeAndErrorCodes(t *testing.T) {
+	for raw, want := range map[string]string{
+		"serper_http_429": "rate_limited", "brave_http_503": "upstream_error", "TimeoutError: signal timed out": "timeout",
+		"tavily_http_401": "auth_rejected", "websearch: searxng: missing baseUrl": "misconfigured", "TypeError: fetch failed for host x": "unavailable",
+	} {
+		if got := ErrorCode(raw); got != want {
+			t.Errorf("ErrorCode(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	s := Summarize(SummaryInput{Mode: "rrf", Cache: "miss", TotalMs: 900, ResultCount: 5, RerankModel: "m", RerankMs: 200, RerankApplied: true, Calls: []CallRecord{
+		{Provider: "serper", Ms: 400, Hits: 10}, {Provider: "brave", Code: "brave_http_500 upstream said secret-host", Ms: 300},
+		{Provider: "tavily", Code: "budget_exceeded", Skipped: true},
+	}})
+	if s.CostUSD != 0.006 || s.Providers[1].Code != "upstream_error" || len(s.Trace) != 5 || s.Trace[4].Step != "rerank" {
+		t.Fatalf("summary = %+v", s)
+	}
+	for _, st := range s.Trace {
+		if strings.Contains(st.Code, "secret-host") {
+			t.Fatal("raw provider error text leaked into the trace")
+		}
+	}
+}
+
+func TestClassifyRoutesAndCacheKeys(t *testing.T) {
+	for q, want := range map[string]string{
+		"latest iPhone announcement":                    ClassNews,
+		"how to configure nginx reverse proxy error":    ClassDocs,
+		"arxiv paper on retrieval augmented generation": ClassAcademic,
+		"what is the capital of Australia":              ClassReference,
+		"best hiking boots":                             ClassGeneral,
+		"useEffect() cleanup":                           ClassDocs,
+	} {
+		if got := Classify(q, "", ""); got != want {
+			t.Errorf("Classify(%q) = %s, want %s", q, got, want)
+		}
+	}
+	if Classify("anything", "week", "") != ClassNews || Classify("anything", "", "news") != ClassNews {
+		t.Fatal("a time range or news topic is news")
+	}
+	if a, b := NormalizeQuery("  Ｗhat  is RUST?? "), "what is rust"; a != b {
+		t.Fatalf("normalize = %q", a)
+	}
+	cfg := map[string]bool{"serper": true, "searxng": true, "cloudflare": true}
+	p := plan(t, `{"query":"latest rust release news"}`, PlanInput{Configured: cfg, CloudflareEngine: "exa"})
+	if p.Class != ClassNews || p.CacheTTLMs != 3_600_000 {
+		t.Fatalf("news plan = %s %d", p.Class, p.CacheTTLMs)
+	}
+	for _, ph := range p.Phases {
+		if slices.Contains(ph, "cloudflare") {
+			t.Fatalf("low-freshness engine dropped for news: %v", p.Phases)
+		}
+	}
+	p = plan(t, `{"query":"what is a monad","cacheTtl":60}`, PlanInput{})
+	if p.Class != ClassReference || p.CacheTTLMs != 60_000 || p.CacheKeys["serper"] == "" || p.CacheKeys["serper"] == p.CacheKeys["brave"] {
+		t.Fatalf("reference plan = %s %d %v", p.Class, p.CacheTTLMs, p.CacheKeys)
+	}
+	if CacheMaterial("serper", Input{Query: "What is a Monad?"}) != CacheMaterial("serper", Input{Query: "what is a monad"}) {
+		t.Fatal("cache identity ignores case and trailing punctuation")
+	}
+}
+
+func TestSearxngReplicasHTMLFallbackAndDetail(t *testing.T) {
+	r, err := BuildRequest("searxng", Input{Query: "q", Vars: map[string]string{"baseUrl": "https://a.example/ ; https://b.example/sx"}})
+	if err != nil || len(r.Replicas) != 2 || !strings.HasPrefix(r.Replicas[1].URL, "https://b.example/sx/search?q=q&format=json") {
+		t.Fatalf("replicas = %+v %v", r.Replicas, err)
+	}
+	if r.HTMLURL != "https://a.example/search?q=q" || strings.Contains(r.Replicas[1].HTMLURL, "format") {
+		t.Fatalf("html urls drop format=json: %q %q", r.HTMLURL, r.Replicas[1].HTMLURL)
+	}
+	page := `<html><article class="result result-default"><a class="url_header" href="https://x.example/a/?utm_source=s">x</a>
+	<h3><a href="https://x.example/a/?utm_source=s&amp;id=2" rel="noreferrer">X <span>Title</span></a></h3>
+	<p class="content">First &amp; best</p></article>
+	<article class="other"><h3><a href="https://skip.example/">no</a></h3></article>
+	<article class="result"><h3><a href="http://insecure.example/">i</a></h3></article></html>`
+	h := ParseHTMLReply("searxng", Input{Count: 5}, 200, []byte(page))
+	if len(h.Hits) != 1 || h.Hits[0].URL != "https://x.example/a?id=2" || h.Hits[0].Title != "X Title" || h.Hits[0].Snippet != "First & best" {
+		t.Fatalf("html hits = %+v", h)
+	}
+	pool := []Entry{{URL: "https://a.com/", Title: "A", Content: strings.Repeat("word ", 100), RRFScore: 1, Providers: []string{"p"}, Breakdown: []Contribution{{Provider: "p", Score: 1}}}}
+	c := Finalize(pool, 1, nil, nil, FinalizeOptions{Detail: DetailCompact})[0]
+	if c.Providers != nil || c.ScoreBreakdown != nil || len([]rune(c.Content)) > CompactSnippetChars {
+		t.Fatalf("compact = %+v", c)
+	}
+	if s := Finalize(pool, 1, nil, nil, FinalizeOptions{})[0]; s.ScoreBreakdown != nil || s.Providers == nil {
+		t.Fatalf("standard = %+v", s)
+	}
+	if p := plan(t, `{"query":"x","detail":"FULL"}`, PlanInput{}); p.Detail != DetailFull {
+		t.Fatalf("detail = %s", p.Detail)
 	}
 }

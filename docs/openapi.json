@@ -528,6 +528,90 @@
         }
       }
     },
+    "/v1/search/spend": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "getSearchSpend",
+        "summary": "Search-provider spend per provider per day (owner only)",
+        "description": "Sums the list-price cost of every search-provider call recorded in `META` D1 `search_spend` (from each provider manifest `cost.usdPerRequest`), by UTC day and provider. Estimates, not bills.",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "oauth2Pkce": [
+              "crawl:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "description": "Lookback window in days (`1..400`, default `30`).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 400,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Spend rows `{day, provider, calls, costUsd}`, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON body or invalid request parameters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "RFC 9728 OAuth 2.1 Protected Resource challenge header.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient OAuth 2.1 scope (`crawl:read`, `crawl:fetch`, or `mcp:call`) or policy block.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/hosts/gaps": {
       "get": {
         "tags": [
@@ -4778,7 +4862,7 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "Search query (1..500 characters). Supports site:domain.com filtering (including site:<lang>.wikipedia.org or wikipedia=true for robots-compliant Wikipedia article discovery)."
+            "description": "Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org)."
           },
           "maxResults": {
             "type": "integer",
@@ -4819,7 +4903,7 @@
           "checkPromptInjection": {
             "type": "boolean",
             "default": false,
-            "description": "Results whose title, snippet or fetched text carries a prompt-injection directive are always flagged (promptInjection on the result); when true they are dropped instead."
+            "description": "Drop results flagged for prompt injection (they are always flagged)."
           },
           "chunksPerSource": {
             "type": "integer",
@@ -4835,7 +4919,7 @@
               "rrf",
               "serper"
             ],
-            "description": "Provider strategy. Default: \"rrf\" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise \"waterfall\". \"waterfall\" queries Serper first and falls back to Brave and others only when results are sparse; \"serper\" uses only Serper."
+            "description": "rrf: providers in parallel, fused. waterfall: next provider only while results are thin. serper: Serper only."
           },
           "providers": {
             "type": "array",
@@ -4857,7 +4941,17 @@
               "boolean",
               "string"
             ],
-            "description": "Cross-encoder rerank of the fused results through OpenRouter when the hub has a key: false turns it off, true uses the operator default, or name a model (e.g. \"cohere/rerank-5-fast\", \"mongodb/rerank-2.5\"). Omitted uses the operator default (usually off)."
+            "description": "Rerank results: false, true (operator default) or a model such as \"cohere/rerank-5-fast\"."
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "standard",
+              "full"
+            ],
+            "default": "standard",
+            "description": "compact: title, URL, short snippet, score. full: adds score breakdown."
           },
           "collectionId": {
             "type": "string",
@@ -7229,7 +7323,7 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "Search query (1..500 characters). Supports site:domain.com filtering (including site:<lang>.wikipedia.org or wikipedia=true for robots-compliant Wikipedia article discovery)."
+            "description": "Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org)."
           },
           "maxResults": {
             "type": "integer",
@@ -7270,7 +7364,7 @@
           "checkPromptInjection": {
             "type": "boolean",
             "default": false,
-            "description": "Results whose title, snippet or fetched text carries a prompt-injection directive are always flagged (promptInjection on the result); when true they are dropped instead."
+            "description": "Drop results flagged for prompt injection (they are always flagged)."
           },
           "chunksPerSource": {
             "type": "integer",
@@ -7286,7 +7380,7 @@
               "rrf",
               "serper"
             ],
-            "description": "Provider strategy. Default: \"rrf\" when both Serper and Brave are configured (queries them in parallel and fuses the rankings), otherwise \"waterfall\". \"waterfall\" queries Serper first and falls back to Brave and others only when results are sparse; \"serper\" uses only Serper."
+            "description": "rrf: providers in parallel, fused. waterfall: next provider only while results are thin. serper: Serper only."
           },
           "providers": {
             "type": "array",
@@ -7308,7 +7402,17 @@
               "boolean",
               "string"
             ],
-            "description": "Cross-encoder rerank of the fused results through OpenRouter when the hub has a key: false turns it off, true uses the operator default, or name a model (e.g. \"cohere/rerank-5-fast\", \"mongodb/rerank-2.5\"). Omitted uses the operator default (usually off)."
+            "description": "Rerank results: false, true (operator default) or a model such as \"cohere/rerank-5-fast\"."
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "standard",
+              "full"
+            ],
+            "default": "standard",
+            "description": "compact: title, URL, short snippet, score. full: adds score breakdown."
           },
           "collectionId": {
             "type": "string",

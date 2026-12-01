@@ -154,7 +154,7 @@ function validate(file, m) {
     const seen = new Set();
     for (const [i, p] of r.params.entries()) {
       const where = `request.params[${i}]`;
-      if (!allowKeys(file, where, p, ['name', 'value', 'optional', 'rest', 'binding'])) continue;
+      if (!allowKeys(file, where, p, ['name', 'value', 'optional', 'rest', 'binding', 'jsonOnly'])) continue;
       if (typeof p.name !== 'string' || !PARAM_NAME_RE.test(p.name)) fail(file, `${where}.name is invalid`);
       const scope = p.rest ? 'rest' : p.binding ? 'binding' : 'both';
       if (seen.has(`${p.name}:${scope}`) || (scope === 'both' && (seen.has(`${p.name}:rest`) || seen.has(`${p.name}:binding`)))) {
@@ -163,7 +163,7 @@ function validate(file, m) {
       seen.add(`${p.name}:${scope}`);
       if (p.value === undefined) fail(file, `${where}.value is required`);
       else checkPlaceholders(file, `${where}.value`, p.value, vars);
-      for (const k of ['optional', 'rest', 'binding']) {
+      for (const k of ['optional', 'rest', 'binding', 'jsonOnly']) {
         if (p[k] !== undefined && typeof p[k] !== 'boolean') fail(file, `${where}.${k} must be boolean`);
       }
       if ((p.rest || p.binding) && r.binding === undefined) fail(file, `${where}: rest/binding needs request.binding`);
@@ -191,7 +191,8 @@ function validate(file, m) {
   if (r.vars !== undefined && isPlainObject(r.vars)) {
     for (const [name, v] of Object.entries(r.vars)) {
       if (!/^[a-z][A-Za-z]{1,31}$/.test(name)) fail(file, `request.vars.${name}: bad var name`);
-      if (!allowKeys(file, `request.vars.${name}`, v ?? {}, ['required', 'requiredForRest', 'httpBase', 'pattern', 'enum', 'default'])) continue;
+      if (!allowKeys(file, `request.vars.${name}`, v ?? {}, ['required', 'requiredForRest', 'httpBase', 'list', 'pattern', 'enum', 'default'])) continue;
+      if (v.list !== undefined && (v.list !== true || !v.httpBase)) fail(file, `request.vars.${name}.list needs httpBase`);
       if (v.pattern !== undefined) {
         try {
           new RegExp(v.pattern);
@@ -208,7 +209,9 @@ function validate(file, m) {
   }
 
   const resp = m.response;
-  if (allowKeys(file, 'response', resp, ['lists', 'maxItemsPerCount', 'retryAfterBodyField'])) {
+  if (allowKeys(file, 'response', resp, ['lists', 'maxItemsPerCount', 'retryAfterBodyField', 'htmlFallback'])) {
+    if (resp.htmlFallback !== undefined && !['searxng'].includes(resp.htmlFallback)) fail(file, 'response.htmlFallback must be a known HTML parser (searxng)');
+    if (resp.htmlFallback !== undefined && r.method !== 'GET') fail(file, 'response.htmlFallback needs a GET request');
     if (resp.maxItemsPerCount !== undefined && (!Number.isInteger(resp.maxItemsPerCount) || resp.maxItemsPerCount < 1)) {
       fail(file, 'response.maxItemsPerCount must be a positive integer');
     }

@@ -2,14 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [2.8.39] - 2026-11-30
+## [2.8.40] - 2026-11-30
 
 ### Added
-- hand owner scrapes to nodes behind NODE_PROCESSING; bundle the adapter list once (#193)
+- Search can rerank its fused results with a hosted cross-encoder through OpenRouter's rerank API (Cohere `rerank-5`/`rerank-4`/`v3.5` and Voyage `rerank-2.5` models). It is off unless the operator sets `SEARCH_RERANK_MODEL` with an `OPENROUTER_API_KEY`, or a caller passes `rerank: true` or a model name; `rerank: false` turns it off for one request. The top 25 hits are scored and blended 70/30 with the fused order. Any error, timeout (2.5 s) or malformed reply keeps the fused order, and the response reports the model, latency and any fallback under `rerank`. Both hubs share the Go package; the Worker reaches it through the WASM engine (#203).
+- npm package pages read the README from jsDelivr when the registry document has none (#198).
+- Hash-routed Bosch eBike Help Center links (`#/...`) use the error-code JSON twin (#201).
 
-### Changed
-- linear tag scan on long quoted tags; skip regexes that cannot match (#194)
-- make the tag-time Cloudflare deploy opt-in (#192)
+### Fixed
+- `/llms.txt` side fetches made while scraping a page no longer start their own llms discovery or wait out HTTP 429 retries, which made a single page take 45-80 s on some hosts (#202).
+- A redirect that points back to a URL already requested in the same chain now stops at once with a redirect-loop problem (#200).
+- The hub's 16 MiB body ceiling no longer cuts disk-streamed PDFs short (#199).
+- llms.txt discovery probes skip the between-requests pause on a host's first visit (#197).
 
 ## [2.8.39] - 2026-11-30
 

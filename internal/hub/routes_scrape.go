@@ -12,6 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -323,6 +324,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	desc := extract.SanitizeScrapedMeta(res.Description)
 	links := res.Links
 	images := res.Images
+	records := res.Records
 	language, canonical := res.Language, res.CanonicalURL
 	var hydrationOut, schemaOrgOut any
 	extractorID := ""
@@ -373,6 +375,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			if doc.ExtractorID != "" {
 				extractorID = doc.ExtractorID
 			}
+			if len(records) == 0 && len(doc.Records) > 0 {
+				records = doc.Records
+			}
 		}
 	}
 
@@ -386,9 +391,15 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 
 	formats, _ := normalizeScrapeFormats(req.Formats)
-	wantHTML := false
+	wantHTML, wantRecords := false, false
 	for _, f := range formats {
 		wantHTML = wantHTML || f == "html" || f == "rawHtml"
+		wantRecords = wantRecords || f == "records"
+	}
+	if len(records) == 0 && wantRecords && rawBody != "" && docformat.LooksLikeHTML(rawBody, res.ContentType) {
+		if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL)); len(recs) > 0 {
+			records = recs
+		}
 	}
 	if txt == "" {
 		txt = md
@@ -399,6 +410,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		ContentSource: res.ContentSource, RenderedVia: renderedVia, Rendered: res.Rendered, IncludeHTML: wantHTML,
 		Links: links, Images: images,
 	})
+	if len(records) > 0 {
+		out["records"] = records
+	}
 	if extractorID != "" {
 		out["extractorId"] = extractorID
 	}

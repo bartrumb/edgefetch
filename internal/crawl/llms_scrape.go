@@ -338,6 +338,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	wantLinks := hasFormat(r.Formats, "links")
 	wantImages := hasFormat(r.Formats, "images")
 	wantBranding := hasFormat(r.Formats, "branding")
+	wantRecords := hasFormat(r.Formats, "records")
 	wantBase64 := hasFormat(r.Formats, "base64") || hasFormat(r.Formats, "rawBase64") || r.Kind == classify.KindBinary
 	wantRawHTML := hasFormat(r.Formats, "rawHtml") || hasFormat(r.Formats, "html")
 	onlyMain := true
@@ -430,7 +431,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	// exceeds that inline limit, run full native Go extraction in OS memory here on the Go node so the Worker
 	// isolate never receives or parses the >4 MiB raw body (while R2 sink still uploads the raw artifact!).
 	if opts.MaxInlineBodyBytes > 0 && len(rawBody) > opts.MaxInlineBodyBytes && !wantBase64 {
-		c.offloadOverBudgetDocumentOnNode(r, opts, rawBody, onlyMain, wantMarkdown, wantText, wantLinks, wantImages, wantBranding, isOriginMarkdown, res)
+		c.offloadOverBudgetDocumentOnNode(r, opts, rawBody, onlyMain, wantMarkdown, wantText, wantLinks, wantImages, wantBranding, wantRecords, isOriginMarkdown, res)
 		return
 	}
 
@@ -477,7 +478,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	}
 
 	isHTML := strings.Contains(ct, "html") || r.Kind == classify.KindPage || r.Kind == classify.KindRender || r.Kind == classify.KindScrape || r.Kind == classify.KindCatalog
-	if isHTML && (wantMarkdown || wantText || wantLinks || wantImages || wantBranding) {
+	if isHTML && (wantMarkdown || wantText || wantLinks || wantImages || wantBranding || wantRecords) {
 		baseURL := res.FinalURL
 		if baseURL == "" {
 			baseURL = r.URL
@@ -505,6 +506,14 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		res.Favicon = ext.Favicon
 		res.Language = ext.Language
 		res.CanonicalURL = ext.CanonicalURL
+		if len(ext.Records) > 0 && len(res.Records) == 0 {
+			res.Records = ext.Records
+		}
+		if wantRecords && len(res.Records) == 0 {
+			if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(string(rawBody), baseURL)); len(recs) > 0 {
+				res.Records = recs
+			}
+		}
 		if wantMarkdown && res.Markdown == "" {
 			res.Markdown = md
 		}
@@ -576,7 +585,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 	r Request,
 	opts Options,
 	rawBody []byte,
-	onlyMain, wantMarkdown, wantText, wantLinks, wantImages, wantBranding, isOriginMarkdown bool,
+	onlyMain, wantMarkdown, wantText, wantLinks, wantImages, wantBranding, wantRecords, isOriginMarkdown bool,
 	res *Result,
 ) {
 	if !utf8.Valid(rawBody) {
@@ -658,6 +667,11 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		res.ExtractorID = full.ExtractorID
 		if len(full.Records) > 0 {
 			res.Records = full.Records
+		}
+		if wantRecords && len(res.Records) == 0 {
+			if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(rawStr, baseURL)); len(recs) > 0 {
+				res.Records = recs
+			}
 		}
 		if wantLinks && len(full.Links) > 0 {
 			res.Links = full.Links

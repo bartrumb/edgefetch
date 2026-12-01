@@ -1,0 +1,144 @@
+# Shared Go + TypeScript Declarative Site Adapter: Batavus (Dutch bicycle and e-bike brand, Accell Group)
+#
+# Source choice (htmlRoutes over server-rendered HTML, not a twin):
+# - batavus.com is a Shopify storefront with localized paths (/nl-nl/, /de-de/, ...). robots.txt (group "*")
+#   allows /collections/, /blogs/ and /pages/ and has no Content-Signal line.
+# - The usual Shopify twins are unusable here: /products.json, /collections/<h>/products.json and
+#   /products/<h>.js answer HTTP 429 "local_rate_limited" even on a first anonymous request, so the store
+#   deliberately does not serve its catalog feed; this adapter never calls them.
+# - /collections/<h>.json carries only the title, description and a products_count that counts products not
+#   sold in the locale (22 vs 9 shown), and /pages/<h>.json has an empty body_html (pages are theme sections),
+#   so the HTML is the only complete source. /blogs/<b>.atom exists but is blog-wide, not per article.
+# - Blog articles ship a Schema.org Article JSON-LD block (headline, author, dates, image). Its articleBody is
+#   mis-encoded (U+FFFD for diacritics), so the body comes from the rendered .article__content element instead.
+# - Claiming batavus.com takes the host away from the universal Shopify engine, so product pages keep the
+#   same shopify_html extractor here (variants, SKUs, EUR prices).
+# - /pages/<h> (about, awards, ...) are theme-section pages that generic HTML extraction already reads well;
+#   no route, so they keep normal extraction.
+id: batavus
+name: Batavus Bikes (collections, blog articles, products)
+category: commerce-social
+description: "Formats batavus.com collection listings (models, colours, recommended prices, links) and blog articles (headline, author, dates, tags, body) from server-rendered Shopify HTML and Article JSON-LD; product pages use the Shopify product extractor."
+domains:
+  - batavus.com
+exampleUrls:
+  - https://batavus.com/nl-nl/collections/electric-city-bikes
+  - https://batavus.com/nl-nl/blogs/tips/mik-system
+  - https://batavus.com/nl-nl/products/altura-cp-beat3
+# Shopify's edge answers 429 "local_rate_limited" (retry-after: 60) after a few dozen page loads in a few
+# minutes from one IP, so pace requests and keep one in flight.
+min_interval_ms: 2000
+max_concurrent: 1
+
+htmlRoutes:
+  # 1. Blog article: /<locale>/blogs/<blog>/<article>
+  - id: batavus
+    match:
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - blogs
+        - param: blog
+          charset: slug
+          maxLen: 80
+        - param: article
+          charset: slug
+          maxLen: 200
+          reserved:
+            - tagged
+    mode: dom
+    jsonLdTypes: [Article]
+    vars:
+      title:
+        jsonLdPaths: [headline]
+        cssText: [h1.article__title]
+        trim: true
+      summary:
+        jsonLdPaths: [description]
+        metaKeys: [description, og:description]
+        trim: true
+      author:
+        jsonLdPaths: [author.name]
+        trim: true
+      published:
+        jsonLdPaths: [datePublished]
+        trim: true
+      modified:
+        jsonLdPaths: [dateModified]
+        trim: true
+      image:
+        jsonLdPaths: [image]
+        trim: true
+      tags:
+        cssAllText:
+          selector: ".article-tags__list a"
+          limit: 30
+          join: ", "
+      body:
+        cssHtmlToMd: [".article__content"]
+    requireVars: [title, body]
+    titleTemplate: "{title}"
+    descriptionVar: summary
+    authorVar: author
+    publishedTimeVar: published
+    introVar: summary
+    bullets:
+      - label: Author
+        template: "{author}"
+        whenVar: author
+      - label: Published
+        template: "{published}"
+        whenVar: published
+      - label: Updated
+        template: "{modified}"
+        whenVar: modified
+      - label: Tags
+        template: "{tags}"
+        whenVar: tags
+      - label: Image
+        template: "{image}"
+        whenVar: image
+    bodyVar: body
+
+  # 2. Collection listing: /<locale>/collections/<handle> (the product grid, without the filter sidebar)
+  - id: batavus
+    match:
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - collections
+        - param: handle
+          charset: slug
+          maxLen: 160
+    mode: dom
+    vars:
+      title:
+        metaKeys: [og:title]
+        trim: true
+      summary:
+        metaKeys: [description, og:description]
+        trim: true
+      count:
+        cssText: ["#ProductCount .product-count-number"]
+        trim: true
+      body:
+        cssHtmlToMd: [".products-list"]
+        # Drop the Dutch "add to comparison" button label that follows every card (a UI control, not data).
+        replaceAll:
+          from: "\n\nToevoegen aan vergelijking"
+          to: ""
+    requireVars: [title, body]
+    titleTemplate: "{title}"
+    descriptionVar: summary
+    introVar: summary
+    bullets:
+      - label: Models shown
+        template: "{count}"
+        whenVar: count
+    bodyVar: body
+
+  # 3. Product pages: same extractor the universal Shopify engine applies to custom-domain stores.
+  - id: batavus
+    match:
+      pathContainsSegment: products
+    mode: shopify_html

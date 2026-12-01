@@ -193,6 +193,11 @@ func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept 
 			return Result{}, nil, false
 		}
 	}
+	// An origin penalty (429 / Retry-After / throttle) is active for this host: an optional auxiliary file is not worth
+	// waiting it out, so skip it rather than stall the page it enriches. The page fetch itself already honoured it.
+	if c.hostStateFor(hostOf(targetURL)).PenaltyDelay(c.Now()) > 0 {
+		return Result{}, nil, false
+	}
 	auxOpts := opts
 	auxOpts.IncludeBody = true
 	if maxBytes > 0 && maxBytes < auxOpts.MaxBytes {
@@ -215,11 +220,15 @@ func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept 
 	res, cancelled := c.runRequestWithRedirects(
 		ctx,
 		Request{
-			ID:            "aux",
-			URL:           targetURL,
-			Kind:          classify.KindText,
-			Accept:        accept,
+			ID:     "aux",
+			URL:    targetURL,
+			Kind:   classify.KindText,
+			Accept: accept,
+			// An auxiliary fetch never runs llms discovery itself: auxOpts inherits the caller's DiscoverLlms, and a
+			// redirected /llms.txt (e.g. to /de_de/llms.txt) would otherwise re-probe /llms.txt before the cache is set.
+			DiscoverLlms:  Bool(false),
 			metadataProbe: metadataProbe,
+			auxiliary:     true,
 		},
 		auxOpts,
 		true,

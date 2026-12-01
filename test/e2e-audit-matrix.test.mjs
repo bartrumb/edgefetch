@@ -2319,8 +2319,17 @@ describe('Tier 1 — Area B: Go --mode=hub, --mode=mcp, --mode=agent & Browser R
         .join('\n');
       const renderDiag = `render took ${Date.now() - renderStartedAt} ms; Go server browser log:\n${browserLog || '(no browser log lines)'}`;
       t.diagnostic(renderDiag);
-      assert.equal(res.status, 200, `[F9/M2] browser render scrape failed (${res.status}): ${JSON.stringify(body)}\n${renderDiag}`);
-      assert.equal(body.rendered, true, `[F9/M2] expected rendered=true from browser render: ${JSON.stringify(body)}\n${renderDiag}`);
+      // The browser reaches origins only through internal/browser's SSRF egress proxy, which opens HTTPS CONNECT
+      // tunnels and nothing else, so this http:// origin is refused with 403 "only HTTPS CONNECT tunnels are
+      // permitted". The render itself still runs and is traced; the hub reports the failed fetch as the Cloudflare
+      // hub does: 422 with the origin status, outcome and problem (no longer 200 with the refusal as page content).
+      const failDiag = `${JSON.stringify(body)}\n${renderDiag}`;
+      assert.equal(res.status, 422, `[F9/M2] expected the proxy-refused render to fail with 422 (got ${res.status}): ${failDiag}`);
+      assert.equal(body.ok, false, `[F9/M2] expected ok=false: ${failDiag}`);
+      assert.equal(body.status, 403, `[F9/M2] expected the proxy's 403 as the origin status: ${failDiag}`);
+      assert.equal(body.outcome, 'stop', `[F9/M2] expected outcome stop: ${failDiag}`);
+      assert.equal(body.problem, 'HTTP 403', `[F9/M2] expected problem "HTTP 403": ${failDiag}`);
+      assert.equal(body.url, `${origin.url}/spa`, `[F9/M2] expected the requested URL: ${failDiag}`);
 
       await collector.waitForSpans((e) => e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.browser.render'), 4500);
       const renderSpan = collector.findByTraceId(traceId).find((e) => e.span.name === 'edgefetch.browser.render');
@@ -4774,7 +4783,16 @@ print(c.last_trace_id)
           headers: { 'content-type': 'application/json', traceparent: tp.traceparent },
           body: JSON.stringify({ url: `${origin.url}/spa`, renderMode: 'always' }),
         });
-        assert.equal(res.status, 200);
+        const body = await res.json();
+        // The browser reaches origins only through internal/browser's SSRF egress proxy, which opens HTTPS CONNECT
+        // tunnels and nothing else, so this http:// origin is refused with 403 "only HTTPS CONNECT tunnels are
+        // permitted". The render itself still runs and is traced; the hub reports the failed fetch as the Cloudflare
+        // hub does: 422 with the origin status, outcome and problem (no longer 200 with the refusal as page content).
+        assert.equal(res.status, 422, `[F9/M2] expected the proxy-refused render to fail with 422: ${JSON.stringify(body)}`);
+        assert.equal(body.ok, false, JSON.stringify(body));
+        assert.equal(body.status, 403, JSON.stringify(body));
+        assert.equal(body.outcome, 'stop', JSON.stringify(body));
+        assert.equal(body.problem, 'HTTP 403', JSON.stringify(body));
         await collector.waitForSpans((e) =>
           e.some((x) => x.serviceName === 'edgefetch-mcp-stdio') &&
           e.some((x) => x.span.traceId === tp.traceId && x.span.name === 'edgefetch.browser.render'),

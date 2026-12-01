@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.8.40",
+    "version": "2.8.41",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -4286,6 +4286,7 @@
                     "links",
                     "images",
                     "branding",
+                    "records",
                     "llmsTxt",
                     "screenshot",
                     "changes",
@@ -4474,7 +4475,7 @@
           "actions": {
             "type": "array",
             "maxItems": 50,
-            "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, screenshot, scrape, executeJavascript, pdf).",
+            "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, hover, observe, screenshot, scrape, executeJavascript, pdf).",
             "items": {
               "type": "object"
             }
@@ -4715,6 +4716,7 @@
                 "type": {
                   "type": "string",
                   "enum": [
+                    "observe",
                     "click",
                     "fill",
                     "type",
@@ -4722,11 +4724,18 @@
                     "wait",
                     "scroll",
                     "select",
+                    "hover",
                     "navigate"
                   ]
                 },
                 "selector": {
                   "type": "string"
+                },
+                "ref": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300,
+                  "description": "Element number from the latest observe action (alternative to selector for click, fill, type, select, press, hover, scroll). Refs expire on navigation; a stale_ref error means call observe again."
                 },
                 "value": {
                   "type": "string"
@@ -5345,6 +5354,7 @@
                     "links",
                     "images",
                     "branding",
+                    "records",
                     "llmsTxt",
                     "screenshot",
                     "changes",
@@ -6788,6 +6798,7 @@
                     "links",
                     "images",
                     "branding",
+                    "records",
                     "llmsTxt",
                     "screenshot",
                     "changes",
@@ -6976,7 +6987,7 @@
           "actions": {
             "type": "array",
             "maxItems": 50,
-            "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, screenshot, scrape, executeJavascript, pdf).",
+            "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, hover, observe, screenshot, scrape, executeJavascript, pdf).",
             "items": {
               "type": "object"
             }
@@ -7476,7 +7487,7 @@
       },
       "McpTool_InteractInput": {
         "title": "Interact with Page in Sandboxed Headless Browser (MCP interact)",
-        "description": "Opens a page in a sandboxed headless browser and executes interactive steps (click, fill, type, press, select, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
+        "description": "Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
         "type": "object",
         "properties": {
           "url": {
@@ -7506,6 +7517,7 @@
                 "type": {
                   "type": "string",
                   "enum": [
+                    "observe",
                     "click",
                     "fill",
                     "type",
@@ -7513,11 +7525,18 @@
                     "wait",
                     "scroll",
                     "select",
+                    "hover",
                     "navigate"
                   ]
                 },
                 "selector": {
                   "type": "string"
+                },
+                "ref": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300,
+                  "description": "Element number from the latest observe action (alternative to selector for click, fill, type, select, press, hover, scroll). Refs expire on navigation; a stale_ref error means call observe again."
                 },
                 "value": {
                   "type": "string"

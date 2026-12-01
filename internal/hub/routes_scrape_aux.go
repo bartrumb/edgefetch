@@ -65,7 +65,8 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		scOut, _, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, skipRouteSpan: true}, hdr, ownerID)
 		md := strField(scOut["markdown"])
 		title := strField(scOut["title"])
-		desc := strField(scOut["description"])
+		scMeta, _ := scOut["metadata"].(map[string]any)
+		desc := strField(scMeta["description"])
 		if firstTitle == "" {
 			firstTitle = title
 		}
@@ -518,7 +519,7 @@ func normalizeScrapeFormats(raw []any) ([]string, bool) {
 		}
 	}
 	if len(out) == 0 {
-		out = []string{"markdown", "links"}
+		out = []string{"markdown"} // like the Cloudflare hub
 	}
 	return out, wantShot
 }

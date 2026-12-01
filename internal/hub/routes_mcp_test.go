@@ -144,8 +144,17 @@ func TestScrapeHTMLFallbackContentSignalX402TwinT2C6SpaAndPaging(t *testing.T) {
 	if recOK.Code != 200 || bOK["title"] != "Widget Article" || bOK["truncated"] != true || strField(bOK["markdownArtifactId"]) == "" {
 		t.Fatalf("raw HTML fallback or paging failed: %d %+v", recOK.Code, bOK)
 	}
-	if bOK["hydration"] == nil || bOK["schemaOrg"] == nil || bOK["framework"] == nil {
-		t.Fatalf("expected hydration, schemaOrg, and framework from raw HTML fallback: %+v", bOK)
+	if bOK["hydration"] == nil || bOK["schemaOrg"] == nil {
+		t.Fatalf("expected hydration and schemaOrg from raw HTML fallback: %+v", bOK)
+	}
+	// Like the Cloudflare hub's answer: no framework detection, and content fields only for the formats asked for.
+	for _, k := range []string{"framework", "description", "outcome", "problem", "timing", "links", "text", "images"} {
+		if _, has := bOK[k]; has {
+			t.Fatalf("scrape answer has %q, which the hub's does not: %+v", k, bOK)
+		}
+	}
+	if bOK["pipelineVersion"] != float64(scrapePipelineVersion) || bOK["contentState"] != "active" || bOK["wordCount"] == nil {
+		t.Fatalf("scrape answer lacks the hub's envelope fields: %+v", bOK)
 	}
 	etag := recOK.Header().Get("ETag")
 	recCache, bCache := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{"url": "https://example.com/post", "maxAge": 60000}, nil, nil)

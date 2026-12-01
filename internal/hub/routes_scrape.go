@@ -124,6 +124,8 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		errMsg = reason
 		return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
 	}
+	// Every successful answer, fresh or cached, carries only the formats asked for (the cache keeps them all).
+	askedFormats, _ := normalizeScrapeFormats(req.Formats)
 
 	var maxAgeMs int64
 	if req.MaxAgeMs != nil {
@@ -138,6 +140,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		}
 		if hit, cStatus, cVia := h.checkScrapeCache(ctx, u, ownerID, maxAgeMs, ifNoneMatch); cStatus != 0 {
 			statusOut = cStatus
+			if hit != nil {
+				projectScrapeFormats(hit, askedFormats)
+			}
 			return hit, cVia, cStatus
 		}
 	}
@@ -166,6 +171,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 				span.SetAttribute("edgefetch.adapter_id", fmt.Sprint(twinOut["extractorId"]))
 				span.SetAttribute("crawler.outcome", "ok")
 			}
+			projectScrapeFormats(twinOut, askedFormats)
 			return twinOut, twinVia, http.StatusOK
 		}
 	}
@@ -213,6 +219,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		cp["revalidated"] = true
 		cp["status"] = http.StatusOK
 		cp["via"] = "cache:r2-d1"
+		projectScrapeFormats(cp, askedFormats)
 		return cp, "cache:r2-d1", http.StatusOK
 	}
 	rawBody := decodeReplyBodyString(res)
@@ -270,8 +277,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		return errBody, finalVia, statusOut
 	}
 	if span != nil {
-		span.SetAttribute("crawler.outcome", fmt.Sprint(out["outcome"]))
+		span.SetAttribute("crawler.outcome", string(res.Outcome))
 	}
+	projectScrapeFormats(out, askedFormats)
 	return out, finalVia, statusOut
 }
 
@@ -315,15 +323,12 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	desc := extract.SanitizeScrapedMeta(res.Description)
 	links := res.Links
 	images := res.Images
-	meta := map[string]any{"sourceURL": u}
-	var hydrationOut, schemaOrgOut, frameworkOut any
+	language, canonical := res.Language, res.CanonicalURL
+	var hydrationOut, schemaOrgOut any
 	extractorID := ""
 	renderedVia := ""
 
 	if rawBody != "" {
-		frameworkOut = extract.DetectSiteFramework(extract.DetectSiteFrameworkParams{
-			URL: finalURL, Headers: lowerHeadersMap(res.ResponseHeaders), Body: rawBody,
-		})
 		htmlToMD := func(frag, base string) (string, []string) {
 			ex := extract.ExtractHTMLDocumentFull(frag, extract.FullExtractOptions{BaseURL: base, OnlyMainContent: false})
 			return ex.Markdown, ex.Links
@@ -363,12 +368,8 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			if len(images) == 0 {
 				images = doc.Images
 			}
-			if doc.Language != "" {
-				meta["language"] = doc.Language
-			}
-			if doc.CanonicalURL != "" {
-				meta["canonicalUrl"] = doc.CanonicalURL
-			}
+			language = firstNonEmpty(doc.Language, language)
+			canonical = firstNonEmpty(doc.CanonicalURL, canonical)
 			if doc.ExtractorID != "" {
 				extractorID = doc.ExtractorID
 			}
@@ -384,34 +385,28 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		}
 	}
 
-	meta["title"] = title
-	if desc != "" {
-		meta["description"] = desc
+	formats, _ := normalizeScrapeFormats(req.Formats)
+	wantHTML := false
+	for _, f := range formats {
+		wantHTML = wantHTML || f == "html" || f == "rawHtml"
 	}
-	out := map[string]any{
-		"ok":     res.Outcome == classify.OutcomeOK || (res.Status >= 200 && res.Status < 300 && md != ""),
-		"cached": false, "url": u, "finalUrl": finalURL, "via": via, "status": res.Status, "outcome": res.Outcome, "problem": res.Problem,
-		"title": title, "description": desc, "markdown": md, "text": txt,
-		"links": nonNilStrings(links), "images": images, "metadata": meta,
-		"rendered": res.Rendered || renderedVia != "", "timing": res.Timing,
+	if txt == "" {
+		txt = md
 	}
-	if renderedVia != "" {
-		out["renderedVia"] = renderedVia
-	}
+	out := h.scrapeEnvelope(scrapeEnvelopeInput{
+		URL: u, FinalURL: finalURL, Via: via, Status: res.Status, Title: title, Description: desc, Markdown: md, Text: txt,
+		RawBody: rawBody, ContentType: res.ContentType, Favicon: res.Favicon, Language: language, CanonicalURL: canonical,
+		ContentSource: res.ContentSource, RenderedVia: renderedVia, Rendered: res.Rendered, IncludeHTML: wantHTML,
+		Links: links, Images: images,
+	})
 	if extractorID != "" {
 		out["extractorId"] = extractorID
-	}
-	if res.ContentSource != "" && out["contentSource"] == nil {
-		out["contentSource"] = res.ContentSource
 	}
 	if hydrationOut != nil {
 		out["hydration"] = hydrationOut
 	}
 	if schemaOrgOut != nil {
 		out["schemaOrg"] = schemaOrgOut
-	}
-	if frameworkOut != nil {
-		out["framework"] = frameworkOut
 	}
 	if len(res.ActionResults) > 0 {
 		out["actionResults"] = res.ActionResults

@@ -227,6 +227,8 @@ type Result struct {
 	Title                 string                         `json:"title,omitempty"`
 	Description           string                         `json:"description,omitempty"`
 	Favicon               string                         `json:"favicon,omitempty"`
+	Language              string                         `json:"language,omitempty"`
+	CanonicalURL          string                         `json:"canonicalUrl,omitempty"`
 	Markdown              string                         `json:"markdown,omitempty"`
 	Text                  string                         `json:"text,omitempty"`
 	Links                 []string                       `json:"links,omitempty"`

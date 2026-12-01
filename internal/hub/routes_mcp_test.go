@@ -128,8 +128,8 @@ func TestScrapeHTMLFallbackContentSignalX402TwinT2C6SpaAndPaging(t *testing.T) {
 		t.Fatalf("expected 413 on >1MiB scrape body, got %d", rec413.Code)
 	}
 	rec400, b400 := doJSONReq(t, rte.handler, "POST", "/v1/scrape", map[string]any{"url": "http://127.0.0.1:8080/admin"}, nil, nil)
-	if rec400.Code != http.StatusBadRequest || b400["error"] != "bad_url" {
-		t.Fatalf("expected 400 bad_url, got %d %v", rec400.Code, b400)
+	if rec400.Code != http.StatusBadRequest || b400["error"] != "invalid_url" || b400["message"] != "only https:// URLs are permitted" {
+		t.Fatalf("expected 400 invalid_url (scheme), got %d %v", rec400.Code, b400)
 	}
 
 	// 2. Raw HTML body extraction fallback (mock WS agent returns raw HTML with empty res.Markdown) + Hydration + SchemaOrg + Framework + Paging + Cache

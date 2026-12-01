@@ -42,15 +42,6 @@
       "order $.results",
       "value $.base_url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
     ],
-    "compat tavily search without providers": [
-      "extra $.query",
-      "extra $.response_time",
-      "extra $.results",
-      "missing $.error",
-      "missing $.message",
-      "status: want 503, got 200",
-      "value $.ok: want false, got true"
-    ],
     "mcp extract": [
       "extra $.content[0].data",
       "extra $.content[0].mode",
@@ -185,25 +176,7 @@
       "value $.url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
     ],
     "v1 scrape 404 page": [
-      "extra $.cached",
-      "extra $.description",
-      "extra $.finalUrl",
-      "extra $.framework",
-      "extra $.images",
-      "extra $.links",
-      "extra $.markdown",
-      "extra $.metadata",
-      "extra $.rendered",
-      "extra $.text",
-      "extra $.timing",
-      "extra $.title",
-      "status: want 422, got 200",
       "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 404\""
-    ],
-    "v1 scrape bad scheme": [
-      "missing $.message",
-      "missing $.via",
-      "value $.error: want \"invalid_url\", got \"bad_url\""
     ],
     "v1 scrape full page": [
       "extra $.description",
@@ -289,11 +262,6 @@
       "missing $.pipelineVersion",
       "missing $.wordCount"
     ],
-    "v1 scrape loopback": [
-      "missing $.message",
-      "missing $.via",
-      "value $.error: want \"invalid_url\", got \"bad_url\""
-    ],
     "v1 scrape markdown": [
       "extra $.description",
       "extra $.framework",
@@ -334,11 +302,6 @@
       "missing $.metadata.wordCount",
       "missing $.pipelineVersion",
       "missing $.wordCount"
-    ],
-    "v1 scrape missing url": [
-      "missing $.via",
-      "value $.error: want \"invalid_url\", got \"missing_url\"",
-      "value $.message: want \"url must be a non-empty https:// string\", got \"url is required\""
     ],
     "v1 scrape plain text": [
       "extra $.description",
@@ -404,16 +367,6 @@
       "missing $.pipelineVersion",
       "missing $.wordCount"
     ],
-    "v1 search without providers": [
-      "extra $.provider",
-      "extra $.query",
-      "extra $.results",
-      "missing $.error",
-      "missing $.message",
-      "missing $.via",
-      "status: want 503, got 200",
-      "value $.ok: want false, got true"
-    ],
     "v2 extract": [
       "extra $.data.description",
       "extra $.data.title",
@@ -454,14 +407,6 @@
       "missing $.data.metadata.wordCount",
       "missing $.data.pipelineVersion",
       "missing $.data.wordCount"
-    ],
-    "v2 search without providers": [
-      "extra $.data",
-      "missing $.error",
-      "missing $.message",
-      "missing $.ok",
-      "status: want 503, got 200",
-      "value $.success: want false, got true"
     ]
   }
 }

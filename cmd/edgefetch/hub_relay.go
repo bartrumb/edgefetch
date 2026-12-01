@@ -35,6 +35,8 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 				FallbackCrawler: crawler,
 				Allow:           allow,
 				Logger:          log,
+				// Collections live on the Cloudflare hub that forwards the request, never on the node.
+				NoLocalCollections: true,
 			})
 		})
 		body, err := base64.StdEncoding.DecodeString(req.BodyB64)

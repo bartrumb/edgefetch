@@ -429,12 +429,18 @@ func MakePlan(in PlanInput) Plan {
 
 	if !out.HasExternal && !out.CanEdgeMap && !out.Wikipedia.Resolver && (!in.HasCollectionSearch || in.CollectionsRequested == 0) {
 		return Plan{
-			Status: 503, Error: "search_providers_not_configured",
-			Message: "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search.",
+			Status: 503, Error: NotConfiguredError, Message: NotConfiguredMessage,
 		}
 	}
 	return out
 }
+
+// NotConfiguredError and NotConfiguredMessage answer a search when nothing can serve it: no web provider is
+// configured and no collection index is available.
+const (
+	NotConfiguredError   = "search_providers_not_configured"
+	NotConfiguredMessage = "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search."
+)
 
 func normalizeWikiLang(raw, fallback string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))

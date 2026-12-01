@@ -83,16 +83,19 @@ type Config struct {
 	MaxArtifactMemory   int
 	OtelExporter        *otel.Exporter
 	DataDir             string
-	SessionSecret       string
-	VaultMasterKey      string
-	PublicOrigin        string
-	TrustProxy          bool
-	TrustFly            bool
-	DisableUpdateCheck  bool
-	RobotsBypassHosts   []string
-	RedirectAllowlist   []string
-	GitHub              hubauth.GitHubConfig
-	Getenv              func(string) string
+	// NoLocalCollections keeps no collection index. A node sets it when it answers requests the Cloudflare hub
+	// forwards: collections live on that hub, so search uses only the web providers configured here.
+	NoLocalCollections bool
+	SessionSecret      string
+	VaultMasterKey     string
+	PublicOrigin       string
+	TrustProxy         bool
+	TrustFly           bool
+	DisableUpdateCheck bool
+	RobotsBypassHosts  []string
+	RedirectAllowlist  []string
+	GitHub             hubauth.GitHubConfig
+	Getenv             func(string) string
 }
 
 type agentSession struct {

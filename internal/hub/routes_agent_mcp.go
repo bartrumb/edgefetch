@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 // HandleAgent serves `POST /v1/agent` (JSON or `text/event-stream` SSE).
@@ -306,6 +308,10 @@ func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, status := h.ExecuteSearch(r.Context(), payload, r.Header, p.EffectiveOwnerID())
+	// Like the Cloudflare hub, the body names the search providers used (`via`), as the MCP search tool does.
+	if _, ok := out["via"]; !ok {
+		out["via"] = firstNonEmpty(strField(out["provider"]), "none")
+	}
 	writeJSON(w, status, out)
 }
 
@@ -328,11 +334,16 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		}
 	}
 	sources := stringSliceField(firstNonEmptyAny(payload["sources"], payload["providers"]))
+	notConfigured := map[string]any{"ok": false, "error": websearch.NotConfiguredError, "message": websearch.NotConfiguredMessage}
 	if h.deps.ExecuteWebSearch == nil {
 		statusOut = http.StatusServiceUnavailable
-		return map[string]any{"ok": false, "error": "search_not_configured"}, statusOut
+		return notConfigured, statusOut
 	}
 	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
+	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
+		statusOut = http.StatusServiceUnavailable
+		return notConfigured, statusOut
+	}
 	if err != nil || res == nil {
 		statusOut = http.StatusBadGateway
 		return map[string]any{"ok": false, "error": "search_failed"}, statusOut

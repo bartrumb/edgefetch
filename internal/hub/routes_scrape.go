@@ -119,16 +119,10 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		}
 	}()
 
-	if u == "" {
+	if reason, msg := validateTargetURL(u, h.allowURL); reason != "" {
 		statusOut = http.StatusBadRequest
-		errMsg = "missing_url"
-		return map[string]any{"ok": false, "error": "missing_url", "message": "url is required"}, "hub", statusOut
-	}
-	parsedURL, uErr := url.Parse(u)
-	if uErr != nil || parsedURL.Scheme == "" || parsedURL.Host == "" || h.allowURL(parsedURL) != nil {
-		statusOut = http.StatusBadRequest
-		errMsg = "bad_url"
-		return map[string]any{"ok": false, "error": "bad_url"}, "hub", statusOut
+		errMsg = reason
+		return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
 	}
 
 	var maxAgeMs int64
@@ -263,12 +257,17 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 			Via: finalVia, AdapterID: fmt.Sprint(out["extractorId"]), DurationMs: time.Since(started).Milliseconds(), TimestampMs: time.Now().UnixMilli(),
 		})
 	}
-	if res.Outcome == classify.OutcomeChallenge {
-		statusOut = res.Status
-		if statusOut < 400 {
-			statusOut = http.StatusForbidden
+	// A failed fetch that the SPA fallback did not rescue gets the hub's error answer (originErrorResponse): an error
+	// status (422, 429, 403, 502) and a compact body, instead of 200 with the error page's text as content.
+	if res.Outcome != classify.OutcomeOK && out["renderedVia"] == nil {
+		errBody, errStatus := originErrorResponse(u, res, rawBody, time.Now())
+		errBody["via"] = finalVia
+		statusOut = errStatus
+		errMsg = firstNonEmpty(fmt.Sprint(errBody["outcome"]), res.Problem)
+		if span != nil {
+			span.SetAttribute("crawler.outcome", fmt.Sprint(errBody["outcome"]))
 		}
-		errMsg = firstNonEmpty(res.Problem, "challenge")
+		return errBody, finalVia, statusOut
 	}
 	if span != nil {
 		span.SetAttribute("crawler.outcome", fmt.Sprint(out["outcome"]))

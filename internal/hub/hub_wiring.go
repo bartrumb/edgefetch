@@ -272,6 +272,8 @@ func (s *Server) initSubsystems() {
 				CollectionStorageKey: stKey,
 				OperatorClient:       opClient,
 				OtelExporter:         s.cfg.OtelExporter,
+				OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
+				RerankModel:          getenv("SEARCH_RERANK_MODEL"),
 			}, hubstore.SearchParams{
 				Query:      req.Query,
 				Limit:      req.Limit,

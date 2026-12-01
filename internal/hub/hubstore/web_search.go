@@ -18,6 +18,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 )
 
 const rrfK = 60.0
@@ -47,6 +48,10 @@ type SearchConfig struct {
 	CollectionStorageKey string
 	OperatorClient       *http.Client
 	OtelExporter         *otel.Exporter
+	// OpenRouterAPIKey and RerankModel (SEARCH_RERANK_MODEL) enable a cross-encoder rerank of the fused head; any
+	// rerank failure keeps the fused order.
+	OpenRouterAPIKey string
+	RerankModel      string
 }
 
 // SearchParams configures a federated RRF search invocation.
@@ -491,6 +496,26 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 		}
 		return strings.Compare(a.url, b.url)
 	})
+	var rerankInfo map[string]any
+	if model := strings.TrimSpace(cfg.RerankModel); model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(ranked) >= 2 {
+		n := rerank.Head(len(ranked))
+		cands := make([]rerank.Candidate, n)
+		for i := range n {
+			cands[i] = rerank.Candidate{Title: ranked[i].title, URL: ranked[i].url, Snippet: ranked[i].snippet}
+		}
+		started := time.Now()
+		order, _, rErr := rerank.Rerank(ctx, cfg.OperatorClient, cfg.OpenRouterAPIKey, model, p.Query, cands)
+		rerankInfo = map[string]any{"model": model, "applied": rErr == nil, "candidates": n, "latencyMs": time.Since(started).Milliseconds()}
+		if rErr != nil {
+			rerankInfo["fallback"] = rErr.Error()
+		} else {
+			head := make([]*fusedEntry, n)
+			for j, idx := range order {
+				head[j] = ranked[idx]
+			}
+			copy(ranked, head)
+		}
+	}
 	ranked = ranked[:min(len(ranked), limit)]
 
 	maxRRF := 1.0
@@ -506,8 +531,12 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 			"provider": r.providers[0], "providers": r.providers,
 		}
 	}
-	return map[string]any{
+	out := map[string]any{
 		"ok": true, "query": p.Query, "providersUsed": providersUsed,
 		"total": len(results), "results": results, "web": results,
-	}, nil
+	}
+	if rerankInfo != nil {
+		out["rerank"] = rerankInfo
+	}
+	return out, nil
 }

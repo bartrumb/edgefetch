@@ -1,0 +1,91 @@
+package rerank
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestDocumentCombinesTitleHostSnippetAndBoundsLength(t *testing.T) {
+	d := Document(Candidate{Title: "Wool Runner", URL: "https://www.allbirds.com/products/x", Snippet: "Soft merino."})
+	if d != "Wool Runner\nallbirds.com\nSoft merino." {
+		t.Fatalf("document = %q", d)
+	}
+	long := Document(Candidate{Title: "t", Snippet: strings.Repeat("é", 2000)})
+	if len(long) > docMaxChars || !strings.HasPrefix(long, "t\n") {
+		t.Fatalf("long document not bounded on a rune boundary: %d bytes", len(long))
+	}
+}
+
+func TestBuildRequestValidatesAndCapsCandidates(t *testing.T) {
+	cands := make([]Candidate, 40)
+	for i := range cands {
+		cands[i] = Candidate{Title: "t", URL: "https://example.com/", Snippet: "s"}
+	}
+	body, err := BuildRequest("cohere/rerank-5-fast", "  what is x  ", cands)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var req struct {
+		Model     string   `json:"model"`
+		Query     string   `json:"query"`
+		Documents []string `json:"documents"`
+		TopN      int      `json:"top_n"`
+	}
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatal(err)
+	}
+	if req.Model != "cohere/rerank-5-fast" || req.Query != "what is x" || len(req.Documents) != MaxCandidates || req.TopN != MaxCandidates {
+		t.Fatalf("request = %+v", req)
+	}
+	if _, err := BuildRequest("openai/gpt-5", "q", cands); err == nil {
+		t.Fatal("a model outside the allowlist must be rejected")
+	}
+	if _, err := BuildRequest("cohere/rerank-5-fast", " ", cands); err == nil {
+		t.Fatal("an empty query must be rejected")
+	}
+	if _, err := BuildRequest("cohere/rerank-5-fast", "q", cands[:1]); err == nil {
+		t.Fatal("a single candidate has nothing to reorder")
+	}
+}
+
+func TestParseResponseRejectsMalformedReplies(t *testing.T) {
+	ok, err := ParseResponse([]byte(`{"results":[{"index":1,"relevance_score":0.9},{"index":0,"relevance_score":0.1}]}`), 2)
+	if err != nil || len(ok) != 2 || ok[0].Index != 1 {
+		t.Fatalf("valid reply: %v %+v", err, ok)
+	}
+	for _, bad := range []string{
+		`{"results":[]}`,
+		`{"results":[{"index":2,"relevance_score":0.5}]}`,
+		`{"results":[{"index":-1,"relevance_score":0.5}]}`,
+		`{"results":[{"index":0,"relevance_score":0.5},{"index":0,"relevance_score":0.4}]}`,
+		`not json`,
+	} {
+		if _, err := ParseResponse([]byte(bad), 2); err == nil {
+			t.Errorf("reply %s should be rejected", bad)
+		}
+	}
+}
+
+func TestBlendPromotesRerankerChoiceButKeepsFusedPriorAsTiebreak(t *testing.T) {
+	// Reranker strongly prefers the fused #3 hit.
+	order, blended := Blend(4, []Score{{Index: 2, Relevance: 0.95}, {Index: 0, Relevance: 0.30}, {Index: 1, Relevance: 0.20}, {Index: 3, Relevance: 0.10}}, 0.7)
+	if order[0] != 2 || order[1] != 0 {
+		t.Fatalf("order = %v blended = %v", order, blended)
+	}
+	// Equal relevance everywhere: the fused order wins.
+	order, _ = Blend(3, []Score{{Index: 0, Relevance: 0.5}, {Index: 1, Relevance: 0.5}, {Index: 2, Relevance: 0.5}}, 0.7)
+	if order[0] != 0 || order[1] != 1 || order[2] != 2 {
+		t.Fatalf("flat relevance must keep fused order, got %v", order)
+	}
+	// A small reranker preference does not overturn a large fused-rank gap at a low weight.
+	order, _ = Blend(5, []Score{{Index: 4, Relevance: 0.51}, {Index: 0, Relevance: 0.50}}, 0.1)
+	if order[0] != 0 {
+		t.Fatalf("low weight should keep the fused leader, got %v", order)
+	}
+	// Invalid weight falls back to the default; unscored candidates sink.
+	order, _ = Blend(3, []Score{{Index: 1, Relevance: 0.9}}, -1)
+	if order[0] != 1 {
+		t.Fatalf("default weight blend = %v", order)
+	}
+}

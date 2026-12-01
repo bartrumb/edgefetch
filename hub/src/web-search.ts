@@ -33,6 +33,7 @@ import {
 import { decodeHtmlEntities } from './scrape';
 import { detectPromptInjection } from './scrape-advanced';
 import { D1FtsSearchIndex, executeExtractCall, resolveUserCollectionId } from './search-index';
+import { callCoreWasm } from './wasm-bridge';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -89,6 +90,26 @@ export interface SearchBindings extends OptionalStorageBindings {
   CLOUDFLARE_WEBSEARCH_BYOK_ALIAS?: string;
   /** Ceramic.ai Search API key (direct; https://api.ceramic.ai/search). */
   CERAMIC_API_KEY?: string;
+  /** OpenRouter key; also enables search reranking when SEARCH_RERANK_MODEL is set or a caller passes `rerank`. */
+  OPENROUTER_API_KEY?: string;
+  /** OpenRouter rerank model applied to fused results by default (e.g. `cohere/rerank-5-fast`); unset = off. */
+  SEARCH_RERANK_MODEL?: string;
+}
+
+/** Wall-clock cap for the rerank call (matches Go rerank.Timeout); past it search keeps the fused order. */
+const SEARCH_RERANK_TIMEOUT_MS = 2_500;
+
+/**
+ * Resolves the rerank model for one search: `rerank: false` disables it, a string names a model (validated by Go
+ * against the allowlist), `true` uses the operator default (or Go's default model), and an omitted option uses
+ * SEARCH_RERANK_MODEL. Returns null when reranking is off or no OpenRouter key is bound.
+ */
+function resolveSearchRerankModel(raw: unknown, env: SearchBindings): { model: string; explicit: boolean } | null {
+  if (raw === false || !env.OPENROUTER_API_KEY?.trim()) return null;
+  const operatorDefault = env.SEARCH_RERANK_MODEL?.trim() ?? '';
+  if (typeof raw === 'string' && raw.trim()) return { model: raw.trim(), explicit: true };
+  if (raw === true) return { model: operatorDefault || 'cohere/rerank-5-fast', explicit: true };
+  return operatorDefault ? { model: operatorDefault, explicit: false } : null;
 }
 
 export interface SearchResultEntry {
@@ -109,6 +130,8 @@ export interface SearchResultEntry {
 export interface SearchRequestPayload {
   /** When true, results flagged for prompt injection are dropped instead of only annotated. */
   checkPromptInjection?: unknown;
+  /** `false` disables reranking, `true` uses the operator default model, a string names an allowed rerank model. */
+  rerank?: unknown;
   query?: unknown;
   q?: unknown;
   wikipedia?: unknown;
@@ -1946,16 +1969,85 @@ export async function executeSearchCall(params: {
 
   const sortedAll = fusedEntries.sort((a, b) => b.rrfScore - a.rrfScore || a.url.localeCompare(b.url));
   const nonFiller = sortedAll.filter((r) => !r.isFiller);
-  const ranked = (nonFiller.length >= maxResults ? nonFiller : sortedAll).slice(0, maxResults);
+  const pool = nonFiller.length >= maxResults ? nonFiller : sortedAll;
+  let ranked = pool.slice(0, maxResults);
 
-  // Normalize top RRF score into clean (0, 1] range while preserving relative ordering.
+  // Optional cross-encoder rerank of the fused head (Go builds the request and blends the reply via WASM; this only
+  // sends it). Any failure keeps the fused order and is reported in `rerank.fallback`.
+  const rerankChoice = resolveSearchRerankModel(payload.rerank, env);
+  let rerankInfo: { model: string; applied: boolean; candidates: number; latencyMs: number; fallback?: string } | undefined;
+  let blendedScores: Map<(typeof pool)[number], number> | undefined;
+  if (payload.rerank !== undefined && payload.rerank !== false && !env.OPENROUTER_API_KEY?.trim()) {
+    unhonoredOptions.push('rerank');
+  }
+  if (rerankChoice && pool.length >= 2) {
+    const rerankStarted = Date.now();
+    const head = pool.slice(0, 25);
+    let fallback: string | undefined;
+    let candidateCount = 0;
+    const prep = callCoreWasm<{ ok: boolean; body?: string; n?: number; endpoint?: string; error?: string }>(
+      'rerank_prepare',
+      { model: rerankChoice.model, query, candidates: head.map((e) => ({ title: e.title, url: e.url, snippet: e.content })) },
+    );
+    if (prep.ok && prep.body && prep.n && prep.endpoint) {
+      candidateCount = prep.n;
+      try {
+        const resp = await providerFetchFn(prep.endpoint, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
+          body: prep.body,
+          signal: AbortSignal.timeout(SEARCH_RERANK_TIMEOUT_MS),
+        });
+        if (resp.ok) {
+          const blend = callCoreWasm<{ ok: boolean; order?: number[]; scores?: number[]; error?: string }>('rerank_blend', {
+            n: prep.n,
+            reply: await resp.text(),
+            weight: 0,
+          });
+          if (blend.ok && blend.order && blend.scores && blend.order.length === prep.n) {
+            const reordered = blend.order.map((i) => head[i]!);
+            blendedScores = new Map(reordered.map((e, j) => [e, blend.scores![blend.order![j]!]!]));
+            ranked = [...reordered, ...pool.slice(prep.n)].slice(0, maxResults);
+          } else {
+            fallback = blend.error ?? 'invalid_reply';
+          }
+        } else {
+          fallback = `http_${resp.status}`;
+        }
+      } catch (err) {
+        fallback = err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed';
+      }
+    } else {
+      fallback = prep.error ?? 'prepare_failed';
+      if (rerankChoice.explicit) unhonoredOptions.push('rerank');
+    }
+    rerankInfo = {
+      model: rerankChoice.model,
+      applied: blendedScores !== undefined,
+      candidates: candidateCount,
+      latencyMs: Date.now() - rerankStarted,
+      ...(fallback ? { fallback } : {}),
+    };
+    setActiveSpanAttribute('search.rerank.model', rerankChoice.model, activeTracer ?? undefined);
+    setActiveSpanAttribute('search.rerank.applied', rerankInfo.applied, activeTracer ?? undefined);
+    setActiveSpanAttribute('search.rerank.latency_ms', rerankInfo.latencyMs, activeTracer ?? undefined);
+    if (fallback) setActiveSpanAttribute('search.rerank.fallback', fallback, activeTracer ?? undefined);
+  }
+
+  // Normalize top RRF score into clean (0, 1] range while preserving relative ordering (reranked hits carry their
+  // blended score instead).
   const maxRrf = ranked[0]?.rrfScore ?? 1;
   const results: SearchResultEntry[] = ranked.map((r) => ({
     title: r.title,
     // The provider's real URL (e.g. with its trailing slash) so clients and enrichment skip a redirect + politeness pause.
     url: r.fetchUrl ?? r.url,
     content: r.content,
-    score: Number(Math.min(1, (r.rrfScore / Math.max(maxRrf, 1e-6)) * 0.95).toFixed(4)),
+    score: Number(
+      (blendedScores?.has(r)
+        ? Math.min(1, blendedScores.get(r)!)
+        : Math.min(1, (r.rrfScore / Math.max(maxRrf, 1e-6)) * 0.95)
+      ).toFixed(4),
+    ),
     provider: r.providers[0]!,
     providers: r.providers,
     ...(r.canonicalTitle ? { canonicalTitle: r.canonicalTitle } : {}),
@@ -2042,6 +2134,7 @@ export async function executeSearchCall(params: {
         : {}),
       ...(unhonoredOptions.length > 0 ? { unhonoredOptions } : {}),
       ...(providerErrors.length > 0 ? { providerErrors } : {}),
+      ...(rerankInfo ? { rerank: rerankInfo } : {}),
     },
   };
   };

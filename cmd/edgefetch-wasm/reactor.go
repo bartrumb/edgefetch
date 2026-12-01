@@ -17,6 +17,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/rerank"
 )
 
 const (
@@ -1213,6 +1214,44 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			out["headers"] = m.Headers
 		}
 		return out, nil
+
+	case "rerank_prepare":
+		// Builds the OpenRouter /api/v1/rerank body for the first rerank.Head(n) fused search hits; the Worker only
+		// sends it. An unsupported model, empty query or fewer than two hits returns ok=false (keep fused order).
+		var p struct {
+			Model      string             `json:"model"`
+			Query      string             `json:"query"`
+			Candidates []rerank.Candidate `json:"candidates"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		body, err := rerank.BuildRequest(p.Model, p.Query, p.Candidates)
+		if err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		return map[string]any{"ok": true, "body": string(body), "n": rerank.Head(len(p.Candidates)), "endpoint": rerank.Endpoint}, nil
+
+	case "rerank_blend":
+		// Validates the rerank reply and returns the blended order of the n candidates sent (indexes into the fused
+		// order). A malformed reply returns ok=false so the Worker keeps the fused order.
+		var p struct {
+			N      int     `json:"n"`
+			Reply  string  `json:"reply"`
+			Weight float64 `json:"weight"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		scores, err := rerank.ParseResponse([]byte(p.Reply), p.N)
+		if err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		order, blended := rerank.Blend(p.N, scores, p.Weight)
+		return map[string]any{"ok": true, "order": order, "scores": blended}, nil
+
+	case "rerank_models":
+		return map[string]any{"models": rerank.AllowedModels(), "default": rerank.DefaultModel}, nil
 
 	case "twin_needs_companion":
 		var p struct {

@@ -312,6 +312,7 @@ func buildGoHubOpenAPISpec(origin string) map[string]any {
 						"formats":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "default": []string{"markdown"}},
 						"renderMode":      map[string]any{"type": "string", "enum": []string{"off", "auto", "always", "browser"}, "default": "auto"},
 						"onlyMainContent": map[string]any{"type": "boolean", "default": true},
+						"includeImages":   map[string]any{"type": "boolean", "default": true, "description": "Include content images >=100px (set false to omit inline image links)."},
 						"query":           map[string]any{"type": "string"},
 						"maxChars":        map[string]any{"type": "integer", "minimum": 500, "maximum": 500000},
 						"target":          map[string]any{"type": "string", "enum": []string{"auto", "agent", "container"}, "default": "auto"},

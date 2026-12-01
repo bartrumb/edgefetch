@@ -27,6 +27,7 @@ type ScrapeRequest struct {
 	URL             string                   `json:"url"`
 	Formats         []any                    `json:"formats,omitempty"`
 	OnlyMainContent *bool                    `json:"onlyMainContent,omitempty"`
+	IncludeImages   *bool                    `json:"includeImages,omitempty"`
 	RenderMode      string                   `json:"renderMode,omitempty"`
 	WaitFor         int                      `json:"waitFor,omitempty"`
 	WaitForMs       int                      `json:"waitForMs,omitempty"`
@@ -193,7 +194,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		MaxSeconds: 45,
 		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true), DiscoverLlms: crawl.Bool(true)},
 		Requests: []crawl.Request{{
-			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IfNoneMatch: revalETag,
+			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IncludeImages: req.IncludeImages, IfNoneMatch: revalETag,
 			DiscoverLlms: crawl.Bool(true), Query: req.Query, RenderMode: req.RenderMode, WaitForMs: waitMs, Mobile: req.Mobile, Interact: interactSpec,
 		}},
 	}
@@ -343,7 +344,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		}
 		if md == "" {
 			doc := extract.ExtractHTMLDocumentFull(rawBody, extract.FullExtractOptions{
-				BaseURL: finalURL, OnlyMainContent: onlyMain, IncludeImages: true,
+				BaseURL: finalURL, OnlyMainContent: onlyMain, IncludeImages: req.IncludeImages == nil || *req.IncludeImages,
 			})
 			md = extract.SanitizeScrapedMarkdown(doc.Markdown)
 			if md == "" && hydrationOut != nil {

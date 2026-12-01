@@ -29,6 +29,8 @@ Site adapters sit in **Ring 1** of EdgeFetch's two-ring security model (see **[d
 
 ## 2. Authoring Workflow (`adapter:new` + `adapter:test --record`)
 
+To have a coding agent write and test an adapter for you, use the prompt in [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-PROMPT.md).
+
 ### Option A — Pre-Fetch Public JSON / XML / Markdown Twin (`match` + `twin` + `extract`)
 
 ```bash
@@ -139,12 +141,12 @@ htmlRoutes:
 ```bash
 cd hub
 
-# Compile & validate all 57 manifests in internal/extract/manifests/*.yaml -> compiled.json:
+# Compile & validate every manifest in internal/extract/manifests/*.yaml -> compiled.json:
 npm run adapter:compile
 
 # Polite live test (checks /robots.txt + Content-Signal first, previews Markdown, and writes fixture JSON):
 npm run adapter:test rubygems https://rubygems.org/gems/rails --record
 
-# Run schema validation + fixture checks + >100 KB linear-time (< 50ms/case) bulkhead fuzzer across all 57 adapters:
+# Run schema validation + fixture checks + >100 KB linear-time (< 50ms/case) bulkhead fuzzer across all adapters:
 npm run adapter:test
 ```

@@ -1,0 +1,450 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "brave",
+      "name": "Brave Search",
+      "secret": "BRAVE_API_KEY",
+      "auth": {
+        "header": "x-subscription-token"
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "timeoutMs": 12000,
+        "minGapMs": 1050,
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "count",
+            "value": "{count}"
+          },
+          {
+            "name": "freshness",
+            "value": "{timeRange}"
+          },
+          {
+            "name": "country",
+            "value": "{COUNTRY}"
+          },
+          {
+            "name": "search_lang",
+            "value": "{language}"
+          },
+          {
+            "name": "extra_snippets",
+            "value": "true",
+            "optional": true
+          }
+        ],
+        "retryWithoutOptionalOn": [
+          400,
+          422
+        ],
+        "count": {
+          "min": 1,
+          "max": 20
+        },
+        "timeRange": {
+          "day": "pd",
+          "week": "pw",
+          "month": "pm",
+          "year": "py"
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": "web.results",
+            "url": "url",
+            "title": "title",
+            "snippet": "description",
+            "extraSnippets": "extra_snippets",
+            "compose": true,
+            "dates": [
+              "page_age",
+              "age"
+            ]
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.005,
+        "basis": "Data for AI plan list price, $5 per 1,000 queries"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": true,
+        "freshness": "high"
+      }
+    },
+    {
+      "id": "ceramic",
+      "name": "Ceramic",
+      "secret": "CERAMIC_API_KEY",
+      "auth": {
+        "header": "authorization",
+        "prefix": "Bearer "
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://api.ceramic.ai/search",
+        "timeoutMs": 15000,
+        "minGapMs": 50,
+        "query": {
+          "maxWords": 50
+        },
+        "params": [
+          {
+            "name": "query",
+            "value": "{query}"
+          },
+          {
+            "name": "maxResults",
+            "value": "{count}"
+          },
+          {
+            "name": "maxDescriptionLength",
+            "value": 2000
+          }
+        ],
+        "count": {
+          "min": 1,
+          "max": 20
+        }
+      },
+      "response": {
+        "retryAfterBodyField": "retry_after_seconds",
+        "lists": [
+          {
+            "path": "result.results",
+            "url": "url",
+            "title": "title",
+            "snippet": "description",
+            "snippetMaxChars": 2000
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.005,
+        "basis": "estimate; billed on the caller's Ceramic account"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": false,
+        "freshness": "low"
+      }
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Web Search",
+      "secret": "CLOUDFLARE_WEBSEARCH_API_TOKEN",
+      "auth": {
+        "header": "authorization",
+        "prefix": "Bearer "
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/accounts/{var.accountId}/ai/websearch/",
+        "timeoutMs": 15000,
+        "minGapMs": 50,
+        "query": {
+          "maxChars": 1024
+        },
+        "params": [
+          {
+            "name": "query",
+            "value": "{query}"
+          },
+          {
+            "name": "provider",
+            "value": "{var.engine}"
+          },
+          {
+            "name": "limit",
+            "value": "{count}"
+          },
+          {
+            "name": "byokAlias",
+            "value": "{var.byokAlias}"
+          },
+          {
+            "name": "options",
+            "value": {
+              "gateway": {
+                "id": "{var.gatewayId}"
+              }
+            },
+            "rest": true
+          },
+          {
+            "name": "gatewayId",
+            "value": "{var.gatewayId}",
+            "binding": true
+          }
+        ],
+        "count": {
+          "min": 1,
+          "max": 10
+        },
+        "binding": "AI.websearch",
+        "vars": {
+          "accountId": {
+            "pattern": "^[0-9a-fA-F]{32}$",
+            "requiredForRest": true
+          },
+          "engine": {
+            "enum": [
+              "ceramic",
+              "exa",
+              "linkup"
+            ],
+            "default": "ceramic"
+          },
+          "gatewayId": {
+            "default": "default"
+          },
+          "byokAlias": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": [
+              "items",
+              "result.items"
+            ],
+            "url": "url",
+            "title": "title",
+            "snippet": "description",
+            "snippetMaxChars": 2000
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.005,
+        "basis": "estimate; billed through AI Gateway credits unless a BYOK alias is set"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": false,
+        "freshness": "low"
+      }
+    },
+    {
+      "id": "searxng",
+      "name": "SearXNG",
+      "request": {
+        "method": "GET",
+        "url": "{var.baseUrl}/search",
+        "timeoutMs": 12000,
+        "minGapMs": 50,
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "format",
+            "value": "json"
+          },
+          {
+            "name": "time_range",
+            "value": "{timeRange}"
+          },
+          {
+            "name": "categories",
+            "value": "{category}"
+          },
+          {
+            "name": "language",
+            "value": "{language}"
+          }
+        ],
+        "timeRange": {
+          "day": "day",
+          "week": "week",
+          "month": "month",
+          "year": "year"
+        },
+        "vars": {
+          "baseUrl": {
+            "required": true,
+            "httpBase": true
+          }
+        }
+      },
+      "response": {
+        "maxItemsPerCount": 2,
+        "lists": [
+          {
+            "path": "results",
+            "url": "url",
+            "title": "title",
+            "snippet": "content"
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0,
+        "basis": "self-hosted"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": true,
+        "freshness": "normal"
+      }
+    },
+    {
+      "id": "serper",
+      "name": "Serper (Google)",
+      "secret": "SERPER_API_KEY",
+      "auth": {
+        "header": "x-api-key"
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "timeoutMs": 12000,
+        "minGapMs": 50,
+        "query": {
+          "siteFromSingleIncludeDomain": true
+        },
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "num",
+            "value": 10
+          },
+          {
+            "name": "tbs",
+            "value": "{timeRange}"
+          },
+          {
+            "name": "gl",
+            "value": "{country}"
+          },
+          {
+            "name": "hl",
+            "value": "{language}"
+          }
+        ],
+        "timeRange": {
+          "day": "qdr:d",
+          "week": "qdr:w",
+          "month": "qdr:m",
+          "year": "qdr:y"
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": "knowledgeGraph",
+            "single": true,
+            "url": "website",
+            "title": "title",
+            "snippet": "description",
+            "fetchUrl": false
+          },
+          {
+            "path": "organic",
+            "url": "link",
+            "title": "title",
+            "snippet": "snippet",
+            "compose": true,
+            "dates": [
+              "date"
+            ]
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.001,
+        "basis": "1 credit per query at num <= 10 (list price, 50k-credit pack)"
+      },
+      "capabilities": {
+        "domainFilter": "site",
+        "timeRange": true,
+        "freshness": "high"
+      }
+    },
+    {
+      "id": "tavily",
+      "name": "Tavily",
+      "secret": "TAVILY_API_KEY",
+      "auth": {
+        "header": "authorization",
+        "prefix": "Bearer "
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "timeoutMs": 15000,
+        "minGapMs": 50,
+        "params": [
+          {
+            "name": "query",
+            "value": "{query}"
+          },
+          {
+            "name": "max_results",
+            "value": "{count}"
+          },
+          {
+            "name": "search_depth",
+            "value": "basic"
+          },
+          {
+            "name": "include_domains",
+            "value": "{includeDomains}"
+          },
+          {
+            "name": "exclude_domains",
+            "value": "{excludeDomains}"
+          },
+          {
+            "name": "time_range",
+            "value": "{timeRange}"
+          }
+        ],
+        "count": {
+          "min": 1,
+          "max": 10
+        },
+        "timeRange": {
+          "day": "day",
+          "week": "week",
+          "month": "month",
+          "year": "year"
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": "results",
+            "url": "url",
+            "title": "title",
+            "snippet": "content"
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.008,
+        "basis": "1 basic-search credit at the pay-as-you-go list price"
+      },
+      "capabilities": {
+        "domainFilter": "native",
+        "timeRange": true,
+        "freshness": "normal"
+      }
+    }
+  ]
+}

@@ -1,0 +1,515 @@
+package websearch
+
+import (
+	"math"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
+)
+
+// RRFK is the reciprocal-rank-fusion constant.
+const RRFK = 60.0
+
+// RerankHead is how many fused candidates a reranker sees (matches rerank.MaxCandidates).
+const RerankHead = 25
+
+// Item is one hit in a source list: a provider's result, an edge-map entry or a stored-collection hit.
+type Item struct {
+	URL      string  `json:"url"`
+	FetchURL string  `json:"fetchUrl,omitempty"`
+	Title    string  `json:"title"`
+	Snippet  string  `json:"snippet"`
+	IsFiller bool    `json:"isFiller,omitempty"`
+	Weight   float64 `json:"rrfWeight,omitempty"`
+}
+
+// List is one source's ranked hits.
+type List struct {
+	Provider string `json:"provider"`
+	Items    []Item `json:"items"`
+}
+
+// Filters scope results to the caller's domains and site: paths.
+type Filters struct {
+	IncludeDomains []string `json:"includeDomains"`
+	ExcludeDomains []string `json:"excludeDomains"`
+	SitePrefixes   []string `json:"sitePrefixes"`
+}
+
+// Entry is one fused result.
+type Entry struct {
+	URL            string   `json:"url"`
+	FetchURL       string   `json:"fetchUrl,omitempty"`
+	Title          string   `json:"title"`
+	Content        string   `json:"content"`
+	RRFScore       float64  `json:"rrfScore"`
+	Providers      []string `json:"providers"`
+	IsFiller       bool     `json:"isFiller,omitempty"`
+	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
+	Lang           string   `json:"lang,omitempty"`
+}
+
+// HostMatches reports whether host equals a rule domain or is a subdomain of one.
+func HostMatches(host string, domains []string) bool {
+	h := strings.TrimRight(strings.ToLower(host), ".")
+	for _, d := range domains {
+		if h == d || strings.HasSuffix(h, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchesSitePrefixes reports whether a URL falls under one of the site: path prefixes (true when there are none).
+func MatchesSitePrefixes(rawURL string, prefixes []string) bool {
+	if len(prefixes) == 0 {
+		return true
+	}
+	lower := strings.ToLower(rawURL)
+	for _, p := range prefixes {
+		if lower == p || strings.HasPrefix(lower, p+"/") || strings.HasPrefix(lower, p+"?") || strings.HasPrefix(lower, p+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func (f Filters) allows(rawURL string) (host string, ok bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Hostname() == "" {
+		return "", false
+	}
+	host = u.Hostname()
+	if len(f.IncludeDomains) > 0 && !HostMatches(host, f.IncludeDomains) {
+		return host, false
+	}
+	if len(f.ExcludeDomains) > 0 && HostMatches(host, f.ExcludeDomains) {
+		return host, false
+	}
+	return host, MatchesSitePrefixes(rawURL, f.SitePrefixes)
+}
+
+// CountMatching counts distinct result URLs across lists that pass the filters; the waterfall stops once it reaches
+// Plan.MinSatisfiedHits.
+func CountMatching(lists []List, f Filters) int {
+	seen := map[string]bool{}
+	for _, l := range lists {
+		for _, it := range l.Items {
+			if _, ok := f.allows(it.URL); ok {
+				seen[it.URL] = true
+			}
+		}
+	}
+	return len(seen)
+}
+
+// CountWikipediaArticles counts hits that are Wikipedia article URLs (the hub tries one direct title guess when none).
+func CountWikipediaArticles(lists []List) int {
+	n := 0
+	for _, l := range lists {
+		for _, it := range l.Items {
+			if extract.ParseWikipediaArticleURL(it.URL) != nil {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// CollectionHit is a stored-collection (BM25 / FTS) hit before shaping.
+type CollectionHit struct {
+	URL     string `json:"url"`
+	Title   string `json:"title"`
+	Heading string `json:"heading,omitempty"`
+	Snippet string `json:"snippet"`
+	Text    string `json:"text,omitempty"`
+}
+
+// ShapeCollectionHits canonicalizes, filters and dedupes stored-collection hits.
+func ShapeCollectionHits(hits []CollectionHit, f Filters) []Item {
+	out := []Item{}
+	seen := map[string]bool{}
+	for _, h := range hits {
+		canon, ok := CanonicalizeURL(h.URL)
+		if !ok || seen[canon] {
+			continue
+		}
+		if _, ok := f.allows(canon); !ok {
+			continue
+		}
+		seen[canon] = true
+		title := CleanText(firstNonEmptyStr(h.Title, h.Heading))
+		if title == "" {
+			title = HumanizeURLTitle(canon)
+		}
+		snippet := h.Snippet
+		if snippet == "" {
+			snippet = truncRunes(h.Text, 320)
+		}
+		out = append(out, Item{URL: canon, Title: title, Snippet: CleanText(snippet)})
+	}
+	return out
+}
+
+// MapEntry is one entry from the hub's site map (llms.txt, sitemap, homepage links).
+type MapEntry struct {
+	URL         string `json:"url"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Source      string `json:"source"`
+}
+
+var edgeMapStopwords = map[string]bool{
+	"the": true, "and": true, "for": true, "with": true, "from": true, "into": true, "that": true, "this": true,
+	"how": true, "what": true, "when": true, "where": true, "using": true,
+}
+
+// ShapeEdgeMapEntries turns site-map entries into ranked hits. Entries matching few of a multi-word query's terms are
+// weak filler (weight 0.2) so full-text hits from search engines and collections outrank them.
+func ShapeEdgeMapEntries(entries []MapEntry, spec EdgeMapSpec, hasExternal bool, domain string) []Item {
+	var tokens []string
+	seenTok := map[string]bool{}
+	for _, t := range strings.FieldsFunc(strings.ToLower(spec.FilterTerms), func(r rune) bool {
+		return !(unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_')
+	}) {
+		if len([]rune(t)) >= 2 && !edgeMapStopwords[t] && !seenTok[t] {
+			seenTok[t] = true
+			tokens = append(tokens, t)
+		}
+	}
+	out := []Item{}
+	for _, e := range entries {
+		src := e.Source
+		if src == "" {
+			src = "sitemap"
+		}
+		title, desc := CleanText(e.Title), CleanText(e.Description)
+		if src == "seed" || (src == "homepage" && title == "" && spec.FilterTerms == "") {
+			continue
+		}
+		canon, ok := CanonicalizeURL(e.URL)
+		if !ok || !MatchesSitePrefixes(canon, spec.SitePrefixes) {
+			continue
+		}
+		hay := strings.ToLower(canon + " " + title + " " + desc)
+		matched := 0
+		for _, t := range tokens {
+			if strings.Contains(hay, t) {
+				matched++
+			}
+		}
+		coverage := 1.0
+		if len(tokens) > 0 {
+			coverage = float64(matched) / float64(len(tokens))
+		}
+		weak := len(tokens) >= 3 && coverage < 0.5
+		weight := 1.0
+		switch {
+		case weak:
+			weight = 0.2
+		case hasExternal && src != "llms.txt":
+			weight = 0.8
+		}
+		snippet := desc
+		if snippet == "" && title != "" {
+			snippet = "Listed in " + src + " on " + domain
+		}
+		if title == "" {
+			title = HumanizeURLTitle(canon)
+		}
+		out = append(out, Item{URL: canon, Title: title, Snippet: snippet, IsFiller: CleanText(e.Title) == "" || weak, Weight: weight})
+	}
+	return out
+}
+
+// FuseInput is everything fusion needs.
+type FuseInput struct {
+	Lists             []List  `json:"lists"`
+	Filters           Filters `json:"filters"`
+	Query             string  `json:"query"`
+	WikipediaResolver bool    `json:"wikipediaResolver"`
+	MaxResults        int     `json:"maxResults"`
+}
+
+var (
+	reForeignLocaleSeg = regexp.MustCompile(`(?i)^/(ja|ko|zh(?:-[a-z]{2,4})?|es(?:-[a-z]{2})?|fr(?:-[a-z]{2})?|de(?:-[a-z]{2})?|pt(?:-[a-z]{2})?|ru|uk|pl|it|tr|vi|id|ar|nl|sv|cs|hu|th|he|hi|ro|el|da|fi|no)/`)
+	reEnLocaleSeg      = regexp.MustCompile(`(?i)^/en(?:-[a-z]{2})?/`)
+	reVersionSeg       = regexp.MustCompile(`(?i)^/(?:dev|latest|stable|main|v?\d+(?:\.\d+){0,2})/`)
+	reSyntheticSnippet = regexp.MustCompile(`(?i)^Listed in \S+ on \S+$`)
+	reNonASCII         = regexp.MustCompile(`[^\x00-\x7f]`)
+)
+
+// Fuse merges source lists with reciprocal-rank fusion (each list's weight / (k + rank)), drops hits outside the
+// filters (and non-article Wikipedia pages), merges snippets when engines agree, demotes foreign-locale mirrors of
+// English pages for English queries, and returns the candidate pool best-first: non-filler hits when there are enough
+// of them, at most max(MaxResults, RerankHead) long.
+func Fuse(in FuseInput) []Entry {
+	fused := map[string]*Entry{}
+	var orderKeys []string
+	for _, l := range in.Lists {
+		for rank, it := range l.Items {
+			itemURL := it.URL
+			host, err := hostOf(itemURL)
+			if err != nil {
+				continue
+			}
+			var wiki *extract.ParsedWikipediaArticle
+			if extract.IsWikipediaHost(host) {
+				if wiki = extract.ParseWikipediaArticleURL(itemURL); wiki == nil {
+					if in.WikipediaResolver {
+						continue
+					}
+				} else {
+					itemURL, host = wiki.CanonicalURL, wiki.Host
+				}
+			} else if in.WikipediaResolver {
+				continue
+			}
+			if len(in.Filters.IncludeDomains) > 0 && !HostMatches(host, in.Filters.IncludeDomains) {
+				continue
+			}
+			if len(in.Filters.ExcludeDomains) > 0 && HostMatches(host, in.Filters.ExcludeDomains) {
+				continue
+			}
+			if !MatchesSitePrefixes(itemURL, in.Filters.SitePrefixes) {
+				continue
+			}
+			weight := it.Weight
+			if weight == 0 {
+				weight = 1
+			}
+			add := weight / (RRFK + float64(rank+1))
+			if e, ok := fused[itemURL]; ok {
+				e.RRFScore += add
+				if e.FetchURL == "" && it.FetchURL != "" && itemURL == it.URL {
+					e.FetchURL = it.FetchURL
+				}
+				if !slices.Contains(e.Providers, l.Provider) {
+					e.Providers = append(e.Providers, l.Provider)
+				}
+				switch {
+				case it.Snippet != "" && (e.Content == "" || (reSyntheticSnippet.MatchString(e.Content) && !reSyntheticSnippet.MatchString(it.Snippet))):
+					e.Content = it.Snippet
+				case it.Snippet != "" && !reSyntheticSnippet.MatchString(it.Snippet) && !reSyntheticSnippet.MatchString(e.Content):
+					// Two engines returned this URL: keep both excerpts (deduplicated, capped).
+					e.Content = MergeSnippets(e.Content, it.Snippet)
+				}
+				if !it.IsFiller {
+					e.IsFiller = false
+					if it.Title != "" {
+						e.Title = it.Title
+					}
+				}
+				continue
+			}
+			e := &Entry{URL: itemURL, Title: it.Title, Content: it.Snippet, RRFScore: add, Providers: []string{l.Provider}, IsFiller: it.IsFiller}
+			if it.FetchURL != "" && itemURL == it.URL {
+				e.FetchURL = it.FetchURL
+			}
+			if wiki != nil {
+				if e.Title == "" {
+					e.Title = wiki.CanonicalTitle + " — Wikipedia"
+				}
+				e.CanonicalTitle, e.Lang = wiki.CanonicalTitle, wiki.Lang
+			}
+			fused[itemURL] = e
+			orderKeys = append(orderKeys, itemURL)
+		}
+	}
+	entries := make([]*Entry, 0, len(orderKeys))
+	for _, k := range orderKeys {
+		entries = append(entries, fused[k])
+	}
+
+	if preferEnglish(in.Query, in.Filters.SitePrefixes) && len(entries) > 1 {
+		englishKeys := map[string]bool{}
+		foreign := make([]bool, len(entries))
+		keys := make([]string, len(entries))
+		for i, e := range entries {
+			isForeign, key := localeKey(e.URL)
+			foreign[i], keys[i] = isForeign, key
+			if !isForeign {
+				englishKeys[key] = true
+			} else {
+				e.RRFScore *= 0.6
+			}
+		}
+		var primary, mirrors []*Entry
+		for i, e := range entries {
+			if foreign[i] && englishKeys[keys[i]] {
+				e.IsFiller = true
+				mirrors = append(mirrors, e)
+			} else {
+				primary = append(primary, e)
+			}
+		}
+		entries = append(primary, mirrors...)
+	}
+
+	slices.SortStableFunc(entries, func(a, b *Entry) int {
+		if a.RRFScore != b.RRFScore {
+			if b.RRFScore > a.RRFScore {
+				return 1
+			}
+			return -1
+		}
+		return strings.Compare(a.URL, b.URL)
+	})
+	pool := entries
+	var nonFiller []*Entry
+	for _, e := range entries {
+		if !e.IsFiller {
+			nonFiller = append(nonFiller, e)
+		}
+	}
+	if len(nonFiller) >= in.MaxResults {
+		pool = nonFiller
+	}
+	pool = pool[:min(len(pool), max(in.MaxResults, RerankHead))]
+	out := make([]Entry, len(pool))
+	for i, e := range pool {
+		out[i] = *e
+	}
+	return out
+}
+
+func preferEnglish(query string, prefixes []string) bool {
+	if reNonASCII.MatchString(query) || reForeignLocaleSeg.MatchString(query) {
+		return false
+	}
+	for _, p := range prefixes {
+		if u, err := url.Parse(p); err == nil && reForeignLocaleSeg.MatchString(u.Path) {
+			return false
+		}
+	}
+	return true
+}
+
+func localeKey(raw string) (bool, string) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false, strings.ToLower(raw)
+	}
+	p := u.Path
+	foreign := false
+	if loc := reForeignLocaleSeg.FindStringIndex(p); loc != nil {
+		foreign = true
+		p = p[loc[1]-1:]
+	} else if loc := reEnLocaleSeg.FindStringIndex(p); loc != nil {
+		p = p[loc[1]-1:]
+	}
+	if loc := reVersionSeg.FindStringIndex(p); loc != nil {
+		p = p[loc[1]-1:]
+	}
+	p = strings.TrimRight(p, "/")
+	if p == "" {
+		p = "/"
+	}
+	search := ""
+	if u.RawQuery != "" {
+		search = "?" + u.RawQuery
+	}
+	return foreign, strings.ToLower(u.Hostname()) + strings.ToLower(p) + search
+}
+
+// Result is one search result as returned to callers.
+type Result struct {
+	Title          string   `json:"title"`
+	URL            string   `json:"url"`
+	Content        string   `json:"content"`
+	Score          float64  `json:"score"`
+	Provider       string   `json:"provider"`
+	Providers      []string `json:"providers"`
+	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
+	Lang           string   `json:"lang,omitempty"`
+}
+
+// Finalize picks the top maxResults of the pool, in rerank order when one is given (indexes into the pool's first
+// len(order) entries, with blended scores), and scores them: blended scores as-is, else RRF normalized so the top hit
+// is 0.95.
+func Finalize(pool []Entry, maxResults int, order []int, blended []float64) []Result {
+	type scored struct {
+		e       Entry
+		blended float64
+		has     bool
+	}
+	ranked := make([]scored, 0, len(pool))
+	if len(order) > 0 && len(order) <= len(pool) && len(blended) >= len(order) {
+		used := map[int]bool{}
+		for _, idx := range order {
+			if idx < 0 || idx >= len(order) || used[idx] {
+				ranked = ranked[:0]
+				break
+			}
+			used[idx] = true
+			ranked = append(ranked, scored{pool[idx], blended[idx], true})
+		}
+		if len(ranked) == len(order) {
+			for _, e := range pool[len(order):] {
+				ranked = append(ranked, scored{e: e})
+			}
+		}
+	}
+	if len(ranked) == 0 {
+		for _, e := range pool {
+			ranked = append(ranked, scored{e: e})
+		}
+	}
+	ranked = ranked[:min(len(ranked), maxResults)]
+	maxRRF := 1.0
+	if len(ranked) > 0 {
+		maxRRF = ranked[0].e.RRFScore
+	}
+	out := make([]Result, 0, len(ranked))
+	for _, s := range ranked {
+		score := math.Min(1, s.e.RRFScore/math.Max(maxRRF, 1e-6)*0.95)
+		if s.has {
+			score = math.Min(1, s.blended)
+		}
+		u := s.e.URL
+		if s.e.FetchURL != "" {
+			u = s.e.FetchURL
+		}
+		provider := ""
+		if len(s.e.Providers) > 0 {
+			provider = s.e.Providers[0]
+		}
+		out = append(out, Result{
+			Title: s.e.Title, URL: u, Content: s.e.Content, Score: math.Round(score*1e4) / 1e4,
+			Provider: provider, Providers: s.e.Providers, CanonicalTitle: s.e.CanonicalTitle, Lang: s.e.Lang,
+		})
+	}
+	return out
+}
+
+func hostOf(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	if u.Hostname() == "" {
+		return "", url.InvalidHostError("")
+	}
+	return u.Hostname(), nil
+}
+
+func firstNonEmptyStr(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func truncRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
+}

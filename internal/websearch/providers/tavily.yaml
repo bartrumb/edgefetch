@@ -1,0 +1,31 @@
+# Tavily Search API. `search_depth: basic` is 1 credit, half of `advanced`.
+id: tavily
+name: Tavily
+secret: TAVILY_API_KEY
+auth:
+  header: authorization
+  prefix: "Bearer "
+request:
+  method: POST
+  url: https://api.tavily.com/search
+  timeoutMs: 15000
+  minGapMs: 50
+  params:
+    - { name: query, value: "{query}" }
+    - { name: max_results, value: "{count}" }
+    - { name: search_depth, value: basic }
+    - { name: include_domains, value: "{includeDomains}" }
+    - { name: exclude_domains, value: "{excludeDomains}" }
+    - { name: time_range, value: "{timeRange}" }
+  count: { min: 1, max: 10 }
+  timeRange: { day: day, week: week, month: month, year: year }
+response:
+  lists:
+    - { path: results, url: url, title: title, snippet: content }
+cost:
+  usdPerRequest: 0.008
+  basis: "1 basic-search credit at the pay-as-you-go list price"
+capabilities:
+  domainFilter: native
+  timeRange: true
+  freshness: normal

@@ -120,13 +120,10 @@ import {
 } from '../src/search-index';
 import { classifyWafAndChallenge } from '../src/waf';
 import {
-  canonicalizeSearchResultUrl,
   executeSearchCall,
-  extractEdgeMapDomains,
   resetSearchProviderPacingForTests,
   SEARCH_ENRICH_BUDGET_MS,
   SEARCH_ENRICH_MAX_FETCH_PER_HOST,
-  searchResultFetchUrl,
 } from '../src/web-search';
 
 function createMockOAuthStore() {
@@ -1123,8 +1120,6 @@ test('AGENT-5: M1-C agent-runner, llm, map-crawl, search-index, web-search, cata
   assert.equal(extCall.status, 200);
 
   resetSearchProviderPacingForTests();
-  assert.equal(canonicalizeSearchResultUrl('https://Example.COM/p/?utm_source=x&id=1#frag'), 'https://example.com/p?id=1');
-  assert.deepEqual(extractEdgeMapDomains('site:docs.example.com rust', []).domains, ['docs.example.com']);
   const wsRes = await executeSearchCall({
     payload: { query: 'site:docs.example.com guide', mode: 'rrf', limit: 5, includeAnswer: true, includeRawContent: true },
     env: { SERPER_API_KEY: 'serper-k', BRAVE_SEARCH_API_KEY: 'brave-k' },
@@ -1709,9 +1704,6 @@ test('AGENT-8: M1-C web-search.ts full coverage (Serper/Brave/Tavily/SearXNG, D1
   // 1. Validation & unconfigured 503
   assert.equal((await executeSearchCall({ payload: { query: '   ' }, env: {}, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 400);
   assert.equal((await executeSearchCall({ payload: { query: 'rust' }, env: {}, executeHubFetch: async () => ({ status: 200, via: 'cf', bodyText: '{}' }) })).status, 503);
-  assert.equal(canonicalizeSearchResultUrl('http://insecure.com/p'), null);
-  assert.equal(canonicalizeSearchResultUrl('not-a-url'), null);
-  assert.equal(extractEdgeMapDomains('site:docs.example.com/en/guide rust', ['extra.example.com', 'third.example.com']).domains.length, 0);
 
   // 2. All 4 providers (Serper + knowledgeGraph, Brave, Tavily, SearXNG) + timeRange + includeDomains/excludeDomains + D1 search_cache write & hit
   const mockSearchEnv = {
@@ -5736,15 +5728,7 @@ test('R12: search enrichment caps live fetches per host so one docs site cannot 
 });
 
 test('R13: search keeps the provider trailing slash for fetching while deduping on the slashless canonical key', async () => {
-  // Unit: only a path whose trailing slash canonicalization removed gets a distinct fetch URL.
-  assert.equal(
-    searchResultFetchUrl('https://Docs.Example.com/do/limits/?utm_source=x&v=2#top', 'https://docs.example.com/do/limits?v=2'),
-    'https://docs.example.com/do/limits/?v=2',
-  );
-  assert.equal(searchResultFetchUrl('https://docs.example.com/do/limits', 'https://docs.example.com/do/limits'), undefined);
-  assert.equal(searchResultFetchUrl('https://docs.example.com/', 'https://docs.example.com/'), undefined);
-  assert.equal(searchResultFetchUrl('not a url', 'https://docs.example.com/x'), undefined);
-
+  // Unit cases for the fetch URL live in Go (internal/websearch).
   const fetched: string[] = [];
   const hub = async (_t: string, bodyText: string) => {
     const parsed = JSON.parse(bodyText) as { requests?: Array<{ id?: string; url?: string }> };

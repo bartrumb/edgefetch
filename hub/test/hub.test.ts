@@ -185,9 +185,7 @@ import {
   TRANSIENT_RETENTION_MS,
 } from '../src/storage.ts';
 import {
-  canonicalizeSearchResultUrl,
   executeSearchCall,
-  extractEdgeMapDomains,
   resetSearchProviderPacingForTests,
 } from '../src/web-search.ts';
 import {
@@ -1287,17 +1285,7 @@ test('V2-5: status=0 local browser/transport error clears sticky host affinity a
 test('V2-6: executeSearchCall prioritizes edge-map on site: domains, fuses Serper (num:10) + Brave via RRF with URL dedupe, and falls back to Tavily basic only when needed', async () => {
   resetSearchProviderPacingForTests();
 
-  assert.equal(
-    canonicalizeSearchResultUrl('https://Docs.Example.com/manuals/m620/?utm_source=google&gclid=123&rev=2#page=4'),
-    'https://docs.example.com/manuals/m620?rev=2',
-  );
-  assert.deepEqual(extractEdgeMapDomains('site:velotricbike.com Discover 2 manual', []), {
-    domains: ['velotricbike.com'],
-    siteDomains: ['velotricbike.com'],
-    siteUrls: ['https://velotricbike.com/'],
-    sitePrefixes: [],
-    filterTerms: 'Discover 2 manual',
-  });
+  // URL canonicalization and site: parsing are unit-tested in Go (internal/websearch).
 
   // 1. Federated Serper + Brave + Edge-Map RRF fusion -> Tavily is NOT called when primary providers succeed!
   const apiCalls: Array<{ url: string; body?: unknown }> = [];

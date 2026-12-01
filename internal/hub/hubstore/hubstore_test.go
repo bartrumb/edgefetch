@@ -340,23 +340,38 @@ func TestExecuteWebSearchRRFAndOTLPSecretStripping(t *testing.T) {
 	_ = exp.Close()
 
 	results := out["results"].([]map[string]any)
-	if len(results) != 4 {
-		t.Fatalf("expected 4 deduplicated RRF results, got %d: %+v", len(results), results)
+	// Same policy as the Cloudflare hub (package websearch): Serper, Brave and SearXNG run in parallel; Tavily is the
+	// paid fallback and stays idle because those already returned enough results.
+	if len(results) != 3 {
+		t.Fatalf("expected 3 deduplicated RRF results, got %d: %+v", len(results), results)
 	}
 	top := results[0]
-	if top["url"] != "https://shared.example.com/article" || len(top["providers"].([]string)) != 4 {
-		t.Fatalf("expected shared canonical URL ranked #1 with 4 fused providers, got %+v", top)
+	if top["url"] != "https://shared.example.com/article/" || len(top["providers"].([]string)) != 4 {
+		t.Fatalf("expected the shared article ranked #1 with 4 fused sources, got %+v", top)
 	}
 	for _, r := range results {
 		if strings.Contains(r["title"].(string), "<script>") {
 			t.Fatalf("raw <script> leaked in search title: %q", r["title"])
 		}
+		if strings.Contains(r["url"].(string), "tavily-only") {
+			t.Fatalf("Tavily must not run when results are not thin: %+v", r)
+		}
+	}
+
+	// Thin results (Tavily alone configured, no collections): the fallback runs.
+	thin, err := ExecuteWebSearch(rootCtx, SearchConfig{TavilyAPIKey: secretTavily, OperatorClient: client},
+		SearchParams{Query: "rare query", Limit: 5})
+	if err != nil {
+		t.Fatalf("thin search: %v", err)
+	}
+	if tr := thin["results"].([]map[string]any); len(tr) != 1 || tr[0]["url"] != "https://tavily-only.example.com/post" {
+		t.Fatalf("Tavily fallback = %+v", thin)
 	}
 
 	otlpMu.Lock()
 	joinedOTLP := strings.Join(otlpPayloads, "\n")
 	otlpMu.Unlock()
-	for _, spanName := range []string{"edgefetch.search.searxng", "edgefetch.search.serper", "edgefetch.search.brave", "edgefetch.search.tavily"} {
+	for _, spanName := range []string{"edgefetch.search.searxng", "edgefetch.search.serper", "edgefetch.search.brave"} {
 		if !strings.Contains(joinedOTLP, spanName) {
 			t.Fatalf("missing expected span %q in OTLP export", spanName)
 		}

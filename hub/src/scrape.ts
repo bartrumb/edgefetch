@@ -211,6 +211,7 @@ import {
   escapeGfmTaskListCheckboxesLinear,
   escapeMarkdownFallbackLinear,
   extractHtmlAttributesBySelectors,
+  extractListRecords,
   extractStructuredProduct,
   isAsciiSpaceOrTabOnly,
   isDisallowedMarkdownLinkDestination,
@@ -1716,6 +1717,7 @@ export type ScrapeFormatInput =
   | 'links'
   | 'images'
   | 'branding'
+  | 'records'
   | 'llmsTxt'
   | 'screenshot'
   | 'changes'
@@ -9289,7 +9291,11 @@ export async function executeScrapeCall(params: {
   if (extractorIdOut) {
     setActiveSpanAttribute('edgefetch.adapter_id', extractorIdOut, activeTracer ?? undefined);
   }
-  const rawAdapterRecords = customShopifyDoc?.records ?? extracted?.records ?? nonEmptyUniversalRecords;
+  const rawAdapterRecords =
+    customShopifyDoc?.records ??
+    extracted?.records ??
+    nonEmptyUniversalRecords ??
+    (stringFormats.has('records') && isHtmlBody && rawBodyStr ? extractListRecords(rawBodyStr, finalUrl) : undefined);
   const urlSafeAdapterRecords = rawAdapterRecords !== undefined ? sanitizeRecordUrlsDeep(rawAdapterRecords) : undefined;
   const adapterRecordsOut =
     urlSafeAdapterRecords !== undefined

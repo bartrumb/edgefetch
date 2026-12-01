@@ -14,6 +14,7 @@ export type ScrapeFormat =
   | 'links'
   | 'images'
   | 'branding'
+  | 'records'
   | 'llmsTxt'
   | 'screenshot'
   | 'changes'

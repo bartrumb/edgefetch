@@ -179,6 +179,6 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"ok": true, "ownerUserId": res.OwnerUserID, "slug": res.Slug, "ref": res.Ref}, true, nil
 
 	default:
-		return nil, false, nil
+		return handleFleetRPC(op, payload)
 	}
 }

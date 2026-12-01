@@ -37,8 +37,11 @@ const (
 type HostState struct {
 	inFlight chan struct{}
 
-	mu                sync.Mutex
-	nextAllowed       time.Time
+	mu          sync.Mutex
+	nextAllowed time.Time
+	// penaltyUntil is the part of nextAllowed that comes from the origin asking us to slow down (Retry-After, a 429,
+	// or a throttle pause), as opposed to our own between-requests pause. Metadata probes honour only this part.
+	penaltyUntil      time.Time
 	rateLimitedUntil  time.Time
 	consecutiveErrors int
 	firstErrorAt      time.Time
@@ -96,6 +99,19 @@ func (h *HostState) WaitDelay(now time.Time) time.Duration {
 	return 0
 }
 
+// PenaltyDelay returns the remaining wait the origin itself asked for (Retry-After, a 429, or a throttle pause),
+// excluding the crawler's own between-requests pause. Small metadata probes (`/llms.txt`) wait only for this, the way
+// a `/robots.txt` check does not wait for the between-requests pause either.
+func (h *HostState) PenaltyDelay(now time.Time) time.Duration {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.lastSeen = now
+	if h.penaltyUntil.After(now) {
+		return h.penaltyUntil.Sub(now)
+	}
+	return 0
+}
+
 // CrawlDelay returns the cached `/robots.txt` `Crawl-delay` for this host (`0` when unset or expired).
 func (h *HostState) CrawlDelay(now time.Time) time.Duration {
 	h.mu.Lock()
@@ -122,8 +138,12 @@ func (h *HostState) SetRobots(now time.Time, entry *RobotsEntry, distressPause t
 	defer h.mu.Unlock()
 	h.robots = entry
 	if distressPause > 0 {
-		if until := now.Add(distressPause); until.After(h.nextAllowed) {
+		until := now.Add(distressPause)
+		if until.After(h.nextAllowed) {
 			h.nextAllowed = until
+		}
+		if until.After(h.penaltyUntil) {
+			h.penaltyUntil = until
 		}
 	}
 }
@@ -137,8 +157,12 @@ func (h *HostState) NoteRateLimit(now time.Time, wait time.Duration) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.lastSeen = now
-	if until := now.Add(wait); until.After(h.rateLimitedUntil) {
+	until := now.Add(wait)
+	if until.After(h.rateLimitedUntil) {
 		h.rateLimitedUntil = until
+	}
+	if until.After(h.penaltyUntil) {
+		h.penaltyUntil = until
 	}
 }
 
@@ -170,14 +194,22 @@ func (h *HostState) RecordOutcome(now time.Time, minPause, retryAfter time.Durat
 	if h.robots != nil && now.Before(h.robots.ExpiresAt) && h.robots.CrawlDelay > pause {
 		pause = h.robots.CrawlDelay
 	}
+	penalty := time.Duration(0)
 	if retryAfter > pause {
 		pause = retryAfter
+		penalty = retryAfter
 	} else if throttled && DefaultThrottlePause > pause {
 		pause = DefaultThrottlePause
+		penalty = DefaultThrottlePause
 	}
 	next := now.Add(pause)
 	if next.After(h.nextAllowed) {
 		h.nextAllowed = next
+	}
+	if penalty > 0 || status == 429 {
+		if p := now.Add(pause); p.After(h.penaltyUntil) {
+			h.penaltyUntil = p
+		}
 	}
 	if status == 429 {
 		if next.After(h.rateLimitedUntil) {

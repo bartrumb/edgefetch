@@ -176,6 +176,14 @@ func shouldDiscoverLlms(r Request, opts Options) bool {
 // runAuxiliaryFetch executes a polite secondary GET (`/llms.txt` or `<url>.md`) through `runRequestWithRedirects` so
 // URL policy (`c.allow`), per-host locks, per-host pacing, `robots.txt`, and manual redirect hops are strictly enforced.
 func (c *Crawler) runAuxiliaryFetch(ctx context.Context, targetURL, accept string, maxBytes int, opts Options) (Result, []byte, bool) {
+	return c.runAuxiliaryFetchProbe(ctx, targetURL, accept, maxBytes, opts, false)
+}
+
+// runAuxiliaryFetchProbe is runAuxiliaryFetch with metadataProbe set for small discovery files (`/llms.txt`): such a
+// probe skips the between-requests pause (as the `/robots.txt` check does) and does not extend it for the next
+// request, so a first-visit scrape no longer waits ~1 s before and after each probe. Origin-requested penalties,
+// robots.txt, the circuit breaker and a declared Crawl-delay still apply.
+func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept string, maxBytes int, opts Options, metadataProbe bool) (Result, []byte, bool) {
 	parsed, err := url.Parse(targetURL)
 	if err != nil {
 		return Result{}, nil, false
@@ -197,16 +205,21 @@ func (c *Crawler) runAuxiliaryFetch(ctx context.Context, targetURL, accept strin
 
 	minPause := time.Duration(opts.PauseMs) * time.Millisecond
 	maxJitter := time.Duration(opts.PauseJitterMs) * time.Millisecond
+	if metadataProbe {
+		// Do not push the host's next-allowed time out by a full pause after a tiny probe.
+		minPause, maxJitter = 0, 0
+	}
 	gap := time.Duration(opts.GapMs) * time.Millisecond
 	silentLog := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	res, cancelled := c.runRequestWithRedirects(
 		ctx,
 		Request{
-			ID:     "aux",
-			URL:    targetURL,
-			Kind:   classify.KindText,
-			Accept: accept,
+			ID:            "aux",
+			URL:           targetURL,
+			Kind:          classify.KindText,
+			Accept:        accept,
+			metadataProbe: metadataProbe,
 		},
 		auxOpts,
 		true,
@@ -274,7 +287,7 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Options) *extract.LlmsDocument {
 	for _, candidatePath := range []string{"/llms.txt", "/.well-known/llms.txt"} {
 		llmsURL := (&url.URL{Scheme: target.Scheme, Host: target.Host, Path: candidatePath}).String()
-		_, raw, ok := c.runAuxiliaryFetch(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts)
+		_, raw, ok := c.runAuxiliaryFetchProbe(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts, true)
 		if !ok {
 			continue
 		}

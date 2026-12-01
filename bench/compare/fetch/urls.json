@@ -16,7 +16,7 @@
   {"id": "hf-bert", "category": "model-card", "url": "https://huggingface.co/google-bert/bert-base-uncased", "gold": ["BERT base model (uncased)", "masked language modeling"]},
   {"id": "gh-go-readme", "category": "code-host", "url": "https://github.com/golang/go", "gold": ["The Go Programming Language", "BSD-style license"]},
   {"id": "recipe-budgetbytes", "category": "recipe", "url": "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", "gold": ["Cajun Chicken Pasta", "smoked paprika"]},
-  {"id": "shopify-allbirds", "category": "commerce", "url": "https://www.allbirds.com/products/mens-wool-runners", "gold": ["Wool Runner"]},
+  {"id": "shopify-allbirds", "category": "commerce", "url": "https://www.allbirds.com/products/mens-wool-runner-nz", "gold": ["Wool Runner"]},
   {"id": "civicplus-gulfshores", "category": "civic", "url": "https://www.gulfshoresal.gov/AgendaCenter", "gold": ["Agenda Center", "City Council"]},
   {"id": "courseleaf-unc", "category": "education", "url": "https://catalog.unc.edu/courses/comp/", "gold": ["COMP 110", "Introduction to Programming"]},
   {"id": "so-sorted-array", "category": "qa", "url": "https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array", "gold": ["branch prediction", "sorted array"], "goldVerifiedBy": "browser"},

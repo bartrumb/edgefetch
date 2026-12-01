@@ -42,6 +42,10 @@ type AgentToolExecutionOutput struct {
 	Evidence           []AgentEvidenceItem
 	DiscoveredAdapters []string
 	TraceSpan          *AgentTraceSpan
+	// ResultKind overrides head-vs-tail truncation of SummaryForLLM (default: ToolResultKindFor(name, OK)).
+	ResultKind ToolResultKind
+	// ArtifactID names a stored copy of the full output; truncated results then point the model at read_artifact.
+	ArtifactID string
 }
 
 // ToolExecutorFunc executes a single agent tool call (`scrape_url`, `web_search`, `map_site`, `interact_browser`,
@@ -76,6 +80,9 @@ type RunAgentLoopInput struct {
 	ConnectedMCPs         []ConnectedMCPServerSpec
 	RoutedMCPs            []string
 	PriorThread           *AgentRunRecord
+	// ToolResultBudget caps tool results fed back to the model (zero fields = DefaultToolResultMaxChars,
+	// DefaultToolResultMaxLines, DefaultStepToolResultMaxChars).
+	ToolResultBudget ToolResultBudget
 }
 
 // RunAgentLoop executes the complete /v1/agent state machine (initial BM25 adapter routing, multi-step BYO-LLM
@@ -468,7 +475,9 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 			if callLimit > 6 {
 				callLimit = 6
 			}
-			for _, tc := range llmRes.ToolCalls[:callLimit] {
+			stepCalls := llmRes.ToolCalls[:callLimit]
+			stepResults := make([]ToolResultInput, 0, len(stepCalls))
+			for _, tc := range stepCalls {
 				if cb.OnEvent != nil {
 					cb.OnEvent("agent.action", map[string]any{
 						"step":      step + 1,
@@ -477,15 +486,27 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 					})
 				}
 				tOut := dispatchTool(step+1, tc)
-				messages = append(messages, LLMMessage{
-					Role:       "tool",
-					ToolCallID: tc.ID,
-					Name:       tc.Name,
+				stepResults = append(stepResults, ToolResultInput{
+					ToolName:   tc.Name,
+					OK:         tOut.OK,
+					Kind:       tOut.ResultKind,
 					Content:    tOut.SummaryForLLM,
+					ArtifactID: tOut.ArtifactID,
 				})
 				if tOut.BudgetExhausted {
 					hitBudget = true
 				}
+			}
+			// Cap every result (and the step total) before it reaches the model; the tool-call id and name travel
+			// outside the capped content, so truncation can never drop them.
+			cappedResults := CapStepToolResults(stepResults, in.ToolResultBudget)
+			for i, tc := range stepCalls {
+				messages = append(messages, LLMMessage{
+					Role:       "tool",
+					ToolCallID: tc.ID,
+					Name:       tc.Name,
+					Content:    cappedResults[i],
+				})
 			}
 
 			persistIfAllowed()

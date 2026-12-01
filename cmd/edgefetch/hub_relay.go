@@ -16,7 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 )
 
-// newLocalHubRelay answers relay-hub requests with a full Go hub running in-process on this node, using the node's
+// newLocalHubRelay answers requests relayed by the hub with a full Go hub running in-process on this node, using the node's
 // own crawler and URL policy. The in-process hub is created on the first relayed request and authenticates with a
 // random per-process token that never leaves this process, so the hub's normal auth checks still run.
 func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *slog.Logger) agent.HubRelayFunc {

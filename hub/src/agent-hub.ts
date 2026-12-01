@@ -24,7 +24,7 @@
 import { resolveAdapterPolicyForUrl } from './adapter-policy';
 import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
-import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './relay/relay';
+import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
 
 export const DEFAULT_429_COOLDOWN_MS = 5 * 60_000; // 5m per-site/IP 429 cooldown when Retry-After is shorter/absent

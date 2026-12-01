@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildRelayRequest, isRelayRoute, MAX_RELAY_REQUEST_BYTES, relayReplyToResponse } from '../src/relay/relay.ts';
-
-test('relay Worker only relays the API surface', () => {
-  for (const p of ['/v1/scrape', '/v1/collections/x/search', '/mcp', '/mcp/', '/openapi.json']) assert.equal(isRelayRoute(p), true, p);
-  for (const p of ['/', '/admin', '/admin/api/secrets', '/agent/ws', '/agent/relay-reply', '/oauth/token', '/v2/scrape', '/healthz'])
-    assert.equal(isRelayRoute(p), false, p);
-});
+import { buildRelayRequest, MAX_RELAY_REQUEST_BYTES, relayReplyToResponse } from '../src/node-relay.ts';
 
 test('relay envelope forwards only allowlisted headers and base64 bodies within the limit', async () => {
   const req = new Request('https://relay.example/v1/scrape?x=1&y=2', {

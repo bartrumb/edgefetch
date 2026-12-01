@@ -47,7 +47,7 @@ Requires Python 3.11+, git and curl.
 **No OpenAI key or Bedrock access?** Collect with `--search-only` and grade with Claude instead:
 [`search/claude-grade/`](search/claude-grade/PROMPTS.md) packs the results into anonymized, shuffled batches,
 gives the harness's extraction and judging prompts word for word, and scores the verdicts. One grader for every
-endpoint keeps the comparison fair within a run, but the scores are not comparable with the published board.
+endpoint keeps the comparison fair within a run, but the scores are not comparable with the published board. Per-question verdicts from graded EdgeFetch runs are published in [`search/published/`](search/published/).
 
 ## Fetch track
 

@@ -1,0 +1,314 @@
+# Shared Go + TypeScript Declarative Site Adapter: Goodreads
+#
+# Source choice: Goodreads has no keyless machine-readable twin. Its developer API was retired in 2020, /api is
+# disallowed by robots.txt, and the legacy .xml/.json page suffixes need an OAuth key (HTTP 401). So this adapter is
+# post-fetch only (htmlRoutes) over the two page types robots.txt allows for "*": /book/show and /author/show.
+# robots.txt (checked 2026-12-01) has no "edgefetch" group and no Content-Signal line.
+#
+# Quirks:
+# - Book pages are a Next.js app. They carry a schema.org Book JSON-LD block (title, authors, rating, format, pages,
+#   language, awards, cover) and server-rendered data-testid markup for the rest (series, genres, publication date,
+#   description). Book pages sit behind an AWS WAF that sometimes answers non-browser clients with a challenge
+#   (HTTP 202, x-amzn-waf-action: challenge). EdgeFetch reports that challenge and does not solve it, so this route
+#   only runs when Goodreads serves the real page.
+# - Author pages are the older Rails layout with microdata (itemprop) and no JSON-LD. The full biography is in a
+#   hidden span[id^="freeTextauthor"]; short biographies only have the visible span[id^="freeTextContainerauthor"].
+# - requireVars make missing or changed pages (404, sign-in walls, layout changes) fail open to plain HTML extraction.
+id: goodreads
+name: Goodreads
+category: commerce-social
+description: Extracts Goodreads book pages (title, authors, series, rating and breakdown, format, publication, genres, awards, description) and author pages (born, died, website, genres, influences, rating totals, series, biography, popular books) from robots.txt-permitted HTML.
+domains:
+  - www.goodreads.com
+  - goodreads.com
+exampleUrls:
+  - https://www.goodreads.com/book/show/5907.The_Hobbit
+  - https://www.goodreads.com/author/show/656983.J_R_R_Tolkien
+
+htmlRoutes:
+  # 1. Book page: /book/show/<id>[.Title_Slug | -title-slug]
+  - match:
+      exactSegments: true
+      pathSegments:
+        - book
+        - show
+        - param: bookSlug
+          charset: pkg
+          minLen: 1
+          maxLen: 200
+    mode: dom
+    jsonLdTypes: [Book]
+    vars:
+      title:
+        jsonLdPaths: [name]
+        cssText: ['h1[data-testid="bookTitle"]']
+        trim: true
+      authors:
+        jsonLdPaths: [author]
+        cssAllText:
+          selector: ".ContributorLinksList span[data-testid=\"name\"]"
+          limit: 20
+          join: ", "
+        limit: 20
+        join: ", "
+      primaryAuthor:
+        jsonLdPaths: [author.0.name]
+        cssText: [".ContributorLinksList span[data-testid=\"name\"]"]
+      primaryAuthorUrl:
+        jsonLdPaths: [author.0.url]
+        cssAttr:
+          selector: ".ContributorLinksList a.ContributorLink"
+          attr: href
+      series:
+        cssText: [".BookPageTitleSection__title h3 a"]
+      seriesUrl:
+        cssAttr:
+          selector: ".BookPageTitleSection__title h3 a"
+          attr: href
+      ratingValue:
+        cssText: [".BookPageMetadataSection .RatingStatistics__rating"]
+        jsonLdPaths: [aggregateRating.ratingValue]
+      ratingSummary:
+        cssAttr:
+          selector: ".BookPageMetadataSection .RatingStatistics__meta"
+          attr: aria-label
+      ratingCount:
+        jsonLdPaths: [aggregateRating.ratingCount]
+      reviewCount:
+        jsonLdPaths: [aggregateRating.reviewCount]
+      ratingCounts:
+        template: "{ratingCount} ratings, {reviewCount} reviews"
+        whenVars: [ratingCount, reviewCount]
+      ratingLineLd:
+        template: "{ratingValue} ({ratingCounts})"
+        whenVars: [ratingValue, ratingCounts]
+        fallbackVar: ratingValue
+      ratingLine:
+        template: "{ratingValue} ({ratingSummary})"
+        whenVars: [ratingValue, ratingSummary]
+        fallbackVar: ratingLineLd
+      # Community rating histogram ("2,536,912 (54%)" per star level).
+      stars5:
+        cssText: ['[data-testid="labelTotal-5"]']
+      stars4:
+        cssText: ['[data-testid="labelTotal-4"]']
+      stars3:
+        cssText: ['[data-testid="labelTotal-3"]']
+      stars2:
+        cssText: ['[data-testid="labelTotal-2"]']
+      stars1:
+        cssText: ['[data-testid="labelTotal-1"]']
+      ratingHistogram:
+        template: "5 stars {stars5}; 4 stars {stars4}; 3 stars {stars3}; 2 stars {stars2}; 1 star {stars1}"
+        whenVars: [stars5, stars4, stars3, stars2, stars1]
+      pagesFormat:
+        cssText: ['p[data-testid="pagesFormat"]']
+      pagesLd:
+        jsonLdPaths: [numberOfPages]
+      formatLd:
+        jsonLdPaths: [bookFormat]
+      pagesFormatLd:
+        template: "{pagesLd} pages, {formatLd}"
+        whenVars: [pagesLd, formatLd]
+      format:
+        template: "{pagesFormat}"
+        whenVars: [pagesFormat]
+        fallbackVar: pagesFormatLd
+      published:
+        cssText: ['p[data-testid="publicationInfo"]']
+      language:
+        jsonLdPaths: [inLanguage]
+      isbn:
+        jsonLdPaths: [isbn]
+      awards:
+        jsonLdPaths: [awards]
+      genres:
+        cssAllText:
+          selector: "[data-testid=\"genresList\"] a .Button__labelItem"
+          limit: 20
+          join: ", "
+      cover:
+        jsonLdPaths: [image]
+        metaKeys: ["og:image"]
+      canonical:
+        metaKeys: ["og:url"]
+      description:
+        cssHtmlToMd: ['[data-testid="description"] .Formatted']
+      # og:description is cut at about 50 characters, so the summary comes from the description text itself.
+      descriptionShort:
+        cssText: ['[data-testid="description"] .Formatted']
+        metaKeys: ["og:description"]
+        sliceMax: 300
+    requireVars: [title, authors]
+    requireBulletsOrVars: [ratingValue, description]
+    titleTemplate: "{title}"
+    descriptionVar: descriptionShort
+    authorVar: authors
+    bullets:
+      - label: Author
+        template: "[{primaryAuthor}]({primaryAuthorUrl})"
+        whenVar: primaryAuthorUrl
+      - label: Contributors
+        template: "{authors}"
+        whenVar: authors
+      - label: Series
+        template: "[{series}]({seriesUrl})"
+        whenVar: seriesUrl
+      - label: Rating
+        template: "{ratingLine}"
+        whenVar: ratingLine
+      - label: Rating breakdown
+        template: "{ratingHistogram}"
+        whenVar: ratingHistogram
+      - label: Format
+        template: "{format}"
+        whenVar: format
+      - label: Published
+        template: "{published}"
+        whenVar: published
+      - label: Language
+        template: "{language}"
+        whenVar: language
+      - label: ISBN
+        template: "`{isbn}`"
+        whenVar: isbn
+      - label: Genres
+        template: "{genres}"
+        whenVar: genres
+      - label: Awards
+        template: "{awards}"
+        whenVar: awards
+      - label: Cover
+        template: "[Cover image]({cover})"
+        whenVar: cover
+    sections:
+      - heading: Description
+        textVar: description
+    preserveBodyLinksFromVar: description
+    linkTemplates:
+      - "{canonical}"
+      - "{primaryAuthorUrl}"
+      - "{seriesUrl}"
+
+  # 2. Author page: /author/show/<id>[.Name_Slug]
+  - match:
+      exactSegments: true
+      pathSegments:
+        - author
+        - show
+        - param: authorSlug
+          charset: pkg
+          minLen: 1
+          maxLen: 200
+    mode: dom
+    vars:
+      name:
+        cssText: ['h1.authorName span[itemprop="name"]', "h1.authorName"]
+        trim: true
+      bornPlace:
+        regexExtract:
+          source: clean_html
+          pattern: 'class="dataTitle">Born</div>\s*in ([^<]{1,200})<'
+          group: 1
+        trim: true
+      birthDate:
+        cssText: ['.dataItem[itemprop="birthDate"]']
+      deathDate:
+        cssText: ['.dataItem[itemprop="deathDate"]']
+      # Some authors have a birthplace but no birth date (and the reverse), so each half can stand alone.
+      bornSingle:
+        template: "{birthDate}"
+        whenVars: [birthDate]
+        fallbackVar: bornPlace
+      born:
+        template: "{birthDate}, {bornPlace}"
+        whenVars: [birthDate, bornPlace]
+        fallbackVar: bornSingle
+      # Influences: the full list is in a hidden span; short lists only have the visible container.
+      influences:
+        cssText: ['.dataItem span[style="display:none"]', '.dataItem span[id^="freeTextContainer"]']
+      website:
+        cssAttr:
+          selector: '.dataItem a[itemprop="url"]'
+          attr: href
+      genres:
+        cssAllText:
+          selector: '.dataItem a[href^="/genres/"]'
+          limit: 20
+          join: ", "
+      averageRating:
+        cssText: ['.hreview-aggregate span[itemprop="ratingValue"]']
+      ratingCount:
+        cssText: ['.hreview-aggregate span[itemprop="ratingCount"]']
+      reviewCount:
+        cssText: ['.hreview-aggregate span[itemprop="reviewCount"]']
+      distinctWorks:
+        cssText: ['.hreview-aggregate a[href^="/author/list/"]']
+      worksUrl:
+        cssAttr:
+          selector: '.hreview-aggregate a[href^="/author/list/"]'
+          attr: href
+      worksLink:
+        template: "https://www.goodreads.com{worksUrl}"
+        whenVars: [worksUrl]
+      ratingLine:
+        template: "{averageRating} average from {ratingCount} ratings and {reviewCount} reviews"
+        whenVars: [averageRating, ratingCount, reviewCount]
+      bio:
+        cssHtmlToMd: ['span[id^="freeTextauthor"]', 'span[id^="freeTextContainerauthor"]']
+      bioShort:
+        metaKeys: ["og:description", description]
+        sliceMax: 300
+      # The author's top books (up to 10 rows): title, average rating, rating count, first published, editions.
+      # Plain-text sections are one paragraph, so the rows are joined with "; ".
+      books:
+        cssAllText:
+          selector: 'table.tableList td[width="100%"]'
+          limit: 30
+          join: "; "
+      series:
+        cssAllText:
+          selector: ".seriesDesc a.bookTitle"
+          limit: 20
+          join: "; "
+      canonical:
+        metaKeys: ["og:url"]
+    requireVars: [name]
+    requireBulletsOrVars: [averageRating, bio]
+    titleTemplate: "{name}"
+    descriptionVar: bioShort
+    bullets:
+      - label: Born
+        template: "{born}"
+        whenVar: born
+      - label: Died
+        template: "{deathDate}"
+        whenVar: deathDate
+      - label: Website
+        template: "{website}"
+        whenVar: website
+      - label: Genres
+        template: "{genres}"
+        whenVar: genres
+      - label: Influences
+        template: "{influences}"
+        whenVar: influences
+      - label: Rating
+        template: "{ratingLine}"
+        whenVar: ratingLine
+      - label: Works
+        template: "[{distinctWorks}]({worksLink})"
+        whenVar: worksLink
+      - label: Series
+        template: "{series}"
+        whenVar: series
+    sections:
+      - heading: Biography
+        textVar: bio
+      - heading: Popular books
+        textVar: books
+    preserveBodyLinksFromVar: bio
+    linkTemplates:
+      - "{canonical}"
+      - "{website}"
+      - "{worksLink}"

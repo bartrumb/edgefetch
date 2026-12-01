@@ -383,15 +383,23 @@ export function getWasmRuntimeMemStats(): { init: WasmGoMemStatsSnapshot; curren
 // Off unless a test turns it on: counts engine calls per op, so tests can prove a hot path makes none.
 let wasmCallCountsForTests: Map<string, number> | null = null;
 
-/** Test hook: start (true) or stop (false) counting `callCoreWasm` calls per op; returns the counts so far. */
+/**
+ * Test hook: start (true) or stop (false) counting engine calls per op; returns the counts so far. Every way into the
+ * engine is counted (`callCoreWasm*`, and RE2 compile/test/exec as `re2_compile`/`re2_test`/`re2_exec`), so a test
+ * that sees an empty map has proven the code path never started the Go runtime.
+ */
 export function countWasmCallsForTests(enable: boolean): Map<string, number> {
   const prev = wasmCallCountsForTests ?? new Map<string, number>();
   wasmCallCountsForTests = enable ? new Map<string, number>() : null;
   return prev;
 }
 
-export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: unknown): T {
+function noteWasmCallForTests(op: string): void {
   if (wasmCallCountsForTests) wasmCallCountsForTests.set(op, (wasmCallCountsForTests.get(op) ?? 0) + 1);
+}
+
+export function callCoreWasm<T = Record<string, unknown>>(op: string, payload: unknown): T {
+  noteWasmCallForTests(op);
   let reactor = getReactor();
   const reqBytes = utf8Encoder.encode(JSON.stringify({ op, payload }));
   if (reqBytes.byteLength > MAX_WASM_INPUT_BYTES) {
@@ -542,6 +550,7 @@ function writeMetaAndRawStrings(
  * Encodes UTF-8 directly into WASM linear memory via `TextEncoder.encodeInto` (no quote/backslash JSON escaping).
  */
 export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: unknown, rawStr: string): T {
+  noteWasmCallForTests(op);
   let reactor = getReactor();
   const metaBytes = utf8Encoder.encode(JSON.stringify({ op, meta }));
   let usedTotalLen = 0;
@@ -581,6 +590,7 @@ export function callCoreWasmRawMetaPair<T = Record<string, unknown>>(
   rawA: string,
   rawB: string,
 ): T {
+  noteWasmCallForTests(op);
   if (rawA.length + rawB.length > MAX_WASM_INPUT_BYTES) {
     throw new WasmInputBudgetExceededError(rawA.length + rawB.length);
   }
@@ -633,6 +643,7 @@ export function callCoreWasmRawMetaPair<T = Record<string, unknown>>(
 }
 
 export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, rawA: string, rawB: string): T {
+  noteWasmCallForTests(op);
   if (rawA.length + rawB.length > MAX_WASM_INPUT_BYTES) {
     throw new WasmInputBudgetExceededError(rawA.length + rawB.length);
   }
@@ -689,6 +700,7 @@ export function callCoreWasmRawPair<T = Record<string, unknown>>(op: string, raw
  * Neither the input nor the output goes through `JSON.stringify` / `JSON.parse`.
  */
 export function callCoreWasmRawString(op: string, meta: unknown, rawStr: string): string {
+  noteWasmCallForTests(op);
   let reactor = getReactor();
   const metaBytes = utf8Encoder.encode(JSON.stringify({ op, meta }));
   let usedTotalLen = 0;
@@ -755,6 +767,7 @@ export interface WasmRe2Compiled {
 }
 
 export function compileWasmRe2(re2Pattern: string): WasmRe2Compiled | null {
+  noteWasmCallForTests('re2_compile');
   let initReactor = getReactor();
   const patBytes = utf8Encoder.encode(re2Pattern);
   let handle: number;
@@ -785,6 +798,7 @@ export function compileWasmRe2(re2Pattern: string): WasmRe2Compiled | null {
 
   return {
     test(subject: string): boolean {
+      noteWasmCallForTests('re2_test');
       if (subject.length > MAX_WASM_INPUT_BYTES) {
         throw new WasmInputBudgetExceededError(subject.length);
       }
@@ -817,6 +831,7 @@ export function compileWasmRe2(re2Pattern: string): WasmRe2Compiled | null {
       return res === 1;
     },
     exec(subject: string): RegExpExecArray | null {
+      noteWasmCallForTests('re2_exec');
       if (subject.length > MAX_WASM_INPUT_BYTES) {
         throw new WasmInputBudgetExceededError(subject.length);
       }

@@ -68,8 +68,9 @@ var (
 
 // InteractAction describes a single deterministic browser interaction step (`firecrawl_interact` & `/scrape` inline `actions` parity).
 type InteractAction struct {
-	Type         string `json:"type"`                   // "click", "fill", "type", "write", "press", "wait", "scroll", "select", "navigate", "screenshot", "scrape", "executeJavascript", "pdf"
-	Selector     string `json:"selector,omitempty"`     // CSS selector for click/fill/type/select/scroll/wait
+	Type         string `json:"type"`                   // "click", "fill", "type", "write", "press", "wait", "scroll", "select", "hover", "observe", "navigate", "screenshot", "scrape", "executeJavascript", "pdf"
+	Selector     string `json:"selector,omitempty"`     // CSS selector for click/fill/type/select/scroll/wait/hover
+	Ref          int    `json:"ref,omitempty"`          // Element number from the last `observe` (alternative to Selector for click/fill/type/select/write/press/hover/scroll)
 	All          bool   `json:"all,omitempty"`          // Click every element matching Selector when true
 	Value        string `json:"value,omitempty"`        // Input value for fill/type/select/write
 	Text         string `json:"text,omitempty"`         // Alias for Value on write/type
@@ -103,6 +104,13 @@ type ActionResult struct {
 	DOMChanged bool   `json:"domChanged"`
 	FinalURL   string `json:"finalUrl,omitempty"`
 	Warning    string `json:"warning,omitempty"`
+	// Dispatch reports how a single-element click/hover reached the page: "trusted" (CDP Input.dispatchMouseEvent at
+	// the element's content-quad centre) or "synthetic" (DOM el.click() fallback).
+	Dispatch string `json:"dispatch,omitempty"`
+	// Elements is the numbered interactive-element list produced by `observe` (`[12] button "Add to cart"`).
+	Elements string `json:"elements,omitempty"`
+	// ElementCount is the number of visible interactive elements `observe` found (may exceed the listed cap).
+	ElementCount int `json:"elementCount,omitempty"`
 }
 
 // CapturedJSONResponse holds a bounded, same-origin HTTP 200 application/json XHR/Fetch payload
@@ -215,6 +223,8 @@ type retainedSession struct {
 	lastUsed                    time.Time
 	lastStatus                  int
 	lastHeaders                 http.Header
+	elementRefs                 map[int]elementRef // `observe` ref -> backendNodeId (cleared on top-level commit, frame commit/detach, or next observe)
+	elementRefsEpoch            int                // incremented by every `observe`; > 0 means refs were issued at least once
 }
 
 func canonicalURLOrigin(rawURL string) string {
@@ -701,10 +711,12 @@ func (s *retainedSession) noteFrameNavigated(rawParams json.RawMessage) {
 		s.setFrameOriginLocked(ev.Frame.ID, urlOrigin)
 		s.setFrameTaintedLocked(ev.Frame.ID, true)
 		s.sawUninjectedSubdoc = true
+		s.dropElementRefsForFrameLocked(ev.Frame.ID)
 		s.mu.Unlock()
 		return
 	}
 	s.mainFrameID = ev.Frame.ID
+	s.elementRefs = nil
 	if s.hasCommittedDoc || s.committedDocURL != "" {
 		s.stepRotated = true
 	}
@@ -831,6 +843,11 @@ func (s *retainedSession) noteFrameDetached(rawParams json.RawMessage) {
 	s.mu.Lock()
 	delete(s.frameOrigins, ev.FrameID)
 	delete(s.childFrames, ev.FrameID)
+	if ev.FrameID == s.mainFrameID {
+		s.elementRefs = nil
+	} else {
+		s.dropElementRefsForFrameLocked(ev.FrameID)
+	}
 	if ev.FrameID == s.mainFrameID {
 		// Keep detached mainFrameID marked tainted so late unload/keepalive requests on mainFrameID are blocked.
 		s.hasHarnessCommittedDoc = false
@@ -3334,6 +3351,15 @@ func (r *Renderer) runActionStep(
 	if kind == "click" || kind == "press" {
 		beforeSnap = captureActionDOMState(ctx, cdp, sess.cdpSessionID)
 	}
+	var (
+		dispatchMode  string
+		observeLines  string
+		observeTotal  int
+		usesObjectRef = act.Ref > 0
+	)
+	if usesObjectRef {
+		defer releaseActionObjects(context.WithoutCancel(ctx), cdp, sess.cdpSessionID)
+	}
 
 	switch kind {
 	case "wait":
@@ -3401,20 +3427,39 @@ func (r *Renderer) runActionStep(
 		}, nil
 
 	case "click":
-		if strings.TrimSpace(act.Selector) == "" {
-			return ActionResult{}, errors.New("click action requires selector")
+		if strings.TrimSpace(act.Selector) == "" && act.Ref <= 0 {
+			return ActionResult{}, errors.New("click action requires selector or ref")
 		}
 		tracker := newActionNavTracker(sess)
 		checkedIdx := 0
+		legacyJS := act.All && act.Ref <= 0
+		if !legacyJS {
+			objID, legacy, rErr := resolveActionObject(ctx, cdp, sess, act)
+			switch {
+			case rErr != nil:
+				return ActionResult{}, fmt.Errorf("click %s: %w", targetLabel(act), rErr)
+			case legacy:
+				legacyJS = true
+			default:
+				if act.Ref <= 0 {
+					defer releaseActionObjects(context.WithoutCancel(ctx), cdp, sess.cdpSessionID)
+				}
+				mode, cErr := pointerOnObject(ctx, cdp, sess, objID, true)
+				if cErr != nil {
+					return ActionResult{}, fmt.Errorf("click %s: %w", targetLabel(act), cErr)
+				}
+				dispatchMode = mode
+			}
+		}
 		var js string
-		if act.All {
+		if legacyJS && act.All {
 			js = fmt.Sprintf(`(() => {
 				const els = document.querySelectorAll(%s);
 				if (!els || els.length === 0) return "selector_not_found";
 				els.forEach((el) => { try { el.scrollIntoView({ block: "center" }); el.click(); } catch {} });
 				return "ok";
 			})()`, string(selJSON))
-		} else {
+		} else if legacyJS {
 			js = fmt.Sprintf(`(() => {
 				const el = document.querySelector(%s);
 				if (!el) return "selector_not_found";
@@ -3423,12 +3468,17 @@ func (r *Renderer) runActionStep(
 				return "ok";
 			})()`, string(selJSON))
 		}
-		res, err := evalString(ctx, cdp, sess.cdpSessionID, js)
-		if err != nil {
-			return ActionResult{}, err
-		}
-		if res != "ok" {
-			return ActionResult{}, fmt.Errorf("click %s: %s", act.Selector, res)
+		if legacyJS {
+			res, err := evalString(ctx, cdp, sess.cdpSessionID, js)
+			if err != nil {
+				return ActionResult{}, err
+			}
+			if res != "ok" {
+				return ActionResult{}, fmt.Errorf("click %s: %s", act.Selector, res)
+			}
+			if !act.All {
+				dispatchMode = "synthetic"
+			}
 		}
 		if err := r.watchActionEventsWindow(ctx, cdp, sess, events, tracker, &checkedIdx, actionNavWatchWindow); err != nil {
 			return ActionResult{}, err
@@ -3437,7 +3487,43 @@ func (r *Renderer) runActionStep(
 			return ActionResult{}, err
 		}
 
+	case "hover":
+		if strings.TrimSpace(act.Selector) == "" && act.Ref <= 0 {
+			return ActionResult{}, errors.New("hover action requires selector or ref")
+		}
+		objID, legacy, rErr := resolveActionObject(ctx, cdp, sess, act)
+		if rErr == nil && legacy {
+			rErr = errors.New("element could not be resolved")
+		}
+		if rErr != nil {
+			return ActionResult{}, fmt.Errorf("hover %s: %w", targetLabel(act), rErr)
+		}
+		if act.Ref <= 0 {
+			defer releaseActionObjects(context.WithoutCancel(ctx), cdp, sess.cdpSessionID)
+		}
+		mode, hErr := pointerOnObject(ctx, cdp, sess, objID, false)
+		if hErr != nil {
+			return ActionResult{}, fmt.Errorf("hover %s: %w", targetLabel(act), hErr)
+		}
+		dispatchMode = mode
+
+	case "observe":
+		lines, total, oErr := observePage(ctx, cdp, sess)
+		if oErr != nil {
+			return ActionResult{}, oErr
+		}
+		observeLines, observeTotal = lines, total
+
 	case "write":
+		if act.Ref > 0 {
+			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			if rErr != nil {
+				return ActionResult{}, fmt.Errorf("write %s: %w", targetLabel(act), rErr)
+			}
+			if _, fErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.focus(); return "ok"; }`); fErr != nil {
+				return ActionResult{}, fmt.Errorf("write %s: %w", targetLabel(act), fErr)
+			}
+		}
 		if effectiveVal != "" {
 			if err := cdp.call(ctx, sess.cdpSessionID, "Input.insertText", map[string]any{"text": effectiveVal}, nil); err != nil {
 				return ActionResult{}, err
@@ -3445,8 +3531,18 @@ func (r *Renderer) runActionStep(
 		}
 
 	case "fill", "type", "select":
+		if act.Ref > 0 {
+			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			if rErr != nil {
+				return ActionResult{}, fmt.Errorf("%s %s: %w", kind, targetLabel(act), rErr)
+			}
+			if _, fErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, fillObjectFn, effectiveVal); fErr != nil {
+				return ActionResult{}, fmt.Errorf("%s %s: %w", kind, targetLabel(act), fErr)
+			}
+			break
+		}
 		if strings.TrimSpace(act.Selector) == "" {
-			return ActionResult{}, fmt.Errorf("%s action requires selector", kind)
+			return ActionResult{}, fmt.Errorf("%s action requires selector or ref", kind)
 		}
 		js := fmt.Sprintf(`(() => {
 			const el = document.querySelector(%s);
@@ -3471,7 +3567,13 @@ func (r *Renderer) runActionStep(
 		spec := resolveCDPKeySpec(act.Key)
 		tracker := newActionNavTracker(sess)
 		checkedIdx := 0
-		if strings.TrimSpace(act.Selector) != "" {
+		if act.Ref > 0 {
+			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			if rErr != nil {
+				return ActionResult{}, fmt.Errorf("press %s: %w", targetLabel(act), rErr)
+			}
+			_, _ = callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.focus(); return "ok"; }`)
+		} else if strings.TrimSpace(act.Selector) != "" {
 			_, _ = evalString(ctx, cdp, sess.cdpSessionID, fmt.Sprintf(`(() => { document.querySelector(%s)?.focus(); return "ok"; })()`, string(selJSON)))
 		}
 		if spec.key == "Enter" && ctx.Err() == nil {
@@ -3571,7 +3673,13 @@ func (r *Renderer) runActionStep(
 		if strings.EqualFold(strings.TrimSpace(act.Direction), "up") {
 			dirSign = -1
 		}
-		if strings.TrimSpace(act.Selector) != "" {
+		if act.Ref > 0 {
+			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			if rErr != nil {
+				return ActionResult{}, fmt.Errorf("scroll %s: %w", targetLabel(act), rErr)
+			}
+			_, _ = callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.scrollIntoView({ behavior: "instant", block: "center" }); return "ok"; }`)
+		} else if strings.TrimSpace(act.Selector) != "" {
 			_, _ = evalString(ctx, cdp, sess.cdpSessionID, fmt.Sprintf(`(() => { document.querySelector(%s)?.scrollIntoView({ behavior: "instant", block: "center" }); return "ok"; })()`, string(selJSON)))
 		} else {
 			_, _ = evalString(ctx, cdp, sess.cdpSessionID, fmt.Sprintf(`(() => { window.scrollBy(0, %d * (window.innerHeight || 800)); return "ok"; })()`, dirSign))
@@ -3642,24 +3750,29 @@ func (r *Renderer) runActionStep(
 	}
 
 	pause := effectiveWaitMs
-	if pause <= 0 {
+	if pause <= 0 && kind != "observe" {
 		pause = 250
 	}
 	if pause > 5_000 {
 		pause = 5_000
 	}
-	t := time.NewTimer(time.Duration(pause) * time.Millisecond)
-	defer t.Stop()
-	select {
-	case <-t.C:
-	case <-ctx.Done():
-		return ActionResult{}, ctx.Err()
+	if pause > 0 {
+		t := time.NewTimer(time.Duration(pause) * time.Millisecond)
+		defer t.Stop()
+		select {
+		case <-t.C:
+		case <-ctx.Done():
+			return ActionResult{}, ctx.Err()
+		}
 	}
 
 	resDiag := ActionResult{
-		Index:  index,
-		Type:   kind,
-		Status: "ok",
+		Index:        index,
+		Type:         kind,
+		Status:       "ok",
+		Dispatch:     dispatchMode,
+		Elements:     observeLines,
+		ElementCount: observeTotal,
 	}
 	switch kind {
 	case "fill", "type", "select":

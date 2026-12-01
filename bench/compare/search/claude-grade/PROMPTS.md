@@ -11,7 +11,10 @@ python bench/compare/search/claude-grade/grade.py pack --run bench/compare/resul
 python bench/compare/search/claude-grade/grade.py judge-inputs --out bench/compare/results/grading
 # give each judgein-NN.json to a fresh agent with the judging prompt -> verdicts-NN.json
 python bench/compare/search/claude-grade/grade.py score --out bench/compare/results/grading --run bench/compare/results/search-<stamp>
+python bench/compare/search/claude-grade/grade.py export --out bench/compare/results/grading --run bench/compare/results/search-<stamp> --dest bench/compare/search/published/<folder> --label "<label>"
 ```
+
+`export` writes `summary.json` and `verdicts.csv` (keyed by `question_id` without copying question text, gold answers or third-party snippet text; see [`../published/README.md`](../published/README.md)).
 
 In Claude Code, ask it to run one subagent per batch with the prompts below, in parallel. Keep `key.json` away from
 the agents: extraction agents never see the gold answer or the endpoint, and judging agents never see the endpoint.

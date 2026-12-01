@@ -1,0 +1,28 @@
+{
+  "label": "EdgeFetch v2.8.40 production, 2026-12-01",
+  "grader": "Claude Sonnet, blind, PROMPTS.md",
+  "dataset": "openbenchmarks/OB-Company-News public split",
+  "endpoints": {
+    "edgefetch": {
+      "questions": 100,
+      "accuracy": 0.99,
+      "ar_at_1": 0.9,
+      "ar_at_5": 0.99,
+      "p50_latency_ms": 1588.5
+    },
+    "edgefetch_rerank_cohere": {
+      "questions": 100,
+      "accuracy": 0.99,
+      "ar_at_1": 0.96,
+      "ar_at_5": 1.0,
+      "p50_latency_ms": 1777.5
+    },
+    "edgefetch_rerank_voyage": {
+      "questions": 100,
+      "accuracy": 0.99,
+      "ar_at_1": 0.92,
+      "ar_at_5": 1.0,
+      "p50_latency_ms": 1993.0
+    }
+  }
+}

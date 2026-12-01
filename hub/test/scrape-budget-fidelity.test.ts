@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { cutMarkdownToSanitizerBudget, stripInvisibleSmugglingChars } from '../src/scrape-advanced';
+import { cutMarkdownToSanitizerBudget, extractListRecords, stripInvisibleSmugglingChars } from '../src/scrape-advanced';
 import {
   executeScrapeCall,
   finalizeScrapedMarkdown,
@@ -652,4 +652,30 @@ test('R19b: scrape asks for HTML (not origin Markdown) when a DOM site adapter i
   }
   assert.match(String(sentAccept.get('https://fccid.io/BCG-E3542A')), /^text\/html/, 'DOM-adapter host requests HTML');
   assert.match(String(sentAccept.get('https://example.com/docs/page')), /text\/markdown/, 'other hosts still prefer origin Markdown');
+});
+
+// formats: ["records"] without a site adapter: the shape-based extractor lives in Go (internal/extract/list_records*.go,
+// full fixtures there); this pins the WASM op name and payload shape the Worker relies on.
+test('extractListRecords returns Go WASM records for a list-shaped page', () => {
+  const html = `<html><body><main><ol class="results">
+<li class="result"><h3><a href="/a">First result about tide tables</a></h3><p>Daily high and low tide predictions for coastal harbours.</p></li>
+<li class="result"><h3><a href="/b">Second result about moon phases</a></h3><p>How the lunar cycle drives spring and neap tides each month.</p></li>
+<li class="result"><h3><a href="/c">Third result about storm surges</a></h3><p>Why low pressure systems raise sea levels along exposed coasts.</p></li>
+</ol></main></body></html>`;
+  const recs = extractListRecords(html, 'https://tides.example/search');
+  assert.ok(recs);
+  assert.equal(recs.length, 3);
+  assert.equal(recs[0]!.title, 'First result about tide tables');
+  assert.equal(recs[0]!.url, 'https://tides.example/a');
+  assert.equal(recs[0]!.depth, 0);
+});
+
+test('extractListRecords returns undefined for prose without a repeated group', () => {
+  const html = `<html><body><main><article><h1>On tides</h1>
+<p>Tides are the rise and fall of sea levels caused by the combined effects of the gravitational forces of the moon and sun.</p>
+<p>Most coastlines see two high tides and two low tides every lunar day, though the pattern varies widely by basin shape.</p>
+<p>Local geography can amplify the range dramatically, which is why some bays see tides of more than ten metres.</p>
+</article></main></body></html>`;
+  assert.equal(extractListRecords(html, 'https://tides.example/article'), undefined);
+  assert.equal(extractListRecords('', 'https://tides.example/'), undefined);
 });

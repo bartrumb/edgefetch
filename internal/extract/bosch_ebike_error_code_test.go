@@ -42,6 +42,10 @@ func TestBoschEbikeHelpErrorCodeURLsResolveToJSONTwin(t *testing.T) {
 		{"https://help.bosch-ebike.com/de/help-center/error/6A0004", "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=de"},
 		{"https://help.bosch-ebike.com/us/help-center/error/6A0004", "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=en"},
 		{"https://help.bosch-ebike.com/er/1C7549", "https://help.bosch-ebike.com/v2/error_code?externalID=1C7549&languageId=en"},
+		// Hash routes as shared from the Help Center SPA (hashRoutes: true).
+		{"https://help.bosch-ebike.com/#/help-center/error/503", "https://help.bosch-ebike.com/v2/error_code?externalID=503&languageId=en"},
+		{"https://help.bosch-ebike.com/#/help-center/error/523001", "https://help.bosch-ebike.com/v2/error_code?externalID=523001&languageId=en"},
+		{"https://help.bosch-ebike.com/#/de/help-center/error/6a0004", "https://help.bosch-ebike.com/v2/error_code?externalID=6A0004&languageId=de"},
 	}
 	for _, tc := range cases {
 		tw, ok := ResolveDeclarativeTwin(tc.url)
@@ -63,6 +67,11 @@ func TestBoschEbikeHelpErrorCodeURLsResolveToJSONTwin(t *testing.T) {
 		"https://help.bosch-ebike.com/en/help-center/error/6A0004/extra",
 		"https://help.bosch-ebike.com/en/help-center/errorcodes",
 		"https://www.bosch-ebike.com/en/help-center/error/6A0004",
+		// Fragments only count on the root path, and only on hashRoutes hosts.
+		"https://help.bosch-ebike.com/#/help-center/errorcodes",
+		"https://help.bosch-ebike.com/other/#/help-center/error/503",
+		"https://help.bosch-ebike.com/#help-center/error/503",
+		"https://www.bosch-ebike.com/#/help-center/error/503",
 	} {
 		if tw, ok := ResolveDeclarativeTwin(u); ok && tw.AdapterID == "bosch-ebike-help" {
 			t.Fatalf("%s: must not resolve the error-code twin, got %+v", u, tw)

@@ -699,12 +699,16 @@ type DeclarativeCatalogConfig struct {
 
 // DeclarativeAdapterManifest is the canonical shared Go + TypeScript declarative YAML v2 adapter contract.
 type DeclarativeAdapterManifest struct {
-	ID                   string                     `json:"id"`
-	Name                 string                     `json:"name"`
-	Category             string                     `json:"category"`
-	Description          string                     `json:"description"`
-	Domains              []string                   `json:"domains"`
-	UniversalEngine      bool                       `json:"universalEngine,omitempty"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Category        string   `json:"category"`
+	Description     string   `json:"description"`
+	Domains         []string `json:"domains"`
+	UniversalEngine bool     `json:"universalEngine,omitempty"`
+	// HashRoutes marks a hash-routed SPA host: a URL whose path is "/" and whose fragment starts with "/"
+	// (https://host/#/help-center/error/503) is matched as if the fragment were the path. Opt-in per adapter so
+	// fragments on other hosts never reach universal routes.
+	HashRoutes           bool                       `json:"hashRoutes,omitempty"`
 	ExampleURLs          []string                   `json:"exampleUrls"`
 	AuthMode             string                     `json:"auth_mode,omitempty"`
 	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`
@@ -2260,9 +2264,15 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 	}
 
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
+	hashURL, hashParts, hasHashRoute := hashRouteAsPathGo(u)
 	for _, adapter := range hostCandidates {
 		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts, opts); ok {
 			return match, true
+		}
+		if hasHashRoute && adapter.HashRoutes {
+			if match, ok := resolveManifestTwinOnParsedURL(adapter, hashURL, host, hashParts, opts); ok {
+				return match, true
+			}
 		}
 	}
 
@@ -2927,6 +2937,20 @@ func MergeTwinCompanion(rawJSON, field, companion string) (string, bool) {
 		return rawJSON, false
 	}
 	return string(out), true
+}
+
+// hashRouteAsPathGo rewrites a hash-routed SPA URL (path "/" or empty, fragment "/a/b?x=1") into the equivalent
+// path URL (https://host/a/b?x=1) for adapters that declare hashRoutes. It returns false for any other URL.
+func hashRouteAsPathGo(u *url.URL) (*url.URL, []string, bool) {
+	if u == nil || (u.Path != "" && u.Path != "/") || !strings.HasPrefix(u.Fragment, "/") || len(u.Fragment) > 2048 {
+		return nil, nil, false
+	}
+	routed, err := url.Parse("https://" + u.Host + u.Fragment)
+	if err != nil || routed.Host != u.Host || routed.Path == "" || routed.Path == "/" {
+		return nil, nil, false
+	}
+	routed.Fragment = ""
+	return routed, splitNonEmptyEscapedSegments(routed.EscapedPath()), true
 }
 
 // sameURLHostGo reports whether two absolute URLs share a hostname (case-insensitive), so a declared twin

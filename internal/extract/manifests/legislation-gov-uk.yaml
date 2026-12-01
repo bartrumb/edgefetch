@@ -1,0 +1,171 @@
+# Shared Go + TypeScript Declarative Site Adapter: legislation.gov.uk (UK National Archives)
+#
+# Source choice (htmlRoutes over server-rendered HTML, option d):
+# - robots.txt (User-agent: *) allows these pages; it only disallows */data.pdf, */data.docx and /defralex,
+#   sets Crawl-delay: 5 and has no Content-Signal line. Content is Open Government Licence v3.0.
+# - The site does serve keyless machine-readable twins (data.xml CLML, data.akn Akoma Ntoso, data.html, data.xht,
+#   data.feed), but none fits a twin here: EdgeFetch twins are JSON or text only, and the HTML twins drop facts a
+#   reader needs. data.html titles itself with the bare URI ("http://www.legislation.gov.uk/id/ukpga/2010/15")
+#   instead of "Equality Act 2010", neither data.html nor data.xht carries the "up to date with all changes known
+#   to be in force on or before <date>" status or the list of changes not yet applied, and contents/data.html
+#   returns the whole Act (650+ KB) instead of the table of contents the caller asked for.
+# - The HTML page itself is server-rendered with stable ids (#pageTitle, #breadCrumb, #statusWarning,
+#   #infoSection, #viewLegContents) that the site has used for over a decade, so CSS selectors keep every fact and
+#   drop the search form, print/opening-option dialogs, help text and footer that plain extraction returns.
+#
+# Quirks:
+# - Revised versions show #statusWarning ("... is up to date with all changes known to be in force on or before
+#   <date>"); original "/enacted" or "/made" versions show #infoSection ("This is the original version ...").
+# - Pre-1963 Acts use regnal years (/ukpga/Geo5/12-13/22), so year and number take letters and dashes.
+# - #viewLegContents holds the provision text on provision pages and the nested table of contents on /contents
+#   pages; a missing page (404) has no #viewLegContents, so requireVars fails open to normal HTML extraction.
+id: legislation-gov-uk
+name: legislation.gov.uk
+category: public-records
+description: "Extracts UK legislation (Acts, statutory instruments, devolved and EU-derived legislation) from legislation.gov.uk: title, citation trail, revision status, unapplied changes, and the provision text or table of contents."
+domains:
+  - www.legislation.gov.uk
+  - legislation.gov.uk
+auth_mode: html
+min_interval_ms: 5000
+exampleUrls:
+  - https://www.legislation.gov.uk/ukpga/2018/12/contents
+  - https://www.legislation.gov.uk/ukpga/2010/15/section/4
+  - https://www.legislation.gov.uk/uksi/2018/1144/contents/made
+
+htmlRoutes:
+  - id: legislation-gov-uk-document
+    match:
+      exactSegments: false
+      # Every path segment: letters, digits, dash or underscore (dates like 2020-01-01, crossheading slugs, regnal
+      # years). Excludes data.* format URLs, which are not HTML pages.
+      allSegmentsCharset: alnum_dash
+      maxSegments: 12
+      pathSegments:
+        - param: type
+          charset: alnum
+          minLen: 2
+          maxLen: 6
+          allowValues:
+            - ukpga
+            - ukla
+            - ukppa
+            - asp
+            - asc
+            - anaw
+            - mwa
+            - ukcm
+            - nia
+            - mnia
+            - apni
+            - aosp
+            - aep
+            - aip
+            - apgb
+            - gbla
+            - gbppa
+            - nisi
+            - uksi
+            - ssi
+            - wsi
+            - nisr
+            - ukci
+            - ukmo
+            - ukmd
+            - uksro
+            - nisro
+            - ukdsi
+            - sdsi
+            - nidsr
+            - eur
+            - eudn
+            - eudr
+            - eut
+        - param: year
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 12
+        - param: number
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 12
+    mode: dom
+    vars:
+      # EU-derived legislation wraps the short title in a <span> next to a "Show full title" toggle link and puts
+      # the full title in p.fullTitle; other types have a plain-text h1.
+      title:
+        cssText:
+          - "h1#pageTitle span"
+          - "h1#pageTitle"
+        trim: true
+      fullTitle:
+        cssText:
+          - "p.fullTitle"
+        trim: true
+      trail:
+        cssAllText:
+          selector: "#breadCrumb li"
+          limit: 12
+          dedupe: false
+          join: " > "
+        trim: true
+      status:
+        cssText:
+          - "#statusWarning p.intro"
+          - "#infoSection p.intro"
+        trim: true
+      # Site-relative hrefs ("/ukpga/2010/15/section/3"); stripPrefix normalises an absolute href to the same form
+      # so the bullet template can always prefix the origin.
+      prev:
+        cssAttr:
+          selector: ".prevNextNav li.prev a"
+          attr: href
+        stripPrefix: "https://www.legislation.gov.uk"
+        trim: true
+      next:
+        cssAttr:
+          selector: ".prevNextNav li.next a"
+          attr: href
+        stripPrefix: "https://www.legislation.gov.uk"
+        trim: true
+      versions:
+        cssHtmlToMd:
+          - "#whatVersion ul"
+      # Original printed PDF, correction slips and the "View more" resources page.
+      resources:
+        cssHtmlToMd:
+          - "#pdfVersionsContent"
+      changes:
+        cssHtmlToMd:
+          - "#statusWarningSubSections"
+      body:
+        cssHtmlToMd:
+          - "#viewLegContents"
+    requireVars: [title, body]
+    titleTemplate: "{title}"
+    descriptionVar: status
+    bullets:
+      - label: Full title
+        template: "{fullTitle}"
+        whenVar: fullTitle
+      - label: Location
+        template: "{trail}"
+        whenVar: trail
+      - label: Status
+        template: "{status}"
+        whenVar: status
+      - label: Previous
+        template: "https://www.legislation.gov.uk{prev}"
+        whenVar: prev
+      - label: Next
+        template: "https://www.legislation.gov.uk{next}"
+        whenVar: next
+    bodyVar: body
+    # Rendered after the text; an empty var (no outstanding changes, or an original version) is skipped.
+    sections:
+      - heading: Versions
+        textVar: versions
+      - heading: Changes not yet applied
+        textVar: changes
+      - heading: More resources
+        textVar: resources

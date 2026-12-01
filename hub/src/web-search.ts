@@ -198,6 +198,7 @@ interface SearchPlan {
   canEdgeMap: boolean;
   timeRange: string;
   cacheMaxAgeMs: number;
+  diversity: boolean;
   unhonored?: string[];
 }
 
@@ -916,6 +917,7 @@ export async function executeSearchCall(params: {
     maxResults,
     order: rerankOrder ?? [],
     scores: rerankScores ?? [],
+    diversity: plan.diversity,
   }).results;
   const waterfallMode = plan.mode === 'waterfall';
 

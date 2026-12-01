@@ -91,6 +91,8 @@ type Plan struct {
 	EdgeMap                 EdgeMapSpec   `json:"edgeMap"`
 	CanEdgeMap              bool          `json:"canEdgeMap"`
 
+	// Diversity caps results per site (websearch.MaxPerSite); a request turns it off with `diversity: false`.
+	Diversity bool `json:"diversity"`
 	// CacheMaxAgeMs is the caller's cache bound (0 = bypass): noCache, or max_age_ms, or the default.
 	CacheMaxAgeMs int64 `json:"cacheMaxAgeMs"`
 	// Unhonored lists request options this hub could not honor.
@@ -127,6 +129,7 @@ type searchPayload struct {
 	Country                any      `json:"country"`
 	Language               any      `json:"language"`
 	Category               any      `json:"category"`
+	Diversity              *bool    `json:"diversity"`
 }
 
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
@@ -343,6 +346,8 @@ func MakePlan(in PlanInput) Plan {
 		}
 		out.Inputs[id] = pin
 	}
+
+	out.Diversity = p.Diversity == nil || *p.Diversity
 
 	// Cache bound.
 	out.CacheMaxAgeMs = DefaultCacheMaxAgeMs

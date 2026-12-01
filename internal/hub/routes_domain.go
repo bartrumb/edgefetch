@@ -502,7 +502,7 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 	for len(queue) > 0 && len(pages) < limit {
 		cur := queue[0]
 		queue = queue[1:]
-		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: cur.u, skipRouteSpan: true}, hdr, ownerID)
+		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: cur.u, Formats: []any{"markdown", "links"}, skipRouteSpan: true}, hdr, ownerID)
 		delete(scOut, "_etag")
 		if okVal, _ := scOut["ok"].(bool); st != http.StatusOK || !okVal {
 			errs = append(errs, map[string]any{"url": cur.u, "status": st, "error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]))})

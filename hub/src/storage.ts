@@ -98,6 +98,7 @@ export interface OptionalStorageBindings extends SpaFallbackEnv, LlmEnvBindings,
   PDF_OCR_TOKEN?: string;
 }
 
+// The Go hub mirrors this as scrapePipelineVersion (internal/hub/scrape_envelope.go); the hub parity test fails if they differ.
 export const SCRAPE_PIPELINE_VERSION = 42;
 export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 export const TRANSIENT_RETENTION_MS = 24 * 60 * 60_000; // 1 day (`tmp/` prefix lifecycle)

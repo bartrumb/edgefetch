@@ -1363,6 +1363,14 @@ export function validateManifest(m, fileLabel) {
         throw new Error(`${fileLabel}.htmlRoutes[${i}].bullets[${bi}].label: template variables ({...}) are forbidden in labels`);
       }
     }
+    // Go decodes htmlRoutes[].sections into {heading, textVar} only, with unknown fields disallowed: any other key would
+    // compile here and then stop Go (and the WASM engine) from loading compiled.json, taking every adapter down.
+    for (const [si, sec] of (hr.sections ?? []).entries()) {
+      assertAllowedKeys(sec, new Set(['heading', 'textVar']), `${fileLabel}.htmlRoutes[${i}].sections[${si}]`);
+      if (typeof sec.heading !== 'string' || typeof sec.textVar !== 'string') {
+        throw new Error(`${fileLabel}.htmlRoutes[${i}].sections[${si}]: heading and textVar must be strings`);
+      }
+    }
     if (hr.extract) {
       validateExtract(hr.extract, `${fileLabel}.htmlRoutes[${i}].extract`);
     }

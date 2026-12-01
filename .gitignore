@@ -10,8 +10,15 @@ coverage.html
 # Node / Wrangler local state for companion hub/ (hub/package-lock.json is tracked for reproducible npm ci builds)
 node_modules/
 .wrangler/
-.dev.vars
 .edgefetch-data/
+
+# Secrets: env files are never committed, at any depth. Only *.example templates belong in git
+# (CI's "No secret env files are tracked" step fails on a tracked one).
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!*.example
 dist/
 release-extra/
 

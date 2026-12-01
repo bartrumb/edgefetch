@@ -287,6 +287,14 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 	if got := resolveMaxStreamingPDFBytes(Options{MaxBytes: 100 << 20}); got != MaxStreamingPDFBytes {
 		t.Fatalf("expected MaxStreamingPDFBytes, got %d", got)
 	}
+	// The hub sends the general ceiling on every scrape; that must not clamp disk-streamed PDFs to 16 MiB.
+	if got := resolveMaxStreamingPDFBytes(Options{MaxBytes: MaxMaxBytes}); got != MaxStreamingPDFBytes {
+		t.Fatalf("maxBytes at the general ceiling should keep the PDF streaming cap, got %d", got)
+	}
+	// A narrower explicit cap still applies.
+	if got := resolveMaxStreamingPDFBytes(Options{MaxBytes: 4 << 20}); got != 4<<20 {
+		t.Fatalf("an explicit 4 MiB cap should apply to PDFs, got %d", got)
+	}
 }
 
 func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {

@@ -1614,11 +1614,11 @@ func resolveMaxStreamingPDFBytes(opts Options) int {
 			return n
 		}
 	}
-	if opts.MaxBytes > 0 && opts.MaxBytes != DefaultMaxBytes {
-		if int64(opts.MaxBytes) < int64(MaxStreamingPDFBytes) {
-			return opts.MaxBytes
-		}
-		return MaxStreamingPDFBytes
+	// Only a cap below the general body ceiling narrows the disk-streamed PDF limit. Callers that ask for the ceiling
+	// itself (the hub sends maxBytes = MaxMaxBytes on every scrape) mean "as much as allowed", and a 16 MiB clamp there
+	// rejected large owner's manuals the node can stream to disk and parse.
+	if opts.MaxBytes > 0 && opts.MaxBytes != DefaultMaxBytes && opts.MaxBytes < MaxMaxBytes {
+		return opts.MaxBytes
 	}
 	return MaxStreamingPDFBytes
 }

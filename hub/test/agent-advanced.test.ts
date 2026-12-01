@@ -7044,3 +7044,76 @@ test('Search snippets: Brave extra_snippets and dates, merged excerpts across en
   assert.ok(!strictBody.results.some((r) => r.url === 'https://dealroom.example.com/liferay'));
   assert.deepEqual(strictBody.promptInjection, { flagged: 1, dropped: 1 });
 });
+
+test('search rerank: OpenRouter reply reorders fused hits via Go blend; failures keep the fused order', async () => {
+  resetSearchProviderPacingForTests();
+  const serperHits = [
+    { title: 'Generic overview', link: 'https://a.example.com/overview', snippet: 'General page' },
+    { title: 'Related topic', link: 'https://b.example.com/related', snippet: 'Something nearby' },
+    { title: 'Exact answer', link: 'https://c.example.com/answer', snippet: 'The precise answer to the question' },
+  ];
+  let rerankBody: { model?: string; query?: string; documents?: string[]; top_n?: number } | undefined;
+  let rerankAuth = '';
+  const providerFetch = (rerankReply: () => Response) => async (u: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(u);
+    if (url.includes('openrouter.ai/api/v1/rerank')) {
+      rerankBody = JSON.parse(String(init?.body ?? '{}'));
+      rerankAuth = new Headers(init?.headers).get('authorization') ?? '';
+      return rerankReply();
+    }
+    return Response.json({ organic: serperHits });
+  };
+  const run = (env: Record<string, string>, payload: Record<string, unknown>, reply: () => Response) =>
+    executeSearchCall({
+      payload: { query: 'what is the precise answer', limit: 3, ...payload },
+      env: { SERPER_API_KEY: 'serper-k', SEARCH_DISABLE_BRAVE: 'true', ...env },
+      executeHubFetch: async () => ({ status: 503, via: 'none', bodyText: '{}' }),
+      providerFetchFn: providerFetch(reply) as typeof fetch,
+    });
+  const urls = (r: { body: Record<string, unknown> }) => (r.body.results as Array<{ url: string }>).map((x) => x.url);
+  const goodReply = () =>
+    Response.json({ results: [{ index: 2, relevance_score: 0.97 }, { index: 0, relevance_score: 0.2 }, { index: 1, relevance_score: 0.1 }] });
+
+  // Operator default model: the reranker's pick moves to the top.
+  const on = await run({ OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, {}, goodReply);
+  assert.equal(on.status, 200);
+  assert.equal(urls(on)[0], 'https://c.example.com/answer');
+  assert.equal(rerankBody?.model, 'cohere/rerank-5-fast');
+  assert.equal(rerankBody?.documents?.length, 3);
+  assert.match(rerankBody?.documents?.[2] ?? '', /Exact answer\nc\.example\.com\nThe precise answer/);
+  assert.equal(rerankAuth, 'Bearer or-k');
+  assert.deepEqual((on.body.rerank as { applied: boolean; model: string }).applied, true);
+
+  // Per-request model override and opt-out.
+  rerankBody = undefined;
+  const override = await run({ OPENROUTER_API_KEY: 'or-k' }, { rerank: 'mongodb/rerank-2.5' }, goodReply);
+  assert.equal(rerankBody?.model, 'mongodb/rerank-2.5');
+  assert.equal(urls(override)[0], 'https://c.example.com/answer');
+  rerankBody = undefined;
+  const off = await run({ OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, { rerank: false }, goodReply);
+  assert.equal(rerankBody, undefined);
+  assert.equal(urls(off)[0], 'https://a.example.com/overview');
+  assert.equal(off.body.rerank, undefined);
+
+  // Unknown model: refused in Go before any call, reported unhonored, fused order kept.
+  rerankBody = undefined;
+  const bad = await run({ OPENROUTER_API_KEY: 'or-k' }, { rerank: 'openai/gpt-5' }, goodReply);
+  assert.equal(rerankBody, undefined);
+  assert.ok((bad.body.unhonoredOptions as string[]).includes('rerank'));
+  assert.equal(urls(bad)[0], 'https://a.example.com/overview');
+
+  // Upstream error and malformed reply both fall back to the fused order.
+  const err = await run({ OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, {}, () => new Response('nope', { status: 502 }));
+  assert.equal(urls(err)[0], 'https://a.example.com/overview');
+  assert.deepEqual((err.body.rerank as { applied: boolean; fallback: string }).fallback, 'http_502');
+  const junk = await run({ OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, {}, () =>
+    Response.json({ results: [{ index: 9, relevance_score: 1 }] }),
+  );
+  assert.equal(urls(junk)[0], 'https://a.example.com/overview');
+  assert.equal((junk.body.rerank as { applied: boolean }).applied, false);
+
+  // No key: never reranks; an explicit request is reported unhonored.
+  const nokey = await run({ SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, { rerank: true }, goodReply);
+  assert.equal(urls(nokey)[0], 'https://a.example.com/overview');
+  assert.ok((nokey.body.unhonoredOptions as string[]).includes('rerank'));
+});

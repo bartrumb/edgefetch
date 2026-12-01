@@ -1,0 +1,191 @@
+# Shared Go + TypeScript Declarative Site Adapter: Kalkhoff E-Bikes (category listings)
+#
+# Why this source: Kalkhoff (www.kalkhoff-bikes.com, Magento 2 + Storyblok) renders category pages such as
+# /de_de/e-bikes/city with an empty <ul class="product-items"> and fills it in the browser from the page's own
+# same-URL JSON twin: GET <category-url>?ajax=true&page=1&isLazy=false (Pon_AJAXCatalog navigation.js). That
+# twin is served publicly to anonymous visitors, needs no cookie or key, and is not disallowed by robots.txt
+# (the "*" group only blocks Magento system paths, /rest/V1/, and filter/sort query parameters). Plain HTML
+# extraction of a category page therefore returns only the filter chrome and no bikes at all.
+#
+# Quirks:
+# - The same /<store>/e-bikes/<slug> shape is shared by Storyblok CMS pages (e.g. e-bike-modelle, e-bikes-xxl).
+#   For those the ?ajax=true request returns the normal text/html page, so the json twin fails and the page
+#   falls open to normal HTML extraction (which already handles those editorial pages well).
+# - Unknown slugs answer 410 Gone with an HTML page: the twin fails and the request falls open as well.
+# - The listing JSON carries no category name, so the title uses the URL slug.
+# - "price" is always "0.000000" at the top level; the real (store-formatted) price only lives inside the
+#   "vue" field, which is a JSON document encoded as a string. The declarative DSL cannot parse that, so the
+#   adapter deliberately shows no price instead of a wrong one. Prices remain on each linked product page.
+# - pl_pl redirects to another site, so it is not in the store list.
+# - One page holds up to productLimit (50) bikes; the largest category (/e-bikes, all bikes) has 33 today.
+#   When isEnd is false the output says how many of the total are shown.
+id: kalkhoff-bikes
+name: Kalkhoff E-Bikes
+category: commerce-social
+description: "Lists the bikes on Kalkhoff e-bike category pages (model, model number, drive system, fork, permitted total weight, rear carrier, highlights) from the page's public ?ajax=true JSON twin."
+domains:
+  - www.kalkhoff-bikes.com
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.kalkhoff-bikes.com/de_de/e-bikes/city"
+  - "https://www.kalkhoff-bikes.com/de_de/e-bikes"
+  - "https://www.kalkhoff-bikes.com/en_gb/e-bikes/trekking"
+
+match:
+  hosts:
+    - www.kalkhoff-bikes.com
+  exactSegments: true
+  pathSegments:
+    - param: store
+      charset: slug
+      minLen: 5
+      maxLen: 5
+      allowValues:
+        - de_de
+        - de_at
+        - de_ch
+        - de_lu
+        - nl_nl
+        - nl_be
+        - fr_fr
+        - fr_be
+        - fr_ch
+        - fr_lu
+        - en_gb
+        - en_au
+        - en_nz
+        - en_ch
+        - en_cz
+        - en_dk
+        - en_es
+        - en_it
+        - en_no
+        - en_se
+        - en_sk
+    - e-bikes
+    - param: category
+      charset: slug
+      minLen: 2
+      maxLen: 60
+      optional: true
+
+twin:
+  # Same URL as the page, with the three parameters the site's own catalog script sends.
+  fetchUrl: "{requestUrl}"
+  setQueryParams:
+    ajax: "true"
+    page: "1"
+    isLazy: "false"
+  kind: json
+  accept: application/json
+  maxBytes: 4194304
+
+extract:
+  requireFields:
+    - toolbar.total_num
+  requireVars:
+    - firstUrl
+  vars:
+    firstUrl:
+      paths: [products.0.url]
+      requireHttps: true
+    total:
+      paths: [toolbar.total_num]
+    loaded:
+      paths: [productsLoaded]
+    isEnd:
+      paths: [isEnd]
+      format: bool_map
+      trueValue: ""
+      falseValue: "more"
+    shownNote:
+      template: "{loaded} of {total} (open the page for the rest)"
+      whenVars: [isEnd, loaded]
+  titleTemplate: "Kalkhoff E-Bikes: {category}"
+  titleWhenVar: category
+  titleFallbackTemplate: "Kalkhoff E-Bikes"
+  bullets:
+    - label: Store
+      template: "`{store}`"
+    - label: Bikes
+      template: "{total}"
+    - label: Shown
+      template: "{shownNote}"
+      whenVar: shownNote
+  sections:
+    - heading: Bikes
+      arrayPath: products
+      limit: 50
+      requireItemVar: name
+      itemVars:
+        name:
+          paths: [name, ipmc_identification_model_name]
+          trim: true
+        url:
+          paths: [url]
+          requireHttps: true
+        modelNo:
+          paths: [ipmc_identification_model_number]
+          trim: true
+        drive:
+          paths: [ipmc_ebike_system_description]
+          trim: true
+        forkDesc:
+          paths: [ipmc_fork_description]
+          trim: true
+        forkTravel:
+          paths: [ipmc_fork_travel]
+          trim: true
+        forkBoth:
+          template: "{forkDesc} ({forkTravel})"
+          whenVars: [forkDesc, forkTravel]
+          fallbackVar: forkDesc
+        maxWeightRaw:
+          paths: [ipmc_measurements_bike_max_total_weight_kg]
+          trim: true
+        maxWeight:
+          template: "{maxWeightRaw} kg"
+          whenVars: [maxWeightRaw]
+        carrier:
+          paths: [ipmc_other_rear_carrier_description]
+          trim: true
+      collectLinkVars:
+        - url
+      columns:
+        - header: Model
+          template: "[{name}]({url})"
+        - header: Model no.
+          template: "{modelNo}"
+        - header: Drive system
+          template: "{drive}"
+        - header: Fork
+          template: "{forkBoth}"
+        - header: Max. total weight
+          template: "{maxWeight}"
+        - header: Rear carrier
+          template: "{carrier}"
+    - heading: Highlights
+      arrayPath: products
+      limit: 50
+      requireItemVar: usps
+      itemVars:
+        name:
+          paths: [name, ipmc_identification_model_name]
+          trim: true
+        usp1:
+          paths: [ipmc_marketing_information_dealer_usp1]
+          trim: true
+        usp2:
+          paths: [ipmc_marketing_information_dealer_usp2]
+          trim: true
+        usp3:
+          paths: [ipmc_marketing_information_dealer_usp3]
+          trim: true
+        usp4:
+          paths: [ipmc_marketing_information_dealer_usp4]
+          trim: true
+        usps:
+          template: "{usp1}; {usp2}; {usp3}; {usp4}"
+          whenVars: [usp1, usp2, usp3, usp4]
+          fallbackVar: usp1
+      itemTemplate: "**{name}**: {usps}"

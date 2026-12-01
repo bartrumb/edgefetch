@@ -96,6 +96,8 @@ type listNodeInfo struct {
 	parent  int32
 	textLen int32 // non-space runes of visible text in the subtree
 	links   int32 // <a href> elements in the subtree (self included)
+	paras   int32 // <p> elements in the subtree
+	heads   int32 // h1-h6 elements in the subtree
 	chrome  bool  // self or an ancestor is page chrome (nav/header/footer/aside/menu)
 	inMain  bool  // self or an ancestor is <main>/role=main
 	sig     string
@@ -251,6 +253,12 @@ func newListScan(root *domNodeDOM, baseURL string) *listScan {
 			if el.name == "a" && el.attribs != nil && strings.TrimSpace(el.attribs["href"]) != "" {
 				info.links = 1
 			}
+			switch el.name {
+			case "p":
+				info.paras = 1
+			case "h1", "h2", "h3", "h4", "h5", "h6":
+				info.heads = 1
+			}
 			s.infos = append(s.infos, info)
 			s.index[el] = idx
 		}
@@ -272,6 +280,8 @@ func newListScan(root *domNodeDOM, baseURL string) *listScan {
 		if p >= 0 {
 			s.infos[p].textLen += s.infos[i].textLen
 			s.infos[p].links += s.infos[i].links
+			s.infos[p].paras += s.infos[i].paras
+			s.infos[p].heads += s.infos[i].heads
 		}
 	}
 	for i := range s.infos {
@@ -293,6 +303,17 @@ type listGroup struct {
 	chrome   bool
 	avgText  float64
 	linkFrac float64
+	childSig string // signature of repeated sub-rows that become children (e.g. jobs inside department blocks)
+}
+
+func (s *listScan) sameParentGo(g *listGroup) bool {
+	p := s.infos[g.items[0]].parent
+	for _, it := range g.items[1:] {
+		if s.infos[it].parent != p {
+			return false
+		}
+	}
+	return p >= 0
 }
 
 func (s *listScan) elementChildren(idx int32) []int32 {
@@ -486,8 +507,9 @@ func (s *listScan) collectGroups() []*listGroup {
 		}
 		// A tag-only group only makes sense when class variants repeat (e.g. a few "featured" items in a list),
 		// not when every child is a different part of one record (meta / body / replies).
+		// It also needs one dominant variant: rows of different kinds (title row, meta row, spacer) are not one list.
 		for tag, d := range distinctSigForTag {
-			if d*2 > tagCount[tag] {
+			if d*2 > tagCount[tag] || maxSigForTag[tag]*2 < tagCount[tag] {
 				maxSigForTag[tag] = tagCount[tag]
 			}
 		}
@@ -521,7 +543,7 @@ func (s *listScan) scoreGroup(g *listGroup) bool {
 	if tag == "tr" {
 		tbl, header := s.tableHeaderGo(g.items[0])
 		if header == nil {
-			return false
+			tbl = -1 // layout table (e.g. a link aggregator): rows must pass the regular list rules below
 		}
 		kept := g.items[:0]
 		for _, it := range g.items {
@@ -536,13 +558,18 @@ func (s *listScan) scoreGroup(g *listGroup) bool {
 		g.table = tbl
 	}
 	n := float64(len(g.items))
-	var text, withLink, substantive, withData float64
+	var text, withLink, substantive, withData, withHeading float64
+	var totalParas int64
 	for _, it := range g.items {
 		inf := s.infos[it]
 		text += float64(inf.textLen)
 		if inf.links > 0 {
 			withLink++
 		}
+		if inf.heads > 0 {
+			withHeading++
+		}
+		totalParas += int64(inf.paras)
 		if inf.textLen >= 12 {
 			substantive++
 		}
@@ -567,6 +594,10 @@ func (s *listScan) scoreGroup(g *listGroup) bool {
 		}
 	default:
 		if g.avgText < minListGroupAvgText || substantive/n < 0.6 || g.linkFrac < minListGroupLinkFraction || pageShare < minListGroupPageShare {
+			return false
+		}
+		// Article sections (a heading followed by several long paragraphs) repeat too, but they are prose, not records.
+		if withHeading/n >= 0.5 && float64(totalParas)/n >= 1.5 && g.avgText > 400 {
 			return false
 		}
 	}
@@ -609,5 +640,120 @@ func ExtractListRecords(rawHTML, baseURL string) []ListRecord {
 	if best == nil {
 		return nil
 	}
+	// A record split across sibling rows (title row + meta row, as in table-layout link aggregators) shows up as
+	// several interleaved groups under one parent; the record starts at the earliest of them.
+	if s.sameParentGo(best) {
+		for _, g := range groups {
+			if g != best && g.chrome == best.chrome && s.sameParentGo(g) && s.infos[g.items[0]].parent == s.infos[best.items[0]].parent &&
+				absIntListGo(len(g.items)-len(best.items)) <= 1 && g.items[0] < best.items[0] {
+				best = g
+			}
+		}
+	}
 	return s.buildGroupRecords(best)
+}
+
+func absIntListGo(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+// companionsGo maps each item to the non-item element siblings that follow it (up to 3, before the next item) when
+// that pattern is consistent across the group, so a record split over sibling rows is read as one record.
+func (s *listScan) companionsGo(g *listGroup) map[int32][]int32 {
+	if !s.sameParentGo(g) {
+		return nil
+	}
+	isItem := make(map[int32]bool, len(g.items))
+	for _, it := range g.items {
+		isItem[it] = true
+	}
+	out := map[int32][]int32{}
+	var cur int32 = -1
+	for _, c := range s.elementChildren(s.infos[g.items[0]].parent) {
+		if isItem[c] {
+			cur = c
+			continue
+		}
+		if cur >= 0 && len(out[cur]) < 3 {
+			out[cur] = append(out[cur], c)
+		}
+	}
+	freq := map[int]int{}
+	for _, it := range g.items {
+		freq[len(out[it])]++
+	}
+	k, best := 0, 0
+	for kk, f := range freq {
+		if f > best || (f == best && kk < k) {
+			k, best = kk, f
+		}
+	}
+	if k == 0 || float64(best) < 0.6*float64(len(g.items)) {
+		return nil
+	}
+	return out
+}
+
+// detectChildRowSigGo finds a repeated sub-row shape inside the group's items (e.g. job rows inside department
+// blocks): present in >= 60% of items, >= 1.5 per item on average, linked, and carrying most of the items' text.
+// It returns "" when items already nest same-shape records (threads) or nothing qualifies. Items are disjoint, so the
+// scan is linear.
+func (s *listScan) detectChildRowSigGo(g *listGroup) string {
+	type agg struct {
+		count, items int
+		text         int64
+		lastItem     int32
+	}
+	stats := map[string]*agg{}
+	var order []string
+	var itemText int64
+	for _, it := range g.items {
+		itemText += int64(s.infos[it].textLen)
+		stack := []*domNodeDOM{}
+		for _, c := range s.infos[it].node.children {
+			stack = append(stack, c)
+		}
+		for len(stack) > 0 {
+			n := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if n.kind != nodeElementDOM {
+				continue
+			}
+			d, ok := s.index[n]
+			if !ok {
+				continue
+			}
+			if s.isListChildMatchGo(d, g) {
+				return ""
+			}
+			inf := s.infos[d]
+			if !s.tables.nonItemTags[n.name] && n.name != "a" && inf.links > 0 && inf.textLen >= 10 {
+				a := stats[inf.sig]
+				if a == nil {
+					a = &agg{lastItem: -1}
+					stats[inf.sig] = a
+					order = append(order, inf.sig)
+				}
+				a.count++
+				a.text += int64(inf.textLen)
+				if a.lastItem != it {
+					a.items++
+					a.lastItem = it
+				}
+			}
+			stack = append(stack, n.children...)
+		}
+	}
+	bestSig, bestCount := "", 0
+	n := len(g.items)
+	for _, sig := range order {
+		a := stats[sig]
+		if float64(a.items) >= 0.6*float64(n) && float64(a.count) >= 1.5*float64(n) && 2*a.text >= itemText && a.count > bestCount {
+			bestSig, bestCount = sig, a.count
+		}
+	}
+	return bestSig
 }

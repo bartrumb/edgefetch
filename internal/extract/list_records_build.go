@@ -16,25 +16,32 @@ type listSegGo struct {
 	heading int32
 	hint    int32
 	block   int32
+	outer   int32 // nearest non-span block (spans merged into their parent)
 }
 
 type listHintGo struct {
-	kind  string // price|rating|score|date|author|address|phone|title|snippet|count|cell|dt|dd|field:<name>
-	attr  string // aria-label/title/datetime/content fallback
-	col   int    // table column for kind=cell
-	used  bool
-	text  strings.Builder
-	order int
+	kind      string // price|rating|score|date|author|address|phone|title|snippet|count|cell|dt|dd|field:<name>
+	attr      string // aria-label/title/datetime/content fallback
+	col       int    // table column for kind=cell
+	used      bool
+	text      strings.Builder
+	order     int
+	classWord string // rating shown only as a class token (e.g. "star-rating Three")
 }
 
 type listLinkGo struct {
-	href    string
-	author  bool
-	heading int32
-	text    strings.Builder
+	href      string
+	titleAttr string
+	heading   int32
+	hint      int32 // nearest enclosing hint (the link's own hint included)
+	text      strings.Builder
+	// A card-wide link wrapping several blocks (name / colour / price) has its title in the first block only.
+	firstBlock int32
+	multiBlock bool
 }
 
 type listRecordWalkGo struct {
+	full     strings.Builder // all visible record text, for cross-element patterns ("<b>12</b> comments")
 	segs     []listSegGo
 	links    []*listLinkGo
 	headings []*strings.Builder
@@ -137,6 +144,8 @@ func classifyListHintGo(el *domNodeDOM) (string, bool) {
 		return "field:salary", true
 	case has("brand"):
 		return "field:brand", true
+	case has("availability", "instock", "stock"):
+		return "field:availability", true
 	case has("seller", "merchant", "vendor"):
 		return "field:seller", true
 	case has("category", "department", "team"):
@@ -169,32 +178,52 @@ func (s *listScan) isListChildMatchGo(d int32, g *listGroup) bool {
 	if gTag != dTag {
 		return false
 	}
-	if g.tagOnly || (len(gToks) == 0 && len(dToks) == 0) {
+	if s.infos[d].sig == g.sig || (len(gToks) == 0 && len(dToks) == 0) {
 		return true
 	}
+	if g.tagOnly {
+		// tag-only groups: only classless or identically classed descendants count as nested records
+		return false
+	}
+	// Utility-class markup (flex, p-4, ...) shares tokens everywhere, so require most of the class set to agree.
+	shared := 0
 	for _, a := range gToks {
-		if a == "*" {
-			return true
-		}
 		for _, b := range dToks {
 			if a == b {
-				return true
+				shared++
+				break
 			}
 		}
 	}
-	return false
+	union := len(gToks) + len(dToks) - shared
+	return union > 0 && shared > 0 && float64(shared) >= 0.6*float64(union)
 }
 
-func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *listRecordWalkGo {
+func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, companions []int32) *listRecordWalkGo {
 	w := &listRecordWalkGo{}
 	type frame struct {
-		node                 *domNodeDOM
-		exit                 bool
-		link, head, hnt, blk int32
+		node                      *domNodeDOM
+		exit                      bool
+		link, head, hnt, blk, out int32
 	}
 	itemNode := s.infos[item].node
 	w.blocks = append(w.blocks, &strings.Builder{})
-	stack := []frame{{node: itemNode, link: -1, head: -1, hnt: -1, blk: 0}}
+	stack := []frame{}
+	for i := len(companions) - 1; i >= 0; i-- {
+		stack = append(stack, frame{node: s.infos[companions[i]].node, link: -1, head: -1, hnt: -1, blk: 0}, frame{exit: true})
+	}
+	stack = append(stack, frame{node: itemNode, link: -1, head: -1, hnt: -1, blk: 0})
+	isRoot := func(n *domNodeDOM) bool {
+		if n == itemNode {
+			return true
+		}
+		for _, c := range companions {
+			if s.infos[c].node == n {
+				return true
+			}
+		}
+		return false
+	}
 	pendingGap := false
 	col := 0
 	order := 0
@@ -208,7 +237,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 		el := f.node
 		if el.kind == nodeTextDOM {
 			if len(w.segs) < maxListRecordSegments && strings.TrimSpace(el.data) != "" {
-				w.segs = append(w.segs, listSegGo{text: el.data, gap: pendingGap, link: f.link, heading: f.head, hint: f.hnt, block: f.blk})
+				w.segs = append(w.segs, listSegGo{text: el.data, gap: pendingGap, link: f.link, heading: f.head, hint: f.hnt, block: f.blk, outer: f.out})
 				pendingGap = false
 			}
 			continue
@@ -220,21 +249,15 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 		if !ok { // hidden or skipped subtree
 			continue
 		}
-		if el != itemNode && s.isListChildMatchGo(idx, g) {
+		root := isRoot(el)
+		if !root && (s.isListChildMatchGo(idx, g) || (g.childSig != "" && s.infos[idx].sig == g.childSig)) {
 			if allowChildren {
 				w.children = append(w.children, idx)
 			}
 			pendingGap = true
 			continue
 		}
-		link, head, hnt, blk := f.link, f.head, f.hnt, f.blk
-		if el.name == "a" && el.attribs != nil {
-			if href := strings.TrimSpace(el.attribs["href"]); href != "" {
-				l := &listLinkGo{href: href, heading: head}
-				w.links = append(w.links, l)
-				link = int32(len(w.links) - 1)
-			}
-		}
+		link, head, hnt, blk, out := f.link, f.head, f.hnt, f.blk, f.out
 		switch el.name {
 		case "h1", "h2", "h3", "h4", "h5", "h6":
 			w.headings = append(w.headings, &strings.Builder{})
@@ -257,9 +280,9 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 				}
 			}
 		}
-		if el != itemNode {
+		if !root {
 			kind, isHint := classifyListHintGo(el)
-			if g.table >= 0 && f.node != nil && (el.name == "td" || el.name == "th") && s.infos[idx].parent == item {
+			if g.table >= 0 && (el.name == "td" || el.name == "th") && s.infos[idx].parent == item {
 				kind, isHint = "cell", true
 			}
 			if isHint {
@@ -277,12 +300,26 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 						}
 					}
 				}
+				if kind == "rating" {
+					h.classWord = ratingClassWordListGo(el)
+				}
 				w.hints = append(w.hints, h)
 				hnt = int32(len(w.hints) - 1)
 			}
-			if blockBoundaryTagsDOM[el.name] {
+			// spans are snippet blocks too (a quote or blurb often sits in its own span next to a byline span)
+			if blockBoundaryTagsDOM[el.name] || el.name == "span" {
 				w.blocks = append(w.blocks, &strings.Builder{})
 				blk = int32(len(w.blocks) - 1)
+				if el.name != "span" {
+					out = blk
+				}
+			}
+		}
+		if el.name == "a" && el.attribs != nil {
+			if href := strings.TrimSpace(el.attribs["href"]); href != "" {
+				l := &listLinkGo{href: href, heading: head, hint: hnt, titleAttr: strings.TrimSpace(el.attribs["title"]), firstBlock: -1}
+				w.links = append(w.links, l)
+				link = int32(len(w.links) - 1)
 			}
 		}
 		if blockBoundaryTagsDOM[el.name] {
@@ -290,7 +327,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 			stack = append(stack, frame{exit: true})
 		}
 		for i := len(el.children) - 1; i >= 0; i-- {
-			stack = append(stack, frame{node: el.children[i], link: link, head: head, hnt: hnt, blk: blk})
+			stack = append(stack, frame{node: el.children[i], link: link, head: head, hnt: hnt, blk: blk, out: out})
 		}
 	}
 	// Distribute segment text to every entity it belongs to (O(segments)).
@@ -302,7 +339,13 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 			b.WriteString(sg.text)
 		}
 		if sg.link >= 0 {
-			appendSeg(&w.links[sg.link].text)
+			l := w.links[sg.link]
+			if l.firstBlock < 0 {
+				l.firstBlock = sg.block
+			} else if l.firstBlock != sg.block {
+				l.multiBlock = true
+			}
+			appendSeg(&l.text)
 		}
 		if sg.heading >= 0 {
 			appendSeg(w.headings[sg.heading])
@@ -311,12 +354,47 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool) *l
 			appendSeg(&w.hints[sg.hint].text)
 		}
 		appendSeg(w.blocks[sg.block])
+		appendSeg(&w.full)
 	}
 	return w
 }
 
+// ratingClassWordListGo returns a rating carried only as a class token on a rating element, e.g. "Three" in
+// class="star-rating Three" or "4" in class="stars stars-4"; "" when there is none.
+func ratingClassWordListGo(el *domNodeDOM) string {
+	if el.attribs == nil {
+		return ""
+	}
+	cls := el.attribs["class"]
+	if len(cls) > 512 {
+		return ""
+	}
+	for _, tok := range strings.Fields(cls) {
+		switch strings.ToLower(tok) {
+		case "zero", "one", "two", "three", "four", "five":
+			return tok
+		}
+		if i := strings.LastIndexAny(tok, "-_"); i >= 0 && i+1 < len(tok) && isNumericTokenListGo(tok[i+1:]) && len(tok)-i-1 <= 3 {
+			low := strings.ToLower(tok[:i])
+			if strings.Contains(low, "star") || strings.Contains(low, "rating") {
+				return tok[i+1:]
+			}
+		}
+	}
+	return ""
+}
+
 func cleanListValueGo(s string, max int) string {
 	return limitRunesListGo(collapseAndTrimWhitespaceDOM(s), max)
+}
+
+func hasLetterListGo(s string) bool {
+	for _, r := range s {
+		if unicode.IsLetter(r) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasDigitListGo(s string) bool {
@@ -354,8 +432,8 @@ func trimListPunctGo(s string) string {
 func scanListTextPatternsGo(text string, counts map[string]string, date, rating *string) {
 	t := listScanTables()
 	toks := strings.Fields(text)
-	if len(toks) > 400 {
-		toks = toks[:400]
+	if len(toks) > 2000 {
+		toks = toks[:2000]
 	}
 	for i := 0; i+1 < len(toks); i++ {
 		num := trimListPunctGo(toks[i])
@@ -470,12 +548,14 @@ func (s *listScan) accountListBytesGo(r *ListRecord) {
 }
 
 func (s *listScan) buildGroupRecords(g *listGroup) []ListRecord {
+	g.childSig = s.detectChildRowSigGo(g)
+	companions := s.companionsGo(g)
 	var out []ListRecord
 	for _, it := range g.items {
 		if s.emitted >= MaxListRecords || s.outBytes >= maxListRecordsOutBytes {
 			break
 		}
-		if rec, ok := s.buildRecordGo(it, g, 0); ok {
+		if rec, ok := s.buildRecordGo(it, g, 0, companions[it]); ok {
 			out = append(out, rec)
 		}
 	}
@@ -485,8 +565,8 @@ func (s *listScan) buildGroupRecords(g *listGroup) []ListRecord {
 	return out
 }
 
-func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecord, bool) {
-	w := s.walkRecordGo(item, g, depth < MaxListRecordDepth)
+func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions []int32) (ListRecord, bool) {
+	w := s.walkRecordGo(item, g, depth < MaxListRecordDepth, companions)
 	el := s.infos[item].node
 	rec := ListRecord{Depth: depth}
 	counts := map[string]string{}
@@ -500,6 +580,22 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 		if _, seen := fields[k]; !seen {
 			fields[k] = v
 		}
+	}
+	// addFieldValue appends repeated class-labelled values (several tag links) instead of keeping only the first.
+	addFieldValue := func(k, v string) {
+		v = cleanListValueGo(v, maxListRecordFieldRunes)
+		if !hasLetterListGo(v) && !hasDigitListGo(v) {
+			return // punctuation-only wrappers such as "()" around a nested value
+		}
+		prev, seen := fields[k]
+		if !seen {
+			setField(k, v)
+			return
+		}
+		if prev == v || strings.Contains(", "+prev+", ", ", "+v+", ") {
+			return
+		}
+		fields[k] = limitRunesListGo(prev+", "+v, maxListRecordFieldRunes)
 	}
 
 	// Custom elements carrying their data in attributes.
@@ -573,6 +669,8 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 					rec.Rating, h.used = txt, true
 				} else if hasDigitListGo(h.attr) {
 					rec.Rating, h.used = cleanListValueGo(h.attr, 80), true
+				} else if txt == "" && h.classWord != "" {
+					rec.Rating, h.used = h.classWord, true
 				}
 			}
 		case "score":
@@ -592,7 +690,7 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 		case "phone":
 			take(&rec.Phone, txt != "")
 		case "title":
-			take(&rec.Title, txt != "")
+			take(&rec.Title, hasLetterListGo(txt)) // a "title" cell holding only a rank ("1.") is not the title
 		case "snippet":
 			full := cleanListValueGo(h.text.String(), maxListRecordTextRunes)
 			if utf8.RuneCountInString(full) > utf8.RuneCountInString(snippetHint) {
@@ -614,14 +712,24 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 			pendingDT = ""
 		default:
 			if strings.HasPrefix(h.kind, "field:") && txt != "" {
-				setField(strings.TrimPrefix(h.kind, "field:"), txt)
 				h.used = true
+				if strings.HasSuffix(txt, ":") && isListLabelGo(strings.TrimSuffix(txt, ":")) {
+					continue // just the label ("Tags:"); the values sit in nested elements
+				}
+				addFieldValue(strings.TrimPrefix(h.kind, "field:"), txt)
 			}
 		}
 	}
 
 	// Title: heading > hinted title > first link of a table row > longest substantive link.
 	titleHeading, titleLink := int32(-1), int32(-1)
+	titleFirstBlockOnly := false
+	inTitle := func(sg listSegGo) bool {
+		if titleHeading >= 0 && sg.heading == titleHeading {
+			return true
+		}
+		return titleLink >= 0 && sg.link == titleLink && (!titleFirstBlockOnly || sg.block == w.links[titleLink].firstBlock)
+	}
 	for i, hb := range w.headings {
 		if t := cleanListValueGo(hb.String(), maxListRecordFieldRunes); t != "" {
 			if rec.Title == "" {
@@ -647,6 +755,9 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 			if t == "" || (rec.Author != "" && t == rec.Author) {
 				continue
 			}
+			if l.hint >= 0 && w.hints[l.hint].used && w.hints[l.hint].kind != "title" {
+				continue // a tag, author, price or other labelled field link is never the record title
+			}
 			if rec.Title != "" && t == rec.Title {
 				best = int32(i)
 				break
@@ -658,11 +769,35 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 		if best >= 0 {
 			t := cleanListValueGo(w.links[best].text.String(), maxListRecordFieldRunes)
 			n := utf8.RuneCountInString(t)
+			if l := w.links[best]; l.multiBlock {
+				var fb strings.Builder
+				for _, sg := range w.segs {
+					if sg.link == best && sg.block == l.firstBlock {
+						if sg.gap && fb.Len() > 0 {
+							fb.WriteByte(' ')
+						}
+						fb.WriteString(sg.text)
+					}
+				}
+				if first := cleanListValueGo(fb.String(), maxListRecordFieldRunes); first != "" {
+					t, n = first, utf8.RuneCountInString(first)
+				}
+			}
 			if rec.Title == "" && (g.table >= 0 || n >= 10 || float64(n) >= 0.25*float64(s.infos[item].textLen)) {
 				rec.Title = t
 				titleLink = best
+				titleFirstBlockOnly = w.links[best].multiBlock
 			} else if rec.Title == t {
 				titleLink = best
+			}
+		}
+	}
+	// A visibly truncated link title ("A Light in the ...") is expanded from the same link's title attribute.
+	if titleLink >= 0 && rec.Title != "" {
+		if full := cleanListValueGo(w.links[titleLink].titleAttr, maxListRecordFieldRunes); full != "" && full != rec.Title {
+			prefix := strings.TrimSpace(strings.TrimRight(strings.TrimSuffix(rec.Title, "…"), "."))
+			if (strings.HasSuffix(rec.Title, "...") || strings.HasSuffix(rec.Title, "…")) && prefix != "" && strings.HasPrefix(full, prefix) {
+				rec.Title = full
 			}
 		}
 	}
@@ -714,31 +849,43 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 		rec.Image = w.image
 	}
 
-	// Text patterns over full block texts (counts, relative dates, star ratings, prices, label: value).
+	// Text patterns over the whole record text, so values split across elements ("<b>12</b> comments") still match.
 	var dateP, ratingP string
-	for _, b := range w.blocks {
-		scanListTextPatternsGo(b.String(), counts, &dateP, &ratingP)
-	}
-	for _, l := range w.links {
-		scanListTextPatternsGo(l.text.String(), counts, &dateP, &ratingP)
-	}
+	scanListTextPatternsGo(w.full.String(), counts, &dateP, &ratingP)
 	if rec.Date == "" {
 		rec.Date = dateP
 	}
 	if rec.Rating == "" {
 		rec.Rating = ratingP
 	}
-	// Leftover text per block: segments not already consumed by the title or a labelled field.
+	// "by <a>name</a>" with no author markup: the link right after a "by" text is the author.
+	authorLink := int32(-1)
+	if rec.Author == "" {
+		for i := 0; i+1 < len(w.segs); i++ {
+			lt := strings.ToLower(strings.TrimSpace(w.segs[i].text))
+			nx := w.segs[i+1]
+			if w.segs[i].link < 0 && (lt == "by" || (strings.HasSuffix(lt, " by") && utf8.RuneCountInString(lt) <= 12)) && nx.link >= 0 && !inTitle(nx) {
+				if name := cleanListValueGo(w.links[nx.link].text.String(), 80); hasLetterListGo(name) {
+					rec.Author, authorLink = name, nx.link
+				}
+				break
+			}
+		}
+	}
+	// Leftover text per block: segments not already consumed by the title or a labelled field. Two views: spans as
+	// their own blocks (a quote apart from its byline) and spans merged into their parent block.
 	leftover := make([]strings.Builder, len(w.blocks))
+	leftoverOuter := make([]strings.Builder, len(w.blocks))
 	for _, sg := range w.segs {
-		if (sg.hint >= 0 && w.hints[sg.hint].used) || (titleHeading >= 0 && sg.heading == titleHeading) || (titleLink >= 0 && sg.link == titleLink) {
+		if (sg.hint >= 0 && w.hints[sg.hint].used) || inTitle(sg) || (authorLink >= 0 && sg.link == authorLink) {
 			continue
 		}
-		b := &leftover[sg.block]
-		if sg.gap && b.Len() > 0 {
-			b.WriteByte(' ')
+		for _, b := range [2]*strings.Builder{&leftover[sg.block], &leftoverOuter[sg.outer]} {
+			if sg.gap && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(sg.text)
 		}
-		b.WriteString(sg.text)
 	}
 	if rec.Price == "" {
 		for i := range leftover {
@@ -755,7 +902,7 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 	}
 	pendingLabel := ""
 	for _, sg := range w.segs {
-		if (sg.hint >= 0 && w.hints[sg.hint].used) || sg.heading >= 0 || (titleLink >= 0 && sg.link == titleLink) {
+		if (sg.hint >= 0 && w.hints[sg.hint].used) || sg.heading >= 0 || inTitle(sg) {
 			pendingLabel = ""
 			continue
 		}
@@ -783,12 +930,21 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 	if snippetHint != "" && !primary[snippetHint] && utf8.RuneCountInString(snippetHint) >= 15 {
 		rec.Text = snippetHint
 	} else {
-		best := ""
-		for i := range leftover {
-			t := collapseAndTrimWhitespaceDOM(leftover[i].String())
-			if utf8.RuneCountInString(t) >= 25 && !primary[t] && len(t) > len(best) {
-				best = t
+		longest := func(bs []strings.Builder) string {
+			best := ""
+			for i := range bs {
+				t := collapseAndTrimWhitespaceDOM(bs[i].String())
+				if utf8.RuneCountInString(t) >= 25 && !primary[t] && utf8.RuneCountInString(t) > utf8.RuneCountInString(best) {
+					best = t
+				}
 			}
+			return best
+		}
+		best, merged := longest(leftover), longest(leftoverOuter)
+		// Keep the span-level block only when it holds nearly all of its parent's text (a quote beside a short byline),
+		// not when it drops a sibling span such as "Department • Location".
+		if 5*utf8.RuneCountInString(best) < 4*utf8.RuneCountInString(merged) {
+			best = merged
 		}
 		rec.Text = limitRunesListGo(best, maxListRecordTextRunes)
 	}
@@ -812,7 +968,7 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int) (ListRecor
 		if s.emitted >= MaxListRecords || s.outBytes >= maxListRecordsOutBytes {
 			break
 		}
-		if child, ok := s.buildRecordGo(c, g, depth+1); ok {
+		if child, ok := s.buildRecordGo(c, g, depth+1, nil); ok {
 			rec.Children = append(rec.Children, child)
 		}
 	}

@@ -185,6 +185,142 @@ func TestExtractListRecordsFixtures(t *testing.T) {
 	}
 }
 
+// Regressions found by running the extractor on real list pages (link aggregator, encyclopedia article, hosted job
+// board, quote list, utility-class storefront, book grid). Fixtures reproduce each page's shape with invented names.
+func TestExtractListRecordsRealShapeRegressions(t *testing.T) {
+	tests := []struct {
+		name, fixture, base string
+		check               func(t *testing.T, recs []ListRecord)
+	}{
+		{
+			// Records split over a title row + meta row + spacer in a headerless layout table; a "title" cell that only
+			// holds the rank; the author link has no class and follows a bare "by".
+			name: "layout table split rows", fixture: "layout_table_rows.html", base: "https://linkpile.example/",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 stories, got %d: %+v", len(recs), recs)
+				}
+				r := recs[0]
+				if r.Title != "Rebuilding a kettle controller from scratch" || r.URL != "https://kettleworks.example/post" {
+					t.Errorf("title/url = %q %q", r.Title, r.URL)
+				}
+				if r.Score != "212 points" || r.Author != "quillon" || r.Date != "3 hours ago" || r.Counts["comments"] != "88 comments" {
+					t.Errorf("meta row not merged: %+v", r)
+				}
+				if r.Fields["source"] != "kettleworks.example" {
+					t.Errorf("source = %q", r.Fields["source"])
+				}
+				if recs[2].URL != "https://linkpile.example/item?id=103" {
+					t.Errorf("self post url = %q", recs[2].URL)
+				}
+			},
+		},
+		{
+			// Article sections (heading + several paragraphs) repeat and carry links, but are prose.
+			name: "article sections are not records", fixture: "article_sections.html", base: "https://openpedia.example/wiki/Kettle",
+			check: func(t *testing.T, recs []ListRecord) {
+				if recs != nil {
+					t.Fatalf("want nil, got %+v", recs)
+				}
+			},
+		},
+		{
+			// Job rows nested inside department blocks become the department's children; a link wrapping several
+			// blocks takes its title from the first block only.
+			name: "department blocks with job rows", fixture: "department_jobs.html", base: "https://boards.example/tallowbrook",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 || recs[0].Title != "Engineering" || len(recs[0].Children) != 2 {
+					t.Fatalf("departments = %+v", recs)
+				}
+				j := recs[0].Children[0]
+				if j.Title != "Backend Engineer, Payments" || j.URL != "https://boards.example/tallowbrook/jobs/501" || j.Depth != 1 {
+					t.Errorf("job = %+v", j)
+				}
+				if n, _ := countListRecordsDeep(recs); n != 9 {
+					t.Errorf("total records = %d", n)
+				}
+			},
+		},
+		{
+			// No title: a tag link is never promoted to title; the quote span is the text without the byline;
+			// "Tags:" is a label and repeated tag links are joined.
+			name: "quote cards", fixture: "quote_cards.html", base: "https://sayings.example/",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 quotes, got %d", len(recs))
+				}
+				r := recs[2]
+				if r.Title != "" {
+					t.Errorf("tag link became title: %q", r.Title)
+				}
+				if r.Text != "“Every map is wrong somewhere; the useful ones admit where.”" || r.Author != "Ines Marchetti" {
+					t.Errorf("text/author = %q / %q", r.Text, r.Author)
+				}
+				if r.Fields["tags"] != "maps, honesty-in-practice" {
+					t.Errorf("tags = %q", r.Fields["tags"])
+				}
+			},
+		},
+		{
+			// Utility classes (flex, relative, ...) shared by inner elements must not turn them into child records.
+			name: "utility class cards", fixture: "utility_class_cards.html", base: "https://larchmere.example/collections/boots",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 cards, got %d: %+v", len(recs), recs)
+				}
+				r := recs[0]
+				if r.Title != "Trail Boot Mid" || r.Price != "$129" || r.URL != "https://larchmere.example/products/trail-boot-moss" || len(r.Children) != 0 {
+					t.Errorf("card = %+v", r)
+				}
+				if r.Image != "https://larchmere.example/img/trail-moss.jpg" {
+					t.Errorf("image = %q", r.Image)
+				}
+			},
+		},
+		{
+			// Truncated link text is expanded from the link's title attribute; a rating shown only as a class token.
+			name: "book grid", fixture: "book_grid.html", base: "https://paperlane.example/",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 books, got %d", len(recs))
+				}
+				if recs[0].Title != "The Lantern Keeper's Almanac" || recs[0].Rating != "Four" || recs[0].Price != "£23.10" {
+					t.Errorf("book = %+v", recs[0])
+				}
+				if recs[0].Fields["availability"] != "In stock" {
+					t.Errorf("availability = %v", recs[0].Fields)
+				}
+				if recs[1].Title != "Salt and Cedar" || recs[2].Title != "A Short History of Rope" {
+					t.Errorf("titles = %q %q", recs[1].Title, recs[2].Title)
+				}
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.check(t, ExtractListRecords(loadRecordsFixture(t, tc.fixture), tc.base))
+		})
+	}
+}
+
+// A short span next to a longer sibling text must not replace the parent's fuller text ("Department • Location").
+func TestExtractListRecordsSnippetKeepsParentTextOverShortSpan(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("<html><body><main><ul>")
+	for _, j := range [][2]string{{"Field Technician", "Installations"}, {"Route Planner", "Logistics Planning"}, {"Warehouse Lead", "Fulfilment Centre"}} {
+		b.WriteString(`<li class="role"><a href="/roles/` + strings.ReplaceAll(strings.ToLower(j[0]), " ", "-") + `">` + j[0] +
+			`</a><div><span>` + j[1] + `</span> • <span>Hybrid - close to an office</span></div></li>`)
+	}
+	b.WriteString("</ul></main></body></html>")
+	recs := ExtractListRecords(b.String(), "https://roles.example/")
+	if len(recs) != 3 {
+		t.Fatalf("want 3 roles, got %d", len(recs))
+	}
+	if recs[0].Text != "Installations • Hybrid - close to an office" {
+		t.Errorf("text = %q", recs[0].Text)
+	}
+}
+
 func TestExtractListRecordsTableWithHeader(t *testing.T) {
 	html := `<html><body><main><table><thead><tr><th>Package</th><th>Version</th><th>Downloads</th></tr></thead><tbody>
 <tr><td><a href="/pkg/lumen">lumen</a></td><td>2.4.1</td><td>1,204,330</td></tr>
@@ -199,8 +335,11 @@ func TestExtractListRecordsTableWithHeader(t *testing.T) {
 		t.Errorf("row = %+v", recs[0])
 	}
 	noHeader := strings.NewReplacer("<thead><tr><th>Package</th><th>Version</th><th>Downloads</th></tr></thead>", "").Replace(html)
-	if got := ExtractListRecords(noHeader, "https://registry.example/"); got != nil {
-		t.Errorf("table without header row must not qualify: %+v", got)
+	// Without a header row the rows are a layout table: they still qualify through the regular list rules (linked,
+	// substantive rows), but no header-keyed fields are invented.
+	got := ExtractListRecords(noHeader, "https://registry.example/")
+	if len(got) != 3 || got[0].Title != "lumen" || len(got[0].Fields) != 0 {
+		t.Errorf("headerless table rows = %+v", got)
 	}
 }
 

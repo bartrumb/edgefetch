@@ -2082,3 +2082,55 @@ func TestScrapeSkipsLlmsProbesOnLongCrawlDelay(t *testing.T) {
 		t.Fatalf("short Crawl-delay host should still discover llms.txt: %+v (hits=%d)", res[0].Llms, llmsHits)
 	}
 }
+
+// A first-visit scrape probes /llms.txt and /.well-known/llms.txt after the page. Those small discovery GETs skip
+// the between-requests pause (like the robots.txt check), so they no longer add ~1 s each; real page fetches to the
+// same host are still paced.
+func TestScrapeLlmsProbesSkipBetweenRequestPause(t *testing.T) {
+	var probes int
+	c, sleeps := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case "/llms.txt", "/.well-known/llms.txt":
+			probes++
+			http.NotFound(w, r)
+		default:
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><body><main><h1>Page</h1><p>Body copy for the page.</p></main></body></html>"))
+		}
+	}))
+	opts := Options{PauseMs: 1000, PauseJitterMs: 0}
+	res := c.Run(context.Background(), []Request{{ID: "p", URL: "http://docs.test/page", Kind: classify.KindScrape}}, opts)
+	if res[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("scrape failed: %+v", res[0])
+	}
+	if probes != 2 {
+		t.Fatalf("expected both llms probes, got %d", probes)
+	}
+	for _, d := range sleeps.all {
+		if d >= 900*time.Millisecond {
+			t.Fatalf("an llms probe waited a full between-requests pause (sleeps=%v)", sleeps.all)
+		}
+	}
+
+	// Two real pages on one host are still at least the pause apart.
+	sleeps.all = nil
+	res = c.Run(context.Background(), []Request{
+		{ID: "a", URL: "http://pages.test/a", Kind: classify.KindPage},
+		{ID: "b", URL: "http://pages.test/b", Kind: classify.KindPage},
+	}, opts)
+	if res[0].Outcome != classify.OutcomeOK || res[1].Outcome != classify.OutcomeOK {
+		t.Fatalf("pages failed: %+v", res)
+	}
+	paced := false
+	for _, d := range sleeps.all {
+		if d >= 900*time.Millisecond {
+			paced = true
+		}
+	}
+	if !paced {
+		t.Fatalf("two pages on one host were not paced (sleeps=%v)", sleeps.all)
+	}
+}

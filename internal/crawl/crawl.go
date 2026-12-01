@@ -46,6 +46,11 @@ type InteractSpec struct {
 
 // Request describes a single URL to fetch within a batch.
 type Request struct {
+	// metadataProbe marks a small discovery GET (`/llms.txt`, `/.well-known/llms.txt`) made on the crawler's own
+	// behalf. Like the `/robots.txt` check, it skips the between-requests pause; it still honours Retry-After, 429 and
+	// throttle penalties, the circuit breaker, robots.txt and a declared `Crawl-delay` (internal; never from callers).
+	metadataProbe bool
+
 	ID                 string        `json:"id"`
 	URL                string        `json:"url"`
 	Method             string        `json:"method,omitempty"`      // "GET" (default) or "POST" (e.g. Workday CXS JSON search)
@@ -1038,7 +1043,9 @@ func (c *Crawler) runRequestWithRedirects(
 		}
 
 		var waitDur time.Duration
-		if (hop == 0 && paceInitialHop) || (hop > 0 && curHost == prevHost) {
+		if origReq.metadataProbe && hs.CrawlDelay(c.Now()) == 0 {
+			waitDur = hs.PenaltyDelay(c.Now())
+		} else if (hop == 0 && paceInitialHop) || (hop > 0 && curHost == prevHost) {
 			waitDur = effMinPause
 			if cd := hs.CrawlDelay(c.Now()); cd > waitDur {
 				waitDur = cd

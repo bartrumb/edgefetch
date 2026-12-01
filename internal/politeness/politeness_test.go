@@ -956,3 +956,35 @@ func TestR7ZeroWidthBeforeDirectivesAndRobotsParity153(t *testing.T) {
 		t.Fatalf("Crawl-delay: .5 = %s, want 500ms", d)
 	}
 }
+
+// PenaltyDelay covers only what the origin asked for; the crawler's own pause is excluded.
+func TestPenaltyDelaySeparatesOriginPenaltiesFromOwnPause(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	h := newHostState(now)
+	h.RecordOutcome(now, time.Second, 0, 200, false, false)
+	if h.WaitDelay(now) <= 0 || h.PenaltyDelay(now) != 0 {
+		t.Fatalf("own pause must not count as a penalty: wait=%v penalty=%v", h.WaitDelay(now), h.PenaltyDelay(now))
+	}
+	h.RecordOutcome(now, time.Second, 5*time.Second, 503, true, false)
+	if d := h.PenaltyDelay(now); d < 5*time.Second {
+		t.Fatalf("Retry-After must be a penalty: %v", d)
+	}
+	h2 := newHostState(now)
+	h2.RecordOutcome(now, time.Second, 0, 429, true, false)
+	if h2.PenaltyDelay(now) < DefaultThrottlePause {
+		t.Fatalf("a 429 must be a penalty: %v", h2.PenaltyDelay(now))
+	}
+	h3 := newHostState(now)
+	h3.SetRobots(now, nil, 30*time.Second)
+	if h3.PenaltyDelay(now) < 30*time.Second {
+		t.Fatalf("robots distress must be a penalty: %v", h3.PenaltyDelay(now))
+	}
+	h4 := newHostState(now)
+	h4.NoteRateLimit(now, 7*time.Second)
+	if h4.PenaltyDelay(now) < 7*time.Second {
+		t.Fatalf("a noted rate limit must be a penalty: %v", h4.PenaltyDelay(now))
+	}
+	if h4.PenaltyDelay(now.Add(8*time.Second)) != 0 {
+		t.Fatalf("penalties expire")
+	}
+}

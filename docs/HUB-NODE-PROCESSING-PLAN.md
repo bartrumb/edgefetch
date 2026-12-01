@@ -124,10 +124,39 @@ So on the free plan, any request that calls the engine goes over 10 ms: on a fre
 |---|---|---|
 | **0. Quick wins** (built) | #193: import `compiled.json` once; memoize the vault-key check per isolate. 2026-12-01: one shared vault-key memo; the overlay validates the key only when overrides are stored; caller-id resolution memoized; the test hook counts every engine entry point; the `engine-free routes` test guards the control-plane routes. | No engine call on a warm isolate for the routes the hub keeps, and none ever on `/health` (test passes) |
 | **1. Hand-off for owner-level scrapes** (built) | No Go change was needed: every node since v2.8.37 already answers `relay` messages with its built-in Go hub, acting as the owner. Hub side: the `NODE_PROCESSING` switch (default off); `AgentHubEngine.relayToNode` (nodes on 2.8.37+, busy nodes skipped, 130 s timeout); the `POST /agent/relay-reply` route (reply bound to node and nonce); `/v1/scrape` forwarded for owner-level callers with no hub-only fields. Protocol notes in `docs/PROTOCOL.md`. | One route (`/v1/scrape`) works end to end through a node with the switch on |
-| **2. Parity** | Run the existing `/v1`, MCP and compat suites with the switch on, against a Go node in the test harness. Close every gap in **Go** (the node's hub), never in TypeScript. | All suites pass in both modes |
+| **2. Parity** (started) | A shared corpus runs on both hubs: the Cloudflare hub records its answers, and the node's relay path (`newLocalHubRelay`) is compared with them (see "Phase 2: the parity harness"). Close every gap in **Go** (the node's hub), never in TypeScript. Nodes accept relayed `/v2` and `/compat` requests from the next release. | `hub/test/fixtures/hub-parity/gaps.json` is empty |
 | **3. Storage and identity** | Node artifacts to R2; search chunks to D1; crawl, batch and agent status from node progress; per-user ownership in the node's Go hub. | Member and private-visibility tests pass with the switch on |
 | **4. Switch production** | Turn `NODE_PROCESSING` on for your hub; watch errors, latency and node load. | A week clean |
 | **5. Remove the hub's processing** | Delete the processing code paths and the container target. Build the hub's engine from a control-plane-only entry point, without `internal/extract`, catalog, jobs, company or agentloop. Drop unused Workflows. Measure size, warm CPU and workerd cold start. Add CI gates: per-route CPU over 5 ms fails, and the `engine-free routes` test covers every route the hub keeps. Measure whether the smaller engine starts faster; size alone no longer matters. | Gates pass; free-plan deploy tested on a fresh account |
+
+## Phase 2: the parity harness
+
+Started 2026-12-01. The plan said to rerun the existing hub suites with the switch on, but those suites fake the node and assert on the raw HTML it returns, so they cannot run against a real one. Instead, one corpus drives both hubs:
+
+- `hub/test/fixtures/hub-parity/corpus.json`: fixture sites (HTML pages, a sitemap, JSON, RSS, plain text, a 404) and 31 requests across `/v1`, `/v2`, `/compat`, MCP and `/openapi.json`, including error cases.
+- `hub/test/hub-parity.test.ts` sends each request to the Cloudflare hub with node processing off and checks the answers against `golden.json`.
+- `cmd/edgefetch/hub_parity_test.go` sends the same requests through `newLocalHubRelay`, the code a node runs for a forwarded request, with the node's own URL policy (`crawl.PublicHTTPS`), and diffs each answer with `golden.json`.
+- Every difference is pinned in `gaps.json`. The Go test fails on a new difference and on a pinned one that went away, so the list only shrinks on purpose. **Phase 2 is done when `gaps.json` is empty.**
+- Ids, timestamps, timings and `via` are masked before comparing. OpenAPI is compared as its list of operations, MCP `tools/list` as its tool names, and MCP tool calls by their parsed result.
+- After an intended change, regenerate with `EDGEFETCH_PARITY_UPDATE=1`: first the hub test (golden), then the Go test (gaps). `EDGEFETCH_PARITY_DUMP=<file>` writes the node's full answers for comparison by eye.
+
+**What it found** (all 31 cases differ). Each line is a separate piece of work, to be fixed in Go:
+
+| Gap | Cloudflare hub | Node (Go hub) | Status |
+|---|---|---|---|
+| Relay path allowlist | serves `/v2/*` and `/compat/*` | refused them with `403 relay_path_not_allowed` | **fixed** in this phase: nodes now accept them (`internal/agent/relay.go`); the hub must forward them only to nodes on the release that carries this |
+| Document rendering | renders RSS/Atom feeds and JSON documents as Markdown, and keeps inline images | flattens a feed into run-together text, returns a JSON document as its raw string, and drops inline images | open. The hub picks the formatter in TypeScript and calls it through WASM; move that choice into one Go function both hubs call |
+| Scrape envelope | `pipelineVersion`, `contentState`, `wordCount`, `favicon`, `contentType`, `metadata.{canonicalUrl,language,wordCount,favicon,contentType}` | lacks those; adds `description`, `framework`, `images: null`, `outcome`, `problem`, `text`, `timing`, `metadata.sourceURL` | open |
+| URL errors | `400 invalid_url` for a missing, non-https or loopback URL | `400 missing_url` / `bad_url`, different messages | open |
+| Origin error pages | origin 404 gives `422`, `outcome: not_found` | `200` | open |
+| Extract | query-ranked `chunks`, `score`, `title`, `matchedQueryTerms` per result, `failedResults` | schema-style `data`, `matchedFields`, `unfilledFields` | open |
+| Map | `entries` with titles and sources, `sources`; keeps the trailing slash on the base URL | links only; drops the slash | open |
+| Batch scrape | `202`, `status: scraping`, a status URL on the hub's public origin | finishes inline (`200`, `completed`); status URL on `relay.invalid` | open; the status URL needs the hub's origin forwarded (phase 3 covers batch status) |
+| Search with no provider configured | `503 search_providers_not_configured` | `200 ok` | open |
+| MCP tools | `company`, `salaries`, `discover_mcps`, `query_mcp` | lacks those; has `call_connected_mcp`, `discover_mcp_servers`, `read_artifact`, `search_collection` | open |
+| OpenAPI | full operation list | 37 operations missing, including `POST /v1/extract`, `/v1/crawl`, `/v1/batch/scrape` and `/v2/search` | open |
+
+Also seen: the node fetches `/llms.txt` and `/.well-known/llms.txt` on every scrape; the Cloudflare hub does not. The corpus does not pin request counts yet.
 
 ## Trade-offs
 

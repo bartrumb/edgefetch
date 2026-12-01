@@ -1,0 +1,66 @@
+{
+  "about": "Hub parity corpus (docs/HUB-NODE-PROCESSING-PLAN.md, phase 2). hub/test/hub-parity.test.ts sends every case to the Cloudflare hub with node processing off and records the answers in golden.json. cmd/edgefetch/hub_parity_test.go sends the same cases through newLocalHubRelay, the code a node runs when the hub forwards a request with NODE_PROCESSING=on, and compares its answers with golden.json. Every difference is pinned in gaps.json. Regenerate both with EDGEFETCH_PARITY_UPDATE=1.",
+  "volatileKeys": ["id", "jobId", "requestId", "traceId", "sessionId", "createdAt", "updatedAt", "startedAt", "completedAt", "expiresAt", "fetchedAt", "timestamp", "durationMs", "elapsedMs", "tookMs", "responseTime", "timing", "via"],
+  "sites": {
+    "https://parity.example.com/robots.txt": { "contentType": "text/plain", "body": "User-agent: *\nAllow: /\nSitemap: https://parity.example.com/sitemap.xml\n" },
+    "https://parity.example.com/": {
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><html><head><title>Parity Home</title><meta name=\"description\" content=\"The parity test site.\"></head><body><nav><a href=\"/\">Home</a> <a href=\"/page\">Page</a> <a href=\"/docs/a\">Doc A</a> <a href=\"/docs/b\">Doc B</a></nav><main><h1>Parity Home</h1><p>Welcome to the parity site. Read the <a href=\"/page\">page</a>, <a href=\"/docs/a\">doc A</a> and <a href=\"/docs/b\">doc B</a>.</p></main></body></html>"
+    },
+    "https://parity.example.com/page": {
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>"
+    },
+    "https://parity.example.com/docs/a": {
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><html><head><title>Doc A</title></head><body><main><h1>Doc A</h1><p>Doc A explains the first paragraph rule for parity checks.</p><p><a href=\"/docs/b\">Next: Doc B</a></p></main></body></html>"
+    },
+    "https://parity.example.com/docs/b": {
+      "contentType": "text/html; charset=utf-8",
+      "body": "<!doctype html><html><head><title>Doc B</title></head><body><main><h1>Doc B</h1><p>Doc B covers the second rule. Nothing here mentions the first one.</p></main></body></html>"
+    },
+    "https://parity.example.com/sitemap.xml": {
+      "contentType": "application/xml",
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://parity.example.com/</loc></url><url><loc>https://parity.example.com/page</loc></url><url><loc>https://parity.example.com/docs/a</loc></url><url><loc>https://parity.example.com/docs/b</loc></url></urlset>"
+    },
+    "https://parity.example.com/data.json": { "contentType": "application/json", "body": "{\"name\":\"parity\",\"items\":[1,2,3],\"nested\":{\"ok\":true}}" },
+    "https://parity.example.com/feed.xml": {
+      "contentType": "application/rss+xml",
+      "body": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Parity Feed</title><link>https://parity.example.com/</link><description>Feed for parity.</description><item><title>First post</title><link>https://parity.example.com/page</link><description>The first post.</description><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>"
+    },
+    "https://parity.example.com/notes.txt": { "contentType": "text/plain; charset=utf-8", "body": "Plain text notes.\nSecond line.\n" }
+  },
+  "cases": [
+    { "name": "v1 scrape markdown", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown"] } },
+    { "name": "v1 scrape markdown+links", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown", "links"] } },
+    { "name": "v1 scrape html", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["html"] } },
+    { "name": "v1 scrape rawHtml", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["rawHtml"] } },
+    { "name": "v1 scrape images", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown", "images"] } },
+    { "name": "v1 scrape full page", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown"], "onlyMainContent": false } },
+    { "name": "v1 scrape json document", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/data.json" } },
+    { "name": "v1 scrape rss feed", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/feed.xml" } },
+    { "name": "v1 scrape plain text", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/notes.txt" } },
+    { "name": "v1 scrape 404 page", "method": "POST", "path": "/v1/scrape", "body": { "url": "https://parity.example.com/missing" } },
+    { "name": "v1 scrape missing url", "method": "POST", "path": "/v1/scrape", "body": {} },
+    { "name": "v1 scrape bad scheme", "method": "POST", "path": "/v1/scrape", "body": { "url": "ftp://parity.example.com/file" } },
+    { "name": "v1 scrape loopback", "method": "POST", "path": "/v1/scrape", "body": { "url": "http://127.0.0.1/admin" } },
+    { "name": "v1 extract", "method": "POST", "path": "/v1/extract", "body": { "urls": ["https://parity.example.com/docs/a", "https://parity.example.com/docs/b"], "query": "first paragraph rule" } },
+    { "name": "v1 map", "method": "POST", "path": "/v1/map", "body": { "url": "https://parity.example.com/" } },
+    { "name": "v1 search without providers", "method": "POST", "path": "/v1/search", "body": { "query": "parity" } },
+    { "name": "v1 batch scrape start", "method": "POST", "path": "/v1/batch/scrape", "body": { "urls": ["https://parity.example.com/page", "https://parity.example.com/docs/a"] } },
+    { "name": "v2 scrape", "method": "POST", "path": "/v2/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown"] } },
+    { "name": "v2 map", "method": "POST", "path": "/v2/map", "body": { "url": "https://parity.example.com/" } },
+    { "name": "v2 extract", "method": "POST", "path": "/v2/extract", "body": { "urls": ["https://parity.example.com/page"] } },
+    { "name": "v2 search without providers", "method": "POST", "path": "/v2/search", "body": { "query": "parity" } },
+    { "name": "compat firecrawl scrape", "method": "POST", "path": "/compat/firecrawl/v2/scrape", "body": { "url": "https://parity.example.com/page", "formats": ["markdown"] } },
+    { "name": "compat firecrawl map", "method": "POST", "path": "/compat/firecrawl/v2/map", "body": { "url": "https://parity.example.com/" } },
+    { "name": "compat tavily extract", "method": "POST", "path": "/compat/tavily/extract", "body": { "urls": ["https://parity.example.com/page"] } },
+    { "name": "compat tavily map", "method": "POST", "path": "/compat/tavily/map", "body": { "url": "https://parity.example.com/" } },
+    { "name": "compat tavily search without providers", "method": "POST", "path": "/compat/tavily/search", "body": { "query": "parity" } },
+    { "name": "mcp tools/list", "method": "POST", "path": "/mcp", "view": "mcp-tool-names", "body": { "jsonrpc": "2.0", "id": 1, "method": "tools/list" } },
+    { "name": "mcp scrape", "method": "POST", "path": "/mcp", "view": "mcp-call", "body": { "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": { "name": "scrape", "arguments": { "url": "https://parity.example.com/page" } } } },
+    { "name": "mcp extract", "method": "POST", "path": "/mcp", "view": "mcp-call", "body": { "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "extract", "arguments": { "urls": ["https://parity.example.com/docs/a"], "query": "first paragraph rule" } } } },
+    { "name": "mcp map", "method": "POST", "path": "/mcp", "view": "mcp-call", "body": { "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "name": "map", "arguments": { "url": "https://parity.example.com/" } } } },
+    { "name": "openapi operations", "method": "GET", "path": "/openapi.json", "view": "openapi-operations" }
+  ]
+}

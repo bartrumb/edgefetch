@@ -70,14 +70,15 @@ var relayResponseHeaders = map[string]bool{
 	"cache-control":     true,
 }
 
-// IsRelayablePath reports whether path is part of the API surface the hub may forward: the REST API (/v1/...),
-// the MCP endpoint and the OpenAPI document. Admin, agent, OAuth and every other hub-internal route are refused.
+// IsRelayablePath reports whether path is part of the API surface the hub may forward: the REST API (/v1/... and
+// its Firecrawl-shaped /v2/... aliases), the Firecrawl and Tavily compatibility routes (/compat/...), the MCP endpoint
+// and the OpenAPI document. Admin, agent, OAuth and every other hub-internal route are refused.
 func IsRelayablePath(path string) bool {
 	if path == "" || !strings.HasPrefix(path, "/") || strings.Contains(path, "..") || strings.ContainsAny(path, "\\\x00") {
 		return false
 	}
 	switch {
-	case strings.HasPrefix(path, "/v1/"):
+	case strings.HasPrefix(path, "/v1/"), strings.HasPrefix(path, "/v2/"), strings.HasPrefix(path, "/compat/"):
 		return true
 	case path == "/mcp" || path == "/mcp/":
 		return true

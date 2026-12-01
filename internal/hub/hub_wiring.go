@@ -47,11 +47,13 @@ func (s *Server) initSubsystems() {
 	}
 	s.store = store
 
-	colIdx, err := hubstore.NewCollectionIndex(dataDir)
-	if err != nil {
-		colIdx, _ = hubstore.NewCollectionIndex("")
+	if !s.cfg.NoLocalCollections {
+		colIdx, err := hubstore.NewCollectionIndex(dataDir)
+		if err != nil {
+			colIdx, _ = hubstore.NewCollectionIndex("")
+		}
+		s.colIndex = colIdx
 	}
-	s.colIndex = colIdx
 
 	pubOrig := strings.TrimSpace(s.cfg.PublicOrigin)
 	if pubOrig == "" {
@@ -263,59 +265,60 @@ func (s *Server) initSubsystems() {
 			}
 			return out, nil
 		}
-		deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
-			isOwner := req.OwnerID == "" || req.OwnerID == "owner"
-			stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
-			params := hubstore.SearchParams{
-				Query:      req.Query,
-				Limit:      req.Limit,
-				Sources:    req.Sources,
-				Collection: req.Collection,
-			}
-			if req.Payload != nil {
-				body := maps.Clone(req.Payload)
-				body["query"] = req.Query
-				body["maxResults"] = req.Limit
-				if b, mErr := json.Marshal(body); mErr == nil {
-					params.Payload = b
-				}
-			}
-			disableBrave := strings.ToLower(strings.TrimSpace(getenv("SEARCH_DISABLE_BRAVE")))
-			rawRes, err := hubstore.ExecuteWebSearch(ctx, hubstore.SearchConfig{
-				SearxngURL:           getenv("SEARXNG_URL"),
-				SerperAPIKey:         getenv("SERPER_API_KEY"),
-				BraveAPIKey:          getenv("BRAVE_API_KEY"),
-				TavilyAPIKey:         getenv("TAVILY_API_KEY"),
-				CeramicAPIKey:        getenv("CERAMIC_API_KEY"),
-				CloudflareAccountID:  getenv("CLOUDFLARE_ACCOUNT_ID"),
-				CloudflareAPIToken:   getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
-				CloudflareEngine:     getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
-				CloudflareGatewayID:  getenv("CLOUDFLARE_AI_GATEWAY_ID"),
-				CloudflareBYOKAlias:  getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
-				CollectionIndex:      s.colIndex,
-				CollectionStorageKey: stKey,
-				OperatorClient:       opClient,
-				OtelExporter:         s.cfg.OtelExporter,
-				DefaultMode:          "rrf",
-				EnvDefaultMode:       getenv("SEARCH_DEFAULT_MODE"),
-				BraveDisabled:        disableBrave == "1" || disableBrave == "true",
-				OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
-				RerankModel:          getenv("SEARCH_RERANK_MODEL"),
-				MonthCapUSD:          searchMonthCaps(getenv),
-			}, params)
-			if err != nil {
-				return nil, err
-			}
-			var hits []WebSearchHit
-			if b, mErr := json.Marshal(rawRes["results"]); mErr == nil {
-				_ = json.Unmarshal(b, &hits)
-			}
-			prov := "collections"
-			if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
-				prov = strings.Join(pu, ",")
-			}
-			return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits}, nil
+	}
+	// Web search works with or without a local collection index (a node answering forwarded requests has none).
+	deps.ExecuteWebSearch = func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
+		isOwner := req.OwnerID == "" || req.OwnerID == "owner"
+		stKey, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, firstNonEmpty(req.Collection, "default"))
+		params := hubstore.SearchParams{
+			Query:      req.Query,
+			Limit:      req.Limit,
+			Sources:    req.Sources,
+			Collection: req.Collection,
 		}
+		if req.Payload != nil {
+			body := maps.Clone(req.Payload)
+			body["query"] = req.Query
+			body["maxResults"] = req.Limit
+			if b, mErr := json.Marshal(body); mErr == nil {
+				params.Payload = b
+			}
+		}
+		disableBrave := strings.ToLower(strings.TrimSpace(getenv("SEARCH_DISABLE_BRAVE")))
+		rawRes, err := hubstore.ExecuteWebSearch(ctx, hubstore.SearchConfig{
+			SearxngURL:           getenv("SEARXNG_URL"),
+			SerperAPIKey:         getenv("SERPER_API_KEY"),
+			BraveAPIKey:          getenv("BRAVE_API_KEY"),
+			TavilyAPIKey:         getenv("TAVILY_API_KEY"),
+			CeramicAPIKey:        getenv("CERAMIC_API_KEY"),
+			CloudflareAccountID:  getenv("CLOUDFLARE_ACCOUNT_ID"),
+			CloudflareAPIToken:   getenv("CLOUDFLARE_WEBSEARCH_API_TOKEN"),
+			CloudflareEngine:     getenv("CLOUDFLARE_WEBSEARCH_PROVIDER"),
+			CloudflareGatewayID:  getenv("CLOUDFLARE_AI_GATEWAY_ID"),
+			CloudflareBYOKAlias:  getenv("CLOUDFLARE_WEBSEARCH_BYOK_ALIAS"),
+			CollectionIndex:      s.colIndex,
+			CollectionStorageKey: stKey,
+			OperatorClient:       opClient,
+			OtelExporter:         s.cfg.OtelExporter,
+			DefaultMode:          "rrf",
+			EnvDefaultMode:       getenv("SEARCH_DEFAULT_MODE"),
+			BraveDisabled:        disableBrave == "1" || disableBrave == "true",
+			OpenRouterAPIKey:     getenv("OPENROUTER_API_KEY"),
+			RerankModel:          getenv("SEARCH_RERANK_MODEL"),
+			MonthCapUSD:          searchMonthCaps(getenv),
+		}, params)
+		if err != nil {
+			return nil, err
+		}
+		var hits []WebSearchHit
+		if b, mErr := json.Marshal(rawRes["results"]); mErr == nil {
+			_ = json.Unmarshal(b, &hits)
+		}
+		prov := "collections"
+		if pu, ok := rawRes["providersUsed"].([]string); ok && len(pu) > 0 {
+			prov = strings.Join(pu, ",")
+		}
+		return &WebSearchResponse{Provider: prov, Query: req.Query, Results: hits}, nil
 	}
 
 	if s.authMgr != nil {

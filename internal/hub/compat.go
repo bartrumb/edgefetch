@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -174,7 +175,13 @@ func (h *RouteHandler) handleFirecrawlV2Compat(w http.ResponseWriter, r *http.Re
 		}
 		out, status := h.ExecuteSearch(r.Context(), payload, r.Header, pr.EffectiveOwnerID())
 		if status >= 400 {
-			writeJSON(w, status, map[string]any{"success": false, "error": firstNonEmpty(strField(out["error"]), "search_failed")})
+			// Like the Cloudflare hub: the search error body as is ({ok, error, message}) plus Firecrawl's success flag.
+			errOut := maps.Clone(out)
+			errOut["success"] = false
+			if strField(errOut["error"]) == "" {
+				errOut["error"] = "search_failed"
+			}
+			writeJSON(w, status, errOut)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -297,7 +304,8 @@ func (h *RouteHandler) handleTavilyCompat(w http.ResponseWriter, r *http.Request
 			"scrape": incRaw,
 		}, r.Header, pr.EffectiveOwnerID())
 		if status >= 400 {
-			writeJSON(w, status, map[string]any{"detail": map[string]any{"error": firstNonEmpty(strField(out["error"]), "search_failed")}})
+			// Like the Cloudflare hub: the search error body as is ({ok, error, message}).
+			writeJSON(w, status, out)
 			return
 		}
 		rawHits, _ := out["results"].([]WebSearchHit)

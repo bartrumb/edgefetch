@@ -1423,8 +1423,8 @@ func TestHubMCPMethodsAndErrorBranches(t *testing.T) {
 	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"scrape","arguments":{"url":"https://ex.example/404"}}}`); !strings.Contains(rec.Body.String(), `"isError":true`) {
 		t.Fatalf("expected isError:true for 404 scrape: %s", rec.Body.String())
 	}
-	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"scrape","arguments":{}}}`); !strings.Contains(rec.Body.String(), "missing_url") {
-		t.Fatalf("expected missing_url error: %s", rec.Body.String())
+	if rec := doMCP(http.MethodPost, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"scrape","arguments":{}}}`); !strings.Contains(rec.Body.String(), `\"error\": \"invalid_url\"`) || !strings.Contains(rec.Body.String(), "url must be a non-empty https:// string") {
+		t.Fatalf("expected invalid_url error with the hub's message: %s", rec.Body.String())
 	}
 
 	// Peer-only server for "scrape failed" (OutcomeStop with empty problem)

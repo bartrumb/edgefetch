@@ -699,16 +699,16 @@ type DeclarativeCatalogConfig struct {
 
 // DeclarativeAdapterManifest is the canonical shared Go + TypeScript declarative YAML v2 adapter contract.
 type DeclarativeAdapterManifest struct {
-	ID                   string                     `json:"id"`
-	Name                 string                     `json:"name"`
-	Category             string                     `json:"category"`
-	Description          string                     `json:"description"`
-	Domains              []string                   `json:"domains"`
-	UniversalEngine      bool                       `json:"universalEngine,omitempty"`
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Category        string   `json:"category"`
+	Description     string   `json:"description"`
+	Domains         []string `json:"domains"`
+	UniversalEngine bool     `json:"universalEngine,omitempty"`
 	// HashRoutes marks a hash-routed SPA host: a URL whose path is "/" and whose fragment starts with "/"
 	// (https://host/#/help-center/error/503) is matched as if the fragment were the path. Opt-in per adapter so
 	// fragments on other hosts never reach universal routes.
-	HashRoutes bool `json:"hashRoutes,omitempty"`
+	HashRoutes           bool                       `json:"hashRoutes,omitempty"`
 	ExampleURLs          []string                   `json:"exampleUrls"`
 	AuthMode             string                     `json:"auth_mode,omitempty"`
 	RequiresPageKeyOptIn bool                       `json:"requires_page_key_opt_in,omitempty"`

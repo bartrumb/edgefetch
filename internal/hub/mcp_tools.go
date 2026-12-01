@@ -288,8 +288,11 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPToolPayload(out, isErr)
 
 	case "extract":
-		out, st := h.ExecuteExtract(ctx, args, hdr, ownerID)
+		out, via, st := h.ExecuteExtract(ctx, args, hdr, ownerID)
 		isErr = st != http.StatusOK || out["ok"] == false
+		if !isErr {
+			out["via"] = via // like the hub's extract tool
+		}
 		return formatMCPToolPayload(out, isErr)
 
 	case "map":

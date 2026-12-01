@@ -5,37 +5,11 @@
       "missing $.entries",
       "order $.links"
     ],
-    "compat tavily extract": [
-      "extra $.ok",
-      "extra $.response_time",
-      "extra $.results[0].raw_content",
-      "missing $.results[0].cached",
-      "missing $.results[0].chunks",
-      "missing $.results[0].contentState",
-      "missing $.results[0].status",
-      "missing $.results[0].title"
-    ],
     "compat tavily map": [
       "extra $.ok",
       "extra $.response_time",
       "order $.results",
       "value $.base_url: want \"https://parity.example.com/\", got \"https://parity.example.com\""
-    ],
-    "mcp extract": [
-      "extra $.content[0].data",
-      "extra $.content[0].mode",
-      "extra $.content[0].results[0].data",
-      "extra $.content[0].results[0].matchedFields",
-      "extra $.content[0].results[0].unfilledFields",
-      "missing $.content[0].failedResults",
-      "missing $.content[0].query",
-      "missing $.content[0].results[0].cached",
-      "missing $.content[0].results[0].chunks",
-      "missing $.content[0].results[0].contentState",
-      "missing $.content[0].results[0].matchedQueryTerms",
-      "missing $.content[0].results[0].score",
-      "missing $.content[0].results[0].title",
-      "missing $.content[0].via"
     ],
     "mcp map": [
       "missing $.content[0].entries",
@@ -103,30 +77,6 @@
       "value $.status: want \"scraping\", got \"completed\"",
       "value $.url: want \"https://hub.example.com/v1/batch/scrape/bch_\\u003cid\\u003e\", got \"http://relay.invalid/v1/batch/scrape/batch_\\u003cid\\u003e\""
     ],
-    "v1 extract": [
-      "extra $.data",
-      "extra $.mode",
-      "extra $.results[0].data",
-      "extra $.results[0].matchedFields",
-      "extra $.results[0].unfilledFields",
-      "extra $.results[1].data",
-      "extra $.results[1].matchedFields",
-      "extra $.results[1].unfilledFields",
-      "missing $.failedResults",
-      "missing $.query",
-      "missing $.results[0].cached",
-      "missing $.results[0].chunks",
-      "missing $.results[0].contentState",
-      "missing $.results[0].matchedQueryTerms",
-      "missing $.results[0].score",
-      "missing $.results[0].title",
-      "missing $.results[1].cached",
-      "missing $.results[1].chunks",
-      "missing $.results[1].contentState",
-      "missing $.results[1].matchedQueryTerms",
-      "missing $.results[1].score",
-      "missing $.results[1].title"
-    ],
     "v1 map": [
       "missing $.entries",
       "missing $.sources",
@@ -135,22 +85,6 @@
     ],
     "v1 scrape 404 page": [
       "value $.problem: want \"Origin scrape did not return HTTP 2xx\", got \"HTTP 404\""
-    ],
-    "v2 extract": [
-      "extra $.data.description",
-      "extra $.data.title",
-      "extra $.results[0].data",
-      "extra $.results[0].matchedFields",
-      "extra $.results[0].unfilledFields",
-      "missing $.data.failedResults",
-      "missing $.data.ok",
-      "missing $.data.results",
-      "missing $.failedResults",
-      "missing $.ok",
-      "missing $.results[0].cached",
-      "missing $.results[0].chunks",
-      "missing $.results[0].contentState",
-      "missing $.results[0].title"
     ],
     "v2 map": [
       "missing $.entries",

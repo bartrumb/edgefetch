@@ -3611,8 +3611,8 @@ export async function executeScrapeCall(params: {
         : undefined;
   const explicitDiscoverLlms = typeof payload.discoverLlmsTxt === 'boolean' ? payload.discoverLlmsTxt : undefined;
   const discoverLlmsTxt = explicitDiscoverLlms ?? true;
-  // A host with a site adapter already gets structured extraction, so the speculative probe (which the node paces by
-  // the host's politeness delay) only adds latency there. An explicit `discoverLlmsTxt: true` or `llmsTxt` format still probes.
+  // A host with a site adapter already gets structured extraction, so the speculative probe (two extra origin GETs on
+  // the node, unpaced since 2.8.40 unless the host declares a Crawl-delay) only adds work there. An explicit `discoverLlmsTxt: true` or `llmsTxt` format still probes.
   const goDiscoverLlms =
     stringFormats.has('llmsTxt') ||
     (explicitDiscoverLlms !== false &&

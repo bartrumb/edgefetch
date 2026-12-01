@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Adaptive Routing Policies | Northstar Mesh Docs</title>
+  <link rel="canonical" href="https://northstar-mesh.example/docs/routing-policies">
+  <script type="application/ld+json">{
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Northstar Mesh",
+    "url": "https://northstar-mesh.example/",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, FreeBSD",
+    "softwareVersion": "4.2.0",
+    "description": "Zero-trust service mesh and L7 proxy for multi-cluster workloads."
+  }</script>
+</head>
+<body>
+  <header>
+    <nav>
+      <a href="/">Northstar Mesh</a>
+      <a href="/docs/getting-started">Getting Started</a>
+      <a href="/docs/routing-policies">Routing Policies</a>
+    </nav>
+  </header>
+  <main>
+    <article>
+      <h1>Adaptive Routing Policies</h1>
+      <p>Northstar Mesh routes outbound RPC and HTTP traffic across regional endpoints using deterministic latency budgets, active health probes, and outlier ejection. Every route rule is compiled into an immutable snapshot before workers swap traffic tables atomically.</p>
+
+      <h2>Weighted Failover</h2>
+      <p>When a primary zone exceeds its configured p99 latency ceiling or returns consecutive 503 responses, traffic shifts smoothly to warm standby zones according to locality weights. Operators declare primary and secondary pools in declarative policy files rather than imperative scripts, ensuring every control-plane reload remains reproducible under load.</p>
+      <p>Each locality pool tracks sliding-window success ratios independently per upstream protocol. If a canary pool drops below ninety-eight percent healthy responses over ten seconds, the proxy drains new connections from that pool while allowing in-flight streams to finish within their request deadline.</p>
+
+      <h2>Circuit Breakers</h2>
+      <p>Per-upstream circuit breakers cap concurrent connections, pending request queues, and active retry budgets so a degraded downstream service cannot exhaust worker memory or file descriptors across healthy tenants. Once five consecutive connection timeouts occur, the breaker opens for sixty seconds and admits a single half-open probe request before restoring full concurrency.</p>
+      <p>Combine circuit breakers with idempotency keys and bounded per-try timeouts so retries never amplify cascading failures during regional network partitions or database leader elections.</p>
+
+      <h2>Observability and Canary Metrics</h2>
+      <p>Every route transition emits structured OpenTelemetry histograms tagged by upstream cluster, failure class, and retry ordinal without recording raw request headers or query parameters. Operators inspect canary health directly from standard Prometheus or OTLP dashboards before promoting policy revisions across production regions.</p>
+    </article>
+  </main>
+  <footer>
+    <p>Northstar Mesh Documentation</p>
+  </footer>
+</body>
+</html>

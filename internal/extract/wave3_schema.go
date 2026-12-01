@@ -3,6 +3,7 @@ package extract
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/url"
 	"strconv"
 	"strings"
@@ -1356,14 +1357,249 @@ var wave3SchemaSoftwareTypes = map[string]bool{
 	"mobileapplication":   true,
 }
 
+const wave3SchemaSoftwareAppArticleMinWords = 200
+
+var wave3SchemaNonProseDropTags = map[string]bool{
+	"script":   true,
+	"style":    true,
+	"noscript": true,
+	"svg":      true,
+	"iframe":   true,
+	"object":   true,
+	"embed":    true,
+	"nav":      true,
+	"aside":    true,
+	"header":   true,
+	"footer":   true,
+	"form":     true,
+}
+
+func wave3SchemaNormalizeHostPort(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	host = strings.TrimPrefix(host, "www.")
+	port := u.Port()
+	if port != "" && !((strings.EqualFold(u.Scheme, "https") && port == "443") || (strings.EqualFold(u.Scheme, "http") && port == "80")) {
+		return host + ":" + port
+	}
+	return host
+}
+
+func wave3SchemaSamePageURL(a, b *url.URL) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if wave3SchemaNormalizeHostPort(a) != wave3SchemaNormalizeHostPort(b) {
+		return false
+	}
+	pathA := strings.TrimRight(a.Path, "/")
+	pathB := strings.TrimRight(b.Path, "/")
+	return pathA == pathB && a.RawQuery == b.RawQuery
+}
+
+func wave3SchemaExtractCanonicalURL(rawHTML string, base *url.URL) *url.URL {
+	if base == nil {
+		return nil
+	}
+	pos := 0
+	for i := 0; i < 64 && pos < len(rawHTML); i++ {
+		open, ok := findOpenTagLinearDeclHTML(rawHTML, "link", nil, pos)
+		if !ok {
+			break
+		}
+		pos = open.openEnd
+		rel, _ := getAttrValueLinearDeclHTML(open.attrStr, "rel")
+		if !strings.EqualFold(strings.TrimSpace(rel), "canonical") {
+			continue
+		}
+		href, okH := getAttrValueLinearDeclHTML(open.attrStr, "href")
+		if !okH {
+			continue
+		}
+		ref, err := url.Parse(strings.TrimSpace(href))
+		if err != nil {
+			continue
+		}
+		resolved := base.ResolveReference(ref)
+		if resolved.Host != "" && (strings.EqualFold(resolved.Scheme, "https") || strings.EqualFold(resolved.Scheme, "http")) {
+			resolved.Fragment = ""
+			resolved.RawFragment = ""
+			return resolved
+		}
+	}
+	return nil
+}
+
+func wave3SchemaBalancedElementInners(rawHTML, tagLower string, maxItems int) []string {
+	var out []string
+	var noDbl, noSgl bool
+	pos := 0
+	n := len(rawHTML)
+	for pos < n && len(out) < maxItems {
+		openTag, ok := scanNextHTMLTagQuoteAwareGo(rawHTML, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		if openTag.tagLower != tagLower || openTag.isClosing {
+			pos = openTag.end
+			continue
+		}
+		if openTag.selfClosing {
+			pos = openTag.end
+			continue
+		}
+		bodyStart := openTag.end
+		depth := 1
+		scanPos := bodyStart
+		closed := false
+		for scanPos < n {
+			innerTag, okInner := scanNextHTMLTagQuoteAwareGo(rawHTML, scanPos, &noDbl, &noSgl)
+			if !okInner {
+				break
+			}
+			if innerTag.tagLower == tagLower {
+				if innerTag.isClosing {
+					depth--
+					if depth == 0 {
+						out = append(out, rawHTML[bodyStart:innerTag.start])
+						pos = innerTag.end
+						closed = true
+						break
+					}
+				} else if !innerTag.selfClosing {
+					depth++
+				}
+			}
+			scanPos = innerTag.end
+		}
+		if !closed {
+			out = append(out, rawHTML[bodyStart:])
+			break
+		}
+	}
+	return out
+}
+
+func wave3SchemaStripTagsLinear(frag string) string {
+	if strings.IndexByte(frag, '<') < 0 {
+		return html.UnescapeString(frag)
+	}
+	var sb strings.Builder
+	sb.Grow(len(frag) / 2)
+	pos := 0
+	n := len(frag)
+	var noDbl, noSgl bool
+	nextStdComment := -2
+	nextBangComment := -2
+	for pos < n {
+		rel := strings.IndexByte(frag[pos:], '<')
+		if rel < 0 {
+			sb.WriteString(frag[pos:])
+			break
+		}
+		lt := pos + rel
+		if lt > pos {
+			sb.WriteString(frag[pos:lt])
+			sb.WriteByte(' ')
+		}
+		if lt+3 < n && frag[lt+1] == '!' && frag[lt+2] == '-' && frag[lt+3] == '-' {
+			pos = skipHTMLCommentDeclHTMLCached(frag, lt, &nextStdComment, &nextBangComment)
+			continue
+		}
+		tag, ok := scanNextHTMLTagQuoteAwareGo(frag, lt, &noDbl, &noSgl)
+		if !ok || tag.start != lt {
+			sb.WriteByte(frag[lt])
+			pos = lt + 1
+			continue
+		}
+		pos = tag.end
+	}
+	return html.UnescapeString(sb.String())
+}
+
+func wave3SchemaMainOrArticleWords(rawHTML string) int {
+	maxWords := 0
+	for _, tag := range []struct {
+		name  string
+		limit int
+	}{
+		{"article", 8},
+		{"main", 4},
+	} {
+		for _, frag := range wave3SchemaBalancedElementInners(rawHTML, tag.name, tag.limit) {
+			cleaned := stripHTMLDropTagsDeclHTML(frag, wave3SchemaNonProseDropTags)
+			words := countWordsSchemaGo(wave3SchemaStripTagsLinear(cleaned))
+			if words > maxWords {
+				maxWords = words
+				if maxWords >= wave3SchemaSoftwareAppArticleMinWords {
+					return maxWords
+				}
+			}
+		}
+	}
+	return maxWords
+}
+
+// wave3SchemaIsSiteWideSoftwareAppOnArticle reports whether app describes the site (or another URL)
+// rather than this page while the page itself is a deep content article with substantial prose.
+func wave3SchemaIsSiteWideSoftwareAppOnArticle(app map[string]any, rawHTML string, pageU, canonU *url.URL, cachedMainWords *int) bool {
+	if pageU == nil || pageU.Host == "" || strings.Trim(pageU.Path, "/") == "" {
+		return false
+	}
+	targetRaw := strings.TrimSpace(jsonScalarToString(app["url"]))
+	if targetRaw == "" {
+		idRaw := strings.TrimSpace(jsonScalarToString(app["@id"]))
+		if idRaw != "" && !strings.HasPrefix(idRaw, "#") {
+			targetRaw = idRaw
+		}
+	}
+	if targetRaw == "" {
+		return false
+	}
+	refU, err := url.Parse(targetRaw)
+	if err != nil {
+		return false
+	}
+	appU := pageU.ResolveReference(refU)
+	if appU.Host == "" || (!strings.EqualFold(appU.Scheme, "https") && !strings.EqualFold(appU.Scheme, "http")) {
+		return false
+	}
+	appU.Fragment = ""
+	appU.RawFragment = ""
+
+	if wave3SchemaSamePageURL(appU, pageU) || (canonU != nil && wave3SchemaSamePageURL(appU, canonU)) {
+		return false
+	}
+
+	// JSON-LD url/@id resolves either to the site root on the same registrable host or to a URL other than this page.
+	if *cachedMainWords < 0 {
+		*cachedMainWords = wave3SchemaMainOrArticleWords(rawHTML)
+	}
+	return *cachedMainWords >= wave3SchemaSoftwareAppArticleMinWords
+}
+
 func wave3SchemaExtractSoftwareApp(g *wave3SchemaGraph, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if wave3SchemaHasCommercePlatformMarkers(rawHTML) || g.hasAnyType("product", "productgroup") {
 		return nil
 	}
+	var pageU, canonU *url.URL
+	if parsed, err := url.Parse(strings.TrimSpace(baseURL)); err == nil && parsed.Host != "" {
+		pageU = parsed
+		if strings.Trim(pageU.Path, "/") != "" {
+			canonU = wave3SchemaExtractCanonicalURL(rawHTML, pageU)
+		}
+	}
+	cachedMainWords := -1
+
 	var app map[string]any
 	var appType string
 	for _, ent := range g.entities {
 		if mt := wave3SchemaFindMatchingType(ent, wave3SchemaSoftwareTypes); mt != "" {
+			if wave3SchemaIsSiteWideSoftwareAppOnArticle(ent, rawHTML, pageU, canonU, &cachedMainWords) {
+				continue
+			}
 			app = ent
 			appType = mt
 			break

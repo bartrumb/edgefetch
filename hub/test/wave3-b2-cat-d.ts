@@ -252,4 +252,38 @@ export function registerWave3B2CatDTests(): void {
       }
     }
   });
+
+  test('Wave 3 B2 Category D: schema-software-app yields on deep docs articles with site-wide SoftwareApplication JSON-LD', async () => {
+    resetIsolateBudgetForTests();
+    resetOverflowRobotsCacheForTests();
+
+    const fxDir = resolve('..', 'internal', 'extract', 'testdata', 'software_app');
+    const docsHtml = readFileSync(resolve(fxDir, 'docs_subpage_site_root_jsonld.html'), 'utf8');
+    const efSearchHtml = readFileSync(resolve(fxDir, 'edgefetch_concepts_search.html'), 'utf8');
+
+    assert.equal(postExtractHtml(docsHtml, 'https://northstar-mesh.example/docs/routing-policies', ''), null);
+    assert.equal(postExtractHtml(efSearchHtml, 'https://edgefetch.dev/concepts/search/', ''), null);
+
+    const scRes = await executeScrapeCall({
+      payload: { url: 'https://edgefetch.dev/concepts/search/', formats: ['markdown'], discoverLlmsTxt: false, noCache: true },
+      env: {},
+      executeHubFetch: async (_t, body) => {
+        const req = (JSON.parse(body) as { requests: Array<{ id: string }> }).requests[0]!;
+        return {
+          status: 200,
+          via: 'hub:overflow',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id, url: 'https://edgefetch.dev/concepts/search/', outcome: 'ok', status: 200, contentType: 'text/html', body: efSearchHtml }],
+          }),
+        };
+      },
+    });
+    assert.equal(scRes.status, 200);
+    assert.equal(scRes.body.extractorId, undefined);
+    assert.ok((scRes.body.wordCount as number) >= 650, `expected >= 650 words, got ${scRes.body.wordCount}`);
+    assert.match(String(scRes.body.markdown ?? ''), /# How search works/);
+    assert.match(String(scRes.body.markdown ?? ''), /## Providers are YAML manifests/);
+    assert.match(String(scRes.body.markdown ?? ''), /## Measured accuracy/);
+    assert.match(String(scRes.body.markdown ?? ''), /## Compared with open-source search gateways/);
+  });
 }

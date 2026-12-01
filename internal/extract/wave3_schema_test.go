@@ -2,6 +2,8 @@ package extract
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -486,7 +488,117 @@ func TestWave3SchemaRemediationPreemptionGuards(t *testing.T) {
 	}
 	// Dealership VDP with @type: ["Product","Car"] and NO Shopify/Woo markers MUST STILL WORK
 	dealerVDP := `<!doctype html><html><head><title>2024 Honda Accord</title><script type="application/ld+json">{"@type":["Product","Car"],"name":"2024 Honda Accord EX","vehicleIdentificationNumber":"1HGCV1F30RA000123","brand":"Honda","model":"Accord","vehicleModelDate":"2024"}</script></head><body><h1>2024 Honda Accord</h1></body></html>`
+	if got := Wave3SchemaRunHTML("schema_software_app_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got != nil {
+		t.Fatalf("dealership VDP must not match schema-software-app, got %+v", got)
+	}
 	if got := Wave3SchemaRunHTML("schema_vehicle_html", dealerVDP, "https://www.hondaofseattle.com/inventory/new-2024-honda-accord", ""); got == nil || got.ExtractorID != "schema-vehicle" {
 		t.Fatalf("dealership VDP with @type: ['Product','Car'] must resolve to schema-vehicle, got %+v", got)
+	}
+}
+
+func readSoftwareAppFixture(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("testdata", "software_app", name))
+	if err != nil {
+		t.Fatalf("read fixture %s: %v", name, err)
+	}
+	return string(raw)
+}
+
+func TestWave3SchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
+	// (a) Docs subpage with site-root SoftwareApplication JSON-LD and substantial <main>/<article> prose -> yield to article extraction.
+	docsHTML := readSoftwareAppFixture(t, "docs_subpage_site_root_jsonld.html")
+	docsURL := "https://northstar-mesh.example/docs/routing-policies"
+	if got := Wave3SchemaRunHTML("schema_software_app_html", docsHTML, docsURL, ""); got != nil {
+		t.Fatalf("(a) expected schema_software_app_html to yield nil on docs subpage, got %+v", got)
+	}
+	articleDoc := ExtractHTMLDocumentFull(docsHTML, FullExtractOptions{BaseURL: docsURL, OnlyMainContent: true, IncludeImages: true})
+	for _, want := range []string{
+		"# Adaptive Routing Policies",
+		"## Weighted Failover",
+		"## Circuit Breakers",
+		"## Observability and Canary Metrics",
+	} {
+		if !strings.Contains(articleDoc.Markdown, want) {
+			t.Fatalf("(a) article markdown missing %q:\n%s", want, articleDoc.Markdown)
+		}
+	}
+	if strings.Contains(articleDoc.Markdown, "Schema Type") {
+		t.Fatalf("(a) article markdown must not render an app card:\n%s", articleDoc.Markdown)
+	}
+	if words := countWordsSchemaGo(articleDoc.Markdown); words < 240 {
+		t.Fatalf("(a) expected >= 240 article words, got %d", words)
+	}
+
+	// Verify @id-only site-root and other-URL variants on the same content page also yield.
+	atIDRootHTML := strings.Replace(docsHTML, `"url": "https://northstar-mesh.example/",`, `"@id": "https://northstar-mesh.example/#software",`, 1)
+	if got := Wave3SchemaRunHTML("schema_software_app_html", atIDRootHTML, docsURL, ""); got != nil {
+		t.Fatalf("(a/@id) expected yield when @id resolves to site root, got %+v", got)
+	}
+	otherURLHTML := strings.Replace(docsHTML, `"url": "https://northstar-mesh.example/",`, `"url": "https://github.com/northstar/mesh",`, 1)
+	if got := Wave3SchemaRunHTML("schema_software_app_html", otherURLHTML, docsURL, ""); got != nil {
+		t.Fatalf("(a/other-url) expected yield when url resolves to another URL, got %+v", got)
+	}
+
+	// (b) Site's home page with the same SoftwareApplication block and little prose -> keep app card.
+	homeHTML := readSoftwareAppFixture(t, "homepage_site_root_jsonld.html")
+	homeRes := Wave3SchemaRunHTML("schema_software_app_html", homeHTML, "https://northstar-mesh.example/", "")
+	if homeRes == nil || homeRes.ExtractorID != "schema-software-app" {
+		t.Fatalf("(b) expected schema-software-app card on homepage, got %+v", homeRes)
+	}
+	for _, want := range []string{"# Northstar Mesh", "- **Schema Type**: SoftwareApplication", "- **Version**: `4.2.0`"} {
+		if !strings.Contains(homeRes.Markdown, want) {
+			t.Fatalf("(b) homepage app card missing %q:\n%s", want, homeRes.Markdown)
+		}
+	}
+
+	// (c) Dedicated app page whose JSON-LD url equals the page URL (even with >200 words of prose) -> keep app card.
+	appPageHTML := readSoftwareAppFixture(t, "app_page_matching_url_jsonld.html")
+	appPageURL := "https://catalog.northstar-mesh.example/apps/packet-inspector"
+	appRes := Wave3SchemaRunHTML("schema_software_app_html", appPageHTML, appPageURL, "")
+	if appRes == nil || appRes.ExtractorID != "schema-software-app" {
+		t.Fatalf("(c) expected schema-software-app card when JSON-LD url matches page URL, got %+v", appRes)
+	}
+	for _, want := range []string{"# Packet Inspector", "- **Version**: `1.9.3`", "- **Publisher**: Northstar Labs", "4.9 / 5 (310 reviews)"} {
+		if !strings.Contains(appRes.Markdown, want) {
+			t.Fatalf("(c) app page card missing %q:\n%s", want, appRes.Markdown)
+		}
+	}
+
+	// (d) Short deep download/splash page (< 200 words in <main>) with site-root JSON-LD -> keep app card so thin
+	// download splash pages (e.g. /download/linux or /en-US/firefox/new/) retain structured app metadata.
+	shortDeepHTML := readSoftwareAppFixture(t, "short_deep_download_page.html")
+	shortRes := Wave3SchemaRunHTML("schema_software_app_html", shortDeepHTML, "https://northstar-mesh.example/download/linux", "")
+	if shortRes == nil || shortRes.ExtractorID != "schema-software-app" {
+		t.Fatalf("(d) expected short deep download page (< threshold) to retain schema-software-app card, got %+v", shortRes)
+	}
+	if !strings.Contains(shortRes.Markdown, "northstar-4.2.0-linux-amd64.tar.gz") {
+		t.Fatalf("(d) short deep page card missing download URL:\n%s", shortRes.Markdown)
+	}
+
+	// Real-world saved copy of https://edgefetch.dev/concepts/search/ (captured before site head fix):
+	// Before fix: Wave3SchemaRunHTML matched schema-software-app and returned a ~46-55 word card.
+	// After fix: Wave3SchemaRunHTML yields nil and ExtractHTMLDocumentFull returns the full ~1,400+ word article.
+	efSearchHTML := readSoftwareAppFixture(t, "edgefetch_concepts_search.html")
+	efSearchURL := "https://edgefetch.dev/concepts/search/"
+	if got := Wave3SchemaRunHTML("schema_software_app_html", efSearchHTML, efSearchURL, ""); got != nil {
+		t.Fatalf("saved edgefetch.dev/concepts/search/ HTML must yield nil from schema_software_app_html, got %+v", got)
+	}
+	efArticle := ExtractHTMLDocumentFull(efSearchHTML, FullExtractOptions{BaseURL: efSearchURL, OnlyMainContent: true, IncludeImages: true})
+	efWords := countWordsSchemaGo(efArticle.Markdown)
+	t.Logf("edgefetch.dev/concepts/search/ saved HTML: after fix words=%d chars=%d (before fix: ~55 words)", efWords, len(efArticle.Markdown))
+	if efWords < 650 {
+		t.Fatalf("expected full search docs article (>= 650 words), got %d words", efWords)
+	}
+	for _, want := range []string{
+		"# How search works",
+		"## Providers are YAML manifests",
+		"## How a search runs",
+		"## Measured accuracy",
+		"## Compared with open-source search gateways",
+	} {
+		if !strings.Contains(efArticle.Markdown, want) {
+			t.Fatalf("saved edgefetch.dev/concepts/search/ article missing %q", want)
+		}
 	}
 }

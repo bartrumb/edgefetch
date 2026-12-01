@@ -51,6 +51,16 @@ type Entry struct {
 	IsFiller       bool     `json:"isFiller,omitempty"`
 	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
 	Lang           string   `json:"lang,omitempty"`
+	// Breakdown lists each source's contribution; the scores sum to RRFScore.
+	Breakdown []Contribution `json:"scoreBreakdown,omitempty"`
+}
+
+// Contribution is one source's share of a fused score: weight / (k + rank), times any locale penalty.
+type Contribution struct {
+	Provider string  `json:"provider"`
+	Rank     int     `json:"rank"`
+	Weight   float64 `json:"weight"`
+	Score    float64 `json:"score"`
 }
 
 // HostMatches reports whether host equals a rule domain or is a subdomain of one.
@@ -251,6 +261,8 @@ func Fuse(in FuseInput) []Entry {
 	fused := map[string]*Entry{}
 	var orderKeys []string
 	for _, l := range in.Lists {
+		// A source contributes once per result, at its best (first) rank.
+		seenInList := map[string]bool{}
 		for rank, it := range l.Items {
 			itemURL := it.URL
 			host, err := hostOf(itemURL)
@@ -282,9 +294,16 @@ func Fuse(in FuseInput) []Entry {
 			if weight == 0 {
 				weight = 1
 			}
+			key := DedupeKey(itemURL)
+			if key == "" || seenInList[key] {
+				continue
+			}
+			seenInList[key] = true
 			add := weight / (RRFK + float64(rank+1))
-			if e, ok := fused[itemURL]; ok {
+			part := Contribution{Provider: l.Provider, Rank: rank + 1, Weight: weight, Score: add}
+			if e, ok := fused[key]; ok {
 				e.RRFScore += add
+				e.Breakdown = append(e.Breakdown, part)
 				if e.FetchURL == "" && it.FetchURL != "" && itemURL == it.URL {
 					e.FetchURL = it.FetchURL
 				}
@@ -306,7 +325,7 @@ func Fuse(in FuseInput) []Entry {
 				}
 				continue
 			}
-			e := &Entry{URL: itemURL, Title: it.Title, Content: it.Snippet, RRFScore: add, Providers: []string{l.Provider}, IsFiller: it.IsFiller}
+			e := &Entry{URL: itemURL, Title: it.Title, Content: it.Snippet, RRFScore: add, Providers: []string{l.Provider}, IsFiller: it.IsFiller, Breakdown: []Contribution{part}}
 			if it.FetchURL != "" && itemURL == it.URL {
 				e.FetchURL = it.FetchURL
 			}
@@ -316,8 +335,8 @@ func Fuse(in FuseInput) []Entry {
 				}
 				e.CanonicalTitle, e.Lang = wiki.CanonicalTitle, wiki.Lang
 			}
-			fused[itemURL] = e
-			orderKeys = append(orderKeys, itemURL)
+			fused[key] = e
+			orderKeys = append(orderKeys, key)
 		}
 	}
 	entries := make([]*Entry, 0, len(orderKeys))
@@ -336,6 +355,9 @@ func Fuse(in FuseInput) []Entry {
 				englishKeys[key] = true
 			} else {
 				e.RRFScore *= 0.6
+				for j := range e.Breakdown {
+					e.Breakdown[j].Score *= 0.6
+				}
 			}
 		}
 		var primary, mirrors []*Entry
@@ -426,12 +448,21 @@ type Result struct {
 	Providers      []string `json:"providers"`
 	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
 	Lang           string   `json:"lang,omitempty"`
+	// RRFScore is the fused score and ScoreBreakdown its per-source parts (they sum to it); Score is RRFScore
+	// normalized (0.95 at the top) or, when reranked, the blended reranker score.
+	RRFScore       float64        `json:"rrfScore,omitempty"`
+	ScoreBreakdown []Contribution `json:"scoreBreakdown,omitempty"`
 }
+
+// MaxPerSite is the soft cap on results from one registrable domain (with diversity on): further results from that
+// site move below results from other sites instead of being dropped.
+const MaxPerSite = 2
 
 // Finalize picks the top maxResults of the pool, in rerank order when one is given (indexes into the pool's first
 // len(order) entries, with blended scores), and scores them: blended scores as-is, else RRF normalized so the top hit
-// is 0.95.
-func Finalize(pool []Entry, maxResults int, order []int, blended []float64) []Result {
+// is 0.95. With diversity on, at most MaxPerSite results per registrable domain lead the list (the rest follow), so the
+// top three span at least two sites whenever the pool has two.
+func Finalize(pool []Entry, maxResults int, order []int, blended []float64, diversity bool) []Result {
 	type scored struct {
 		e       Entry
 		blended float64
@@ -459,6 +490,9 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64) []Re
 			ranked = append(ranked, scored{e: e})
 		}
 	}
+	if diversity {
+		ranked = diversify(ranked, func(s scored) string { return siteOf(s.e.URL) })
+	}
 	ranked = ranked[:min(len(ranked), maxResults)]
 	maxRRF := 1.0
 	if len(ranked) > 0 {
@@ -481,6 +515,7 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64) []Re
 		out = append(out, Result{
 			Title: s.e.Title, URL: u, Content: s.e.Content, Score: math.Round(score*1e4) / 1e4,
 			Provider: provider, Providers: s.e.Providers, CanonicalTitle: s.e.CanonicalTitle, Lang: s.e.Lang,
+			RRFScore: s.e.RRFScore, ScoreBreakdown: s.e.Breakdown,
 		})
 	}
 	return out
@@ -512,4 +547,107 @@ func truncRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// DedupeKey is the identity used to merge results from different sources: case-insensitive host without a trailing
+// dot or a leading "www.", no default port, dot segments resolved, percent-encoding normalized, tracking parameters
+// dropped and no trailing slash. It is never shown to callers; results keep the first source's URL.
+func DedupeKey(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	host := strings.TrimPrefix(strings.TrimRight(strings.ToLower(u.Hostname()), "."), "www.")
+	if port := u.Port(); port != "" && port != "443" && port != "80" {
+		host += ":" + port
+	}
+	p := u.Path
+	if p == "" {
+		p = "/"
+	}
+	p = cleanDotSegments(p)
+	p = (&url.URL{Path: p}).EscapedPath()
+	if len(p) > 1 {
+		p = strings.TrimRight(p, "/")
+	}
+	var kept []string
+	for _, pair := range strings.Split(u.RawQuery, "&") {
+		if pair == "" {
+			continue
+		}
+		k, v, _ := strings.Cut(pair, "=")
+		dk, err1 := url.QueryUnescape(k)
+		dv, err2 := url.QueryUnescape(v)
+		if err1 != nil || err2 != nil {
+			kept = append(kept, pair)
+			continue
+		}
+		if lk := strings.ToLower(dk); trackingQueryParams[lk] || strings.HasPrefix(lk, "utm_") {
+			continue
+		}
+		kept = append(kept, url.QueryEscape(dk)+"="+url.QueryEscape(dv))
+	}
+	key := host + p
+	if len(kept) > 0 {
+		key += "?" + strings.Join(kept, "&")
+	}
+	return key
+}
+
+// cleanDotSegments resolves "." and ".." path segments (RFC 3986 section 5.2.4), keeping a trailing slash.
+func cleanDotSegments(p string) string {
+	var out []string
+	segs := strings.Split(p, "/")
+	for i, s := range segs {
+		switch s {
+		case ".":
+			if i == len(segs)-1 {
+				out = append(out, "")
+			}
+		case "..":
+			if len(out) > 1 {
+				out = out[:len(out)-1]
+			}
+			if i == len(segs)-1 {
+				out = append(out, "")
+			}
+		default:
+			out = append(out, s)
+		}
+	}
+	r := strings.Join(out, "/")
+	if !strings.HasPrefix(r, "/") {
+		r = "/" + r
+	}
+	return r
+}
+
+// siteOf is a URL's registrable domain (public suffix list), or its host when the list has no answer.
+func siteOf(raw string) string {
+	host, err := hostOf(raw)
+	if err != nil {
+		return raw
+	}
+	h := strings.TrimRight(strings.ToLower(host), ".")
+	if d := extract.GetRegistrableDomain(h); d != "" {
+		return d
+	}
+	return h
+}
+
+// diversify keeps the order but lets at most MaxPerSite items per site lead; items over the cap follow in order.
+func diversify[T any](items []T, site func(T) string) []T {
+	counts := map[string]int{}
+	lead := make([]T, 0, len(items))
+	var rest []T
+	for _, it := range items {
+		s := site(it)
+		if counts[s] < MaxPerSite {
+			counts[s]++
+			lead = append(lead, it)
+		} else {
+			rest = append(rest, it)
+		}
+	}
+	return append(lead, rest...)
 }

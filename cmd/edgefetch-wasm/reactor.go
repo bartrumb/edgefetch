@@ -1339,11 +1339,12 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			MaxResults int               `json:"maxResults"`
 			Order      []int             `json:"order"`
 			Scores     []float64         `json:"scores"`
+			Diversity  bool              `json:"diversity"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
-		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores)}, nil
+		return map[string]any{"results": websearch.Finalize(p.Pool, p.MaxResults, p.Order, p.Scores, p.Diversity)}, nil
 
 	case "rerank_choose":
 		// Resolves a search request's loose `rerank` option against SEARCH_RERANK_MODEL (see rerank.Choose).

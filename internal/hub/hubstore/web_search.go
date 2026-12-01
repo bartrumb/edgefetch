@@ -392,7 +392,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 			order, blended = o, b
 		}
 	}
-	final := websearch.Finalize(pool, plan.MaxResults, order, blended)
+	final := websearch.Finalize(pool, plan.MaxResults, order, blended, plan.Diversity)
 
 	providersUsed := []string{}
 	for _, l := range lists {

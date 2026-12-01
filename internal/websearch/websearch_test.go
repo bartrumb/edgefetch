@@ -317,15 +317,15 @@ func TestFuseRanksMergesFiltersAndDemotesMirrors(t *testing.T) {
 			t.Fatalf("excluded or mirrored entry kept in the non-filler pool: %+v", pool)
 		}
 	}
-	res := Finalize(pool, 2, nil, nil)
+	res := Finalize(pool, 2, nil, nil, true)
 	if len(res) != 2 || res[0].Score != 0.95 {
 		t.Fatalf("finalize = %+v", res)
 	}
-	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9})
+	res = Finalize(pool, 2, []int{1, 0}, []float64{0.4, 0.9}, true)
 	if res[0].URL != pool[1].URL || res[0].Score != 0.9 {
 		t.Fatalf("rerank order = %+v", res)
 	}
-	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}); res[0].URL != pool[0].URL {
+	if res = Finalize(pool, 2, []int{0, 0}, []float64{1, 1}, true); res[0].URL != pool[0].URL {
 		t.Fatal("a bad rerank order keeps the fused order")
 	}
 
@@ -356,5 +356,56 @@ func TestShapeEdgeMapAndCollections(t *testing.T) {
 	}
 	if n := CountMatching([]List{{Items: []Item{{URL: "https://k.com/a"}, {URL: "https://k.com/a"}, {URL: "https://z.com/"}}}}, Filters{IncludeDomains: []string{"k.com"}}); n != 1 {
 		t.Fatalf("count = %d", n)
+	}
+}
+
+func TestFuseBestRankBreakdownAndDedupeKey(t *testing.T) {
+	lists := []List{
+		{Provider: "serper", Items: []Item{{URL: "https://www.a.com/x/"}, {URL: "https://a.com/x"}, {URL: "https://b.com/"}}},
+		{Provider: "brave", Items: []Item{{URL: "https://A.com:443/y/../x?utm_source=z"}}},
+	}
+	pool := Fuse(FuseInput{Lists: lists, Query: "q", MaxResults: 5})
+	top := pool[0]
+	if len(top.Breakdown) != 2 || top.Breakdown[0].Rank != 1 || top.Breakdown[1].Provider != "brave" {
+		t.Fatalf("one contribution per source at its best rank: %+v", top.Breakdown)
+	}
+	sum := 0.0
+	for _, c := range top.Breakdown {
+		sum += c.Score
+	}
+	if diff := sum - top.RRFScore; diff > 1e-12 || diff < -1e-12 {
+		t.Fatalf("breakdown %v does not sum to %v", sum, top.RRFScore)
+	}
+	for raw, want := range map[string]string{
+		"https://WWW.Example.com.:443/a/./b/../c/?utm_medium=x&id=%7e1": "example.com/a/c?id=~1",
+		"https://example.com":        "example.com/",
+		"https://example.com:8443/p": "example.com:8443/p",
+	} {
+		if got := DedupeKey(raw); got != want {
+			t.Errorf("DedupeKey(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestFinalizeDiversityCapsSites(t *testing.T) {
+	var pool []Entry
+	for i, u := range []string{"https://docs.a.com/1", "https://a.com/2", "https://blog.a.com/3", "https://b.com/1", "https://a.com/4"} {
+		pool = append(pool, Entry{URL: u, RRFScore: 1 - float64(i)*0.1, Providers: []string{"p"}})
+	}
+	sites := func(rs []Result) []string {
+		var out []string
+		for _, r := range rs {
+			out = append(out, siteOf(r.URL))
+		}
+		return out
+	}
+	if got := sites(Finalize(pool, 4, nil, nil, true)); !slices.Equal(got, []string{"a.com", "a.com", "b.com", "a.com"}) {
+		t.Fatalf("diversity order = %v", got)
+	}
+	if got := sites(Finalize(pool, 4, nil, nil, false)); !slices.Equal(got, []string{"a.com", "a.com", "a.com", "b.com"}) {
+		t.Fatalf("diversity:false keeps RRF order = %v", got)
+	}
+	if p := plan(t, `{"query":"x","diversity":false}`, PlanInput{}); p.Diversity {
+		t.Fatal("diversity:false is honored")
 	}
 }

@@ -732,7 +732,7 @@ function isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom) {
 
 const SCHEMA_KEYS = {
   manifest: new Set([
-    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'exampleUrls',
+    'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'exampleUrls',
     'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
@@ -1261,6 +1261,9 @@ export function validateManifest(m, fileLabel) {
     (!Number.isInteger(m.max_concurrent) || m.max_concurrent < 0 || m.max_concurrent > 100)
   ) {
     throw new Error(`${fileLabel}.max_concurrent: must be an integer between 0 and 100`);
+  }
+  if (m.hashRoutes !== undefined && typeof m.hashRoutes !== 'boolean') {
+    throw new Error(`${fileLabel}.hashRoutes: must be boolean`);
   }
   if (m.strict_robots !== undefined && typeof m.strict_robots !== 'boolean') {
     throw new Error(`${fileLabel}.strict_robots: must be boolean`);

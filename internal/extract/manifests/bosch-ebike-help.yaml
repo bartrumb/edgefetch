@@ -6,8 +6,12 @@ description: "Bosch eBike error codes from help.bosch-ebike.com via the keyless 
 domains:
   - help.bosch-ebike.com
 auth_mode: pub
+# Links shared from the Help Center are hash routes (https://help.bosch-ebike.com/#/help-center/error/503); match
+# them like the path form instead of rendering the SPA, which lands on /internal-404.
+hashRoutes: true
 exampleUrls:
   - "https://help.bosch-ebike.com/en/help-center/error/6A0004"
+  - "https://help.bosch-ebike.com/#/help-center/error/503"
   - "https://help.bosch-ebike.com/help-center/error/6A0004"
 
 # help.bosch-ebike.com is a hash-routed SPA: server paths such as /en/help-center/error/6A0004 302 to

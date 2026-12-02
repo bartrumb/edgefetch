@@ -18,8 +18,8 @@ NOAA National Weather Service GeoJSON API (points, gridpoint forecasts, active a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `weather-gov` | prefix: `/points/` \| prefix: `/gridpoints/` \| prefix: `/alerts` \| prefix: `/stations/` \| prefix: `/zones/` | `legacy/weather_gov_json` ([wave2cScienceFormatWeatherGovJSON](../../../wave2c_science.go#L382-L731)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `weather-gov` | hosts: `weather.gov, www.weather.gov, forecast.weather.gov` | `legacy/weather_gov_html` ([wave2cScienceExtractWeatherGovHTML](../../../wave2c_science.go#L3458-L3547)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `weather-gov` | prefix: `/points/` \| prefix: `/gridpoints/` \| prefix: `/alerts` \| prefix: `/stations/` \| prefix: `/zones/` | `legacy/weather_gov_json` ([wave2cScienceFormatWeatherGovJSON](../../../wave2c_science.go#L366-L715)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes. |
+| `html` | `weather-gov` | hosts: `weather.gov, www.weather.gov, forecast.weather.gov` | `legacy/weather_gov_html` ([wave2cScienceExtractWeatherGovHTML](../../../wave2c_science.go#L3276-L3365)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes. |
 
 ## Fixtures & Testing
 

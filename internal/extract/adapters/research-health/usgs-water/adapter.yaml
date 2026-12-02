@@ -1,18 +1,16 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: USGS Water Services (#105)
 id: usgs-water
 name: USGS Water Services & OGC API
 category: research-health
-description: "USGS NWIS Water Services (WaterML JSON and tab-delimited RDB) and api.waterdata.usgs.gov OGC API GeoJSON adapter."
+description: USGS NWIS Water Services (WaterML JSON and tab-delimited RDB) and api.waterdata.usgs.gov OGC API GeoJSON adapter.
 domains:
   - waterservices.usgs.gov
   - api.waterdata.usgs.gov
   - waterdata.usgs.gov
 auth_mode: pub
 exampleUrls:
-  - "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json"
-  - "https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json"
-
+  - https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations?f=json
+  - https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json
 routes:
   - match:
       hosts:
@@ -30,7 +28,7 @@ routes:
       accept: text/plain
       maxBytes: 2097152
     uses: legacy/usgs_water_rdb
-
+    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
   - match:
       hosts:
         - waterservices.usgs.gov
@@ -43,7 +41,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usgs_water_json
-
+    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
   - match:
       hosts:
         - api.waterdata.usgs.gov
@@ -54,7 +52,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usgs_water_json
-
+    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
   - match:
       hosts:
         - waterdata.usgs.gov
@@ -66,8 +64,9 @@ routes:
           minLen: 5
           maxLen: 15
     twin:
-      fetchUrl: "https://waterservices.usgs.gov/nwis/iv/?format=json&sites={siteNo}"
+      fetchUrl: https://waterservices.usgs.gov/nwis/iv/?format=json&sites={siteNo}
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/usgs_water_json
+    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."

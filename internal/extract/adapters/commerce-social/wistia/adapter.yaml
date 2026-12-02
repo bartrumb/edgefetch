@@ -43,14 +43,14 @@ routes:
         rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
         hashedId: { paths: [ hashedId ], sliceMax: 48, trim: true }
         hasMedia: { coalesceVars: [ rawTitle, hashedId ] }
-        fbTitle: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
-        title: { coalesceVars: [ rawTitle, fbTitle ] }
-        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
-        descMeta: { paths: [ description, seoDescription ], steps: [ { op: stripTags }, { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+        title: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
+        mainTitle: { coalesceVars: [ rawTitle, title ] }
+        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd } ], sliceMax: 2000, markdownFormatted: true }
+        descMeta: { paths: [ description, seoDescription ], format: strip_tags, sliceMax: 300, trim: true }
         pubDate: { paths: [ createdAt ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+        dur: { paths: [ duration ], excludeEquals: "0", steps: [ { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
       emit:
-        titleTemplate: "{title}"
+        titleTemplate: "{mainTitle}"
         descriptionVar: descMeta
         publishedTimeVar: pubDate
         bullets:
@@ -69,17 +69,15 @@ routes:
               atypeCell: { coalesceVars: [ atype ], default: asset }
               aurl: { paths: [ url ], requireHttps: true }
               hasAsset: { coalesceVars: [ atype, aurl ] }
-              wRaw: { paths: [ width ] }
-              hRaw: { paths: [ height ] }
-              wPos: { paths: [ width ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{wRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
-              hPos: { paths: [ height ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{hRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              wPos: { paths: [ width ], excludeEquals: "0" }
+              hPos: { paths: [ height ], excludeEquals: "0" }
               dim: { template: "{wPos}x{hPos}", whenVars: [ wPos, hPos ] }
             columns:
               - { header: Type, template: "{atypeCell}" }
               - { header: Resolution, template: "{dim}" }
               - { header: URL, template: "{aurl}" }
             recordFields: { source: wistia, hashedId: "{hashedId}", type: "{atype}", resolution: "{dim}", url: "{aurl}" }
-        recordFields: { source: wistia, title: "{title}", hashedId: "{hashedId}" }
+        recordFields: { source: wistia, title: "{mainTitle}", hashedId: "{hashedId}" }
         pagination: { totalFromCollection: true, defaultTotal: 1 }
 
   - match:
@@ -105,14 +103,14 @@ routes:
         rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
         hashedId: { paths: [ hashedId ], sliceMax: 48, trim: true }
         hasMedia: { coalesceVars: [ rawTitle, hashedId ] }
-        fbTitle: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
-        title: { coalesceVars: [ rawTitle, fbTitle ] }
-        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
-        descMeta: { paths: [ description, seoDescription ], steps: [ { op: stripTags }, { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+        title: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
+        mainTitle: { coalesceVars: [ rawTitle, title ] }
+        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd } ], sliceMax: 2000, markdownFormatted: true }
+        descMeta: { paths: [ description, seoDescription ], format: strip_tags, sliceMax: 300, trim: true }
         pubDate: { paths: [ createdAt ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
-        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+        dur: { paths: [ duration ], excludeEquals: "0", steps: [ { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
       emit:
-        titleTemplate: "{title}"
+        titleTemplate: "{mainTitle}"
         descriptionVar: descMeta
         publishedTimeVar: pubDate
         bullets:
@@ -131,17 +129,15 @@ routes:
               atypeCell: { coalesceVars: [ atype ], default: asset }
               aurl: { paths: [ url ], requireHttps: true }
               hasAsset: { coalesceVars: [ atype, aurl ] }
-              wRaw: { paths: [ width ] }
-              hRaw: { paths: [ height ] }
-              wPos: { paths: [ width ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{wRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
-              hPos: { paths: [ height ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{hRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              wPos: { paths: [ width ], excludeEquals: "0" }
+              hPos: { paths: [ height ], excludeEquals: "0" }
               dim: { template: "{wPos}x{hPos}", whenVars: [ wPos, hPos ] }
             columns:
               - { header: Type, template: "{atypeCell}" }
               - { header: Resolution, template: "{dim}" }
               - { header: URL, template: "{aurl}" }
             recordFields: { source: wistia, hashedId: "{hashedId}", type: "{atype}", resolution: "{dim}", url: "{aurl}" }
-        recordFields: { source: wistia, title: "{title}", hashedId: "{hashedId}" }
+        recordFields: { source: wistia, title: "{mainTitle}", hashedId: "{hashedId}" }
         pagination: { totalFromCollection: true, defaultTotal: 1 }
 
 htmlRoutes:

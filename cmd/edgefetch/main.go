@@ -30,6 +30,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
@@ -608,20 +609,23 @@ func splitCSV(raw string) []string {
 }
 
 type mainDeps struct {
-	getenv             func(string) string
-	goos               string
-	haPath             string
-	lockDownSecrets    func(...string) error
-	prepareHubDataDir  func(dataDir, hubDir string) error
-	dropRoot           func() error
-	runAgent           func(context.Context, agent.Config, *crawl.Crawler, func(*url.URL) error, http.RoundTripper, *slog.Logger, agent.RuntimeOpts) error
-	runDesktop         func(context.Context, []string, io.Writer, io.Writer) int
-	stdin              io.Reader
-	onListen           func(net.Addr)
-	supervisorURL      string
-	supervisorHostname func() (string, error)
-	supervisorClient   *http.Client
-	interfaceAddrs     func() ([]net.Addr, error)
+	getenv                  func(string) string
+	unsetenv                func(string) error
+	goos                    string
+	haPath                  string
+	haTestBindAddr          string
+	lockDownSecrets         func(...string) error
+	prepareHubDataDir       func(dataDir, hubDir string) error
+	dropRoot                func() error
+	verifySecretsUnreadable func(string) error
+	runAgent                func(context.Context, agent.Config, *crawl.Crawler, func(*url.URL) error, http.RoundTripper, *slog.Logger, agent.RuntimeOpts) error
+	runDesktop              func(context.Context, []string, io.Writer, io.Writer) int
+	stdin                   io.Reader
+	onListen                func(net.Addr)
+	supervisorURL           string
+	supervisorHostname      func() (string, error)
+	supervisorClient        *http.Client
+	interfaceAddrs          func() ([]net.Addr, error)
 }
 
 const (
@@ -653,44 +657,54 @@ func haOptionsFilePresent(path string) bool {
 }
 
 // resolveHAHubBindAddr binds Home Assistant add-on hub mode strictly to the container's Supervisor internal bridge IP
-// (`172.30.32.0/23`) when present, falling back to container-isolated `:<port>` (`host_network: false`, zero host port
-// mappings) when no `172.30.32.0/23` interface address is assigned (or honoring an explicit `--addr=` / `EDGEFETCH_BIND_ADDR`
-// override in tests).
-func resolveHAHubBindAddr(port, flagAddr, envBindAddr string, listAddrs func() ([]net.Addr, error)) string {
-	if strings.TrimSpace(flagAddr) != "" {
-		return strings.TrimSpace(flagAddr)
-	}
-	if strings.TrimSpace(envBindAddr) != "" {
-		return strings.TrimSpace(envBindAddr)
-	}
+// (`172.30.32.0/23`), failing closed if no Supervisor internal interface is present. CLI `--addr=` and
+// `EDGEFETCH_BIND_ADDR` overrides are intentionally ignored so Hub mode can never be exposed outside `172.30.32.0/23`.
+func resolveHAHubBindAddr(port string, listAddrs func() ([]net.Addr, error)) (string, error) {
 	if listAddrs == nil {
 		listAddrs = net.InterfaceAddrs
 	}
-	if addrs, err := listAddrs(); err == nil {
-		for _, a := range addrs {
-			var ip netip.Addr
-			switch v := a.(type) {
-			case *net.IPNet:
-				if parsed, ok := netip.AddrFromSlice(v.IP); ok {
-					ip = parsed.Unmap()
-				}
-			case *net.IPAddr:
-				if parsed, ok := netip.AddrFromSlice(v.IP); ok {
-					ip = parsed.Unmap()
-				}
-			default:
-				if pfx, pErr := netip.ParsePrefix(strings.TrimSpace(a.String())); pErr == nil {
-					ip = pfx.Addr().Unmap()
-				} else if parsed, aErr := netip.ParseAddr(strings.TrimSpace(a.String())); aErr == nil {
-					ip = parsed.Unmap()
-				}
+	addrs, err := listAddrs()
+	if err != nil {
+		return "", fmt.Errorf("failed to enumerate network interfaces: %w", err)
+	}
+	for _, a := range addrs {
+		var ip netip.Addr
+		switch v := a.(type) {
+		case *net.IPNet:
+			if parsed, ok := netip.AddrFromSlice(v.IP); ok {
+				ip = parsed.Unmap()
 			}
-			if ip.IsValid() && ip.Is4() && supervisorInternalPrefix.Contains(ip) {
-				return net.JoinHostPort(ip.String(), port)
+		case *net.IPAddr:
+			if parsed, ok := netip.AddrFromSlice(v.IP); ok {
+				ip = parsed.Unmap()
+			}
+		default:
+			if pfx, pErr := netip.ParsePrefix(strings.TrimSpace(a.String())); pErr == nil {
+				ip = pfx.Addr().Unmap()
+			} else if parsed, aErr := netip.ParseAddr(strings.TrimSpace(a.String())); aErr == nil {
+				ip = parsed.Unmap()
 			}
 		}
+		if ip.IsValid() && ip.Is4() && supervisorInternalPrefix.Contains(ip) {
+			return net.JoinHostPort(ip.String(), port), nil
+		}
 	}
-	return ":" + port
+	return "", errors.New("no Home Assistant Supervisor internal network interface (172.30.32.0/23) found")
+}
+
+func defaultVerifySecretsUnreadable(startedAsRoot bool, goos, path string) error {
+	if !startedAsRoot || goos != "linux" || os.Geteuid() == 0 || !haOptionsFilePresent(path) {
+		return nil
+	}
+	f, err := os.Open(path)
+	if err == nil {
+		_ = f.Close()
+		return fmt.Errorf("secret file %s remained readable after privilege drop", path)
+	}
+	if errors.Is(err, os.ErrPermission) || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return nil
 }
 
 func newSupervisorHTTPClient() *http.Client {
@@ -844,6 +858,9 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
+	if deps.unsetenv == nil {
+		deps.unsetenv = os.Unsetenv
+	}
 	if deps.goos == "" {
 		deps.goos = runtime.GOOS
 	}
@@ -859,6 +876,17 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if deps.dropRoot == nil {
 		deps.dropRoot = priv.DropRoot
 	}
+	startedAsRoot := deps.goos == "linux" && os.Geteuid() == 0
+	if deps.verifySecretsUnreadable == nil {
+		deps.verifySecretsUnreadable = func(path string) error {
+			return defaultVerifySecretsUnreadable(startedAsRoot, deps.goos, path)
+		}
+	}
+	// Capture Supervisor token in memory for discovery and immediately scrub SUPERVISOR_TOKEN / HASSIO_TOKEN
+	// from the process environment so child Chromium / pdftotext subprocesses can never inherit them.
+	supTok := strings.TrimSpace(firstNonEmpty(deps.getenv("SUPERVISOR_TOKEN"), deps.getenv("HASSIO_TOKEN")))
+	_ = deps.unsetenv("SUPERVISOR_TOKEN")
+	_ = deps.unsetenv("HASSIO_TOKEN")
 	if deps.supervisorHostname == nil {
 		deps.supervisorHostname = os.Hostname
 	}
@@ -934,6 +962,10 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			log.Error("agent_drop_privileges", slog.String("error", err.Error()))
 			return 2
 		}
+		if err := deps.verifySecretsUnreadable(deps.haPath); err != nil {
+			log.Error("secrets_readable_after_drop_root", slog.String("error", err.Error()))
+			return 2
+		}
 
 		allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
 		allow, crawlTr := newAgentCrawlPolicy(allowPrivate, cfg.AllowedHosts, cfg.HubURLs, 90*time.Second, 4)
@@ -976,9 +1008,6 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if flagAddr != "" {
 		addr = flagAddr
 	}
-	if isHAHub {
-		addr = resolveHAHubBindAddr(port, flagAddr, envBindAddr, deps.interfaceAddrs)
-	}
 
 	serverToken := firstNonEmpty(deps.getenv("EDGEFETCH_CALLER_TOKEN"), deps.getenv("CALLER_TOKEN"), deps.getenv("EDGEFETCH_SERVER_TOKEN"), deps.getenv("CRAWLER_TOKEN"))
 	if serverToken == "" && isHAHub {
@@ -987,18 +1016,28 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	allowUnauth := hasFlag(cliArgs, "--allow-unauthenticated") || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
 	if isHAHub {
 		// SECURITY INVARIANT: Home Assistant add-on hub mode MUST refuse to start without a configured caller_key
-		// (>= 24 characters) — never auto-generate a secret and never permit unauthenticated/loopback bypass.
+		// (>= 24 Unicode characters) — never auto-generate a secret and never permit unauthenticated/loopback bypass.
 		cleanCallerKey := strings.TrimSpace(serverToken)
 		if cleanCallerKey == "" {
 			log.Error("hub_caller_key_required", slog.String("error", "caller_key is required in hub mode (at least 24 characters); configure caller_key in the Home Assistant add-on options"))
 			return 2
 		}
-		if len(cleanCallerKey) < agent.MinTokenLength {
+		if utf8.RuneCountInString(cleanCallerKey) < agent.MinTokenLength {
 			log.Error("hub_caller_key_invalid", slog.String("error", fmt.Sprintf("caller_key must be at least %d characters", agent.MinTokenLength)))
 			return 2
 		}
 		serverToken = cleanCallerKey
 		allowUnauth = false
+		if strings.TrimSpace(deps.haTestBindAddr) != "" {
+			addr = strings.TrimSpace(deps.haTestBindAddr)
+		} else {
+			haAddr, bindErr := resolveHAHubBindAddr(port, deps.interfaceAddrs)
+			if bindErr != nil {
+				log.Error("hub_supervisor_network_required", slog.String("error", bindErr.Error()))
+				return 2
+			}
+			addr = haAddr
+		}
 	} else if err := validateServerSecurity(addr, serverToken, allowUnauth); err != nil {
 		log.Error("server_security_config", slog.String("error", err.Error()))
 		return 2
@@ -1084,12 +1123,12 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			return 2
 		}
 		sharedAgentTok = firstNonEmpty(deps.getenv("EDGEFETCH_AGENT_TOKEN"), deps.getenv("AGENT_TOKEN"))
-		if sharedAgentTok != "" && len(sharedAgentTok) < agent.MinTokenLength {
+		if sharedAgentTok != "" && utf8.RuneCountInString(sharedAgentTok) < agent.MinTokenLength {
 			log.Error("hub_agent_token_config", slog.String("error", "EDGEFETCH_AGENT_TOKEN must be at least 24 characters"))
 			return 2
 		}
 		mcpToken = strings.TrimSpace(deps.getenv("MCP_TOKEN"))
-		if mcpToken != "" && len(mcpToken) < agent.MinTokenLength {
+		if mcpToken != "" && utf8.RuneCountInString(mcpToken) < agent.MinTokenLength {
 			log.Error("hub_mcp_token_config", slog.String("error", "MCP_TOKEN must be at least 24 characters"))
 			return 2
 		}
@@ -1129,6 +1168,11 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		_ = ln.Close()
 		return 2
 	}
+	if err := deps.verifySecretsUnreadable(deps.haPath); err != nil {
+		log.Error("secrets_readable_after_drop_root", slog.String("error", err.Error()))
+		_ = ln.Close()
+		return 2
+	}
 
 	var handler http.Handler
 	var goHub *hub.Server
@@ -1165,6 +1209,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			PublicOrigin:       strings.TrimSpace(deps.getenv("EDGEFETCH_PUBLIC_ORIGIN")),
 			TrustProxy:         isTruthyEnv(deps.getenv("EDGEFETCH_TRUST_PROXY")),
 			TrustFly:           isTruthyEnv(deps.getenv("EDGEFETCH_TRUST_FLY_CLIENT_IP")),
+			DisableOAuth:       isHAHub,
 			DisableUpdateCheck: isTruthyEnv(deps.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK")),
 			RobotsBypassHosts:  bypassHosts,
 			RedirectAllowlist:  hubauth.ParseRedirectAllowlist(deps.getenv("OAUTH_REDIRECT_ALLOWLIST")),
@@ -1198,7 +1243,6 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}()
 
 	var discoveryUUID string
-	supTok := strings.TrimSpace(deps.getenv("SUPERVISOR_TOKEN"))
 	if isHAHub && supTok != "" {
 		discHost, hErr := deps.supervisorHostname()
 		if hErr != nil {

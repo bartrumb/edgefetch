@@ -103,9 +103,7 @@ routes:
             keepEmptyRecordFields: true
             itemTemplate: "**{langCell}**: `{capPath}`"
             itemVars:
-              langLbl: { paths: [ language.label ], sliceMax: 60, trim: true }
-              langId: { paths: [ language.id ], sliceMax: 24, trim: true }
-              lang: { coalesceVars: [ langLbl, langId ] }
+              lang: { paths: [ language.label, language.id ], sliceMax: 60, trim: true }
               langCell: { coalesceVars: [ lang ], default: Unknown }
               capPath: { paths: [ captionPath ], sliceMax: 300, trim: true }
               hasCap: { coalesceVars: [ lang, capPath ] }

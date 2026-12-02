@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NSF Awards (#310)
 id: nsf-awards
 name: National Science Foundation (NSF) Awards
 category: research-health
-description: "Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts from api.nsf.gov JSON with awardsearch SPA shell guards."
+description: Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts from api.nsf.gov JSON with awardsearch SPA shell guards.
 domains:
   - api.nsf.gov
   - www.nsf.gov
@@ -11,10 +10,9 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.nsf.gov/services/v1/awards/2535346.json"
-  - "https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2"
-  - "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"
-
+  - https://api.nsf.gov/services/v1/awards/2535346.json
+  - https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2
+  - https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346
 routes:
   - match:
       hosts:
@@ -26,7 +24,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/nsf_awards_json
-
+    justification: "Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture."
   - match:
       hosts:
         - www.nsf.gov
@@ -44,12 +42,12 @@ routes:
           minLen: 5
           maxLen: 12
     twin:
-      fetchUrl: "https://api.nsf.gov/services/v1/awards/{awardId}.json"
+      fetchUrl: https://api.nsf.gov/services/v1/awards/{awardId}.json
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/nsf_awards_json
-
+    justification: "Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture."
 htmlRoutes:
   - id: nsf-awards
     match:
@@ -59,3 +57,4 @@ htmlRoutes:
       pathPrefix: /awardsearch/
       exactSegments: false
     uses: legacy/nsf_awards_html
+    justification: "Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture."

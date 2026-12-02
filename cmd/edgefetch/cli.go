@@ -337,7 +337,7 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	if hasHubEnv || hasHAFile {
 		addonOpts, hasAddon, addonErr := agent.LoadAddonOptions(deps.haPath)
 		if !hasHubEnv && hasHAFile && addonErr == nil && hasAddon && addonOpts.Mode == "hub" {
-			if len(addonOpts.CallerKey) < agent.MinTokenLength {
+			if utf8.RuneCountInString(strings.TrimSpace(addonOpts.CallerKey)) < agent.MinTokenLength {
 				failed = true
 				checks = append(checks, doctorCheck{
 					Name:   "hub_config",

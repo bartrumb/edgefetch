@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: VA Lighthouse Facilities API (#294)
 id: va-lighthouse-facilities
-name: "VA Lighthouse Facilities API"
+name: VA Lighthouse Facilities API
 category: research-health
-description: "U.S. Department of Veterans Affairs Lighthouse Facilities API (VA_LIGHTHOUSE_API_KEY) with www.va.gov / developer.va.gov HTML fallback."
+description: U.S. Department of Veterans Affairs Lighthouse Facilities API (VA_LIGHTHOUSE_API_KEY) with www.va.gov / developer.va.gov HTML fallback.
 domains:
   - api.va.gov
   - sandbox-api.va.gov
@@ -12,9 +11,8 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5"
-  - "https://www.va.gov/boston-health-care/locations/brockton-va-medical-center"
-
+  - https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5
+  - https://www.va.gov/boston-health-care/locations/brockton-va-medical-center
 routes:
   - match:
       hosts:
@@ -27,8 +25,430 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/va_facilities_json
-
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: data
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              firstFacName:
+                paths:
+                  - data.0.attributes.name
+                  - data.0.name
+                trim: true
+                sliceMax: 200
+              secondFac:
+                paths:
+                  - data.1.id
+                  - data.1.attributes.name
+                trim: true
+              multiTitle:
+                template: VA Facilities Directory
+                whenVars:
+                  - secondFac
+              docTitle:
+                coalesceVars:
+                  - multiTitle
+                  - firstFacName
+                default: VA Facilities Directory
+            emit:
+              titleTemplate: "{docTitle}"
+              sections:
+                - arrayPath: data
+                  limit: 25
+                  requireItemVar: hasFac
+                  failIfEmptyRows: true
+                  collectLinkVars:
+                    - webUrl
+                  itemVars:
+                    facId:
+                      paths:
+                        - id
+                      trim: true
+                      sliceMax: 64
+                    name:
+                      paths:
+                        - attributes.name
+                        - name
+                      trim: true
+                      sliceMax: 200
+                    hasFac:
+                      coalesceVars:
+                        - name
+                        - facId
+                    facType:
+                      paths:
+                        - attributes.facilityType
+                        - facilityType
+                      trim: true
+                      sliceMax: 80
+                    classification:
+                      paths:
+                        - attributes.classification
+                        - classification
+                      trim: true
+                      sliceMax: 120
+                    typeDisplay:
+                      coalesceVars:
+                        - classification
+                        - facType
+                    webUrlRaw:
+                      paths:
+                        - attributes.website
+                        - website
+                      trim: true
+                      steps:
+                        - op: when
+                          when:
+                            op: prefix
+                            value: https://
+                            ignoreCase: true
+                    webUrlNoScheme:
+                      template: "{webUrlRaw}"
+                      whenVars:
+                        - webUrlRaw
+                      steps:
+                        - op: trimPrefix
+                          prefix: https://
+                          ignoreCase: true
+                    webUrlAfterHost:
+                      template: "{webUrlNoScheme}"
+                      whenVars:
+                        - webUrlNoScheme
+                      steps:
+                        - op: split
+                          sep: /
+                          index: 1
+                    webUrlHasPath:
+                      template: "{webUrlRaw}"
+                      whenVars:
+                        - webUrlRaw
+                        - webUrlAfterHost
+                    webUrlWithSlash:
+                      template: "{webUrlRaw}/"
+                      whenVars:
+                        - webUrlRaw
+                      steps:
+                        - op: replaceLiteral
+                          from: //
+                          to: /
+                        - op: replaceLiteral
+                          from: https:/
+                          to: https://
+                    webUrl:
+                      coalesceVars:
+                        - webUrlHasPath
+                        - webUrlWithSlash
+                    phone:
+                      paths:
+                        - attributes.phone.main
+                        - phone.main
+                      trim: true
+                      sliceMax: 48
+                    a1:
+                      paths:
+                        - attributes.address.physical.address1
+                        - address.physical.address1
+                      trim: true
+                      sliceMax: 120
+                    city:
+                      paths:
+                        - attributes.address.physical.city
+                        - address.physical.city
+                      trim: true
+                      sliceMax: 64
+                    state:
+                      paths:
+                        - attributes.address.physical.state
+                        - address.physical.state
+                      trim: true
+                      sliceMax: 16
+                    zip:
+                      paths:
+                        - attributes.address.physical.zip
+                        - address.physical.zip
+                      trim: true
+                      sliceMax: 20
+                    addr4:
+                      template: "{a1}, {city}, {state}, {zip}"
+                      whenVars:
+                        - a1
+                        - city
+                        - state
+                        - zip
+                    addr3:
+                      template: "{a1}, {city}, {state}"
+                      whenVars:
+                        - a1
+                        - city
+                        - state
+                    addrCsZip:
+                      template: "{city}, {state}, {zip}"
+                      whenVars:
+                        - city
+                        - state
+                        - zip
+                    addrCs:
+                      template: "{city}, {state}"
+                      whenVars:
+                        - city
+                        - state
+                    addr:
+                      coalesceVars:
+                        - addr4
+                        - addr3
+                        - addrCsZip
+                        - addrCs
+                        - a1
+                        - city
+                        - state
+                        - zip
+                    opStatus:
+                      paths:
+                        - attributes.operatingStatus.code
+                        - operatingStatus.code
+                      trim: true
+                      sliceMax: 40
+                    nameLink:
+                      template: "[{name}]({webUrl})"
+                      whenVars:
+                        - name
+                        - webUrl
+                      safeMarkdownTpl: true
+                    nameCell:
+                      coalesceVars:
+                        - nameLink
+                        - name
+                    idCode:
+                      template: "`{facId}`"
+                      whenVars:
+                        - facId
+                      safeMarkdownTpl: true
+                  columns:
+                    - header: ID
+                      template: "{idCode}"
+                    - header: Facility
+                      template: "{nameCell}"
+                    - header: Type
+                      template: "{typeDisplay}"
+                    - header: Address
+                      template: "{addr}"
+                    - header: Phone
+                      template: "{phone}"
+                    - header: Status
+                      template: "{opStatus}"
+                  recordFields:
+                    id: "{facId}"
+                    name: "{name}"
+                    facilityType: "{facType}"
+                    classification: "{classification}"
+                    address: "{addr}"
+                    phone: "{phone}"
+                    status: "{opStatus}"
+                    website: "{webUrl}"
+        - when:
+            hasPath: data.id
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars:
+                - hasFac
+            source:
+              kind: json
+            vars:
+              facId:
+                paths:
+                  - data.id
+                trim: true
+                sliceMax: 64
+              name:
+                paths:
+                  - data.attributes.name
+                  - data.name
+                trim: true
+                sliceMax: 200
+              hasFac:
+                coalesceVars:
+                  - name
+                  - facId
+              facType:
+                paths:
+                  - data.attributes.facilityType
+                  - data.facilityType
+                trim: true
+                sliceMax: 80
+              classification:
+                paths:
+                  - data.attributes.classification
+                  - data.classification
+                trim: true
+                sliceMax: 120
+              typeDisplay:
+                coalesceVars:
+                  - classification
+                  - facType
+              webUrlRaw:
+                paths:
+                  - data.attributes.website
+                  - data.website
+                trim: true
+                steps:
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                      ignoreCase: true
+              webUrlNoScheme:
+                template: "{webUrlRaw}"
+                whenVars:
+                  - webUrlRaw
+                steps:
+                  - op: trimPrefix
+                    prefix: https://
+                    ignoreCase: true
+              webUrlAfterHost:
+                template: "{webUrlNoScheme}"
+                whenVars:
+                  - webUrlNoScheme
+                steps:
+                  - op: split
+                    sep: /
+                    index: 1
+              webUrlHasPath:
+                template: "{webUrlRaw}"
+                whenVars:
+                  - webUrlRaw
+                  - webUrlAfterHost
+              webUrlWithSlash:
+                template: "{webUrlRaw}/"
+                whenVars:
+                  - webUrlRaw
+                steps:
+                  - op: replaceLiteral
+                    from: //
+                    to: /
+                  - op: replaceLiteral
+                    from: https:/
+                    to: https://
+              webUrl:
+                coalesceVars:
+                  - webUrlHasPath
+                  - webUrlWithSlash
+              phone:
+                paths:
+                  - data.attributes.phone.main
+                  - data.phone.main
+                trim: true
+                sliceMax: 48
+              a1:
+                paths:
+                  - data.attributes.address.physical.address1
+                  - data.address.physical.address1
+                trim: true
+                sliceMax: 120
+              city:
+                paths:
+                  - data.attributes.address.physical.city
+                  - data.address.physical.city
+                trim: true
+                sliceMax: 64
+              state:
+                paths:
+                  - data.attributes.address.physical.state
+                  - data.address.physical.state
+                trim: true
+                sliceMax: 16
+              zip:
+                paths:
+                  - data.attributes.address.physical.zip
+                  - data.address.physical.zip
+                trim: true
+                sliceMax: 20
+              addr4:
+                template: "{a1}, {city}, {state}, {zip}"
+                whenVars:
+                  - a1
+                  - city
+                  - state
+                  - zip
+              addr3:
+                template: "{a1}, {city}, {state}"
+                whenVars:
+                  - a1
+                  - city
+                  - state
+              addrCsZip:
+                template: "{city}, {state}, {zip}"
+                whenVars:
+                  - city
+                  - state
+                  - zip
+              addrCs:
+                template: "{city}, {state}"
+                whenVars:
+                  - city
+                  - state
+              addr:
+                coalesceVars:
+                  - addr4
+                  - addr3
+                  - addrCsZip
+                  - addrCs
+                  - a1
+                  - city
+                  - state
+                  - zip
+              opStatus:
+                paths:
+                  - data.attributes.operatingStatus.code
+                  - data.operatingStatus.code
+                trim: true
+                sliceMax: 40
+              nameLink:
+                template: "[{name}]({webUrl})"
+                whenVars:
+                  - name
+                  - webUrl
+                safeMarkdownTpl: true
+              nameCell:
+                coalesceVars:
+                  - nameLink
+                  - name
+              idCode:
+                template: "`{facId}`"
+                whenVars:
+                  - facId
+                safeMarkdownTpl: true
+              docTitle:
+                coalesceVars:
+                  - name
+                default: VA Facilities Directory
+              tblMd:
+                template: |-
+                  | ID | Facility | Type | Address | Phone | Status |
+                  | --- | --- | --- | --- | --- | --- |
+                  | {idCode} | {nameCell} | {typeDisplay} | {addr} | {phone} | {opStatus} |
+                whenVars:
+                  - hasFac
+                markdownFormatted: true
+            emit:
+              titleTemplate: "{docTitle}"
+              bodyVar: tblMd
+              linksVars:
+                - webUrl
+              recordFields:
+                id: "{facId}"
+                name: "{name}"
+                facilityType: "{facType}"
+                classification: "{classification}"
+                address: "{addr}"
+                phone: "{phone}"
+                status: "{opStatus}"
+                website: "{webUrl}"
 htmlRoutes:
   - id: va-lighthouse-facilities
     match:
@@ -37,3 +457,5 @@ htmlRoutes:
         - developer.va.gov
       exactSegments: false
     uses: legacy/va_facilities_html
+    justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/va_facilities_html) lacks a dedicated HTML fixture.
+dsl: 2

@@ -3,15 +3,15 @@
 id: usgs-earthquakes
 name: USGS Earthquake Hazards Program
 category: research-health
-description: "USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSON twins."
+dsl: 2
+description: USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSON twins.
 domains:
   - earthquake.usgs.gov
 auth_mode: pub
 exampleUrls:
-  - "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
-  - "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=5&minmagnitude=4.5"
-  - "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k/executive"
-
+  - https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson
+  - https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=5&minmagnitude=4.5
+  - https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k/executive
 routes:
   - match:
       hosts:
@@ -24,8 +24,306 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usgs_earthquakes_json
-
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: features
+          extract:
+            guard:
+              rejectJsonError: true
+              requireAnyFields:
+                - features
+              requireVars:
+                - statusOk
+            source:
+              kind: json
+            collections:
+              shown:
+                arrayPath: features
+                limit: 25
+            vars:
+              statusOk:
+                paths:
+                  - metadata.status
+                default: "200"
+                steps:
+                  - op: when
+                    when:
+                      op: lt
+                      num: 400
+                    then: ok
+              feedTitle:
+                paths:
+                  - metadata.title
+                trim: true
+                sliceMax: 200
+              docTitle:
+                coalesceVars:
+                  - feedTitle
+                default: USGS Earthquakes
+              latestIso:
+                paths:
+                  - features.0.properties.time
+                steps:
+                  - op: formatDate
+                    date:
+                      epochUnit: ms
+                      output: isoDateTime
+              retCount:
+                paths:
+                  - shown
+                format: array_len
+              metaCount:
+                paths:
+                  - metadata.count
+                trim: true
+              arrCount:
+                paths:
+                  - features
+                format: array_len
+              totCount:
+                coalesceVars:
+                  - metaCount
+                  - arrCount
+            emit:
+              titleTemplate: "{docTitle}"
+              publishedTimeVar: latestIso
+              bullets:
+                - label: Events
+                  template: "{retCount} of {totCount}"
+                  whenVar: retCount
+              sections:
+                - heading: Earthquakes
+                  arrayPath: features
+                  limit: 25
+                  requireItemVar: hasEv
+                  failIfEmptyRows: true
+                  itemVars:
+                    evId:
+                      paths:
+                        - id
+                      trim: true
+                      sliceMax: 64
+                    place:
+                      paths:
+                        - properties.place
+                      trim: true
+                      sliceMax: 200
+                    evTitle:
+                      paths:
+                        - properties.title
+                      trim: true
+                      sliceMax: 240
+                    placeCell:
+                      coalesceVars:
+                        - place
+                        - evTitle
+                    mag:
+                      paths:
+                        - properties.mag
+                      steps:
+                        - op: when
+                          when:
+                            op: gte
+                            num: -2
+                        - op: when
+                          when:
+                            op: lte
+                            num: 10
+                        - op: formatNumber
+                          number:
+                            decimals: 1
+                    depth:
+                      paths:
+                        - geometry.coordinates.2
+                      steps:
+                        - op: when
+                          when:
+                            op: gte
+                            num: -10
+                        - op: when
+                          when:
+                            op: lte
+                            num: 800
+                        - op: formatNumber
+                          number:
+                            decimals: 1
+                    isoTime:
+                      paths:
+                        - properties.time
+                      steps:
+                        - op: formatDate
+                          date:
+                            epochUnit: ms
+                            output: isoDateTime
+                    magType:
+                      paths:
+                        - properties.magType
+                      trim: true
+                      sliceMax: 16
+                    status:
+                      paths:
+                        - properties.status
+                      trim: true
+                      sliceMax: 32
+                    evUrl:
+                      paths:
+                        - properties.url
+                      trim: true
+                      requireHttps: true
+                    hasEv:
+                      coalesceVars:
+                        - place
+                        - evTitle
+                        - evId
+                  columns:
+                    - header: Mag
+                      template: "{mag}"
+                    - header: Place
+                      template: "{placeCell}"
+                    - header: Depth (km)
+                      template: "{depth}"
+                    - header: Time (UTC)
+                      template: "{isoTime}"
+                    - header: Event ID
+                      template: "{evId}"
+                  collectLinkVars:
+                    - evUrl
+                  recordFields:
+                    source: usgs-earthquakes
+                    id: "{evId}"
+                    mag: "{mag}"
+                    magType: "{magType}"
+                    place: "{place}"
+                    time: "{isoTime}"
+                    status: "{status}"
+                    depthKm: "{depth}"
+                    url: "{evUrl}"
+              pagination:
+                totalPath: metadata.count
+                cursorMode: offset
+      guard:
+        rejectJsonError: true
+        requireFieldEquals:
+          path: type
+          value: Feature
+        requireVars:
+          - hasEv
+      source:
+        kind: json
+      vars:
+        evId:
+          paths:
+            - id
+          trim: true
+          sliceMax: 64
+        place:
+          paths:
+            - properties.place
+          trim: true
+          sliceMax: 200
+        evTitle:
+          paths:
+            - properties.title
+          trim: true
+          sliceMax: 240
+        placeCell:
+          coalesceVars:
+            - place
+            - evTitle
+          default: "-"
+        mag:
+          paths:
+            - properties.mag
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: -2
+            - op: when
+              when:
+                op: lte
+                num: 10
+            - op: formatNumber
+              number:
+                decimals: 1
+          default: "-"
+        depth:
+          paths:
+            - geometry.coordinates.2
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: -10
+            - op: when
+              when:
+                op: lte
+                num: 800
+            - op: formatNumber
+              number:
+                decimals: 1
+          default: "-"
+        isoTime:
+          paths:
+            - properties.time
+          steps:
+            - op: formatDate
+              date:
+                epochUnit: ms
+                output: isoDateTime
+        isoCell:
+          coalesceVars:
+            - isoTime
+          default: "-"
+        evIdCell:
+          coalesceVars:
+            - evId
+          default: "-"
+        evUrl:
+          paths:
+            - properties.url
+          trim: true
+          requireHttps: true
+        hasEv:
+          coalesceVars:
+            - place
+            - evTitle
+            - evId
+        titleWithPlace:
+          template: USGS Earthquake — {place}
+          whenVars:
+            - place
+        docTitle:
+          coalesceVars:
+            - titleWithPlace
+          default: USGS Earthquakes
+        tableBlock:
+          template: |-
+            | Mag | Place | Depth (km) | Time (UTC) | Event ID |
+            | --- | --- | --- | --- | --- |
+            | {mag} | {placeCell} | {depth} | {isoCell} | {evIdCell} |
+          whenVars:
+            - hasEv
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{docTitle}"
+        publishedTimeVar: isoTime
+        bullets:
+          - label: Events
+            template: 1 of 1
+        sections:
+          - heading: Earthquakes
+            textVar: tableBlock
+            whenVar: tableBlock
+        linksVars:
+          - evUrl
+        recordFields:
+          source: usgs-earthquakes
+          id: "{evId}"
+          place: "{place}"
+          time: "{isoTime}"
+          url: "{evUrl}"
   - match:
       hosts:
         - earthquake.usgs.gov
@@ -38,8 +336,307 @@ routes:
           minLen: 4
           maxLen: 40
     twin:
-      fetchUrl: "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid={eventId}&format=geojson"
+      fetchUrl: https://earthquake.usgs.gov/fdsnws/event/1/query?eventid={eventId}&format=geojson
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/usgs_earthquakes_json
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: features
+          extract:
+            guard:
+              rejectJsonError: true
+              requireAnyFields:
+                - features
+              requireVars:
+                - statusOk
+            source:
+              kind: json
+            collections:
+              shown:
+                arrayPath: features
+                limit: 25
+            vars:
+              statusOk:
+                paths:
+                  - metadata.status
+                default: "200"
+                steps:
+                  - op: when
+                    when:
+                      op: lt
+                      num: 400
+                    then: ok
+              feedTitle:
+                paths:
+                  - metadata.title
+                trim: true
+                sliceMax: 200
+              docTitle:
+                coalesceVars:
+                  - feedTitle
+                default: USGS Earthquakes
+              latestIso:
+                paths:
+                  - features.0.properties.time
+                steps:
+                  - op: formatDate
+                    date:
+                      epochUnit: ms
+                      output: isoDateTime
+              retCount:
+                paths:
+                  - shown
+                format: array_len
+              metaCount:
+                paths:
+                  - metadata.count
+                trim: true
+              arrCount:
+                paths:
+                  - features
+                format: array_len
+              totCount:
+                coalesceVars:
+                  - metaCount
+                  - arrCount
+            emit:
+              titleTemplate: "{docTitle}"
+              publishedTimeVar: latestIso
+              bullets:
+                - label: Events
+                  template: "{retCount} of {totCount}"
+                  whenVar: retCount
+              sections:
+                - heading: Earthquakes
+                  arrayPath: features
+                  limit: 25
+                  requireItemVar: hasEv
+                  failIfEmptyRows: true
+                  itemVars:
+                    evId:
+                      paths:
+                        - id
+                      trim: true
+                      sliceMax: 64
+                    place:
+                      paths:
+                        - properties.place
+                      trim: true
+                      sliceMax: 200
+                    evTitle:
+                      paths:
+                        - properties.title
+                      trim: true
+                      sliceMax: 240
+                    placeCell:
+                      coalesceVars:
+                        - place
+                        - evTitle
+                    mag:
+                      paths:
+                        - properties.mag
+                      steps:
+                        - op: when
+                          when:
+                            op: gte
+                            num: -2
+                        - op: when
+                          when:
+                            op: lte
+                            num: 10
+                        - op: formatNumber
+                          number:
+                            decimals: 1
+                    depth:
+                      paths:
+                        - geometry.coordinates.2
+                      steps:
+                        - op: when
+                          when:
+                            op: gte
+                            num: -10
+                        - op: when
+                          when:
+                            op: lte
+                            num: 800
+                        - op: formatNumber
+                          number:
+                            decimals: 1
+                    isoTime:
+                      paths:
+                        - properties.time
+                      steps:
+                        - op: formatDate
+                          date:
+                            epochUnit: ms
+                            output: isoDateTime
+                    magType:
+                      paths:
+                        - properties.magType
+                      trim: true
+                      sliceMax: 16
+                    status:
+                      paths:
+                        - properties.status
+                      trim: true
+                      sliceMax: 32
+                    evUrl:
+                      paths:
+                        - properties.url
+                      trim: true
+                      requireHttps: true
+                    hasEv:
+                      coalesceVars:
+                        - place
+                        - evTitle
+                        - evId
+                  columns:
+                    - header: Mag
+                      template: "{mag}"
+                    - header: Place
+                      template: "{placeCell}"
+                    - header: Depth (km)
+                      template: "{depth}"
+                    - header: Time (UTC)
+                      template: "{isoTime}"
+                    - header: Event ID
+                      template: "{evId}"
+                  collectLinkVars:
+                    - evUrl
+                  recordFields:
+                    source: usgs-earthquakes
+                    id: "{evId}"
+                    mag: "{mag}"
+                    magType: "{magType}"
+                    place: "{place}"
+                    time: "{isoTime}"
+                    status: "{status}"
+                    depthKm: "{depth}"
+                    url: "{evUrl}"
+              pagination:
+                totalPath: metadata.count
+                cursorMode: offset
+      guard:
+        rejectJsonError: true
+        requireFieldEquals:
+          path: type
+          value: Feature
+        requireVars:
+          - hasEv
+      source:
+        kind: json
+      vars:
+        evId:
+          paths:
+            - id
+          trim: true
+          sliceMax: 64
+        place:
+          paths:
+            - properties.place
+          trim: true
+          sliceMax: 200
+        evTitle:
+          paths:
+            - properties.title
+          trim: true
+          sliceMax: 240
+        placeCell:
+          coalesceVars:
+            - place
+            - evTitle
+          default: "-"
+        mag:
+          paths:
+            - properties.mag
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: -2
+            - op: when
+              when:
+                op: lte
+                num: 10
+            - op: formatNumber
+              number:
+                decimals: 1
+          default: "-"
+        depth:
+          paths:
+            - geometry.coordinates.2
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: -10
+            - op: when
+              when:
+                op: lte
+                num: 800
+            - op: formatNumber
+              number:
+                decimals: 1
+          default: "-"
+        isoTime:
+          paths:
+            - properties.time
+          steps:
+            - op: formatDate
+              date:
+                epochUnit: ms
+                output: isoDateTime
+        isoCell:
+          coalesceVars:
+            - isoTime
+          default: "-"
+        evIdCell:
+          coalesceVars:
+            - evId
+          default: "-"
+        evUrl:
+          paths:
+            - properties.url
+          trim: true
+          requireHttps: true
+        hasEv:
+          coalesceVars:
+            - place
+            - evTitle
+            - evId
+        titleWithPlace:
+          template: USGS Earthquake — {place}
+          whenVars:
+            - place
+        docTitle:
+          coalesceVars:
+            - titleWithPlace
+          default: USGS Earthquakes
+        tableBlock:
+          template: |-
+            | Mag | Place | Depth (km) | Time (UTC) | Event ID |
+            | --- | --- | --- | --- | --- |
+            | {mag} | {placeCell} | {depth} | {isoCell} | {evIdCell} |
+          whenVars:
+            - hasEv
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{docTitle}"
+        publishedTimeVar: isoTime
+        bullets:
+          - label: Events
+            template: 1 of 1
+        sections:
+          - heading: Earthquakes
+            textVar: tableBlock
+            whenVar: tableBlock
+        linksVars:
+          - evUrl
+        recordFields:
+          source: usgs-earthquakes
+          id: "{evId}"
+          place: "{place}"
+          time: "{isoTime}"
+          url: "{evUrl}"

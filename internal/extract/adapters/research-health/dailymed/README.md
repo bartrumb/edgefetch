@@ -19,10 +19,10 @@ National Library of Medicine DailyMed v2 REST API adapter for JSON catalog endpo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dailymed#twin-0` | prefix: `/dailymed/services/v2/spls/` | `legacy/dailymed_spl_xml` ([wave2cHTFormatDailyMedSPLXML](../../../wave2c_health_transport.go#L958-L1177)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `dailymed#twin-1` | equals: `/dailymed/services/v2/spls.json, /dailymed/services/v2/drugnames.json, /dailymed/services/v2/drugclasses.json, /dailymed/services/v2/ndcs.json, /dailymed/services/v2/rxcuis.json, /dailymed/services/v2/uniis.json` | `legacy/dailymed_list_json` ([wave2cHTFormatDailyMedListJSON](../../../wave2c_health_transport.go#L862-L956)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `dailymed#twin-2` | equals: `/dailymed/drugInfo.cfm`, query: `setid` | `legacy/dailymed_spl_xml` ([wave2cHTFormatDailyMedSPLXML](../../../wave2c_health_transport.go#L958-L1177)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `dailymed` | prefix: `/dailymed/` | `legacy/dailymed_html` ([wave2cHTExtractDailyMedHTML](../../../wave2c_health_transport.go#L2486-L2545)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `dailymed#twin-0` | prefix: `/dailymed/services/v2/spls/` | `legacy/dailymed_spl_xml` ([wave2cHTFormatDailyMedSPLXML](../../../wave2c_health_transport.go#L955-L1174)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes. |
+| `twin` | `dailymed#twin-1` | equals: `/dailymed/services/v2/spls.json, /dailymed/services/v2/drugnames.json, /dailymed/services/v2/drugclasses.json, /dailymed/services/v2/ndcs.json, /dailymed/services/v2/rxcuis.json, /dailymed/services/v2/uniis.json` | `legacy/dailymed_list_json` ([wave2cHTFormatDailyMedListJSON](../../../wave2c_health_transport.go#L859-L953)) | Migrate me: `needs-primitive:date-format` — Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes. |
+| `twin` | `dailymed#twin-2` | equals: `/dailymed/drugInfo.cfm`, query: `setid` | `legacy/dailymed_spl_xml` ([wave2cHTFormatDailyMedSPLXML](../../../wave2c_health_transport.go#L955-L1174)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes. |
+| `html` | `dailymed` | prefix: `/dailymed/` | `legacy/dailymed_html` ([wave2cHTExtractDailyMedHTML](../../../wave2c_health_transport.go#L2366-L2425)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes. |
 
 ## Fixtures & Testing
 

@@ -124,12 +124,21 @@ const ALLOWED_SIGNATURE_KEYS = new Set(['kid', 'alg', 'sig']);
 const ALLOWED_HOST_CHANGE_KEYS = new Set(['host', 'oldAdapterId', 'newAdapterId']);
 
 let activeJsPack: ActiveJsPackRecord | null = null;
+let highestSeenJsPackSeq = 0;
 let packExpiredAlertHook: ((status: { packSeq: number; packVersion: string; expiresAt: string; alertEvent: string }) => void) | null =
   null;
 
 function ensureWasmInitHookRegistered(): void {
   setWasmReactorInitHook(() => {
-    if (!activeJsPack) return;
+    if (!activeJsPack) {
+      if (highestSeenJsPackSeq > 0) {
+        callCoreWasm('reset_adapter_pack', {
+          resetHighestSeq: false,
+          setHighestSeq: highestSeenJsPackSeq,
+        });
+      }
+      return;
+    }
     // Re-hydrate the verified active pack onto a replacement reactor after an oversized-call eviction.
     // Pass `issuedAt` so an already-active pack that later crossed `expiresAt` continues serving without a cliff outage.
     callCoreWasmPackLoad<PackLoadResult>(
@@ -305,6 +314,12 @@ export function queryWasmAdapterPackStatus(opts?: { now?: Date | string; env?: P
  */
 export function resetAdapterPackStateForTests(opts?: { resetHighestSeq?: boolean; setHighestSeq?: number }): void {
   activeJsPack = null;
+  if (opts?.resetHighestSeq !== false) {
+    highestSeenJsPackSeq = 0;
+  }
+  if (typeof opts?.setHighestSeq === 'number') {
+    highestSeenJsPackSeq = opts.setHighestSeq;
+  }
   resetRegisteredDeclarativeAdaptersToBaseline();
   callCoreWasm('reset_adapter_pack', {
     resetHighestSeq: opts?.resetHighestSeq !== false,
@@ -327,10 +342,14 @@ function isStrictSemver3(raw: string): boolean {
   const plus = s.indexOf('+');
   if (plus >= 0) s = s.slice(0, plus);
   const dash = s.indexOf('-');
-  if (dash >= 0) s = s.slice(0, dash);
+  if (dash >= 0) {
+    const pre = s.slice(dash + 1);
+    if (!pre || pre.length > 64 || !/^[0-9A-Za-z.-]+$/.test(pre)) return false;
+    s = s.slice(0, dash);
+  }
   const parts = s.split('.');
   if (parts.length !== 3) return false;
-  return parts.every((p) => p.length >= 1 && p.length <= 6 && /^\d+$/.test(p));
+  return parts.every((p) => p.length >= 1 && p.length <= 6 && !(p.length > 1 && p.startsWith('0')) && /^\d+$/.test(p));
 }
 
 function isLowerHex64(s: string): boolean {
@@ -473,6 +492,103 @@ function hasOnlyAllowedKeys(obj: Record<string, unknown>, allowed: ReadonlySet<s
   return true;
 }
 
+function validateStrictJsonNumbersAndNoDuplicateKeys(text: string): boolean {
+  // Walk JSON tokens outside strings to ensure:
+  //  1. Every number token is a canonical base-10 non-negative integer (`0` or `[1-9][0-9]*`), rejecting `1042.0` / `1e3` / `-1`.
+  //  2. No object contains duplicate keys.
+  const stack: Array<{ isObj: boolean; expectKey: boolean; keys: Set<string> }> = [];
+  let i = 0;
+  const n = text.length;
+  const skipWs = () => {
+    while (i < n) {
+      const c = text.charCodeAt(i);
+      if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d) i++;
+      else break;
+    }
+  };
+  const readStr = (): string | null => {
+    if (text.charCodeAt(i) !== 0x22) return null;
+    const start = i;
+    i++;
+    while (i < n) {
+      const c = text.charCodeAt(i);
+      if (c === 0x5c) {
+        i += 2;
+        continue;
+      }
+      if (c === 0x22) {
+        i++;
+        try {
+          return JSON.parse(text.slice(start, i)) as string;
+        } catch {
+          return null;
+        }
+      }
+      i++;
+    }
+    return null;
+  };
+  while (i < n) {
+    skipWs();
+    if (i >= n) break;
+    const c = text.charCodeAt(i);
+    if (c === 0x7b) {
+      stack.push({ isObj: true, expectKey: true, keys: new Set() });
+      i++;
+      continue;
+    }
+    if (c === 0x5b) {
+      stack.push({ isObj: false, expectKey: false, keys: new Set() });
+      i++;
+      continue;
+    }
+    if (c === 0x7d || c === 0x5d) {
+      if (stack.length === 0) return false;
+      stack.pop();
+      i++;
+      continue;
+    }
+    if (c === 0x2c) {
+      const top = stack[stack.length - 1];
+      if (top?.isObj) top.expectKey = true;
+      i++;
+      continue;
+    }
+    if (c === 0x3a) {
+      i++;
+      continue;
+    }
+    if (c === 0x22) {
+      const top = stack[stack.length - 1];
+      const s = readStr();
+      if (s === null) return false;
+      if (top?.isObj && top.expectKey) {
+        if (top.keys.has(s)) return false;
+        top.keys.add(s);
+        top.expectKey = false;
+      }
+      continue;
+    }
+    // Literals (`true`, `false`, `null`) or numbers
+    const tokStart = i;
+    while (i < n) {
+      const ch = text.charCodeAt(i);
+      if (ch === 0x20 || ch === 0x09 || ch === 0x0a || ch === 0x0d || ch === 0x2c || ch === 0x7d || ch === 0x5d || ch === 0x3a) {
+        break;
+      }
+      i++;
+    }
+    const tok = text.slice(tokStart, i);
+    if (tok === 'true' || tok === 'false' || tok === 'null') {
+      continue;
+    }
+    if (!/^(0|[1-9][0-9]*)$/.test(tok)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function decodePackEnvelope(rawSigJson: string | Uint8Array): {
   envelope?: PackEnvelope;
   status: string;
@@ -490,12 +606,27 @@ export function decodePackEnvelope(rawSigJson: string | Uint8Array): {
       reason: `Pack signature envelope (${bytes.byteLength} bytes) exceeds ${MAX_ADAPTER_PACK_ENVELOPE_BYTES} byte cap`,
     };
   }
+  if (bytes.byteLength >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return { ok: false, status: 'rejected_invalid_envelope', reason: 'UTF-8 BOM is forbidden in pack signature envelope' };
+  }
   let parsed: unknown;
+  let trimmedText: string;
   try {
     const text = typeof rawSigJson === 'string' ? rawSigJson : utf8Decoder.decode(bytes);
-    parsed = JSON.parse(text.trim());
+    if (text.charCodeAt(0) === 0xfeff) {
+      return { ok: false, status: 'rejected_invalid_envelope', reason: 'UTF-8 BOM is forbidden in pack signature envelope' };
+    }
+    trimmedText = text.trim();
+    parsed = JSON.parse(trimmedText);
   } catch (err) {
     return { ok: false, status: 'rejected_invalid_envelope', reason: `Invalid envelope JSON: ${String(err)}` };
+  }
+  if (!validateStrictJsonNumbersAndNoDuplicateKeys(trimmedText)) {
+    return {
+      ok: false,
+      status: 'rejected_invalid_envelope',
+      reason: 'Envelope JSON contains non-canonical integer tokens or duplicate keys',
+    };
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, status: 'rejected_invalid_envelope', reason: 'Envelope root must be an object' };
@@ -531,7 +662,10 @@ export function decodePackEnvelope(rawSigJson: string | Uint8Array): {
   }
   const reqFmt = obj.requiredFormatters ?? [];
   const hostChanges = obj.approvedHostMatchChanges ?? [];
-  if (!Array.isArray(reqFmt) || !reqFmt.every((x) => typeof x === 'string')) {
+  if (
+    !Array.isArray(reqFmt) ||
+    !reqFmt.every((x) => typeof x === 'string' && x.trim() === x && isSingleLinePrintableAscii(x, 1, 128))
+  ) {
     return { ok: false, status: 'rejected_invalid_envelope', reason: 'Invalid requiredFormatters array' };
   }
   if (!Array.isArray(hostChanges)) {
@@ -562,8 +696,11 @@ export function decodePackEnvelope(rawSigJson: string | Uint8Array): {
     if (
       !hasOnlyAllowedKeys(rec, ALLOWED_SIGNATURE_KEYS) ||
       typeof rec.kid !== 'string' ||
+      rec.kid.length === 0 ||
       typeof rec.alg !== 'string' ||
-      typeof rec.sig !== 'string'
+      rec.alg.length === 0 ||
+      typeof rec.sig !== 'string' ||
+      !/^[A-Za-z0-9_-]+$/.test(rec.sig)
     ) {
       return { ok: false, status: 'rejected_invalid_envelope', reason: 'Invalid signature fields' };
     }
@@ -729,6 +866,14 @@ export async function verifyPackGzipCryptographic(
     return { ok: false, envelope: env, status: sigRes.status, reason: sigRes.reason };
   }
 
+  if (env.payloadBytes <= 0) {
+    return {
+      ok: false,
+      envelope: env,
+      status: 'rejected_invalid_envelope',
+      reason: 'Envelope payloadBytes must be > 0',
+    };
+  }
   if (env.payloadBytes > MAX_ADAPTER_PACK_PAYLOAD_BYTES) {
     return {
       ok: false,
@@ -738,7 +883,7 @@ export async function verifyPackGzipCryptographic(
     };
   }
 
-  const gzRes = await decompressPackGzipBounded(gzPayload, MAX_ADAPTER_PACK_PAYLOAD_BYTES);
+  const gzRes = await decompressPackGzipBounded(gzPayload, env.payloadBytes);
   if (!gzRes.ok || !gzRes.raw) {
     return { ok: false, envelope: env, status: gzRes.status, reason: gzRes.reason };
   }
@@ -769,6 +914,9 @@ function activateVerifiedPackInJsMirror(rawJsonBytes: Uint8Array, env: PackEnvel
   const bundle = JSON.parse(utf8Decoder.decode(rawJsonBytes)) as CompiledManifestBundle;
   const manifests = Array.isArray(bundle.manifests) ? bundle.manifests : [];
   swapRegisteredDeclarativeAdaptersFromPack(manifests);
+  if (env.packSeq > highestSeenJsPackSeq) {
+    highestSeenJsPackSeq = env.packSeq;
+  }
   activeJsPack = {
     envelope: env,
     verifiedJsonBytes: rawJsonBytes,
@@ -845,6 +993,78 @@ export async function verifyAndLoadAdapterPack(
   return loadVerifiedAdapterPackBytes(cryptoRes.rawJson, cryptoRes.envelope, opts);
 }
 
+async function readResponseBoundedBytes(resp: Response, maxBytes: number): Promise<Uint8Array | null> {
+  const cl = resp.headers.get('content-length');
+  if (cl !== null && /^\d+$/.test(cl.trim())) {
+    const declLen = Number(cl.trim());
+    if (declLen > maxBytes) return null;
+  }
+  if (!resp.body) {
+    const buf = new Uint8Array(await resp.arrayBuffer());
+    return buf.byteLength <= maxBytes ? buf : null;
+  }
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel().catch(() => {});
+          return null;
+        }
+        chunks.push(value);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const ch of chunks) {
+    out.set(ch, off);
+    off += ch.byteLength;
+  }
+  return out;
+}
+
+function parseValidatedRemotePointer(rawText: string): RemotePackPointer | null {
+  const trimmed = rawText.trim();
+  if (!trimmed || !validateStrictJsonNumbersAndNoDuplicateKeys(trimmed)) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const obj = parsed as Record<string, unknown>;
+  const allowedPtr = new Set(['packSeq', 'payloadSha256', 'payloadUrl', 'signatureUrl']);
+  if (!hasOnlyAllowedKeys(obj, allowedPtr)) return null;
+  if (
+    typeof obj.packSeq !== 'number' ||
+    !Number.isSafeInteger(obj.packSeq) ||
+    obj.packSeq < 0 ||
+    typeof obj.payloadSha256 !== 'string' ||
+    !isLowerHex64(obj.payloadSha256) ||
+    typeof obj.payloadUrl !== 'string' ||
+    !obj.payloadUrl ||
+    typeof obj.signatureUrl !== 'string' ||
+    !obj.signatureUrl
+  ) {
+    return null;
+  }
+  return {
+    packSeq: obj.packSeq,
+    payloadSha256: obj.payloadSha256,
+    payloadUrl: obj.payloadUrl,
+    signatureUrl: obj.signatureUrl,
+  };
+}
+
 /**
  * DARK BY DEFAULT (`PACKS-RFC` §1):
  * Unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'` (and kill-switch is not active), performs ZERO R2 or HTTP reads
@@ -885,9 +1105,16 @@ export async function maybeSyncRemoteAdapterPack(
     if (!ptrObj) {
       return { ok: false, status: 'fetch_failed', packSeq: 0, activePackSeq: activeSeq, reason: 'Missing packs/v1/latest.json' };
     }
-    const ptr = JSON.parse(await ptrObj.text()) as RemotePackPointer;
-    if (!Number.isSafeInteger(ptr.packSeq) || ptr.packSeq <= activeSeq) {
-      return { ok: true, status: 'noop_up_to_date', packSeq: ptr.packSeq ?? activeSeq, activePackSeq: activeSeq };
+    const ptrRaw = await ptrObj.text();
+    if (utf8Encoder.encode(ptrRaw).byteLength > MAX_ADAPTER_PACK_ENVELOPE_BYTES) {
+      return { ok: false, status: 'rejected_invalid_envelope', packSeq: 0, activePackSeq: activeSeq, reason: 'Pointer exceeds cap' };
+    }
+    const ptr = parseValidatedRemotePointer(ptrRaw);
+    if (!ptr) {
+      return { ok: false, status: 'rejected_invalid_envelope', packSeq: 0, activePackSeq: activeSeq, reason: 'Invalid pointer JSON' };
+    }
+    if (ptr.packSeq <= activeSeq) {
+      return { ok: true, status: 'noop_up_to_date', packSeq: ptr.packSeq, activePackSeq: activeSeq };
     }
     const sigObj = await env.PACKS_BUCKET.get(ptr.signatureUrl);
     const gzObj = await env.PACKS_BUCKET.get(ptr.payloadUrl);
@@ -895,7 +1122,17 @@ export async function maybeSyncRemoteAdapterPack(
       return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Missing pack object in R2' };
     }
     const sigText = await sigObj.text();
+    const decCheck = decodePackEnvelope(sigText);
+    if (!decCheck.ok || !decCheck.envelope) {
+      return { ok: false, status: decCheck.status, packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: decCheck.reason };
+    }
+    if (!constantTimeEqualAscii(ptr.payloadSha256, decCheck.envelope.payloadSha256) || decCheck.envelope.packSeq !== ptr.packSeq) {
+      return { ok: false, status: 'rejected_tampered', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Pointer payloadSha256 mismatch' };
+    }
     const gzBytes = new Uint8Array(await gzObj.arrayBuffer());
+    if (gzBytes.byteLength > MAX_ADAPTER_PACK_PAYLOAD_BYTES) {
+      return { ok: false, status: 'rejected_oversized', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'R2 pack exceeds cap' };
+    }
     return verifyAndLoadAdapterPack(gzBytes, sigText, { now, env });
   }
 
@@ -913,24 +1150,71 @@ export async function maybeSyncRemoteAdapterPack(
     return { ok: false, status: 'fetch_failed', packSeq: 0, activePackSeq: activeSeq, reason: 'Pointer URL must be credential-free https://' };
   }
   const fetchFn = env?.SAFE_PUBLIC_FETCH ?? fetch;
-  const ptrResp = await fetchFn(parsedPtrUrl.toString());
+  let ptrResp: Response;
+  try {
+    ptrResp = await fetchFn(parsedPtrUrl.toString(), { headers: { 'accept-encoding': 'identity' } });
+  } catch (err) {
+    return { ok: false, status: 'fetch_failed', packSeq: 0, activePackSeq: activeSeq, reason: String(err) };
+  }
   if (!ptrResp.ok) {
     return { ok: false, status: 'fetch_failed', packSeq: 0, activePackSeq: activeSeq, reason: `Pointer HTTP ${ptrResp.status}` };
   }
-  const ptr = (await ptrResp.json()) as RemotePackPointer;
-  if (!Number.isSafeInteger(ptr.packSeq) || ptr.packSeq <= activeSeq) {
-    return { ok: true, status: 'noop_up_to_date', packSeq: ptr.packSeq ?? activeSeq, activePackSeq: activeSeq };
+  const ptrBytes = await readResponseBoundedBytes(ptrResp, MAX_ADAPTER_PACK_ENVELOPE_BYTES);
+  if (!ptrBytes) {
+    return { ok: false, status: 'rejected_invalid_envelope', packSeq: 0, activePackSeq: activeSeq, reason: 'Pointer response exceeded cap' };
   }
-  const sigUrl = new URL(ptr.signatureUrl);
-  const gzUrl = new URL(ptr.payloadUrl);
-  if (sigUrl.protocol !== 'https:' || gzUrl.protocol !== 'https:' || sigUrl.username || gzUrl.username) {
-    return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Artifact URLs must be https://' };
+  const ptr = parseValidatedRemotePointer(utf8Decoder.decode(ptrBytes));
+  if (!ptr) {
+    return { ok: false, status: 'rejected_invalid_envelope', packSeq: 0, activePackSeq: activeSeq, reason: 'Invalid pointer JSON' };
   }
-  const [sigResp, gzResp] = await Promise.all([fetchFn(sigUrl.toString()), fetchFn(gzUrl.toString())]);
+  if (ptr.packSeq <= activeSeq) {
+    return { ok: true, status: 'noop_up_to_date', packSeq: ptr.packSeq, activePackSeq: activeSeq };
+  }
+  let sigUrl: URL;
+  let gzUrl: URL;
+  try {
+    sigUrl = new URL(ptr.signatureUrl);
+    gzUrl = new URL(ptr.payloadUrl);
+  } catch {
+    return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Invalid artifact URL in pointer' };
+  }
+  if (
+    sigUrl.protocol !== 'https:' ||
+    gzUrl.protocol !== 'https:' ||
+    sigUrl.username ||
+    sigUrl.password ||
+    gzUrl.username ||
+    gzUrl.password
+  ) {
+    return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Artifact URLs must be credential-free https://' };
+  }
+  let sigResp: Response;
+  let gzResp: Response;
+  try {
+    [sigResp, gzResp] = await Promise.all([
+      fetchFn(sigUrl.toString(), { headers: { 'accept-encoding': 'identity' } }),
+      fetchFn(gzUrl.toString(), { headers: { 'accept-encoding': 'identity' } }),
+    ]);
+  } catch (err) {
+    return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: String(err) };
+  }
   if (!sigResp.ok || !gzResp.ok) {
     return { ok: false, status: 'fetch_failed', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Artifact fetch failed' };
   }
-  const sigText = await sigResp.text();
-  const gzBytes = new Uint8Array(await gzResp.arrayBuffer());
-  return verifyAndLoadAdapterPack(gzBytes, sigText, { now, env });
+  const sigBytes = await readResponseBoundedBytes(sigResp, MAX_ADAPTER_PACK_ENVELOPE_BYTES);
+  if (!sigBytes) {
+    return { ok: false, status: 'rejected_invalid_envelope', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Signature response exceeded cap' };
+  }
+  const decCheck = decodePackEnvelope(sigBytes);
+  if (!decCheck.ok || !decCheck.envelope) {
+    return { ok: false, status: decCheck.status, packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: decCheck.reason };
+  }
+  if (!constantTimeEqualAscii(ptr.payloadSha256, decCheck.envelope.payloadSha256) || decCheck.envelope.packSeq !== ptr.packSeq) {
+    return { ok: false, status: 'rejected_tampered', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Pointer payloadSha256 mismatch' };
+  }
+  const gzBytes = await readResponseBoundedBytes(gzResp, MAX_ADAPTER_PACK_PAYLOAD_BYTES);
+  if (!gzBytes) {
+    return { ok: false, status: 'rejected_oversized', packSeq: ptr.packSeq, activePackSeq: activeSeq, reason: 'Pack payload exceeded cap' };
+  }
+  return verifyAndLoadAdapterPack(gzBytes, sigBytes, { now, env });
 }

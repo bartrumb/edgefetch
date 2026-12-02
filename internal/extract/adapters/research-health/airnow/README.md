@@ -18,8 +18,8 @@ US EPA AirNow air quality observation and forecast JSON API (API_KEY query param
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `airnow` | hosts: `www.airnowapi.org, airnowapi.org`, prefix: `/aq/` | `legacy/airnow_json` ([wave2cScienceFormatAirNowJSON](../../../wave2c_science.go#L2418-L2540)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `airnow` | hosts: `www.airnow.gov, airnow.gov, docs.airnowapi.org` | `legacy/airnow_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `airnow` | hosts: `www.airnowapi.org, airnowapi.org`, prefix: `/aq/` | `legacy/airnow_json` ([wave2cScienceFormatAirNowJSON](../../../wave2c_science.go#L2236-L2358)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed AirNow API (AIRNOW_API_KEY) and unfixtured secondary/HTML routes. |
+| `html` | `airnow` | hosts: `www.airnow.gov, airnow.gov, docs.airnowapi.org` | `legacy/airnow_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: keyed AirNow API (AIRNOW_API_KEY) and unfixtured secondary/HTML routes. |
 
 ## Fixtures & Testing
 

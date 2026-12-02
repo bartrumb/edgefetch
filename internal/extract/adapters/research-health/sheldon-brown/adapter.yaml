@@ -1,20 +1,19 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: Sheldon Brown Technical Reference (#355)
 id: sheldon-brown
-name: "Sheldon Brown Bicycle Technical Reference"
+name: Sheldon Brown Bicycle Technical Reference
 category: research-health
-description: "Extracts bicycle technical reference articles, gear/ISO tire crib tables, and glossary definitions from sheldonbrown.com."
+description: Extracts bicycle technical reference articles, gear/ISO tire crib tables, and glossary definitions from sheldonbrown.com.
 domains:
   - sheldonbrown.com
   - www.sheldonbrown.com
 auth_mode: html
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.sheldonbrown.com/gear-calc.html"
-  - "https://www.sheldonbrown.com/gloss_e-f.html"
-
+  - https://www.sheldonbrown.com/gear-calc.html
+  - https://www.sheldonbrown.com/gloss_e-f.html
 htmlRoutes:
   - id: sheldon-brown
     match:
       exactSegments: false
     uses: legacy/sheldon_brown_html
+    justification: "Held on Go: bespoke vintage HTML glossary/table extractor on sheldonbrown.com."

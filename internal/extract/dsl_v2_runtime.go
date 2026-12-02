@@ -390,7 +390,7 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	}
 	if js := spec.Source.JSON; js != nil {
 		switch js.EmbeddedFrom {
-		case "", "inertia_data_page", "script_id", "data_attr":
+		case "", "inertia_data_page", "script_id", "data_attr", "xssi":
 		default:
 			return fmt.Errorf("%s.source.json.embeddedFrom %q is invalid", scope, js.EmbeddedFrom)
 		}
@@ -440,6 +440,25 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		}
 		if xm.MaxItems < 0 || xm.MaxItems > dsl.MaxXMLItems {
 			return fmt.Errorf("%s.source.xml.maxItems (%d) out of range 0..%d", scope, xm.MaxItems, dsl.MaxXMLItems)
+		}
+		for ti, itag := range xm.ItemTags {
+			if strings.TrimSpace(itag) == "" || strings.ContainsAny(itag, "/<> \t\r\n") {
+				return fmt.Errorf("%s.source.xml.itemTags[%d] %q contains invalid tag characters", scope, ti, itag)
+			}
+		}
+		for fk, fs := range xm.Fields {
+			for ti, ftag := range fs.Tags {
+				tagPart := ftag
+				if at := strings.IndexByte(tagPart, '@'); at >= 0 {
+					tagPart = tagPart[:at]
+				}
+				if br := strings.IndexByte(tagPart, '['); br >= 0 {
+					tagPart = tagPart[:br]
+				}
+				if strings.TrimSpace(tagPart) == "" || strings.ContainsAny(tagPart, "/<> \t\r\n") {
+					return fmt.Errorf("%s.source.xml.fields.%s.tags[%d] %q contains invalid tag characters", scope, fk, ti, ftag)
+				}
+			}
 		}
 	}
 	if dl := spec.Source.Delimited; dl != nil {
@@ -498,6 +517,24 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	return nil
 }
 
+func dslSpecHasNonJatsXMLSource(spec dsl.Spec, depth int) bool {
+	if depth > 5 {
+		return false
+	}
+	if spec.Source.Kind == "xml" && (spec.Source.XML == nil || spec.Source.XML.Mode != "jats_article") {
+		return true
+	}
+	for _, v := range spec.Variants {
+		if dslSpecHasNonJatsXMLSource(v.Spec, depth+1) {
+			return true
+		}
+	}
+	if spec.Fallback != nil && dslSpecHasNonJatsXMLSource(*spec.Fallback, depth+1) {
+		return true
+	}
+	return false
+}
+
 func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
 	htmlToMD := func(frag, base string) (string, []string) {
 		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
@@ -508,7 +545,7 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		})
 		return doc.Markdown, doc.Links
 	}
-	usesFullMarkdownSanitizer := spec.Source.Kind == "xml" && (spec.Source.XML == nil || spec.Source.XML.Mode != "jats_article")
+	usesFullMarkdownSanitizer := dslSpecHasNonJatsXMLSource(spec, 0)
 	hooks := &dsl.SanitizerHooks{
 		SanitizeMeta: SanitizeScrapedMeta,
 		SanitizeMarkdown: func(md string) string {

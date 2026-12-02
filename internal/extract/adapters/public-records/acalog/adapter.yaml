@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Acalog (#220)
+# NOTE: Avoid /ajax/, /portfolio.php, and /search_advanced.php disallowed by Acalog robots.txt.
+id: acalog
+name: "Acalog University Course Catalogs"
+category: public-records
+description: "Extracts Acalog university catalog course descriptions and program pages from preview_course_nopop.php and content.php while strictly honoring robots.txt and crawl delays."
+domains:
+  - "*.acalog.com"
+  - catalog.highline.edu
+  - catalog.missouristate.edu
+  - catalog.purdue.edu
+  - catalog.unlv.edu
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 2000
+exampleUrls:
+  - "https://csulb.catalog.acalog.com/index.php"
+  - "https://catalog.highline.edu/"
+
+htmlRoutes:
+  - id: acalog
+    match:
+      exactSegments: false
+    uses: legacy/acalog_html

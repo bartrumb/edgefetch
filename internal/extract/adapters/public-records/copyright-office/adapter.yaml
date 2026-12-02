@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: U.S. Copyright Office Public Records (#124)
+id: copyright-office
+name: U.S. Copyright Office Public Records
+category: public-records
+description: "U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyless JSON API adapter with HTML fallback."
+domains:
+  - publicrecords.copyright.gov
+  - api.publicrecords.copyright.gov
+  - cocatalog.loc.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001&page_number=1&records_per_page=5"
+  - "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"
+
+routes:
+  - match:
+      hosts:
+        - api.publicrecords.copyright.gov
+      pathPrefix: /search_service_external/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    uses: legacy/copyright_office_json
+
+  - match:
+      hosts:
+        - publicrecords.copyright.gov
+      exactSegments: false
+      pathSegments:
+        - detailed-record
+        - param: recordId
+          charset: alnum_dash
+          minLen: 3
+          maxLen: 80
+    twin:
+      fetchUrl: "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query={recordId}&page_number=1&records_per_page=5"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    uses: legacy/copyright_office_json
+
+htmlRoutes:
+  - id: copyright-office
+    match:
+      hosts:
+        - publicrecords.copyright.gov
+        - cocatalog.loc.gov
+      exactSegments: false
+    uses: legacy/copyright_office_html

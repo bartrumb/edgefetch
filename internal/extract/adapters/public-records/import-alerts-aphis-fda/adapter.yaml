@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: FDA Import Alerts & USDA APHIS Import Manuals (#278)
+id: import-alerts-aphis-fda
+name: FDA Import Alerts & USDA APHIS Import Manuals
+category: public-records
+description: "Extracts FDA Import Alerts (/cms_ia/* on accessdata.fda.gov) and USDA APHIS import guidance and manuals (aphis.usda.gov)."
+domains:
+  - www.accessdata.fda.gov
+  - accessdata.fda.gov
+  - www.aphis.usda.gov
+  - aphis.usda.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.accessdata.fda.gov/cms_ia/importalert_3.html"
+  - "https://www.accessdata.fda.gov/cms_ia/ialist.html"
+  - "https://www.aphis.usda.gov/plant-imports"
+  - "https://www.aphis.usda.gov/trade-management-manuals"
+
+htmlRoutes:
+  - id: import-alerts-aphis-fda
+    match:
+      hosts:
+        - www.accessdata.fda.gov
+        - accessdata.fda.gov
+      pathPrefix: /cms_ia/
+    uses: legacy/import_alerts_fda_aphis_html
+
+  - id: import-alerts-aphis-fda
+    match:
+      hosts:
+        - www.aphis.usda.gov
+        - aphis.usda.gov
+      exactSegments: false
+    uses: legacy/import_alerts_fda_aphis_html

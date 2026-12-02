@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: State Court Portals (#72)
+# NOTE: Never claim search.txcourts.gov (robots.txt Disallow: /).
+id: state-court-portals
+name: State Court Portals
+category: public-records
+description: "Extracts public state court appellate pages, orders, and opinions (www.txcourts.gov) while honestly detecting WAF, login, and SPA barriers on research.txcourts.gov."
+domains:
+  - research.txcourts.gov
+  - www.txcourts.gov
+auth_mode: html
+min_interval_ms: 2000
+max_concurrent: 1
+strict_robots: true
+exampleUrls:
+  - "https://www.txcourts.gov/supreme/orders-opinions/"
+  - "https://research.txcourts.gov/CourtRecordsSearch/#!/home"
+htmlRoutes:
+  - id: state-court-portals
+    match:
+      hosts:
+        - research.txcourts.gov
+        - www.txcourts.gov
+    uses: legacy/state_court_portals_html

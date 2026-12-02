@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Recreation.gov RIDB (#112)
+id: recreation-gov-ridb
+name: Recreation.gov & RIDB API
+category: public-records
+description: "Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.gov Campground JSON-LD / SSR HTML fallback and strict robots politeness."
+domains:
+  - ridb.recreation.gov
+  - www.recreation.gov
+  - recreation.gov
+auth_mode: key
+strict_robots: true
+min_interval_ms: 10000
+exampleUrls:
+  - "https://www.recreation.gov/camping/campgrounds/232447"
+  - "https://ridb.recreation.gov/api/v1/facilities/232447"
+
+routes:
+  - match:
+      hosts:
+        - ridb.recreation.gov
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/ridb_json
+
+  - match:
+      hosts:
+        - www.recreation.gov
+        - recreation.gov
+      exactSegments: true
+      pathSegments:
+        - camping
+        - campgrounds
+        - param: facilityId
+          charset: digits
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://ridb.recreation.gov/api/v1/facilities/{facilityId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/ridb_json
+
+htmlRoutes:
+  - id: recreation-gov-ridb
+    match:
+      hosts:
+        - www.recreation.gov
+        - recreation.gov
+      exactSegments: false
+    uses: legacy/recreation_gov_html

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: U.S. Code House OLRC (#66)
+id: uscode-house
+name: U.S. Code (House OLRC)
+category: public-records
+description: "HTML extractor for U.S. House Office of the Law Revision Counsel United States Code sections, title browse trees, and legacy /view.xhtml pages."
+domains:
+  - uscode.house.gov
+auth_mode: pub
+exampleUrls:
+  - "https://uscode.house.gov/us/usc/t17/s107/"
+  - "https://uscode.house.gov/browse.html"
+  - "https://uscode.house.gov/us/usc/t17/frontmatter/"
+
+htmlRoutes:
+  - id: uscode-house
+    match:
+      anyOf:
+        - pathPrefix: /us/usc/
+        - pathEquals:
+            - /browse.html
+        - pathPrefix: /browse-tree/
+        - pathEquals:
+            - /view.xhtml
+    uses: legacy/uscode_house_html

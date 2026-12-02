@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Grants.gov Federal Opportunities (#76)
+id: grants-gov
+name: Grants.gov Federal Grant Opportunities
+category: public-records
+description: Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1/api/fetchOpportunity JSON with HTML fallback.
+domains:
+  - grants.gov
+  - www.grants.gov
+  - api.grants.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.grants.gov/search-results-detail/357601"
+  - "https://api.grants.gov/v1/api/fetchOpportunity"
+
+routes:
+  - match:
+      hosts:
+        - grants.gov
+        - www.grants.gov
+      exactSegments: false
+      pathSegments:
+        - search-results-detail
+        - param: oppId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+    twin:
+      fetchUrl: "https://api.grants.gov/v1/api/fetchOpportunity"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: "{\"opportunityId\":{oppId}}"
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/grants_gov_json
+
+  - match:
+      hosts:
+        - api.grants.gov
+      pathPrefix: /v1/api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/grants_gov_json
+
+htmlRoutes:
+  - id: grants-gov
+    match:
+      hosts:
+        - grants.gov
+        - www.grants.gov
+      exactSegments: false
+    uses: legacy/grants_gov_html

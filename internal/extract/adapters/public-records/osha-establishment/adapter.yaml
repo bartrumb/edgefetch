@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: OSHA Establishment Search & ITA (#280)
+id: osha-establishment
+name: OSHA Establishment Inspections & Injury Data
+category: public-records
+description: "Extracts OSHA IMIS/ORDS establishment inspection records and ITA injury/illness data pages from osha.gov while honoring robots.txt and detecting CloudFront 403 blocks."
+domains:
+  - www.osha.gov
+  - osha.gov
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1500
+exampleUrls:
+  - "https://www.osha.gov/pls/imis/establishment.html"
+  - "https://www.osha.gov/Establishment-Specific-Injury-and-Illness-Data"
+
+htmlRoutes:
+  - id: osha-establishment
+    match:
+      exactSegments: false
+    uses: legacy/osha_establishment_html

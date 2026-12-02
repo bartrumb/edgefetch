@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: IRS Tax Exempt Organization Search (#80)
+id: irs-teos
+name: IRS Tax Exempt Organization Search (TEOS)
+category: public-records
+description: Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records while respecting robots.txt and strictly rejecting Akamai WAF challenge pages.
+domains:
+  - apps.irs.gov
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://apps.irs.gov/app/eos/allSearch?ein=521693387"
+  - "https://apps.irs.gov/app/eos/details/521693387"
+
+routes:
+  - match:
+      hosts:
+        - apps.irs.gov
+      pathPrefix: /app/eos/allSearch
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/irs_teos_json
+
+  - match:
+      hosts:
+        - apps.irs.gov
+      exactSegments: false
+      pathSegments:
+        - app
+        - eos
+        - details
+        - param: ein
+          charset: alnum_dash
+          minLen: 4
+          maxLen: 20
+    twin:
+      fetchUrl: "https://apps.irs.gov/app/eos/allSearch?ein={ein}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/irs_teos_json
+
+htmlRoutes:
+  - id: irs-teos
+    match:
+      hosts:
+        - apps.irs.gov
+      pathPrefix: /app/eos/
+      exactSegments: false
+    uses: legacy/irs_teos_html

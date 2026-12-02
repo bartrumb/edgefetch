@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: HUD User & FHFA HPI (#192)
+id: hud-fhfa
+name: HUD User & FHFA House Price Index
+category: public-records
+description: "Extracts HUD User Fair Market Rent / Income Limit API JSON (when HUD_API_KEY is configured), FHFA House Price Index JSON & CSV datasets, and FHFA HPI HTML pages."
+domains:
+  - huduser.gov
+  - www.huduser.gov
+  - fhfa.gov
+  - www.fhfa.gov
+# The HUD User /hudapi/ route needs a HUD_API_KEY bearer token (official-API key registry provider `hud-fhfa`), so
+# the adapter is declared `key` like other mixed adapters (census, nasa-apis). Each twin keeps its own auth_mode:
+# the huduser.gov route is `key`, while the fhfa.gov HPI JSON/CSV download routes stay public (`pub`).
+auth_mode: key
+exampleUrls:
+  - "https://www.huduser.gov/hudapi/public/fmr/listStates"
+  - "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"
+  - "https://www.fhfa.gov/data/hpi"
+
+routes:
+  - match:
+      hosts:
+        - huduser.gov
+        - www.huduser.gov
+      pathPrefix: /hudapi/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/hud_user_json
+
+  - match:
+      hosts:
+        - fhfa.gov
+        - www.fhfa.gov
+      pathPrefix: /hpi/download/
+      pathSuffix: .json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/fhfa_hpi_json
+
+  - match:
+      hosts:
+        - fhfa.gov
+        - www.fhfa.gov
+      pathPrefix: /hpi/download/
+      pathSuffix: .csv
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/fhfa_hpi_csv
+
+htmlRoutes:
+  - id: hud-fhfa
+    match:
+      hosts:
+        - fhfa.gov
+        - www.fhfa.gov
+        - huduser.gov
+        - www.huduser.gov
+      exactSegments: false
+    uses: legacy/hud_fhfa_html

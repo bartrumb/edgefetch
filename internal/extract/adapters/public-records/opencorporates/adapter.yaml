@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: OpenCorporates (#85)
+id: opencorporates
+name: OpenCorporates Company Registry
+category: public-records
+description: Upgrades opencorporates.com company pages to key-authenticated OpenCorporates API v0.4 JSON with clean public HTML attributes fallback when unconfigured.
+domains:
+  - opencorporates.com
+  - www.opencorporates.com
+  - api.opencorporates.com
+auth_mode: key
+exampleUrls:
+  - "https://opencorporates.com/companies/us_de/3857729"
+  - "https://api.opencorporates.com/v0.4/companies/us_de/3857729"
+
+routes:
+  - match:
+      hosts:
+        - opencorporates.com
+        - www.opencorporates.com
+      exactSegments: false
+      pathSegments:
+        - companies
+        - param: jurisdiction
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 16
+        - param: companyNumber
+          charset: url_seg
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "https://api.opencorporates.com/v0.4/companies/{jurisdiction}/{companyNumber}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/opencorporates_json
+
+  - match:
+      hosts:
+        - api.opencorporates.com
+      pathPrefix: /v0.4/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/opencorporates_json
+
+htmlRoutes:
+  - id: opencorporates
+    match:
+      hosts:
+        - opencorporates.com
+        - www.opencorporates.com
+      pathPrefix: /companies/
+      exactSegments: false
+    uses: legacy/opencorporates_html

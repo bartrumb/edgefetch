@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: FCC ECFS (#284)
+id: fcc-ecfs
+name: FCC Electronic Comment Filing System (ECFS)
+category: public-records
+description: "Extracts FCC Electronic Comment Filing System (ECFS) filings, proceedings, filers, and comment text via publicapi.fcc.gov/ecfs/ (api.data.gov key) with HTML fallback on www.fcc.gov/ecfs/."
+domains:
+  - publicapi.fcc.gov
+  - www.fcc.gov
+  - fcc.gov
+auth_mode: key
+exampleUrls:
+  - "https://publicapi.fcc.gov/ecfs/filings?limit=2"
+  - "https://www.fcc.gov/ecfs/search/search-filings"
+
+routes:
+  - match:
+      hosts:
+        - publicapi.fcc.gov
+      pathPrefix: /ecfs/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/fcc_ecfs_json
+
+htmlRoutes:
+  - id: fcc-ecfs
+    match:
+      hosts:
+        - www.fcc.gov
+        - fcc.gov
+      pathPrefix: /ecfs
+    uses: legacy/fcc_ecfs_html

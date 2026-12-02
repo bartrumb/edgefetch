@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Junar & Tyler Data & Insights (#216)
+id: junar-tyler-data
+name: Junar & Tyler Data & Insights Open Data Portals
+category: public-records
+description: "Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & Insights /api/catalog/v1 datasets (without overlapping Socrata claims)."
+domains:
+  - data.paloalto.gov
+  - "*.junar.com"
+  - data.tylertech.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://data.tylertech.com/api/catalog/v1"
+  - "https://data.tylertech.com/api/catalog/v1?limit=5"
+  - "https://data.paloalto.gov/home"
+
+routes:
+  - match:
+      anyOf:
+        - pathPrefix: /api/v2/datastreams/
+        - pathPrefix: /api/catalog/v1
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/junar_tyler_json
+
+htmlRoutes:
+  - id: junar-tyler-data
+    match:
+      exactSegments: false
+    uses: legacy/junar_tyler_html

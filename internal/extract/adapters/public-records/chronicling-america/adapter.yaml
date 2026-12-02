@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Chronicling America (#126)
+id: chronicling-america
+name: Chronicling America (Historic American Newspapers)
+category: public-records
+description: "Library of Congress Chronicling America historic newspapers adapter rewriting legacy chroniclingamerica.loc.gov and collection URLs directly to www.loc.gov ?fo=json."
+domains:
+  - chroniclingamerica.loc.gov
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 5000
+strict_robots: true
+exampleUrls:
+  - "https://www.loc.gov/collections/chronicling-america/?fo=json"
+  - "https://chroniclingamerica.loc.gov/lccn/sn83030214.json"
+  - "https://www.loc.gov/collections/chronicling-america/"
+
+routes:
+  - match:
+      hosts:
+        - chroniclingamerica.loc.gov
+      exactSegments: false
+      pathSegments:
+        - lccn
+        - param: lccn
+          charset: url_seg
+          stripSuffix: ".json"
+          minLen: 4
+          maxLen: 32
+    twin:
+      fetchUrl: "https://www.loc.gov/item/{lccn}/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/chronicling_america_json
+
+  - match:
+      hosts:
+        - chroniclingamerica.loc.gov
+      anyOf:
+        - pathEquals:
+            - /
+            - /newspapers.json
+        - pathPrefix: /search/
+    twin:
+      fetchUrl: "https://www.loc.gov/collections/chronicling-america/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/chronicling_america_json
+
+  - match:
+      hosts:
+        - www.loc.gov
+        - loc.gov
+      exactSegments: false
+      pathSegments:
+        - chroniclingamerica
+        - lccn
+        - param: lccn
+          charset: url_seg
+          stripSuffix: ".json"
+          minLen: 4
+          maxLen: 32
+    twin:
+      fetchUrl: "https://www.loc.gov/item/{lccn}/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/chronicling_america_json
+
+  - match:
+      hosts:
+        - www.loc.gov
+        - loc.gov
+      anyOf:
+        - pathPrefix: /collections/chronicling-america
+        - pathPrefix: /chroniclingamerica
+    twin:
+      fetchUrl: "https://www.loc.gov/collections/chronicling-america/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/chronicling_america_json
+
+htmlRoutes:
+  - id: chronicling-america
+    match:
+      anyOf:
+        - hosts:
+            - chroniclingamerica.loc.gov
+          exactSegments: false
+        - hosts:
+            - www.loc.gov
+            - loc.gov
+          pathPrefix: /collections/chronicling-america
+        - hosts:
+            - www.loc.gov
+            - loc.gov
+          pathPrefix: /chroniclingamerica
+    uses: legacy/chronicling_america_html

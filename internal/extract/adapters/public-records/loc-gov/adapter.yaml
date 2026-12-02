@@ -1,0 +1,126 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Library of Congress (#125)
+id: loc-gov
+name: Library of Congress (loc.gov)
+category: public-records
+description: "Library of Congress JSON (?fo=json) adapter for items, resources, and collections (excluding Chronicling America and disallowed search paths)."
+domains:
+  - loc.gov
+  - www.loc.gov
+auth_mode: pub
+min_interval_ms: 5000
+strict_robots: true
+exampleUrls:
+  - "https://www.loc.gov/item/2014645520/"
+  - "https://www.loc.gov/item/2014645520/?fo=json"
+  - "https://www.loc.gov/resource/ds.05251/?fo=json"
+
+routes:
+  - match:
+      hosts:
+        - loc.gov
+        - www.loc.gov
+      exactSegments: false
+      reservedFirstSegment:
+        - chroniclingamerica
+        - search
+        - fedsearch
+        - cgi-bin
+        - web_arch
+        - myloc
+        - nationalfilmregistry
+      pathSegments:
+        - item
+        - param: itemId
+          charset: url_seg
+          minLen: 2
+          maxLen: 80
+    twin:
+      fetchUrl: "https://www.loc.gov/item/{itemId}/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/loc_gov_json
+
+  - match:
+      hosts:
+        - loc.gov
+        - www.loc.gov
+      exactSegments: false
+      reservedFirstSegment:
+        - chroniclingamerica
+        - search
+        - fedsearch
+        - cgi-bin
+        - web_arch
+        - myloc
+        - nationalfilmregistry
+      pathSegments:
+        - resource
+        - param: resourceId
+          charset: url_seg
+          minLen: 2
+          maxLen: 120
+    twin:
+      fetchUrl: "https://www.loc.gov/resource/{resourceId}/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/loc_gov_json
+
+  - match:
+      hosts:
+        - loc.gov
+        - www.loc.gov
+      exactSegments: false
+      reservedFirstSegment:
+        - chroniclingamerica
+        - search
+        - fedsearch
+        - cgi-bin
+        - web_arch
+        - myloc
+        - nationalfilmregistry
+      pathSegments:
+        - collections
+        - param: collectionId
+          charset: alnum_dash
+          reserved:
+            - chronicling-america
+          minLen: 2
+          maxLen: 100
+    twin:
+      fetchUrl: "https://www.loc.gov/collections/{collectionId}/?fo=json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: pub
+    uses: legacy/loc_gov_json
+
+htmlRoutes:
+  - id: loc-gov
+    match:
+      anyOf:
+        - hosts:
+            - loc.gov
+            - www.loc.gov
+          pathPrefix: /item/
+        - hosts:
+            - loc.gov
+            - www.loc.gov
+          pathPrefix: /resource/
+        - hosts:
+            - loc.gov
+            - www.loc.gov
+          exactSegments: false
+          pathSegments:
+            - collections
+            - param: collectionId
+              charset: alnum_dash
+              reserved:
+                - chronicling-america
+              minLen: 2
+              maxLen: 100
+    uses: legacy/loc_gov_html

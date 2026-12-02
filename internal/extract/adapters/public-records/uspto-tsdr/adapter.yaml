@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: USPTO TSDR Trademark Status (#122)
+id: uspto-tsdr
+name: USPTO TSDR Trademark Status
+category: public-records
+description: "USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless tsdr.uspto.gov/statusview HTML fallback."
+domains:
+  - tsdr.uspto.gov
+  - tsdrapi.uspto.gov
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json"
+  - "https://tsdr.uspto.gov/statusview/sn78787878"
+
+routes:
+  - match:
+      hosts:
+        - tsdrapi.uspto.gov
+      pathPrefix: /ts/cd/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/uspto_tsdr_json
+
+  - match:
+      hosts:
+        - tsdr.uspto.gov
+      exactSegments: false
+      pathSegments:
+        - statusview
+        - param: caseNum
+          charset: alnum
+          minLen: 6
+          maxLen: 20
+    twin:
+      fetchUrl: "https://tsdrapi.uspto.gov/ts/cd/casestatus/{caseNum}/info.json"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/uspto_tsdr_json
+
+htmlRoutes:
+  - id: uspto-tsdr
+    match:
+      hosts:
+        - tsdr.uspto.gov
+      exactSegments: false
+    uses: legacy/uspto_tsdr_html

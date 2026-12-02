@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: UL 2849 E-Bike Battery Safety & Certification (#42)
+id: cpsc-ebike-battery
+name: E-Bike Battery Safety Standards (UL 2849)
+category: public-records
+description: "Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification guidance from ul.com (complementing cpsc-recalls and ebike-state-laws)."
+domains:
+  - ul.com
+  - www.ul.com
+auth_mode: html
+exampleUrls:
+  - "https://www.ul.com/services/e-bikes-certificationevaluating-and-testing-ul-2849"
+  - "https://www.ul.com/industries/automotive-and-mobility/micromobility-device-evaluation-testing-and-certification"
+  - "https://www.ul.com/resources/comparison-e-bikes-standards-en-15194-and-ul-2849"
+
+htmlRoutes:
+  - id: cpsc-ebike-battery
+    match:
+      exactSegments: false
+    uses: legacy/cpsc_ebike_battery_html

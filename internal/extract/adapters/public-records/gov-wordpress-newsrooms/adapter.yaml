@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Federal .gov WordPress Newsrooms (#292)
+id: gov-wordpress-newsrooms
+name: "Federal .gov WordPress Newsrooms"
+category: public-records
+description: "Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov 403 /wp-json/) and briefing/newsroom HTML pages."
+domains:
+  - www.whitehouse.gov
+  - whitehouse.gov
+  - news.va.gov
+  - www.nasa.gov
+  - nasa.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"
+  - "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
+  - "https://www.whitehouse.gov/presidential-actions/"
+
+routes:
+  - match:
+      excludeHosts:
+        - www.whitehouse.gov
+        - whitehouse.gov
+      exactSegments: true
+      pathSegments:
+        - wp-json
+        - wp
+        - v2
+        - posts
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/gov_wp_posts_json
+
+  - match:
+      excludeHosts:
+        - www.whitehouse.gov
+        - whitehouse.gov
+      exactSegments: true
+      pathSegments:
+        - wp-json
+        - wp
+        - v2
+        - posts
+        - param: postId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/gov_wp_posts_json
+
+htmlRoutes:
+  - id: gov-wordpress-newsrooms
+    match:
+      exactSegments: false
+    uses: legacy/gov_wp_newsroom_html

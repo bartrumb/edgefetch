@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: eCode360 General Code (#70)
+id: ecode360-general-code
+name: eCode360 Municipal Codes
+category: public-records
+description: "HTML extractor for General Code eCode360 municipal ordinances, chapters, and statutory sections."
+domains:
+  - ecode360.com
+  - www.ecode360.com
+auth_mode: html
+exampleUrls:
+  - "https://ecode360.com/44475260"
+  - "https://ecode360.com/OR5214"
+
+htmlRoutes:
+  - id: ecode360-general-code
+    match:
+      exactSegments: false
+    uses: legacy/ecode360_html

@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: EveryCRSReport (#291)
+id: everycrsreport
+name: "EveryCRSReport Archive"
+category: public-records
+description: "Extracts Congressional Research Service reports from EveryCRSReport JSON metadata, /reports/{id}.html JSON twins, and bounded /reports.csv index."
+domains:
+  - www.everycrsreport.com
+  - everycrsreport.com
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.everycrsreport.com/reports/IN11532.json"
+  - "https://www.everycrsreport.com/reports/IN11532.html"
+  - "https://www.everycrsreport.com/reports.csv"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSuffix: .json
+      pathSegments:
+        - reports
+        - param: reportId
+          charset: alnum_dash
+          stripSuffix: .json
+          minLen: 2
+          maxLen: 32
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/everycrs_json
+
+  - match:
+      exactSegments: true
+      pathSuffix: .html
+      pathSegments:
+        - reports
+        - param: reportId
+          charset: alnum_dash
+          stripSuffix: .html
+          minLen: 2
+          maxLen: 32
+    twin:
+      fetchUrl: "https://{host}/reports/{reportId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/everycrs_json
+
+  - match:
+      exactSegments: true
+      pathEquals:
+        - /reports.csv
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      headers:
+        Range: bytes=0-524287
+      maxBytes: 1048576
+    uses: legacy/everycrs_csv
+
+htmlRoutes:
+  - id: everycrsreport
+    match:
+      exactSegments: false
+    uses: legacy/everycrs_html

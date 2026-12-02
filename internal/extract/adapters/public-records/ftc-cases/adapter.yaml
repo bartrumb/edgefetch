@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: FTC Cases & Proceedings (#283)
+id: ftc-cases
+name: FTC Cases, Proceedings & Early Termination Notices
+category: public-records
+description: "Extracts FTC Legal Library cases, proceedings, matter numbers, and Hart-Scott-Rodino early termination notices while honoring FTC Crawl-delay: 5."
+domains:
+  - www.ftc.gov
+  - ftc.gov
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 5000
+max_concurrent: 1
+exampleUrls:
+  - "https://www.ftc.gov/legal-library/browse/cases-proceedings/banned-debt-collectors"
+  - "https://www.ftc.gov/legal-library/browse/cases-proceedings"
+  - "https://www.ftc.gov/legal-library/browse/early-termination-notices"
+
+htmlRoutes:
+  - id: ftc-cases
+    match:
+      exactSegments: false
+    uses: legacy/ftc_cases_html

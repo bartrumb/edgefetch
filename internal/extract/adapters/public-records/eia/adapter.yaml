@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: U.S. Energy Information Administration (#91)
+id: eia
+name: U.S. Energy Information Administration (EIA)
+category: public-records
+description: "U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.gov HTML table/prose fallback."
+domains:
+  - eia.gov
+  - www.eia.gov
+  - api.eia.gov
+auth_mode: key
+exampleUrls:
+  - "https://api.eia.gov/v2/petroleum/pri/gnd/data/?frequency=weekly&data[0]=value&length=10"
+  - "https://www.eia.gov/opendata/"
+  - "https://www.eia.gov/petroleum/gasdiesel/"
+
+routes:
+  - match:
+      hosts:
+        - api.eia.gov
+      exactSegments: false
+      pathPrefix: /v2/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/eia_json
+
+htmlRoutes:
+  - id: eia
+    match:
+      hosts:
+        - eia.gov
+        - www.eia.gov
+      exactSegments: false
+    uses: legacy/eia_html

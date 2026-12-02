@@ -236,18 +236,18 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
-		for name, saSpec := range hs.SelectAll {
-			rootObj[name] = evalHTMLSelectAll(doc, saSpec, hctx)
+		for _, name := range sortedMapKeys(hs.SelectAll) {
+			rootObj[name] = evalHTMLSelectAll(doc, hs.SelectAll[name], hctx)
 		}
-		for name, tblSpec := range hs.Tables {
-			val, ordKeys := evalHTMLTable(doc, tblSpec)
+		for _, name := range sortedMapKeys(hs.Tables) {
+			val, ordKeys := evalHTMLTable(doc, hs.Tables[name])
 			rootObj[name] = val
 			if len(ordKeys) > 0 {
 				hctx.orderedObjKeys[name] = ordKeys
 			}
 		}
-		for name, dlSpec := range hs.DLKv {
-			val, ordKeys := evalHTMLDLKv(doc, dlSpec)
+		for _, name := range sortedMapKeys(hs.DLKv) {
+			val, ordKeys := evalHTMLDLKv(doc, hs.DLKv[name])
 			rootObj[name] = val
 			if len(ordKeys) > 0 {
 				hctx.orderedObjKeys[name] = ordKeys
@@ -2106,6 +2106,8 @@ type textEvalFrameDOM struct {
 	chunks   []string
 }
 
+const maxCachedNodeTextBytesDOM = 16384
+
 func computeRawNodeTextCachedDOM(node *domNodeDOM, budget *visitBudgetDOM) string {
 	if node.hasRawTextCached {
 		return node.rawTextCached
@@ -2115,6 +2117,7 @@ func computeRawNodeTextCachedDOM(node *domNodeDOM, budget *visitBudgetDOM) strin
 		node.hasRawTextCached = true
 		return ""
 	}
+	var rootResult string
 	stack := []textEvalFrameDOM{{target: node, childIdx: 0}}
 	for len(stack) > 0 {
 		topIdx := len(stack) - 1
@@ -2126,12 +2129,17 @@ func computeRawNodeTextCachedDOM(node *domNodeDOM, budget *visitBudgetDOM) strin
 				joined = top.chunks[0]
 			} else if len(top.chunks) > 1 {
 				joined = strings.Join(top.chunks, "")
+				budget.remaining -= len(joined) / 512
 			}
 			finishedTarget := top.target
-			finishedTarget.rawTextCached = joined
-			finishedTarget.hasRawTextCached = true
+			if len(joined) <= maxCachedNodeTextBytesDOM {
+				finishedTarget.rawTextCached = joined
+				finishedTarget.hasRawTextCached = true
+			}
 			stack = stack[:topIdx]
-			if len(stack) > 0 {
+			if len(stack) == 0 {
+				rootResult = joined
+			} else {
 				parentFrame := &stack[len(stack)-1]
 				isBlock := finishedTarget.kind == nodeElementDOM && blockBoundaryTagsDOM[finishedTarget.name]
 				if isBlock {
@@ -2181,7 +2189,7 @@ func computeRawNodeTextCachedDOM(node *domNodeDOM, budget *visitBudgetDOM) strin
 		}
 		stack = append(stack, textEvalFrameDOM{target: child, childIdx: 0})
 	}
-	return node.rawTextCached
+	return rootResult
 }
 
 func extractCleanNodeTextDOM(node *domNodeDOM, budget *visitBudgetDOM) string {
@@ -2206,8 +2214,10 @@ func extractCleanNodeTextDOM(node *domNodeDOM, budget *visitBudgetDOM) string {
 			clean = collapseAndTrimWhitespaceDOM(raw)
 		}
 	}
-	node.cleanTextCached = clean
-	node.hasCleanTextCached = true
+	if len(clean) <= maxCachedNodeTextBytesDOM {
+		node.cleanTextCached = clean
+		node.hasCleanTextCached = true
+	}
 	return clean
 }
 

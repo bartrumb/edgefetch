@@ -735,3 +735,92 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
     searchDb.close();
   }
 });
+
+test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-rollback across kill-switch + WASM eviction, pointer SHA-256 & URL password guards, and SemVer prerelease precedence', async () => {
+  resetAdapterPackStateForTests();
+  const signer = await generateWebCryptoEd25519TestSigner('test-pack-hardening-k1');
+  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  try {
+    const baseManifests: DeclarativeAdapterManifest[] = JSON.parse(JSON.stringify(baselineBundle.manifests));
+    const signed50 = await signer.signPack(baseManifests, { packSeq: 50 });
+    const signed10 = await signer.signPack(baseManifests, { packSeq: 10 });
+
+    // 1. Envelope token differentials rejected identically by WebCrypto TS & Go
+    for (const badEnv of [
+      '\uFEFF' + signed50.sigJson,
+      signed50.sigJson.replace('"packSeq":50', '"packSeq":50.0'),
+      signed50.sigJson.replace('"packSeq":50', '"packSeq":5e1'),
+      signed50.sigJson.replace('"packSeq":50', '"PACKSEQ":50'),
+      signed50.sigJson.replace('"packSeq":50', '"packSeq":50,"packSeq":50'),
+    ]) {
+      const dec = decodePackEnvelope(badEnv);
+      assert.equal(dec.ok, false, `Expected non-canonical envelope to fail decode: ${badEnv.slice(0, 60)}`);
+      assert.equal(dec.status, 'rejected_invalid_envelope');
+    }
+
+    // 2. SemVer 2.0.0 prerelease engine (`2.8.43-rc.1`) is older than release `2.8.43`
+    const rcRes = await verifyAndLoadAdapterPack(signed50.gzBytes, signed50.sigJson, {
+      now: '2026-12-10T00:00:00Z',
+      engineVersion: '2.8.43-rc.1',
+    });
+    assert.equal(rcRes.ok, false);
+    assert.equal(rcRes.status, 'skipped_engine_too_old');
+
+    // 3. Activate packSeq=50 -> flip kill-switch -> evict WASM reactor -> clear kill-switch -> packSeq=10 MUST still fail anti-rollback!
+    const act50 = await verifyAndLoadAdapterPack(signed50.gzBytes, signed50.sigJson, { now: '2026-12-10T00:00:00Z' });
+    assert.equal(act50.ok, true);
+    assert.equal(getActiveAdapterPackSeq(), 50);
+
+    // Trigger kill-switch revert to baseline, then evict WASM reactor
+    assert.equal(getActiveAdapterPackSeq({ EDGEFETCH_DISABLE_REMOTE_PACKS: '1' }), 0);
+    resetWasmReactor();
+
+    const rb10 = await verifyAndLoadAdapterPack(signed10.gzBytes, signed10.sigJson, { now: '2026-12-10T00:00:00Z' });
+    assert.equal(rb10.ok, false);
+    assert.equal(rb10.status, 'rejected_rollback');
+
+    // 4. Remote pointer password URL & payloadSha256 mismatch rejected
+    const pwRes = await maybeSyncRemoteAdapterPack({
+      EDGEFETCH_ENABLE_REMOTE_PACKS: 'true',
+      EDGEFETCH_REMOTE_PACK_POINTER_URL: 'https://packs.example.com/latest.json',
+      SAFE_PUBLIC_FETCH: async () =>
+        new Response(
+          JSON.stringify({
+            packSeq: 60,
+            payloadSha256: signed50.envelope.payloadSha256,
+            payloadUrl: 'https://:secretpass@packs.example.com/p.gz',
+            signatureUrl: 'https://packs.example.com/p.sig',
+          }),
+          { status: 200 },
+        ),
+    });
+    assert.equal(pwRes.ok, false);
+    assert.equal(pwRes.status, 'fetch_failed');
+
+    const mismatchRes = await maybeSyncRemoteAdapterPack({
+      EDGEFETCH_ENABLE_REMOTE_PACKS: 'true',
+      EDGEFETCH_REMOTE_PACK_POINTER_URL: 'https://packs.example.com/latest.json',
+      SAFE_PUBLIC_FETCH: async (input) => {
+        const u = String(input);
+        if (u.endsWith('/latest.json')) {
+          return new Response(
+            JSON.stringify({
+              packSeq: 50,
+              payloadSha256: '0'.repeat(64),
+              payloadUrl: 'https://packs.example.com/p.gz',
+              signatureUrl: 'https://packs.example.com/p.sig',
+            }),
+            { status: 200 },
+          );
+        }
+        if (u.endsWith('/p.sig')) return new Response(signed50.sigJson, { status: 200 });
+        return new Response(signed50.gzBytes as unknown as BodyInit, { status: 200 });
+      },
+    });
+    assert.equal(mismatchRes.ok, false);
+    assert.equal(mismatchRes.status, 'rejected_tampered');
+  } finally {
+    restoreKeys();
+    resetAdapterPackStateForTests();
+  }
+});

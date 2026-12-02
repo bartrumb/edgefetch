@@ -581,15 +581,19 @@ func extractRootXMLNamespaces(xmlSrc string) map[string]string {
 			continue
 		}
 		attrs := parseHTMLTagAttrs(tag.attrs)
-		for k, v := range attrs {
-			trimmedURI := strings.TrimSpace(v)
+		for _, k := range sortedMapKeys(attrs) {
+			trimmedURI := strings.TrimSpace(attrs[k])
 			if trimmedURI == "" {
 				continue
 			}
 			if k == "xmlns" {
 				uriToPrefix[trimmedURI] = ""
 			} else if strings.HasPrefix(k, "xmlns:") {
-				uriToPrefix[trimmedURI] = k[len("xmlns:"):]
+				// Preserve default namespace `""` if both `xmlns` and `xmlns:prefix` bind the same URI,
+				// so `resolveXMLTagCandidates("atom:link")` deterministically matches both `<link>` and `<atom:link>`.
+				if existing, has := uriToPrefix[trimmedURI]; !has || existing != "" {
+					uriToPrefix[trimmedURI] = k[len("xmlns:"):]
+				}
 			}
 		}
 		if len(uriToPrefix) > 0 {
@@ -600,6 +604,9 @@ func extractRootXMLNamespaces(xmlSrc string) map[string]string {
 }
 
 func findLinearXMLElement(src, tagLower string, start int) (attrStr, inner string, selfClosing bool, nextPos int, ok bool) {
+	if tagLower == "" || strings.IndexByte(tagLower, '/') >= 0 {
+		return "", "", false, -1, false
+	}
 	n := len(src)
 	tLen := len(tagLower)
 	pos := start
@@ -633,7 +640,7 @@ func findLinearXMLElement(src, tagLower string, start int) (attrStr, inner strin
 			return "", "", false, -1, false
 		}
 		openEnd := after + gtRel + 1
-		if src[openEnd-2] == '/' {
+		if openEnd-1 > after && src[openEnd-2] == '/' {
 			return src[after : openEnd-2], "", true, openEnd, true
 		}
 		aStr := src[after : openEnd-1]
@@ -793,7 +800,7 @@ func evalXMLFieldValues(block string, fs XMLFieldSpec, nsURIByAlias, docPrefixBy
 }
 
 func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1Result, bool) {
-	if spec == nil {
+	if spec == nil || len(input.Body) > MaxJSONBytes {
 		return nil, false
 	}
 	clean := stripInvisibleSmugglingChars(strings.TrimPrefix(input.Body, "\ufeff"))
@@ -1096,6 +1103,9 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		ts = *spec
 	}
 	rawBody := strings.TrimPrefix(input.Body, "\ufeff")
+	if len(rawBody) > MaxHTMLBytes {
+		rawBody = truncateUTF8BytesSafe(rawBody, MaxHTMLBytes)
+	}
 	if (ts.RejectHTMLSoft404 == nil || *ts.RejectHTMLSoft404) && isLikelyHTMLSoft404(rawBody) {
 		return nil, false
 	}

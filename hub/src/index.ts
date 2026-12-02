@@ -1945,7 +1945,7 @@ export default {
                       trace?: unknown;
                       [k: string]: unknown;
                     };
-                    if (typeof parsedReply.packSeq === 'number' && parsedReply.packSeq > 0) {
+                    if (typeof parsedReply.packSeq === 'number' && Number.isSafeInteger(parsedReply.packSeq) && parsedReply.packSeq > 0) {
                       effectivePackSeq = parsedReply.packSeq;
                     }
                     let mutatedReply = parsedReply.packSeq !== effectivePackSeq;
@@ -5280,8 +5280,9 @@ export default {
             }
             const isCrawlPrivate = isCallerPrivate || st.crawl.visibility === 'private';
             const crawlStatusHdrs = { 'cache-control': isCrawlPrivate ? 'private, no-store' : 'no-store' };
+            const crawlPackSeq = getActiveAdapterPackSeq(env);
             return Response.json(
-              { ok: true, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
+              { ok: true, packSeq: crawlPackSeq, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
               { status: 200, headers: crawlStatusHdrs },
             );
           }

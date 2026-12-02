@@ -431,6 +431,12 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	lists := append(externalLists(), collectionLists...)
 	pool := websearch.Fuse(websearch.FuseInput{Lists: lists, Filters: filters, Query: plan.Query, WikipediaResolver: plan.Wikipedia.Resolver, MaxResults: plan.MaxResults})
 
+	var spentUSD float64
+	for _, c := range calls {
+		spentUSD += c.CostUSD
+	}
+	const estimatedRerankCostUSD = 0.0005
+
 	var rerankInfo map[string]any
 	var order []int
 	var blended []float64
@@ -439,10 +445,14 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (ma
 	}
 	_ = json.Unmarshal(payload, &rawRerank)
 	choice := rerank.Choose(rawRerank.Rerank, cfg.RerankModel)
-	if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) == "" && choice.Explicit {
+	budgetBlocksRerank := plan.BudgetUSD > 0 && spentUSD+estimatedRerankCostUSD > plan.BudgetUSD+1e-12
+	if choice.Model != "" && budgetBlocksRerank {
+		if choice.Explicit {
+			rerankInfo = map[string]any{"model": choice.Model, "applied": false, "candidates": 0, "latencyMs": 0, "fallback": "budget_exhausted"}
+		}
+	} else if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) == "" && choice.Explicit {
 		rerankInfo = map[string]any{"model": choice.Model, "applied": false, "candidates": 0, "latencyMs": 0, "fallback": "OPENROUTER_API_KEY is not set"}
-	}
-	if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(pool) >= 2 {
+	} else if choice.Model != "" && strings.TrimSpace(cfg.OpenRouterAPIKey) != "" && len(pool) >= 2 {
 		n := rerank.Head(len(pool))
 		cands := make([]rerank.Candidate, n)
 		for i := range n {

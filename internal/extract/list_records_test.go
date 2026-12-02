@@ -233,8 +233,11 @@ func TestExtractListRecordsRealShapeRegressions(t *testing.T) {
 					t.Fatalf("departments = %+v", recs)
 				}
 				j := recs[0].Children[0]
-				if j.Title != "Backend Engineer, Payments" || j.URL != "https://boards.example/tallowbrook/jobs/501" || j.Depth != 1 {
+				if j.Title != "Backend Engineer, Payments" || j.URL != "https://boards.example/tallowbrook/jobs/501" || j.Depth != 1 || j.Fields["location"] != "Remote, Canada" {
 					t.Errorf("job = %+v", j)
+				}
+				if recs[0].Children[1].Fields["location"] != "Remote, Europe" {
+					t.Errorf("short metadata location missing: %+v", recs[0].Children[1])
 				}
 				if n, _ := countListRecordsDeep(recs); n != 9 {
 					t.Errorf("total records = %d", n)
@@ -272,8 +275,8 @@ func TestExtractListRecordsRealShapeRegressions(t *testing.T) {
 				if r.Title != "Trail Boot Mid" || r.Price != "$129" || r.URL != "https://larchmere.example/products/trail-boot-moss" || len(r.Children) != 0 {
 					t.Errorf("card = %+v", r)
 				}
-				if r.Image != "https://larchmere.example/img/trail-moss.jpg" {
-					t.Errorf("image = %q", r.Image)
+				if r.Image != "https://larchmere.example/img/trail-moss.jpg" || r.Fields["color"] != "Moss Green" {
+					t.Errorf("image/color = %q / %v", r.Image, r.Fields)
 				}
 			},
 		},
@@ -292,6 +295,42 @@ func TestExtractListRecordsRealShapeRegressions(t *testing.T) {
 				}
 				if recs[1].Title != "Salt and Cedar" || recs[2].Title != "A Short History of Rope" {
 					t.Errorf("titles = %q %q", recs[1].Title, recs[2].Title)
+				}
+			},
+		},
+		{
+			// Short (< 25 char) colourway, variant, and tag slots under the title are kept instead of dropped.
+			name: "short colour, variant and tag slots", fixture: "short_field_slots.html", base: "https://meadowlark.example/collections/shoes",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 products, got %d: %+v", len(recs), recs)
+				}
+				if recs[0].Title != "Wool Strider" || recs[0].Price != "$110" || recs[0].Fields["color"] != "Natural Black" || recs[0].Fields["variant"] != "Regular Fit" || recs[0].Fields["tags"] != "Merino" {
+					t.Errorf("product 0 = %+v", recs[0])
+				}
+				if recs[1].Fields["color"] != "Mist Grey" || recs[1].Fields["variant"] != "Wide Fit" || recs[2].Fields["color"] != "Cedar Bark" {
+					t.Errorf("products 1..2 = %+v %+v", recs[1], recs[2])
+				}
+			},
+		},
+		{
+			// Consistent "Department • Workplace/Location" meta line across all job records splits into fields.department and fields.location.
+			name: "job meta separator split", fixture: "job_meta_separator.html", base: "https://careers.hearthstone.example/positions/",
+			check: func(t *testing.T, recs []ListRecord) {
+				if len(recs) != 3 {
+					t.Fatalf("want 3 positions, got %d: %+v", len(recs), recs)
+				}
+				if recs[0].Fields["department"] != "Account Management" || recs[0].Fields["location"] != "Hybrid - Be close to an office" {
+					t.Errorf("position 0 fields = %v", recs[0].Fields)
+				}
+				if recs[1].Fields["department"] != "Early Career Program: Intern" || recs[1].Fields["location"] != "Hybrid - Be close to an office" {
+					t.Errorf("position 1 fields = %v", recs[1].Fields)
+				}
+				if _, bogus := recs[1].Fields["Early Career Program"]; bogus {
+					t.Errorf("colon inside department segment must not create bogus label field: %v", recs[1].Fields)
+				}
+				if recs[2].Fields["department"] != "Platform Trust" || recs[2].Fields["location"] != "Live and Work Anywhere" {
+					t.Errorf("position 2 fields = %v", recs[2].Fields)
 				}
 			},
 		},
@@ -318,6 +357,17 @@ func TestExtractListRecordsSnippetKeepsParentTextOverShortSpan(t *testing.T) {
 	}
 	if recs[0].Text != "Installations • Hybrid - close to an office" {
 		t.Errorf("text = %q", recs[0].Text)
+	}
+	if recs[0].Fields["department"] != "Installations" || recs[0].Fields["location"] != "Hybrid - close to an office" {
+		t.Errorf("expected consistent meta split into department/location, got %v", recs[0].Fields)
+	}
+
+	// When the separator pattern is NOT consistent across all records, no department/location split is invented.
+	inconsistent := strings.Replace(b.String(), "<span>Warehouse Lead", "<span>Warehouse", 1)
+	inconsistent = strings.Replace(inconsistent, "<span>Fulfilment Centre</span> • <span>Hybrid - close to an office</span>", "<span>Join our fulfilment warehouse shift operations team</span>", 1)
+	recsInconsistent := ExtractListRecords(inconsistent, "https://roles.example/")
+	if len(recsInconsistent) != 3 || len(recsInconsistent[0].Fields) != 0 {
+		t.Errorf("inconsistent separator must not split into department/location: %+v", recsInconsistent)
 	}
 }
 

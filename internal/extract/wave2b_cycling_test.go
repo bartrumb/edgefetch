@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -270,7 +269,7 @@ func TestWave2bCyclingErrorShellAndExtendedWAFProbe(t *testing.T) {
 }
 
 func TestBummDeProduktdetailRouteAndMainScopedSelection(t *testing.T) {
-	manifestRaw, err := os.ReadFile(filepath.Join("manifests", "bumm-de.yaml"))
+	manifestRaw, err := os.ReadFile(resolveManifestPath("bumm-de"))
 	if err != nil {
 		t.Fatalf("reading bumm-de.yaml: %v", err)
 	}

@@ -2174,6 +2174,43 @@ func loadRegistryFromFS(fsys fs.ReadDirFS) (*declarativeRegistry, error) {
 		}
 		parsedManifests = append(parsedManifests, *m)
 	}
+	if catEntries, errA := fsys.ReadDir("adapters"); errA == nil {
+		sort.Slice(catEntries, func(i, j int) bool { return catEntries[i].Name() < catEntries[j].Name() })
+		hasAdapted := false
+		for _, ce := range catEntries {
+			if !ce.IsDir() || ce.Name() == "all" {
+				continue
+			}
+			idEntries, rErr := fsys.ReadDir("adapters/" + ce.Name())
+			if rErr != nil {
+				initErr = rErr
+				continue
+			}
+			sort.Slice(idEntries, func(i, j int) bool { return idEntries[i].Name() < idEntries[j].Name() })
+			for _, ie := range idEntries {
+				if !ie.IsDir() {
+					continue
+				}
+				rel := "adapters/" + ce.Name() + "/" + ie.Name() + "/adapter.yaml"
+				raw, fErr := fs.ReadFile(fsys, rel)
+				if fErr != nil {
+					continue
+				}
+				m, pErr := ParseDeclarativeYAMLManifest(raw)
+				if pErr != nil {
+					initErr = fmt.Errorf("%s: %w", rel, pErr)
+					continue
+				}
+				parsedManifests = append(parsedManifests, *m)
+				hasAdapted = true
+			}
+		}
+		if hasAdapted {
+			sort.Slice(parsedManifests, func(i, j int) bool {
+				return parsedManifests[i].ID+".yaml" < parsedManifests[j].ID+".yaml"
+			})
+		}
+	}
 	if initErr == nil {
 		if vErr := ValidateDeclarativeManifests(parsedManifests); vErr != nil {
 			return reg, vErr

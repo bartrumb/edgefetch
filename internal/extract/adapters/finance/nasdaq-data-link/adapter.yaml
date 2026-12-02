@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Nasdaq Data Link (#388)
+id: nasdaq-data-link
+name: Nasdaq Data Link
+category: finance
+description: "Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds via official API key authentication."
+domains:
+  - data.nasdaq.com
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5"
+  - "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL"
+
+routes:
+  - match:
+      hosts:
+        - data.nasdaq.com
+      anyOf:
+        - pathPrefix: /api/v3/datasets/
+        - pathPrefix: /api/v3/datatables/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/nasdaq_data_link_json

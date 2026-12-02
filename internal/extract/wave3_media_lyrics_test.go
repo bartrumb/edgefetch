@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -44,7 +43,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	claimedDomains := make(map[string]string)
 
 	for _, id := range catRIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -80,7 +79,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 
 	// Disjointness from existing media manifests
 	for _, existingID := range []string{"vimeo", "twitch-kick", "podcasts-apple-lookup", "youtube-oembed"} {
-		fpath := filepath.Join("manifests", existingID+".yaml")
+		fpath := resolveManifestPath(existingID)
 		raw, err := os.ReadFile(fpath)
 		if err != nil {
 			continue
@@ -100,20 +99,20 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	// #375 tmdb: keyed API + movie/tv slug twin
 	tmTmdb, okTmdb := wave3MediaResolveManifest(t, byID["tmdb"], "https://www.themoviedb.org/movie/550-fight-club")
 	if !okTmdb || tmTmdb.FetchURL != "https://api.themoviedb.org/3/movie/550" ||
-		tmTmdb.AuthMode != "key" || tmTmdb.route.Extract.JSONMode != "tmdb_json" {
+		tmTmdb.AuthMode != "key" || tmTmdb.ExtractMode() != "tmdb_json" {
 		t.Fatalf("tmdb route failed: ok=%v tm=%+v", okTmdb, tmTmdb)
 	}
 
 	// #376 imdb-datasets: Range header + maxBytes 524288 + textMode imdb_datasets_tsv
 	tmImdb, okImdb := wave3MediaResolveManifest(t, byID["imdb-datasets"], "https://datasets.imdbws.com/title.ratings.tsv.gz")
 	if !okImdb || tmImdb.route.Twin.Headers["Range"] != "bytes=0-262143" ||
-		tmImdb.EffectiveMaxBytes() != 524288 || tmImdb.route.Extract.TextMode != "imdb_datasets_tsv" {
+		tmImdb.EffectiveMaxBytes() != 524288 || tmImdb.RouteExtractTextMode() != "imdb_datasets_tsv" {
 		t.Fatalf("imdb-datasets route failed: ok=%v tm=%+v", okImdb, tmImdb)
 	}
 
 	// #377 tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite
 	tmTV, okTV := wave3MediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/under-the-dome")
-	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.route.Extract.JSONMode != "tvmaze_json" {
+	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.ExtractMode() != "tvmaze_json" {
 		t.Fatalf("tvmaze show route failed: ok=%v tm=%+v", okTV, tmTV)
 	}
 	if tmTVEp, okTVEp := wave3MediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/episodes"); okTVEp || tmTVEp != nil {
@@ -126,11 +125,11 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("musicbrainz-coverart flags mismatch: %+v", mb)
 	}
 	tmCAA, okCAA := wave3MediaResolveManifest(t, mb, "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd")
-	if !okCAA || tmCAA.route.Extract.JSONMode != "coverart_archive_json" || tmCAA.UserAgentProfile != "musicbrainz" {
+	if !okCAA || tmCAA.ExtractMode() != "coverart_archive_json" || tmCAA.UserAgentProfile != "musicbrainz" {
 		t.Fatalf("coverartarchive route failed: ok=%v tm=%+v", okCAA, tmCAA)
 	}
 	tmMBWS, okMBWS := wave3MediaResolveManifest(t, mb, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da")
-	if !okMBWS || !strings.Contains(tmMBWS.FetchURL, "fmt=json") || tmMBWS.route.Extract.JSONMode != "musicbrainz_json" {
+	if !okMBWS || !strings.Contains(tmMBWS.FetchURL, "fmt=json") || tmMBWS.ExtractMode() != "musicbrainz_json" {
 		t.Fatalf("musicbrainz ws/2 route failed: ok=%v tm=%+v", okMBWS, tmMBWS)
 	}
 	// musicbrainz.org/release/<mbid> must NOT cross-domain twin to coverartarchive.org
@@ -140,18 +139,18 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 
 	// #379 discogs: /release/{id}-slug -> api.discogs.com/releases/{id}
 	tmDisc, okDisc := wave3MediaResolveManifest(t, byID["discogs"], "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up")
-	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.route.Extract.JSONMode != "discogs_json" {
+	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.ExtractMode() != "discogs_json" {
 		t.Fatalf("discogs release route failed: ok=%v tm=%+v", okDisc, tmDisc)
 	}
 
 	// #381 spotify-web-api: /oembed is pub, /v1/ is key, open.spotify.com/track/ uses htmlRoutes
 	sp := byID["spotify-web-api"]
 	tmSpOembed, okSpOembed := wave3MediaResolveManifest(t, sp, "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk")
-	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.route.Extract.JSONMode != "spotify_oembed_json" {
+	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.ExtractMode() != "spotify_oembed_json" {
 		t.Fatalf("spotify oembed route failed: ok=%v tm=%+v", okSpOembed, tmSpOembed)
 	}
 	tmSpAPI, okSpAPI := wave3MediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")
-	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.route.Extract.JSONMode != "spotify_api_json" {
+	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.ExtractMode() != "spotify_api_json" {
 		t.Fatalf("spotify api route failed: ok=%v tm=%+v", okSpAPI, tmSpAPI)
 	}
 	if tmSpHTML, okSpHTML := wave3MediaResolveManifest(t, sp, "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"); okSpHTML || tmSpHTML != nil {
@@ -351,7 +350,7 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 	}
 
 	for _, id := range ids {
-		fpath := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json")
+		fpath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fpath)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", fpath, err)
@@ -367,7 +366,7 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 			t.Fatalf("%s: expected >= 4 negativeCases, got %d", id, len(fx.NegativeCases))
 		}
 
-		mRaw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		mRaw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -386,16 +385,16 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			if tm.route.Extract.JSONMode != "" && IsWave3MediaLyricsJSONMode(tm.route.Extract.JSONMode) {
-				doc, okDoc := FormatWave3MediaLyricsJSONDoc(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
+			if tm.ExtractMode() != "" && IsWave3MediaLyricsJSONMode(tm.ExtractMode()) {
+				doc, okDoc := FormatWave3MediaLyricsJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatWave3MediaLyricsJSONDoc(%s) failed", id, tm.route.Extract.JSONMode)
+					t.Fatalf("%s: FormatWave3MediaLyricsJSONDoc(%s) failed", id, tm.ExtractMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
-			} else if tm.route.Extract.TextMode != "" && IsWave3MediaLyricsTextMode(tm.route.Extract.TextMode) {
-				doc, okDoc := FormatWave3MediaLyricsTextDoc(tm.route.Extract.TextMode, fx.MockPayload, tm.params, fx.InputURL)
+			} else if tm.RouteExtractTextMode() != "" && IsWave3MediaLyricsTextMode(tm.RouteExtractTextMode()) {
+				doc, okDoc := FormatWave3MediaLyricsTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatWave3MediaLyricsTextDoc(%s) failed", id, tm.route.Extract.TextMode)
+					t.Fatalf("%s: FormatWave3MediaLyricsTextDoc(%s) failed", id, tm.RouteExtractTextMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
 			} else {
@@ -409,7 +408,7 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			htmlMode := m.HTMLRoutes[0].Mode
+			htmlMode := m.HTMLRoutes[0].EffectiveMode()
 			res := Wave3MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
 			if res == nil {
 				t.Fatalf("%s: Wave3MediaLyricsRunHTML(%s) returned nil on golden payload", id, htmlMode)
@@ -437,19 +436,19 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3MediaLyricsRunHTML(m.HTMLRoutes[0].Mode, nc.Payload, negURL, id); res != nil {
+				if res := Wave3MediaLyricsRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
 			if fx.Mode == "twin" {
 				if tm, ok := wave3MediaResolveManifest(t, m, negURL); ok && tm != nil {
-					if tm.route.Extract.JSONMode != "" && IsWave3MediaLyricsJSONMode(tm.route.Extract.JSONMode) {
-						if doc, okDoc := FormatWave3MediaLyricsJSONDoc(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
+					if tm.ExtractMode() != "" && IsWave3MediaLyricsJSONMode(tm.ExtractMode()) {
+						if doc, okDoc := FormatWave3MediaLyricsJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
 							t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
 						}
 					}
-					if tm.route.Extract.TextMode != "" && IsWave3MediaLyricsTextMode(tm.route.Extract.TextMode) {
-						if doc, okDoc := FormatWave3MediaLyricsTextDoc(tm.route.Extract.TextMode, nc.Payload, tm.params, negURL); okDoc && doc != nil {
+					if tm.RouteExtractTextMode() != "" && IsWave3MediaLyricsTextMode(tm.RouteExtractTextMode()) {
+						if doc, okDoc := FormatWave3MediaLyricsTextDoc(tm.RouteExtractTextMode(), nc.Payload, tm.params, negURL); okDoc && doc != nil {
 							t.Fatalf("%s:%s: Text mode unexpectedly formatted negative payload", id, nc.Name)
 						}
 					}

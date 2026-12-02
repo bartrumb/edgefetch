@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { VALID_CATALOG_PLATFORMS } from '../src/extractors/commerce-engine';
@@ -10,6 +10,7 @@ import { discoverPlatformCompanionTwin } from '../src/extractors/twin-companions
 import { cloudflareOverflowFetch } from '../src/overflow';
 import { executeScrapeCall } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2B_COMMERCE_IDS = [
   'ecwid',
@@ -445,9 +446,8 @@ test('Wave 2B M2A-1: Saleor direct POST /graphql/ twin & overflow custom header 
 
 test('Wave 2B M2A-1: all 10 commerce adapters fail closed on 404, /error redirect, 503 maintenance, and empty SPA shell', async () => {
   resetIsolateBudgetForTests();
-  const fixturesDir = resolve('test', 'fixtures', 'adapters');
   for (const id of WAVE2B_COMMERCE_IDS) {
-    const raw = readFileSync(join(fixturesDir, `${id}.json`), 'utf8');
+    const raw = readFileSync(resolveAdapterFixturePath(id), 'utf8');
     const fx = JSON.parse(raw) as {
       adapterId: string;
       inputUrl: string;

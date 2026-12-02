@@ -10,6 +10,7 @@ import { postExtractHtml } from './post-fetch-wasm';
 import { discoverPlatformCompanionTwin, scrubTwinUrlSecrets } from '../src/extractors/twin-companions';
 import { executeScrapeCall } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2B_STATUS_CMS_IDS = [
   'status-page-pack',
@@ -56,7 +57,7 @@ test('Wave 2B M2B-2 Status/Changelogs/CMS: All 4 adapter IDs registered and Rule
 test('Wave 2B M2B-2 #56 status-page-pack: Instatus, Better Stack, Status.io soft-404 rejection, Cachet & Atlassian non-collision', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'status-page-pack.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('status-page-pack'), 'utf8'));
   const res = await executeScrapeCall({
     payload: { url: fx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},
@@ -93,7 +94,7 @@ test('Wave 2B M2B-2 #56 status-page-pack: Instatus, Better Stack, Status.io soft
 test('Wave 2B M2B-2 #57 changelog-roadmap-pack: Canny :undefined, Productboard, Headway, LaunchNotes & Beamer /loadMoreNews companion upgrade', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'changelog-roadmap-pack.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('changelog-roadmap-pack'), 'utf8'));
   const cannyRes = postExtractHtml(fx.mockPayload, fx.inputUrl, '');
   assert.equal(cannyRes?.extractorId, 'changelog-roadmap-pack');
   for (const needle of fx.expectMarkdownIncludes as string[]) {
@@ -144,7 +145,7 @@ test('Wave 2B M2B-2 #57 changelog-roadmap-pack: Canny :undefined, Productboard, 
 test('Wave 2B M2B-2 #59 headless-cms-delivery: page-key OFF fallback, single-page doc only, bulk rejection & Rule 7 ch==ph', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'headless-cms-delivery.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('headless-cms-delivery'), 'utf8'));
 
   // 1. Explicit opt-out (allowPageKeyTwins=false or EDGEFETCH_ALLOW_PAGE_KEY_TWINS="false"): MUST NOT resolve twin; falls back cleanly to HTML/JSON-LD without leaking keys
   assert.equal(resolveSiteExtractorTwin(fx.inputUrl, { allowPageKeyTwins: false }), null);
@@ -264,7 +265,7 @@ test('Wave 2B M2B-2 #59 headless-cms-delivery: page-key OFF fallback, single-pag
 test('Wave 2B M2B-2 #60 hubspot-cms: Same-origin HubDB JSON, HTML extraction & page_id:0 404 rejection', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'hubspot-cms.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('hubspot-cms'), 'utf8'));
   const res = await executeScrapeCall({
     payload: { url: fx.inputUrl, formats: ['markdown'], discoverLlmsTxt: false },
     env: {},

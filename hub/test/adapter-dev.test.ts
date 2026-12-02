@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { computeUnifiedLineDiff, runAdapterDevPass } from '../scripts/dev-adapter.mjs';
+import { resolveManifestPath } from './helpers/adapter-layout.ts';
 
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || '.');
 const repoRoot = resolve(hubRoot, '..');
@@ -38,7 +39,10 @@ test('adapter:dev --once passes cleanly on built-in rubygems adapter (< 50 ms wa
     useColor: false,
   });
   assert.equal(brewPass.ok, true, brewPass.output);
-  assert.match(brewPass.output, /\[PASS\] hub\/test\/fixtures\/adapters\/homebrew-formulae\.json/);
+  assert.match(
+    brewPass.output,
+    /\[PASS\] (?:internal\/extract\/adapters\/developer\/homebrew-formulae\/fixtures\/default\.json|hub\/test\/fixtures\/adapters\/homebrew-formulae\.json)/,
+  );
 
   // Verify subprocess CLI exit code 0 with --once --no-color
   const cliOut = execFileSync(process.execPath, [devScriptPath, 'rubygems', '--once', '--no-color'], {
@@ -53,10 +57,10 @@ test('adapter:dev --once passes cleanly on built-in rubygems adapter (< 50 ms wa
 test('adapter:dev --once prints colored and plain unified diffs when titleTemplate, bullets, or records[] differ', () => {
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-adapter-dev-diff-'));
   try {
-    const origYaml = readFileSync(join(repoRoot, 'internal', 'extract', 'manifests', 'rubygems.yaml'), 'utf8');
+    const origYaml = readFileSync(resolveManifestPath('rubygems', repoRoot), 'utf8');
     const modifiedYaml = origYaml
-      .replace('titleTemplate: "{name} {version} (RubyGem)"', 'titleTemplate: "{name} v{version} — Ruby Gem"')
-      .replace('template: "`gem install {name}`"', 'template: "`bundle add {name}`"');
+      .replace(/titleTemplate:\s*['"]?\{name\} \{version\} \(RubyGem\)['"]?/, 'titleTemplate: "{name} v{version} — Ruby Gem"')
+      .replace(/template:\s*['"]?`gem install \{name\}`['"]?/, 'template: "`bundle add {name}`"');
 
     const tempManifestPath = join(tmpDir, 'rubygems-modified.yaml');
     writeFileSync(tempManifestPath, modifiedYaml, 'utf8');
@@ -171,11 +175,13 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
 test('adapter:dev --once reports exact file:line:col and Levenshtein "did you mean ...?" hint on typo key', () => {
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-adapter-dev-typo-'));
   try {
-    const origYaml = readFileSync(join(repoRoot, 'internal', 'extract', 'manifests', 'rubygems.yaml'), 'utf8');
+    const origYaml = readFileSync(resolveManifestPath('rubygems', repoRoot), 'utf8');
     const typoYaml = origYaml.replace(
-      '  fetchUrl: https://rubygems.org/api/v1/gems/{gem}.json',
+      /  fetchUrl:\s*['"]?https:\/\/rubygems\.org\/api\/v1\/gems\/\{gem\}\.json['"]?/,
       '  fetch_url: https://rubygems.org/api/v1/gems/{gem}.json',
     );
+    const expectedLine = typoYaml.split('\n').findIndex((line) => line.includes('fetch_url:')) + 1;
+    assert.ok(expectedLine > 0, 'Expected fetch_url replacement in rubygems YAML');
     const typoManifestPath = join(tmpDir, 'rubygems-typo.yaml');
     writeFileSync(typoManifestPath, typoYaml, 'utf8');
 
@@ -191,7 +197,9 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
     assert.equal(res.exitCode, 1);
     assert.match(
       res.output,
-      /rubygems-typo\.yaml:23:3: unknown or case-mismatched schema key "fetch_url" in twin \(did you mean "fetchUrl"\?\)/,
+      new RegExp(
+        `rubygems-typo\\.yaml:${expectedLine}:3: unknown or case-mismatched schema key "fetch_url" in twin \\(did you mean "fetchUrl"\\?\\)`,
+      ),
     );
 
     const cliProc = spawnSync(
@@ -204,7 +212,7 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
       },
     );
     assert.equal(cliProc.status, 1);
-    assert.match(cliProc.stdout, /rubygems-typo\.yaml:23:3:.*did you mean "fetchUrl"\?/);
+    assert.match(cliProc.stdout, new RegExp(`rubygems-typo\\.yaml:${expectedLine}:3:.*did you mean "fetchUrl"\\?`));
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

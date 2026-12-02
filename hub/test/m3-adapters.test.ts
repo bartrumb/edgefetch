@@ -13,6 +13,7 @@ import {
   isTrustedTwinRedirectUrl,
 } from '../src/scrape';
 import { MAX_WASM_INPUT_BYTES, resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 function okFetchReply(url: string, contentType: string, body: string, finalUrl = url) {
   return {
@@ -599,7 +600,7 @@ test('M3-9b: bosch-ebike-help error-code pages scrape the keyless /v2/error_code
   resetIsolateBudgetForTests();
   // help.bosch-ebike.com/<lang>/help-center/error/<code> 302s to the hash-routed SPA shell; the error code itself
   // only exists in GET /v2/error_code (robots.txt disallows /api/* only). Captured body in the adapter fixture.
-  const fx = JSON.parse(readFileSync(resolve('test/fixtures/adapters/bosch-ebike-help.json'), 'utf8')) as {
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('bosch-ebike-help'), 'utf8')) as {
     inputUrl: string;
     expectedFetchUrl: string;
     mockPayload: string;

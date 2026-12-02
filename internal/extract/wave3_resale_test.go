@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -41,7 +40,7 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 	claimedDomains := make(map[string]string)
 
 	for _, id := range catPIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -77,7 +76,7 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 
 	// Disjointness from existing commerce/cycling manifests
 	for _, existingID := range []string{"ebay", "etsy", "shopify", "bike-index", "specialized", "giant-liv-bikes", "smartetailing", "ebike-state-laws"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -102,13 +101,13 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 	if !okRev || tmRev.FetchURL != "https://api.reverb.com/api/listings/36356670" ||
 		tmRev.route.Twin.Headers["Accept-Version"] != "3.0" ||
 		tmRev.route.Twin.Accept != "application/hal+json" ||
-		tmRev.route.Extract.JSONMode != "reverb_listing_json" {
+		tmRev.ExtractMode() != "reverb_listing_json" {
 		t.Fatalf("reverb /item/ route failed: ok=%v tm=%+v", okRev, tmRev)
 	}
-	if tmDir, okDir := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings/36356670"); !okDir || tmDir.route.Extract.JSONMode != "reverb_listing_json" {
+	if tmDir, okDir := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings/36356670"); !okDir || tmDir.ExtractMode() != "reverb_listing_json" {
 		t.Fatalf("reverb /api/listings/{id} failed: ok=%v", okDir)
 	}
-	if tmSearch, okSearch := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings?query=fender&per_page=2"); !okSearch || tmSearch.route.Extract.JSONMode != "reverb_search_json" {
+	if tmSearch, okSearch := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings?query=fender&per_page=2"); !okSearch || tmSearch.ExtractMode() != "reverb_search_json" {
 		t.Fatalf("reverb /api/listings search failed: ok=%v", okSearch)
 	}
 
@@ -125,13 +124,13 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 	}
 	if tmTPC, okTPC := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"); !okTPC ||
 		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" ||
-		tmTPC.route.Extract.CommerceMode != "shopify_product_js" {
+		tmTPC.CommerceMode() != "shopify_product_js" {
 		t.Fatalf("TPC product route failed: ok=%v tm=%+v", okTPC, tmTPC)
 	}
-	if tmTPCJson, okTPCJson := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.route.Extract.CommerceMode != "shopify_product" {
+	if tmTPCJson, okTPCJson := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.CommerceMode() != "shopify_product" {
 		t.Fatalf("TPC .json route failed: ok=%v tm=%+v", okTPCJson, tmTPCJson)
 	}
-	if tmTPCCat, okTPCCat := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.route.Extract.CommerceMode != "shopify_catalog_page" {
+	if tmTPCCat, okTPCCat := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.CommerceMode() != "shopify_catalog_page" {
 		t.Fatalf("TPC catalog route failed: ok=%v", okTPCCat)
 	}
 	for _, upwayURL := range []string{
@@ -294,7 +293,7 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 	}
 
 	for _, id := range ids {
-		fpath := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json")
+		fpath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fpath)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", fpath, err)
@@ -311,7 +310,7 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 		}
 
 		// Load manifest to match htmlRoute or twin route
-		mRaw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		mRaw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -330,10 +329,10 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			if tm.route.Extract.JSONMode != "" && IsWave3ResaleJSONMode(tm.route.Extract.JSONMode) {
-				doc, okDoc := FormatWave3ResaleJSONDoc(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
+			if tm.ExtractMode() != "" && IsWave3ResaleJSONMode(tm.ExtractMode()) {
+				doc, okDoc := FormatWave3ResaleJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 				if !okDoc || doc == nil {
-					t.Fatalf("%s: FormatWave3ResaleJSONDoc(%s) failed", id, tm.route.Extract.JSONMode)
+					t.Fatalf("%s: FormatWave3ResaleJSONDoc(%s) failed", id, tm.ExtractMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
 			} else {
@@ -347,7 +346,7 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			htmlMode := m.HTMLRoutes[0].Mode
+			htmlMode := m.HTMLRoutes[0].EffectiveMode()
 			res := Wave3ResaleRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
 			if res == nil {
 				t.Fatalf("%s: Wave3ResaleRunHTML(%s) returned nil on golden payload", id, htmlMode)
@@ -375,13 +374,13 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3ResaleRunHTML(m.HTMLRoutes[0].Mode, nc.Payload, negURL, id); res != nil {
+				if res := Wave3ResaleRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
 			if fx.Mode == "twin" {
-				if tm, ok := wave3ResaleResolveManifest(t, m, negURL); ok && tm != nil && tm.route.Extract.JSONMode != "" && IsWave3ResaleJSONMode(tm.route.Extract.JSONMode) {
-					if doc, okDoc := FormatWave3ResaleJSONDoc(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
+				if tm, ok := wave3ResaleResolveManifest(t, m, negURL); ok && tm != nil && tm.ExtractMode() != "" && IsWave3ResaleJSONMode(tm.ExtractMode()) {
+					if doc, okDoc := FormatWave3ResaleJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
 						t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
 					}
 				}
@@ -481,7 +480,7 @@ func TestWave3ResalePassiveCloudflareAndLemmyOfferUp(t *testing.T) {
 	}
 
 	// 2. lemmy.yaml Route 4 (post/{postId}) must exclude offerup.com / www.offerup.com
-	lemmyRaw, err := os.ReadFile(filepath.Join("manifests", "lemmy.yaml"))
+	lemmyRaw, err := os.ReadFile(resolveManifestPath("lemmy"))
 	if err != nil {
 		t.Fatalf("read lemmy.yaml: %v", err)
 	}

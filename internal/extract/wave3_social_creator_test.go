@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -40,7 +39,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	claimedDomains := make(map[string]string)
 
 	for _, id := range catTIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -77,30 +76,18 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		byID[id] = m
 	}
 
-	// Disjointness from ALL existing manifests in internal/extract/manifests/
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
+	// Disjointness from ALL existing manifests across adapters/ and manifests/
 	catTSet := make(map[string]bool, len(catTIDs))
 	for _, id := range catTIDs {
 		catTSet[id] = true
 	}
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".yaml") {
-			continue
-		}
-		otherID := strings.TrimSuffix(ent.Name(), ".yaml")
-		if catTSet[otherID] {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join("manifests", ent.Name()))
+	for _, mf := range readAllManifestYAMLsForTest(t) {
+		om, err := ParseDeclarativeYAMLManifest(mf.Raw)
 		if err != nil {
-			t.Fatalf("read %s: %v", ent.Name(), err)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", mf.Label, err)
 		}
-		om, err := ParseDeclarativeYAMLManifest(raw)
-		if err != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), err)
+		if catTSet[om.ID] {
+			continue
 		}
 		for _, d := range om.Domains {
 			ld := strings.ToLower(strings.TrimSpace(d))
@@ -130,7 +117,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://www.googleapis.com/youtube/v3/search?part=snippet&q=go",
 	} {
 		tm, ok := wave3SocialResolveManifest(t, yt, goodYT)
-		if !ok || tm == nil || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "youtube_data_api_json" {
+		if !ok || tm == nil || tm.AuthMode != "key" || tm.ExtractMode() != "youtube_data_api_json" {
 			t.Fatalf("youtube-data-api failed to match %s: ok=%v tm=%+v", goodYT, ok, tm)
 		}
 		tmVal, okVal := ResolveTwinOnManifest(yt, goodYT)
@@ -151,7 +138,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #394 threads-api: graph.threads.net /v1.0/ (key) + threads.net/threads.com HTML
 	th := byID["threads-api"]
-	if tm, ok := wave3SocialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "threads_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "threads_api_json" {
 		t.Fatalf("threads-api graph route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, th, "https://www.threads.net/@threads"); ok || tm != nil {
@@ -160,7 +147,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #395 tumblr: api.tumblr.com + www.tumblr.com ONLY (NO *.tumblr.com), /dashboard excluded
 	tb := byID["tumblr"]
-	if tm, ok := wave3SocialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "tumblr_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "tumblr_api_json" {
 		t.Fatalf("tumblr API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, tb, "https://staff.tumblr.com/"); ok || tm != nil {
@@ -172,10 +159,10 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	if !fc.UniversalEngine {
 		t.Fatalf("farcaster-hub must set universalEngine: true")
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "farcaster_hub_json" {
+	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "farcaster_hub_json" {
 		t.Fatalf("farcaster-hub Neynar route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.route.Extract.JSONMode != "farcaster_hub_json" {
+	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.ExtractMode() != "farcaster_hub_json" {
 		t.Fatalf("farcaster-hub fnames route failed: ok=%v tm=%+v", ok, tm)
 	}
 	for _, univURL := range []string{
@@ -183,7 +170,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://hub.example-hubble.org/v1/castById?fid=3&hash=0x123",
 		"https://hub.example-hubble.org/v1/userDataByFid?fid=3",
 	} {
-		if tm, ok := wave3SocialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.route.Extract.JSONMode != "farcaster_hub_json" {
+		if tm, ok := wave3SocialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.ExtractMode() != "farcaster_hub_json" {
 			t.Fatalf("farcaster-hub universal route failed for %s: ok=%v tm=%+v", univURL, ok, tm)
 		}
 	}
@@ -201,7 +188,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	nr := byID["nostr-relays"]
 	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://purplepag.es/", "https://relay.primal.net/", "https://relay.damus.io/"} {
 		tm, ok := wave3SocialResolveManifest(t, nr, relayURL)
-		if !ok || tm == nil || tm.Accept != "application/nostr+json" || tm.route.Extract.JSONMode != "nostr_relay_json" {
+		if !ok || tm == nil || tm.Accept != "application/nostr+json" || tm.ExtractMode() != "nostr_relay_json" {
 			t.Fatalf("nostr-relays root route failed for %s: ok=%v tm=%+v", relayURL, ok, tm)
 		}
 	}
@@ -211,13 +198,13 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #398 product-hunt: POST /v2/api/graphql
 	ph := byID["product-hunt"]
-	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "product_hunt_json" {
+	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.AuthMode != "key" || tm.ExtractMode() != "product_hunt_json" {
 		t.Fatalf("product-hunt GraphQL route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #399 substack-notes-beehiiv: api.beehiiv.com (key) + substack.com htmlRoutes (no /notes/post/*, no *.beehiiv.com)
 	sb := byID["substack-notes-beehiiv"]
-	if tm, ok := wave3SocialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "beehiiv_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "beehiiv_api_json" {
 		t.Fatalf("substack-notes-beehiiv Beehiiv route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, sb, "https://rss.beehiiv.com/feeds/abc.xml"); ok || tm != nil {
@@ -414,7 +401,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 	hostileHTML := `<!doctype html><html><head><title>Social</title></head><body><h1>Social</h1>` + strings.Repeat(`<div class="x" `, 6500) + `</body></html>`
 
 	for _, id := range ids {
-		fpath := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json")
+		fpath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fpath)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", fpath, err)
@@ -430,7 +417,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			t.Fatalf("%s: expected >= 4 negativeCases, got %d", id, len(fx.NegativeCases))
 		}
 
-		mRaw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		mRaw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -449,18 +436,18 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
+			doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 			if !okDoc || doc == nil {
-				t.Fatalf("%s: FormatWave3SocialCreatorJSONDoc(%s) failed", id, tm.route.Extract.JSONMode)
+				t.Fatalf("%s: FormatWave3SocialCreatorJSONDoc(%s) failed", id, tm.ExtractMode())
 			}
 			gotTitle, gotMD = doc.Title, doc.Markdown
 		} else {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].Mode, fx.MockPayload, fx.InputURL, id)
+			res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
 			if res == nil {
-				t.Fatalf("%s: Wave3SocialCreatorRunHTML(%s) returned nil on golden payload", id, m.HTMLRoutes[0].Mode)
+				t.Fatalf("%s: Wave3SocialCreatorRunHTML(%s) returned nil on golden payload", id, m.HTMLRoutes[0].EffectiveMode())
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
@@ -479,7 +466,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 		// Hostile unclosed div 100KB perf budget (< 75ms) on HTML modes
 		if len(m.HTMLRoutes) > 0 {
 			hStart := time.Now()
-			_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].Mode, hostileHTML, fx.InputURL, id)
+			_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), hostileHTML, fx.InputURL, id)
 			if hElapsed := time.Since(hStart); hElapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s: hostile unclosed-div HTML took %v (> 75ms)", id, hElapsed)
 			}
@@ -493,12 +480,12 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].Mode, nc.Payload, negURL, id); res != nil {
+				if res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
-			if tm, ok := wave3SocialResolveManifest(t, m, negURL); ok && tm != nil && tm.route.Extract.JSONMode != "" {
-				if doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
+			if tm, ok := wave3SocialResolveManifest(t, m, negURL); ok && tm != nil && tm.ExtractMode() != "" {
+				if doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
 					t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
 				}
 			}

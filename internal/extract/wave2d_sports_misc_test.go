@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,7 +32,7 @@ func wave2dSportsTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest,
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, hr := range m.HTMLRoutes {
 		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			return hr.Mode, true
+			return hr.EffectiveMode(), true
 		}
 	}
 	return "", false
@@ -117,7 +116,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("failed reading %s.yaml: %v", slug, err)
 		}
@@ -137,7 +136,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 
 	// #193 mlb-statsapi
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.route.Extract.JSONMode != "mlb_statsapi_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.ExtractMode() != "mlb_statsapi_json" {
 		t.Fatalf("mlb-statsapi twin mismatch: ok=%v", ok)
 	}
 	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "mlb_statsapi_html" {
@@ -145,7 +144,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 
 	// #194 nhl-api
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.route.Extract.JSONMode != "nhl_api_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.ExtractMode() != "nhl_api_json" {
 		t.Fatalf("nhl-api twin mismatch: ok=%v", ok)
 	}
 	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "nhl_api_html" {
@@ -154,13 +153,13 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 
 	// #195 ncaa-espn (upgraded to auth_mode: pub with direct API JSON routes + ncaa_espn_html; never rewrites www.espn.com to site.api.espn.com)
 	espn := parsed["ncaa-espn"]
-	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].Mode != "ncaa_espn_html" {
+	if espn.AuthMode != "pub" || !espn.StrictRobots || len(espn.Routes) < 4 || len(espn.HTMLRoutes) == 0 || espn.HTMLRoutes[0].EffectiveMode() != "ncaa_espn_html" {
 		t.Fatalf("ncaa-espn upgraded contract mismatch: %+v", espn)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || m != nil {
 		t.Fatalf("www.espn.com HTML must NOT twin-rewrite to site.api.espn.com, got %+v", m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.route.Extract.JSONMode != "ncaa_espn_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.ExtractMode() != "ncaa_espn_json" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com route mismatch: ok=%v m=%+v", ok, m)
 	}
 	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); res.Matched {
@@ -172,7 +171,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if strava.AuthMode != "key" || !strava.StrictRobots {
 		t.Fatalf("strava-segments policy mismatch: %+v", strava)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.AuthMode != "key" || m.route.Extract.JSONMode != "strava_segments_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.AuthMode != "key" || m.ExtractMode() != "strava_segments_json" {
 		t.Fatalf("strava-segments key twin mismatch: ok=%v m=%+v", ok, m)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/segments/229781"); ok || m != nil {
@@ -202,7 +201,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"); !ok || m.FetchURL != "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv" {
 		t.Fatalf("google sheets csv twin mismatch: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.route.Extract.TextMode != "public_share_csv" {
+	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.RouteExtractTextMode() != "public_share_csv" {
 		t.Fatalf("google sheets htmlview twin mismatch: ok=%v", ok)
 	}
 
@@ -380,7 +379,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 	}
 
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("reading fixture %s: %v", slug, err)
 		}
@@ -395,7 +394,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 			t.Fatalf("%s must have >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))
 		}
 
-		manifestRaw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		manifestRaw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("reading manifest %s.yaml: %v", slug, err)
 		}
@@ -432,10 +431,10 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 			}
 			var doc *DeclarativeFormattedDoc
 			var okDoc bool
-			if m.route.Extract.TextMode != "" {
-				doc, okDoc = FormatWave2dSportsMiscTextDoc(m.route.Extract.TextMode, fx.MockPayload, m.params, fx.InputURL)
+			if m.RouteExtractTextMode() != "" {
+				doc, okDoc = FormatWave2dSportsMiscTextDoc(m.RouteExtractTextMode(), fx.MockPayload, m.params, fx.InputURL)
 			} else {
-				doc, okDoc = FormatWave2dSportsMiscJSONDoc(m.route.Extract.JSONMode, []byte(fx.MockPayload), m.params, fx.InputURL)
+				doc, okDoc = FormatWave2dSportsMiscJSONDoc(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
 			}
 			if !okDoc || doc == nil {
 				t.Fatalf("%s positive formatter failed", slug)
@@ -455,12 +454,12 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 					}
 					continue
 				}
-				if m.route.Extract.TextMode != "" {
-					if _, okNeg := FormatWave2dSportsMiscTextDoc(m.route.Extract.TextMode, nc.Payload, m.params, fx.InputURL); okNeg {
+				if m.RouteExtractTextMode() != "" {
+					if _, okNeg := FormatWave2dSportsMiscTextDoc(m.RouteExtractTextMode(), nc.Payload, m.params, fx.InputURL); okNeg {
 						t.Fatalf("%s:%s negative text case returned active output", slug, nc.Name)
 					}
 				} else {
-					if _, okNeg := FormatWave2dSportsMiscJSONDoc(m.route.Extract.JSONMode, []byte(nc.Payload), m.params, fx.InputURL); okNeg {
+					if _, okNeg := FormatWave2dSportsMiscJSONDoc(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
 						t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
 					}
 				}
@@ -496,10 +495,10 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 					t.Fatalf("%s failed API twin resolution for %s", slug, fx.ApiUrl)
 				}
 				var okDoc bool
-				if IsWave2UpgradedJSONMode(mAPI.route.Extract.JSONMode) {
-					_, okDoc = FormatWave2UpgradedJSONDoc(mAPI.route.Extract.JSONMode, []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
+				if IsWave2UpgradedJSONMode(mAPI.ExtractMode()) {
+					_, okDoc = FormatWave2UpgradedJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
 				} else {
-					_, okDoc = FormatWave2dSportsMiscJSONDoc(mAPI.route.Extract.JSONMode, []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
+					_, okDoc = FormatWave2dSportsMiscJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
 				}
 				if !okDoc {
 					t.Fatalf("%s API JSON formatter failed", slug)
@@ -545,7 +544,7 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 }
 
 func TestPublicShareLinksGvizCSVAndMainExtraction(t *testing.T) {
-	manifestRaw, err := os.ReadFile(filepath.Join("manifests", "public-share-links.yaml"))
+	manifestRaw, err := os.ReadFile(resolveManifestPath("public-share-links"))
 	if err != nil {
 		t.Fatalf("reading public-share-links.yaml: %v", err)
 	}

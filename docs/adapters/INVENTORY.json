@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 81,
       "functions": 2952,
-      "loc": 174061,
-      "bytes": 5260000
+      "loc": 174098,
+      "bytes": 5261099
     },
     "catalogPackageStats": {
       "files": 20,
@@ -5540,8 +5540,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5975,
-      "endLine": 6022,
+      "startLine": 6012,
+      "endLine": 6059,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5631,8 +5631,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5871,
-      "endLine": 5973,
+      "startLine": 5908,
+      "endLine": 6010,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5753,8 +5753,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5871,
-      "endLine": 5973,
+      "startLine": 5908,
+      "endLine": 6010,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6338,8 +6338,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6024,
-      "endLine": 6051,
+      "startLine": 6061,
+      "endLine": 6088,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6417,8 +6417,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6053,
-      "endLine": 6170,
+      "startLine": 6090,
+      "endLine": 6207,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -29386,7 +29386,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ffiec-cdr.json",
+          "file": "internal/extract/adapters/finance/ffiec-cdr/fixtures/default.json",
           "adapterId": "ffiec-cdr",
           "caseIndex": 0,
           "caseName": "primary",
@@ -29771,7 +29771,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/financial-regulators-enforcement.json",
+          "file": "internal/extract/adapters/finance/financial-regulators-enforcement/fixtures/default.json",
           "adapterId": "financial-regulators-enforcement",
           "caseIndex": 0,
           "caseName": "primary",
@@ -43693,7 +43693,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/msrb-emma.json",
+          "file": "internal/extract/adapters/finance/msrb-emma/fixtures/default.json",
           "adapterId": "msrb-emma",
           "caseIndex": 0,
           "caseName": "primary",
@@ -45476,7 +45476,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ncua-credit-unions.json",
+          "file": "internal/extract/adapters/finance/ncua-credit-unions/fixtures/default.json",
           "adapterId": "ncua-credit-unions",
           "caseIndex": 0,
           "caseName": "primary",
@@ -75959,7 +75959,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bea.json",
+          "file": "internal/extract/adapters/finance/bea/fixtures/default.json",
           "adapterId": "bea",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78974,7 +78974,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cfpb-complaints.json",
+          "file": "internal/extract/adapters/finance/cfpb-complaints/fixtures/default.json",
           "adapterId": "cfpb-complaints",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85186,7 +85186,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fdic-bankfind.json",
+          "file": "internal/extract/adapters/finance/fdic-bankfind/fixtures/default.json",
           "adapterId": "fdic-bankfind",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85966,7 +85966,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/finra-brokercheck.json",
+          "file": "internal/extract/adapters/finance/finra-brokercheck/fixtures/default.json",
           "adapterId": "finra-brokercheck",
           "caseIndex": 0,
           "caseName": "primary",
@@ -86804,7 +86804,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fred.json",
+          "file": "internal/extract/adapters/finance/fred/fixtures/default.json",
           "adapterId": "fred",
           "caseIndex": 0,
           "caseName": "primary",
@@ -91153,7 +91153,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/market-quotes-pack.json",
+          "file": "internal/extract/adapters/finance/market-quotes-pack/fixtures/default.json",
           "adapterId": "market-quotes-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92614,7 +92614,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nasdaq-data-link.json",
+          "file": "internal/extract/adapters/finance/nasdaq-data-link/fixtures/default.json",
           "adapterId": "nasdaq-data-link",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97442,7 +97442,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/q4-ir.json",
+          "file": "internal/extract/adapters/finance/q4-ir/fixtures/default.json",
           "adapterId": "q4-ir",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99568,7 +99568,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sba-dsbs-loans.json",
+          "file": "internal/extract/adapters/finance/sba-dsbs-loans/fixtures/default.json",
           "adapterId": "sba-dsbs-loans",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99791,7 +99791,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sec-xbrl-frames.json",
+          "file": "internal/extract/adapters/finance/sec-xbrl-frames/fixtures/default.json",
           "adapterId": "sec-xbrl-frames",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104063,7 +104063,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/treasury-fiscal-data.json",
+          "file": "internal/extract/adapters/finance/treasury-fiscal-data/fixtures/default.json",
           "adapterId": "treasury-fiscal-data",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109402,8 +109402,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5507,
-      "endLine": 5517,
+      "startLine": 5544,
+      "endLine": 5554,
       "loc": 11,
       "reachableLoc": 53,
       "modeHelpers": [
@@ -110394,7 +110394,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fed-h15-datadownload.json",
+          "file": "internal/extract/adapters/finance/fed-h15-datadownload/fixtures/default.json",
           "adapterId": "fed-h15-datadownload",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111113,8 +111113,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5465,
-      "endLine": 5493,
+      "startLine": 5502,
+      "endLine": 5530,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [
@@ -111834,7 +111834,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ir-portal-pack.json",
+          "file": "internal/extract/adapters/finance/ir-portal-pack/fixtures/default.json",
           "adapterId": "ir-portal-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -114022,8 +114022,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/declarative.go",
-      "startLine": 8613,
-      "endLine": 8760,
+      "startLine": 8650,
+      "endLine": 8797,
       "loc": 148,
       "reachableLoc": 193,
       "modeHelpers": [

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -299,7 +298,7 @@ func TestWave2cEconManifestsParseAndRoutingGuards(t *testing.T) {
 		"nces-ipeds",
 	}
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("failed reading %s.yaml: %v", slug, err)
 		}

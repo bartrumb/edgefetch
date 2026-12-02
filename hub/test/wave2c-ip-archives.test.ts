@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
@@ -175,7 +175,7 @@ test('Wave 2C Group C: Routing, loc-gov vs chronicling-america coexistence, PPUB
 
 test('Wave 2C Group C: All 10 adapter fixtures pass positive & >=4 negative checks', () => {
   for (const slug of WAVE2C_IP_ARCHIVES_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       adapterId: string;
       mode: 'twin' | 'html';
       inputUrl: string;
@@ -336,7 +336,7 @@ test('Wave 2C Group C: Vault/private cache isolation, key injection & zero secre
   await vault.setApiKey({ userId: 'userA', provider: 'api-data-gov', apiKey: 'datagov_secret_A_5555', vaultMasterKey: masterKey });
 
   // 1. #121 USPTO ODP X-Api-Key via Vault + private cache isolation
-  const odpFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'uspto-patentsview.json'), 'utf8'));
+  const odpFx = JSON.parse(readFileSync(resolveAdapterFixturePath('uspto-patentsview'), 'utf8'));
   const odpTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   let odpRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
   await odpTracer.withSpan('edgefetch.scrape', async () => {
@@ -421,7 +421,7 @@ test('Wave 2C Group C: Vault/private cache isolation, key injection & zero secre
   ];
 
   for (const ec of extractChecks) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${ec.slug}.json`), 'utf8'));
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(ec.slug), 'utf8'));
     const tracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
     let exRes!: Awaited<ReturnType<typeof executeExtractCall>>;
     await tracer.withSpan('edgefetch.extract', async () => {
@@ -481,7 +481,7 @@ test('Wave 2C Group C: #130 HathiTrust empty {"records":{},"items":[]} non-activ
     { slug: 'hathitrust', contentType: 'application/json' },
   ] as const) {
     const slug = tc.slug;
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8'));
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8'));
     const fetchUrl = fx.expectedFetchUrl || fx.inputUrl;
 
     const scrapeTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));

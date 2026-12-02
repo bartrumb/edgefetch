@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { clampMaxAgeMsByPolicy, resolveAdapterPolicyById, resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
@@ -205,7 +206,7 @@ test('Wave 2D Category U: All 10 fixtures pass positive, RequestTracer edgefetch
   }
 
   for (const slug of WAVE2D_LOCAL_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as LocalFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as LocalFixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -430,7 +431,7 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
 
   // 1. All 10 fixtures' negativeCases end-to-end through BOTH executeScrapeCall and executeExtractCall
   for (const slug of WAVE2D_LOCAL_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as LocalFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as LocalFixture;
     const contentType =
       slug === 'hud-fhfa' && fx.inputUrl.endsWith('.csv')
         ? 'text/plain'
@@ -520,7 +521,7 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
     const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
     t.after(() => metaDb.close());
     const yelpBucket = createMemoryR2Bucket();
-    const yelpFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'yelp-fusion.json'), 'utf8')) as LocalFixture;
+    const yelpFx = JSON.parse(readFileSync(resolveAdapterFixturePath('yelp-fusion'), 'utf8')) as LocalFixture;
     let yelpOriginFetches = 0;
     const yelpSafeFetch = (async (input: RequestInfo | URL) => {
       const u = String(input);
@@ -589,7 +590,7 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
   {
     let seenFieldMask: string | null = null;
     let seenApiKey: string | null = null;
-    const gpFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'google-places.json'), 'utf8')) as LocalFixture;
+    const gpFx = JSON.parse(readFileSync(resolveAdapterFixturePath('google-places'), 'utf8')) as LocalFixture;
     const gpRes = await executeScrapeCall({
       payload: { url: gpFx.inputUrl, discoverLlmsTxt: false, noCache: true },
       env: {
@@ -634,7 +635,7 @@ test('Wave 2D Category U: End-to-end negativeCases (all 10 fixtures) & guardrail
     }
 
     // #186 Eventbrite HTML fallback works without API key
-    const ebFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'eventbrite.json'), 'utf8')) as LocalFixture;
+    const ebFx = JSON.parse(readFileSync(resolveAdapterFixturePath('eventbrite'), 'utf8')) as LocalFixture;
     const ebNoKey = await executeScrapeCall({
       payload: { url: ebFx.inputUrl, discoverLlmsTxt: false, noCache: true },
       env: {},

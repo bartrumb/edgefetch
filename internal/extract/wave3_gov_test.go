@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +52,7 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	for _, id := range catAIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -78,7 +77,7 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	}
 
 	// Verify arcgis.yaml narrowed off *.arcgis.com while keeping universalEngine & arcgisRestLayer intact
-	rawArc, err := os.ReadFile(filepath.Join("manifests", "arcgis.yaml"))
+	rawArc, err := os.ReadFile(resolveManifestPath("arcgis"))
 	if err != nil {
 		t.Fatalf("read arcgis.yaml: %v", err)
 	}
@@ -114,7 +113,7 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	if tm, ok := wave3GovResolveManifest(t, ods, "https://public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000/"); ok || tm != nil {
 		t.Fatalf("opendatasoft must NOT rewrite HTML /explore/assets/ to /api/: %+v", tm)
 	}
-	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.route.Extract.JSONMode != "opendatasoft_dataset_json" {
+	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.ExtractMode() != "opendatasoft_dataset_json" {
 		t.Fatalf("opendatasoft direct API route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -356,7 +355,7 @@ func TestWave3GovFixturesJSONValid(t *testing.T) {
 		"arcgis-hub", "dkan", "opendatasoft", "junar-tyler-data",
 	}
 	for _, id := range catAIDs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}

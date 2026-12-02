@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { parseDocument } from 'yaml';
-import { validateManifestSet } from '../scripts/compile-manifests.mjs';
+import { discoverManifestFiles, validateManifestSet } from '../scripts/compile-manifests.mjs';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
@@ -71,20 +72,25 @@ function createMemoryR2Bucket() {
 }
 
 test('Wave 2C Category J: All 14 manifests & fixtures pass schema validation and telemetry parity', () => {
-  const manifestsDir = resolve('..', 'internal', 'extract', 'manifests');
-  const entries = readdirSync(manifestsDir)
-    .filter((f) => f.endsWith('.yaml'))
-    .sort((a, b) => a.localeCompare(b))
-    .map((file) => {
-      const doc = parseDocument(readFileSync(resolve(manifestsDir, file), 'utf8'), {
+  const entries = discoverManifestFiles(resolve('..'))
+    .map((item) => {
+      const doc = parseDocument(readFileSync(item.fullPath, 'utf8'), {
         maxAliasCount: 0,
         merge: false,
         uniqueKeys: true,
         schema: 'core',
       });
-      assert.equal(doc.errors.length, 0, `${file} YAML syntax error`);
-      return { obj: doc.toJS({ maxAliasCount: 0 }), label: file };
-    });
+      assert.equal(doc.errors.length, 0, `${item.label} YAML syntax error`);
+      const obj = doc.toJS({ maxAliasCount: 0 });
+      return {
+        obj,
+        label: item.label,
+        layout: item.layout,
+        expectedCategory: item.expectedCategory,
+        expectedId: item.expectedId,
+      };
+    })
+    .sort((a, b) => `${String(a.obj?.id ?? a.label)}.yaml`.localeCompare(`${String(b.obj?.id ?? b.label)}.yaml`));
   validateManifestSet(entries);
 
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
@@ -109,7 +115,7 @@ test('Wave 2C Category J: All 14 manifests & fixtures pass schema validation and
       `Missing telemetry/src/index.ts entry: ${id}`,
     );
 
-    const fxPath = resolve('test', 'fixtures', 'adapters', `${id}.json`);
+    const fxPath = resolveAdapterFixturePath(id);
     assert.ok(existsSync(fxPath), `Missing adapter fixture: ${fxPath}`);
     const fx = JSON.parse(readFileSync(fxPath, 'utf8')) as {
       adapterId: string;
@@ -151,7 +157,7 @@ test('Wave 2C Category J: #83 finra-brokercheck pub twin API resolution & #82/#8
   assert.equal(finraFirmTwin?.id, 'finra-brokercheck');
   assert.equal(finraFirmTwin?.fetchUrl, 'https://api.brokercheck.finra.org/search/firm/79');
 
-  const finraFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'finra-brokercheck.json'), 'utf8')) as {
+  const finraFx = JSON.parse(readFileSync(resolveAdapterFixturePath('finra-brokercheck'), 'utf8')) as {
     inputUrl: string;
     expectedFetchUrl: string;
     mockPayload: string;
@@ -368,7 +374,7 @@ test('Wave 2C Category J: RequestTracer edgefetch.adapter_id on #83 finra-broker
   resetOverflowRobotsCacheForTests();
 
   // 1. #83 finra-brokercheck pub twin emits edgefetch.adapter_id in both executeScrapeCall and executeExtractCall
-  const finraFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'finra-brokercheck.json'), 'utf8')) as {
+  const finraFx = JSON.parse(readFileSync(resolveAdapterFixturePath('finra-brokercheck'), 'utf8')) as {
     inputUrl: string;
     expectedFetchUrl: string;
     mockPayload: string;
@@ -423,7 +429,7 @@ test('Wave 2C Category J: RequestTracer edgefetch.adapter_id on #83 finra-broker
   );
 
   // 2. #76 grants-gov in executeExtractCall forwards POST + contentType + requestBody and emits edgefetch.adapter_id = 'grants-gov'
-  const grantsFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'grants-gov.json'), 'utf8'));
+  const grantsFx = JSON.parse(readFileSync(resolveAdapterFixturePath('grants-gov'), 'utf8'));
   const grantsExtractTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
   let seenGrantsReq: Record<string, unknown> | undefined;
   let grantsExtractRes!: Awaited<ReturnType<typeof executeExtractCall>>;

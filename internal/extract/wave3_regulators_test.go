@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -45,7 +44,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 
 	byID := make(map[string]*DeclarativeAdapterManifest, len(catK1IDs))
 	for _, id := range catK1IDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -96,7 +95,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-ecfs.yaml must NOT claim apps.fcc.gov")
 		}
 	}
-	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "fcc_ecfs_json" {
+	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "fcc_ecfs_json" {
 		t.Fatalf("fcc-ecfs API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -116,7 +115,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 		"https://opendata.fcc.gov/api/views/dpvg-tvcx.json",
 		"https://data.fcc.gov/api/license-view/basicSearch/getLicenses?searchValue=Verizon&format=json",
 	} {
-		if tm, ok := wave3K1ResolveManifest(t, uls, u); !ok || tm.route.Extract.JSONMode != "fcc_uls_json" {
+		if tm, ok := wave3K1ResolveManifest(t, uls, u); !ok || tm.ExtractMode() != "fcc_uls_json" {
 			t.Fatalf("fcc-uls route mismatch for %s: ok=%v tm=%+v", u, ok, tm)
 		}
 	}
@@ -126,7 +125,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 	if dol.AuthMode != "key" {
 		t.Fatalf("dol-enforcement.yaml auth_mode=%q want key", dol.AuthMode)
 	}
-	if tm, ok := wave3K1ResolveManifest(t, dol, "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"); !ok || tm.AuthMode != "key" || tm.route.Extract.JSONMode != "dol_enforcement_json" {
+	if tm, ok := wave3K1ResolveManifest(t, dol, "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "dol_enforcement_json" {
 		t.Fatalf("dol-enforcement API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -322,7 +321,7 @@ func TestWave3RegulatorsJSONFormattersAndFixtures(t *testing.T) {
 	}
 
 	for _, tc := range fixtures {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", tc.slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(tc.slug))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", tc.slug, err)
 		}

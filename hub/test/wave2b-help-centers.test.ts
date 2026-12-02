@@ -10,6 +10,7 @@ import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2B_HELP_CENTER_IDS = [
   'freshdesk-portal',
@@ -70,7 +71,7 @@ test('Wave 2B M2B-1: #43-#46 HTML extraction, 25-record cap, and negative/login 
   resetIsolateBudgetForTests();
 
   // #43 freshdesk-portal fixture + 25-record folder cap
-  const fdFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'freshdesk-portal.json'), 'utf8'));
+  const fdFx = JSON.parse(readFileSync(resolveAdapterFixturePath('freshdesk-portal'), 'utf8'));
   const fdRes = await executeScrapeCall({
     payload: { url: fdFx.inputUrl, formats: ['markdown'], discoverLlmsTxt: false },
     env: {},
@@ -117,7 +118,7 @@ test('Wave 2B M2B-1: #43-#46 HTML extraction, 25-record cap, and negative/login 
 
   // #44 intercom-help + #45 helpscout-docs + #46 kb-platform-pack (Document360, Helpjuice, KnowledgeOwl)
   for (const slug of ['intercom-help', 'helpscout-docs', 'kb-platform-pack']) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8'));
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8'));
     const res = await executeScrapeCall({
       payload: { url: fx.inputUrl, formats: ['markdown'], discoverLlmsTxt: false },
       env: {},
@@ -157,7 +158,7 @@ test('Wave 2B M2B-1: #47 ServiceNow & #48 Salesforce Knowledge extraction and so
   resetIsolateBudgetForTests();
 
   for (const slug of ['servicenow-kb', 'salesforce-knowledge']) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8'));
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8'));
     const res = await executeScrapeCall({
       payload: { url: fx.inputUrl, formats: ['markdown'], discoverLlmsTxt: false },
       env: {},
@@ -203,7 +204,7 @@ test('Wave 2B M2B-1: #47 ServiceNow & #48 Salesforce Knowledge extraction and so
 test('Wave 2B M2B-1: #49 Confluence Public twin + SSR HTML + 403/404 rejection', async () => {
   resetIsolateBudgetForTests();
 
-  const confFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'confluence-public.json'), 'utf8'));
+  const confFx = JSON.parse(readFileSync(resolveAdapterFixturePath('confluence-public'), 'utf8'));
   const twin = resolveSiteExtractorTwin(confFx.inputUrl);
   assert.ok(twin);
   assert.equal(twin.id, 'confluence-public');
@@ -264,7 +265,7 @@ test('Wave 2B M2B-1: #49 Confluence Public twin + SSR HTML + 403/404 rejection',
 test('Wave 2B M2B-1: #50 Notion Public Site POST loadCachedPageChunk twin, RequestBody UUID templating & fail-closed SPA shell', async () => {
   resetIsolateBudgetForTests();
 
-  const notionFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'notion-public-site.json'), 'utf8'));
+  const notionFx = JSON.parse(readFileSync(resolveAdapterFixturePath('notion-public-site'), 'utf8'));
   const twin = resolveSiteExtractorTwin(notionFx.inputUrl);
   assert.ok(twin);
   assert.equal(twin.id, 'notion-public-site');

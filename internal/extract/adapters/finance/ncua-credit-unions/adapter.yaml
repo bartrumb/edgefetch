@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: NCUA Credit Union Lookup (#82)
+id: ncua-credit-unions
+name: NCUA Credit Union Lookup
+category: finance
+description: Extracts NCUA credit union details and call report pages with strict robots.txt enforcement (honoring mapping.ncua.gov Disallow /) and ncua.gov HTML fallback.
+domains:
+  - mapping.ncua.gov
+  - ncua.gov
+  - www.ncua.gov
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
+  - "https://mapping.ncua.gov/CreditUnionDetails/60006"
+
+routes:
+  - match:
+      hosts:
+        - mapping.ncua.gov
+      exactSegments: false
+      pathSegments:
+        - CreditUnionDetails
+        - param: charter
+          charset: digits
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://mapping.ncua.gov/api/CreditUnionDetails/{charter}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/ncua_json
+
+  - match:
+      hosts:
+        - mapping.ncua.gov
+      pathPrefix: /api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/ncua_json
+
+htmlRoutes:
+  - id: ncua-credit-unions
+    match:
+      hosts:
+        - ncua.gov
+        - www.ncua.gov
+        - mapping.ncua.gov
+      exactSegments: false
+    uses: legacy/ncua_html

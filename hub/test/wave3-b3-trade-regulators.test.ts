@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import {
   DATA_GOV_ADAPTER_IDS,
@@ -164,7 +165,7 @@ test('Wave 3 B3 Fixtures: All 30 golden + >=4 negative cases pass via formatTwin
   };
 
   for (const slug of ALL_B3_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as B3Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as B3Fixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -427,7 +428,7 @@ test('Wave 3 B3 Cat J: #276 OFAC SDN S3 redirect exemption, #275 trade-gov-csl f
   );
 
   // End-to-end OFAC SDN S3 redirect through executeScrapeCall
-  const ofacFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ofac-sdn.json'), 'utf8')) as B3Fixture;
+  const ofacFx = JSON.parse(readFileSync(resolveAdapterFixturePath('ofac-sdn'), 'utf8')) as B3Fixture;
   let capturedBlockCrossOrigin: boolean | undefined;
   const ofacScrape = await executeScrapeCall({
     payload: { url: ofacFx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false, noCache: true },
@@ -1076,7 +1077,7 @@ test('Wave 3 B3 Round 2 Remediations: ofac-sdn untrusted S3 cross-origin redirec
   // 1. P1: ofac-sdn S3 redirect rejects /exports/error/SDN.XML, /Published/error/SDN.XML, evil-bucket, wrong region, and notice.html
   //    AND both executeScrapeCall + executeExtractCall fail closed (contentState !== 'active', zero second-hop retry)
   const ofacSourceUrl = 'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML';
-  const ofacFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ofac-sdn.json'), 'utf8')) as B3Fixture;
+  const ofacFx = JSON.parse(readFileSync(resolveAdapterFixturePath('ofac-sdn'), 'utf8')) as B3Fixture;
   for (const goodS3 of [
     'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Published/Current/SDN.XML',
     'https://wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com/Published/2026-11-20/SDN.XML',

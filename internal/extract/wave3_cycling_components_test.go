@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +45,7 @@ func TestWave3CyclingComponentsManifestsAndRouting(t *testing.T) {
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	claimedDomains := make(map[string]string)
 	for _, id := range catO1IDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -85,7 +84,7 @@ func TestWave3CyclingComponentsManifestsAndRouting(t *testing.T) {
 		"specialized", "sram-docs", "sram-models", "bosch-ebike-help",
 		"giant-liv-bikes", "tq-ebike", "ebike-state-laws", "cpsc-ebike-battery",
 	} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -122,10 +121,10 @@ func TestWave3CyclingComponentsManifestsAndRouting(t *testing.T) {
 
 	// #343 ifixit twin route resolution for guides & wikis
 	ifx := byID["ifixit"]
-	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/guides/1"); !ok || tm.route.Extract.JSONMode != "ifixit_json" {
+	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/guides/1"); !ok || tm.ExtractMode() != "ifixit_json" {
 		t.Fatalf("ifixit /api/2.0/guides/1 route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"); !ok || tm.route.Extract.JSONMode != "ifixit_json" {
+	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"); !ok || tm.ExtractMode() != "ifixit_json" {
 		t.Fatalf("ifixit /api/2.0/wikis/CATEGORY/Bicycle route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3CycResolveManifest(t, ifx, "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"); ok || tm != nil {
@@ -333,7 +332,7 @@ func TestWave3CyclingComponentsFixturesParity(t *testing.T) {
 	}
 
 	for id, mode := range modeByID {
-		fxPath := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json")
+		fxPath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fxPath)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", fxPath, err)

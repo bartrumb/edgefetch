@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
@@ -197,7 +198,7 @@ test('Wave 2D Category P: All 14 fixtures pass positive, RequestTracer edgefetch
   }
 
   for (const slug of WAVE2D_RETAIL_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as RetailFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as RetailFixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -479,7 +480,7 @@ test('Wave 2D Category P: Guardrails (#132 walmart zero HTML, #136 redsky ban, #
   );
 
   // 4. #141 auto-parts-fitment: explicit {year, make, model, engine} + sku + strict GTIN
-  const apFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'auto-parts-fitment.json'), 'utf8')) as RetailFixture;
+  const apFx = JSON.parse(readFileSync(resolveAdapterFixturePath('auto-parts-fitment'), 'utf8')) as RetailFixture;
   const apOut = postExtractHtml(apFx.mockPayload!, apFx.inputUrl, '');
   assert.ok(apOut && apOut.records && apOut.records.length >= 1);
   const prod0 = apOut.records[0] as { sku?: string; gtin?: string; fitment?: { year?: string; make?: string; model?: string; engine?: string } };
@@ -580,7 +581,7 @@ test('Wave 2D Category P: End-to-end negativeCases (all 14 fixtures) & P0/P1 reg
 
   // 1. All 14 fixtures' negativeCases end-to-end through BOTH executeScrapeCall and executeExtractCall
   for (const slug of WAVE2D_RETAIL_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as RetailFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as RetailFixture;
     const contentType =
       slug === 'google-shopping-feed' || slug === 'product-feed-discovery'
         ? 'application/xml'
@@ -717,7 +718,7 @@ test('Wave 2D Category P: End-to-end negativeCases (all 14 fixtures) & P0/P1 reg
     assert.equal(hubCalls, 0);
 
     // renderMode: 'always' WITH key -> uses developer.api.walmart.com API twin, 0 calls to www.walmart.com / browser
-    const wmFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'walmart.json'), 'utf8')) as RetailFixture;
+    const wmFx = JSON.parse(readFileSync(resolveAdapterFixturePath('walmart'), 'utf8')) as RetailFixture;
     const scAlwaysConf = await executeScrapeCall({
       payload: { url: 'https://www.walmart.com/ip/132000132', renderMode: 'always', discoverLlmsTxt: false, noCache: true },
       env: {

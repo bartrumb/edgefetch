@@ -13,6 +13,7 @@ import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2D_JOBS_IDS = [
   'usajobs',
@@ -161,7 +162,7 @@ test('Wave 2D Category S: Zero collision with Wave 1 ukg-paylocity-dover, enterp
 
 test('Wave 2D Category S: All 6 golden fixtures pass positive & >=4 negative checks', () => {
   for (const slug of WAVE2D_JOBS_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       adapterId: string;
       mode: 'twin' | 'html';
       inputUrl: string;
@@ -270,7 +271,7 @@ test('Wave 2D Category S: #163 usajobs Authorization-Key + User-Agent + zero sec
   const bucket = createMemoryR2Bucket();
   const usaSecret = 'USAJOBS_TEST_AUTH_KEY_SECRET_999';
   const usaCustomUa = 'bot-operator@agency.gov';
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'usajobs.json'), 'utf8')) as {
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('usajobs'), 'utf8')) as {
     inputUrl: string;
     mockPayload: string;
   };
@@ -429,7 +430,7 @@ test('Wave 2D Category S: #166 Eightfold /api/pcsx/position_details & Phenom/Ava
   ] as const;
 
   for (const slug of remainingSlugs) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       mode: 'twin' | 'html';
       inputUrl: string;
       expectedFetchUrl?: string;
@@ -556,7 +557,7 @@ test('Wave 2D Category S: End-to-end negativeCases (all 6 fixtures) & #167 Built
 
   // 1. All 6 US Jobs fixtures' negativeCases end-to-end through BOTH executeScrapeCall and executeExtractCall
   for (const slug of WAVE2D_JOBS_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       mode: 'twin' | 'html';
       inputUrl: string;
       expectedFetchUrl?: string;

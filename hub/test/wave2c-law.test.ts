@@ -15,6 +15,7 @@ import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2C_LAW_IDS = [
   'congress-gov',
@@ -148,7 +149,7 @@ test('Wave 2C Category I: #64 PACER & #72 State Court Portals upgraded to auth_m
   }
 
   for (const slug of ['pacer-case-locator', 'state-court-portals'] as const) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       inputUrl: string;
       mockPayload: string;
       expectMarkdownIncludes: string[];
@@ -258,7 +259,7 @@ test('Wave 2C Category I: #67 eCFR enforces robots.txt disallow on /full/* & /co
   assert.equal(blockedJson.results?.[0]?.outcome, 'skip');
   assert.equal(originHits, 0);
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ecfr.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('ecfr'), 'utf8'));
   const scrapeRes = await executeScrapeCall({
     payload: { url: fx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},
@@ -315,7 +316,7 @@ test('Wave 2C Category I: #61 Congress, #62 Regulations, #63 CourtListener, #68 
   }
 
   // 2. User A Congress.gov twin -> X-Api-Key header, private cache, zero secret leaks
-  const congFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'congress-gov.json'), 'utf8'));
+  const congFx = JSON.parse(readFileSync(resolveAdapterFixturePath('congress-gov'), 'utf8'));
   const congRes = await executeScrapeCall({
     payload: { url: congFx.inputUrl, maxAgeMs: 600_000, discoverLlmsTxt: false },
     env: {
@@ -414,7 +415,7 @@ test('Wave 2C Category I: #65 Supreme Court, #66 US Code, #69 Municode, #70 eCod
   assert.equal(scPol.strictRobots, true);
 
   for (const slug of ['supremecourt-gov', 'uscode-house', 'municode', 'ecode360-general-code', 'american-legal-publishing']) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', slug + '.json'), 'utf8'));
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8'));
     const targetUrl = fx.expectedFetchUrl || fx.inputUrl;
     const cType = fx.mode === 'twin' ? 'application/json' : 'text/html';
     const res = await executeScrapeCall({
@@ -468,7 +469,7 @@ test('Wave 2C Category I: RequestTracer edgefetch.adapter_id on #64, #72, key_re
 
   // 1. #64 pacer-case-locator & #72 state-court-portals emit edgefetch.adapter_id in scrape & extract
   for (const slug of ['pacer-case-locator', 'state-court-portals'] as const) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       inputUrl: string;
       mockPayload: string;
     };
@@ -519,7 +520,7 @@ test('Wave 2C Category I: RequestTracer edgefetch.adapter_id on #64, #72, key_re
   }
 
   // 2. #67 eCFR scrape & extract emit edgefetch.adapter_id = 'ecfr'
-  const ecfrFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ecfr.json'), 'utf8'));
+  const ecfrFx = JSON.parse(readFileSync(resolveAdapterFixturePath('ecfr'), 'utf8'));
   const ecfrTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   await ecfrTracer.withSpan('edgefetch.scrape', async () => {
     const res = await executeScrapeCall({

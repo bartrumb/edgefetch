@@ -119,6 +119,7 @@ const suiteSpecs = [
   ['test/prepare-deploy.test.ts', 'prepare-deploy.test.mjs'],
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
+  ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
 ];
 
 try {

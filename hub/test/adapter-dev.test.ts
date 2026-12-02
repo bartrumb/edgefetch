@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import { computeUnifiedLineDiff, runAdapterDevPass } from '../scripts/dev-adapter.mjs';
+
+const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || '.');
+const repoRoot = resolve(hubRoot, '..');
+const devScriptPath = join(hubRoot, 'scripts', 'dev-adapter.mjs');
+const wasmPath = process.env.EDGEFETCH_WASM_PATH || join(hubRoot, 'src', 'edgefetch-core.wasm');
+
+test('adapter:dev --once passes cleanly on built-in rubygems adapter (< 50 ms warm YAML validation)', () => {
+  // Warm call
+  runAdapterDevPass({ adapterId: 'rubygems', hubRoot, repoRoot, wasmPath, useColor: false });
+
+  const pass = runAdapterDevPass({
+    adapterId: 'rubygems',
+    hubRoot,
+    repoRoot,
+    wasmPath,
+    useColor: false,
+  });
+  assert.equal(pass.ok, true, pass.output);
+  assert.equal(pass.exitCode, 0);
+  assert.ok(pass.compileMs < 50, `Expected single-YAML validation to stay fast (< 50 ms), got ${pass.compileMs.toFixed(2)} ms`);
+  assert.match(pass.output, /\[PASS\] hub\/test\/fixtures\/adapter-dev\/rubygems\.json/);
+  assert.match(pass.output, /\[PASS\] negative:redirect-to-error/);
+  assert.match(pass.output, /All 4\/4 case\(s\) passed/);
+
+  // Also verify an adapter backed by hub/test/fixtures/adapters/<id>.json (homebrew-formulae)
+  const brewPass = runAdapterDevPass({
+    adapterId: 'homebrew-formulae',
+    hubRoot,
+    repoRoot,
+    wasmPath,
+    useColor: false,
+  });
+  assert.equal(brewPass.ok, true, brewPass.output);
+  assert.match(brewPass.output, /\[PASS\] hub\/test\/fixtures\/adapters\/homebrew-formulae\.json/);
+
+  // Verify subprocess CLI exit code 0 with --once --no-color
+  const cliOut = execFileSync(process.execPath, [devScriptPath, 'rubygems', '--once', '--no-color'], {
+    cwd: hubRoot,
+    encoding: 'utf8',
+    env: { ...process.env, EDGEFETCH_WASM_PATH: wasmPath, EDGEFETCH_HUB_ROOT: hubRoot },
+  });
+  assert.match(cliOut, /All 4\/4 case\(s\) passed/);
+  assert.equal(cliOut.includes('\x1b['), false, '--no-color must emit zero ANSI escape sequences');
+});
+
+test('adapter:dev --once prints colored and plain unified diffs when titleTemplate, bullets, or records[] differ', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-adapter-dev-diff-'));
+  try {
+    const origYaml = readFileSync(join(repoRoot, 'internal', 'extract', 'manifests', 'rubygems.yaml'), 'utf8');
+    const modifiedYaml = origYaml
+      .replace('titleTemplate: "{name} {version} (RubyGem)"', 'titleTemplate: "{name} v{version} — Ruby Gem"')
+      .replace('template: "`gem install {name}`"', 'template: "`bundle add {name}`"');
+
+    const tempManifestPath = join(tmpDir, 'rubygems-modified.yaml');
+    writeFileSync(tempManifestPath, modifiedYaml, 'utf8');
+    const rubyFixturePath = join(hubRoot, 'test', 'fixtures', 'adapter-dev', 'rubygems.json');
+
+    // 1. Plain unified diff (--no-color)
+    const plainRes = runAdapterDevPass({
+      adapterId: 'rubygems',
+      manifestPath: tempManifestPath,
+      fixturePaths: [rubyFixturePath],
+      hubRoot,
+      repoRoot,
+      wasmPath,
+      useColor: false,
+    });
+    assert.equal(plainRes.ok, false);
+    assert.equal(plainRes.exitCode, 1);
+    assert.match(plainRes.output, /--- expected metadata/);
+    assert.match(plainRes.output, /\+\+\+ actual metadata/);
+    assert.match(plainRes.output, /- title: rails 8\.0\.1 \(RubyGem\)/);
+    assert.match(plainRes.output, /\+ title: rails v8\.0\.1 — Ruby Gem/);
+    assert.match(plainRes.output, /--- expected markdown/);
+    assert.match(plainRes.output, /\+\+\+ actual markdown/);
+    assert.match(plainRes.output, /- - \*\*Install\*\*: `gem install rails`/);
+    assert.match(plainRes.output, /\+ - \*\*Install\*\*: `bundle add rails`/);
+
+    // 2. Colored ANSI unified diff (--color via CLI subprocess)
+    const cliProc = spawnSync(
+      process.execPath,
+      [devScriptPath, 'rubygems', '--manifest', tempManifestPath, '--fixture', rubyFixturePath, '--once', '--color'],
+      {
+        cwd: hubRoot,
+        encoding: 'utf8',
+        env: { ...process.env, EDGEFETCH_WASM_PATH: wasmPath, EDGEFETCH_HUB_ROOT: hubRoot },
+      },
+    );
+    assert.equal(cliProc.status, 1, 'Expected exit code 1 when fixture output differs');
+    assert.ok(cliProc.stdout.includes('\x1b[31m- '), 'Expected ANSI red deletion lines in --color mode');
+    assert.ok(cliProc.stdout.includes('\x1b[32m+ '), 'Expected ANSI green addition lines in --color mode');
+
+    // 3. Structured records[] unified diff on a DSL v2 manifest
+    const recordsYaml = [
+      'id: demo-records-diff',
+      'name: Demo Records Diff',
+      'category: developer',
+      'dsl: 2',
+      'description: Verifies structured records[] unified diff output in adapter:dev.',
+      'domains:',
+      '  - pkg.example.com',
+      'exampleUrls:',
+      '  - https://pkg.example.com/gems/rails',
+      'match:',
+      '  exactSegments: true',
+      '  pathSegments: [gems, rails]',
+      'twin:',
+      '  fetchUrl: https://pkg.example.com/api/rails.json',
+      '  kind: json',
+      '  accept: application/json',
+      'dslV2:',
+      '  source:',
+      '    kind: json',
+      '  vars:',
+      '    name:',
+      '      paths: [name]',
+      '  emit:',
+      '    titleTemplate: "{name}"',
+      '    sections:',
+      '      - heading: Releases',
+      '        arrayPath: releases',
+      '        itemVars:',
+      '          ver:',
+      '            paths: [ver]',
+      '        columns:',
+      '          - header: Version',
+      '            template: "{ver}"',
+      '        recordFields:',
+      '          version: "v{ver}"',
+    ].join('\n');
+    const recordsManifestPath = join(tmpDir, 'records.yaml');
+    const recordsFixturePath = join(tmpDir, 'records-fixture.json');
+    writeFileSync(recordsManifestPath, recordsYaml, 'utf8');
+    writeFileSync(
+      recordsFixturePath,
+      JSON.stringify({
+        adapterId: 'demo-records-diff',
+        mode: 'twin',
+        inputUrl: 'https://pkg.example.com/gems/rails',
+        expectedFetchUrl: 'https://pkg.example.com/api/rails.json',
+        mockPayload: JSON.stringify({ name: 'rails', releases: [{ ver: '8.0.1' }] }),
+        expectedRecords: [{ version: '8.0.1' }],
+      }),
+      'utf8',
+    );
+    const recRes = runAdapterDevPass({
+      manifestPath: recordsManifestPath,
+      fixturePaths: [recordsFixturePath],
+      hubRoot,
+      repoRoot,
+      wasmPath,
+      useColor: false,
+    });
+    assert.equal(recRes.ok, false);
+    assert.match(recRes.output, /--- expected records\[\]/);
+    assert.match(recRes.output, /\+\+\+ actual records\[\]/);
+    assert.match(recRes.output, /-     "version": "8\.0\.1"/);
+    assert.match(recRes.output, /\+     "version": "v8\.0\.1"/);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('adapter:dev --once reports exact file:line:col and Levenshtein "did you mean ...?" hint on typo key', () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-adapter-dev-typo-'));
+  try {
+    const origYaml = readFileSync(join(repoRoot, 'internal', 'extract', 'manifests', 'rubygems.yaml'), 'utf8');
+    const typoYaml = origYaml.replace(
+      '  fetchUrl: https://rubygems.org/api/v1/gems/{gem}.json',
+      '  fetch_url: https://rubygems.org/api/v1/gems/{gem}.json',
+    );
+    const typoManifestPath = join(tmpDir, 'rubygems-typo.yaml');
+    writeFileSync(typoManifestPath, typoYaml, 'utf8');
+
+    const res = runAdapterDevPass({
+      adapterId: 'rubygems',
+      manifestPath: typoManifestPath,
+      hubRoot,
+      repoRoot,
+      wasmPath,
+      useColor: false,
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.exitCode, 1);
+    assert.match(
+      res.output,
+      /rubygems-typo\.yaml:23:3: unknown or case-mismatched schema key "fetch_url" in twin \(did you mean "fetchUrl"\?\)/,
+    );
+
+    const cliProc = spawnSync(
+      process.execPath,
+      [devScriptPath, 'rubygems', '--manifest', typoManifestPath, '--once', '--no-color'],
+      {
+        cwd: hubRoot,
+        encoding: 'utf8',
+        env: { ...process.env, EDGEFETCH_WASM_PATH: wasmPath, EDGEFETCH_HUB_ROOT: hubRoot },
+      },
+    );
+    assert.equal(cliProc.status, 1);
+    assert.match(cliProc.stdout, /rubygems-typo\.yaml:23:3:.*did you mean "fetchUrl"\?/);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // Unit check on computeUnifiedLineDiff when identical
+  assert.equal(computeUnifiedLineDiff('same\ntext\n', 'same\ntext'), '');
+});

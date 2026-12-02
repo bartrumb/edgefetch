@@ -761,6 +761,14 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		}
 		return map[string]any{"ok": true, "result": res}, nil
 
+	case "eval_adapter_fixture":
+		var p adapterFixtureEvalInput
+		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		p.Body = rawStr
+		return evalAdapterFixture(p, defaultHTMLToMD), nil
+
 	case "post_extract_html":
 		// Raw-pair twin of the JSON `post_extract_html` RPC: `rawStr` is `rawHtml || currentMd`, split at `htmlByteLen`, so
 		// large fetched pages skip JSON string escaping. Same Go host/wildcard/universal candidate selection as production.
@@ -1662,6 +1670,13 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			return map[string]any{"ok": false}, nil
 		}
 		return map[string]any{"ok": true, "result": res}, nil
+
+	case "eval_adapter_fixture":
+		var p adapterFixtureEvalInput
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return evalAdapterFixture(p, defaultHTMLToMD), nil
 
 	case "match_declarative_route":
 		var p struct {

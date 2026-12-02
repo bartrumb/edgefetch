@@ -1,0 +1,38 @@
+{
+  "adapterId": "rubygems",
+  "mode": "twin",
+  "inputUrl": "https://rubygems.org/gems/rails",
+  "expectedFetchUrl": "https://rubygems.org/api/v1/gems/rails.json",
+  "mockPayload": "{\"name\":\"rails\",\"version\":\"8.0.1\",\"info\":\"Ruby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity.\",\"licenses\":[\"MIT\"],\"authors\":\"David Heinemeier Hansson\",\"source_code_uri\":\"https://github.com/rails/rails\",\"documentation_uri\":\"https://api.rubyonrails.org/v8.0.1/\"}",
+  "expectTitleIncludes": "rails 8.0.1 (RubyGem)",
+  "expectMarkdownIncludes": [
+    "# rails 8.0.1 (RubyGem)",
+    "`gem install rails`",
+    "MIT",
+    "David Heinemeier Hansson"
+  ],
+  "expectedMetadata": {
+    "title": "rails 8.0.1 (RubyGem)",
+    "description": "Ruby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity.",
+    "author": "David Heinemeier Hansson"
+  },
+  "expectedMarkdown": "# rails 8.0.1 (RubyGem)\n\nRuby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity.\n\n- **Install**: `gem install rails`\n- **Version**: `8.0.1`\n- **License**: MIT\n- **Authors**: David Heinemeier Hansson\n- **Documentation**: https://api.rubyonrails.org/v8.0.1/\n- **Repository**: https://github.com/rails/rails",
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "This rubygem could not be found."
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rubygems.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "json-error-envelope",
+      "status": 404,
+      "payload": "{\"error\":\"This rubygem could not be found.\"}"
+    }
+  ]
+}

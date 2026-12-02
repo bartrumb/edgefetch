@@ -1536,7 +1536,7 @@ export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTw
   return buildTwinFromResolvedWasm(resolved, targetId, { adapterId: targetId }, reqUrl, allowPageKeyTwins);
 }
 
-function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest, isBuiltIn: boolean): SiteAdapter {
+export function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest, isBuiltIn: boolean): SiteAdapter {
   const hasRoutes = Boolean(
     (manifest.routes && manifest.routes.length > 0) ||
       (manifest.match && manifest.twin && (manifest.extract || manifest.dslV2 || manifest.uses)),

@@ -22,12 +22,13 @@ import (
 )
 
 const (
-	maxWasmInputBytes   = (4 << 20) + (64 << 10) // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
-	shrinkBufCapBytes   = 8 << 20                // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
-	baseBufCapBytes     = 64 << 10
-	re2RingCapacity     = 1024
-	domRingCapacity     = 32
-	wasmRawStrUnchanged = ^uint32(0)
+	maxWasmInputBytes     = (4 << 20) + (64 << 10)  // 4 MiB raw payload ceiling + 64 KiB RPC metadata allowance
+	maxWasmPackInputBytes = (8 << 20) + (128 << 10) // 8 MiB verified adapter pack JSON ceiling + 128 KiB envelope allowance
+	shrinkBufCapBytes     = 8 << 20                 // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
+	baseBufCapBytes       = 64 << 10
+	re2RingCapacity       = 1024
+	domRingCapacity       = 32
+	wasmRawStrUnchanged   = ^uint32(0)
 )
 
 var initMemStats runtime.MemStats
@@ -123,6 +124,27 @@ func efInPtr(size uint32) uint32 {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else if cap(wasmInBuf) > shrinkBufCapBytes && need <= shrinkBufCapBytes {
+		allocCap := max(need, baseBufCapBytes)
+		wasmInBuf = make([]byte, need, allocCap)
+	} else {
+		wasmInBuf = wasmInBuf[:need]
+	}
+	return uint32(uintptr(unsafe.Pointer(&wasmInBuf[0])))
+}
+
+//go:wasmexport ef_pack_in_ptr
+func efPackInPtr(size uint32) uint32 {
+	if size > maxWasmPackInputBytes {
+		return 0
+	}
+	need := int(size)
+	if need <= 0 {
+		need = 1
+	}
+	if cap(wasmOutBuf) > shrinkBufCapBytes {
+		wasmOutBuf = make([]byte, 0, baseBufCapBytes)
+	}
+	if cap(wasmInBuf) < need {
 		allocCap := max(need, baseBufCapBytes)
 		wasmInBuf = make([]byte, need, allocCap)
 	} else {
@@ -901,6 +923,43 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			"truncated":     truncated,
 			"nextOffset":    nextOffset,
 		}, nil
+
+	case "load_adapter_pack":
+		var p struct {
+			Envelope           extract.PackEnvelope `json:"envelope"`
+			NowRFC3339         string               `json:"nowRFC3339"`
+			EngineVersion      string               `json:"engineVersion"`
+			DisableRemotePacks string               `json:"disableRemotePacks"`
+			EnableRemotePacks  string               `json:"enableRemotePacks"`
+			HasEnvOverrides    bool                 `json:"hasEnvOverrides"`
+		}
+		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		now := time.Now().UTC()
+		if strings.TrimSpace(p.NowRFC3339) != "" {
+			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
+				now = parsedNow.UTC()
+			}
+		}
+		if strings.TrimSpace(p.EngineVersion) != "" {
+			restoreVer := extract.SetEngineVersionForTests(p.EngineVersion)
+			defer restoreVer()
+		}
+		if p.HasEnvOverrides {
+			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
+				switch key {
+				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
+					return p.DisableRemotePacks
+				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
+					return p.EnableRemotePacks
+				default:
+					return ""
+				}
+			})
+			defer restoreEnv()
+		}
+		return extract.LoadVerifiedAdapterPackJSON([]byte(rawStr), p.Envelope, now), nil
 
 	default:
 		for _, fn := range []func(string, json.RawMessage, string) (any, bool, error){
@@ -2774,6 +2833,59 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		default:
 			return nil, fmt.Errorf("unknown official_api_helper kind %q", p.Kind)
 		}
+
+	case "adapter_pack_status":
+		var p struct {
+			NowRFC3339         string `json:"nowRFC3339"`
+			DisableRemotePacks string `json:"disableRemotePacks"`
+			EnableRemotePacks  string `json:"enableRemotePacks"`
+			HasEnvOverrides    bool   `json:"hasEnvOverrides"`
+		}
+		if len(env.Payload) > 0 {
+			if err := json.Unmarshal(env.Payload, &p); err != nil {
+				return nil, err
+			}
+		}
+		now := time.Now().UTC()
+		if strings.TrimSpace(p.NowRFC3339) != "" {
+			if parsedNow, nErr := time.Parse(time.RFC3339, strings.TrimSpace(p.NowRFC3339)); nErr == nil {
+				now = parsedNow.UTC()
+			}
+		}
+		if p.HasEnvOverrides {
+			restoreEnv := extract.SetPackEnvLookupForTests(func(key string) string {
+				switch key {
+				case "EDGEFETCH_DISABLE_REMOTE_PACKS":
+					return p.DisableRemotePacks
+				case "EDGEFETCH_ENABLE_REMOTE_PACKS":
+					return p.EnableRemotePacks
+				default:
+					return ""
+				}
+			})
+			defer restoreEnv()
+		}
+		return extract.ActiveAdapterPackStatusWithHooks(now, nil, nil), nil
+
+	case "reset_adapter_pack":
+		var p struct {
+			ResetHighestSeq bool    `json:"resetHighestSeq"`
+			SetHighestSeq   *uint64 `json:"setHighestSeq"`
+		}
+		if len(env.Payload) > 0 {
+			if err := json.Unmarshal(env.Payload, &p); err != nil {
+				return nil, err
+			}
+		}
+		if p.ResetHighestSeq {
+			extract.ResetAdapterPackStateForTests()
+		} else {
+			extract.ResetActiveAdapterPackToBaseline()
+		}
+		if p.SetHighestSeq != nil {
+			extract.SetHighestSeenPackSeqForTests(*p.SetHighestSeq)
+		}
+		return extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), nil, nil), nil
 
 	default:
 		for _, fn := range []func(string, json.RawMessage) (any, bool, error){

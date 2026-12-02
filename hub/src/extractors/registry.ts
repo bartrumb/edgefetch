@@ -41,7 +41,12 @@ import {
   resolveSfccProductVariationTwinUrl,
   resolveSquarespaceCommerceTwinUrl,
 } from './commerce-engine';
-import { DECLARATIVE_SITE_ADAPTERS, resolveBuiltInDeclarativeTwinFast } from './declarative';
+import {
+  buildAdapterFromValidatedManifest,
+  DECLARATIVE_SITE_ADAPTERS,
+  resolveBuiltInDeclarativeTwinFast,
+  type DeclarativeAdapterManifest,
+} from './declarative';
 import type {
   AdapterCatalogEntry,
   AdapterCategory,
@@ -188,6 +193,16 @@ class AdapterRegistryIndex {
       }
     }
     return out;
+  }
+
+  replaceAll(adapters: readonly SiteAdapter[]): void {
+    this.all.length = 0;
+    this.byExactHost.clear();
+    this.wildcards.length = 0;
+    this.universalEngines.length = 0;
+    for (const a of adapters) {
+      this.register(a);
+    }
   }
 }
 
@@ -527,4 +542,20 @@ export function listCatalogAdapters(): SiteAdapter[] {
 export function getCatalogAdapter(platform: string): SiteAdapter | null {
   const norm = platform.trim().toLowerCase();
   return DEFAULT_INDEX.all.find((a) => a.catalog && a.catalog.platform.toLowerCase() === norm) ?? null;
+}
+
+/**
+ * Atomically replaces the active JS declarative adapter index from a verified pack's manifest list
+ * (keeping any active test-only `tempAdapters` intact).
+ */
+export function swapRegisteredDeclarativeAdaptersFromPack(manifests: readonly DeclarativeAdapterManifest[]): void {
+  const built = manifests.map((m) => buildAdapterFromValidatedManifest(m, true));
+  DEFAULT_INDEX.replaceAll([...built, ...tempAdapters]);
+}
+
+/**
+ * Reverts the active JS declarative adapter index to the embedded `compiled.json` baseline (`packSeq: 0`).
+ */
+export function resetRegisteredDeclarativeAdaptersToBaseline(): void {
+  DEFAULT_INDEX.replaceAll([...ALL_REGISTERED_ADAPTERS, ...tempAdapters]);
 }

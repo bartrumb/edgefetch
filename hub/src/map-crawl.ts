@@ -14,6 +14,7 @@ import {
   validatePublicHttpsTargetUrl,
 } from './overflow';
 import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from './otel';
+import { appendAdapterPackTrace, getActiveAdapterPackSeq, type PackEnvFlags } from './pack-verify';
 import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from './psl';
 import {
@@ -456,9 +457,11 @@ export async function executeMapCall(params: {
   selfHost?: string;
   source?: string;
   tracer?: RequestTracer | TraceContext;
+  env?: PackEnvFlags;
 }): Promise<{ status: number; via: string; body: Record<string, unknown> }> {
   const { payload, executeHubFetch, selfHost, source = 'map' } = params;
   const activeTracer = getActiveRequestTracer(params.tracer);
+  const runMap = async (): Promise<{ status: number; via: string; body: Record<string, unknown> }> => {
   if (findCallerCookieRejection(payload).rejected) {
     return {
       status: 400,
@@ -514,7 +517,7 @@ export async function executeMapCall(params: {
     for (const item of rawTrace) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const st = item as Record<string, unknown>;
-      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}`;
+      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}|${String(st.packSeq ?? '')}`;
       if (!seenMapTraceKeys.has(key)) {
         seenMapTraceKeys.add(key);
         mapTrace.push(st);
@@ -1459,6 +1462,23 @@ export async function executeMapCall(params: {
       ...(mapTrace.length > 0 ? { trace: mapTrace } : {}),
     },
   };
+  };
+  const rawMapOut = await runMap();
+  const activePackSeq = getActiveAdapterPackSeq(params.env);
+  setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);
+  if (rawMapOut.status !== 200) {
+    return rawMapOut;
+  }
+  const mergedTrace =
+    activePackSeq > 0 ? appendAdapterPackTrace(rawMapOut.body.trace, activePackSeq) : rawMapOut.body.trace;
+  return {
+    ...rawMapOut,
+    body: {
+      packSeq: activePackSeq,
+      ...rawMapOut.body,
+      ...(Array.isArray(mergedTrace) && mergedTrace.length > 0 ? { trace: mergedTrace } : {}),
+    },
+  };
 }
 
 /** Computes a compact line-level Markdown diff for `formats: ["changes"]` change tracking (`Addition 8`). */
@@ -2048,6 +2068,7 @@ export async function executeCrawlJob(params: {
   tracer?: RequestTracer | TraceContext;
 }): Promise<{
   status: 'completed' | 'cancelled' | 'failed';
+  packSeq?: number;
   fetchedCount: number;
   failedCount: number;
   discoveredCount: number;
@@ -2056,6 +2077,7 @@ export async function executeCrawlJob(params: {
   const activeTracer = getActiveRequestTracer(params.tracer);
   const runCrawl = async (): Promise<{
     status: 'completed' | 'cancelled' | 'failed';
+    packSeq?: number;
     fetchedCount: number;
     failedCount: number;
     discoveredCount: number;
@@ -2070,7 +2092,7 @@ export async function executeCrawlJob(params: {
     for (const item of rawTrace) {
       if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const st = item as Record<string, unknown>;
-      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}`;
+      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}|${String(st.packSeq ?? '')}`;
       if (!seenCrawlTraceKeys.has(key)) {
         seenCrawlTraceKeys.add(key);
         crawlTrace.push(st);
@@ -2534,12 +2556,17 @@ export async function executeCrawlJob(params: {
       });
     }
 
+    const activeCrawlPackSeq = getActiveAdapterPackSeq(env as unknown as PackEnvFlags);
+    setActiveSpanAttribute('edgefetch.pack_seq', activeCrawlPackSeq, activeTracer ?? undefined);
+    const finalCrawlTrace =
+      activeCrawlPackSeq > 0 ? appendAdapterPackTrace(crawlTrace, activeCrawlPackSeq) : crawlTrace;
     return {
       status: 'completed',
+      packSeq: activeCrawlPackSeq,
       fetchedCount,
       failedCount,
       discoveredCount: visited.size,
-      ...(crawlTrace.length > 0 ? { trace: crawlTrace } : {}),
+      ...(finalCrawlTrace.length > 0 ? { trace: finalCrawlTrace } : {}),
     };
   } catch (e) {
     const failNow = Date.now();
@@ -2947,9 +2974,11 @@ export async function getCrawlJobStatus(params: {
   const rawStoredCollectionId = typeof parsedOpts.collectionId === 'string' ? parsedOpts.collectionId : undefined;
   const displayCollectionId = toDisplayCollectionId(rawStoredCollectionId, effectiveUserId);
 
+  const activeStatusPackSeq = getActiveAdapterPackSeq();
   return {
     ok: true,
     crawl: {
+      packSeq: activeStatusPackSeq,
       id: row.id,
       rootUrl: row.root_url,
       status: effectiveStatus,
@@ -2958,6 +2987,7 @@ export async function getCrawlJobStatus(params: {
       discoveredCount: effectiveDiscovered,
       fetchedCount: effectiveFetched,
       failedCount: effectiveFailed,
+      ...(activeStatusPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, activeStatusPackSeq) } : {}),
       createdAt: row.created_at,
       updatedAt: effectiveUpdatedAt,
       finishedAt: effectiveFinishedAt,

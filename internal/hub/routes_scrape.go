@@ -486,7 +486,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		out["actionResults"] = res.ActionResults
 	}
 	if req.interactSpec != nil && req.interactSpec.IncludeScreenshots && len(res.ActionScreenshots) > 0 {
-		out["actionScreenshots"] = res.ActionScreenshots
+		if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
+			out["actionScreenshots"] = capped
+		}
 	}
 	if res.SessionID != "" {
 		out["_backendSessionId"] = res.SessionID

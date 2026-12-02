@@ -7191,6 +7191,59 @@ test('B4: executeInteractCall forwards actionScreenshots only when includeScreen
   assert.equal(withFlag.status, 200);
   assert.deepEqual(withFlag.body.actionScreenshots, ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==']);
   assert.equal((seenCalls[1]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, true);
+
+  // B4-CAP: count (<= 16), per-item (<= 4 MiB), and cumulative (<= 8 MiB) caps enforced on worker actionScreenshots.
+  const twentyRes = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
+    env: {},
+    executeHubFetch: async () => ({
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [{
+          id: 'interact-1',
+          url: 'https://app.example.com/',
+          finalUrl: 'https://app.example.com/',
+          status: 200,
+          outcome: 'ok',
+          rendered: true,
+          body: '<html><body><main>OK</main></body></html>',
+          actionScreenshots: Array.from({ length: 20 }, (_, i) => `SHOT_${i}`),
+        }],
+      }),
+    }),
+  });
+  assert.equal((twentyRes.body.actionScreenshots as string[] | undefined)?.length, 16);
+
+  const byteCapRes = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
+    env: {},
+    executeHubFetch: async () => ({
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [{
+          id: 'interact-1',
+          url: 'https://app.example.com/',
+          finalUrl: 'https://app.example.com/',
+          status: 200,
+          outcome: 'ok',
+          rendered: true,
+          body: '<html><body><main>OK</main></body></html>',
+          actionScreenshots: [
+            'X'.repeat(5 * 1024 * 1024),
+            'A'.repeat(3 * 1024 * 1024),
+            'B'.repeat(3 * 1024 * 1024),
+            'C'.repeat(3 * 1024 * 1024),
+          ],
+        }],
+      }),
+    }),
+  });
+  const keptShots = byteCapRes.body.actionScreenshots as string[] | undefined;
+  assert.equal(keptShots?.length, 2);
+  assert.equal(keptShots?.[0]?.[0], 'A');
+  assert.equal(keptShots?.[1]?.[0], 'B');
 });
 
 test('B1: /v1/agent truncation marker points to stored artifactId and read_artifact(offset=15000) returns the next slice', async () => {

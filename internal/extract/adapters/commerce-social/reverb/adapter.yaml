@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Reverb (#359)
+id: reverb
+name: Reverb Musical Instruments Marketplace
+category: commerce-social
+description: "Extracts Reverb musical instrument listings and catalog search results via api.reverb.com HAL+JSON endpoints with Accept-Version: 3.0."
+domains:
+  - reverb.com
+  - www.reverb.com
+  - api.reverb.com
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://reverb.com/item/36356670-fender-stratocaster-knob-set-black"
+  - "https://api.reverb.com/api/listings/36356670"
+  - "https://api.reverb.com/api/listings?query=fender+stratocaster&per_page=2"
+
+routes:
+  - match:
+      hosts:
+        - reverb.com
+        - www.reverb.com
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - item
+        - param: listingId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.reverb.com/api/listings/{listingId}"
+      kind: json
+      accept: application/hal+json
+      headers:
+        Accept-Version: "3.0"
+      maxBytes: 2097152
+    uses: legacy/reverb_listing_json
+
+  - match:
+      hosts:
+        - api.reverb.com
+      exactSegments: true
+      pathSegments:
+        - api
+        - listings
+        - param: listingId
+          charset: digits
+          minLen: 1
+          maxLen: 24
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/hal+json
+      headers:
+        Accept-Version: "3.0"
+      maxBytes: 2097152
+    uses: legacy/reverb_listing_json
+
+  - match:
+      hosts:
+        - api.reverb.com
+      pathEquals:
+        - /api/listings
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/hal+json
+      headers:
+        Accept-Version: "3.0"
+      maxBytes: 2097152
+    uses: legacy/reverb_search_json

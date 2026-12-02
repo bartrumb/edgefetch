@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Universal Schema.org Vehicle (#237)
+id: schema-vehicle
+name: "Schema.org Vehicle & Car"
+category: commerce-social
+description: "Universal Schema.org extractor for Vehicle, Car, Motorcycle, and MotorizedBicycle JSON-LD with strict 17-character VIN validation (excluding I, O, Q)."
+domains:
+  - www.hondaofseattle.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://www.hondaofseattle.com/viewdetails/used/5tdkdrbh0rs544979/2024-toyota-highlander-sport-utility"
+
+htmlRoutes:
+  - id: schema-vehicle
+    match:
+      exactSegments: false
+    uses: legacy/schema_vehicle_html

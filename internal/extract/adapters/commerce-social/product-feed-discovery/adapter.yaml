@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Storefront Product Feed Discovery (#144)
+id: product-feed-discovery
+name: Storefront Product Feed Discovery
+category: commerce-social
+description: "Universal XML/Atom/RSS parser for storefront product discovery endpoints (/products.atom, /feed/, and /sitemap_products_*.xml)."
+domains:
+  - www.gymshark.com
+  - henryrose.com
+  - janji.com
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://www.gymshark.com/sitemap_products_1.xml"
+  - "https://henryrose.com/sitemap_products_1.xml?from=1645692747866&to=15498254843994"
+  - "https://janji.com/sitemap_products_1.xml?from=310052787&to=15293477683563"
+
+routes:
+  - match:
+      excludeHosts:
+        - feeds.npr.org
+        - npr.org
+        - www.npr.org
+        - pbs.org
+        - www.pbs.org
+        - prnewswire.com
+        - www.prnewswire.com
+        - businesswire.com
+        - www.businesswire.com
+        - globenewswire.com
+        - www.globenewswire.com
+        - medium.com
+        - www.medium.com
+        - "*.medium.com"
+        - ghost.org
+        - www.ghost.org
+        - "*.ghost.io"
+        - buttondown.com
+        - www.buttondown.com
+        - buttondown.email
+        - rss.beehiiv.com
+        - milkroad.beehiiv.com
+        - "*.beehiiv.com"
+        - wordpress.org
+        - www.wordpress.org
+        - "*.wordpress.com"
+        - weworkremotely.com
+        - www.weworkremotely.com
+        - bicycleretailer.com
+        - www.bicycleretailer.com
+        - earthquake.usgs.gov
+        - api.nasa.gov
+        - recruiting.paylocity.com
+        - app.jazz.co
+        - "*.applytojob.com"
+        - www.fpds.gov
+        - fpds.gov
+        - "*.substack.com"
+        - substack.com
+        - "careers.*.com"
+        - "jobs.*.com"
+      anyOf:
+        - pathEquals:
+            - /products.atom
+            - /feed
+            - /feed/
+        - pathPrefix: /sitemap_products_
+          pathSuffix: .xml
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/atom+xml
+      maxBytes: 4194304
+    uses: legacy/product_feed_discovery_xml

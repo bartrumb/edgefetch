@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Eventbrite (#186)
+id: eventbrite
+name: Eventbrite Events
+category: commerce-social
+description: "Extracts Eventbrite event details via the official Eventbrite v3 API when configured, with Event/Festival JSON-LD and __NEXT_DATA__ HTML fallback."
+domains:
+  - eventbrite.com
+  - www.eventbrite.com
+  - www.eventbriteapi.com
+auth_mode: key
+exampleUrls:
+  - "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909"
+  - "https://www.eventbriteapi.com/v3/events/2004426596909/"
+
+routes:
+  - match:
+      hosts:
+        - www.eventbriteapi.com
+      pathPrefix: /v3/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/eventbrite_json
+
+  - match:
+      hosts:
+        - eventbrite.com
+        - www.eventbrite.com
+      exactSegments: true
+      pathSegments:
+        - e
+        - param: eventId
+          charset: digits
+          minLen: 6
+          maxLen: 20
+    twin:
+      fetchUrl: "https://www.eventbriteapi.com/v3/events/{eventId}/"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/eventbrite_json
+
+htmlRoutes:
+  - id: eventbrite
+    match:
+      hosts:
+        - eventbrite.com
+        - www.eventbrite.com
+      exactSegments: false
+    uses: legacy/eventbrite_html

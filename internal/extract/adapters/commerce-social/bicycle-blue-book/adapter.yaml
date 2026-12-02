@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Bicycle Blue Book (#362)
+id: bicycle-blue-book
+name: Bicycle Blue Book Value Guide
+category: commerce-social
+description: "Extracts Bicycle Blue Book original MSRP, private-party used estimate range, trade-in values, 12-month projected trend, and model lists."
+domains:
+  - bicyclebluebook.com
+  - www.bicyclebluebook.com
+auth_mode: html
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"
+  - "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city"
+
+htmlRoutes:
+  - id: bicycle-blue-book
+    match:
+      anyOf:
+        - pathEquals:
+            - /value-guide
+        - pathPrefix: /value-guide/
+        - pathPrefix: /marketplace/
+        - pathPrefix: /listing/
+    uses: legacy/bicycle_blue_book_html

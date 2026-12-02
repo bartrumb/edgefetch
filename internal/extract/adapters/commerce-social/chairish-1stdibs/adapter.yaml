@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Chairish & 1stDibs (#367)
+id: chairish-1stdibs
+name: Chairish & 1stDibs Vintage Design Marketplaces
+category: commerce-social
+description: "Extracts vintage and luxury furniture/design Product and multi-currency Offer[] JSON-LD along with dimensions and condition attributes from Chairish and 1stDibs."
+domains:
+  - chairish.com
+  - www.chairish.com
+  - 1stdibs.com
+  - www.1stdibs.com
+auth_mode: html
+min_interval_ms: 1500
+strict_robots: true
+exampleUrls:
+  - "https://www.chairish.com/product/194022/early-c1920s-liberty-co-attr-anglo-english-egyptian-revival-thebes-stool-original-ebony-finish"
+  - "https://www.1stdibs.com/furniture/seating/armchairs/pair-vintage-red-1970s-vico-magistretti-carimate-armchairs-chair-cassina-2pc/id-f_53095452/"
+
+htmlRoutes:
+  - id: chairish-1stdibs
+    match:
+      anyOf:
+        - pathPrefix: /product/
+        - pathPrefix: /furniture/
+        - pathPrefix: /art/
+        - pathPrefix: /jewelry/
+        - pathPrefix: /fashion/
+        - pathPrefix: /creators/
+    uses: legacy/chairish_1stdibs_html

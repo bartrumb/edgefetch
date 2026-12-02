@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Gannett / USA TODAY Network (#148)
+id: gannett-usatoday-network
+name: Gannett / USA TODAY Network
+category: commerce-social
+description: "Extracts NewsArticle JSON-LD and Gannett story content across USA TODAY and Gannett regional newspapers while rejecting Access Restricted gates."
+domains:
+  - www.usatoday.com
+  - usatoday.com
+  - www.azcentral.com
+  - www.freep.com
+  - www.indystar.com
+  - www.cincinnati.com
+  - www.dispatch.com
+  - www.detroitnews.com
+  - www.jsonline.com
+  - www.tennessean.com
+  - www.courier-journal.com
+auth_mode: html
+exampleUrls:
+  - "https://www.usatoday.com/"
+
+htmlRoutes:
+  - id: gannett-usatoday-network
+    match:
+      exactSegments: false
+    uses: legacy/gannett_usatoday_html

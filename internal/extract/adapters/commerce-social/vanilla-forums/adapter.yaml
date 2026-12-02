@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Vanilla Forums
+id: vanilla-forums
+name: Vanilla Forums
+category: commerce-social
+description: "Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/discussions/{discussionID} JSON twins with HTML fallback."
+domains:
+  - forum.onshape.com
+  - forum.polkaudio.com
+  - forum.linuxfoundation.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://forum.onshape.com/discussion/32195/new-feature-codes"
+  - "https://forum.onshape.com/api/v2/discussions/32195"
+  - "https://forum.polkaudio.com/api/v2/discussions/163343"
+
+routes:
+  - match:
+      exactSegments: false
+      pathSegments:
+        - discussion
+        - param: discussionID
+          charset: digits
+          minLen: 1
+          maxLen: 16
+        - param: slug
+          charset: safe_subpath
+          optional: true
+          greedy: true
+    twin:
+      fetchUrl: "https://{host}/api/v2/discussions/{discussionID}"
+      kind: json
+      accept: application/json
+    uses: legacy/vanilla_forums
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - api
+        - v2
+        - discussions
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/vanilla_forums
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - api
+        - v2
+        - discussions
+        - param: discussionID
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/vanilla_forums
+
+htmlRoutes:
+  - id: vanilla-forums
+    match:
+      exactSegments: false
+    uses: legacy/vanilla_forums_html

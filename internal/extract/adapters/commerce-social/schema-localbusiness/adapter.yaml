@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Schema.org LocalBusiness (#236)
+id: schema-localbusiness
+name: Schema.org LocalBusiness (Universal)
+category: commerce-social
+description: "Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDealer, BikeStore and every *Business/*Store subtype) for location, dealer, and shop pages: name, address, phone, geo, opening hours, price range, rating, and amenities. Skips pages whose main entity is an article, product, recipe, job, vehicle, medical, or event."
+domains:
+  - www.chipotle.com
+  - www.apple.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://locations.chipotle.com/co/boulder/1650-28th-st"
+  - "https://www.apple.com/retail/fifthavenue/"
+
+htmlRoutes:
+  - id: schema-localbusiness
+    match:
+      exactSegments: false
+    uses: legacy/schema_localbusiness_html

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Bandcamp (#385)
+id: bandcamp
+name: Bandcamp Albums, Tracks & Artists
+category: commerce-social
+description: "Extracts Bandcamp album, track, pricing, tag, and tracklist metadata from *.bandcamp.com and bandcamp.com via MusicAlbum/MusicRecording JSON-LD and HTML-unescaped data-tralbum attributes."
+domains:
+  - "*.bandcamp.com"
+  - bandcamp.com
+  - www.bandcamp.com
+auth_mode: html
+min_interval_ms: 1000
+strict_robots: true
+exampleUrls:
+  - "https://c418.bandcamp.com/album/minecraft-volume-alpha"
+  - "https://c418.bandcamp.com/track/sweden"
+
+htmlRoutes:
+  - id: bandcamp
+    match:
+      hosts:
+        - "*.bandcamp.com"
+        - bandcamp.com
+        - www.bandcamp.com
+      exactSegments: false
+    uses: legacy/bandcamp_html

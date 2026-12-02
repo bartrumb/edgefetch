@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Strava Public Segments (#196)
+id: strava-segments
+name: Strava Public Segments
+category: commerce-social
+description: "Extracts Strava segments via authenticated API v3 (/api/v3/segments/* with STRAVA_ACCESS_TOKEN or Part 2 strava Virtual OAuth MCP) and public /segments/* __NEXT_DATA__ HTML fallback, rejecting /register/free authwalls."
+domains:
+  - www.strava.com
+  - strava.com
+auth_mode: key
+strict_robots: true
+exampleUrls:
+  - "https://www.strava.com/segments/229781"
+  - "https://www.strava.com/api/v3/segments/229781"
+
+routes:
+  - match:
+      hosts:
+        - www.strava.com
+        - strava.com
+      exactSegments: true
+      pathSegments:
+        - api
+        - v3
+        - segments
+        - param: segmentId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+      auth_mode: key
+    uses: legacy/strava_segments_json
+
+htmlRoutes:
+  - id: strava-segments
+    uses: legacy/strava_segments_html
+    match:
+      hosts:
+        - www.strava.com
+        - strava.com
+      pathPrefix: /segments/
+      exactSegments: false

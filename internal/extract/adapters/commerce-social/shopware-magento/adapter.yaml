@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Magento 2 & Shopware 6 Storefronts
+id: shopware-magento
+name: "Magento 2 & Shopware 6 Storefronts"
+category: commerce-social
+description: "Structurally detects Magento 2 (text/x-magento-init swatches and bounded products-render-info) and Shopware 6 (sw-product-detail and property tables) storefronts."
+domains:
+  - www.shopware.com
+  - business.adobe.com
+universalEngine: true
+exampleUrls:
+  - https://frontends-demo.vercel.app/Pepper-white-Muntok-pearl/SW10095
+
+htmlRoutes:
+  - id: shopware-magento
+    match:
+      exactSegments: false
+    uses: legacy/shopware_magento_html

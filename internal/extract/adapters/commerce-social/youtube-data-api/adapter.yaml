@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: YouTube Data API v3 (#393)
+id: youtube-data-api
+name: YouTube Data API v3
+category: commerce-social
+description: "Extracts video, channel, playlist, and search metadata from official YouTube Data API v3 endpoints on www.googleapis.com (YOUTUBE_DATA_API_KEY via query key)."
+domains:
+  - console.cloud.google.com
+universalEngine: true
+auth_mode: key
+min_interval_ms: 250
+exampleUrls:
+  - "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=dQw4w9WgXcQ"
+  - "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=UC_x5XG1OV2P6uZZ5FSM9Ttw"
+  - "https://www.googleapis.com/youtube/v3/search?part=snippet&q=edge+computing&type=video&maxResults=5"
+
+routes:
+  - match:
+      hosts:
+        - www.googleapis.com
+      exactSegments: true
+      pathSegments:
+        - youtube
+        - v3
+        - param: resource
+          allowValues:
+            - videos
+            - channels
+            - playlists
+            - search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/youtube_data_api_json

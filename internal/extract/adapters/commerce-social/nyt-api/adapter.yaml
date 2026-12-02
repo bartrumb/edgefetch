@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: New York Times API & News (#150)
+id: nyt-api
+name: New York Times API & News
+category: commerce-social
+description: "Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_API_KEY and NewsArticle HTML fallback."
+domains:
+  - api.nytimes.com
+  - www.nytimes.com
+  - nytimes.com
+auth_mode: key
+exampleUrls:
+  - "https://api.nytimes.com/svc/topstories/v2/home.json"
+  - "https://www.nytimes.com/"
+
+routes:
+  - match:
+      hosts:
+        - api.nytimes.com
+      exactSegments: true
+      pathSegments:
+        - svc
+        - search
+        - v2
+        - articlesearch.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+    uses: legacy/nyt_api_json
+
+  - match:
+      hosts:
+        - api.nytimes.com
+      exactSegments: true
+      pathSuffix: .json
+      pathSegments:
+        - svc
+        - topstories
+        - v2
+        - param: section
+          charset: slug
+          stripSuffix: .json
+          minLen: 2
+          maxLen: 40
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+    uses: legacy/nyt_api_json
+
+  - match:
+      hosts:
+        - api.nytimes.com
+      exactSegments: true
+      pathSuffix: .json
+      pathSegments:
+        - svc
+        - mostpopular
+        - v2
+        - param: kind
+          allowValues:
+            - emailed
+            - shared
+            - viewed
+        - param: period
+          charset: digits
+          stripSuffix: .json
+          allowValues:
+            - "1"
+            - "7"
+            - "30"
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+    uses: legacy/nyt_api_json
+
+htmlRoutes:
+  - id: nyt-api
+    match:
+      hosts:
+        - www.nytimes.com
+        - nytimes.com
+      exactSegments: false
+    uses: legacy/nyt_html

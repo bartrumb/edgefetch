@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: JW Player (#160)
+id: jwplayer
+name: JW Player Delivery & Previews
+category: commerce-social
+description: "Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirects to v2 media JSON, and JW Platform feeds."
+domains:
+  - cdn.jwplayer.com
+  - content.jwplatform.com
+auth_mode: pub
+exampleUrls:
+  - "https://cdn.jwplayer.com/v2/media/1b02B03R"
+  - "https://cdn.jwplayer.com/previews/1b02B03R"
+
+routes:
+  - match:
+      hosts:
+        - cdn.jwplayer.com
+      exactSegments: true
+      pathSegments:
+        - v2
+        - param: kind
+          allowValues:
+            - media
+            - playlists
+        - param: mediaId
+          charset: alnum
+          minLen: 6
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/jwplayer_json
+
+  - match:
+      hosts:
+        - cdn.jwplayer.com
+      exactSegments: true
+      pathSegments:
+        - previews
+        - param: mediaId
+          charset: alnum
+          minLen: 6
+          maxLen: 16
+    twin:
+      fetchUrl: "https://cdn.jwplayer.com/v2/media/{mediaId}"
+      kind: json
+      accept: application/json
+    uses: legacy/jwplayer_json
+
+  - match:
+      hosts:
+        - content.jwplatform.com
+      exactSegments: true
+      pathSuffix: .json
+      pathSegments:
+        - feeds
+        - param: mediaFile
+          charset: url_seg
+          stripSuffix: .json
+          minLen: 4
+          maxLen: 40
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/jwplayer_json
+
+htmlRoutes:
+  - id: jwplayer
+    match:
+      exactSegments: false
+    uses: legacy/jwplayer_html

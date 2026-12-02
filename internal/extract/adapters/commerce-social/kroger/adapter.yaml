@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Kroger Public API (#135)
+id: kroger
+name: Kroger Public Products API
+category: commerce-social
+description: "Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata via the official Kroger v1 Products API."
+domains:
+  - kroger.com
+  - www.kroger.com
+  - api.kroger.com
+auth_mode: key
+exampleUrls:
+  - "https://api.kroger.com/v1/products/0001111085135"
+  - "https://api.kroger.com/v1/products?filter.term=oats"
+
+routes:
+  - match:
+      hosts:
+        - kroger.com
+        - www.kroger.com
+      exactSegments: false
+      pathSegments:
+        - p
+        - param: slug
+          charset: url_seg
+          maxLen: 200
+        - param: upc
+          charset: digits
+          minLen: 8
+          maxLen: 14
+    twin:
+      fetchUrl: "https://api.kroger.com/v1/products/{upc}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/kroger_json
+
+  - match:
+      hosts:
+        - api.kroger.com
+      pathPrefix: /v1/products
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/kroger_json

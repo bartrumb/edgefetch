@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Etsy Open API v3 (#134)
+id: etsy
+name: Etsy Open API v3
+category: commerce-social
+description: "Extracts Etsy listing title, converted price, SKU, quantity, state, and shop search results via the official Etsy Open API v3."
+domains:
+  - etsy.com
+  - www.etsy.com
+  - openapi.etsy.com
+auth_mode: key
+exampleUrls:
+  - "https://www.etsy.com/listing/134000134/walnut-desk-tray"
+  - "https://openapi.etsy.com/v3/application/listings/134000134"
+
+routes:
+  - match:
+      hosts:
+        - etsy.com
+        - www.etsy.com
+      exactSegments: false
+      pathSegments:
+        - listing
+        - param: listingId
+          charset: digits
+          minLen: 5
+          maxLen: 16
+    twin:
+      fetchUrl: "https://openapi.etsy.com/v3/application/listings/{listingId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/etsy_json
+
+  - match:
+      hosts:
+        - openapi.etsy.com
+      pathPrefix: /v3/application/listings
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/etsy_json

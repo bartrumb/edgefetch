@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Foursquare Places API v3 (#185)
+id: foursquare-places
+name: Foursquare Places API v3
+category: commerce-social
+description: "Extracts place search results, venue details, and tips from the official Foursquare Places API v3 (api.foursquare.com)."
+domains:
+  - api.foursquare.com
+auth_mode: key
+exampleUrls:
+  - "https://api.foursquare.com/v3/places/search?query=coffee&near=Seattle"
+  - "https://api.foursquare.com/v3/places/4b86a9f7f964a520d69331e3"
+
+routes:
+  - match:
+      hosts:
+        - api.foursquare.com
+      anyOf:
+        - pathEquals:
+            - /v3/places/search
+        - pathPrefix: /v3/places/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/foursquare_places_json

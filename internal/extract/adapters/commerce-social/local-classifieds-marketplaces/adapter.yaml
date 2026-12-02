@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Local Classifieds Marketplaces (#365)
+id: local-classifieds-marketplaces
+name: Craigslist, OfferUp & Facebook Marketplace
+category: commerce-social
+description: "Extracts local classifieds listings and search feeds from Craigslist, OfferUp, and public Facebook Marketplace metadata while strictly honoring robots.txt and classifying login walls, blocks, and empty CSR shells."
+domains:
+  - craigslist.org
+  - www.craigslist.org
+  - "*.craigslist.org"
+  - offerup.com
+  - www.offerup.com
+  - facebook.com
+  - www.facebook.com
+  - m.facebook.com
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://www.craigslist.org/view/d/san-francisco-wahoo-kickr-core-bike/rv3daGwPjNSovN5fQ4JpLk"
+  - "https://sfbay.craigslist.org/search/bik"
+  - "https://offerup.com/c/bikes-and-cycling"
+  - "https://www.facebook.com/marketplace/sanfrancisco/bicycles"
+
+htmlRoutes:
+  - id: local-classifieds-marketplaces
+    match:
+      anyOf:
+        - pathPrefix: /view/d/
+        - pathPrefix: /search/
+        - pathPrefix: /c/
+        - pathPrefix: /explore/
+        - pathPrefix: /item/detail/
+        - pathEquals:
+            - /marketplace
+        - pathPrefix: /marketplace/
+        - pathContainsSegment: d
+    uses: legacy/local_classifieds_html

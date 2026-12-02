@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Costco / Sam's Club (#138)
+id: costco-sams-club
+name: Costco & Sam's Club
+category: commerce-social
+description: "Extracts Costco and Sam's Club public product pages from schema.org Product JSON-LD and Sam's Club __NEXT_DATA__ hydration, strictly rejecting Kasada, Akamai, and empty SPA shells."
+domains:
+  - costco.com
+  - www.costco.com
+  - costco.ca
+  - www.costco.ca
+  - samsclub.com
+  - www.samsclub.com
+auth_mode: html
+min_interval_ms: 3000
+max_concurrent: 1
+strict_robots: true
+exampleUrls:
+  - "https://www.costco.com/p/-/costco-shop-card/10024438"
+  - "https://www.samsclub.com/ip/tnt-fireworks-revolution-rumble/20020700393"
+htmlRoutes:
+  - id: costco-sams-club
+    match:
+      hosts:
+        - costco.com
+        - www.costco.com
+        - costco.ca
+        - www.costco.ca
+        - samsclub.com
+        - www.samsclub.com
+    uses: legacy/costco_sams_club_html

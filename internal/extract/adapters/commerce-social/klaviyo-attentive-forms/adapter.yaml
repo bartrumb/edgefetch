@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Klaviyo & Attentive Read-Only Forms (#270)
+id: klaviyo-attentive-forms
+name: "Klaviyo & Attentive Onsite Forms (Read-Only)"
+category: commerce-social
+description: "Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer metadata, and Attentive tag metadata without submitting forms; yields on product/article pages."
+domains:
+  - www.getcasely.com
+  - www.klaviyo.com
+  - static.klaviyo.com
+  - cdn.attn.tv
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.klaviyo.com/"
+
+htmlRoutes:
+  - id: klaviyo-attentive-forms
+    match:
+      exactSegments: false
+    uses: legacy/klaviyo_attentive_forms_html

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Schema.org Event (#235)
+id: schema-event
+name: Schema.org Event (Universal)
+category: commerce-social
+description: "Universal Schema.org Event JSON-LD extractor for venues, parks departments, clubs, and event calendars: name, start/end, venue and address, organizer, performer, offers/price, status, and attendance mode. Lists every Event on series and calendar pages while yielding on dedicated ticketing/race platforms."
+domains:
+  - neworleanscitypark.org
+  - events.stanford.edu
+  - calendar.mit.edu
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/"
+  - "https://events.stanford.edu/"
+
+htmlRoutes:
+  - id: schema-event
+    match:
+      exactSegments: false
+      excludeHosts:
+        - eventbrite.com
+        - www.eventbrite.com
+        - meetup.com
+        - www.meetup.com
+        - lu.ma
+        - www.lu.ma
+        - luma.com
+        - www.luma.com
+        - ticketmaster.com
+        - www.ticketmaster.com
+        - runsignup.com
+        - www.runsignup.com
+    uses: legacy/schema_event_html

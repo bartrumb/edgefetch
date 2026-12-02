@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: The Movie Database (TMDB) (#375)
+id: tmdb
+name: The Movie Database (TMDB)
+category: commerce-social
+description: "Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people, and collections, with public themoviedb.org JSON-LD and DOM fallback."
+domains:
+  - api.themoviedb.org
+  - www.themoviedb.org
+  - themoviedb.org
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.themoviedb.org/movie/550"
+  - "https://api.themoviedb.org/3/movie/550"
+  - "https://www.themoviedb.org/tv/1396"
+
+routes:
+  - match:
+      hosts:
+        - api.themoviedb.org
+      pathPrefix: /3/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/tmdb_json
+
+  - match:
+      hosts:
+        - www.themoviedb.org
+        - themoviedb.org
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - param: entityType
+          allowValues:
+            - movie
+            - tv
+            - person
+            - collection
+        - param: tmdbId
+          charset: leading_digits_slug
+          transform: leading_digits
+          minLen: 1
+          maxLen: 220
+    twin:
+      fetchUrl: "https://api.themoviedb.org/3/{entityType}/{tmdbId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/tmdb_json
+
+htmlRoutes:
+  - id: tmdb
+    match:
+      hosts:
+        - www.themoviedb.org
+        - themoviedb.org
+      exactSegments: false
+    uses: legacy/tmdb_html

@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: VTEX Commerce
+id: vtex
+name: VTEX Storefronts & Catalog API
+category: commerce-social
+description: "Extracts VTEX storefront product JSON from /api/catalog_system/pub/products/search and /variations endpoints, plus post-HTML storefront JSON-LD and companion discovery."
+domains:
+  - www.motorola.com.br
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://www.motorola.com.br/api/catalog_system/pub/products/search?fq=productId:488"
+
+routes:
+  - match:
+      pathEquals:
+        - /api/catalog_system/pub/products/search
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/vtex_product
+
+  - match:
+      pathPrefix: /api/catalog_system/pub/products/search/
+      pathSuffix: /p
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/vtex_product
+
+  - match:
+      pathSegments:
+        - api
+        - catalog_system
+        - pub
+        - products
+        - variations
+        - param: productId
+          charset: pkg
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/vtex_product
+
+htmlRoutes:
+  - id: vtex
+    match:
+      exactSegments: false
+    uses: legacy/vtex_html

@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Open Icecat (#369)
+id: open-icecat
+name: Open Icecat Product Datasheets
+category: commerce-social
+description: "Extracts Open Icecat live API JSON product datasheets (strict 8/12/13/14-digit GTIN or Icecat ID validation) and Icecat HTML product pages while rejecting brand-restricted/missing error envelopes."
+domains:
+  - live.icecat.biz
+  - data.icecat.biz
+  - icecat.biz
+  - www.icecat.biz
+  - icecat.us
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772"
+  - "https://icecat.biz/en/p/saeco/ca6705-60/water-care-32928991.html"
+
+routes:
+  - match:
+      hosts:
+        - live.icecat.biz
+      pathEquals:
+        - /api
+        - /api/
+      anyOf:
+        - queryParams:
+            - name: GTIN
+              param: gtin
+              charset: digits
+              minLen: 8
+              maxLen: 8
+        - queryParams:
+            - name: GTIN
+              param: gtin
+              charset: digits
+              minLen: 12
+              maxLen: 14
+        - queryParams:
+            - name: icecat_id
+              param: icecatId
+              charset: digits
+              minLen: 1
+              maxLen: 18
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 4194304
+    uses: legacy/open_icecat_json
+
+htmlRoutes:
+  - id: open-icecat
+    match:
+      hosts:
+        - icecat.biz
+        - www.icecat.biz
+        - icecat.us
+        - data.icecat.biz
+      exactSegments: false
+    uses: legacy/open_icecat_html

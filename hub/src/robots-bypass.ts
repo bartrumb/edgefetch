@@ -22,6 +22,33 @@ export interface RobotsBypassView {
   updatedBy?: string;
 }
 
+export interface RobotsBypassTraceStep {
+  step: 'robots_bypass';
+  outcome: 'robots_bypassed';
+  host: string;
+  source: 'robots_bypass_hosts';
+  hop: number;
+}
+
+/** Extracts unique canonical hostnames recorded in `trace` entries with `step === 'robots_bypass'`. */
+export function extractRobotsBypassHostsFromTrace(trace: unknown): string[] {
+  if (!Array.isArray(trace)) return [];
+  const hosts: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of trace) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as { step?: unknown; host?: unknown };
+    if (rec.step === 'robots_bypass' && typeof rec.host === 'string' && rec.host.trim()) {
+      const h = rec.host.trim().toLowerCase();
+      if (!seen.has(h)) {
+        seen.add(h);
+        hosts.push(h);
+      }
+    }
+  }
+  return hosts;
+}
+
 export type RobotsBypassFailure = {
   ok: false;
   status: number;
@@ -70,7 +97,7 @@ async function readStoredSettingJson(deps: RobotsBypassStorageDeps): Promise<str
     try {
       await ensureMetaSettingsTable(deps.metaDb);
       const row = await deps.metaDb
-        .prepare('SELECT value FROM hub_settings WHERE key = ?1')
+        .prepare('SELECT value FROM hub_settings WHERE key = ?')
         .bind(ROBOTS_BYPASS_SETTING_KEY)
         .first<{ value?: string }>();
       if (typeof row?.value === 'string') return row.value;
@@ -91,7 +118,7 @@ async function writeStoredSettingJson(deps: RobotsBypassStorageDeps, jsonVal: st
     try {
       await ensureMetaSettingsTable(deps.metaDb);
       await deps.metaDb
-        .prepare('INSERT OR REPLACE INTO hub_settings (key, value, updated_at) VALUES (?1, ?2, ?3)')
+        .prepare('INSERT OR REPLACE INTO hub_settings (key, value, updated_at) VALUES (?, ?, ?)')
         .bind(ROBOTS_BYPASS_SETTING_KEY, jsonVal, now)
         .run();
       wrote = true;

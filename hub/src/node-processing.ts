@@ -27,6 +27,7 @@ const HUB_ONLY_SCRAPE_FIELDS = ['preferMcp', 'useConnectedMcp', 'allowedMcpTools
 /** Why a scrape must stay on the hub, or null when a node can answer it on its own. */
 export function scrapeNeedsHub(payload: Record<string, unknown>, callerUserId: string): string | null {
   if (callerUserId !== 'owner') return 'member_caller';
+  if (payload.respectRobots === false || payload.robots === false) return 'robots_bypass_policy';
   for (const f of HUB_ONLY_SCRAPE_FIELDS) {
     if (payload[f] !== undefined && payload[f] !== false) return `hub_only_field:${f}`;
   }

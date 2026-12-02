@@ -227,7 +227,15 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(map[string]any{"ok": false, "status": st, "error": dErr.Error()}, true)
 		}
 		isErr = st >= 400
-		return formatMCPToolPayload(map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}, isErr)
+		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}
+		if len(rep.Trace) > 0 {
+			payloadOut["trace"] = rep.Trace
+			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
+		return formatMCPToolPayload(payloadOut, isErr)
 
 	case "fetch_batch":
 		urls := stringSliceField(args["urls"])
@@ -268,7 +276,15 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(map[string]any{"ok": false, "error": dErr.Error()}, true)
 		}
 		isErr = st >= 400
-		return formatMCPToolPayload(map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}, isErr)
+		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}
+		if len(rep.Trace) > 0 {
+			payloadOut["trace"] = rep.Trace
+			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
+		return formatMCPToolPayload(payloadOut, isErr)
 
 	case "scrape":
 		u := strings.TrimSpace(strField(args["url"]))
@@ -282,6 +298,12 @@ func (h *RouteHandler) executeMCPToolCall(
 		_ = json.Unmarshal(b, &req)
 		out, _, st := h.ExecuteScrape(ctx, req, hdr, ownerID)
 		delete(out, "_etag")
+		if scTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
+			if bypassHost := crawl.RobotsBypassHostFromTrace(scTrace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
 		isErr = st != http.StatusOK || out["ok"] == false
 		if isErr {
 			errReason = firstNonEmpty(strField(out["problem"]), strField(out["error"]), "scrape_failed")
@@ -289,7 +311,22 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPToolPayload(out, isErr)
 
 	case "extract":
+		extURLs := stringSliceField(args["urls"])
+		if len(extURLs) == 0 {
+			extURLs = nonEmptySingleton(strField(args["url"]))
+		}
+		if !h.checkMCPRobotsBypassAllowed(args, extURLs) {
+			isErr = true
+			errReason = "robots_bypass_forbidden"
+			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
+		}
 		out, via, st := h.ExecuteExtract(ctx, args, hdr, ownerID)
+		if extTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(extTrace) > 0 {
+			if bypassHost := crawl.RobotsBypassHostFromTrace(extTrace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
 		isErr = st != http.StatusOK || out["ok"] == false
 		if !isErr {
 			out["via"] = via // like the hub's extract tool
@@ -297,7 +334,19 @@ func (h *RouteHandler) executeMCPToolCall(
 		return formatMCPToolPayload(out, isErr)
 
 	case "map":
+		u := strings.TrimSpace(strField(args["url"]))
+		if !h.checkMCPRobotsBypassAllowed(args, nonEmptySingleton(u)) {
+			isErr = true
+			errReason = "robots_bypass_forbidden"
+			return formatMCPUntrustedText("Disabling robots.txt via MCP is not permitted.", true)
+		}
 		out, via, st := h.ExecuteMap(ctx, args, hdr)
+		if mapTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(mapTrace) > 0 {
+			if bypassHost := crawl.RobotsBypassHostFromTrace(mapTrace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
 		isErr = st != http.StatusOK || out["ok"] == false
 		out["via"] = via // like the hub's map tool
 		return formatMCPToolPayload(out, isErr)
@@ -323,6 +372,12 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(rec, false)
 		}
 		out, st := h.ExecuteCrawl(ctx, args, hdr, ownerID, "")
+		if crTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(crTrace) > 0 {
+			if bypassHost := crawl.RobotsBypassHostFromTrace(crTrace); bypassHost != "" {
+				span.SetAttribute("edgefetch.robots.bypassed", true)
+				span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+			}
+		}
 		isErr = st >= 400
 		return formatMCPToolPayload(out, isErr)
 

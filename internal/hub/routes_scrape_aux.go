@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -55,6 +56,25 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_urls", "message": "urls must be an array of 1..20 public https:// URLs"}, "hub", statusOut
 	}
+	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
+	if !respectRobots {
+		effBypass := h.effectiveRobotsBypassHosts()
+		for i, rawU := range urls {
+			if reason, msg := validateTargetURL(rawU, h.allowURL); reason != "" {
+				statusOut = http.StatusBadRequest
+				return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
+			}
+			if !IsRobotBypassedHost(rawU, effBypass) {
+				statusOut = http.StatusBadRequest
+				host := hostOfURL(rawU)
+				msg := "request " + strconv.Itoa(i) + ": disabling robots.txt is not permitted for host \"" + host + "\""
+				if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+					msg = "request " + strconv.Itoa(i) + ": disabling robots.txt is not permitted for strict-robots host \"" + host + "\""
+				}
+				return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", statusOut
+			}
+		}
+	}
 	query := strings.TrimSpace(strField(payload["query"]))
 	chunksPerSource := intField(payload["chunksPerSource"], 3, 1, 10)
 	wantRaw, _ := payload["includeRawContent"].(bool)
@@ -66,15 +86,19 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 
 	results := []map[string]any{}
 	failed := []map[string]any{}
+	var allTrace []crawl.TraceStep
 	via := ""
 	for _, rawU := range urls {
-		scOut, scVia, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, Formats: []any{"markdown"}, skipRouteSpan: true}, hdr, ownerID)
+		scOut, scVia, scSt := h.ExecuteScrape(ctx, ScrapeRequest{URL: rawU, Formats: []any{"markdown"}, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
+		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
+			allTrace = append(allTrace, scTrace...)
+		}
 		if okVal, _ := scOut["ok"].(bool); !okVal || scSt != http.StatusOK {
 			item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "error": firstNonEmpty(strField(scOut["error"]), strField(scOut["outcome"]), "not_fetched")}
 			if msg := firstNonEmpty(strField(scOut["message"]), strField(scOut["problem"])); msg != "" {
 				item["message"] = msg
 			}
-			for _, k := range []string{"retryable", "waf", "blocked"} {
+			for _, k := range []string{"retryable", "waf", "blocked", "trace"} {
 				if v, ok := scOut[k]; ok {
 					item[k] = v
 				}
@@ -95,6 +119,9 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 			})
 		}
 		item := map[string]any{"url": rawU, "status": firstPositive(intAny(scOut["status"]), scSt), "cached": scOut["cached"] == true}
+		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
+			item["trace"] = scTrace
+		}
 		if finalURL != rawU {
 			item["finalUrl"] = finalURL
 		}
@@ -175,6 +202,13 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		results = append(results, item)
 	}
 	out := map[string]any{"ok": true, "results": results, "failedResults": failed}
+	if len(allTrace) > 0 {
+		out["trace"] = allTrace
+		if bypassHost := crawl.RobotsBypassHostFromTrace(allTrace); bypassHost != "" {
+			span.SetAttribute("edgefetch.robots.bypassed", true)
+			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+		}
+	}
 	if query != "" {
 		out["query"] = query
 	}

@@ -23,11 +23,20 @@ test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, 
 
   let privateTargetFetches = 0;
   let simulatedDnsRebindIp: string | null = null;
+  const otlpTraceBatches: Array<Record<string, unknown>> = [];
 
   const safeFetch: typeof fetch = async (input, init) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const u = new URL(req.url);
     if (u.href === 'http://127.0.0.1:4318/v1/traces') {
+      const rawTxt = await req.text().catch(() => '');
+      if (rawTxt) {
+        try {
+          otlpTraceBatches.push(JSON.parse(rawTxt) as Record<string, unknown>);
+        } catch {
+          // ignore malformed test payload
+        }
+      }
       return new Response('{}', { status: 200 });
     }
     if (
@@ -64,6 +73,12 @@ test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, 
       return new Response(null, {
         status: 302,
         headers: { location: 'https://thirdparty.example.com/internal-guide' },
+      });
+    }
+    if (u.pathname === '/redir-owned') {
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://docs.staging.owned-acme.com/internal-guide' },
       });
     }
     if (u.pathname === '/redir-ssrf') {
@@ -155,7 +170,10 @@ test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, 
   assert.match(adminHtml, /id="pane-settings"/);
   assert.match(adminHtml, /id="robots-bypass-card"/);
   assert.match(adminHtml, /Strictly for domains you own and operate/);
+  assert.match(adminHtml, /does <strong>not<\/strong> perform cryptographic or automated domain-ownership verification/);
+  assert.match(adminHtml, /Hub owner attestation/);
   assert.match(adminHtml, /External public domains only — never bypasses SSRF or private\/LAN network restrictions\./);
+  assert.match(adminHtml, /robots_bypass_used/);
   assert.match(adminHtml, /id="robots-bypass-env-chips"/);
   assert.match(adminHtml, /id="robots-bypass-input"/);
   assert.match(adminHtml, /id="robots-bypass-save-btn"/);
@@ -336,10 +354,109 @@ test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, 
   assert.ok((stateJson.events ?? []).some((e) => e.event === 'robots_bypass_rejected'));
 
   // Live Cloudflare overflow bypass now succeeds on `staging.owned-acme.com`, while `thirdparty.example.com` still fails!
+  otlpTraceBatches.length = 0;
   const postAllowed = await scrape('https://staging.owned-acme.com/internal-guide', false);
   assert.equal(postAllowed.status, 200);
-  const postAllowedJson = (await postAllowed.json()) as { markdown?: string };
+  const postAllowedJson = (await postAllowed.json()) as {
+    markdown?: string;
+    trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string; hop?: number }>;
+  };
   assert.match(String(postAllowedJson.markdown ?? ''), /staging\.owned-acme\.com/);
+  assert.deepEqual(postAllowedJson.trace, [
+    {
+      step: 'robots_bypass',
+      outcome: 'robots_bypassed',
+      host: 'staging.owned-acme.com',
+      source: 'robots_bypass_hosts',
+      hop: 0,
+    },
+  ]);
+
+  // Allowlisted cross-subdomain 302 redirect (`staging.owned-acme.com` -> `docs.staging.owned-acme.com`) records BOTH hops in `trace` and OTel spans!
+  const redirAllowed = await scrape('https://staging.owned-acme.com/redir-owned', false);
+  assert.equal(redirAllowed.status, 200);
+  const redirAllowedJson = (await redirAllowed.json()) as {
+    markdown?: string;
+    trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string; hop?: number }>;
+  };
+  assert.match(String(redirAllowedJson.markdown ?? ''), /docs\.staging\.owned-acme\.com/);
+  assert.deepEqual(redirAllowedJson.trace, [
+    {
+      step: 'robots_bypass',
+      outcome: 'robots_bypassed',
+      host: 'staging.owned-acme.com',
+      source: 'robots_bypass_hosts',
+      hop: 0,
+    },
+    {
+      step: 'robots_bypass',
+      outcome: 'robots_bypassed',
+      host: 'docs.staging.owned-acme.com',
+      source: 'robots_bypass_hosts',
+      hop: 1,
+    },
+  ]);
+  const serializedOtlpBypass = JSON.stringify(otlpTraceBatches);
+  assert.match(serializedOtlpBypass, /"key":"edgefetch\.robots\.bypassed","value":\{"boolValue":true\}/);
+  assert.match(
+    serializedOtlpBypass,
+    /"key":"edgefetch\.robots\.bypass_host","value":\{"stringValue":"staging\.owned-acme\.com,docs\.staging\.owned-acme\.com"\}/,
+  );
+
+  // Verify `robots_bypass_used` audit event was recorded in `/admin/api/state`!
+  const stateAfterBypassRes = await call('/admin/api/state', { headers: { cookie: ownerCookie } });
+  const stateAfterBypassJson = (await stateAfterBypassRes.json()) as { events?: Array<{ event?: string }> };
+  assert.ok((stateAfterBypassJson.events ?? []).some((e) => e.event === 'robots_bypass_used'));
+
+  // Normal `respectRobots: true` on the SAME allowlisted domain MUST still enforce `robots.txt` (`Disallow: /`),
+  // MUST NOT read from any shared scrape cache, and MUST NOT emit `robots_bypass` in `trace` or OTel spans!
+  otlpTraceBatches.length = 0;
+  const postDefaultRespect = await scrape('https://staging.owned-acme.com/internal-guide', true);
+  assert.equal(postDefaultRespect.status, 422);
+  const postDefaultRespectJson = (await postDefaultRespect.json()) as {
+    ok?: boolean;
+    outcome?: string;
+    problem?: string;
+    trace?: unknown;
+  };
+  assert.equal(postDefaultRespectJson.ok, false);
+  assert.notEqual(postDefaultRespectJson.outcome, 'ok');
+  assert.match(String(postDefaultRespectJson.problem ?? ''), /robots/i);
+  assert.equal(postDefaultRespectJson.trace, undefined);
+  assert.equal(JSON.stringify(otlpTraceBatches).includes('edgefetch.robots.bypassed'), false);
+
+  // MCP `scrape` and `fetch_url` with `respectRobots: false` record `robots_bypass` in returned JSON `trace`!
+  for (const [toolName, toolArgs] of [
+    ['scrape', { url: 'https://staging.owned-acme.com/internal-guide', respectRobots: false }],
+    ['fetch_url', { url: 'https://staging.owned-acme.com/internal-guide', kind: 'page', respectRobots: false }],
+  ] as const) {
+    const mcpRes = await call('/mcp', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${OWNER_SECRET}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: toolName, arguments: toolArgs },
+      }),
+    });
+    assert.equal(mcpRes.status, 200);
+    const mcpRpc = (await mcpRes.json()) as {
+      result?: { isError?: boolean; content?: Array<{ text?: string }> };
+    };
+    assert.notEqual(mcpRpc.result?.isError, true);
+    const parsedMcpBody = JSON.parse(String(mcpRpc.result?.content?.[0]?.text ?? '{}')) as {
+      trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string }>;
+    };
+    assert.equal(parsedMcpBody.trace?.[0]?.step, 'robots_bypass');
+    assert.equal(parsedMcpBody.trace?.[0]?.outcome, 'robots_bypassed');
+    assert.equal(parsedMcpBody.trace?.[0]?.host, 'staging.owned-acme.com');
+    assert.equal(parsedMcpBody.trace?.[0]?.source, 'robots_bypass_hosts');
+  }
 
   const thirdPartyDenied = await scrape('https://thirdparty.example.com/internal-guide', false);
   assert.equal(thirdPartyDenied.status, 400);
@@ -419,6 +536,13 @@ test('cloudflare hub admin robots_bypass_hosts: RBAC, CSRF, Go WASM validation, 
     }),
   });
   assert.equal(wsFetchRes.status, 200);
+  const wsFetchJson = (await wsFetchRes.json()) as {
+    trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string }>;
+    results?: Array<{ trace?: Array<{ step?: string; outcome?: string; host?: string; source?: string }> }>;
+  };
+  assert.equal(wsFetchJson.trace?.[0]?.step, 'robots_bypass');
+  assert.equal(wsFetchJson.trace?.[0]?.host, 'staging.owned-acme.com');
+  assert.equal(wsFetchJson.results?.[0]?.trace?.[0]?.step, 'robots_bypass');
   assert.equal(dispatchedFrames.length, 1);
   assert.deepEqual(dispatchedFrames[0].robotsBypassHosts, ['staging.owned-acme.com']);
   connectedAgent.close(1000, 'done');

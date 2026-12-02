@@ -878,7 +878,7 @@ function renderDashboardHtml(params: {
         </span>
       </h2>
       <div style="margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">
-        <strong>Warning:</strong> Strictly for domains you own and operate (e.g. staging or docs subdomains whose robots.txt blocks crawlers). External public domains only — never bypasses SSRF or private/LAN network restrictions. Wildcards, IP literals, internal/LAN hosts, and public/shared-hosting suffixes are rejected.
+        <strong>Warning (Owner Attestation — Unverified Domain Trust Boundary):</strong> Strictly for domains you own and operate (or hold explicit written authorization to crawl). EdgeFetch does <strong>not</strong> perform cryptographic or automated domain-ownership verification (such as DNS TXT or <code>/.well-known</code> challenges) today — adding a domain relies on Hub owner attestation. External public domains only — never bypasses SSRF or private/LAN network restrictions. Never bypasses DNS-rebinding or redirect IP checks, and never overrides <code>strict_robots: true</code> site adapters. Wildcards, IP literals, internal/LAN hosts, and public/shared-hosting suffixes are rejected. Every bypassed fetch is recorded in both the caller-visible response <code>trace</code> (<code>robots_bypass</code>) and Hub audit logs / OTel traces (<code>robots_bypass_used</code>).
       </div>
       <div style="margin-bottom:12px">
         <div class="muted" style="margin-bottom:6px">Configured via environment / add-on (read-only):</div>

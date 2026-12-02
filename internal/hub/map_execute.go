@@ -122,6 +122,12 @@ func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, h
 	statusOut := http.StatusOK
 	defer func() { span.End(statusOut < 400, "") }()
 	body, via, st := h.executeMap(ctx, payload, hdr)
+	if mapTrace, ok := body["trace"].([]crawl.TraceStep); ok && len(mapTrace) > 0 {
+		if bypassHost := crawl.RobotsBypassHostFromTrace(mapTrace); bypassHost != "" {
+			span.SetAttribute("edgefetch.robots.bypassed", true)
+			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+		}
+	}
 	statusOut = st
 	return body, via, st
 }
@@ -137,6 +143,15 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 	rootURL, badURL := h.mapValidateRootURL(payload["url"])
 	if rootURL == nil {
 		return map[string]any{"ok": false, "error": "invalid_url", "message": badURL}, "hub", http.StatusBadRequest
+	}
+	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
+	if !respectRobots && !IsRobotBypassedHost(rootURL.String(), h.effectiveRobotsBypassHosts()) {
+		host := hostOfURL(rootURL.String())
+		msg := "request 0: disabling robots.txt is not permitted for host \"" + host + "\""
+		if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+			msg = "request 0: disabling robots.txt is not permitted for strict-robots host \"" + host + "\""
+		}
+		return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", http.StatusBadRequest
 	}
 	includePaths, msg, ok := validateCrawlPathPatterns(payload["includePaths"], "includePaths")
 	if !ok {
@@ -257,7 +272,7 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 	}
 	seedCall := crawl.FetchCall{
 		MaxSeconds: maxSeconds,
-		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(true), PauseMs: 250},
+		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(respectRobots), PauseMs: 250},
 		Requests:   seedRequests,
 	}
 	via := "hub"
@@ -916,9 +931,23 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 		links = append(links, e.URL)
 		entries = append(entries, *e)
 	}
-	return map[string]any{
+	out := map[string]any{
 		"ok": true, "url": rootURLStr, "total": len(items), "links": links, "entries": entries, "sources": sourcesReport,
-	}, via, http.StatusOK
+	}
+	var mapTrace []crawl.TraceStep
+	seenMapTrace := map[crawl.TraceStep]bool{}
+	for _, r := range seedResults {
+		for _, st := range r.Trace {
+			if !seenMapTrace[st] {
+				seenMapTrace[st] = true
+				mapTrace = append(mapTrace, st)
+			}
+		}
+	}
+	if len(mapTrace) > 0 {
+		out["trace"] = mapTrace
+	}
+	return out, via, http.StatusOK
 }
 
 // truthy is JavaScript's Boolean(v) for decoded JSON values.

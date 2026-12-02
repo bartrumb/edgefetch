@@ -20,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
+	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -47,8 +48,10 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 	defer origin.Close()
 
 	originAddr := origin.Listener.Addr().String()
+	tlsCfg := origin.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	tlsCfg.ServerName = "example.com"
 	originTr := &http.Transport{
-		TLSClientConfig: origin.Client().Transport.(*http.Transport).TLSClientConfig,
+		TLSClientConfig: tlsCfg,
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, network, originAddr)
 		},
@@ -221,7 +224,10 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 		`id="robots-bypass-card"`,
 		`robots_bypass_hosts`,
 		`Strictly for domains you own and operate`,
+		`does <strong>not</strong> perform cryptographic or automated domain-ownership verification`,
+		`Hub owner attestation`,
 		`External public domains only — never bypasses SSRF or private/LAN network restrictions.`,
+		`robots_bypass_used`,
 		`id="robots-bypass-input"`,
 		`id="robots-bypass-save-btn"`,
 	} {
@@ -747,5 +753,213 @@ func TestAdminRobotsBypassNeverWeakensSSRFOrDNSRebinding(t *testing.T) {
 
 	if got := acceptedTCPConns.Load(); got != 0 {
 		t.Fatalf("SECURITY: expected 0 accepted loopback TCP connections, got %d", got)
+	}
+}
+
+func TestRobotsBypassTraceMCPCacheIsolationAndOtelEndToEnd(t *testing.T) {
+	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	var otlpMu sync.Mutex
+	var otlpPayloads []string
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		otlpMu.Lock()
+		otlpPayloads = append(otlpPayloads, string(b))
+		otlpMu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer collector.Close()
+
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
+		case "/llms.txt":
+			w.WriteHeader(http.StatusNotFound)
+		case "/redir-owned":
+			http.Redirect(w, r, "https://docs.owned-acme.example.com/internal-guide", http.StatusFound)
+		case "/internal-guide":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<!doctype html><html><head><title>Trace Runbook</title></head><body><main><h1>Bypass Trace Verified</h1><p>Served from " + r.Host + ".</p></main></body></html>"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer origin.Close()
+
+	originAddr := origin.Listener.Addr().String()
+	tlsCfg := origin.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	tlsCfg.ServerName = "example.com"
+	originTr := &http.Transport{
+		TLSClientConfig: tlsCfg,
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, originAddr)
+		},
+	}
+
+	fc := crawl.NewCrawler(originTr, crawl.PublicHTTPS, crawl.DefaultUserAgent, silentLog)
+	fc.Sleep = func(context.Context, time.Duration) error { return nil }
+	defer fc.Close()
+
+	const (
+		callerTok = "caller-trace-robots-token-0123456789ab"
+		sessKey   = "session-trace-robots-key-0123456789abc"
+	)
+	exp := otel.NewExporterFromEnv(func(k string) string {
+		switch k {
+		case "OTEL_EXPORTER_OTLP_ENDPOINT":
+			return collector.URL
+		case "OTEL_SERVICE_NAME":
+			return "edgefetch-hub-trace-test"
+		default:
+			return ""
+		}
+	}, "edgefetch-hub", "2.8.43", collector.Client().Transport)
+	if exp == nil {
+		t.Fatal("expected non-nil OTel exporter")
+	}
+	h := NewServer(Config{
+		DataDir:           t.TempDir(),
+		CallerToken:       callerTok,
+		SessionSecret:     sessKey,
+		RobotsBypassHosts: []string{"owned-acme.example.com"},
+		FallbackCrawler:   fc,
+		OtelExporter:      exp,
+		Allow:             crawl.PublicHTTPS,
+		Logger:            silentLog,
+		Getenv: func(k string) string {
+			if k == "EDGEFETCH_DISABLE_UPDATE_CHECK" {
+				return "1"
+			}
+			return ""
+		},
+	})
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	postJSON := func(path, traceID string, payload any) (int, map[string]any) {
+		t.Helper()
+		raw, _ := json.Marshal(payload)
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader(string(raw)))
+		req.Header.Set("Authorization", "Bearer "+callerTok)
+		req.Header.Set("Content-Type", "application/json")
+		if traceID != "" {
+			req.Header.Set("traceparent", "00-"+traceID+"-1111111111111111-01")
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("POST %s failed: %v", path, err)
+		}
+		var out map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&out)
+		_ = res.Body.Close()
+		return res.StatusCode, out
+	}
+
+	assertHasBypassStep := func(rawTrace any, wantHost string, wantHop float64) {
+		t.Helper()
+		arr, ok := rawTrace.([]any)
+		if !ok || len(arr) == 0 {
+			t.Fatalf("expected non-empty trace array for host %s, got %#v", wantHost, rawTrace)
+		}
+		for _, entry := range arr {
+			m, _ := entry.(map[string]any)
+			hopVal, _ := m["hop"].(float64)
+			if m["step"] == "robots_bypass" && m["outcome"] == "robots_bypassed" && m["host"] == wantHost && m["source"] == "robots_bypass_hosts" && hopVal == wantHop {
+				return
+			}
+		}
+		t.Fatalf("trace %#v missing robots_bypass step for host=%s hop=%v", arr, wantHost, wantHop)
+	}
+
+	// 1. /v1/scrape with respectRobots: false across allowlisted redirect records BOTH hops in response trace!
+	stRedir, scrapeRedir := postJSON("/v1/scrape", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", map[string]any{
+		"url":           "https://owned-acme.example.com/redir-owned",
+		"respectRobots": false,
+	})
+	if stRedir != http.StatusOK || !strings.Contains(fmt.Sprint(scrapeRedir["markdown"]), "Bypass Trace Verified") {
+		t.Fatalf("expected 200 on allowlisted redirect scrape, got %d %+v", stRedir, scrapeRedir)
+	}
+	assertHasBypassStep(scrapeRedir["trace"], "owned-acme.example.com", 0)
+	assertHasBypassStep(scrapeRedir["trace"], "docs.owned-acme.example.com", 1)
+
+	// 2. /v1/scrape with respectRobots: false on direct URL succeeds & records trace, while an immediate
+	// follow-up with respectRobots: true on the SAME URL is NOT served from cache, checks robots.txt, and has NO robots_bypass trace!
+	stDirect, scrapeDirect := postJSON("/v1/scrape", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", map[string]any{
+		"url":           "https://owned-acme.example.com/internal-guide",
+		"respectRobots": false,
+	})
+	if stDirect != http.StatusOK {
+		t.Fatalf("expected 200 on direct bypass scrape, got %d %+v", stDirect, scrapeDirect)
+	}
+	assertHasBypassStep(scrapeDirect["trace"], "owned-acme.example.com", 0)
+
+	stRespect, scrapeRespect := postJSON("/v1/scrape", "cccccccccccccccccccccccccccccccc", map[string]any{
+		"url":           "https://owned-acme.example.com/internal-guide",
+		"respectRobots": true,
+	})
+	if stRespect == http.StatusOK {
+		t.Fatalf("SECURITY: respectRobots=true must NOT hit shared cache or bypass Disallow:/, got 200 %+v", scrapeRespect)
+	}
+	if scrapeRespect["trace"] != nil {
+		t.Fatalf("expected nil trace when respectRobots=true, got %#v", scrapeRespect["trace"])
+	}
+
+	// 3. /fetch with respectRobots: false records trace on both results[0].trace and top-level trace; respectRobots: true does not.
+	stFetch, fetchOut := postJSON("/fetch", "dddddddddddddddddddddddddddddddd", map[string]any{
+		"options":  map[string]any{"respectRobots": false},
+		"requests": []map[string]any{{"id": "f1", "url": "https://owned-acme.example.com/redir-owned", "kind": "page"}},
+	})
+	if stFetch != http.StatusOK {
+		t.Fatalf("expected 200 on /fetch bypass, got %d %+v", stFetch, fetchOut)
+	}
+	assertHasBypassStep(fetchOut["trace"], "owned-acme.example.com", 0)
+	assertHasBypassStep(fetchOut["trace"], "docs.owned-acme.example.com", 1)
+	resItems, _ := fetchOut["results"].([]any)
+	firstRes, _ := resItems[0].(map[string]any)
+	assertHasBypassStep(firstRes["trace"], "owned-acme.example.com", 0)
+	assertHasBypassStep(firstRes["trace"], "docs.owned-acme.example.com", 1)
+
+	// 4. MCP tools/call (`scrape` and `fetch_url`) with respectRobots: false return trace in MCP text JSON!
+	for _, tc := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"scrape", map[string]any{"url": "https://owned-acme.example.com/internal-guide", "respectRobots": false}},
+		{"fetch_url", map[string]any{"url": "https://owned-acme.example.com/internal-guide", "kind": "page", "respectRobots": false}},
+	} {
+		mcpSt, mcpEnv := postJSON("/mcp", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "tools/call",
+			"params":  map[string]any{"name": tc.tool, "arguments": tc.args},
+		})
+		if mcpSt != http.StatusOK {
+			t.Fatalf("MCP %s returned HTTP %d: %+v", tc.tool, mcpSt, mcpEnv)
+		}
+		resultObj, _ := mcpEnv["result"].(map[string]any)
+		if resultObj["isError"] == true {
+			t.Fatalf("MCP %s unexpectedly returned isError=true: %+v", tc.tool, resultObj)
+		}
+		contentArr, _ := resultObj["content"].([]any)
+		firstContent, _ := contentArr[0].(map[string]any)
+		var parsedTool map[string]any
+		if err := json.Unmarshal([]byte(fmt.Sprint(firstContent["text"])), &parsedTool); err != nil {
+			t.Fatalf("MCP %s text was not JSON: %v (%v)", tc.tool, err, firstContent["text"])
+		}
+		assertHasBypassStep(parsedTool["trace"], "owned-acme.example.com", 0)
+	}
+
+	// Flush OTel exporter and verify OTLP spans!
+	h.Close()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	exp.Shutdown(shutdownCtx)
+	otlpMu.Lock()
+	allOTLP := strings.Join(otlpPayloads, "\n")
+	otlpMu.Unlock()
+	if !strings.Contains(allOTLP, `"edgefetch.robots.bypassed"`) || !strings.Contains(allOTLP, `"owned-acme.example.com,docs.owned-acme.example.com"`) {
+		t.Fatalf("expected OTLP spans to record edgefetch.robots.bypassed and bypassed hosts, got: %s", allOTLP)
 	}
 }

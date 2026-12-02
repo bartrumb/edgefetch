@@ -39,9 +39,21 @@ type FetchCall struct {
 
 // FetchReply is the wire payload returned by `POST /fetch` and uploaded to `POST /agent/reply`.
 type FetchReply struct {
-	Results    []Result `json:"results"`
-	Summary    Summary  `json:"summary"`
-	DurationMs int64    `json:"durationMs"`
+	Results    []Result    `json:"results"`
+	Summary    Summary     `json:"summary"`
+	DurationMs int64       `json:"durationMs"`
+	Trace      []TraceStep `json:"trace,omitempty"`
+}
+
+// CollectBatchTrace aggregates all per-result TraceStep entries across results in order (nil when empty).
+func CollectBatchTrace(results []Result) []TraceStep {
+	var out []TraceStep
+	for _, r := range results {
+		if len(r.Trace) > 0 {
+			out = append(out, r.Trace...)
+		}
+	}
+	return out
 }
 
 var disallowedPublicHostSuffixes = []string{
@@ -196,7 +208,7 @@ func normalizeHostRule(raw string) string {
 	h = strings.TrimPrefix(h, "*.")
 	h = strings.TrimPrefix(h, ".")
 	h = strings.TrimSuffix(h, ".")
-	return h
+	return canonicalBypassHost(h)
 }
 
 // ValidateCall checks batch bounds, `Accept` kinds, URL rules, and default `robots.txt` enforcement before network IO.
@@ -311,12 +323,21 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 		Results:    results,
 		Summary:    Summarize(results),
 		DurationMs: ended.Sub(started).Milliseconds(),
+		Trace:      CollectBatchTrace(results),
 	}
 	log.Info("call",
 		slog.Int("requests", len(call.Requests)), slog.Int64("duration_ms", reply.DurationMs),
 		slog.Any("by_outcome", reply.Summary.ByOutcome), slog.Any("by_status", reply.Summary.ByStatus))
 
 	if hasTrace && c != nil && c.otelExp != nil {
+		batchAttrs := map[string]any{
+			"crawler.requests":    len(call.Requests),
+			"crawler.duration_ms": reply.DurationMs,
+		}
+		if batchBypassHost := BatchRobotsBypassHostFromResults(results); batchBypassHost != "" {
+			batchAttrs["edgefetch.robots.bypassed"] = true
+			batchAttrs["edgefetch.robots.bypass_host"] = batchBypassHost
+		}
 		c.otelExp.Record(otel.Span{
 			TraceID:      tc.TraceID,
 			SpanID:       tc.SpanID,
@@ -326,10 +347,7 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 			Start:        started,
 			End:          ended,
 			StatusOK:     reply.Summary.ByOutcome[string(classify.OutcomeError)] == 0,
-			Attributes: map[string]any{
-				"crawler.requests":    len(call.Requests),
-				"crawler.duration_ms": reply.DurationMs,
-			},
+			Attributes:   batchAttrs,
 		})
 		for _, r := range results {
 			spanID := r.traceSpanID
@@ -362,6 +380,10 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 			}
 			if r.WAF != nil && r.WAF.Vendor != "" {
 				attrs["edgefetch.waf.vendor"] = r.WAF.Vendor
+			}
+			if bypassHost := RobotsBypassHostFromTrace(r.Trace); bypassHost != "" {
+				attrs["edgefetch.robots.bypassed"] = true
+				attrs["edgefetch.robots.bypass_host"] = bypassHost
 			}
 			c.otelExp.Record(otel.Span{
 				TraceID:      tc.TraceID,

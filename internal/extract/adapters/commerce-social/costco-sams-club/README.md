@@ -18,7 +18,7 @@ Extracts Costco and Sam's Club public product pages from schema.org Product JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | `legacy/costco_sams_club_html` ([wave2UpgradedExtractCostcoSamsClubHTML](../../../wave2_upgraded_extractors.go#L516-L715)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `costco-sams-club` | hosts: `costco.com, www.costco.com, costco.ca, www.costco.ca, samsclub.com, www.samsclub.com` | `legacy/costco_sams_club_html` ([wave2UpgradedExtractCostcoSamsClubHTML](../../../wave2_upgraded_extractors.go#L510-L709)) | Migrate me: `needs-primitive:hydration-balanced-json` |
 
 ## Fixtures & Testing
 

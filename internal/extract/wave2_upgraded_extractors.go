@@ -61,7 +61,6 @@ func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
-		"finra_brokercheck_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html",
 	} {
@@ -72,14 +71,13 @@ func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 	}
 }
 
-// IsWave2UpgradedHTMLMode reports whether mode is one of the 7 upgraded Wave 2 HTML extractors.
+// IsWave2UpgradedHTMLMode reports whether mode is one of the upgraded Wave 2 HTML extractors.
 func IsWave2UpgradedHTMLMode(mode string) bool {
 	switch mode {
 	case "costco_sams_club_html",
 		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
-		"finra_brokercheck_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html":
 		return true
@@ -170,8 +168,6 @@ func wave2UpgradedDefaultExtractorID(mode string) string {
 		return "target"
 	case "ncaa_espn_html":
 		return "ncaa-espn"
-	case "finra_brokercheck_html":
-		return "finra-brokercheck"
 	case "pacer_case_locator_html":
 		return "pacer-case-locator"
 	case "state_court_portals_html":
@@ -207,8 +203,6 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 		return wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID)
 	case "ncaa_espn_html":
 		return wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID)
-	case "finra_brokercheck_html":
-		return wave2UpgradedExtractFinraBrokerCheckHTML(rawHTML, baseURL, extractorID)
 	case "pacer_case_locator_html":
 		return wave2UpgradedExtractPacerHTML(rawHTML, baseURL, extractorID)
 	case "state_court_portals_html":
@@ -1382,7 +1376,7 @@ func wave2UpgradedFormatNcaaEspnJSON(parsed any, origURL string) (*DeclarativeFo
 	}, true
 }
 
-// ── 5. FINRA BrokerCheck (`finra_brokercheck_json` + `finra_brokercheck_html`) ──────────────────
+// ── 5. FINRA BrokerCheck (`finra_brokercheck_json`) ─────────────────────────────────────────────
 
 func wave2UpgradedFormatFinraJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -1669,30 +1663,6 @@ func wave2UpgradedFormatFinraJSON(parsed any, params map[string]string, origURL 
 		Returned:  wave2UpgradedIntPtr(len(records)),
 		Truncated: wave2UpgradedBoolPtr(totalVal > len(records)),
 	}, true
-}
-
-func wave2UpgradedExtractFinraBrokerCheckHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lowerProbe := asciiLowerExtractString(truncateUTF8SafeFullDocGo(rawHTML, 32768))
-	if strings.Contains(lowerProbe, "<app-root") && !strings.Contains(lowerProbe, "<main") && !strings.Contains(lowerProbe, "<article") {
-		return nil
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) {
-		return nil
-	}
-	bodyMD := ""
-	if frag, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {
-		bodyMD = wave2UpgradedFragToMD(frag, baseURL)
-	}
-	if len(bodyMD) < 40 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       h1,
-		Markdown:    strings.TrimSpace("# " + h1 + "\n\n" + bodyMD),
-		Records:     []map[string]any{{"title": h1, "url": baseURL}},
-	}
 }
 
 // ── 6. PACER Case Locator (`pacer_case_locator_html`) ────────────────────────────────────────────

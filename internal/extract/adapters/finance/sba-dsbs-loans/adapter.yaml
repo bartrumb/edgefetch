@@ -13,6 +13,7 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002"
   - "https://data.sba.gov/dataset/sba-foia-quarterly-reports"
+dsl: 2
 
 routes:
   - match:
@@ -24,7 +25,132 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/sba_dkan_json
+    dslV2:
+      variants:
+        - when:
+            checkRootArray: true
+          extract:
+            source:
+              kind: json
+              json:
+                wrapRootArrayAs: datasets
+            emit:
+              titleTemplate: "SBA Open Data (DKAN) Catalog"
+              sections:
+                - arrayPath: datasets
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasItem
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    ident:
+                      paths: [ identifier ]
+                      sliceMax: 80
+                      trim: true
+                    title:
+                      paths: [ title ]
+                      sliceMax: 240
+                      trim: true
+                    mod:
+                      paths: [ modified ]
+                      sliceMax: 48
+                      trim: true
+                    hasItem:
+                      coalesceVars: [ title, ident ]
+                  columns:
+                    - header: Identifier
+                      template: "{ident}"
+                      code: true
+                    - header: Title
+                      template: "{title}"
+                    - header: Modified
+                      template: "{mod}"
+                  recordFields:
+                    identifier: "{ident}"
+                    title: "{title}"
+                    modified: "{mod}"
+              pagination:
+                totalFromCollection: true
+
+        - when:
+            hasAnyPath: [ title, identifier ]
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ hasDs ]
+            source:
+              kind: json
+            vars:
+              title:
+                paths: [ title ]
+                sliceMax: 280
+                trim: true
+              ident:
+                paths: [ identifier ]
+                sliceMax: 80
+                trim: true
+              hasDs:
+                coalesceVars: [ title, ident ]
+              desc:
+                paths: [ description ]
+                sliceMax: 1600
+                trim: true
+              descMeta:
+                paths: [ description ]
+                sliceMax: 500
+                trim: true
+              modified:
+                paths: [ modified ]
+                sliceMax: 64
+                trim: true
+              pubName:
+                paths: [ publisher.data.name, publisher.name ]
+                sliceMax: 120
+                trim: true
+            emit:
+              titleTemplate: "{title}"
+              titleWhenVar: title
+              titleFallbackTemplate: "{ident}"
+              descriptionVar: descMeta
+              publishedTimeVar: modified
+              bullets:
+                - label: Identifier
+                  template: "`{ident}`"
+                  whenVar: ident
+                - label: Publisher
+                  template: "{pubName}"
+                  whenVar: pubName
+                - label: Modified
+                  template: "{modified}"
+                  whenVar: modified
+              sections:
+                - textVar: desc
+                  whenVar: desc
+                - heading: Distributions
+                  arrayPath: distribution
+                  requireItemVar: dl
+                  collectLinkVars: [ dl ]
+                  itemVars:
+                    dl:
+                      paths: [ data.downloadURL, data.accessURL, downloadURL, accessURL ]
+                      steps:
+                        - op: resolveUrl
+                    fm:
+                      paths: [ data.format, data.mediaType, format, mediaType ]
+                      sliceMax: 40
+                      trim: true
+                      default: Data
+                  columns:
+                    - header: Format
+                      template: "{fm}"
+                    - header: URL
+                      template: "[Download]({dl})"
+              recordFields:
+                identifier: "{ident}"
+                title: "{title}"
+                modified: "{modified}"
+                publisher: "{pubName}"
+              keepEmptyRecordFields: true
 
   - match:
       hosts:
@@ -36,9 +162,11 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/sba_dkan_json
+    justification: "Inspects runtime DKAN datastore schema/row keys dynamically across arbitrary 7(a)/504 loan query result columns."
 
 htmlRoutes:
   - id: sba-dsbs-loans
     match:
       exactSegments: false
     uses: legacy/sba_dsbs_loans_html
+    justification: "Extracts data.sba.gov dataset HTML pages while rejecting unhydrated React <div id=\"root\"> SPA shells on search.certifications.sba.gov."

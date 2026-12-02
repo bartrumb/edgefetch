@@ -18,7 +18,7 @@ Extracts Nasdaq Data Link (v3) time-series datasets and datatables JSON feeds vi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasdaq-data-link` | prefix: `/api/v3/datasets/` \| prefix: `/api/v3/datatables/` | `legacy/nasdaq_data_link_json` ([wave3FinFormatNasdaqDataLinkJSON](../../../wave3_finance.go#L911-L1127)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `nasdaq-data-link` | prefix: `/api/v3/datasets/` \| prefix: `/api/v3/datatables/` | `legacy/nasdaq_data_link_json` ([wave3FinFormatNasdaqDataLinkJSON](../../../wave3_finance.go#L881-L1097)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips runtime column_names[] / datatable.columns[] schemas with positional row arrays into dynamically keyed records and GFM tables. |
 
 ## Fixtures & Testing
 

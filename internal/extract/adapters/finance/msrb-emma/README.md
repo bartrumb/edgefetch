@@ -18,7 +18,7 @@ Extracts municipal bond CUSIP, issue disclosure, and market activity HTML pages 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `msrb-emma` | `*` | `legacy/msrb_emma_html` ([wave3FinExtractMSRBEmmaHTML](../../../wave3_finance.go#L2075-L2284)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `msrb-emma` | `*` | `legacy/msrb_emma_html` ([wave3FinExtractMSRBEmmaHTML](../../../wave3_finance.go#L1606-L1815)) | Migrate me: `needs-primitive:html-table-kv` — Extracts municipal bond CUSIPs, coupon/maturity/par specs, and Official Statement PDF links across EMMA disclosure tables. |
 
 ## Fixtures & Testing
 

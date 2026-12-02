@@ -19,7 +19,7 @@ Extracts public restaurant venue metadata from OpenTable, Resy, and ToastTab Loc
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `dining-reservations` | hosts: `opentable.com, www.opentable.com, resy.com, www.resy.com, toasttab.com, www.toasttab.com` | `legacy/dining_reservations_html` ([wave2UpgradedExtractDiningReservationsHTML](../../../wave2_upgraded_extractors.go#L719-L861)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `dining-reservations` | hosts: `opentable.com, www.opentable.com, resy.com, www.resy.com, toasttab.com, www.toasttab.com` | `legacy/dining_reservations_html` ([wave2UpgradedExtractDiningReservationsHTML](../../../wave2_upgraded_extractors.go#L713-L855)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

@@ -154,7 +154,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 		"https://api.tiingo.com/tiingo/daily/aapl/prices",
 	} {
 		tm, ok := wave3FinResolveManifest(t, mq, u)
-		if !ok || tm.ExtractMode() != "market_quotes_json" {
+		if !ok || tm.route.DSLV2 == nil {
 			t.Fatalf("market-quotes-pack route failed for %q: ok=%v", u, ok)
 		}
 	}
@@ -261,34 +261,49 @@ func TestWave3FinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("nasdaq_data_link_json must reject quandl_error")
 	}
 
-	// 3. #389 market_quotes_json (AV Time Series + Polygon + Massive + Tiingo + error rejections)
-	avTS := []byte(`{"Meta Data":{"1. Information":"Daily Prices","2. Symbol":"MSFT","3. Last Refreshed":"2026-11-27"},"Time Series (Daily)":{"2026-11-27":{"1. open":"420.00","2. high":"425.00","3. low":"418.50","4. close":"424.10","5. volume":"18000000"},"2026-11-26":{"1. open":"415.00","2. high":"421.00","3. low":"414.00","4. close":"420.20","5. volume":"16500000"}}}`)
-	avDoc, okAV := FormatWave3FinanceJSONDoc("market_quotes_json", avTS, nil, "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=MSFT")
+	// 3. #389 market-quotes-pack dsl:2 (AV Time Series + Polygon + Massive + Tiingo + error rejections)
+	mqRaw, errMQ := os.ReadFile(resolveManifestPath("market-quotes-pack"))
+	if errMQ != nil {
+		t.Fatalf("read market-quotes-pack.yaml: %v", errMQ)
+	}
+	mqManifest, errMQP := ParseDeclarativeYAMLManifest(mqRaw)
+	if errMQP != nil {
+		t.Fatalf("parse market-quotes-pack.yaml: %v", errMQP)
+	}
+
+	avTS := `{"Meta Data":{"1. Information":"Daily Prices","2. Symbol":"MSFT","3. Last Refreshed":"2026-11-27"},"Time Series (Daily)":{"2026-11-27":{"1. open":"420.00","2. high":"425.00","3. low":"418.50","4. close":"424.10","5. volume":"18000000"},"2026-11-26":{"1. open":"415.00","2. high":"421.00","3. low":"414.00","4. close":"420.20","5. volume":"16500000"}}}`
+	avURL := "https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=MSFT"
+	avDoc, okAV := FormatTwinOnManifest(mqManifest, avURL, avTS, avURL)
 	if !okAV || avDoc == nil || len(avDoc.Records) != 2 || !strings.Contains(avDoc.Markdown, "424.10") {
-		t.Fatalf("market_quotes_json AV Time Series failed: ok=%v doc=%+v", okAV, avDoc)
+		t.Fatalf("market-quotes-pack AV Time Series failed: ok=%v doc=%+v", okAV, avDoc)
 	}
 
-	polyAgg := []byte(`{"ticker":"AAPL","queryCount":1,"resultsCount":1,"adjusted":true,"results":[{"v":45120000,"vw":230.12,"o":229.0,"c":230.5,"h":231.8,"l":228.4,"t":1732665600000,"n":412000}],"status":"OK"}`)
-	massiveDoc, okMassive := FormatWave3FinanceJSONDoc("market_quotes_json", polyAgg, nil, "https://api.massive.com/v2/aggs/ticker/AAPL/prev")
+	polyAgg := `{"ticker":"AAPL","queryCount":1,"resultsCount":1,"adjusted":true,"results":[{"v":45120000,"vw":230.12,"o":229.0,"c":230.5,"h":231.8,"l":228.4,"t":1732665600000,"n":412000}],"status":"OK"}`
+	massiveURL := "https://api.massive.com/v2/aggs/ticker/AAPL/prev"
+	massiveDoc, okMassive := FormatTwinOnManifest(mqManifest, massiveURL, polyAgg, massiveURL)
 	if !okMassive || massiveDoc == nil || !strings.Contains(massiveDoc.Title, "Massive") || !strings.Contains(massiveDoc.Markdown, "230.5") {
-		t.Fatalf("market_quotes_json Massive aggs failed: ok=%v doc=%+v", okMassive, massiveDoc)
+		t.Fatalf("market-quotes-pack Massive aggs failed: ok=%v doc=%+v", okMassive, massiveDoc)
 	}
 
-	tiingoArr := []byte(`[{"date":"2026-11-27T00:00:00.000Z","close":230.5,"high":231.8,"low":228.4,"open":229.0,"volume":45120000,"adjClose":230.5}]`)
-	tiingoDoc, okTiingo := FormatWave3FinanceJSONDoc("market_quotes_json", tiingoArr, nil, "https://api.tiingo.com/tiingo/daily/aapl/prices")
+	tiingoArr := `[{"date":"2026-11-27T00:00:00.000Z","close":230.5,"high":231.8,"low":228.4,"open":229.0,"volume":45120000,"adjClose":230.5}]`
+	tiingoURL := "https://api.tiingo.com/tiingo/daily/aapl/prices"
+	tiingoDoc, okTiingo := FormatTwinOnManifest(mqManifest, tiingoURL, tiingoArr, tiingoURL)
 	if !okTiingo || tiingoDoc == nil || !strings.Contains(tiingoDoc.Markdown, "AAPL") || !strings.Contains(tiingoDoc.Markdown, "230.5") {
-		t.Fatalf("market_quotes_json Tiingo array failed: ok=%v doc=%+v", okTiingo, tiingoDoc)
+		t.Fatalf("market-quotes-pack Tiingo array failed: ok=%v doc=%+v", okTiingo, tiingoDoc)
 	}
 
-	for _, badQuote := range []string{
-		`{"Note":"Thank you for using Alpha Vantage!"}`,
-		`{"status":"ERROR","error":"API Key was not provided"}`,
-		`{"detail":"Please supply a token"}`,
-		`[]`,
-		`{}`,
+	for _, badQuote := range []struct {
+		url  string
+		body string
+	}{
+		{"https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM", `{"Note":"Thank you for using Alpha Vantage!"}`},
+		{"https://api.polygon.io/v2/aggs/ticker/AAPL/prev", `{"status":"ERROR","error":"API Key was not provided"}`},
+		{"https://api.tiingo.com/tiingo/daily/aapl/prices", `{"detail":"Please supply a token"}`},
+		{"https://api.tiingo.com/tiingo/daily/aapl/prices", `[]`},
+		{"https://api.polygon.io/v2/aggs/ticker/AAPL/prev", `{}`},
 	} {
-		if _, badOK := FormatWave3FinanceJSONMode("market_quotes_json", []byte(badQuote), nil, "https://api.polygon.io/v2/aggs/ticker/AAPL/prev"); badOK {
-			t.Fatalf("market_quotes_json must reject error/empty payload: %s", badQuote)
+		if _, badOK := FormatTwinOnManifest(mqManifest, badQuote.url, badQuote.body, badQuote.url); badOK {
+			t.Fatalf("market-quotes-pack must reject error/empty payload: %s", badQuote.body)
 		}
 	}
 
@@ -382,7 +397,15 @@ func TestWave3FinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 			case "nasdaq-data-link":
 				doc, ok = FormatWave3FinanceJSONDoc("nasdaq_data_link_json", []byte(fx.MockPayload), nil, fx.InputURL)
 			case "market-quotes-pack":
-				doc, ok = FormatWave3FinanceJSONDoc("market_quotes_json", []byte(fx.MockPayload), nil, fx.InputURL)
+				mqRaw, errM := os.ReadFile(resolveManifestPath("market-quotes-pack"))
+				if errM != nil {
+					t.Fatalf("read market-quotes-pack.yaml: %v", errM)
+				}
+				mqMan, errMP := ParseDeclarativeYAMLManifest(mqRaw)
+				if errMP != nil {
+					t.Fatalf("parse market-quotes-pack.yaml: %v", errMP)
+				}
+				doc, ok = FormatTwinOnManifest(mqMan, fx.InputURL, fx.MockPayload, fx.InputURL)
 			case "sec-xbrl-frames":
 				doc, ok = FormatWave3FinanceJSONDoc("sec_xbrl_frames_json", []byte(fx.MockPayload), nil, fx.InputURL)
 			}
@@ -442,7 +465,15 @@ func TestWave3FinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 				case "nasdaq-data-link":
 					_, negOK = FormatWave3FinanceJSONMode("nasdaq_data_link_json", []byte(nc.Payload), nil, checkURL)
 				case "market-quotes-pack":
-					_, negOK = FormatWave3FinanceJSONMode("market_quotes_json", []byte(nc.Payload), nil, checkURL)
+					mqRaw, errM := os.ReadFile(resolveManifestPath("market-quotes-pack"))
+					if errM != nil {
+						t.Fatalf("read market-quotes-pack.yaml: %v", errM)
+					}
+					mqMan, errMP := ParseDeclarativeYAMLManifest(mqRaw)
+					if errMP != nil {
+						t.Fatalf("parse market-quotes-pack.yaml: %v", errMP)
+					}
+					_, negOK = FormatTwinOnManifest(mqMan, checkURL, nc.Payload, checkURL)
 				case "sec-xbrl-frames":
 					_, negOK = FormatWave3FinanceJSONMode("sec_xbrl_frames_json", []byte(nc.Payload), nil, checkURL)
 				}

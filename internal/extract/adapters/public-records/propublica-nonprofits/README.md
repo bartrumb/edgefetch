@@ -18,9 +18,9 @@ Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1704-L1813)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1704-L1813)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | `legacy/propublica_nonprofit_html` ([wave2cMoneyRunProPublicaHTML](../../../wave2c_money.go#L2637-L2639)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1695-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1695-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | `legacy/propublica_nonprofit_html` ([wave2cMoneyRunProPublicaHTML](../../../wave2c_money.go#L2234-L2236)) | Migrate me: `needs-primitive:currency-format` |
 
 ## Fixtures & Testing
 

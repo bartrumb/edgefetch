@@ -18,7 +18,7 @@ Extracts restaurant menu sections, dishes, descriptions, and prices from Popmenu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `popmenu` | `*` | `legacy/popmenu_html` ([wave3PRIRExtractPopmenuHTML](../../../wave3_prop_rest_ir.go#L1080-L1201)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `popmenu` | `*` | `legacy/popmenu_html` ([wave3PRIRExtractPopmenuHTML](../../../wave3_prop_rest_ir.go#L1052-L1173)) | `needs-code:complex-graph-or-state-machine` |
 
 ## Fixtures & Testing
 

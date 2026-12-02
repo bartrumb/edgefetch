@@ -19,8 +19,8 @@ Extracts FFIEC CDR Call Report and UBPR public web pages on cdr.ffiec.gov/public
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ffiec-cdr` | hosts: `ffieccdr.azure-api.us`, prefix: `/public/` | `legacy/ffiec_cdr_json` ([wave3FinFormatFFIECCDRJSON](../../../wave3_finance.go#L2467-L2578)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `ffiec-cdr` | hosts: `cdr.ffiec.gov`, prefix: `/public/` | `legacy/ffiec_cdr_html` ([wave3FinExtractFFIECCDRHTML](../../../wave3_finance.go#L2288-L2465)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `ffiec-cdr` | hosts: `ffieccdr.azure-api.us`, prefix: `/public/` | `legacy/ffiec_cdr_json` ([wave3FinFormatFFIECCDRJSON](../../../wave3_finance.go#L1998-L2109)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats heterogeneous FFIEC CDR REST JSON arrays and dynamic field maps across Call Report and UBPR endpoints. |
+| `html` | `ffiec-cdr` | hosts: `cdr.ffiec.gov`, prefix: `/public/` | `legacy/ffiec_cdr_html` ([wave3FinExtractFFIECCDRHTML](../../../wave3_finance.go#L1819-L1996)) | Migrate me: `needs-primitive:html-table-kv` — Extracts ASP.NET WebForms Call Report / UBPR facsimile and bulk-download <select> option schedules while stripping ViewState. |
 
 ## Fixtures & Testing
 

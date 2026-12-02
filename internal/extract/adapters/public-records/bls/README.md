@@ -18,9 +18,9 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L622-L734)) | Migrate me: `needs-primitive:array-filter` |
-| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L622-L734)) | Migrate me: `needs-primitive:array-filter` |
-| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | `legacy/bls_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L2039-L2100)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L351-L463)) | Migrate me: `needs-primitive:array-filter` |
+| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L351-L463)) | Migrate me: `needs-primitive:array-filter` |
+| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | `legacy/bls_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

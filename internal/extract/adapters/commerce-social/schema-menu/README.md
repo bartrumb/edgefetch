@@ -18,7 +18,7 @@ Universal Schema.org Menu extractor that matches only when Menu, MenuSection, Me
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-menu` | `*` | `legacy/schema_menu_html` ([wave3PRIRExtractSchemaMenuHTML](../../../wave3_prop_rest_ir.go#L1670-L1711)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `schema-menu` | `*` | `legacy/schema_menu_html` ([wave3PRIRExtractSchemaMenuHTML](../../../wave3_prop_rest_ir.go#L1642-L1683)) | `needs-code:complex-graph-or-state-machine` |
 
 ## Fixtures & Testing
 

@@ -19,7 +19,7 @@ Extracts restaurant menus, sections, items, prices, and FoodEstablishment metada
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bentobox` | `*` | `legacy/bentobox_html` ([wave3PRIRExtractBentoBoxHTML](../../../wave3_prop_rest_ir.go#L1205-L1366)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `bentobox` | `*` | `legacy/bentobox_html` ([wave3PRIRExtractBentoBoxHTML](../../../wave3_prop_rest_ir.go#L1177-L1338)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

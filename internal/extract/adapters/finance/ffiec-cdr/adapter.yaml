@@ -25,6 +25,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/ffiec_cdr_json
+    justification: "Formats heterogeneous FFIEC CDR REST JSON arrays and dynamic field maps across Call Report and UBPR endpoints."
 
 htmlRoutes:
   - id: ffiec-cdr
@@ -33,3 +34,4 @@ htmlRoutes:
         - cdr.ffiec.gov
       pathPrefix: /public/
     uses: legacy/ffiec_cdr_html
+    justification: "Extracts ASP.NET WebForms Call Report / UBPR facsimile and bulk-download <select> option schedules while stripping ViewState."

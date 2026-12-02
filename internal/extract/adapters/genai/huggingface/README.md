@@ -5,7 +5,7 @@ Upgrades Hugging Face model/dataset/space pages and file blobs to raw README.md 
 
 - **ID:** `huggingface`
 - **Category:** `genai`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `huggingface.co`, `www.huggingface.co`
 
@@ -17,10 +17,10 @@ Upgrades Hugging Face model/dataset/space pages and file blobs to raw README.md 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `huggingface-card` | `/{repoType}/{org}/{repo}` \| `/{repoType}/{org}/{repo}/tree/{rev}` | `legacy/yaml_frontmatter_card` ([formatDeclarativeYAMLFrontmatterCard](../../../declarative.go#L8650-L8797)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `huggingface-card` | `/{org}/{repo}` \| `/{org}/{repo}/tree/{rev}` | `legacy/yaml_frontmatter_card` ([formatDeclarativeYAMLFrontmatterCard](../../../declarative.go#L8650-L8797)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `huggingface-blob` | `/{repoType}/{org}/{repo}/blob/{rev}/{filePath...}` | `legacy/code_or_markdown_by_path` ([formatTextTwinWithExt[case:code_or_markdown_by_path]](../../../declarative.go#L5544-L5554)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `huggingface-blob` | `/{org}/{repo}/blob/{rev}/{filePath...}` | `legacy/code_or_markdown_by_path` ([formatTextTwinWithExt[case:code_or_markdown_by_path]](../../../declarative.go#L5544-L5554)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `huggingface-card` | `/{repoType}/{org}/{repo}` \| `/{repoType}/{org}/{repo}/tree/{rev}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `huggingface-card` | `/{org}/{repo}` \| `/{org}/{repo}/tree/{rev}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `huggingface-blob` | `/{repoType}/{org}/{repo}/blob/{rev}/{filePath...}` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `huggingface-blob` | `/{org}/{repo}/blob/{rev}/{filePath...}` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 

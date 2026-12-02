@@ -17,7 +17,7 @@ Extracts residential rental listings from AppFolio property management portals w
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `appfolio-listings` | `*` | `legacy/appfolio_listings_html` ([wave3PRIRExtractAppFolioHTML](../../../wave3_prop_rest_ir.go#L455-L605)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `appfolio-listings` | `*` | `legacy/appfolio_listings_html` ([wave3PRIRExtractAppFolioHTML](../../../wave3_prop_rest_ir.go#L427-L577)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

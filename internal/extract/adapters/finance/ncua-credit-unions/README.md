@@ -18,9 +18,9 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | `legacy/ncua_json` ([wave2cMoneyFormatNCUAJSON](../../../wave2c_money.go#L2050-L2114)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | `legacy/ncua_json` ([wave2cMoneyFormatNCUAJSON](../../../wave2c_money.go#L2050-L2114)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | `legacy/ncua_html` ([wave2cMoneyRunNCUAHTML](../../../wave2c_money.go#L2632-L2635)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | `legacy/ncua_html` ([wave2cMoneyRunNCUAHTML](../../../wave2c_money.go#L2229-L2232)) | Migrate me: `needs-primitive:currency-format` — Extracts NCUA Call Report HTML pages while rejecting unhydrated Angular <app-root> CSR shells on mapping.ncua.gov. |
 
 ## Fixtures & Testing
 

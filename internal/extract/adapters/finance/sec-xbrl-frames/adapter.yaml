@@ -29,3 +29,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/sec_xbrl_frames_json
+    justification: "Streams multi-megabyte SEC EDGAR companyfacts JSON via json.Decoder token scanning and prioritises dynamic XBRL taxonomy/unit maps."

@@ -17,9 +17,9 @@ Extracts public state business registry filings (DE, CA, FL, TX) with strict rob
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `state-sos-business#twin-0` | hosts: `bizfileonline.sos.ca.gov`, `/search/business/{recordId}` | `legacy/state_sos_json` ([wave2cMoneyFormatStateSOSJSON](../../../wave2c_money.go#L2400-L2477)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `state-sos-business#twin-1` | hosts: `bizfileonline.sos.ca.gov`, prefix: `/api/Records/` | `legacy/state_sos_json` ([wave2cMoneyFormatStateSOSJSON](../../../wave2c_money.go#L2400-L2477)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `state-sos-business` | hosts: `icis.corp.delaware.gov, bizfileonline.sos.ca.gov, search.sunbiz.org, mycpa.cpa.state.tx.us, comptroller.texas.gov` | `legacy/state_sos_html` ([wave2cMoneyRunStateSOSHTML](../../../wave2c_money.go#L2556-L2630)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `state-sos-business#twin-0` | hosts: `bizfileonline.sos.ca.gov`, `/search/business/{recordId}` | `legacy/state_sos_json` ([wave2cMoneyFormatStateSOSJSON](../../../wave2c_money.go#L1997-L2074)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `state-sos-business#twin-1` | hosts: `bizfileonline.sos.ca.gov`, prefix: `/api/Records/` | `legacy/state_sos_json` ([wave2cMoneyFormatStateSOSJSON](../../../wave2c_money.go#L1997-L2074)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `state-sos-business` | hosts: `icis.corp.delaware.gov, bizfileonline.sos.ca.gov, search.sunbiz.org, mycpa.cpa.state.tx.us, comptroller.texas.gov` | `legacy/state_sos_html` ([wave2cMoneyRunStateSOSHTML](../../../wave2c_money.go#L2153-L2227)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

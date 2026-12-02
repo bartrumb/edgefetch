@@ -19,9 +19,9 @@ Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON e
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `q4-ir#twin-0` | prefix: `/feed/PressRelease.svc/` | `legacy/q4_ir_json` ([wave3PRIRFormatQ4IRJSON](../../../wave3_prop_rest_ir.go#L1715-L1832)) | Migrate me: `already-expressible` |
-| `twin` | `q4-ir#twin-1` | prefix: `/feed/Event.svc/` | `legacy/q4_ir_json` ([wave3PRIRFormatQ4IRJSON](../../../wave3_prop_rest_ir.go#L1715-L1832)) | Migrate me: `already-expressible` |
-| `html` | `q4-ir` | `*` | `legacy/q4_ir_html` ([wave3PRIRExtractQ4IRHTML](../../../wave3_prop_rest_ir.go#L1834-L1951)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `q4-ir#twin-0` | prefix: `/feed/PressRelease.svc/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `q4-ir#twin-1` | prefix: `/feed/Event.svc/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `q4-ir` | `*` | `legacy/q4_ir_html` ([wave3PRIRExtractQ4IRHTML](../../../wave3_prop_rest_ir.go#L1687-L1804)) | Migrate me: `needs-primitive:html-select-all` — Probes Q4 portal DOM markers, JSON-LD NewsArticle/Event graphs, and Q4 module cards with date regex fallback. |
 
 ## Fixtures & Testing
 

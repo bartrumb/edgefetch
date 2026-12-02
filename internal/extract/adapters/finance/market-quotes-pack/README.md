@@ -5,7 +5,7 @@ Extracts equity, FX, and market quote JSON feeds from Alpha Vantage, Polygon/Mas
 
 - **ID:** `market-quotes-pack`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.alphavantage.co`, `alphavantage.co`, `api.polygon.io`, `api.massive.com`, `api.tiingo.com`
 
@@ -20,9 +20,9 @@ Extracts equity, FX, and market quote JSON feeds from Alpha Vantage, Polygon/Mas
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `market-quotes-pack#twin-0` | hosts: `www.alphavantage.co, alphavantage.co`, equals: `/query` | `legacy/market_quotes_json` ([wave3FinFormatMarketQuotesJSON](../../../wave3_finance.go#L1131-L1482)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `market-quotes-pack#twin-1` | prefix: `/v2/` \| prefix: `/v3/` | `legacy/market_quotes_json` ([wave3FinFormatMarketQuotesJSON](../../../wave3_finance.go#L1131-L1482)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `market-quotes-pack#twin-2` | hosts: `api.tiingo.com`, prefix: `/tiingo/` | `legacy/market_quotes_json` ([wave3FinFormatMarketQuotesJSON](../../../wave3_finance.go#L1131-L1482)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `market-quotes-pack#twin-0` | hosts: `www.alphavantage.co, alphavantage.co`, equals: `/query` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `market-quotes-pack#twin-1` | prefix: `/v2/` \| prefix: `/v3/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `market-quotes-pack#twin-2` | hosts: `api.tiingo.com`, prefix: `/tiingo/` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 

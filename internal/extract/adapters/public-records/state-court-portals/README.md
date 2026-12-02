@@ -18,7 +18,7 @@ Extracts public state court appellate pages, orders, and opinions (www.txcourts.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `state-court-portals` | hosts: `research.txcourts.gov, www.txcourts.gov` | `legacy/state_court_portals_html` ([wave2UpgradedExtractStateCourtPortalsHTML](../../../wave2_upgraded_extractors.go#L1761-L1823)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `html` | `state-court-portals` | hosts: `research.txcourts.gov, www.txcourts.gov` | `legacy/state_court_portals_html` ([wave2UpgradedExtractStateCourtPortalsHTML](../../../wave2_upgraded_extractors.go#L1731-L1793)) | Migrate me: `needs-primitive:negative-shell-guard` |
 
 ## Fixtures & Testing
 

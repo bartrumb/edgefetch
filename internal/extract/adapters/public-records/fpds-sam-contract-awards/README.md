@@ -19,11 +19,11 @@ Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-au
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fpds-sam-contract-awards#twin-0` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/FEEDS/ATOM` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L126-L131)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `fpds-sam-contract-awards#twin-1` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `q` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L126-L131)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `fpds-sam-contract-awards#twin-2` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `s` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L126-L131)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `fpds-sam-contract-awards#twin-3` | hosts: `api.sam.gov`, prefix: `/contract-awards` | `legacy/fpds_sam_awards_json` ([wave2cMoneyFormatSAMAwardsJSON](../../../wave2c_money.go#L1479-L1574)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `fpds-sam-contract-awards` | hosts: `fpds.gov, www.fpds.gov` | `legacy/fpds_sam_awards_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fpds-sam-contract-awards#twin-0` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/FEEDS/ATOM` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `fpds-sam-contract-awards#twin-1` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `q` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `fpds-sam-contract-awards#twin-2` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `s` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `fpds-sam-contract-awards#twin-3` | hosts: `api.sam.gov`, prefix: `/contract-awards` | `legacy/fpds_sam_awards_json` ([wave2cMoneyFormatSAMAwardsJSON](../../../wave2c_money.go#L1470-L1565)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `fpds-sam-contract-awards` | hosts: `fpds.gov, www.fpds.gov` | `legacy/fpds_sam_awards_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

@@ -12,6 +12,7 @@ auth_mode: key
 exampleUrls:
   - "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON"
   - "https://www.bea.gov/data/gdp/gross-domestic-product"
+dsl: 2
 
 routes:
   - match:
@@ -31,7 +32,219 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/bea_json
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: BEAAPI.Results.Data
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - BEAAPI.Error
+                - BEAAPI.Results.Error
+            source:
+              kind: json
+            vars:
+              stat:
+                paths: [ BEAAPI.Results.Statistic ]
+                sliceMax: 160
+                trim: true
+              utcTime:
+                paths: [ BEAAPI.Results.UTCProductionTime ]
+                sliceMax: 64
+                trim: true
+              method:
+                queryParams: [ method, Method ]
+                sliceMax: 160
+            emit:
+              titleTemplate: "BEA: {stat}"
+              titleWhenVar: stat
+              titleFallbackTemplate: "BEA Economic Data"
+              bullets:
+                - label: Method
+                  template: "`{method}`"
+                  whenVar: method
+                - label: Produced
+                  template: "{utcTime}"
+                  whenVar: utcTime
+                - label: Rows
+                  template: "{_returned} returned of {_total}"
+              sections:
+                - heading: Data
+                  arrayPath: BEAAPI.Results.Data
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    series:
+                      paths: [ SeriesCode, TableName, GeoName ]
+                      sliceMax: 80
+                      trim: true
+                    lineDesc:
+                      paths: [ LineDescription, Description, GeoName ]
+                      sliceMax: 160
+                      trim: true
+                    period:
+                      paths: [ TimePeriod ]
+                      sliceMax: 32
+                      trim: true
+                    val:
+                      paths: [ DataValue ]
+                      sliceMax: 64
+                      trim: true
+                    unit:
+                      paths: [ CL_UNIT, UNIT_MULT, METRIC_NAME ]
+                      sliceMax: 48
+                      trim: true
+                    hasRow:
+                      coalesceVars: [ lineDesc, val, period ]
+                  columns:
+                    - header: Series
+                      template: "{series}"
+                    - header: Line Description
+                      template: "{lineDesc}"
+                    - header: Period
+                      template: "{period}"
+                    - header: Value
+                      template: "{val}"
+                    - header: Unit
+                      template: "{unit}"
+                  recordFields:
+                    source: bea
+                    series: "{series}"
+                    description: "{lineDesc}"
+                    timePeriod: "{period}"
+                    dataValue: "{val}"
+                    unit: "{unit}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: BEAAPI.Results.Dataset
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - BEAAPI.Error
+                - BEAAPI.Results.Error
+            source:
+              kind: json
+            emit:
+              titleTemplate: "BEA Datasets"
+              sections:
+                - arrayPath: BEAAPI.Results.Dataset
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    name:
+                      paths: [ DatasetName ]
+                      sliceMax: 80
+                      trim: true
+                    desc:
+                      paths: [ DatasetDescription ]
+                      sliceMax: 240
+                      trim: true
+                    hasRow:
+                      coalesceVars: [ name, desc ]
+                  columns:
+                    - header: Dataset
+                      template: "{name}"
+                    - header: Description
+                      template: "{desc}"
+                  recordFields:
+                    source: bea
+                    datasetName: "{name}"
+                    description: "{desc}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: BEAAPI.Results.Parameter
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - BEAAPI.Error
+                - BEAAPI.Results.Error
+            source:
+              kind: json
+            emit:
+              titleTemplate: "BEA Parameters"
+              sections:
+                - arrayPath: BEAAPI.Results.Parameter
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    k:
+                      paths: [ ParameterName ]
+                      sliceMax: 80
+                      trim: true
+                    d:
+                      paths: [ ParameterDescription ]
+                      sliceMax: 240
+                      trim: true
+                    hasRow:
+                      coalesceVars: [ k, d ]
+                  columns:
+                    - header: Parameter
+                      template: "{k}"
+                    - header: Description
+                      template: "{d}"
+                  recordFields:
+                    source: bea
+                    key: "{k}"
+                    description: "{d}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: BEAAPI.Results.ParamValue
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - BEAAPI.Error
+                - BEAAPI.Results.Error
+            source:
+              kind: json
+            emit:
+              titleTemplate: "BEA Parameter Values"
+              sections:
+                - arrayPath: BEAAPI.Results.ParamValue
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    k:
+                      paths: [ Key ]
+                      sliceMax: 80
+                      trim: true
+                    d:
+                      paths: [ Desc ]
+                      sliceMax: 240
+                      trim: true
+                    hasRow:
+                      coalesceVars: [ k, d ]
+                  columns:
+                    - header: Key
+                      template: "{k}"
+                    - header: Description
+                      template: "{d}"
+                  recordFields:
+                    source: bea
+                    key: "{k}"
+                    description: "{d}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
 
 htmlRoutes:
   - id: bea
@@ -41,3 +254,4 @@ htmlRoutes:
         - www.bea.gov
       exactSegments: false
     uses: legacy/bea_html
+    justification: "Shares multi-agency federal statistical HTML table/JSON-LD fallback extractor (wave2cEconExtractGenericGovHTML) with BLS and EIA."

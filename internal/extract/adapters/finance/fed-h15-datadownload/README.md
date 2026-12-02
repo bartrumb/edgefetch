@@ -19,9 +19,9 @@ Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and rel
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/datadownload/Output.aspx` | `legacy/fed_h15_csv` ([FormatWave3FinanceTextDoc](../../../wave3_finance.go#L275-L287)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/releases/h15` | `legacy/fed_h15_html` ([wave3FinExtractFedH15HTML](../../../wave3_finance.go#L733-L907)) | Migrate me: `needs-primitive:html-table-kv` |
-| `html` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/datadownload/Choose.aspx` | `legacy/fed_h15_html` ([wave3FinExtractFedH15HTML](../../../wave3_finance.go#L733-L907)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/datadownload/Output.aspx` | `legacy/fed_h15_csv` ([FormatWave3FinanceTextDoc](../../../wave3_finance.go#L261-L273)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses multi-row Federal Reserve H.15 metadata header rows (Series Description, Unit, Multiplier, Unique Identifier) before observation rows. |
+| `html` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/releases/h15` | `legacy/fed_h15_html` ([wave3FinExtractFedH15HTML](../../../wave3_finance.go#L703-L877)) | Migrate me: `needs-primitive:html-table-kv` — Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards. |
+| `html` | `fed-h15-datadownload` | hosts: `www.federalreserve.gov, federalreserve.gov`, prefix: `/datadownload/Choose.aspx` | `legacy/fed_h15_html` ([wave3FinExtractFedH15HTML](../../../wave3_finance.go#L703-L877)) | Migrate me: `needs-primitive:html-table-kv` — Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards. |
 
 ## Fixtures & Testing
 

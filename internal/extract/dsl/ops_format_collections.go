@@ -1,9 +1,11 @@
 package dsl
 
 import (
+	"encoding/json"
 	"fmt"
 	stdhtml "html"
 	"math"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -218,6 +220,23 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 	if spec != nil {
 		ds = *spec
 	}
+	if ds.Output == "isoDateKeepTime" {
+		s := strings.TrimSpace(ScalarToString(raw))
+		if len(s) > 10 && s[4] == '-' && s[7] == '-' {
+			for _, layout := range []string{
+				time.RFC3339,
+				time.RFC3339Nano,
+				"2006-01-02T15:04:05-0700",
+				"2006-01-02T15:04:05.999999999-0700",
+				"2006-01-02T15:04:05",
+				"2006-01-02 15:04:05",
+			} {
+				if _, err := time.Parse(layout, s); err == nil {
+					return capScalarOutput(s)
+				}
+			}
+		}
+	}
 	t, ok := ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
 	if !ok {
 		if ds.OnInvalid == "keep" {
@@ -225,8 +244,18 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 		}
 		return ""
 	}
+	utc := t.UTC()
+	if ds.Output == "isoDateOrDateTime" {
+		if utc.Hour() == 0 && utc.Minute() == 0 && utc.Second() == 0 {
+			return utc.Format("2006-01-02")
+		}
+		return utc.Format("2006-01-02T15:04:05Z")
+	}
+	if ds.Output == "isoDateKeepTime" {
+		return utc.Format("2006-01-02")
+	}
 	outLayout := normalizeDateLayout(ds.Output)
-	return t.UTC().Format(outLayout)
+	return utc.Format(outLayout)
 }
 
 var currencySymbolsByISO = map[string]string{
@@ -1280,10 +1309,70 @@ func EvalSum(raw any, fieldPath string) (float64, bool) {
 
 // ── Stage 2.7: Unified Variable & Chained Pipeline Evaluator ────────────────────────────────────
 
+func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]map[string]any, int) {
+	if spec == nil {
+		return nil, 0
+	}
+	keyField := spec.KeyField
+	if keyField == "" {
+		keyField = "key"
+	}
+	for _, p := range spec.Paths {
+		m, ok := GetByDotPath(rootObj, p).(map[string]any)
+		if !ok || len(m) == 0 {
+			continue
+		}
+		keys := sortedMapKeys(m)
+		totalLen := len(keys)
+		capLen := minInt(len(keys), MaxCollectionItems)
+		rows := make([]map[string]any, 0, capLen)
+		for _, k := range keys[:capLen] {
+			sub, isSub := m[k].(map[string]any)
+			if !isSub {
+				continue
+			}
+			cloned := make(map[string]any, len(sub)+1)
+			for sk, sv := range sub {
+				cloned[sk] = sv
+			}
+			cloned[keyField] = k
+			rows = append(rows, cloned)
+		}
+		return rows, totalLen
+	}
+	return nil, 0
+}
+
+func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) string {
+	t := strings.TrimSpace(raw)
+	if t == "" || strings.HasPrefix(t, "#") || isDangerousLinkDestination(t) {
+		return ""
+	}
+	if strings.HasPrefix(t, "https://") {
+		if isSafePublicHTTPSURL(t, hooks) && !strings.ContainsAny(t, " \t\r\n<>()") {
+			return t
+		}
+		return ""
+	}
+	if baseURL != "" {
+		bu, err1 := url.Parse(strings.TrimSpace(baseURL))
+		ru, err2 := url.Parse(t)
+		if err1 == nil && err2 == nil {
+			abs := bu.ResolveReference(ru).String()
+			if isSafePublicHTTPSURL(abs, hooks) && !strings.ContainsAny(abs, " \t\r\n<>()") {
+				return abs
+			}
+		}
+	}
+	return ""
+}
+
 func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
 	var rawArr []map[string]any
 	if cp.ParallelArrays != nil {
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, cp.Limit)
+	} else if cp.ObjectEntries != nil {
+		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" {
 		if got, isA := GetByDotPath(rootObj, cp.ArrayPath).([]any); isA {
 			capLen := minInt(len(got), MaxCollectionItems)
@@ -1321,6 +1410,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 
 		case "path":
 			cur = GetByDotPath(cur, st.Path)
+
+		case "resolveUrl":
+			cur = resolveSafePublicHTTPSURL(ScalarToString(cur), origURL, opts.Sanitizer)
 
 		case "split":
 			parts := SplitLinear(ScalarToString(cur), st.Sep, st.Limit)
@@ -1442,7 +1534,11 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			if st.Path != "" {
 				target = GetByDotPath(activeObj, st.Path)
 			}
-			cur = strconv.Itoa(EvalCount(target))
+			if target == nil {
+				cur = ""
+			} else {
+				cur = strconv.Itoa(EvalCount(target))
+			}
 
 		case "sum":
 			target := cur
@@ -1506,6 +1602,11 @@ func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOpt
 	}
 
 	switch spec.Format {
+	case "raw_scalar":
+		if jn, isJN := raw.(json.Number); isJN {
+			return jn.String()
+		}
+		return ScalarToString(raw)
 	case "int_comma":
 		if f, ok := ValueToFloat(raw); ok {
 			return formatIntComma(int64(math.Round(f)))
@@ -1863,7 +1964,15 @@ func evalStage2Var(
 		// 1. Standard JSON/Map paths (when Steps begins with non-scalar ops like parseJson/count/sum, pass raw value directly!)
 		var rawSelected any
 		hasRawSelected := false
-		if len(spec.Paths) > 0 {
+		if len(spec.FirstMatchingObjectKey) > 0 {
+			for _, candKey := range spec.FirstMatchingObjectKey {
+				if m, isM := GetByDotPath(activeObj, candKey).(map[string]any); isM && len(m) > 0 {
+					val = candKey
+					break
+				}
+			}
+		}
+		if val == "" && len(spec.Paths) > 0 {
 			for _, p := range spec.Paths {
 				raw := GetByDotPath(activeObj, p)
 				if raw == nil {
@@ -1903,6 +2012,32 @@ func evalStage2Var(
 				if formatted != "" {
 					val = formatted
 					break
+				}
+			}
+		}
+		if val == "" && !hasRawSelected && len(spec.QueryParams) > 0 && origURL != "" {
+			if u, err := url.Parse(strings.TrimSpace(origURL)); err == nil {
+				q := u.Query()
+				for _, qk := range spec.QueryParams {
+					if qv := strings.TrimSpace(q.Get(qk)); qv != "" {
+						val = qv
+						break
+					}
+				}
+			}
+		}
+		if val == "" && !hasRawSelected && spec.URLPathSegment != nil && origURL != "" {
+			if u, err := url.Parse(strings.TrimSpace(origURL)); err == nil {
+				trimmedPath := strings.Trim(u.Path, "/")
+				if trimmedPath != "" {
+					parts := strings.Split(trimmedPath, "/")
+					segIdx := *spec.URLPathSegment
+					if segIdx < 0 {
+						segIdx = len(parts) + segIdx
+					}
+					if segIdx >= 0 && segIdx < len(parts) {
+						val = strings.TrimSpace(parts[segIdx])
+					}
 				}
 			}
 		}

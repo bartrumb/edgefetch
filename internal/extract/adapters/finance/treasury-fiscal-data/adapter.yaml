@@ -24,6 +24,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/treasury_fiscal_json
+    justification: "Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting."
 
   - match:
       hosts:
@@ -36,6 +37,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/treasury_fiscal_json
+    justification: "Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting."
 
 htmlRoutes:
   - id: treasury-fiscal-data
@@ -44,3 +46,4 @@ htmlRoutes:
         - fiscaldata.treasury.gov
       exactSegments: false
     uses: legacy/treasury_fiscal_html
+    justification: "Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS."

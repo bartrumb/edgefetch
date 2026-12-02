@@ -18,8 +18,8 @@ U.S. Bureau of Economic Analysis apps.bea.gov JSON API adapter (NIPA/GDP/Regiona
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bea` | hosts: `apps.bea.gov`, equals: `/api/data, /API/data, /api/data/, /API/data/` | `legacy/bea_json` ([wave2cEconFormatBeaJSON](../../../wave2c_econ.go#L738-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `bea` | hosts: `bea.gov, www.bea.gov` | `legacy/bea_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L2039-L2100)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `bea` | hosts: `apps.bea.gov`, equals: `/api/data, /API/data, /api/data/, /API/data/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `bea` | hosts: `bea.gov, www.bea.gov` | `legacy/bea_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal statistical HTML table/JSON-LD fallback extractor (wave2cEconExtractGenericGovHTML) with BLS and EIA. |
 
 ## Fixtures & Testing
 

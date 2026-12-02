@@ -123,16 +123,19 @@ type VariantSpec struct {
 
 // ShapePredicate tests payload or URL shape in O(1) / linear bounded time (`multi-shape-dispatch`).
 type ShapePredicate struct {
-	HasPath        string   `json:"hasPath,omitempty"`
-	PathEquals     *PathEq  `json:"pathEquals,omitempty"`
-	IsArray        string   `json:"isArray,omitempty"`        // "" checks root, non-empty checks dot-path
-	CheckRootArray bool     `json:"checkRootArray,omitempty"` // true when IsArray == "" should test root array
-	NonEmptyArray  string   `json:"nonEmptyArray,omitempty"`
-	JSONLdType     string   `json:"jsonLdType,omitempty"`
-	CSSExists      string   `json:"cssExists,omitempty"`
-	ProbeContains  []string `json:"probeContains,omitempty"` // case-insensitive match within 64 KiB prefix
-	URLPathPrefix  string   `json:"urlPathPrefix,omitempty"`
-	ParamEquals    *PathEq  `json:"paramEquals,omitempty"`
+	HasPath             string   `json:"hasPath,omitempty"`
+	HasAnyPath          []string `json:"hasAnyPath,omitempty"`
+	NonEmptyObjectPaths []string `json:"nonEmptyObjectPaths,omitempty"`
+	PathEquals          *PathEq  `json:"pathEquals,omitempty"`
+	IsArray             string   `json:"isArray,omitempty"`        // "" checks root, non-empty checks dot-path
+	CheckRootArray      bool     `json:"checkRootArray,omitempty"` // true when IsArray == "" should test root array
+	NonEmptyArray       string   `json:"nonEmptyArray,omitempty"`
+	JSONLdType          string   `json:"jsonLdType,omitempty"`
+	CSSExists           string   `json:"cssExists,omitempty"`
+	ProbeContains       []string `json:"probeContains,omitempty"` // case-insensitive match within 64 KiB prefix
+	URLPathPrefix       string   `json:"urlPathPrefix,omitempty"`
+	URLContains         string   `json:"urlContains,omitempty"`
+	ParamEquals         *PathEq  `json:"paramEquals,omitempty"`
 }
 
 // PathEq pairs a path or key with an expected string value.
@@ -317,14 +320,15 @@ type GuardSpec struct {
 	PathExemptions          []string `json:"pathExemptions,omitempty"`
 
 	// Negative JSON error-envelope guard (`status >= 400`, `success == false`, `{ error, errors, fault }`).
-	RejectJSONError       bool            `json:"rejectJsonError,omitempty"`
-	RejectIfFieldTruthy   string          `json:"rejectIfFieldTruthy,omitempty"`
-	RequireFieldEquals    *PathEq         `json:"requireFieldEquals,omitempty"`
-	RequireArrayItemField *ArrayFieldGate `json:"requireArrayItemField,omitempty"`
-	RequireFields         []string        `json:"requireFields,omitempty"`
-	RequireAnyFields      []string        `json:"requireAnyFields,omitempty"`
-	RequireVars           []string        `json:"requireVars,omitempty"`
-	RequireBulletsOrVars  []string        `json:"requireBulletsOrVars,omitempty"`
+	RejectJSONError        bool            `json:"rejectJsonError,omitempty"`
+	RejectIfFieldTruthy    string          `json:"rejectIfFieldTruthy,omitempty"`
+	RejectIfAnyFieldTruthy []string        `json:"rejectIfAnyFieldTruthy,omitempty"`
+	RequireFieldEquals     *PathEq         `json:"requireFieldEquals,omitempty"`
+	RequireArrayItemField  *ArrayFieldGate `json:"requireArrayItemField,omitempty"`
+	RequireFields          []string        `json:"requireFields,omitempty"`
+	RequireAnyFields       []string        `json:"requireAnyFields,omitempty"`
+	RequireVars            []string        `json:"requireVars,omitempty"`
+	RequireBulletsOrVars   []string        `json:"requireBulletsOrVars,omitempty"`
 }
 
 // ArrayFieldGate requires `ArrayPath` to be an array and (if non-empty) its first element's `Field` to be truthy.
@@ -384,15 +388,18 @@ type RegexExtractSpec struct {
 // VarSpec extracts and transforms a Stage 2 variable across ANY Stage 1 source.
 type VarSpec struct {
 	// Value selectors (work across JSON, Hydration, XML, CSV, and HTML Embedded/JSON-LD):
-	Paths               []string             `json:"paths,omitempty"`
-	CoalesceVars        []string             `json:"coalesceVars,omitempty"`
-	Literal             string               `json:"literal,omitempty"`
-	DynamicKeyPath      *DynamicKeyPathSpec  `json:"dynamicKeyPath,omitempty"`
-	NestedSubValues     *NestedSubValuesSpec `json:"nestedSubValues,omitempty"`
-	TocHeading          string               `json:"tocHeading,omitempty"`
-	FindInArrayLang     *FindLangSpec        `json:"findInArrayLang,omitempty"`
-	PreferWhere         *PreferWhereSpec     `json:"preferWhere,omitempty"`
-	FirstNonMatchingKey string               `json:"firstNonMatchingKey,omitempty"`
+	Paths                  []string             `json:"paths,omitempty"`
+	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
+	Literal                string               `json:"literal,omitempty"`
+	QueryParams            []string             `json:"queryParams,omitempty"`
+	URLPathSegment         *int                 `json:"urlPathSegment,omitempty"`
+	FirstMatchingObjectKey []string             `json:"firstMatchingObjectKey,omitempty"`
+	DynamicKeyPath         *DynamicKeyPathSpec  `json:"dynamicKeyPath,omitempty"`
+	NestedSubValues        *NestedSubValuesSpec `json:"nestedSubValues,omitempty"`
+	TocHeading             string               `json:"tocHeading,omitempty"`
+	FindInArrayLang        *FindLangSpec        `json:"findInArrayLang,omitempty"`
+	PreferWhere            *PreferWhereSpec     `json:"preferWhere,omitempty"`
+	FirstNonMatchingKey    string               `json:"firstNonMatchingKey,omitempty"`
 
 	// HTML DOM / Meta / JSON-LD selectors (when Source.Kind == "html"):
 	EmbeddedPaths    []string          `json:"embeddedPaths,omitempty"`
@@ -458,7 +465,7 @@ type VarSpec struct {
 // StepSpec represents one composable Stage 2 transformation step (`max 16` per pipeline).
 type StepSpec struct {
 	// Op is one of:
-	//   "parseJson", "path",
+	//   "parseJson", "path", "resolveUrl",
 	//   "split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
 	//   "truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 	//   "coalesce", "lookup", "when", "boolMap",
@@ -574,9 +581,17 @@ type UnitFormatSpec struct {
 
 // ── Stage 2: Collection / Array Operators (`maxItems <= 2000`) ──────────────────────────────────
 
+// ObjectEntriesSpec iterates sorted keys of the first non-empty object map at `Paths` (`<= MaxCollectionItems`),
+// cloning each `map[string]any` entry with `KeyField` set to its map key.
+type ObjectEntriesSpec struct {
+	Paths    []string `json:"paths"`
+	KeyField string   `json:"keyField,omitempty"` // defaults to "key"
+}
+
 // CollectionPipelineSpec transforms a source array into a filtered/deduped/sorted/sliced collection or aggregate.
 type CollectionPipelineSpec struct {
 	ArrayPath      string              `json:"arrayPath,omitempty"`
+	ObjectEntries  *ObjectEntriesSpec  `json:"objectEntries,omitempty"`
 	ParallelArrays *ParallelArraysSpec `json:"parallelArrays,omitempty"`
 	Filter         *FilterSpec         `json:"filter,omitempty"`
 	DedupeBy       *DedupeSpec         `json:"dedupeBy,omitempty"`
@@ -686,15 +701,17 @@ type EmitSpec struct {
 	LinkTemplates            []string          `json:"linkTemplates,omitempty"`
 	PreserveBodyLinksFromVar string            `json:"preserveBodyLinksFromVar,omitempty"`
 	RecordFields             map[string]string `json:"recordFields,omitempty"`
+	KeepEmptyRecordFields    bool              `json:"keepEmptyRecordFields,omitempty"`
 	Pagination               *PaginationSpec   `json:"pagination,omitempty"`
 }
 
 // BulletSpec renders `- **<Label>**: <Template>` in Bullets or `**<Label>**: <Template>` in MetaLine.
 type BulletSpec struct {
-	Label     string `json:"label,omitempty"`
-	Template  string `json:"template"`
-	WhenVar   string `json:"whenVar,omitempty"`
-	UnlessVar string `json:"unlessVar,omitempty"`
+	Label           string `json:"label,omitempty"`
+	Template        string `json:"template"`
+	WhenVar         string `json:"whenVar,omitempty"`
+	UnlessVar       string `json:"unlessVar,omitempty"`
+	ColonInsideBold bool   `json:"colonInsideBold,omitempty"`
 }
 
 // KVTableSpec renders an object or `<dl>`/`<table>` KV map as a 2-column GFM table (`#14`).
@@ -724,6 +741,7 @@ type TableColumnSpec struct {
 	Code            bool     `json:"code,omitempty"`
 	SliceMax        int      `json:"sliceMax,omitempty"`
 	StrictHTTPSLink bool     `json:"strictHttpsLink,omitempty"` // v1 XML items_table `[{label}]({url})` parity
+	EmptyValue      *string  `json:"emptyValue,omitempty"`
 }
 
 // TreeCommentsSpec renders bounded nested comment trees.
@@ -753,6 +771,8 @@ type SectionSpec struct {
 
 	// Collection source & inline Stage 2 operators:
 	ArrayPath            string              `json:"arrayPath,omitempty"`
+	SingleObjectPath     string              `json:"singleObjectPath,omitempty"`
+	ObjectEntries        *ObjectEntriesSpec  `json:"objectEntries,omitempty"`
 	ParallelArrays       *ParallelArraysSpec `json:"parallelArrays,omitempty"`
 	ListArrayPath        string              `json:"listArrayPath,omitempty"`
 	SubsectionsArrayPath string              `json:"subsectionsArrayPath,omitempty"`
@@ -766,15 +786,17 @@ type SectionSpec struct {
 	FailIfEmptyRows      bool                `json:"failIfEmptyRows,omitempty"` // v1 XML items_table parity when rows == 0
 
 	// Row variables & output formats:
-	ItemVars        map[string]VarSpec `json:"itemVars,omitempty"`
-	RequireItemVar  string             `json:"requireItemVar,omitempty"`
-	Columns         []TableColumnSpec  `json:"columns,omitempty"`
-	ItemTemplate    string             `json:"itemTemplate,omitempty"`
-	IndentField     string             `json:"indentField,omitempty"`
-	IndentOffset    int                `json:"indentOffset,omitempty"`
-	MaxIndent       int                `json:"maxIndent,omitempty"`
-	CollectLinkVars []string           `json:"collectLinkVars,omitempty"`
-	RecordFields    map[string]string  `json:"recordFields,omitempty"`
+	ItemVars              map[string]VarSpec `json:"itemVars,omitempty"`
+	RequireItemVar        string             `json:"requireItemVar,omitempty"`
+	Columns               []TableColumnSpec  `json:"columns,omitempty"`
+	ItemTemplate          string             `json:"itemTemplate,omitempty"`
+	ItemBlockTemplate     string             `json:"itemBlockTemplate,omitempty"`
+	IndentField           string             `json:"indentField,omitempty"`
+	IndentOffset          int                `json:"indentOffset,omitempty"`
+	MaxIndent             int                `json:"maxIndent,omitempty"`
+	CollectLinkVars       []string           `json:"collectLinkVars,omitempty"`
+	RecordFields          map[string]string  `json:"recordFields,omitempty"`
+	KeepEmptyRecordFields bool               `json:"keepEmptyRecordFields,omitempty"`
 
 	// Subsections rendering:
 	SubsectionHeadingTemplate    string   `json:"subsectionHeadingTemplate,omitempty"`
@@ -799,16 +821,21 @@ type CodeByPathSpec struct {
 
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
-	TotalPath      string `json:"totalPath,omitempty"`
-	NextCursorPath string `json:"nextCursorPath,omitempty"`
-	CursorMode     string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
-	IDField        string `json:"idField,omitempty"`
+	TotalPath           string `json:"totalPath,omitempty"`
+	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
+	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
+	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
+	NextCursorPath      string `json:"nextCursorPath,omitempty"`
+	CursorMode          string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
+	IDField             string `json:"idField,omitempty"`
 }
 
 // ── Shared Bounded Value Navigation Helpers ─────────────────────────────────────────────────────
 
 // GetByDotPath navigates nested `map[string]any` and `[]any` values using dot-separated segments
 // AND bracket indices (both `items.0.title` and `items[0].title` or `[0].title` are supported in O(pathLen)).
+// Keys containing literal `.` (e.g. `"01. symbol"`) are resolved via direct map lookup when the remaining
+// suffix matches an existing property on the current object.
 func GetByDotPath(root any, dotPath string) any {
 	if dotPath == "" || root == nil {
 		return root
@@ -820,6 +847,11 @@ func GetByDotPath(root any, dotPath string) any {
 		if dotPath[i] == '.' {
 			i++
 			continue
+		}
+		if typedMap, isMap := cur.(map[string]any); isMap {
+			if direct, exists := typedMap[dotPath[i:]]; exists {
+				return direct
+			}
 		}
 		if dotPath[i] == '[' {
 			closeRel := strings.IndexByte(dotPath[i+1:], ']')

@@ -125,7 +125,6 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
-		"finra_brokercheck_html",
 		"pacer_case_locator_html",
 		"state_court_portals_html",
 	}
@@ -136,6 +135,24 @@ func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 		if getExternalHTMLModeLazy(m) == nil {
 			t.Fatalf("RegisterExternalHTMLModeLazy missing mode %q", m)
 		}
+	}
+
+	// FINRA BrokerCheck HTML route migrated to pure-data dsl:2 (mode: dsl_v2)
+	finraRaw, errFinra := os.ReadFile(resolveManifestPath("finra-brokercheck"))
+	if errFinra != nil {
+		t.Fatalf("read finra-brokercheck.yaml: %v", errFinra)
+	}
+	finraManifest, errFinraP := ParseDeclarativeYAMLManifest(finraRaw)
+	if errFinraP != nil {
+		t.Fatalf("parse finra-brokercheck.yaml: %v", errFinraP)
+	}
+	finraHTML := `<!doctype html><html><head><title>GOLDMAN SACHS &amp; CO. LLC | BrokerCheck</title></head><body><h1>GOLDMAN SACHS &amp; CO. LLC</h1><main><p>Registered broker-dealer and investment adviser summary report with CRD #361 regulatory disclosures.</p></main></body></html>`
+	finraHTMLRes, okFinraHTML := ExtractHTMLOnManifest(finraManifest, finraHTML, "https://brokercheck.finra.org/firm/summary/361", "", nil)
+	if !okFinraHTML || finraHTMLRes == nil || finraHTMLRes.Title != "GOLDMAN SACHS & CO. LLC" || !strings.Contains(finraHTMLRes.Markdown, "CRD #361") {
+		t.Fatalf("finra-brokercheck dsl_v2 HTML failed: ok=%v res=%+v", okFinraHTML, finraHTMLRes)
+	}
+	if _, okFinraShell := ExtractHTMLOnManifest(finraManifest, `<!doctype html><html><head><title>BrokerCheck</title></head><body><app-root></app-root></body></html>`, "https://brokercheck.finra.org/firm/summary/361", "", nil); okFinraShell {
+		t.Fatalf("finra-brokercheck dsl_v2 HTML must reject empty <app-root> CSR shell")
 	}
 
 	// 1. Costco Product JSON-LD + Sam's Club __NEXT_DATA__ + invalid GTIN rejected
@@ -328,11 +345,10 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			if !ok || (fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL) {
 				t.Fatalf("%s twin mismatch: ok=%v m=%+v", slug, ok, m)
 			}
-			out, okDoc := FormatWave2UpgradedJSONMode(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
-			if !okDoc {
-				t.Fatalf("%s FormatWave2UpgradedJSONMode failed", slug)
+			doc, okDoc := FormatTwinOnManifest(manifest, fx.InputURL, fx.MockPayload, fx.InputURL)
+			if !okDoc || doc == nil {
+				t.Fatalf("%s FormatTwinOnManifest failed", slug)
 			}
-			doc := wave2UpgradedDecodeDoc(t, out)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, doc.Title, fx.ExpectTitleIncludes)
 			}
@@ -348,7 +364,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 					}
 					continue
 				}
-				if _, okNeg := FormatWave2UpgradedJSONMode(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
+				if _, okNeg := FormatTwinOnManifest(manifest, fx.InputURL, nc.Payload, fx.InputURL); okNeg {
 					t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
 				}
 			}

@@ -19,7 +19,7 @@ Extracts public rental unit listings, rent pricing, bed/bath counts, and detail 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `pm-listing-widgets` | `*` | `legacy/pm_listing_widgets_html` ([wave3PRIRExtractPMWidgetsHTML](../../../wave3_prop_rest_ir.go#L609-L750)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `pm-listing-widgets` | `*` | `legacy/pm_listing_widgets_html` ([wave3PRIRExtractPMWidgetsHTML](../../../wave3_prop_rest_ir.go#L581-L722)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

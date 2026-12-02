@@ -20,8 +20,8 @@ Extracts Notified/Intrado (wd_newsfeed), Equisolve, and Nasdaq IR investor relat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ir-portal-pack` | `*` \| `*` \| prefix: `/rss/` | `legacy/ir_portal_rss_xml` ([FormatWave3PropRestIRTextDoc](../../../wave3_prop_rest_ir.go#L290-L300)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `ir-portal-pack` | `*` | `legacy/ir_portal_pack_html` ([wave3PRIRExtractIRPortalPackHTML](../../../wave3_prop_rest_ir.go#L2028-L2160)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `ir-portal-pack` | `*` \| `*` \| prefix: `/rss/` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `ir-portal-pack` | `*` | `legacy/ir_portal_pack_html` ([wave3PRIRExtractIRPortalPackHTML](../../../wave3_prop_rest_ir.go#L1881-L2013)) | Migrate me: `needs-primitive:html-select-all` — Probes Notified/Intrado (wd_newsfeed), Nasdaq IR (nir-widget), and Equisolve DOM markers with RSS <link> discovery and JSON-LD Corporation fallback. |
 
 ## Fixtures & Testing
 

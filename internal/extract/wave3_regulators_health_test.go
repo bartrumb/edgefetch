@@ -442,7 +442,14 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 			}
 			var out string
 			var okFmt bool
-			if tm.RouteExtractTextMode() != "" {
+			if tm.route.DSLV2 != nil {
+				if doc, okD := FormatTwinOnManifest(m, fx.InputURL, fx.MockPayload, fx.InputURL); okD && doc != nil {
+					if rawB, errM := json.Marshal(doc); errM == nil {
+						out = string(rawB)
+						okFmt = true
+					}
+				}
+			} else if tm.RouteExtractTextMode() != "" {
 				out, okFmt = FormatWave3RegulatorsHealthTextMode(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 			} else {
 				out, okFmt = FormatWave3RegulatorsHealthJSONMode(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
@@ -460,7 +467,9 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 					continue
 				}
 				var okNeg bool
-				if tm.RouteExtractTextMode() != "" {
+				if tm.route.DSLV2 != nil {
+					_, okNeg = FormatTwinOnManifest(m, fx.InputURL, nc.Payload, fx.InputURL)
+				} else if tm.RouteExtractTextMode() != "" {
 					_, okNeg = FormatWave3RegulatorsHealthTextMode(tm.RouteExtractTextMode(), nc.Payload, tm.params, fx.InputURL)
 				} else {
 					_, okNeg = FormatWave3RegulatorsHealthJSONMode(tm.ExtractMode(), []byte(nc.Payload), tm.params, fx.InputURL)

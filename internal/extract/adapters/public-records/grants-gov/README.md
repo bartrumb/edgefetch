@@ -18,9 +18,9 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1121-L1248)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1121-L1248)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1112-L1239)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1112-L1239)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

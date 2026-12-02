@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/msrb_emma_html
+    justification: "Extracts municipal bond CUSIPs, coupon/maturity/par specs, and Official Statement PDF links across EMMA disclosure tables."

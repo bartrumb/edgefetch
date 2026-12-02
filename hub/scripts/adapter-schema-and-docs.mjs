@@ -104,12 +104,12 @@ export const VALID_COMMERCE_MODES = new Set([
 export const VALID_JSON_MODES = new Set([
   'adp_wfn_json', 'aem_model', 'airnow_json', 'algolia_search', 'amo_addon_json', 'anaconda_json',
   'ansible_galaxy_json', 'apis_guru_json', 'apple_podcast_lookup_json', 'arc_xp_ans', 'arcgis_hub_json',
-  'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'bea_json', 'beehiiv_api_json',
+  'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'beehiiv_api_json',
   'bestbuy_json', 'bgp_asn_ripe_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
   'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
   'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json', 'calendly_booking_json',
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
-  'cert_transparency_json', 'cfpb_complaints_json', 'changelog_roadmap_json', 'chronicling_america_json',
+  'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
   'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
   'coursedog_json', 'courtlistener_v4_json', 'coveo', 'coverart_archive_json', 'cpsc_ebike_incidents_json',
@@ -118,25 +118,25 @@ export const VALID_JSON_MODES = new Set([
   'dpla_json', 'ebay_json', 'ecfr_api_json', 'edx_course_json', 'eia_json', 'eightfold_board_json',
   'eightfold_job_json', 'endoflife_json', 'energy_star_json', 'epa_envirofacts_json', 'etsy_json',
   'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_ecfs_json', 'fcc_test_report_json',
-  'fcc_uls_json', 'fdic_bankfind_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
+  'fcc_uls_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
   'ffiec_cdr_json', 'fhfa_hpi_json', 'finra_brokercheck_json', 'first_epss_json', 'flathub_json',
-  'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fred_json', 'fueleconomy_json',
+  'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fueleconomy_json',
   'google_places_json', 'gov_wp_posts_json', 'grants_gov_json', 'gs1_us_json', 'gsa_site_scanning_json',
   'hathitrust_json', 'headless_cms_doc', 'healthcare_marketplace_json', 'hubspot_hubdb_json', 'hud_user_json',
   'ifixit_json', 'igdb_json', 'irs_teos_json', 'jira_public_json', 'judgeme_reviews', 'junar_tyler_json',
   'jwplayer_json', 'kaggle_json', 'khoros_message', 'klevu', 'kroger_json', 'laserfiche_doc_json',
   'laserfiche_folder_json', 'lastfm_json', 'launchpad_json', 'lemmy_json', 'libraries_io_json', 'loc_gov_json',
-  'manatal_jobs_json', 'market_quotes_json', 'mcp_registry_json', 'medicaid_nadac_json',
+  'manatal_jobs_json', 'mcp_registry_json', 'medicaid_nadac_json',
   'medlineplus_connect_json', 'medium_json', 'mitre_attack_index_json', 'mitre_cwe_json', 'mlb_statsapi_json',
   'municode_json', 'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
-  'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'ncua_json', 'neogov_json',
+  'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
   'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
   'peertube_json', 'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
-  'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'q4_ir_json', 'rdap_bootstrap_json',
+  'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
   'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',
@@ -163,7 +163,7 @@ export const VALID_TEXT_MODES = new Set([
   'company_newsroom_rss_xml', 'dailymed_spl_xml', 'dblp_xml', 'edge_cloud_changelog_xml', 'everycrs_csv',
   'exploit_db_csv', 'exploit_db_rss', 'fed_h15_csv', 'fhfa_hpi_csv', 'fpds_atom_xml', 'frontmatter_card',
   'fueleconomy_xml', 'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
-  'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'ir_portal_rss_xml', 'javadoc_element_list_text',
+  'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'javadoc_element_list_text',
   'kml_placemarks', 'medium_rss_xml', 'medium_xssi_json', 'medlineplus_xml', 'mitre_attack_stix_bundle',
   'newsletter_rss_xml', 'newswire_rss_xml', 'npr_pbs_rss_xml', 'ofac_sdn_xml', 'opengtindb_text',
   'plain_markdown', 'product_feed_discovery_xml', 'public_share_csv', 'security_txt_text', 'usgs_water_rdb',
@@ -201,7 +201,7 @@ export const VALID_UNIVERSAL_ENGINES = new Set([
 export const DSL_V2_SOURCE_KINDS = new Set(['json', 'html', 'hydration', 'xml', 'delimited', 'text']);
 
 export const DSL_V2_STEP_OPS = new Set([
-  'parseJson', 'path',
+  'parseJson', 'path', 'resolveUrl',
   'split', 'join', 'replaceLiteral', 'trimPrefix', 'trimSuffix', 'stripFrontmatter',
   'truncate', 'case', 'slugToTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
   'coalesce', 'lookup', 'when', 'boolMap',
@@ -219,8 +219,8 @@ export const DSL_V2_SCHEMA_KEYS = {
   spec: new Set(['dsl', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
   variant: new Set(['when', 'extract']),
   shapePredicate: new Set([
-    'hasPath', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
-    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'paramEquals',
+    'hasPath', 'hasAnyPath', 'nonEmptyObjectPaths', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
+    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'urlContains', 'paramEquals',
   ]),
   pathEq: new Set(['path', 'value']),
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
@@ -252,11 +252,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404']),
   guard: new Set([
     'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
-    'rejectJsonError', 'rejectIfFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
+    'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
-  collection: new Set(['arrayPath', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit']),
+  objectEntries: new Set(['paths', 'keyField']),
+  collection: new Set(['arrayPath', 'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit']),
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
@@ -271,7 +272,8 @@ export const DSL_V2_SCHEMA_KEYS = {
   sortKey: new Set(['field', 'dir', 'type']),
   groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
   varSpec: new Set([
-    'paths', 'coalesceVars', 'literal', 'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
+    'paths', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
+    'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
     'findInArrayLang', 'preferWhere', 'firstNonMatchingKey',
     'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'stripRegexSuffix',
     'cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'regexExtract',
@@ -311,29 +313,29 @@ export const DSL_V2_SCHEMA_KEYS = {
     'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
     'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
     'sections', 'appendCurrentMdDelta', 'codeByPath',
-    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'pagination',
+    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'keepEmptyRecordFields', 'pagination',
   ]),
-  bullet: new Set(['label', 'template', 'whenVar', 'unlessVar']),
+  bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
   tableColumn: new Set([
     'header', 'paths', 'template', 'fallbackVar', 'format',
-    'outcomesField', 'pricesField', 'defaultOutcomes', 'stripPrefix', 'code', 'sliceMax', 'strictHttpsLink',
+    'outcomesField', 'pricesField', 'defaultOutcomes', 'stripPrefix', 'code', 'sliceMax', 'strictHttpsLink', 'emptyValue',
   ]),
   treeComments: new Set(['childrenPath', 'authorPath', 'htmlTextPath', 'maxDepth', 'maxItems']),
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
-    'arrayPath', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
+    'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
-    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'indentField', 'indentOffset', 'maxIndent',
-    'collectLinkVars', 'recordFields',
+    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'collectLinkVars', 'recordFields', 'keepEmptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
   ]),
   appendDelta: new Set(['baseVar', 'minExtraChars']),
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
-  pagination: new Set(['totalPath', 'nextCursorPath', 'cursorMode', 'idField']),
+  pagination: new Set(['totalPath', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
 };
 
 /**
@@ -624,6 +626,9 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
       if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
         throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
       }
+      if (cv.objectEntries !== undefined) {
+        assertKeysFn(cv.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${ctxPath}.collections.${ck}.objectEntries`);
+      }
       if (cv.parallelArrays !== undefined) {
         validateParallelArraysV2(cv.parallelArrays, `${ctxPath}.collections.${ck}.parallelArrays`, assertKeysFn);
       }
@@ -742,6 +747,7 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     }
     if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
     if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
+    if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
     if (sec.parallelArrays !== undefined) validateParallelArraysV2(sec.parallelArrays, `${secPath}.parallelArrays`, assertKeysFn);
     if (sec.filter !== undefined) validateFilterV2(sec.filter, `${secPath}.filter`, assertKeysFn, meta);
     if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
@@ -1664,8 +1670,8 @@ export function generateAdapterSchemaObject({
             type: 'object',
             additionalProperties: false,
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.emit, {
-              bullets: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
-              metaLine: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+              bullets: { type: 'array', items: { $ref: '#/$defs/DslV2BulletSpec' } },
+              metaLine: { type: 'array', items: { $ref: '#/$defs/DslV2BulletSpec' } },
               kvTables: {
                 type: 'array',
                 items: {
@@ -1694,6 +1700,18 @@ export function generateAdapterSchemaObject({
             }),
           },
           fallback: { $ref: '#/$defs/DslV2Spec' },
+        }),
+      },
+      DslV2BulletSpec: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['template'],
+        properties: propsFromSet(DSL_V2_SCHEMA_KEYS.bullet, {
+          label: { type: 'string' },
+          template: { type: 'string' },
+          whenVar: { type: 'string' },
+          unlessVar: { type: 'string' },
+          colonInsideBold: { type: 'boolean' },
         }),
       },
       DslV2Condition: {

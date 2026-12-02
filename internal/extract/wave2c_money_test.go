@@ -122,12 +122,24 @@ func TestWave2cMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 	}
 }
 
+func wave2cMoneyLoadManifest(t *testing.T, slug string) *DeclarativeAdapterManifest {
+	t.Helper()
+	raw, err := os.ReadFile(resolveManifestPath(slug))
+	if err != nil {
+		t.Fatalf("read %s manifest: %v", slug, err)
+	}
+	m, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatalf("parse %s manifest: %v", slug, err)
+	}
+	return m
+}
+
 func TestWave2cMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 	jsonModes := []string{
 		"fec_json", "senate_lda_json", "sam_gov_json", "grants_gov_json",
 		"fpds_sam_awards_json", "treasury_fiscal_json", "propublica_nonprofit_json",
-		"irs_teos_json", "fdic_bankfind_json", "ncua_json", "cfpb_complaints_json",
-		"opencorporates_json", "state_sos_json",
+		"irs_teos_json", "opencorporates_json", "state_sos_json",
 	}
 	for _, m := range jsonModes {
 		if !IsWave2cMoneyJSONMode(m) {
@@ -201,14 +213,20 @@ func TestWave2cMoneyModePredicatesAndJSONExtractors(t *testing.T) {
 	if md, ok := FormatWave2cMoneyJSONMode("irs_teos_json", []byte(`{"organizations":[{"ein":"521693387","name":"World Wildlife Fund Inc","city":"Washington","state":"DC","deductibilityStatus":"PC"}]}`), nil, "https://apps.irs.gov/app/eos/allSearch?ein=521693387"); !ok || !strings.Contains(md, "52-1693387") {
 		t.Fatalf("IRS TEOS JSON failed: ok=%v md=%s", ok, md)
 	}
-	if md, ok := FormatWave2cMoneyJSONMode("fdic_bankfind_json", []byte(`{"meta":{"total":1},"data":[{"data":{"CERT":3511,"NAME":"Wells Fargo Bank, National Association","CITY":"Sioux Falls","STALP":"SD","ASSET":1700000000}}]}`), nil, "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1"); !ok || !strings.Contains(md, "CERT #3511") {
-		t.Fatalf("FDIC JSON failed: ok=%v md=%s", ok, md)
+	fdicManifest := wave2cMoneyLoadManifest(t, "fdic-bankfind")
+	fdicURL := "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1"
+	if doc, ok := FormatTwinOnManifest(fdicManifest, fdicURL, `{"meta":{"total":1},"data":[{"data":{"CERT":3511,"NAME":"Wells Fargo Bank, National Association","CITY":"Sioux Falls","STALP":"SD","ASSET":1700000000}}]}`, fdicURL); !ok || doc == nil || !strings.Contains(doc.Markdown, "CERT #3511") {
+		t.Fatalf("FDIC dsl:2 failed: ok=%v doc=%+v", ok, doc)
 	}
-	if md, ok := FormatWave2cMoneyJSONMode("ncua_json", []byte(`{"charterNumber":"60006","creditUnionName":"Elevations Credit Union","city":"Boulder","state":"CO","assets":3200000000}`), nil, "https://mapping.ncua.gov/api/CreditUnionDetails/60006"); !ok || !strings.Contains(md, "60006") {
-		t.Fatalf("NCUA JSON failed: ok=%v md=%s", ok, md)
+	ncuaManifest := wave2cMoneyLoadManifest(t, "ncua-credit-unions")
+	ncuaURL := "https://mapping.ncua.gov/api/CreditUnionDetails/60006"
+	if doc, ok := FormatTwinOnManifest(ncuaManifest, ncuaURL, `{"charterNumber":"60006","creditUnionName":"Elevations Credit Union","city":"Boulder","state":"CO","assets":3200000000}`, ncuaURL); !ok || doc == nil || !strings.Contains(doc.Markdown, "60006") {
+		t.Fatalf("NCUA dsl:2 failed: ok=%v doc=%+v", ok, doc)
 	}
-	if md, ok := FormatWave2cMoneyJSONMode("cfpb_complaints_json", []byte(`{"hits":{"total":{"value":1},"hits":[{"_source":{"complaint_id":"3204968","company":"EQUIFAX, INC.","product":"Credit reporting","issue":"Incorrect information on your report","date_received":"2019-04-08"}}]}}`), nil, "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968"); !ok || !strings.Contains(md, "EQUIFAX, INC.") {
-		t.Fatalf("CFPB JSON failed: ok=%v md=%s", ok, md)
+	cfpbManifest := wave2cMoneyLoadManifest(t, "cfpb-complaints")
+	cfpbURL := "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968"
+	if doc, ok := FormatTwinOnManifest(cfpbManifest, cfpbURL, `{"hits":{"total":{"value":1},"hits":[{"_source":{"complaint_id":"3204968","company":"EQUIFAX, INC.","product":"Credit reporting","issue":"Incorrect information on your report","date_received":"2019-04-08"}}]}}`, cfpbURL); !ok || doc == nil || !strings.Contains(doc.Markdown, "EQUIFAX, INC.") {
+		t.Fatalf("CFPB dsl:2 failed: ok=%v doc=%+v", ok, doc)
 	}
 	if md, ok := FormatWave2cMoneyJSONMode("opencorporates_json", []byte(`{"results":{"company":{"name":"DEMO CORPS HOLDINGS, LLC","company_number":"3857729","jurisdiction_code":"us_de","incorporation_date":"2004-09-21","current_status":"Active"}}}`), nil, "https://api.opencorporates.com/v0.4/companies/us_de/3857729"); !ok || !strings.Contains(md, "3857729") {
 		t.Fatalf("OpenCorporates JSON failed: ok=%v md=%s", ok, md)
@@ -281,15 +299,26 @@ func TestWave2cMoneyHTMLAndNegativeRejections(t *testing.T) {
 		{"treasury_fiscal_json", `{"data":[]}`},
 		{"propublica_nonprofit_json", `{"error":"Organization not found"}`},
 		{"irs_teos_json", `{"organizations":[]}`},
-		{"fdic_bankfind_json", `{"data":[]}`},
-		{"ncua_json", `{"error":"Not found"}`},
-		{"cfpb_complaints_json", `{"hits":{"total":{"value":0},"hits":[]}}`},
 		{"opencorporates_json", `{"error":{"message":"Invalid Api Token. Please check your OpenCorporates account"}}`},
 		{"state_sos_json", `{"rows":{}}`},
 	}
 	for _, tc := range negJSONCases {
 		if md, ok := FormatWave2cMoneyJSONMode(tc.mode, []byte(tc.body), nil, "https://example.gov/"); ok || md != "" {
 			t.Fatalf("expected %s to reject negative JSON %s, got md=%q", tc.mode, tc.body, md)
+		}
+	}
+	for _, tc := range []struct {
+		slug string
+		url  string
+		body string
+	}{
+		{"fdic-bankfind", "https://api.fdic.gov/banks/institutions?limit=1", `{"data":[]}`},
+		{"ncua-credit-unions", "https://mapping.ncua.gov/api/CreditUnionDetails/60006", `{"error":"Not found"}`},
+		{"cfpb-complaints", "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968", `{"hits":{"total":{"value":0},"hits":[]}}`},
+	} {
+		m := wave2cMoneyLoadManifest(t, tc.slug)
+		if doc, ok := FormatTwinOnManifest(m, tc.url, tc.body, tc.url); ok || doc != nil {
+			t.Fatalf("expected %s dsl:2 to reject negative JSON %s, got doc=%+v", tc.slug, tc.body, doc)
 		}
 	}
 

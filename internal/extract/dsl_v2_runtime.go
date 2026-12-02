@@ -121,7 +121,7 @@ func isKnownJSONModeGo(mode string) bool {
 		IsWave2dJobsJSONMode(mode) || IsWave2dDevJSONMode(mode) || IsWave2dLocalJSONMode(mode) ||
 		IsWave2dSportsMiscJSONMode(mode) || IsRound2JSONMode(mode) || IsBoschEbikeErrorCodeJSONMode(mode) ||
 		IsWave2UpgradedJSONMode(mode) || IsWave3GovJSONMode(mode) || IsWave3EduJSONMode(mode) ||
-		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) || IsWave3PropRestIRJSONMode(mode) ||
+		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) ||
 		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
 		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
 		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) || IsWave3CyclingOEMsJSONMode(mode) ||
@@ -339,7 +339,7 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 	}
 	for si, st := range v.Steps {
 		switch st.Op {
-		case "parseJson", "path",
+		case "parseJson", "path", "resolveUrl",
 			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
 			"truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",

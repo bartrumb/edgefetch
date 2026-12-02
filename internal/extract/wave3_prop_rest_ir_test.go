@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -142,29 +143,45 @@ func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
 }
 
 func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
-	// #259 q4_ir_json PressRelease + Event + empty rejection
+	// #259 q4-ir dsl:2 PressRelease + Event + empty rejection
+	q4Raw, errQ4 := os.ReadFile(resolveManifestPath("q4-ir"))
+	if errQ4 != nil {
+		t.Fatalf("read q4-ir.yaml: %v", errQ4)
+	}
+	q4Manifest, errQ4P := ParseDeclarativeYAMLManifest(q4Raw)
+	if errQ4P != nil {
+		t.Fatalf("parse q4-ir.yaml: %v", errQ4P)
+	}
 	q4PR := `{"GetPressReleaseListResult":[{"Headline":"Q4 Systems Reports Record Q3","PressReleaseDate":"11/12/2026 08:00:00","LinkToDetailPage":"https://mtr.q4web.com/news/q3","ShortBody":"Revenue up 24% YoY."}]}`
-	prDoc, ok := FormatWave3PropRestIRJSONDoc("q4_ir_json", []byte(q4PR), nil, "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList")
+	prURL := "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList"
+	prDoc, ok := FormatTwinOnManifest(q4Manifest, prURL, q4PR, prURL)
 	if !ok || prDoc == nil || !strings.Contains(prDoc.Markdown, "Q4 Systems Reports Record Q3") {
-		t.Fatalf("q4_ir_json press release failed: ok=%v doc=%+v", ok, prDoc)
+		t.Fatalf("q4-ir dsl:2 press release failed: ok=%v doc=%+v", ok, prDoc)
 	}
 	q4Ev := `{"GetEventListResult":[{"Title":"Q3 Earnings Call","StartDate":"12/04/2026 17:00:00","LinkToDetailPage":"https://investors.braze.com/events/q3","WebcastLink":"https://events.q4inc.com/attendee/123"}]}`
-	evDoc, okEv := FormatWave3PropRestIRJSONDoc("q4_ir_json", []byte(q4Ev), nil, "https://investors.braze.com/feed/Event.svc/GetEventList")
+	evURL := "https://investors.braze.com/feed/Event.svc/GetEventList"
+	evDoc, okEv := FormatTwinOnManifest(q4Manifest, evURL, q4Ev, evURL)
 	if !okEv || evDoc == nil || !strings.Contains(evDoc.Markdown, "Q3 Earnings Call") {
-		t.Fatalf("q4_ir_json event failed: ok=%v doc=%+v", okEv, evDoc)
+		t.Fatalf("q4-ir dsl:2 event failed: ok=%v doc=%+v", okEv, evDoc)
 	}
-	if _, okEmpty := FormatWave3PropRestIRJSONDoc("q4_ir_json", []byte(`{"GetPressReleaseListResult":[]}`), nil, "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList"); okEmpty {
-		t.Fatalf("q4_ir_json empty result must return false")
-	}
-	if encoded, okMode := FormatWave3PropRestIRJSONMode("q4_ir_json", []byte(q4PR), nil, "https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList"); !okMode || !json.Valid([]byte(encoded)) {
-		t.Fatalf("FormatWave3PropRestIRJSONMode failed")
+	if _, okEmpty := FormatTwinOnManifest(q4Manifest, prURL, `{"GetPressReleaseListResult":[]}`, prURL); okEmpty {
+		t.Fatalf("q4-ir dsl:2 empty result must return false")
 	}
 
-	// #260 ir_portal_rss_xml + #261 company_newsroom_rss_xml
+	// #260 ir-portal-pack dsl:2 XML + #261 company_newsroom_rss_xml
+	irRaw, errIR := os.ReadFile(resolveManifestPath("ir-portal-pack"))
+	if errIR != nil {
+		t.Fatalf("read ir-portal-pack.yaml: %v", errIR)
+	}
+	irManifest, errIRP := ParseDeclarativeYAMLManifest(irRaw)
+	if errIRP != nil {
+		t.Fatalf("parse ir-portal-pack.yaml: %v", errIRP)
+	}
 	rssXML := `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Bowhead Press Releases</title><item><title>Bowhead Reports Q3</title><link>https://ir.bowheadspecialty.com/news/q3</link><pubDate>Wed, 04 Nov 2026 21:00:00 GMT</pubDate><description>Strong underwriting growth.</description></item></channel></rss>`
-	irRSSDoc, okIR := FormatWave3PropRestIRTextDoc("ir_portal_rss_xml", rssXML, nil, "https://ir.bowheadspecialty.com/news-events/press-releases/rss")
+	irURL := "https://ir.bowheadspecialty.com/news-events/press-releases/rss"
+	irRSSDoc, okIR := FormatTwinOnManifest(irManifest, irURL, rssXML, irURL)
 	if !okIR || irRSSDoc == nil || !strings.Contains(irRSSDoc.Markdown, "Bowhead Reports Q3") {
-		t.Fatalf("ir_portal_rss_xml failed: ok=%v doc=%+v", okIR, irRSSDoc)
+		t.Fatalf("ir-portal-pack dsl:2 XML failed: ok=%v doc=%+v", okIR, irRSSDoc)
 	}
 	cnRSSDoc, okCN := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss")
 	if !okCN || cnRSSDoc == nil || !strings.Contains(cnRSSDoc.Markdown, "Bowhead Reports Q3") {
@@ -173,7 +190,7 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 	if _, okEmptyRSS := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`, nil, "https://residence.prowly.com/rss"); okEmptyRSS {
 		t.Fatalf("empty RSS feed must fail")
 	}
-	if encoded, okMode := FormatWave3PropRestIRTextMode("ir_portal_rss_xml", rssXML, nil, "https://ir.bowheadspecialty.com/news-events/press-releases/rss"); !okMode || !json.Valid([]byte(encoded)) {
+	if encoded, okMode := FormatWave3PropRestIRTextMode("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss"); !okMode || !json.Valid([]byte(encoded)) {
 		t.Fatalf("FormatWave3PropRestIRTextMode failed")
 	}
 }

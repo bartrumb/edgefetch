@@ -19,8 +19,8 @@ U.S. Energy Information Administration Open Data v2 JSON API adapter with eia.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `eia` | hosts: `api.eia.gov`, prefix: `/v2/` | `legacy/eia_json` ([wave2cEconFormatEiaJSON](../../../wave2c_econ.go#L1191-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `eia` | hosts: `eia.gov, www.eia.gov` | `legacy/eia_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L2039-L2100)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `eia` | hosts: `api.eia.gov`, prefix: `/v2/` | `legacy/eia_json` ([wave2cEconFormatEiaJSON](../../../wave2c_econ.go#L708-L880)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `eia` | hosts: `eia.gov, www.eia.gov` | `legacy/eia_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

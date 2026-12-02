@@ -721,3 +721,102 @@ func TestStage3UnconditionalSanitizerGate(t *testing.T) {
 		}
 	}
 }
+
+func TestPhase23BoundedParityOptions(t *testing.T) {
+	emptyCell := ""
+	segIdx := 2
+	defTotal := 1
+	spec := Spec{
+		DSL: Version2,
+		Variants: []VariantSpec{
+			{
+				When: ShapePredicate{HasPath: "Global Quote"},
+				Spec: Spec{
+					Source: SourceSpec{Kind: "json"},
+					Vars: map[string]VarSpec{
+						"sym":   {Paths: []string{"Global Quote.01. symbol"}},
+						"price": {Paths: []string{"Global Quote.05. price"}},
+					},
+					Emit: EmitSpec{
+						TitleTemplate: "{sym} Quote",
+						Bullets: []BulletSpec{
+							{Label: "Symbol", Template: "`{sym}`", ColonInsideBold: true},
+						},
+						Sections: []SectionSpec{
+							{
+								SingleObjectPath: "Global Quote",
+								Columns: []TableColumnSpec{
+									{Header: "Symbol", Paths: []string{"01. symbol"}, EmptyValue: &emptyCell},
+									{Header: "Missing", Paths: []string{"99. missing"}, EmptyValue: &emptyCell},
+								},
+								RecordFields:          map[string]string{"symbol": "{sym}", "empty": ""},
+								KeepEmptyRecordFields: true,
+							},
+						},
+						Pagination: &PaginationSpec{DefaultTotal: &defTotal, OmitFalseTruncated: true},
+					},
+				},
+			},
+			{
+				When: ShapePredicate{NonEmptyObjectPaths: []string{"Time Series (Daily)"}},
+				Spec: Spec{
+					Source: SourceSpec{Kind: "json"},
+					Vars: map[string]VarSpec{
+						"tsKey":  {FirstMatchingObjectKey: []string{"Time Series (Daily)"}},
+						"method": {QueryParams: []string{"function"}},
+						"tkr":    {URLPathSegment: &segIdx, Upper: true},
+						"relUrl": {Paths: []string{"rel"}, Steps: []StepSpec{{Op: "resolveUrl"}}},
+						"barDt":  {Paths: []string{"epochMs"}, Steps: []StepSpec{{Op: "formatDate", Date: &DateFormatSpec{Output: "isoDateOrDateTime"}}}},
+					},
+					Emit: EmitSpec{
+						TitleTemplate: "{tkr} {tsKey} ({method})",
+						Bullets: []BulletSpec{
+							{Label: "Bars", Template: "{_returned} of {_total}", ColonInsideBold: true},
+							{Label: "Date", Template: "{barDt}"},
+						},
+						LinksVars: []string{"relUrl"},
+						Sections: []SectionSpec{
+							{
+								ObjectEntries:     &ObjectEntriesSpec{Paths: []string{"Time Series (Daily)"}, KeyField: "date"},
+								Sort:              []SortKeySpec{{Field: "date", Dir: "desc"}},
+								Limit:             1,
+								ItemBlockTemplate: "### {date}\nClose: {close}",
+								ItemVars: map[string]VarSpec{
+									"close": {Paths: []string{"4. close"}, Format: "raw_scalar"},
+								},
+								RecordFields: map[string]string{"date": "{date}", "close": "{close}"},
+							},
+						},
+						Pagination: &PaginationSpec{TotalFromCollection: true, CursorMode: "offset"},
+					},
+				},
+			},
+		},
+	}
+
+	gqPayload := `{"Global Quote":{"01. symbol":"IBM","05. price":"223.4500"}}`
+	doc1, ok1 := Execute(spec, Input{Body: gqPayload, URL: "https://www.alphavantage.co/query?function=GLOBAL_QUOTE"}, ExecuteOptions{})
+	if !ok1 || doc1.Title != "IBM Quote" || !strings.Contains(doc1.Markdown, "- **Symbol:** `IBM`") || !strings.Contains(doc1.Markdown, "| IBM |  |") {
+		t.Fatalf("Global Quote parity options failed: ok=%v doc=%+v", ok1, doc1)
+	}
+	if doc1.Truncated != nil || doc1.Total == nil || *doc1.Total != 1 || doc1.Records[0]["empty"] != "" {
+		t.Fatalf("expected omitFalseTruncated & keepEmptyRecordFields: doc=%+v", doc1)
+	}
+
+	tsPayload := `{"rel":"/docs/guide","epochMs":1732665600000,"Time Series (Daily)":{"2026-11-26":{"4. close":420.0},"2026-11-27":{"4. close":424.10}}}`
+	doc2, ok2 := Execute(spec, Input{Body: tsPayload, URL: "https://api.tiingo.com/tiingo/daily/msft/prices?function=DAILY"}, ExecuteOptions{})
+	if !ok2 || doc2.Title != "MSFT Time Series (Daily) (DAILY)" {
+		t.Fatalf("Time Series parity options failed: ok=%v doc=%+v", ok2, doc2)
+	}
+	for _, want := range []string{"- **Bars:** 1 of 2", "- **Date**: 2024-11-27", "### 2026-11-27\nClose: 424.10"} {
+		if !strings.Contains(doc2.Markdown, want) {
+			t.Fatalf("missing %q in:\n%s", want, doc2.Markdown)
+		}
+	}
+	if doc2.Total == nil || *doc2.Total != 2 || doc2.Returned == nil || *doc2.Returned != 1 || doc2.Truncated == nil || !*doc2.Truncated || doc2.NextCursor != "1" {
+		t.Fatalf("unexpected pagination on ObjectEntries: %+v", doc2)
+	}
+	if len(doc2.Links) != 1 || doc2.Links[0] != "https://api.tiingo.com/docs/guide" {
+		t.Fatalf("expected resolved relative public HTTPS URL, got %+v", doc2.Links)
+	}
+}

@@ -732,6 +732,7 @@ export function normalizeInlineBrowserActions(
         : {}),
       ...(typeof a.script === 'string' ? { script: a.script.slice(0, 16_384) } : {}),
       ...(a.fullPage === true ? { fullPage: true } : {}),
+      ...(a.screenshot === true ? { screenshot: true } : {}),
       ...(typeof a.url === 'string' ? { url: a.url.trim() } : {}),
       ...(effectiveWaitMs !== undefined ? { waitMs: effectiveWaitMs } : {}),
     });

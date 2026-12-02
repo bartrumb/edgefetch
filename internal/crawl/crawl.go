@@ -38,10 +38,11 @@ const DefaultUserAgent = "EdgeFetch/2.7 (bot@edgefetch.dev)"
 
 // InteractSpec configures stateful or single-turn headless Chromium interaction (`firecrawl_interact` parity).
 type InteractSpec struct {
-	SessionID    string                   `json:"sessionId,omitempty"`
-	KeepSession  bool                     `json:"keepSession,omitempty"`
-	CloseSession bool                     `json:"closeSession,omitempty"`
-	Actions      []browser.InteractAction `json:"actions,omitempty"`
+	SessionID          string                   `json:"sessionId,omitempty"`
+	KeepSession        bool                     `json:"keepSession,omitempty"`
+	CloseSession       bool                     `json:"closeSession,omitempty"`
+	IncludeScreenshots bool                     `json:"includeScreenshots,omitempty"`
+	Actions            []browser.InteractAction `json:"actions,omitempty"`
 }
 
 // Request describes a single URL to fetch within a batch.

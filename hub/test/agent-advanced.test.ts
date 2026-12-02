@@ -109,7 +109,7 @@ import {
 } from '../src/mcp';
 import { createMemoryOAuthStore } from '../src/oauth';
 import { AgentHubEngine, parseQueueWaitHeader, type HubSocketLike } from '../src/agent-hub';
-import { executeScrapeCall } from '../src/scrape';
+import { executeInteractCall, executeScrapeCall } from '../src/scrape';
 import {
   bm25RankToScore,
   chunkMarkdownForSearch,
@@ -7146,4 +7146,49 @@ test('search health: stable error codes, a trace in every response, an open circ
   const cheap = await run({ query: 'budget', budgetUsd: 0.002 });
   assert.ok((cheap.body.trace as Array<{ step: string; code?: string }>).some((t) => t.step === 'brave' && t.code === 'budget_exceeded'));
   assert.equal(typeof cheap.body.costUsd, 'number');
+});
+
+test('B4: executeInteractCall forwards actionScreenshots only when includeScreenshots is true', async () => {
+  const seenCalls: Array<Record<string, unknown>> = [];
+  const mockExec = async (_target: 'auto' | 'agent' | 'container', body: string) => {
+    const parsed = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
+    seenCalls.push(parsed.requests?.[0] ?? {});
+    return {
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [
+          {
+            id: 'interact-1',
+            url: 'https://app.example.com/',
+            finalUrl: 'https://app.example.com/',
+            status: 200,
+            outcome: 'ok',
+            rendered: true,
+            body: '<html><body><button>Buy</button></body></html>',
+            actionResults: [{ index: 0, type: 'observe', elementCount: 1, elements: '[1] button "Buy"' }],
+            actionScreenshots: ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='],
+          },
+        ],
+      }),
+    };
+  };
+
+  const withoutFlag = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', actions: [{ type: 'observe' }] },
+    env: {},
+    executeHubFetch: mockExec,
+  });
+  assert.equal(withoutFlag.status, 200);
+  assert.equal(withoutFlag.body.actionScreenshots, undefined);
+  assert.equal((seenCalls[0]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, undefined);
+
+  const withFlag = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'observe' }] },
+    env: {},
+    executeHubFetch: mockExec,
+  });
+  assert.equal(withFlag.status, 200);
+  assert.deepEqual(withFlag.body.actionScreenshots, ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==']);
+  assert.equal((seenCalls[1]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, true);
 });

@@ -19,13 +19,33 @@ const actionObjectGroup = "ef-action"
 
 // elementRef pins one `observe` number to a DOM node for the lifetime of its document.
 type elementRef struct {
-	backendNodeID int64
-	frameID       string
+	backendNodeID       int64
+	frameID             string
+	cdpSessionID        string // non-empty for cross-origin OOPIF targets attached via Target.setAutoAttach
+	iframeBackendNodeID int64  // hosting <iframe> backendNodeId in parent session when cdpSessionID != ""
+}
+
+type resolvedActionTarget struct {
+	objectID            string
+	cdpSessionID        string
+	iframeBackendNodeID int64
+	legacy              bool
 }
 
 func (s *retainedSession) dropElementRefsForFrameLocked(frameID string) {
 	for k, v := range s.elementRefs {
 		if v.frameID == frameID {
+			delete(s.elementRefs, k)
+		}
+	}
+}
+
+func (s *retainedSession) dropElementRefsForCDPSessionLocked(cdpSID string) {
+	if cdpSID == "" {
+		return
+	}
+	for k, v := range s.elementRefs {
+		if v.cdpSessionID == cdpSID {
 			delete(s.elementRefs, k)
 		}
 	}
@@ -52,42 +72,53 @@ func (s *retainedSession) lookupElementRef(ref int) (elementRef, error) {
 }
 
 func releaseActionObjects(ctx context.Context, cdp *cdpConn, sessionID string) {
+	if sessionID == "" {
+		return
+	}
 	_ = cdp.call(ctx, sessionID, "Runtime.releaseObjectGroup", map[string]any{"objectGroup": actionObjectGroup}, nil)
 }
 
-// resolveActionObject returns a Runtime objectId for the action's target. For `ref` targets any failure is reported as
-// ErrStaleRef (never a fallback to another element). For selector targets, legacy=true means the CDP DOM path was
-// unavailable and the caller should use its Runtime.evaluate JS path instead.
-func resolveActionObject(ctx context.Context, cdp *cdpConn, sess *retainedSession, act InteractAction) (objectID string, legacy bool, err error) {
+// resolveActionTarget returns a Runtime objectId and target CDP session for the action's target. For `ref` targets any
+// failure is reported as ErrStaleRef (never a fallback to another element). For selector targets, legacy=true means the
+// CDP DOM path was unavailable and the caller should use its Runtime.evaluate JS path instead.
+func resolveActionTarget(ctx context.Context, cdp *cdpConn, sess *retainedSession, act InteractAction) (resolvedActionTarget, error) {
 	sid := sess.cdpSessionID
 	if act.Ref > 0 {
 		er, lErr := sess.lookupElementRef(act.Ref)
 		if lErr != nil {
-			return "", false, lErr
+			return resolvedActionTarget{}, lErr
+		}
+		targetSID := sid
+		if er.cdpSessionID != "" {
+			targetSID = er.cdpSessionID
 		}
 		var res struct {
 			Object struct {
 				ObjectID string `json:"objectId"`
 			} `json:"object"`
 		}
-		if rErr := cdp.call(ctx, sid, "DOM.resolveNode", map[string]any{"backendNodeId": er.backendNodeID, "objectGroup": actionObjectGroup}, &res); rErr != nil || res.Object.ObjectID == "" {
+		if rErr := cdp.call(ctx, targetSID, "DOM.resolveNode", map[string]any{"backendNodeId": er.backendNodeID, "objectGroup": actionObjectGroup}, &res); rErr != nil || res.Object.ObjectID == "" {
 			if ctx.Err() != nil {
-				return "", false, ctx.Err()
+				return resolvedActionTarget{}, ctx.Err()
 			}
-			return "", false, fmt.Errorf("ref %d: %w", act.Ref, ErrStaleRef)
+			return resolvedActionTarget{}, fmt.Errorf("ref %d: %w", act.Ref, ErrStaleRef)
 		}
-		conn, cErr := callObjectFunction(ctx, cdp, sid, res.Object.ObjectID, `function() { return this.isConnected === true; }`)
+		conn, cErr := callObjectFunction(ctx, cdp, targetSID, res.Object.ObjectID, `function() { return this.isConnected === true; }`)
 		if cErr != nil || conn != true {
 			if ctx.Err() != nil {
-				return "", false, ctx.Err()
+				return resolvedActionTarget{}, ctx.Err()
 			}
-			return "", false, fmt.Errorf("ref %d: %w", act.Ref, ErrStaleRef)
+			return resolvedActionTarget{}, fmt.Errorf("ref %d: %w", act.Ref, ErrStaleRef)
 		}
-		return res.Object.ObjectID, false, nil
+		return resolvedActionTarget{
+			objectID:            res.Object.ObjectID,
+			cdpSessionID:        targetSID,
+			iframeBackendNodeID: er.iframeBackendNodeID,
+		}, nil
 	}
 	sel := strings.TrimSpace(act.Selector)
 	if sel == "" {
-		return "", false, errNoTarget
+		return resolvedActionTarget{}, errNoTarget
 	}
 	var doc struct {
 		Root struct {
@@ -95,16 +126,16 @@ func resolveActionObject(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 		} `json:"root"`
 	}
 	if err := cdp.call(ctx, sid, "DOM.getDocument", map[string]any{"depth": 0}, &doc); err != nil || doc.Root.NodeID == 0 {
-		return "", true, ctx.Err()
+		return resolvedActionTarget{cdpSessionID: sid, legacy: true}, ctx.Err()
 	}
 	var q struct {
 		NodeID int64 `json:"nodeId"`
 	}
 	if err := cdp.call(ctx, sid, "DOM.querySelector", map[string]any{"nodeId": doc.Root.NodeID, "selector": act.Selector}, &q); err != nil {
-		return "", true, ctx.Err()
+		return resolvedActionTarget{cdpSessionID: sid, legacy: true}, ctx.Err()
 	}
 	if q.NodeID == 0 {
-		return "", false, errors.New("selector_not_found")
+		return resolvedActionTarget{}, errors.New("selector_not_found")
 	}
 	var res struct {
 		Object struct {
@@ -112,9 +143,9 @@ func resolveActionObject(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 		} `json:"object"`
 	}
 	if err := cdp.call(ctx, sid, "DOM.resolveNode", map[string]any{"nodeId": q.NodeID, "objectGroup": actionObjectGroup}, &res); err != nil || res.Object.ObjectID == "" {
-		return "", true, ctx.Err()
+		return resolvedActionTarget{cdpSessionID: sid, legacy: true}, ctx.Err()
 	}
-	return res.Object.ObjectID, false, nil
+	return resolvedActionTarget{objectID: res.Object.ObjectID, cdpSessionID: sid}, nil
 }
 
 // callObjectFunction runs fn with `this` bound to objectID and returns the by-value result.
@@ -162,18 +193,46 @@ const hitTestFn = `function(x, y) {
 	return "occluded";
 }`
 
-// elementClickPoint scrolls the element into view and returns the centre of its first visible content quad, clipped
-// to the viewport. ok=false means no usable quad (hidden, zero-size, off-screen) or a CDP error.
-func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession, objectID string) (x, y float64, ok bool) {
-	sid := sess.cdpSessionID
-	if err := cdp.call(ctx, sid, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": objectID}, nil); err != nil {
-		return 0, 0, false
+const localRectFn = `function() {
+	const r = this.getBoundingClientRect();
+	return [r.left, r.top, r.width, r.height];
+}`
+
+func iframeContentBoxInMainViewport(ctx context.Context, cdp *cdpConn, parentSID string, iframeBackendNodeID int64) (x, y, w, h float64, ok bool) {
+	_ = cdp.call(ctx, parentSID, "DOM.scrollIntoViewIfNeeded", map[string]any{"backendNodeId": iframeBackendNodeID}, nil)
+	var bm struct {
+		Model struct {
+			Content []float64 `json:"content"`
+		} `json:"model"`
+	}
+	if err := cdp.call(ctx, parentSID, "DOM.getBoxModel", map[string]any{"backendNodeId": iframeBackendNodeID}, &bm); err == nil && len(bm.Model.Content) >= 8 {
+		q := bm.Model.Content
+		minX, maxX := math.Min(math.Min(q[0], q[2]), math.Min(q[4], q[6])), math.Max(math.Max(q[0], q[2]), math.Max(q[4], q[6]))
+		minY, maxY := math.Min(math.Min(q[1], q[3]), math.Min(q[5], q[7])), math.Max(math.Max(q[1], q[3]), math.Max(q[5], q[7]))
+		if maxX-minX >= 1 && maxY-minY >= 1 {
+			return minX, minY, maxX - minX, maxY - minY, true
+		}
 	}
 	var qr struct {
 		Quads [][]float64 `json:"quads"`
 	}
-	if err := cdp.call(ctx, sid, "DOM.getContentQuads", map[string]any{"objectId": objectID}, &qr); err != nil {
-		return 0, 0, false
+	if err := cdp.call(ctx, parentSID, "DOM.getContentQuads", map[string]any{"backendNodeId": iframeBackendNodeID}, &qr); err == nil && len(qr.Quads) > 0 && len(qr.Quads[0]) >= 8 {
+		q := qr.Quads[0]
+		minX, maxX := math.Min(math.Min(q[0], q[2]), math.Min(q[4], q[6])), math.Max(math.Max(q[0], q[2]), math.Max(q[4], q[6]))
+		minY, maxY := math.Min(math.Min(q[1], q[3]), math.Min(q[5], q[7])), math.Max(math.Max(q[1], q[3]), math.Max(q[5], q[7]))
+		if maxX-minX >= 1 && maxY-minY >= 1 {
+			return minX, minY, maxX - minX, maxY - minY, true
+		}
+	}
+	return 0, 0, 0, 0, false
+}
+
+// elementClickPoint scrolls the element into view and returns the centre of its first visible content quad in
+// main-frame viewport coordinates, clipped to the viewport.
+func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget) (x, y float64, ok bool) {
+	targetSID := target.cdpSessionID
+	if targetSID == "" {
+		targetSID = sess.cdpSessionID
 	}
 	sess.mu.Lock()
 	vpW, vpH := float64(sess.viewportWidth), float64(sess.viewportHeight)
@@ -183,6 +242,52 @@ func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession,
 	}
 	if vpH <= 0 {
 		vpH = 900
+	}
+
+	if target.iframeBackendNodeID > 0 && targetSID != sess.cdpSessionID {
+		ix, iy, iw, ih, iOK := iframeContentBoxInMainViewport(ctx, cdp, sess.cdpSessionID, target.iframeBackendNodeID)
+		if !iOK {
+			return 0, 0, false
+		}
+		_ = cdp.call(ctx, targetSID, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": target.objectID}, nil)
+		rawRect, rErr := callObjectFunction(ctx, cdp, targetSID, target.objectID, localRectFn)
+		arr, okArr := rawRect.([]any)
+		if rErr != nil || !okArr || len(arr) < 4 {
+			return 0, 0, false
+		}
+		numAt := func(idx int) float64 {
+			if f, ok := arr[idx].(float64); ok {
+				return f
+			}
+			return 0
+		}
+		lx, ly, lw, lh := numAt(0), numAt(1), numAt(2), numAt(3)
+		if lw < 1 || lh < 1 {
+			return 0, 0, false
+		}
+		cl0, ct0 := math.Max(lx, 0), math.Max(ly, 0)
+		cl1, ct1 := math.Min(lx+lw, iw), math.Min(ly+lh, ih)
+		if cl1-cl0 < 1 || ct1-ct0 < 1 {
+			return 0, 0, false
+		}
+		l := math.Max(ix+cl0, 0)
+		t := math.Max(iy+ct0, 0)
+		r := math.Min(ix+cl1, vpW)
+		b := math.Min(iy+ct1, vpH)
+		if r-l < 1 || b-t < 1 {
+			return 0, 0, false
+		}
+		return (l + r) / 2, (t + b) / 2, true
+	}
+
+	if err := cdp.call(ctx, targetSID, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": target.objectID}, nil); err != nil {
+		return 0, 0, false
+	}
+	var qr struct {
+		Quads [][]float64 `json:"quads"`
+	}
+	if err := cdp.call(ctx, targetSID, "DOM.getContentQuads", map[string]any{"objectId": target.objectID}, &qr); err != nil {
+		return 0, 0, false
 	}
 	for _, q := range qr.Quads {
 		if len(q) != 8 {
@@ -215,13 +320,18 @@ func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession,
 }
 
 // trustedMouseAt moves the pointer over the element and, when click is true, presses/releases the left button there.
-// It returns dispatched=false (with nil error) when the caller should fall back to a synthetic DOM event.
-func trustedMouseAt(ctx context.Context, cdp *cdpConn, sess *retainedSession, objectID string, click bool) (bool, error) {
-	x, y, ok := elementClickPoint(ctx, cdp, sess, objectID)
+// Input.dispatchMouseEvent always targets the root page session (sess.cdpSessionID), which Chromium routes into any
+// cross-origin OOPIF at (x, y) as a genuine trusted event.
+func trustedMouseAt(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget, click bool) (bool, error) {
+	x, y, ok := elementClickPoint(ctx, cdp, sess, target)
 	if !ok {
 		return false, ctx.Err()
 	}
-	hit, err := callObjectFunction(ctx, cdp, sess.cdpSessionID, objectID, hitTestFn, x, y)
+	evalSID := target.cdpSessionID
+	if evalSID == "" {
+		evalSID = sess.cdpSessionID
+	}
+	hit, err := callObjectFunction(ctx, cdp, evalSID, target.objectID, hitTestFn, x, y)
 	if err != nil || (hit != "hit" && hit != "frame") {
 		return false, ctx.Err()
 	}
@@ -263,9 +373,9 @@ const fillObjectFn = `function(val) {
 	return "ok";
 }`
 
-// pointerOnObject performs a trusted click/hover on objectID, falling back to the synthetic DOM path.
-func pointerOnObject(ctx context.Context, cdp *cdpConn, sess *retainedSession, objectID string, click bool) (string, error) {
-	dispatched, err := trustedMouseAt(ctx, cdp, sess, objectID, click)
+// pointerOnObject performs a trusted click/hover on target, falling back to the synthetic DOM path on target.cdpSessionID.
+func pointerOnObject(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget, click bool) (string, error) {
+	dispatched, err := trustedMouseAt(ctx, cdp, sess, target, click)
 	if err != nil {
 		return "", err
 	}
@@ -276,7 +386,11 @@ func pointerOnObject(ctx context.Context, cdp *cdpConn, sess *retainedSession, o
 	if click {
 		fn = syntheticClickFn
 	}
-	if _, err := callObjectFunction(ctx, cdp, sess.cdpSessionID, objectID, fn); err != nil {
+	evalSID := target.cdpSessionID
+	if evalSID == "" {
+		evalSID = sess.cdpSessionID
+	}
+	if _, err := callObjectFunction(ctx, cdp, evalSID, target.objectID, fn); err != nil {
 		return "", err
 	}
 	return "synthetic", nil

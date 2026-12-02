@@ -275,6 +275,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 
 	closeReq := boolField(payload["close"]) || boolField(payload["closeSession"])
 	keepReq := boolField(payload["keepSession"])
+	includeShots := boolField(payload["includeScreenshots"])
 	rawURL := strings.TrimSpace(strField(payload["url"]))
 	if rawURL == "" && rawSess != "" {
 		h.mem.mu.RLock()
@@ -297,10 +298,11 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		URL: rawURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: strField(payload["site"]),
 		skipRouteSpan: true,
 		interactSpec: &crawl.InteractSpec{
-			SessionID:    sessionID,
-			KeepSession:  keepReq && !closeReq,
-			CloseSession: closeReq,
-			Actions:      actions,
+			SessionID:          sessionID,
+			KeepSession:        keepReq && !closeReq,
+			CloseSession:       closeReq,
+			IncludeScreenshots: includeShots,
+			Actions:            actions,
 		},
 	}, hdr, ownerID)
 	statusOut = st

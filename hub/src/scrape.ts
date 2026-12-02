@@ -9750,6 +9750,7 @@ export interface InteractRequestPayload {
   sessionId?: unknown;
   keepSession?: unknown;
   closeSession?: unknown;
+  includeScreenshots?: unknown;
   actions?: unknown;
   formats?: unknown;
   blockTrackers?: unknown;
@@ -10016,6 +10017,7 @@ export async function executeInteractCall(params: {
   const hasInteractSlicePaging = interactMaxChars !== undefined || interactOffset > 0;
   const keepSession = Boolean(payload.keepSession);
   const closeSession = Boolean(payload.closeSession);
+  const includeScreenshots = Boolean(payload.includeScreenshots);
   const explicitSite = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim().toLowerCase() : undefined;
   const pinnedSite = parsedSession.siteId ?? explicitSite;
 
@@ -10041,6 +10043,7 @@ export async function executeInteractCall(params: {
           ...(parsedSession.agentSessionId ? { sessionId: parsedSession.agentSessionId } : {}),
           keepSession,
           closeSession,
+          ...(includeScreenshots ? { includeScreenshots: true } : {}),
           actions: agentActions,
         },
       },
@@ -10431,6 +10434,13 @@ export async function executeInteractCall(params: {
         ? {
             screenshotBase64: item.screenshotBase64,
             ...(interactScreenshotArtifact ?? {}),
+          }
+        : {}),
+      ...(includeScreenshots && Array.isArray(item.actionScreenshots)
+        ? {
+            actionScreenshots: (item.actionScreenshots as unknown[]).filter(
+              (s): s is string => typeof s === 'string' && s.length > 0,
+            ),
           }
         : {}),
       metadata: {

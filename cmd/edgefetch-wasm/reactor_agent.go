@@ -207,6 +207,18 @@ func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error)
 			"actions": agentloop.FilterSafeAgentBrowserActions(p.Actions),
 		}, true, nil
 
+	case "agent_format_interact_summary":
+		var p struct {
+			Markdown      string           `json:"markdown"`
+			ActionResults []map[string]any `json:"actionResults"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{
+			"summary": agentloop.FormatAgentInteractSummary(p.Markdown, p.ActionResults),
+		}, true, nil
+
 	case "agent_plan_config":
 		var p struct {
 			Effort     string   `json:"effort"`
@@ -255,6 +267,18 @@ func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error)
 	case "agent_budget_final_message":
 		return map[string]any{
 			"message": agentloop.BuildBudgetFinalAnswerMessage(),
+		}, true, nil
+
+	case "agent_cap_tool_results":
+		var p struct {
+			Results []agentloop.ToolResultInput `json:"results"`
+			Budget  agentloop.ToolResultBudget  `json:"budget"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{
+			"capped": agentloop.CapStepToolResults(p.Results, p.Budget),
 		}, true, nil
 
 	case "agent_format_response":

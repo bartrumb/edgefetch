@@ -46,6 +46,10 @@ type AgentToolExecutionOutput struct {
 	ResultKind ToolResultKind
 	// ArtifactID names a stored copy of the full output; truncated results then point the model at read_artifact.
 	ArtifactID string
+	// ArtifactBaseOffset is the starting offset of SummaryForLLM inside ArtifactID (e.g. a prior read_artifact slice).
+	ArtifactBaseOffset int
+	// ContentPrefixBytes is the byte length of any non-artifact header prepended to SummaryForLLM.
+	ContentPrefixBytes int
 }
 
 // ToolExecutorFunc executes a single agent tool call (`scrape_url`, `web_search`, `map_site`, `interact_browser`,
@@ -317,7 +321,7 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 					SummaryForLLM: fmt.Sprintf(`{"error":"strictConstrainToURLs is active; %s is disabled."}`, tc.Name),
 				}
 			}
-		case "scrape_url", "map_site", "interact_browser":
+		case "scrape_url", "map_site":
 			targetURL, _ := tc.Arguments["url"].(string)
 			targetURL = strings.TrimSpace(targetURL)
 			if !IsURLAllowedByConstraint(targetURL, rec.URLs, rec.StrictConstrainToURLs) {
@@ -327,10 +331,18 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 				})
 				return AgentToolExecutionOutput{OK: false, SummaryForLLM: jb}
 			}
-			if tc.Name == "interact_browser" {
-				if rawActs, ok := tc.Arguments["actions"].([]any); ok {
-					tc.Arguments["actions"] = FilterSafeAgentBrowserActions(rawActs)
-				}
+		case "interact_browser":
+			targetURL, _ := tc.Arguments["url"].(string)
+			targetURL = strings.TrimSpace(targetURL)
+			if targetURL != "" && !IsURLAllowedByConstraint(targetURL, rec.URLs, rec.StrictConstrainToURLs) {
+				jb, _ := marshalCompactJSONNoEscape(map[string]any{
+					"error":       "url_outside_strict_constraint",
+					"allowedUrls": rec.URLs,
+				})
+				return AgentToolExecutionOutput{OK: false, SummaryForLLM: jb}
+			}
+			if rawActs, ok := tc.Arguments["actions"].([]any); ok {
+				tc.Arguments["actions"] = FilterSafeAgentBrowserActions(rawActs)
 			}
 		}
 
@@ -487,11 +499,13 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 				}
 				tOut := dispatchTool(step+1, tc)
 				stepResults = append(stepResults, ToolResultInput{
-					ToolName:   tc.Name,
-					OK:         tOut.OK,
-					Kind:       tOut.ResultKind,
-					Content:    tOut.SummaryForLLM,
-					ArtifactID: tOut.ArtifactID,
+					ToolName:           tc.Name,
+					OK:                 tOut.OK,
+					Kind:               tOut.ResultKind,
+					Content:            tOut.SummaryForLLM,
+					ArtifactID:         tOut.ArtifactID,
+					ArtifactBaseOffset: tOut.ArtifactBaseOffset,
+					ContentPrefixBytes: tOut.ContentPrefixBytes,
 				})
 				if tOut.BudgetExhausted {
 					hitBudget = true

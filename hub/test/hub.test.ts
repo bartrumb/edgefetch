@@ -36,6 +36,7 @@ import {
   createMemorySiteStatsStore,
   extractPrimaryHost,
   routeFetchWithFailover,
+  runFleetPlan,
   type CooldownStore,
   type HubSocketLike,
 } from '../src/agent-hub.ts';
@@ -3242,7 +3243,7 @@ test('V2-13: v2.4.0 RFC 9421 Web Bot Auth, 7-Vendor WAF Catalog + Anti-FP Guardr
       fetchFn: v24Fetch,
     });
     const caps = await sdk.capabilities();
-    assert.equal(caps.version, '2.8.42');
+    assert.equal(caps.version, '2.8.43');
     assert.equal((caps.capabilities as { webBotAuth: boolean }).webBotAuth, true);
     const hostsOut = await sdk.hosts(25);
     assert.equal(hostsOut.ok, true);
@@ -14108,7 +14109,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = makeFakeSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.42' });
+  engine.registerAgent(cur, 'site-new', 'arm64', { version: '2.8.43' });
   const pending = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
   const msg = lastRelay(cur)!;
@@ -14124,7 +14125,7 @@ test('node processing: relayToNode picks only nodes on 2.8.37+, binds the reply 
   // A busy node is skipped for the next one.
   const cur2 = makeFakeSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.42' });
+  engine.registerAgent(cur2, 'site-new2', 'amd64', { version: '2.8.43' });
   const busy = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -14339,4 +14340,65 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
   assert.notEqual(failoverRes!.siteId, 'site-arm64');
   const armAfterErr = engine.listAgents().agents.find((a) => a.siteId === 'site-arm64')!;
   assert.equal(armAfterErr.jobsErr, 1);
+});
+
+test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and shard rotation', async () => {
+  const candidates = [
+    { siteId: 'site-x86', publicIp: '73.14.10.20', lastJobAt: 500, connectedAt: 10 },
+    { siteId: 'site-win-vm', publicIp: '73.14.10.20', lastJobAt: 0, connectedAt: 20 },
+    { siteId: 'site-arm64', publicIp: '98.42.55.10', lastJobAt: 0, connectedAt: 30 },
+  ];
+  const plan = runFleetPlan({
+    candidates,
+    busy: [],
+    shardHint: 'crates.io',
+    shards: ['s1', 's2', 's3'],
+  });
+  // Matches Go fleet.OrderCandidates & Go Hub pickAgent: IP 98.42.55.10 (max=0) first -> site-arm64,
+  // interleaved with IP 73.14.10.20 (max=500, LRU member site-win-vm), then site-x86.
+  assert.deepEqual(plan.order, ['site-arm64', 'site-win-vm', 'site-x86']);
+  assert.equal(plan.shardOrder?.length, 3);
+
+  const sockets: Array<HubSocketLike & { tags: string[] }> = [];
+  let engine!: AgentHubEngine;
+  engine = new AgentHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: createMemoryCooldownStore(),
+    now: () => 1000,
+  });
+  for (const c of candidates) {
+    const ws = makeFakeSocket([`site:${c.siteId}`], (raw) => {
+      const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
+      if (msg.type === 'relay') {
+        queueMicrotask(() => {
+          // First two nodes answer busy so relayToNode walks the full dispatch order!
+          const status = c.siteId === 'site-x86' ? 200 : 503;
+          const body = c.siteId === 'site-x86' ? '{"ok":true}' : '{"ok":false,"error":"relay_node_busy"}';
+          engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, c.siteId, {
+            status,
+            headers: { 'content-type': 'application/json' },
+            bodyB64: btoa(body),
+          });
+        });
+      }
+    });
+    sockets.push(ws);
+    const att = engine.registerAgent(ws, c.siteId, 'amd64', { version: '2.8.43', publicIp: c.publicIp });
+    ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
+  }
+  const triedOrder: string[] = [];
+  for (const ws of sockets) {
+    const origSend = ws.send.bind(ws);
+    ws.send = (msg: string) => {
+      const parsed = JSON.parse(msg) as { type?: string };
+      if (parsed.type === 'relay') {
+        const att = ws.deserializeAttachment() as { siteId: string };
+        triedOrder.push(att.siteId);
+      }
+      origSend(msg);
+    };
+  }
+  const out = await engine.relayToNode({ method: 'POST', path: '/v1/scrape', headers: {}, bodyB64: btoa('{}') });
+  assert.equal(out?.siteId, 'site-x86');
+  assert.deepEqual(triedOrder, plan.order, 'engine walk order must match WASM fleet_plan order');
 });

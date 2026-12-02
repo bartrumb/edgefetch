@@ -120,10 +120,13 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		}
 	}()
 
-	if reason, msg := validateTargetURL(u, h.allowURL); reason != "" {
-		statusOut = http.StatusBadRequest
-		errMsg = reason
-		return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
+	isResumedInteract := u == "" && req.interactSpec != nil && strings.TrimSpace(req.interactSpec.SessionID) != ""
+	if !isResumedInteract {
+		if reason, msg := validateTargetURL(u, h.allowURL); reason != "" {
+			statusOut = http.StatusBadRequest
+			errMsg = reason
+			return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
+		}
 	}
 	// Every successful answer, fresh or cached, carries only the formats asked for (the cache keeps them all).
 	askedFormats, _ := normalizeScrapeFormats(req.Formats)
@@ -280,6 +283,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	if span != nil {
 		span.SetAttribute("crawler.outcome", string(res.Outcome))
 	}
+	if req.interactSpec == nil {
+		delete(out, "_backendSessionId")
+	}
 	projectScrapeFormats(out, askedFormats)
 	return out, finalVia, statusOut
 }
@@ -424,6 +430,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	if len(res.ActionResults) > 0 {
 		out["actionResults"] = res.ActionResults
+	}
+	if res.SessionID != "" {
+		out["_backendSessionId"] = res.SessionID
 	}
 	if res.BlockedReason != "" {
 		out["blockedReason"] = res.BlockedReason

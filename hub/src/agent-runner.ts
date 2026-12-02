@@ -76,6 +76,10 @@ import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
   isPrivateRequestPayload,
+  primeSanitizedMarkdownCache,
+  r2DerivedKey,
+  readArtifactPage,
+  SCRAPE_PIPELINE_VERSION,
   type OptionalStorageBindings,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -147,6 +151,7 @@ export const UNTRUSTED_REMOTE_PARAM_PREFIX = '[UNTRUSTED_REMOTE_PARAM] ';
 
 const MAX_IN_MEMORY_AGENT_RUNS = 256;
 const AGENT_RUN_TTL_MS = 24 * 60 * 60_000;
+const AGENT_INTERACT_SESSION_TTL_MS = 3 * 60_000;
 const inMemoryAgentRuns = new Map<string, AgentRunRecord>();
 const cancelledAgentIds = new Set<string>();
 const activeAgentRunsByUser = new Map<string, number>();
@@ -913,10 +918,39 @@ export async function startOrExecuteAgentCall(params: {
 
       const isCancelled = () => cancelledAgentIds.has(record.id) || record.status === 'cancelled';
 
+      let activeInteractSession: { sessionId: string; url: string; expiresAt: number } | null = null;
+      const closeActiveInteractSession = async () => {
+        const current = activeInteractSession;
+        activeInteractSession = null;
+        if (!current) return;
+        await executeInteractCall({
+          payload: {
+            sessionId: current.sessionId,
+            closeSession: true,
+            ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
+          },
+          env: zeroDataRetention ? {} : env,
+          executeHubFetch,
+          selfHost,
+          principal,
+          userId,
+          ...(sessionSigningSecret ? { sessionSigningSecret } : {}),
+          source: `agent:${principal}:interact`,
+        }).catch(() => undefined);
+      };
+
       const executeSingleTool = async (
         toolName: string,
         args: Record<string, unknown>,
-      ): Promise<{ ok: boolean; summaryForLlm: string; budgetExhausted?: boolean }> => {
+      ): Promise<{
+        ok: boolean;
+        summaryForLlm: string;
+        budgetExhausted?: boolean;
+        artifactId?: string;
+        artifactBaseOffset?: number;
+        contentPrefixBytes?: number;
+        resultKind?: 'document' | 'log';
+      }> => {
         const t0 = Date.now();
         const toolTracer = getLoopTracer();
         if (toolName === 'find_extractors') {
@@ -1124,9 +1158,18 @@ export async function startOrExecuteAgentCall(params: {
         }
 
         if (toolName === 'interact_browser') {
-          const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
-          if (!isUrlAllowedByConstraint(targetUrl, seedUrls, strictConstrainToURLs)) {
+          const rawTargetUrl = typeof args.url === 'string' ? args.url.trim() : '';
+          if (activeInteractSession && Date.now() >= activeInteractSession.expiresAt) {
+            await closeActiveInteractSession();
+          }
+          if (rawTargetUrl && !isUrlAllowedByConstraint(rawTargetUrl, seedUrls, strictConstrainToURLs)) {
             return { ok: false, summaryForLlm: JSON.stringify({ error: 'url_outside_strict_constraint', allowedUrls: seedUrls }) };
+          }
+          if (!rawTargetUrl && !activeInteractSession) {
+            return {
+              ok: false,
+              summaryForLlm: JSON.stringify({ error: 'missing_url', message: 'url is required on the first interact_browser call.' }),
+            };
           }
           if (record.pagesRead >= record.maxPages) {
             return { ok: false, budgetExhausted: true, summaryForLlm: JSON.stringify({ error: 'maxPages budget reached' }) };
@@ -1134,12 +1177,18 @@ export async function startOrExecuteAgentCall(params: {
           const filteredActions = Array.isArray(args.actions)
             ? callCoreWasm<{ actions: Array<Record<string, unknown>> }>('agent_filter_browser_actions', { actions: args.actions }).actions
             : [];
+          const hasActiveSession = activeInteractSession !== null;
+          const sendUrl =
+            hasActiveSession && (!rawTargetUrl || rawTargetUrl === activeInteractSession!.url) ? '' : rawTargetUrl;
+          const effectiveUrl = rawTargetUrl || activeInteractSession?.url || '';
           record.pagesRead++;
           return withToolSpan(async (toolSpan) => {
             const iTracer = getLoopTracer();
             const iOut = await executeInteractCall({
               payload: {
-                url: targetUrl,
+                ...(sendUrl ? { url: sendUrl } : {}),
+                ...(hasActiveSession ? { sessionId: activeInteractSession!.sessionId } : {}),
+                keepSession: true,
                 actions: filteredActions,
                 formats: ['markdown'],
                 ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
@@ -1155,12 +1204,24 @@ export async function startOrExecuteAgentCall(params: {
             });
             const md = typeof iOut.body.markdown === 'string' ? iOut.body.markdown : '';
             const title = (iOut.body.metadata as { title?: string } | undefined)?.title;
-            toolSpan?.setAttribute('url.full', sanitizeUrlForSpan(targetUrl));
+            const finalUrl = typeof iOut.body.finalUrl === 'string' && iOut.body.finalUrl ? iOut.body.finalUrl : effectiveUrl;
+            const returnedSid = typeof iOut.body.sessionId === 'string' && iOut.body.sessionId ? iOut.body.sessionId : undefined;
+            if (iOut.status === 200 && returnedSid) {
+              activeInteractSession = {
+                sessionId: returnedSid,
+                url: finalUrl,
+                expiresAt: Date.now() + AGENT_INTERACT_SESSION_TTL_MS,
+              };
+            }
+            const actionResults = Array.isArray(iOut.body.actions)
+              ? (iOut.body.actions as Array<Record<string, unknown>>)
+              : [];
+            toolSpan?.setAttribute('url.full', sanitizeUrlForSpan(finalUrl));
             toolSpan?.setAttribute('http.response.status_code', iOut.status);
             if (iOut.status !== 200) toolSpan?.setStatus(false, `interact_http_${iOut.status}`);
-            if (iOut.status === 200 && md) {
-              addSource(targetUrl, title, iOut.via);
-              gatheredEvidence.push({ url: targetUrl, ...(title ? { title } : {}), markdown: md.slice(0, 12_000) });
+            if (iOut.status === 200 && md && finalUrl) {
+              addSource(finalUrl, title, iOut.via);
+              gatheredEvidence.push({ url: finalUrl, ...(title ? { title } : {}), markdown: md.slice(0, 12_000) });
             }
             pushSpan({
               kind: 'tool_call',
@@ -1168,10 +1229,92 @@ export async function startOrExecuteAgentCall(params: {
               status: iOut.status === 200 ? 'ok' : 'error',
               startedAt: t0,
               durationMs: Date.now() - t0,
-              input: { url: targetUrl },
+              input: {
+                ...(rawTargetUrl ? { url: rawTargetUrl } : {}),
+                resumed: hasActiveSession,
+              },
               outputPreview: { status: iOut.status, chars: md.length },
             });
-            return { ok: iOut.status === 200, summaryForLlm: iOut.status === 200 ? md.slice(0, 6_000) : JSON.stringify(iOut.body) };
+            if (iOut.status !== 200) {
+              return { ok: false, summaryForLlm: JSON.stringify(iOut.body) };
+            }
+            const { summary } = callCoreWasm<{ summary: string }>('agent_format_interact_summary', {
+              markdown: md,
+              actionResults,
+            });
+            return { ok: true, summaryForLlm: summary };
+          });
+        }
+
+        if (toolName === 'read_artifact') {
+          if (zeroDataRetention) {
+            return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'zdr_active' }) };
+          }
+          if (!env.ARTIFACTS) {
+            return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'artifacts_not_configured' }) };
+          }
+          const rawIdArg =
+            typeof args.artifactId === 'string' && args.artifactId.trim()
+              ? args.artifactId
+              : typeof args.blobSha256 === 'string'
+                ? args.blobSha256
+                : '';
+          const blobSha256 = rawIdArg.trim().toLowerCase();
+          const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
+          const offset = typeof args.offset === 'number' && Number.isFinite(args.offset) ? Math.max(0, Math.floor(args.offset)) : 0;
+          const limit =
+            typeof args.limit === 'number' && Number.isFinite(args.limit)
+              ? Math.min(262_144, Math.max(1, Math.floor(args.limit)))
+              : 65_536;
+          return withToolSpan(async (toolSpan) => {
+            const artOut = await readArtifactPage({
+              bucket: env.ARTIFACTS!,
+              ...(env.META ? { metaDb: env.META } : {}),
+              blobSha256,
+              ...(format ? { format } : {}),
+              ...(userId ? { userId } : {}),
+              ...(record.visibility === 'private' ? { visibility: 'private' as const } : {}),
+              offset,
+              limit,
+            });
+            toolSpan?.setAttribute('edgefetch.artifact_id', blobSha256.slice(0, 20));
+            toolSpan?.setAttribute('http.response.status_code', artOut.ok ? 200 : artOut.status);
+            if (!artOut.ok) toolSpan?.setStatus(false, `artifact_http_${artOut.status}`);
+            if (artOut.ok && artOut.page.content) {
+              gatheredEvidence.push({
+                url: `artifact://${artOut.page.blobSha256}`,
+                title: `Artifact slice @${artOut.page.offset}`,
+                markdown: artOut.page.content.slice(0, AGENT_PAGE_EVIDENCE_CHARS),
+              });
+            }
+            pushSpan({
+              kind: 'tool_call',
+              name: 'read_artifact',
+              status: artOut.ok ? 'ok' : 'error',
+              startedAt: t0,
+              durationMs: Date.now() - t0,
+              input: { artifactId: blobSha256, offset, ...(typeof args.limit === 'number' ? { limit } : {}) },
+              outputPreview: artOut.ok
+                ? { offset: artOut.page.offset, chars: artOut.page.content.length, hasMore: artOut.page.hasMore }
+                : { status: artOut.status, error: artOut.error },
+            });
+            if (!artOut.ok) {
+              return {
+                ok: false,
+                summaryForLlm: JSON.stringify({
+                  ok: false,
+                  status: artOut.status,
+                  error: artOut.error,
+                  ...(artOut.message ? { message: artOut.message } : {}),
+                }),
+              };
+            }
+            return {
+              ok: true,
+              summaryForLlm: artOut.page.content,
+              artifactId: artOut.page.blobSha256,
+              artifactBaseOffset: artOut.page.offset,
+            };
           });
         }
 
@@ -1508,6 +1651,39 @@ export async function startOrExecuteAgentCall(params: {
               ...(pageJson ? { json: pageJson } : {}),
             });
           }
+          let storedArtifactId =
+            scOut.status === 200 && !isPrivateRun
+              ? typeof scOut.body.markdownArtifactId === 'string' && scOut.body.markdownArtifactId
+                ? scOut.body.markdownArtifactId
+                : typeof scOut.body.artifactId === 'string' && scOut.body.artifactId
+                  ? scOut.body.artifactId
+                  : undefined
+              : undefined;
+          if (!storedArtifactId && scOut.status === 200 && !isPrivateRun && env.ARTIFACTS && fullMd) {
+            try {
+              const mdBytes = new TextEncoder().encode(fullMd);
+              const hashBuf = await crypto.subtle.digest('SHA-256', mdBytes);
+              const mdSha = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+              await primeSanitizedMarkdownCache(mdSha, fullMd, {
+                userId,
+                privateOnly: false,
+                pipelineVersion: SCRAPE_PIPELINE_VERSION,
+                rawSha256: mdSha,
+              });
+              await env.ARTIFACTS.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', mdSha), fullMd, {
+                httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+                customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION) },
+              });
+              storedArtifactId = `md:${mdSha}`;
+            } catch {
+              // Non-fatal if derived R2 cache write fails
+            }
+          }
+          // When a stored artifact is available and the model did not pass a narrow `query`, feed `fullMd` to
+          // `agent_cap_tool_results` so long pages get a contiguous head slice and an exact `read_artifact` offset hint.
+          const useContiguousArtifactView = Boolean(storedArtifactId && !modelPageQuery) || !pageView.focused;
+          const headerPrefix = `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n`;
+          const bodyForLlm = useContiguousArtifactView ? fullMd : pageView.text;
           pushSpan({
             kind: 'tool_call',
             name: 'scrape_url',
@@ -1523,7 +1699,8 @@ export async function startOrExecuteAgentCall(params: {
               status: scOut.status,
               title,
               chars: fullMd.length,
-              ...(pageView.focused ? { focused: true } : {}),
+              ...(!useContiguousArtifactView && pageView.focused ? { focused: true } : {}),
+              ...(storedArtifactId ? { artifactId: storedArtifactId } : {}),
               ...(scOut.body.problem ? { problem: scOut.body.problem } : {}),
             },
           });
@@ -1531,8 +1708,14 @@ export async function startOrExecuteAgentCall(params: {
             ok: scOut.status === 200,
             summaryForLlm:
               scOut.status === 200
-                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${pageView.text}`
+                ? `${headerPrefix}${bodyForLlm}`
                 : JSON.stringify({ ok: false, status: scOut.status, problem: scOut.body.problem, blocked: scOut.body.blocked }),
+            ...(storedArtifactId
+              ? {
+                  artifactId: storedArtifactId,
+                  ...(useContiguousArtifactView ? { contentPrefixBytes: new TextEncoder().encode(headerPrefix).byteLength } : {}),
+                }
+              : {}),
           };
         });
       };
@@ -1622,8 +1805,21 @@ export async function startOrExecuteAgentCall(params: {
                 return stepTracer ? stepTracer.run(runTool) : runTool();
               }),
             );
-            for (const { tc, out } of toolOutputs) {
-              messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content: out.summaryForLlm });
+            const { capped } = callCoreWasm<{ capped: string[] }>('agent_cap_tool_results', {
+              results: toolOutputs.map(({ tc, out }) => ({
+                toolName: tc.name,
+                ok: out.ok,
+                ...(out.resultKind ? { kind: out.resultKind } : {}),
+                content: out.summaryForLlm,
+                ...(out.artifactId ? { artifactId: out.artifactId } : {}),
+                ...(out.artifactBaseOffset ? { artifactBaseOffset: out.artifactBaseOffset } : {}),
+                ...(out.contentPrefixBytes ? { contentPrefixBytes: out.contentPrefixBytes } : {}),
+              })),
+              budget: {},
+            });
+            for (let idx = 0; idx < toolOutputs.length; idx++) {
+              const { tc, out } = toolOutputs[idx]!;
+              messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content: capped[idx] ?? out.summaryForLlm });
               if (out.budgetExhausted) hitBudget = true;
             }
             await persistAgentRun(record, env.META);
@@ -1880,6 +2076,8 @@ export async function startOrExecuteAgentCall(params: {
           durationMs: 0,
           outputPreview: { error: record.error },
         });
+      } finally {
+        await closeActiveInteractSession();
       }
 
       record.finishedAt = Date.now();

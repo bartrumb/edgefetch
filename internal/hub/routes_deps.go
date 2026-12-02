@@ -187,13 +187,22 @@ type RouteDeps struct {
 	ListConnectedMcp        func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
 }
 
+const interactSessionTTL = 3 * time.Minute
+
+type interactSessionEntry struct {
+	url              string
+	backendSessionID string
+	siteID           string
+	expiresAt        time.Time
+}
+
 type MemoryRouteStore struct {
 	mu               sync.RWMutex
 	scrapeCache      map[string]ScrapeCacheEntry
 	artifacts        map[string]string
 	jobs             map[string]AsyncJobRecord
 	collections      map[string][]CollectionDocInput
-	interactSessions map[string]string
+	interactSessions map[string]interactSessionEntry
 }
 
 func NewMemoryRouteStore() *MemoryRouteStore {
@@ -202,7 +211,7 @@ func NewMemoryRouteStore() *MemoryRouteStore {
 		artifacts:        make(map[string]string),
 		jobs:             make(map[string]AsyncJobRecord),
 		collections:      make(map[string][]CollectionDocInput),
-		interactSessions: make(map[string]string),
+		interactSessions: make(map[string]interactSessionEntry),
 	}
 }
 
@@ -386,8 +395,12 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 		pg, st, code, _ := h.deps.ReadArtifactPage(ctx, req)
 		return pg, st, code
 	}
+	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	h.mem.mu.RLock()
-	md, ok := h.mem.artifacts[strings.ToLower(strings.TrimSpace(req.ArtifactID))]
+	md, ok := h.mem.artifacts[cleanID]
+	if !ok && strings.HasPrefix(cleanID, "md:") {
+		md, ok = h.mem.artifacts[cleanID[3:]]
+	}
 	h.mem.mu.RUnlock()
 	if !ok {
 		return nil, http.StatusNotFound, "artifact_not_found"

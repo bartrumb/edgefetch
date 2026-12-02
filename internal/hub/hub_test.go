@@ -17,6 +17,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 )
 
 func TestGoHubAgentDispatchMultiControllerHAAndLocalFallback(t *testing.T) {
@@ -808,5 +809,39 @@ func TestGoHubThreeNodeLRULoadDistributionAndReconnectStatsPersistence(t *testin
 		if a.JobsOK != 3 || a.JobsErr != 0 {
 			t.Fatalf("expected 3 cumulative jobs on %s, got %+v", a.SiteID, a)
 		}
+	}
+}
+
+func TestGoHubPickAgentMatchesFleetPlanDispatchOrder(t *testing.T) {
+	srv := NewServer(Config{})
+	defer srv.Close()
+
+	base := time.UnixMilli(1_796_157_000_000)
+	srv.mu.Lock()
+	srv.agents["site-x86"] = &agentSession{siteID: "site-x86", publicIP: "73.14.10.20", lastJobAt: base.Add(500 * time.Millisecond), connectedAt: base.Add(10 * time.Millisecond)}
+	srv.agents["site-win-vm"] = &agentSession{siteID: "site-win-vm", publicIP: "73.14.10.20", connectedAt: base.Add(20 * time.Millisecond)}
+	srv.agents["site-arm64"] = &agentSession{siteID: "site-arm64", publicIP: "98.42.55.10", connectedAt: base.Add(30 * time.Millisecond)}
+	srv.mu.Unlock()
+
+	plan := fleet.Plan(fleet.PlanRequest{
+		Candidates: []fleet.Candidate{
+			{SiteID: "site-x86", PublicIP: "73.14.10.20", LastJobAt: base.Add(500 * time.Millisecond).UnixMilli(), ConnectedAt: base.Add(10 * time.Millisecond).UnixMilli()},
+			{SiteID: "site-win-vm", PublicIP: "73.14.10.20", LastJobAt: 0, ConnectedAt: base.Add(20 * time.Millisecond).UnixMilli()},
+			{SiteID: "site-arm64", PublicIP: "98.42.55.10", LastJobAt: 0, ConnectedAt: base.Add(30 * time.Millisecond).UnixMilli()},
+		},
+	})
+
+	exclude := map[string]bool{}
+	var picked []string
+	for i := 0; i < 3; i++ {
+		got := srv.pickAgent("unpinned.example.com", "", false, exclude)
+		if got == nil {
+			t.Fatalf("round %d: expected agent, got nil", i)
+		}
+		picked = append(picked, got.siteID)
+		exclude[got.siteID] = true
+	}
+	if strings.Join(picked, ",") != strings.Join(plan.Order, ",") {
+		t.Fatalf("Go Hub pickAgent order %v != fleet.Plan order %v", picked, plan.Order)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -843,5 +844,77 @@ func TestGoHubPickAgentMatchesFleetPlanDispatchOrder(t *testing.T) {
 	}
 	if strings.Join(picked, ",") != strings.Join(plan.Order, ",") {
 		t.Fatalf("Go Hub pickAgent order %v != fleet.Plan order %v", picked, plan.Order)
+	}
+}
+
+func TestGoHubSiteStatsPrunesOnlyAboveCapAndProtectsConnectedSites(t *testing.T) {
+	srv := NewServer(Config{})
+	defer srv.Close()
+
+	// Pin site-0 as actively connected so even though it has the oldest timestamp, pruning must never evict it.
+	srv.mu.Lock()
+	srv.agents["site-0"] = &agentSession{
+		siteID:      "site-0",
+		publicIP:    "198.51.100.1",
+		connectedAt: time.UnixMilli(1_000),
+	}
+	srv.mu.Unlock()
+
+	const capLimit = 512
+	for i := 0; i < capLimit; i++ {
+		sid := fmt.Sprintf("site-%d", i)
+		jid := fmt.Sprintf("job-%d", i)
+		sess := &agentSession{siteID: sid}
+		if i == 0 {
+			srv.mu.Lock()
+			sess = srv.agents["site-0"]
+			srv.mu.Unlock()
+		}
+		srv.mu.Lock()
+		srv.pending[jid] = &pendingJob{
+			siteID:   sid,
+			jobNonce: "nonce-ok",
+			session:  sess,
+			doneCh:   make(chan jobOutcome, 1),
+		}
+		srv.mu.Unlock()
+		srv.completePending(jid, "nonce-ok", sid, jobOutcome{})
+	}
+
+	srv.mu.Lock()
+	atCapLen := len(srv.siteStats)
+	_, hasSite1AtCap := srv.siteStats["site-1"]
+	srv.mu.Unlock()
+	if atCapLen != capLimit || !hasSite1AtCap {
+		t.Fatalf("expected 0 pruning at cap=%d (got len=%d hasSite1=%v)", capLimit, atCapLen, hasSite1AtCap)
+	}
+
+	// Complete 10 more ephemeral disconnected sites -> map must stay <= capLimit, evicting oldest disconnected (site-1..site-10) while preserving connected site-0!
+	for i := capLimit; i < capLimit+10; i++ {
+		sid := fmt.Sprintf("site-%d", i)
+		jid := fmt.Sprintf("job-%d", i)
+		srv.mu.Lock()
+		srv.pending[jid] = &pendingJob{
+			siteID:   sid,
+			jobNonce: "nonce-ok",
+			session:  &agentSession{siteID: sid},
+			doneCh:   make(chan jobOutcome, 1),
+		}
+		srv.mu.Unlock()
+		srv.completePending(jid, "nonce-ok", sid, jobOutcome{})
+	}
+
+	srv.mu.Lock()
+	afterLen := len(srv.siteStats)
+	_, hasConnectedZero := srv.siteStats["site-0"]
+	_, hasEvictedOne := srv.siteStats["site-1"]
+	_, hasNewest := srv.siteStats[fmt.Sprintf("site-%d", capLimit+9)]
+	srv.mu.Unlock()
+	if afterLen > capLimit {
+		t.Fatalf("expected siteStats bounded <= %d, got %d", capLimit, afterLen)
+	}
+	if !hasConnectedZero || hasEvictedOne || !hasNewest {
+		t.Fatalf("unexpected eviction result: hasSite0=%v (want true) hasSite1=%v (want false) hasNewest=%v (want true)",
+			hasConnectedZero, hasEvictedOne, hasNewest)
 	}
 }

@@ -18,14 +18,24 @@ type stage1Result struct {
 	directDoc    *Document // populated by specialized XML/text/preset readers that emit directly
 }
 
-// checkJSONDepthAndKeysLinear verifies max nesting depth and (when maxKeys > 0) max object key count
-// in a single zero-allocation O(n) pass before `json.NewDecoder.Decode` allocates Go maps/slices.
-func checkJSONDepthAndKeysLinear(trimmed []byte, maxDepth, maxKeys int) bool {
+// capJSONArraysAndCheckLimitsLinear verifies max nesting depth and (when maxKeys > 0) max object key count
+// in a single O(n) pass BEFORE `json.NewDecoder.Decode` allocates Go maps/slices. When `maxArrayElems > 0`,
+// any JSON array with more than `maxArrayElems` elements has trailing elements past `maxArrayElems` spliced
+// out at the byte level (while still verifying balanced brackets/strings and `maxDepth` across the rest of
+// the payload and preserving sibling keys after the array), avoiding thousands of discarded heap allocations.
+func capJSONArraysAndCheckLimitsLinear(trimmed []byte, maxDepth, maxKeys, maxArrayElems int) ([]byte, bool) {
 	depth := 0
 	keys := 0
 	inStr := false
 	esc := false
 	var isObjStack [64]bool
+	var commaCount [64]int
+
+	skipAboveDepth := 0
+	cropped := false
+	lastCopy := 0
+	var outBuf []byte
+
 	for i := 0; i < len(trimmed); i++ {
 		ch := trimmed[i]
 		if inStr {
@@ -44,40 +54,74 @@ func checkJSONDepthAndKeysLinear(trimmed []byte, maxDepth, maxKeys int) bool {
 		case '{':
 			depth++
 			if depth > maxDepth {
-				return false
+				return nil, false
 			}
 			if depth < len(isObjStack) {
 				isObjStack[depth] = true
+				commaCount[depth] = 0
 			}
 		case '[':
 			depth++
 			if depth > maxDepth {
-				return false
+				return nil, false
 			}
 			if depth < len(isObjStack) {
 				isObjStack[depth] = false
+				commaCount[depth] = 0
 			}
-		case '}', ']':
-			if depth <= 0 {
-				return false
+		case '}':
+			if depth <= 0 || (depth < len(isObjStack) && !isObjStack[depth]) {
+				return nil, false
 			}
 			depth--
+		case ']':
+			if depth <= 0 || (depth < len(isObjStack) && isObjStack[depth]) {
+				return nil, false
+			}
+			if skipAboveDepth > 0 && depth == skipAboveDepth {
+				skipAboveDepth = 0
+				lastCopy = i
+			}
+			depth--
+		case ',':
+			if skipAboveDepth == 0 && maxArrayElems > 0 && depth > 0 && depth < len(isObjStack) && !isObjStack[depth] {
+				commaCount[depth]++
+				if commaCount[depth] == maxArrayElems {
+					if !cropped {
+						cropped = true
+						outBuf = make([]byte, 0, minInt(len(trimmed), 512*1024))
+					}
+					outBuf = append(outBuf, trimmed[lastCopy:i]...)
+					skipAboveDepth = depth
+				}
+			}
 		case ':':
 			if maxKeys > 0 && depth > 0 && depth < len(isObjStack) && isObjStack[depth] {
 				keys++
 				if keys > maxKeys {
-					return false
+					return nil, false
 				}
 			}
 		}
 	}
-	return !inStr && depth == 0
+	if inStr || depth != 0 {
+		return nil, false
+	}
+	if !cropped {
+		return trimmed, true
+	}
+	outBuf = append(outBuf, trimmed[lastCopy:]...)
+	return outBuf, true
 }
 
 // decodeBoundedJSON decodes raw JSON bytes using `UseNumber()` while strictly enforcing `maxBytes`,
-// `maxDepth`, and (when `maxKeys > 0`) total object key count in a single zero-alloc pre-pass BEFORE
+// `maxDepth`, and (when `maxKeys > 0`) total object key count in a single linear pre-pass BEFORE
 // building heap structures.
 func decodeBoundedJSON(raw []byte, maxBytes, maxDepth, maxKeys int) (any, bool) {
+	return decodeBoundedJSONWithArrayCap(raw, maxBytes, maxDepth, maxKeys, MaxCollectionItems)
+}
+
+func decodeBoundedJSONWithArrayCap(raw []byte, maxBytes, maxDepth, maxKeys, maxArrayElems int) (any, bool) {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\ufeff")))
 	if len(trimmed) == 0 || (maxBytes > 0 && len(trimmed) > maxBytes) {
 		return nil, false
@@ -85,10 +129,11 @@ func decodeBoundedJSON(raw []byte, maxBytes, maxDepth, maxKeys int) (any, bool) 
 	if maxDepth <= 0 {
 		maxDepth = MaxJSONDepth
 	}
-	if !checkJSONDepthAndKeysLinear(trimmed, maxDepth, maxKeys) {
+	boundedBytes, ok := capJSONArraysAndCheckLimitsLinear(trimmed, maxDepth, maxKeys, maxArrayElems)
+	if !ok {
 		return nil, false
 	}
-	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	dec := json.NewDecoder(bytes.NewReader(boundedBytes))
 	dec.UseNumber()
 	var val any
 	if err := dec.Decode(&val); err != nil {

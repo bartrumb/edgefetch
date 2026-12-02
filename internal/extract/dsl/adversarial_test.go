@@ -2,6 +2,7 @@ package dsl
 
 import (
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,10 +11,14 @@ import (
 
 func assertWithinBudget(t *testing.T, label string, elapsed time.Duration, baseMs int) {
 	t.Helper()
-	budget := time.Duration(baseMs*dslRaceSlowdown) * time.Millisecond
-	t.Logf("[perf] %-42s %v (budget %v)", label, elapsed, budget)
+	budgetMs := baseMs
+	if dslRaceEnabled && dslRaceBudgetMs > budgetMs {
+		budgetMs = dslRaceBudgetMs
+	}
+	budget := time.Duration(budgetMs) * time.Millisecond
+	t.Logf("[perf] %-42s %v (budget %v, race=%v)", label, elapsed, budget, dslRaceEnabled)
 	if elapsed > budget {
-		t.Fatalf("%s exceeded linear-time budget: took %v > %v", label, elapsed, budget)
+		t.Fatalf("%s exceeded linear-time budget: took %v > %v (race=%v)", label, elapsed, budget, dslRaceEnabled)
 	}
 }
 
@@ -72,6 +77,7 @@ func TestAdversarial2MiB10000ElementJSONCollectionPipeline(t *testing.T) {
 		},
 	}
 
+	runtime.GC()
 	start := time.Now()
 	doc, ok := Execute(spec, Input{Body: payload, URL: "https://api.example.com/bulk"}, ExecuteOptions{})
 	elapsed := time.Since(start)
@@ -112,16 +118,23 @@ func TestAdversarialDeeplyNestedAndOversizedParseJSON(t *testing.T) {
 	}
 	assertWithinBudget(t, "64-deep nested parseJson guard", elapsed, 50)
 
-	// 2. 300 KiB embedded JSON string (> MaxParseJSONBytes = 256 KiB) rejected in O(1)
+	// 2. 300 KiB embedded JSON string (> MaxParseJSONBytes = 256 KiB) rejected in O(1) directly and via Execute
 	oversizedBlob := `{"k":"` + strings.Repeat("z", 300_000) + `"}`
+	startDirect := time.Now()
+	if got := ParseEmbeddedJSON(oversizedBlob, MaxParseJSONBytes, MaxParseJSONDepth); got != nil {
+		t.Fatalf("expected direct ParseEmbeddedJSON on >256KiB string to return nil, got %v", got)
+	}
+	assertWithinBudget(t, "300 KiB direct ParseEmbeddedJSON O(1)", time.Since(startDirect), 5)
+
 	overPayload := fmt.Sprintf(`{"title":"Oversize Test","blob":%q}`, oversizedBlob)
+	runtime.GC()
 	start2 := time.Now()
 	doc2, ok2 := Execute(spec, Input{Body: overPayload, URL: "https://example.com"}, ExecuteOptions{})
 	elapsed2 := time.Since(start2)
 	if !ok2 || !strings.Contains(doc2.Markdown, "bounded-null") {
 		t.Fatalf("expected >256KiB parseJson to yield null -> default cleanly")
 	}
-	assertWithinBudget(t, "300 KiB oversized parseJson guard", elapsed2, 50)
+	assertWithinBudget(t, "300 KiB oversized parseJson Execute", elapsed2, 50)
 }
 
 func TestAdversarial2MiB50000UnclosedHTMLTagsAndTables(t *testing.T) {

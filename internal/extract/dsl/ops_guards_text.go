@@ -405,11 +405,23 @@ func ParseEmbeddedJSON(raw string, maxBytes, maxDepth int) any {
 	if maxDepth <= 0 || maxDepth > MaxParseJSONDepth {
 		maxDepth = MaxParseJSONDepth
 	}
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || len(trimmed) > maxBytes {
-		return nil
+	// Fast O(1) length reject before string scanning or []byte conversion on oversized blobs.
+	if len(raw) == 0 || len(raw) > maxBytes+64 {
+		if len(raw) == 0 {
+			return nil
+		}
+		trimmed := strings.TrimSpace(raw)
+		if len(trimmed) == 0 || len(trimmed) > maxBytes {
+			return nil
+		}
+		raw = trimmed
+	} else {
+		raw = strings.TrimSpace(raw)
+		if raw == "" || len(raw) > maxBytes {
+			return nil
+		}
 	}
-	val, ok := decodeBoundedJSON([]byte(trimmed), maxBytes, maxDepth, MaxParseJSONKeys)
+	val, ok := decodeBoundedJSONWithArrayCap([]byte(raw), maxBytes, maxDepth, MaxParseJSONKeys, 0)
 	if !ok {
 		return nil
 	}

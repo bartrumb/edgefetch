@@ -2,4 +2,7 @@
 
 package dsl
 
-const dslRaceSlowdown = 1
+const (
+	dslRaceEnabled  = false
+	dslRaceBudgetMs = 50
+)

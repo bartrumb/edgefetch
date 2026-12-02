@@ -277,28 +277,58 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	keepReq := boolField(payload["keepSession"])
 	includeShots := boolField(payload["includeScreenshots"])
 	rawURL := strings.TrimSpace(strField(payload["url"]))
-	if rawURL == "" && rawSess != "" {
-		h.mem.mu.RLock()
-		rawURL = h.mem.interactSessions[sessionID]
-		h.mem.mu.RUnlock()
-	}
-	if rawURL != "" {
+	now := time.Now()
+
+	var existing interactSessionEntry
+	if rawSess != "" {
 		h.mem.mu.Lock()
-		if closeReq {
-			delete(h.mem.interactSessions, sessionID)
-		} else {
-			h.mem.interactSessions[sessionID] = rawURL
+		if ent, ok := h.mem.interactSessions[sessionID]; ok {
+			if !ent.expiresAt.IsZero() && now.After(ent.expiresAt) {
+				delete(h.mem.interactSessions, sessionID)
+			} else {
+				existing = ent
+			}
 		}
 		h.mem.mu.Unlock()
 	}
-	if closeReq && rawURL == "" {
+
+	pinnedSite := strings.TrimSpace(strField(payload["site"]))
+	if pinnedSite == "" && existing.siteID != "" {
+		pinnedSite = existing.siteID
+	}
+
+	if closeReq && rawURL == "" && len(actions) == 0 {
+		h.mem.mu.Lock()
+		delete(h.mem.interactSessions, sessionID)
+		h.mem.mu.Unlock()
+		if existing.backendSessionID != "" {
+			_, _, _ = h.ExecuteScrape(ctx, ScrapeRequest{
+				URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: pinnedSite,
+				skipRouteSpan: true,
+				interactSpec: &crawl.InteractSpec{
+					SessionID:    existing.backendSessionID,
+					CloseSession: true,
+				},
+			}, hdr, ownerID)
+		}
 		return map[string]any{"ok": true, "sessionId": sessionID, "closed": true}, "hub", http.StatusOK
 	}
+
+	scrapeURL := rawURL
+	backendSID := ""
+	if rawSess != "" {
+		if existing.backendSessionID != "" {
+			backendSID = existing.backendSessionID
+		} else if scrapeURL == "" {
+			scrapeURL = existing.url
+		}
+	}
+
 	scOut, via, st := h.ExecuteScrape(ctx, ScrapeRequest{
-		URL: rawURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: strField(payload["site"]),
+		URL: scrapeURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: pinnedSite,
 		skipRouteSpan: true,
 		interactSpec: &crawl.InteractSpec{
-			SessionID:          sessionID,
+			SessionID:          backendSID,
 			KeepSession:        keepReq && !closeReq,
 			CloseSession:       closeReq,
 			IncludeScreenshots: includeShots,
@@ -306,6 +336,32 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		},
 	}, hdr, ownerID)
 	statusOut = st
+	retBackendSID := strField(scOut["_backendSessionId"])
+	delete(scOut, "_backendSessionId")
+
+	actualSite := pinnedSite
+	if actualSite == "" && strings.HasPrefix(via, "agent:") {
+		parts := strings.Split(strings.TrimPrefix(via, "agent:"), "+")
+		actualSite = parts[len(parts)-1]
+	}
+
+	effURL := firstNonEmpty(strField(scOut["finalUrl"]), rawURL, existing.url)
+	h.mem.mu.Lock()
+	if closeReq {
+		delete(h.mem.interactSessions, sessionID)
+	} else if effURL != "" || retBackendSID != "" || backendSID != "" {
+		h.mem.interactSessions[sessionID] = interactSessionEntry{
+			url:              effURL,
+			backendSessionID: firstNonEmpty(retBackendSID, backendSID),
+			siteID:           actualSite,
+			expiresAt:        now.Add(interactSessionTTL),
+		}
+	}
+	h.mem.mu.Unlock()
+
+	if ar, ok := scOut["actionResults"]; ok && scOut["actions"] == nil {
+		scOut["actions"] = ar
+	}
 	scOut["sessionId"] = sessionID
 	scOut["closed"] = closeReq
 	return scOut, via, st

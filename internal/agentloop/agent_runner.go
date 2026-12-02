@@ -321,7 +321,7 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 					SummaryForLLM: fmt.Sprintf(`{"error":"strictConstrainToURLs is active; %s is disabled."}`, tc.Name),
 				}
 			}
-		case "scrape_url", "map_site", "interact_browser":
+		case "scrape_url", "map_site":
 			targetURL, _ := tc.Arguments["url"].(string)
 			targetURL = strings.TrimSpace(targetURL)
 			if !IsURLAllowedByConstraint(targetURL, rec.URLs, rec.StrictConstrainToURLs) {
@@ -331,10 +331,18 @@ func RunAgentLoop(ctx context.Context, in RunAgentLoopInput, cb AgentLoopCallbac
 				})
 				return AgentToolExecutionOutput{OK: false, SummaryForLLM: jb}
 			}
-			if tc.Name == "interact_browser" {
-				if rawActs, ok := tc.Arguments["actions"].([]any); ok {
-					tc.Arguments["actions"] = FilterSafeAgentBrowserActions(rawActs)
-				}
+		case "interact_browser":
+			targetURL, _ := tc.Arguments["url"].(string)
+			targetURL = strings.TrimSpace(targetURL)
+			if targetURL != "" && !IsURLAllowedByConstraint(targetURL, rec.URLs, rec.StrictConstrainToURLs) {
+				jb, _ := marshalCompactJSONNoEscape(map[string]any{
+					"error":       "url_outside_strict_constraint",
+					"allowedUrls": rec.URLs,
+				})
+				return AgentToolExecutionOutput{OK: false, SummaryForLLM: jb}
+			}
+			if rawActs, ok := tc.Arguments["actions"].([]any); ok {
+				tc.Arguments["actions"] = FilterSafeAgentBrowserActions(rawActs)
 			}
 		}
 

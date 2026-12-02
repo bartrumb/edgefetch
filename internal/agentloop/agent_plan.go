@@ -10,8 +10,8 @@ import (
 
 var (
 	safeAgentBrowserActionTypes = map[string]bool{
-		"click": true, "fill": true, "write": true, "type": true,
-		"press": true, "scroll": true, "wait": true, "select": true,
+		"observe": true, "click": true, "fill": true, "write": true, "type": true,
+		"press": true, "scroll": true, "wait": true, "select": true, "hover": true,
 	}
 	reCountryISO2 = newLazyRegexp(`^[A-Za-z]{2}$`)
 	reLanguageTag = newLazyRegexp(`^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$`)
@@ -57,11 +57,31 @@ func FilterSafeAgentBrowserActions(rawActions []any) []map[string]any {
 			continue
 		}
 		tStr, _ := act["type"].(string)
-		if safeAgentBrowserActionTypes[strings.TrimSpace(tStr)] {
+		if safeAgentBrowserActionTypes[strings.ToLower(strings.TrimSpace(tStr))] {
 			out = append(out, act)
 		}
 	}
 	return out
+}
+
+// FormatAgentInteractSummary combines the latest `observe` interactive element list (when present) with the rendered
+// page Markdown so the model can pick `ref` numbers on subsequent steps. Output size is enforced downstream by
+// CapStepToolResults in tool_result_budget.go.
+func FormatAgentInteractSummary(markdown string, actionResults []map[string]any) string {
+	latestObserve := ""
+	for _, ar := range actionResults {
+		if elStr, ok := ar["elements"].(string); ok && strings.TrimSpace(elStr) != "" {
+			latestObserve = strings.TrimSpace(elStr)
+		}
+	}
+	md := strings.TrimSpace(markdown)
+	if latestObserve != "" && md != "" {
+		return "Interactive elements (observe):\n" + latestObserve + "\n\n" + md
+	}
+	if latestObserve != "" {
+		return "Interactive elements (observe):\n" + latestObserve
+	}
+	return markdown
 }
 
 // ParseEffortBudgets computes bounded maxSteps and maxPages budgets for low/medium/high effort levels.
@@ -256,26 +276,28 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		},
 		LLMToolDefinition{
 			Name:        "interact_browser",
-			Description: "Run deterministic browser actions (click, fill, press, scroll, wait) on an interactive JS page.",
+			Description: "Run deterministic browser actions (observe, click, fill, type, select, hover, press, scroll, wait) on an interactive JS page. A single browser session stays open across steps of this run, so call observe first to list numbered interactive elements and then pass ref on follow-up steps (omit url to stay on the current page).",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"url": map[string]any{"type": "string", "description": "Public https:// URL to open."},
+					"url": map[string]any{"type": "string", "description": "Public https:// URL to open (required on the first call; omit on follow-up steps to reuse the open session)."},
 					"actions": map[string]any{
 						"type": "array",
 						"items": map[string]any{
 							"type": "object",
 							"properties": map[string]any{
-								"type":     map[string]any{"type": "string", "enum": []string{"click", "fill", "press", "scroll", "wait"}},
-								"selector": map[string]any{"type": "string"},
-								"value":    map[string]any{"type": "string"},
-								"key":      map[string]any{"type": "string"},
+								"type":      map[string]any{"type": "string", "enum": []string{"observe", "click", "fill", "type", "select", "hover", "press", "scroll", "wait"}},
+								"selector":  map[string]any{"type": "string"},
+								"ref":       map[string]any{"type": "integer", "minimum": 1, "maximum": 300, "description": "Element number from the latest observe action in this run (alternative to selector)."},
+								"value":     map[string]any{"type": "string"},
+								"key":       map[string]any{"type": "string"},
+								"direction": map[string]any{"type": "string", "enum": []string{"down", "up"}},
+								"waitMs":    map[string]any{"type": "integer", "minimum": 0, "maximum": 15000},
 							},
 							"required": []string{"type"},
 						},
 					},
 				},
-				"required": []string{"url"},
 			},
 		},
 	)

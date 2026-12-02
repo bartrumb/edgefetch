@@ -207,6 +207,18 @@ func handlePhase2AgentRPC(op string, payload json.RawMessage) (any, bool, error)
 			"actions": agentloop.FilterSafeAgentBrowserActions(p.Actions),
 		}, true, nil
 
+	case "agent_format_interact_summary":
+		var p struct {
+			Markdown      string           `json:"markdown"`
+			ActionResults []map[string]any `json:"actionResults"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{
+			"summary": agentloop.FormatAgentInteractSummary(p.Markdown, p.ActionResults),
+		}, true, nil
+
 	case "agent_plan_config":
 		var p struct {
 			Effort     string   `json:"effort"`

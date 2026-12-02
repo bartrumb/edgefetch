@@ -64,7 +64,7 @@ func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
 	t.Helper()
 
 	activePub, activePriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-active-v1")
-	revokedPub, _ := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-revoked-v1")
+	revokedPub, revokedPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-revoked-v1")
 	_, unknownPriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-unknown-v1")
 
 	testKeys := []extract.PackSigningKey{
@@ -168,7 +168,7 @@ dslV2:
 	// 1. `valid`
 	validEnvJSON, validPre := signClone(baseEnv, "test-ef-pack-2026-q4", activePriv)
 
-	// 2. `tampered` — 1-byte modification in decompressed JSON payload after signing
+	// 2. `tampered_payload` — 1-byte modification in decompressed JSON payload after signing
 	tamperedJSON := append([]byte(nil), candJSON...)
 	idxDemo := bytes.Index(tamperedJSON, []byte("Pack Vector Demo Adapter"))
 	if idxDemo < 0 {
@@ -180,19 +180,54 @@ dslV2:
 		t.Fatalf("GzipDeterministic(tampered): %v", err)
 	}
 
-	// 3. `expired` — expiresAt in the past relative to `now` (`2026-12-15T12:00:00Z`)
+	// 3. `tampered_envelope` — envelope signed validly, then `packVersion` modified in `.sig.json` after signing
+	tamperedEnv := baseEnv
+	tamperedEnv.PackSeq = 1042
+	if err := SignPackEnvelope(&tamperedEnv, "test-ef-pack-2026-q4", activePriv); err != nil {
+		t.Fatalf("SignPackEnvelope(tampered_envelope): %v", err)
+	}
+	tamperedEnv.PackVersion = "2026.12.02.999"
+	tamperedEnvPreBytes, err := BuildCanonicalSigningInput(tamperedEnv)
+	if err != nil {
+		t.Fatalf("BuildCanonicalSigningInput(tampered_envelope): %v", err)
+	}
+	tamperedEnvJSON := marshalCompactJSON(t, tamperedEnv)
+	tamperedEnvPre := string(tamperedEnvPreBytes)
+
+	// 4. `expired` — expiresAt in the past relative to `now` (`2026-12-15T12:00:00Z`)
 	expiredEnv := baseEnv
 	expiredEnv.PackSeq = 1043
 	expiredEnv.IssuedAt = "2026-09-01T06:00:00Z"
 	expiredEnv.ExpiresAt = "2026-12-01T06:00:00Z"
 	expiredEnvJSON, expiredPre := signClone(expiredEnv, "test-ef-pack-2026-q4", activePriv)
 
-	// 4. `wrong_kid` — signed with an unknown `kid` not present in key ring
+	// 5. `not_yet_valid` — `issuedAt` in the future beyond 5m skew relative to `now` (`2026-12-15T12:00:00Z`)
+	notYetValidEnv := baseEnv
+	notYetValidEnv.PackSeq = 1044
+	notYetValidEnv.IssuedAt = "2026-12-20T06:00:00Z"
+	notYetValidEnv.ExpiresAt = "2027-03-20T06:00:00Z"
+	notYetValidEnvJSON, notYetValidPre := signClone(notYetValidEnv, "test-ef-pack-2026-q4", activePriv)
+
+	// 6. `wrong_kid` — signed with an unknown `kid` not present in key ring
 	wrongKidEnv := baseEnv
-	wrongKidEnv.PackSeq = 1044
+	wrongKidEnv.PackSeq = 1045
 	wrongKidEnvJSON, wrongKidPre := signClone(wrongKidEnv, "test-ef-pack-unknown-attacker", unknownPriv)
 
-	// 5. `oversized` — > 8 MiB gzip bomb (8 MiB + 64 KiB of spaces -> ~9 KB compressed) with validly signed envelope
+	// 7. `revoked_kid` — signed with `"test-ef-pack-revoked-2025"` (`Revoked: true` in key ring)
+	revokedKidEnv := baseEnv
+	revokedKidEnv.PackSeq = 1046
+	revokedKidEnvJSON, revokedKidPre := signClone(revokedKidEnv, "test-ef-pack-revoked-2025", revokedPriv)
+
+	// 8. `rollback` — valid signature & SHA-256 with `packSeq: 1042` evaluated when `highestSeenPackSeq == 1050`
+	rollbackEnvJSON, rollbackPre := validEnvJSON, validPre
+
+	// 9. `oversized` — validly signed envelope declaring `payloadBytes > MaxAdapterPackPayloadBytes` (8 MiB + 1)
+	oversizedDeclEnv := baseEnv
+	oversizedDeclEnv.PackSeq = 1047
+	oversizedDeclEnv.PayloadBytes = uint64(extract.MaxAdapterPackPayloadBytes + 1)
+	oversizedDeclEnvJSON, oversizedDeclPre := signClone(oversizedDeclEnv, "test-ef-pack-2026-q4", activePriv)
+
+	// 10. `gzip_bomb` — > 8 MiB gzip bomb (8 MiB + 64 KiB of spaces -> ~9 KB compressed) with validly signed envelope
 	// claiming 1024 bytes so signature verification passes and streaming decompression MUST abort at the 8 MiB cap!
 	bombRaw := bytes.Repeat([]byte(" "), extract.MaxAdapterPackPayloadBytes+(64<<10))
 	gzBomb, err := GzipDeterministic(bombRaw)
@@ -201,14 +236,17 @@ dslV2:
 	}
 	smallDummy := bytes.Repeat([]byte(" "), 1024)
 	smallSum := sha256.Sum256(smallDummy)
-	oversizedEnv := baseEnv
-	oversizedEnv.PackSeq = 1045
-	oversizedEnv.PayloadBytes = uint64(len(smallDummy))
-	oversizedEnv.PayloadSHA256 = hex.EncodeToString(smallSum[:])
-	oversizedEnvJSON, oversizedPre := signClone(oversizedEnv, "test-ef-pack-2026-q4", activePriv)
+	gzipBombEnv := baseEnv
+	gzipBombEnv.PackSeq = 1048
+	gzipBombEnv.PayloadBytes = uint64(len(smallDummy))
+	gzipBombEnv.PayloadSHA256 = hex.EncodeToString(smallSum[:])
+	gzipBombEnvJSON, gzipBombPre := signClone(gzipBombEnv, "test-ef-pack-2026-q4", activePriv)
 
-	// 6. `rollback` — valid signature & SHA-256 with `packSeq: 1042` evaluated when `highestSeenPackSeq == 1050`
-	rollbackEnvJSON, rollbackPre := validEnvJSON, validPre
+	// 11. `missing_required_formatter` — validly signed pack declaring a required Go formatter not compiled into this binary
+	missingFmtEnv := baseEnv
+	missingFmtEnv.PackSeq = 1049
+	missingFmtEnv.RequiredFormatters = append(append([]string(nil), baseEnv.RequiredFormatters...), "shared/nonexistent-future-v99")
+	missingFmtEnvJSON, missingFmtPre := signClone(missingFmtEnv, "test-ef-pack-2026-q4", activePriv)
 
 	return PackVectorsFixture{
 		Notice:   "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
@@ -229,7 +267,7 @@ dslV2:
 				ProbeExpectedFetchURL:     "https://pack-vector-demo.example.org/api/items/widget-1.json",
 			},
 			{
-				ID:                        "tampered",
+				ID:                        "tampered_payload",
 				Description:               "1-byte payload modification after signing -> rejected before JSON parse",
 				InitialHighestSeenPackSeq: 0,
 				PayloadGzipBase64:         base64.StdEncoding.EncodeToString(gzTampered),
@@ -237,6 +275,17 @@ dslV2:
 				CanonicalPreimage:         validPre,
 				ExpectedOK:                false,
 				ExpectedStatus:            "rejected_tampered",
+				ExpectedActivePackSeq:     0,
+			},
+			{
+				ID:                        "tampered_envelope",
+				Description:               "Envelope field (packVersion) modified after signing -> Ed25519 signature rejected",
+				InitialHighestSeenPackSeq: 0,
+				PayloadGzipBase64:         gzValidB64,
+				EnvelopeJSON:              tamperedEnvJSON,
+				CanonicalPreimage:         tamperedEnvPre,
+				ExpectedOK:                false,
+				ExpectedStatus:            "rejected_invalid_signature",
 				ExpectedActivePackSeq:     0,
 			},
 			{
@@ -251,6 +300,17 @@ dslV2:
 				ExpectedActivePackSeq:     0,
 			},
 			{
+				ID:                        "not_yet_valid",
+				Description:               "issuedAt in the future beyond 5m clock-skew tolerance -> rejected_not_yet_valid",
+				InitialHighestSeenPackSeq: 0,
+				PayloadGzipBase64:         gzValidB64,
+				EnvelopeJSON:              notYetValidEnvJSON,
+				CanonicalPreimage:         notYetValidPre,
+				ExpectedOK:                false,
+				ExpectedStatus:            "rejected_not_yet_valid",
+				ExpectedActivePackSeq:     0,
+			},
+			{
 				ID:                        "wrong_kid",
 				Description:               "Signed with an unknown/untrusted kid -> rejected_unknown_kid",
 				InitialHighestSeenPackSeq: 0,
@@ -262,14 +322,14 @@ dslV2:
 				ExpectedActivePackSeq:     0,
 			},
 			{
-				ID:                        "oversized",
-				Description:               "Gzip bomb exceeding 8 MiB uncompressed cap -> aborted at streaming byte cap (rejected_oversized)",
+				ID:                        "revoked_kid",
+				Description:               "Signed with a revoked kid in the key ring -> rejected_unknown_kid",
 				InitialHighestSeenPackSeq: 0,
-				PayloadGzipBase64:         base64.StdEncoding.EncodeToString(gzBomb),
-				EnvelopeJSON:              oversizedEnvJSON,
-				CanonicalPreimage:         oversizedPre,
+				PayloadGzipBase64:         gzValidB64,
+				EnvelopeJSON:              revokedKidEnvJSON,
+				CanonicalPreimage:         revokedKidPre,
 				ExpectedOK:                false,
-				ExpectedStatus:            "rejected_oversized",
+				ExpectedStatus:            "rejected_unknown_kid",
 				ExpectedActivePackSeq:     0,
 			},
 			{
@@ -281,6 +341,39 @@ dslV2:
 				CanonicalPreimage:         rollbackPre,
 				ExpectedOK:                false,
 				ExpectedStatus:            "rejected_rollback",
+				ExpectedActivePackSeq:     0,
+			},
+			{
+				ID:                        "oversized",
+				Description:               "Envelope declares payloadBytes > 8 MiB cap -> rejected before decompression (rejected_oversized)",
+				InitialHighestSeenPackSeq: 0,
+				PayloadGzipBase64:         gzValidB64,
+				EnvelopeJSON:              oversizedDeclEnvJSON,
+				CanonicalPreimage:         oversizedDeclPre,
+				ExpectedOK:                false,
+				ExpectedStatus:            "rejected_oversized",
+				ExpectedActivePackSeq:     0,
+			},
+			{
+				ID:                        "gzip_bomb",
+				Description:               "Gzip bomb (~9 KB compressed -> > 8 MiB uncompressed) claiming 1024 bytes -> aborted at streaming byte cap (rejected_oversized)",
+				InitialHighestSeenPackSeq: 0,
+				PayloadGzipBase64:         base64.StdEncoding.EncodeToString(gzBomb),
+				EnvelopeJSON:              gzipBombEnvJSON,
+				CanonicalPreimage:         gzipBombPre,
+				ExpectedOK:                false,
+				ExpectedStatus:            "rejected_oversized",
+				ExpectedActivePackSeq:     0,
+			},
+			{
+				ID:                        "missing_required_formatter",
+				Description:               "Validly signed pack requiring a Go formatter symbol absent from this engine binary -> skipped_missing_formatter",
+				InitialHighestSeenPackSeq: 0,
+				PayloadGzipBase64:         gzValidB64,
+				EnvelopeJSON:              missingFmtEnvJSON,
+				CanonicalPreimage:         missingFmtPre,
+				ExpectedOK:                false,
+				ExpectedStatus:            "skipped_missing_formatter",
 				ExpectedActivePackSeq:     0,
 			},
 		},
@@ -321,8 +414,8 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	if err := json.Unmarshal(diskBytes, &fx); err != nil {
 		t.Fatalf("decode %s: %v", vectorsPath, err)
 	}
-	if len(fx.Vectors) != 6 {
-		t.Fatalf("expected 6 vectors in pack_vectors.json, got %d", len(fx.Vectors))
+	if len(fx.Vectors) != 11 {
+		t.Fatalf("expected 11 vectors in pack_vectors.json, got %d", len(fx.Vectors))
 	}
 
 	now, err := time.Parse(time.RFC3339, fx.Now)
@@ -334,7 +427,19 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	defer restoreKeys()
 	defer extract.ResetAdapterPackStateForTests()
 
-	wantOrder := []string{"valid", "tampered", "expired", "wrong_kid", "oversized", "rollback"}
+	wantOrder := []string{
+		"valid",
+		"tampered_payload",
+		"tampered_envelope",
+		"expired",
+		"not_yet_valid",
+		"wrong_kid",
+		"revoked_kid",
+		"rollback",
+		"oversized",
+		"gzip_bomb",
+		"missing_required_formatter",
+	}
 	for idx, vec := range fx.Vectors {
 		if vec.ID != wantOrder[idx] {
 			t.Fatalf("vector[%d] id = %q, want %q", idx, vec.ID, wantOrder[idx])

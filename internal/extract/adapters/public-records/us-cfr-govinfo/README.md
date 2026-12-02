@@ -19,8 +19,8 @@ Bypasses the empty Angular /app/details/ SPA on govinfo.gov by fetching static /
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `us-cfr-govinfo#twin-0` | `/app/details/{pkgId}/{granuleId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5505-L5533)) | `needs-code:complex-graph-or-state-machine` |
-| `twin` | `us-cfr-govinfo#twin-1` | `/app/details/{pkgId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5505-L5533)) | `needs-code:complex-graph-or-state-machine` |
+| `twin` | `us-cfr-govinfo#twin-0` | `/app/details/{pkgId}/{granuleId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5525-L5553)) | `needs-code:complex-graph-or-state-machine` |
+| `twin` | `us-cfr-govinfo#twin-1` | `/app/details/{pkgId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5525-L5553)) | `needs-code:complex-graph-or-state-machine` |
 | `twin` | `us-cfr-govinfo#twin-2` | equals: `/wssearch/getContentDetail`, query: `packageId, granuleId` | Pure Data (`DSL v1`, `json` twin) | - |
 
 ## Fixtures & Testing

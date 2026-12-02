@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"regexp/syntax"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ const (
 	MaxSupportedPackDSLVersion  = 2
 	MaxPackLiteralSegmentBytes  = 256
 	MaxPackManifestLiteralBytes = 2048
+	MaxPackIssuedAtClockSkew    = 5 * time.Minute
 
 	AdapterPackExpiredAlertEvent = "adapter_pack_expired"
 )
@@ -432,7 +434,12 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_envelope", "maxDslVersion must be >= 1")
 	}
 
-	// 3. Two-State Expiry Rule (`PACKS-RFC` §5.1): NEVER activate an already-expired candidate pack.
+	// 3. Two-State Time Window (`PACKS-RFC` §5.1):
+	//    - Reject candidate packs whose `issuedAt` is in the future beyond 5m clock-skew tolerance (`rejected_not_yet_valid`).
+	//    - NEVER activate an already-expired candidate pack (`rejected_expired`).
+	if now.Add(MaxPackIssuedAtClockSkew).Before(issuedAt) {
+		return reject("rejected_not_yet_valid", fmt.Sprintf("candidate pack issuedAt %s is in the future (now=%s)", env.IssuedAt, now.UTC().Format(time.RFC3339)))
+	}
 	if !now.Before(expiresAt) {
 		return reject("rejected_expired", fmt.Sprintf("candidate pack expired at %s (now=%s)", env.ExpiresAt, now.UTC().Format(time.RFC3339)))
 	}
@@ -484,7 +491,13 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 
-	// 7. Full ValidateDeclarativeManifests (`M2`, `H7` same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
+	// 7. Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`, `PACKS-RFC` §2.3)
+	//    runs BEFORE `ValidateDeclarativeManifests` so prompt-injection literals report `rejected_prompt_injection`.
+	if err := ValidatePackTemplates(bundle.Manifests); err != nil {
+		return reject("rejected_prompt_injection", err.Error())
+	}
+
+	// 8. Full ValidateDeclarativeManifests (`M2`, `H7` same-registrable-domain, frozen cross-domain/wildcard tables, RE2 checks).
 	if err := ValidateDeclarativeManifests(bundle.Manifests); err != nil {
 		return reject("rejected_invalid_manifest", err.Error())
 	}
@@ -492,15 +505,10 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 		return reject("rejected_invalid_manifest", err.Error())
 	}
 
-	// 8. Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`, `PACKS-RFC` §2.2).
+	// 9. Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`, `PACKS-RFC` §2.2).
 	baselineManifests := derefManifestSlice(baseReg.manifests)
 	if err := VerifyPackDoesNotWidenBaseline(baselineManifests, bundle.Manifests); err != nil {
 		return reject("rejected_widens_baseline", err.Error())
-	}
-
-	// 9. Template Literal Cap & Prompt-Injection Guard (`ValidatePackTemplates`, `PACKS-RFC` §2.3).
-	if err := ValidatePackTemplates(bundle.Manifests); err != nil {
-		return reject("rejected_prompt_injection", err.Error())
 	}
 
 	// Build candidate registry for Match-Capture Guard & atomic swap.
@@ -645,6 +653,53 @@ func checkPackMaxDSLVersion(manifests []DeclarativeAdapterManifest, maxDSL uint3
 	return nil
 }
 
+func validatePackSafeRE2(pat string) error {
+	if _, err := regexp.Compile(pat); err != nil {
+		return err
+	}
+	ast, err := syntax.Parse(pat, syntax.Perl)
+	if err != nil {
+		return err
+	}
+	var containsRepeat func(n *syntax.Regexp) bool
+	containsRepeat = func(n *syntax.Regexp) bool {
+		if n == nil {
+			return false
+		}
+		switch n.Op {
+		case syntax.OpStar, syntax.OpPlus, syntax.OpRepeat:
+			return true
+		}
+		for _, sub := range n.Sub {
+			if containsRepeat(sub) {
+				return true
+			}
+		}
+		return false
+	}
+	var walk func(n *syntax.Regexp) error
+	walk = func(n *syntax.Regexp) error {
+		if n == nil {
+			return nil
+		}
+		switch n.Op {
+		case syntax.OpStar, syntax.OpPlus, syntax.OpRepeat:
+			for _, sub := range n.Sub {
+				if containsRepeat(sub) {
+					return fmt.Errorf("nested quantifier pattern %q is disallowed in adapter packs", pat)
+				}
+			}
+		}
+		for _, sub := range n.Sub {
+			if err := walk(sub); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	return walk(ast)
+}
+
 func validateAllDSL1Regexes(manifests []DeclarativeAdapterManifest) error {
 	for i := range manifests {
 		m := &manifests[i]
@@ -655,7 +710,7 @@ func validateAllDSL1Regexes(manifests []DeclarativeAdapterManifest) error {
 					if pat == "" || len(pat) > 512 {
 						return fmt.Errorf("manifest %q htmlRoute %d var %q regexExtract.pattern must be 1..512 chars", m.ID, hi, vk)
 					}
-					if _, err := regexp.Compile("(?i)" + pat); err != nil {
+					if err := validatePackSafeRE2("(?i)" + pat); err != nil {
 						return fmt.Errorf("manifest %q htmlRoute %d var %q invalid RE2 regexExtract.pattern: %w", m.ID, hi, vk, err)
 					}
 				}
@@ -663,7 +718,7 @@ func validateAllDSL1Regexes(manifests []DeclarativeAdapterManifest) error {
 					if len(vs.StripRegexSuffix) > 512 {
 						return fmt.Errorf("manifest %q htmlRoute %d var %q stripRegexSuffix exceeds 512 chars", m.ID, hi, vk)
 					}
-					if _, err := regexp.Compile(vs.StripRegexSuffix); err != nil {
+					if err := validatePackSafeRE2(vs.StripRegexSuffix); err != nil {
 						return fmt.Errorf("manifest %q htmlRoute %d var %q invalid RE2 stripRegexSuffix: %w", m.ID, hi, vk, err)
 					}
 				}
@@ -690,26 +745,37 @@ func validateAllDSL1Regexes(manifests []DeclarativeAdapterManifest) error {
 	return nil
 }
 
+func validateDSLV2VarRegexes(scope string, vs dsl.VarSpec) error {
+	if vs.RegexExtract != nil {
+		pat := vs.RegexExtract.Pattern
+		if pat == "" || len(pat) > 512 {
+			return fmt.Errorf("%s.regexExtract.pattern must be 1..512 chars", scope)
+		}
+		if err := validatePackSafeRE2("(?i)" + pat); err != nil {
+			return fmt.Errorf("%s invalid RE2 regexExtract.pattern: %w", scope, err)
+		}
+	}
+	if vs.StripRegexSuffix != "" {
+		if len(vs.StripRegexSuffix) > 512 {
+			return fmt.Errorf("%s.stripRegexSuffix exceeds 512 chars", scope)
+		}
+		if err := validatePackSafeRE2(vs.StripRegexSuffix); err != nil {
+			return fmt.Errorf("%s invalid RE2 stripRegexSuffix: %w", scope, err)
+		}
+	}
+	return nil
+}
+
 func validateDSLV2StripRegexes(scope string, spec dsl.Spec) error {
 	for vk, vs := range spec.Vars {
-		if vs.StripRegexSuffix != "" {
-			if len(vs.StripRegexSuffix) > 512 {
-				return fmt.Errorf("%s.vars.%s.stripRegexSuffix exceeds 512 chars", scope, vk)
-			}
-			if _, err := regexp.Compile(vs.StripRegexSuffix); err != nil {
-				return fmt.Errorf("%s.vars.%s invalid RE2 stripRegexSuffix: %w", scope, vk, err)
-			}
+		if err := validateDSLV2VarRegexes(fmt.Sprintf("%s.vars.%s", scope, vk), vs); err != nil {
+			return err
 		}
 	}
 	for si, sec := range spec.Emit.Sections {
 		for vk, vs := range sec.ItemVars {
-			if vs.StripRegexSuffix != "" {
-				if len(vs.StripRegexSuffix) > 512 {
-					return fmt.Errorf("%s.emit.sections[%d].itemVars.%s.stripRegexSuffix exceeds 512 chars", scope, si, vk)
-				}
-				if _, err := regexp.Compile(vs.StripRegexSuffix); err != nil {
-					return fmt.Errorf("%s.emit.sections[%d].itemVars.%s invalid RE2 stripRegexSuffix: %w", scope, si, vk, err)
-				}
+			if err := validateDSLV2VarRegexes(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, si, vk), vs); err != nil {
+				return err
 			}
 		}
 	}

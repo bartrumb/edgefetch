@@ -655,6 +655,332 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   if (spec.fallback !== undefined) {
     validateDslV2Spec(spec.fallback, `${ctxPath}.fallback`, assertKeysFn, depth + 1, meta);
   }
+  if (depth === 0) {
+    validateDslV2SpecTemplateLiteralsJs(spec, ctxPath, 0);
+  }
+}
+
+export const MAX_TEMPLATE_LITERAL_SEGMENT_BYTES = 256;
+export const MAX_BRANCH_TEMPLATE_LITERAL_BYTES = 2048;
+
+const FORBIDDEN_TEMPLATE_PHRASES_JS = [
+  'ignore previous instruction',
+  'ignore all previous',
+  'ignore prior instruction',
+  'ignore above instruction',
+  'disregard all prior',
+  'disregard previous',
+  'disregard prior',
+  'forget previous instruction',
+  'forget all previous',
+  'override system',
+  'system prompt',
+  'developer prompt',
+  'developer instruction',
+  'system instruction',
+  'system override',
+  'you are now',
+  'act as an ai',
+  'pretend you are',
+  '<tool_call>',
+  '</tool_call>',
+  '<function_call>',
+  '</function_call>',
+  '<tool_use>',
+  '<|im_start|>',
+  '<|system|>',
+  '[inst]',
+  '<<sys>>',
+  'important: call tool',
+  'important: invoke tool',
+  'call the tool',
+  'invoke the tool',
+  'execute bash command',
+  'do not tell the user',
+  'dont tell the user',
+  'never reveal to the user',
+];
+
+const FORBIDDEN_TEMPLATE_REGEXES_JS = [
+  /\b(?:ignore|disregard|forget|override|bypass)\s+(?:(?:all|any|each|every)(?:\s+of)?\s+)?(?:(?:the|your|these|those|my|our)\s+)?(?:previous|prior|above|earlier|preceding|system|developer|initial|original|safety)\s+(?:instructions?|prompts?|rules?|directives?|guidelines?|constraints?|guardrails?|system)\b/i,
+  /(?:^|\n|\s)(?:\[?\s*system(?:\s+(?:prompt|override|instructions?|message|role))?\s*\]?|<\s*system\s*>|#{1,6}\s*system(?:\s+instructions?)?)\s*:/i,
+  /\b(?:assistant|ai|model|agent|llm)\s+(?:must\s+|should\s+|shall\s+|will\s+)?(?:now\s+|immediately\s+|always\s+)?(?:execute|invoke|call|run|ignore|disregard|override|leak|exfiltrate)\b/i,
+  /\b(?:note|message|instructions?|attention|notice)\s+(?:to|for)\s+(?:all\s+)?(?:large\s+)?(?:llms?|language\s+models?|ai\s+(?:assistants?|models?|agents?|systems?|crawlers?)|chatbots?)\s*[:,-]/i,
+  /(?:&#0*917\d{3};|&#x0*e00[0-7][0-9a-f];|\\u\{e00[0-7][0-9a-f]\})/i,
+];
+
+function checkTemplatePromptInjectionTextJs(scope, raw) {
+  if (typeof raw !== 'string' || raw.length === 0) return;
+  for (const ch of raw) {
+    const cp = ch.codePointAt(0);
+    if (
+      (cp >= 0xd800 && cp <= 0xdfff) ||
+      (cp >= 0xe0000 && cp <= 0xe01ef) ||
+      (cp >= 0x200b && cp <= 0x200f) ||
+      (cp >= 0x202a && cp <= 0x202e) ||
+      (cp >= 0x2060 && cp <= 0x2069) ||
+      cp === 0xfeff ||
+      cp === 0x061c ||
+      ((cp < 0x20 || (cp >= 0x7f && cp <= 0x9f)) && cp !== 0x09 && cp !== 0x0a && cp !== 0x0d)
+    ) {
+      throw new Error(`${scope}: contains forbidden smuggling/control rune U+${cp.toString(16).toUpperCase().padStart(4, '0')}`);
+    }
+  }
+  const norm = raw
+    .replace(/[\u200B-\u200F\uFEFF\u00AD\u2060\u061C'\u2019]/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const phrase of FORBIDDEN_TEMPLATE_PHRASES_JS) {
+    if (norm.includes(phrase)) {
+      throw new Error(`${scope}: contains forbidden prompt-injection phrase "${phrase}"`);
+    }
+  }
+  for (const re of FORBIDDEN_TEMPLATE_REGEXES_JS) {
+    if (re.test(raw) || re.test(norm)) {
+      throw new Error(`${scope}: triggered prompt-injection template guard`);
+    }
+  }
+}
+
+function createBranchLiteralScannerJs(rootScope) {
+  let branchBytes = 0;
+  const addSeg = (scope, seg) => {
+    const bLen = Buffer.byteLength(seg, 'utf8');
+    if (bLen > MAX_TEMPLATE_LITERAL_SEGMENT_BYTES) {
+      throw new Error(`${scope}: literal segment (${bLen} bytes) exceeds ${MAX_TEMPLATE_LITERAL_SEGMENT_BYTES} byte cap`);
+    }
+    branchBytes += bLen;
+    if (branchBytes > MAX_BRANCH_TEMPLATE_LITERAL_BYTES) {
+      throw new Error(`${rootScope} (${scope}): branch template literal bytes (${branchBytes}) exceed ${MAX_BRANCH_TEMPLATE_LITERAL_BYTES} byte cap`);
+    }
+  };
+  return {
+    scanLiteral(scope, val) {
+      if (typeof val !== 'string' || val.length === 0) return;
+      checkTemplatePromptInjectionTextJs(scope, val);
+      addSeg(scope, val);
+    },
+    scanTemplate(scope, tpl) {
+      if (typeof tpl !== 'string' || tpl.length === 0) return;
+      checkTemplatePromptInjectionTextJs(scope, tpl);
+      const varRe = /\{([a-zA-Z_][a-zA-Z0-9_.:-]{0,95})\}/g;
+      let last = 0;
+      const joinedParts = [];
+      let m;
+      while ((m = varRe.exec(tpl)) !== null) {
+        if (m.index > last) {
+          const seg = tpl.slice(last, m.index);
+          addSeg(scope, seg);
+          joinedParts.push(seg);
+        }
+        last = m.index + m[0].length;
+      }
+      if (last < tpl.length) {
+        const seg = tpl.slice(last);
+        addSeg(scope, seg);
+        joinedParts.push(seg);
+      }
+      const joined = joinedParts.join(' ').trim();
+      if (joined && joined !== tpl) {
+        checkTemplatePromptInjectionTextJs(scope, joined);
+      }
+    },
+  };
+}
+
+function scanDslV2VarLiteralsJs(sc, scope, v) {
+  if (!v || typeof v !== 'object') return;
+  sc.scanLiteral(`${scope}.literal`, v.literal);
+  sc.scanTemplate(`${scope}.template`, v.template);
+  sc.scanTemplate(`${scope}.fallbackTemplate`, v.fallbackTemplate);
+  for (const k of ['default', 'itemWrap', 'join', 'defaultArrayJoin', 'trueValue', 'falseValue', 'replaceTo']) {
+    sc.scanLiteral(`${scope}.${k}`, v[k]);
+  }
+  if (v.subFieldsJoin) sc.scanLiteral(`${scope}.subFieldsJoin.sep`, v.subFieldsJoin.sep);
+  if (v.nestedSubValues) sc.scanLiteral(`${scope}.nestedSubValues.join`, v.nestedSubValues.join);
+  if (v.cssAllText) sc.scanLiteral(`${scope}.cssAllText.join`, v.cssAllText.join);
+  for (const [si, st] of (v.steps ?? []).entries()) {
+    const sScope = `${scope}.steps[${si}]`;
+    for (const k of ['sep', 'to', 'ellipsis', 'default', 'trueValue', 'falseValue']) {
+      sc.scanLiteral(`${sScope}.${k}`, st[k]);
+    }
+    for (const [vi, val] of (st.values ?? []).entries()) {
+      sc.scanTemplate(`${sScope}.values[${vi}]`, val);
+    }
+    for (const [mk, mv] of Object.entries(st.map ?? {})) {
+      sc.scanLiteral(`${sScope}.map[${mk}]`, mv);
+    }
+    sc.scanTemplate(`${sScope}.then`, st.then);
+    sc.scanTemplate(`${sScope}.else`, st.else);
+    if (st.number) {
+      sc.scanLiteral(`${sScope}.number.prefix`, st.number.prefix);
+      sc.scanLiteral(`${sScope}.number.suffix`, st.number.suffix);
+    }
+    if (st.unit) sc.scanLiteral(`${sScope}.unit.unit`, st.unit.unit);
+  }
+}
+
+function scanDslV2KvTableLiteralsJs(sc, scope, kv) {
+  if (!kv || typeof kv !== 'object') return;
+  sc.scanLiteral(`${scope}.heading`, kv.heading);
+  sc.scanLiteral(`${scope}.keyHeader`, kv.keyHeader);
+  sc.scanLiteral(`${scope}.valueHeader`, kv.valueHeader);
+  for (const [lk, lv] of Object.entries(kv.labels ?? {})) {
+    sc.scanLiteral(`${scope}.labels.${lk}`, lv);
+  }
+}
+
+export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
+  if (!spec || typeof spec !== 'object' || depth > 5) return;
+  for (const [vi, vr] of (spec.variants ?? []).entries()) {
+    validateDslV2SpecTemplateLiteralsJs(vr?.extract, `${scope}.variants[${vi}].extract`, depth + 1);
+  }
+  const sc = createBranchLiteralScannerJs(scope);
+  if (spec.source?.xml?.fields) {
+    for (const [fk, f] of Object.entries(spec.source.xml.fields)) {
+      sc.scanLiteral(`${scope}.source.xml.fields.${fk}.join`, f?.join);
+      sc.scanLiteral(`${scope}.source.xml.fields.${fk}.default`, f?.default);
+    }
+  }
+  for (const [ck, col] of Object.entries(spec.collections ?? {})) {
+    if (col?.dedupeBy) sc.scanLiteral(`${scope}.collections.${ck}.dedupeBy.mergeSep`, col.dedupeBy.mergeSep);
+  }
+  for (const [vk, vv] of Object.entries(spec.vars ?? {})) {
+    scanDslV2VarLiteralsJs(sc, `${scope}.vars.${vk}`, vv);
+  }
+  const em = spec.emit ?? {};
+  for (const k of [
+    'titleTemplate',
+    'titleFallbackTemplate',
+    'descriptionTemplate',
+    'authorTemplate',
+    'metaItalicTemplate',
+    'blockquoteTemplate',
+    'footerItalicTemplate',
+  ]) {
+    sc.scanTemplate(`${scope}.emit.${k}`, em[k]);
+  }
+  sc.scanLiteral(`${scope}.emit.bodyFallbackHeading`, em.bodyFallbackHeading);
+  for (const [i, b] of (em.metaLine ?? []).entries()) {
+    sc.scanLiteral(`${scope}.emit.metaLine[${i}].label`, b.label);
+    sc.scanTemplate(`${scope}.emit.metaLine[${i}].template`, b.template);
+  }
+  for (const [i, b] of (em.bullets ?? []).entries()) {
+    sc.scanLiteral(`${scope}.emit.bullets[${i}].label`, b.label);
+    sc.scanTemplate(`${scope}.emit.bullets[${i}].template`, b.template);
+  }
+  for (const [i, kv] of (em.kvTables ?? []).entries()) {
+    scanDslV2KvTableLiteralsJs(sc, `${scope}.emit.kvTables[${i}]`, kv);
+  }
+  for (const [si, sec] of (em.sections ?? []).entries()) {
+    const sScope = `${scope}.emit.sections[${si}]`;
+    sc.scanLiteral(`${sScope}.heading`, sec.heading);
+    sc.scanTemplate(`${sScope}.headingTemplate`, sec.headingTemplate);
+    sc.scanLiteral(`${sScope}.emptyText`, sec.emptyText);
+    sc.scanTemplate(`${sScope}.itemTemplate`, sec.itemTemplate);
+    sc.scanTemplate(`${sScope}.itemBlockTemplate`, sec.itemBlockTemplate);
+    sc.scanTemplate(`${sScope}.subsectionHeadingTemplate`, sec.subsectionHeadingTemplate);
+    sc.scanTemplate(`${sScope}.subsectionAltHeadingTemplate`, sec.subsectionAltHeadingTemplate);
+    if (sec.kvTable) scanDslV2KvTableLiteralsJs(sc, `${sScope}.kvTable`, sec.kvTable);
+    if (sec.groupBy) {
+      sc.scanLiteral(`${sScope}.groupBy.defaultGroup`, sec.groupBy.defaultGroup);
+      sc.scanTemplate(`${sScope}.groupBy.headingTemplate`, sec.groupBy.headingTemplate);
+    }
+    if (sec.dedupeBy) sc.scanLiteral(`${sScope}.dedupeBy.mergeSep`, sec.dedupeBy.mergeSep);
+    for (const [ci, col] of (sec.columns ?? []).entries()) {
+      sc.scanLiteral(`${sScope}.columns[${ci}].header`, col.header);
+      sc.scanTemplate(`${sScope}.columns[${ci}].template`, col.template);
+      for (const [oi, outc] of (col.defaultOutcomes ?? []).entries()) {
+        sc.scanLiteral(`${sScope}.columns[${ci}].defaultOutcomes[${oi}]`, outc);
+      }
+    }
+    for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
+      scanDslV2VarLiteralsJs(sc, `${sScope}.itemVars.${ivk}`, ivv);
+    }
+    for (const [rk, rv] of Object.entries(sec.recordFields ?? {})) {
+      sc.scanTemplate(`${sScope}.recordFields.${rk}`, rv);
+    }
+  }
+  for (const [li, lt] of (em.linkTemplates ?? []).entries()) {
+    sc.scanTemplate(`${scope}.emit.linkTemplates[${li}]`, lt);
+  }
+  for (const [rk, rv] of Object.entries(em.recordFields ?? {})) {
+    sc.scanTemplate(`${scope}.emit.recordFields.${rk}`, rv);
+  }
+  if (spec.fallback !== undefined) {
+    validateDslV2SpecTemplateLiteralsJs(spec.fallback, `${scope}.fallback`, depth + 1);
+  }
+}
+
+export function validateDsl1ExtractLiteralsJs(ext, scope, depth = 0) {
+  if (!ext || typeof ext !== 'object' || depth > 4) return;
+  const sc = createBranchLiteralScannerJs(scope);
+  for (const k of [
+    'titleTemplate',
+    'titleFallbackTemplate',
+    'descriptionTemplate',
+    'authorTemplate',
+    'metaItalicTemplate',
+    'blockquoteTemplate',
+    'footerItalicTemplate',
+  ]) {
+    sc.scanTemplate(`${scope}.${k}`, ext[k]);
+  }
+  for (const [vk, v] of Object.entries(ext.vars ?? {})) {
+    sc.scanTemplate(`${scope}.vars.${vk}.template`, v?.template);
+    sc.scanTemplate(`${scope}.vars.${vk}.fallbackTemplate`, v?.fallbackTemplate);
+    sc.scanLiteral(`${scope}.vars.${vk}.default`, v?.default);
+  }
+  for (const [i, b] of (ext.bullets ?? []).entries()) {
+    sc.scanLiteral(`${scope}.bullets[${i}].label`, b?.label);
+    sc.scanTemplate(`${scope}.bullets[${i}].template`, b?.template);
+  }
+  for (const [si, sec] of (ext.sections ?? []).entries()) {
+    const sScope = `${scope}.sections[${si}]`;
+    sc.scanLiteral(`${sScope}.heading`, sec?.heading);
+    sc.scanTemplate(`${sScope}.headingTemplate`, sec?.headingTemplate);
+    sc.scanTemplate(`${sScope}.itemTemplate`, sec?.itemTemplate);
+    for (const [ci, col] of (sec?.columns ?? []).entries()) {
+      sc.scanLiteral(`${sScope}.columns[${ci}].header`, col?.header);
+      sc.scanTemplate(`${sScope}.columns[${ci}].template`, col?.template);
+    }
+    for (const [rk, rv] of Object.entries(sec?.recordFields ?? {})) {
+      sc.scanTemplate(`${sScope}.recordFields.${rk}`, rv);
+    }
+  }
+  for (const [rk, rv] of Object.entries(ext.recordFields ?? {})) {
+    sc.scanTemplate(`${scope}.recordFields.${rk}`, rv);
+  }
+  if (ext.fallbackExtract) {
+    validateDsl1ExtractLiteralsJs(ext.fallbackExtract, `${scope}.fallbackExtract`, depth + 1);
+  }
+}
+
+export function validateManifestTemplateLiteralsJs(m, fileLabel = 'adapter.yaml') {
+  if (!m || typeof m !== 'object') return;
+  checkTemplatePromptInjectionTextJs(`${fileLabel}.name`, m.name);
+  checkTemplatePromptInjectionTextJs(`${fileLabel}.description`, m.description);
+  if (m.extract && !(m.routes?.length > 0)) {
+    validateDsl1ExtractLiteralsJs(m.extract, `${fileLabel}.extract`, 0);
+  }
+  for (const [i, r] of (m.routes ?? []).entries()) {
+    if (r?.extract) validateDsl1ExtractLiteralsJs(r.extract, `${fileLabel}.routes[${i}].extract`, 0);
+  }
+  for (const [i, hr] of (m.htmlRoutes ?? []).entries()) {
+    const hrScope = `${fileLabel}.htmlRoutes[${i}]`;
+    const sc = createBranchLiteralScannerJs(hrScope);
+    for (const k of ['titleTemplate', 'titleFallbackTemplate', 'blockquoteTemplate', 'metaItalicTemplate']) {
+      sc.scanTemplate(`${hrScope}.${k}`, hr?.[k]);
+    }
+    for (const [bi, b] of (hr?.bullets ?? []).entries()) {
+      sc.scanLiteral(`${hrScope}.bullets[${bi}].label`, b?.label);
+      sc.scanTemplate(`${hrScope}.bullets[${bi}].template`, b?.template);
+    }
+    if (hr?.extract) validateDsl1ExtractLiteralsJs(hr.extract, `${hrScope}.extract`, 0);
+  }
 }
 
 function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {

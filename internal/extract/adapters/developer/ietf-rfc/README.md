@@ -18,7 +18,7 @@ Strips ASCII RFC running page headers/footers ([Page N]) and promotes numbered s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ietf-rfc` | hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc`, `/rfc/{rfcId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5502-L5530)) | `needs-code:complex-graph-or-state-machine` |
+| `twin` | `ietf-rfc` | hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc`, `/rfc/{rfcId}` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5505-L5533)) | `needs-code:complex-graph-or-state-machine` |
 | `html` | `ietf-rfc` | hosts: `datatracker.ietf.org`, prefix: `/doc/html/rfc` \| hosts: `datatracker.ietf.org`, prefix: `/doc/html/draft-` \| hosts: `rfc-editor.org, www.rfc-editor.org`, prefix: `/rfc/rfc` | Pure Data (DSL v1 `markdown_clean`) | - |
 
 ## Fixtures & Testing

@@ -1666,6 +1666,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}
 		}
 	}
+	if err := validateManifestTemplateLiteralsGo(m); err != nil {
+		return err
+	}
 	return nil
 }
 

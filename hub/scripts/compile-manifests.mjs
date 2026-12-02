@@ -28,6 +28,7 @@ import {
   VALID_TEXT_MODES,
   VALID_UNIVERSAL_ENGINES,
   validateDslV2Spec,
+  validateManifestTemplateLiteralsJs,
   validateRouteUsesSpec,
 } from './adapter-schema-and-docs.mjs';
 
@@ -1592,6 +1593,7 @@ function validateManifestInner(m, fileLabel, meta) {
   if (totalRoutes === 0) {
     throw new Error(`${fileLabel}: manifest defines no routes, htmlRoutes, catalog, or detect_only`);
   }
+  validateManifestTemplateLiteralsJs(m, fileLabel);
 }
 
 /**

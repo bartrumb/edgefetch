@@ -42,6 +42,11 @@ export const VALID_CHARSETS = [
   'cpsc_recall_num',
   'hex',
   'cpsc_query_term',
+  'notion_page_id',
+  'sanity_single_doc_query',
+  'prismic_single_doc_query',
+  'strapi_content_type',
+  'strapi_doc_id',
 ];
 
 export const VALID_PARAM_TRANSFORMS = [
@@ -51,6 +56,7 @@ export const VALID_PARAM_TRANSFORMS = [
   'strip_leading_zeros',
   'leading_digits',
   'strip_dashes',
+  'notion_uuid',
 ];
 
 export const VALID_V1_FORMATS = [
@@ -72,6 +78,8 @@ export const VALID_V1_FORMATS = [
   'html_to_md',
   'se_markdown',
   'strip_leading_h1',
+  'demote_h1',
+  'plain_text',
   'fiscal_mmdd',
   'pubchem_toc',
   'nested_sub_values',
@@ -1484,6 +1492,7 @@ export function generateAdapterSchemaObject({
   validCatalogPlatforms,
   validHtmlModes,
   schemaKeys,
+  repoRoot,
 }) {
   const propsFromSet = (keySet, overrides = {}) => {
     const out = {};
@@ -1492,6 +1501,74 @@ export function generateAdapterSchemaObject({
     }
     return out;
   };
+
+  const nonLegacySharedAndEngines = new Set();
+  for (const eng of VALID_UNIVERSAL_ENGINES) {
+    nonLegacySharedAndEngines.add(`engines/${eng}`);
+  }
+  if (repoRoot) {
+    const fmtRoot = join(repoRoot, 'internal', 'extract', 'formatters');
+    if (existsSync(fmtRoot)) {
+      for (const ent of readdirSync(fmtRoot, { withFileTypes: true })) {
+        if (ent.isDirectory()) nonLegacySharedAndEngines.add(`shared/${ent.name}`);
+      }
+    }
+    const engRoot = join(repoRoot, 'internal', 'extract', 'engines');
+    if (existsSync(engRoot)) {
+      for (const ent of readdirSync(engRoot, { withFileTypes: true })) {
+        if (ent.isDirectory()) nonLegacySharedAndEngines.add(`engines/${ent.name}`);
+      }
+    }
+  }
+
+  const twinUsesSet = new Set(nonLegacySharedAndEngines);
+  for (const m of VALID_COMMERCE_MODES) {
+    twinUsesSet.add(`legacy/${m}`);
+    twinUsesSet.add(`legacy/commerceMode:${m}`);
+  }
+  for (const m of VALID_JSON_MODES) {
+    twinUsesSet.add(`legacy/${m}`);
+    twinUsesSet.add(`legacy/jsonMode:${m}`);
+  }
+  for (const m of VALID_TEXT_MODES) {
+    twinUsesSet.add(`legacy/${m}`);
+    twinUsesSet.add(`legacy/textMode:${m}`);
+  }
+
+  const htmlUsesSet = new Set(nonLegacySharedAndEngines);
+  for (const m of new Set([...validHtmlModes, ...VALID_UNIVERSAL_ENGINES])) {
+    if (PURE_DATA_HTML_MODES.has(m)) continue;
+    htmlUsesSet.add(`legacy/${m}`);
+    htmlUsesSet.add(`legacy/htmlMode:${m}`);
+  }
+
+  const sortedTwinUses = [...twinUsesSet].sort((a, b) => a.localeCompare(b));
+  const sortedHtmlUses = [...htmlUsesSet].sort((a, b) => a.localeCompare(b));
+  const sortedAllUses = [...new Set([...sortedTwinUses, ...sortedHtmlUses])].sort((a, b) => a.localeCompare(b));
+  const selfUsesBranch = { type: 'string', pattern: '^self/[a-z0-9][a-z0-9_.-]{0,95}$' };
+  const nonLegacyUsesIfThen = {
+    if: {
+      required: ['uses'],
+      properties: { uses: { type: 'string', pattern: '^(shared|engines|self)/' } },
+    },
+    then: {
+      required: ['justification'],
+    },
+  };
+  const twinImplExactlyOneOf = [
+    {
+      required: ['extract'],
+      not: { anyOf: [{ required: ['dslV2'] }, { required: ['uses'] }] },
+    },
+    {
+      required: ['dslV2'],
+      not: { anyOf: [{ required: ['extract'] }, { required: ['uses'] }] },
+    },
+    {
+      required: ['uses'],
+      not: { anyOf: [{ required: ['extract'] }, { required: ['dslV2'] }] },
+    },
+  ];
 
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -1554,12 +1631,13 @@ export function generateAdapterSchemaObject({
         description: 'Adapter DSL version (`1` legacy default, `2` bounded 3-stage DSL v2).',
       },
       dslV2: { $ref: '#/$defs/DslV2Spec' },
-      uses: { $ref: '#/$defs/RouteUsesRef' },
+      uses: { $ref: '#/$defs/TwinRouteUsesRef' },
       params: { $ref: '#/$defs/RouteUsesParams' },
       justification: {
         type: 'string',
         minLength: 1,
         maxLength: 512,
+        pattern: '^[ -~]*[!-~][ -~]*$',
         description: 'Required justification for non-legacy Go formatters (`self/...`, `shared/...`, `engines/...`).',
       },
       match: { $ref: '#/$defs/MatchSpec' },
@@ -1575,12 +1653,51 @@ export function generateAdapterSchemaObject({
       },
       catalog: { $ref: '#/$defs/CatalogSpec' },
     }),
+    allOf: [
+      {
+        anyOf: [
+          { required: ['match', 'twin'] },
+          { required: ['routes'], properties: { routes: { minItems: 1 } } },
+          { required: ['htmlRoutes'], properties: { htmlRoutes: { minItems: 1 } } },
+          { required: ['catalog'] },
+          { required: ['detect_only'] },
+        ],
+      },
+      {
+        if: {
+          anyOf: [
+            { required: ['match'] },
+            { required: ['twin'] },
+            { required: ['extract'] },
+            { required: ['dslV2'] },
+            { required: ['uses'] },
+            { required: ['params'] },
+            { required: ['justification'] },
+          ],
+        },
+        then: {
+          required: ['match', 'twin'],
+          not: { required: ['routes'], properties: { routes: { minItems: 1 } } },
+          oneOf: twinImplExactlyOneOf,
+        },
+      },
+      nonLegacyUsesIfThen,
+    ],
     $defs: {
       RouteUsesRef: {
         type: 'string',
         pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-zA-Z0-9_.:-]{0,95}$',
+        oneOf: [{ enum: sortedAllUses }, selfUsesBranch],
         description:
           'Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`.',
+      },
+      TwinRouteUsesRef: {
+        $ref: '#/$defs/RouteUsesRef',
+        oneOf: [{ enum: sortedTwinUses }, selfUsesBranch],
+      },
+      HtmlRouteUsesRef: {
+        $ref: '#/$defs/RouteUsesRef',
+        oneOf: [{ enum: sortedHtmlUses }, selfUsesBranch],
       },
       RouteUsesParams: {
         type: 'object',
@@ -1804,14 +1921,16 @@ export function generateAdapterSchemaObject({
         type: 'object',
         additionalProperties: false,
         required: ['match', 'twin'],
+        oneOf: twinImplExactlyOneOf,
+        allOf: [nonLegacyUsesIfThen],
         properties: propsFromSet(schemaKeys.route, {
           match: { $ref: '#/$defs/MatchSpec' },
           twin: { $ref: '#/$defs/TwinSpec' },
           extract: { $ref: '#/$defs/ExtractSpecV1' },
           dslV2: { $ref: '#/$defs/DslV2Spec' },
-          uses: { $ref: '#/$defs/RouteUsesRef' },
+          uses: { $ref: '#/$defs/TwinRouteUsesRef' },
           params: { $ref: '#/$defs/RouteUsesParams' },
-          justification: { type: 'string', minLength: 1, maxLength: 512 },
+          justification: { type: 'string', minLength: 1, maxLength: 512, pattern: '^[ -~]*[!-~][ -~]*$' },
         }),
       },
       ExtractSpecV1: {
@@ -1881,6 +2000,22 @@ export function generateAdapterSchemaObject({
       HtmlRouteSpec: {
         type: 'object',
         additionalProperties: false,
+        oneOf: [
+          { required: ['mode'], not: { required: ['uses'] } },
+          { required: ['uses'], not: { anyOf: [{ required: ['mode'] }, { required: ['dslV2'] }] } },
+        ],
+        allOf: [
+          nonLegacyUsesIfThen,
+          {
+            if: { required: ['mode'] },
+            then: {
+              required: ['match'],
+              if: { properties: { mode: { const: 'dsl_v2' } } },
+              then: { required: ['dslV2'] },
+              else: { not: { required: ['dslV2'] } },
+            },
+          },
+        ],
         properties: propsFromSet(schemaKeys.htmlRoute, {
           id: { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' },
           match: { $ref: '#/$defs/MatchSpec' },
@@ -1888,9 +2023,9 @@ export function generateAdapterSchemaObject({
             type: 'string',
             enum: [...validHtmlModes].sort((a, b) => a.localeCompare(b)),
           },
-          uses: { $ref: '#/$defs/RouteUsesRef' },
+          uses: { $ref: '#/$defs/HtmlRouteUsesRef' },
           params: { $ref: '#/$defs/RouteUsesParams' },
-          justification: { type: 'string', minLength: 1, maxLength: 512 },
+          justification: { type: 'string', minLength: 1, maxLength: 512, pattern: '^[ -~]*[!-~][ -~]*$' },
           dslV2: { $ref: '#/$defs/DslV2Spec' },
           vars: {
             type: 'object',

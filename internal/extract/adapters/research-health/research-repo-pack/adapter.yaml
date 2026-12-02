@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: Research Repository Pack (#312)
 id: research-repo-pack
 name: Open Research Repositories (Zenodo, Figshare, Dryad, OSF)
 category: research-health
-description: "Extracts open datasets and research artifacts from Zenodo (/records HTML, direct /api/records), Figshare (API + /articles upgrade), Dryad (API + /dataset HTML), and OSF (HTML + direct api.osf.io) while honoring robots.txt disallows."
+description: Extracts open datasets and research artifacts from Zenodo (/records HTML, direct /api/records), Figshare (API + /articles upgrade), Dryad (API + /dataset HTML), and OSF (HTML + direct api.osf.io) while honoring robots.txt disallows.
 domains:
   - zenodo.org
   - www.zenodo.org
@@ -19,11 +18,10 @@ auth_mode: pub
 min_interval_ms: 5000
 strict_robots: true
 exampleUrls:
-  - "https://zenodo.org/records/24485086"
-  - "https://api.figshare.com/v2/articles/35148283"
-  - "https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625"
-  - "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625"
-
+  - https://zenodo.org/records/24485086
+  - https://api.figshare.com/v2/articles/35148283
+  - https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625
+  - https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625
 routes:
   - match:
       hosts:
@@ -36,7 +34,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/research_repo_pack_json
-
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - api.figshare.com
@@ -47,7 +45,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/research_repo_pack_json
-
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - figshare.com
@@ -60,12 +58,12 @@ routes:
         minLen: 4
         maxLen: 16
     twin:
-      fetchUrl: "https://api.figshare.com/v2/articles/{articleId}"
+      fetchUrl: https://api.figshare.com/v2/articles/{articleId}
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/research_repo_pack_json
-
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - datadryad.org
@@ -77,7 +75,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/research_repo_pack_json
-
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - api.osf.io
@@ -88,7 +86,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/research_repo_pack_json
-
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
 htmlRoutes:
   - id: research-repo-pack
     match:
@@ -103,3 +101,4 @@ htmlRoutes:
         - www.osf.io
       exactSegments: false
     uses: legacy/research_repo_pack_html
+    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."

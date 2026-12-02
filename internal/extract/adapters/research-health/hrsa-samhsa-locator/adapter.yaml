@@ -1,22 +1,17 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: HRSA & SAMHSA Treatment Locator (#101)
 id: hrsa-samhsa-locator
 name: HRSA & SAMHSA Treatment Locator
 category: research-health
-description: "SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal HTML fallback."
+description: SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal HTML fallback.
 domains:
   - data.hrsa.gov
   - findahealthcenter.hrsa.gov
   - findtreatment.gov
   - www.findtreatment.gov
 auth_mode: pub
-# The example passes sAddr as "lat,long" (Penn Station, NYC 10001). A bare ZIP such as sAddr=10001 is not geocoded
-# reliably by the locator: it has returned both an empty result set ({"recordCount":0,"rows":[]}, which the adapter
-# rejects by design so it falls back to generic JSON as empty_shell) and Arlington, VA facilities 0.1 miles away.
 exampleUrls:
-  - "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
-  - "https://data.hrsa.gov/tools/web-services"
-
+  - https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1
+  - https://data.hrsa.gov/tools/web-services
 routes:
   - match:
       hosts:
@@ -28,8 +23,224 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/samhsa_locator_json
-
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireAnyFields:
+          - rows
+      source:
+        kind: json
+      collections:
+        shown:
+          arrayPath: rows
+          limit: 25
+      vars:
+        retCount:
+          paths:
+            - shown
+          format: array_len
+        rawTotal:
+          paths:
+            - recordCount
+          steps:
+            - op: formatNumber
+              number:
+                decimals: 0
+        arrTotal:
+          paths:
+            - rows
+          format: array_len
+        totCount:
+          coalesceVars:
+            - rawTotal
+            - arrTotal
+      emit:
+        titleTemplate: SAMHSA Treatment Locator ({totCount} facilities)
+        bullets:
+          - label: Returned
+            template: "{retCount} of {totCount}"
+            whenVar: retCount
+        sections:
+          - heading: Facilities
+            arrayPath: rows
+            limit: 25
+            requireItemVar: facName
+            failIfEmptyRows: true
+            collectLinkVars:
+              - webUrl
+            itemVars:
+              name1:
+                paths:
+                  - name1
+                trim: true
+                sliceMax: 180
+              name2:
+                paths:
+                  - name2
+                trim: true
+                sliceMax: 160
+              nameBoth:
+                template: "{name1} - {name2}"
+                whenVars:
+                  - name1
+                  - name2
+              facName:
+                coalesceVars:
+                  - nameBoth
+                  - name1
+                  - name2
+              street:
+                paths:
+                  - street1
+                trim: true
+                sliceMax: 120
+              city:
+                paths:
+                  - city
+                trim: true
+                sliceMax: 80
+              state:
+                paths:
+                  - state
+                trim: true
+                sliceMax: 16
+              zip:
+                paths:
+                  - zip
+                trim: true
+                sliceMax: 16
+              phone:
+                paths:
+                  - phone
+                trim: true
+                sliceMax: 40
+              facType:
+                paths:
+                  - typeFacility
+                trim: true
+                sliceMax: 32
+              miles:
+                paths:
+                  - miles
+                trim: true
+              webUrlRaw:
+                paths:
+                  - website
+                trim: true
+                steps:
+                  - op: when
+                    when:
+                      op: prefix
+                      value: https://
+                      ignoreCase: true
+              webUrlNoScheme:
+                template: "{webUrlRaw}"
+                whenVars:
+                  - webUrlRaw
+                steps:
+                  - op: trimPrefix
+                    prefix: https://
+                    ignoreCase: true
+              webUrlAfterHost:
+                template: "{webUrlNoScheme}"
+                whenVars:
+                  - webUrlNoScheme
+                steps:
+                  - op: split
+                    sep: /
+                    index: 1
+              webUrlHasPath:
+                template: "{webUrlRaw}"
+                whenVars:
+                  - webUrlRaw
+                  - webUrlAfterHost
+              webUrlWithSlash:
+                template: "{webUrlRaw}/"
+                whenVars:
+                  - webUrlRaw
+                steps:
+                  - op: replaceLiteral
+                    from: //
+                    to: /
+                  - op: replaceLiteral
+                    from: https:/
+                    to: https://
+              webUrl:
+                coalesceVars:
+                  - webUrlHasPath
+                  - webUrlWithSlash
+              csBoth:
+                template: "{city}, {state}"
+                whenVars:
+                  - city
+                  - state
+              cityState:
+                coalesceVars:
+                  - csBoth
+                  - city
+                  - state
+              addr3:
+                template: "{street}, {cityState}, {zip}"
+                whenVars:
+                  - street
+                  - cityState
+                  - zip
+              addrStCs:
+                template: "{street}, {cityState}"
+                whenVars:
+                  - street
+                  - cityState
+              addrStZip:
+                template: "{street}, {zip}"
+                whenVars:
+                  - street
+                  - zip
+              addrCsZip:
+                template: "{cityState}, {zip}"
+                whenVars:
+                  - cityState
+                  - zip
+              addr:
+                coalesceVars:
+                  - addr3
+                  - addrStCs
+                  - addrStZip
+                  - addrCsZip
+                  - street
+                  - cityState
+                  - zip
+              typeCell:
+                coalesceVars:
+                  - facType
+                default: "-"
+              addrCell:
+                coalesceVars:
+                  - addr
+                default: "-"
+              phoneCell:
+                coalesceVars:
+                  - phone
+                default: "-"
+            columns:
+              - header: Facility
+                template: "{facName}"
+              - header: Type
+                template: "{typeCell}"
+              - header: Address
+                template: "{addrCell}"
+              - header: Phone
+                template: "{phoneCell}"
+            recordFields:
+              source: hrsa-samhsa-locator
+              name: "{facName}"
+              address: "{addr}"
+              phone: "{phone}"
+              facilityType: "{facType}"
+              website: "{webUrl}"
+              miles: "{miles}"
+        pagination:
+          totalPath: recordCount
+          cursorMode: offset
 htmlRoutes:
   - id: hrsa-samhsa-locator
     match:
@@ -40,3 +251,5 @@ htmlRoutes:
         - www.findtreatment.gov
       exactSegments: false
     uses: legacy/hrsa_samhsa_html
+    justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/hrsa_samhsa_html) lacks a dedicated HTML fixture.
+dsl: 2

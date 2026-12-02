@@ -67,6 +67,15 @@ type agentInteractState struct {
 	expiresAt time.Time
 }
 
+func (h *RouteHandler) closeAgentInteractSession(ctx context.Context, sid string, hdr http.Header, ownerID string) {
+	if sid == "" {
+		return
+	}
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	_, _, _ = h.ExecuteInteract(closeCtx, map[string]any{"sessionId": sid, "close": true}, hdr, ownerID)
+}
+
 // ExecuteAgent resolves BYO-LLM configuration, executes `agentloop.RunAgentLoop` with OTLP `edgefetch.llm.turn` spans, and persists state.
 func (h *RouteHandler) ExecuteAgent(
 	ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal, onSSE func(string, map[string]any),
@@ -107,8 +116,9 @@ func (h *RouteHandler) ExecuteAgent(
 	interactState := &agentInteractState{}
 	defer func() {
 		if interactState.sessionID != "" {
-			_, _, _ = h.ExecuteInteract(ctx, map[string]any{"sessionId": interactState.sessionID, "close": true}, hdr, ownerID)
+			sid := interactState.sessionID
 			interactState.sessionID = ""
+			h.closeAgentInteractSession(ctx, sid, hdr, ownerID)
 		}
 	}()
 
@@ -228,7 +238,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 		now := time.Now()
 		hasActive := interactState != nil && interactState.sessionID != "" && now.Before(interactState.expiresAt)
 		if !hasActive && interactState != nil && interactState.sessionID != "" {
-			_, _, _ = h.ExecuteInteract(ctx, map[string]any{"sessionId": interactState.sessionID, "close": true}, hdr, ownerID)
+			h.closeAgentInteractSession(ctx, interactState.sessionID, hdr, ownerID)
 			interactState.sessionID = ""
 			interactState.url = ""
 		}
@@ -259,10 +269,15 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 		iOut, via, st := h.ExecuteInteract(ctx, intPayload, hdr, ownerID)
 		okCall := st == http.StatusOK && iOut["ok"] == true
 		finalURL := firstNonEmpty(strField(iOut["finalUrl"]), effectiveURL)
-		if okCall && interactState != nil {
+		if interactState != nil {
 			if sid := strField(iOut["sessionId"]); sid != "" {
+				if interactState.sessionID != "" && interactState.sessionID != sid {
+					h.closeAgentInteractSession(ctx, interactState.sessionID, hdr, ownerID)
+				}
 				interactState.sessionID = sid
-				interactState.url = finalURL
+				if finalURL != "" {
+					interactState.url = finalURL
+				}
 				interactState.expiresAt = time.Now().Add(interactSessionTTL)
 			}
 		}

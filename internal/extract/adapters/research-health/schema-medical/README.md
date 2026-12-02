@@ -19,7 +19,7 @@ Universal Schema.org extractor for MedicalCondition, Drug, Physician, MedicalCli
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-medical` | `*` | `legacy/schema_medical_html` ([wave3SchemaExtractMedical](../../../wave3_schema.go#L1616-L1745)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `schema-medical` | `*` | `legacy/schema_medical_html` ([wave3SchemaExtractMedical](../../../wave3_schema.go#L1616-L1745)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: universal Schema.org MedicalWebPage/MedicalCondition/Drug engine across clinical portals. |
 
 ## Fixtures & Testing
 

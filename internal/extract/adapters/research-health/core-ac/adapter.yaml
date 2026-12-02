@@ -1,5 +1,4 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: CORE.ac.uk (#303)
 id: core-ac
 name: CORE Open Access Research Papers
 category: research-health
@@ -11,10 +10,9 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.core.ac.uk/v3/works/11689643"
-  - "https://api.core.ac.uk/v3/search/works?q=solar&limit=1"
-  - "https://core.ac.uk/works/11689643"
-
+  - https://api.core.ac.uk/v3/works/11689643
+  - https://api.core.ac.uk/v3/search/works?q=solar&limit=1
+  - https://core.ac.uk/works/11689643
 routes:
   - match:
       hosts:
@@ -27,7 +25,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/core_ac_json
-
+    justification: "Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback."
   - match:
       hosts:
         - core.ac.uk
@@ -48,13 +46,13 @@ routes:
               minLen: 1
               maxLen: 20
     twin:
-      fetchUrl: "https://api.core.ac.uk/v3/works/{workId}"
+      fetchUrl: https://api.core.ac.uk/v3/works/{workId}
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/core_ac_json
-
+    justification: "Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback."
 htmlRoutes:
   - id: core-ac
     match:
@@ -63,3 +61,4 @@ htmlRoutes:
         - www.core.ac.uk
       exactSegments: false
     uses: legacy/core_ac_html
+    justification: "Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback."

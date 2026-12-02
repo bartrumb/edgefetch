@@ -18,9 +18,9 @@ Extracts DBLP publication/author search API JSON, direct /rec/*.xml records, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dblp#twin-0` | prefix: `/search/publ/api` \| prefix: `/search/author/api` \| prefix: `/search/venue/api` | `legacy/dblp_json` ([wave3ScholarlyFormatDBLPJSON](../../../wave3_scholarly.go#L1894-L2006)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `dblp#twin-1` | hosts: `dblp.org, www.dblp.org`, prefix: `/rec/` | `legacy/dblp_xml` ([wave3ScholarlyFormatDBLPXML](../../../wave3_scholarly.go#L2008-L2155)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `dblp` | hosts: `dblp.org, www.dblp.org` | `legacy/dblp_html` ([wave3ScholarlyExtractDBLPHTML](../../../wave3_scholarly.go#L3620-L3666)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `dblp#twin-0` | prefix: `/search/publ/api` \| prefix: `/search/author/api` \| prefix: `/search/venue/api` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `dblp#twin-1` | hosts: `dblp.org, www.dblp.org`, prefix: `/rec/` | `legacy/dblp_xml` ([wave3ScholarlyFormatDBLPXML](../../../wave3_scholarly.go#L1873-L2020)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: DBLP person/venue XML bibliography routes (/pid/*.xml, /db/*.xml) lack committed XML fixtures (Anubis challenge on live HTML/XML endpoints). |
+| `html` | `dblp` | hosts: `dblp.org, www.dblp.org` | `legacy/dblp_html` ([wave3ScholarlyExtractDBLPHTML](../../../wave3_scholarly.go#L3195-L3241)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

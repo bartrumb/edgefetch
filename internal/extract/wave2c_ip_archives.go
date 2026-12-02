@@ -52,7 +52,6 @@ var (
 	wave2cIpRxPatentNum     = newLazyRegexp(`^(?:[A-Z]{2})?\d{4,12}[A-Z0-9]{0,4}$`)
 	wave2cIpRxTSDRSerial    = newLazyRegexp(`^\d{6,10}$`)
 	wave2cIpRxTSDRReg       = newLazyRegexp(`^\d{5,9}$`)
-	wave2cIpRxCopyrightNum  = newLazyRegexp(`^(?:[A-Z]{1,4}\d{4,12}|V\d+D\d+(?:P\d+)?)$`)
 )
 
 // IsWave2cIpArchivesJSONMode reports whether mode is handled by Group C IP, Archives & Culture JSON formatters.
@@ -60,7 +59,6 @@ func IsWave2cIpArchivesJSONMode(mode string) bool {
 	switch mode {
 	case "uspto_patentsview_json",
 		"uspto_tsdr_json",
-		"copyright_office_json",
 		"loc_gov_json",
 		"chronicling_america_json",
 		"national_archives_json",
@@ -103,8 +101,6 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2cIpFormatPatentsViewJSON(parsed, params, origURL)
 	case "uspto_tsdr_json":
 		doc, handled = wave2cIpFormatTsdrJSON(parsed, params, origURL)
-	case "copyright_office_json":
-		doc, handled = wave2cIpFormatCopyrightOfficeJSON(parsed, origURL)
 	case "national_archives_json":
 		doc, handled = wave2cIpFormatNationalArchivesJSON(parsed, origURL)
 	case "dpla_json":
@@ -436,14 +432,6 @@ func wave2cIpValidateTSDRSerial(raw string) string {
 func wave2cIpValidateTSDRReg(raw string) string {
 	s := strings.TrimSpace(SanitizeSchemaPlainField(raw, 24))
 	if wave2cIpRxTSDRReg.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
-func wave2cIpValidateCopyrightNum(raw string) string {
-	s := strings.ToUpper(strings.ReplaceAll(SanitizeSchemaPlainField(raw, 32), " ", ""))
-	if wave2cIpRxCopyrightNum.MatchString(s) {
 		return s
 	}
 	return ""
@@ -890,184 +878,6 @@ func wave2cIpFormatTsdrJSON(parsed any, _ map[string]string, origURL string) (*D
 		Returned:      wave2cIpIntPtr(len(recs)),
 		Truncated:     wave2cIpBoolPtr(len(candidates) > len(recs)),
 	}, true
-}
-
-// ── #124 U.S. Copyright Office Public Records JSON Formatter ───────────────────────────────────────
-
-func wave2cIpFormatCopyrightOfficeJSON(parsed any, _ string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
-		return nil, false
-	}
-	dataArr, okData := obj["data"].([]any)
-	if !okData || len(dataArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(dataArr)
-	if meta, okMeta := obj["metadata"].(map[string]any); okMeta {
-		if hc, okHC := wave2cIpParseInt(meta["hit_count"]); okHC {
-			if hc == 0 {
-				return nil, false
-			}
-			if hc > totalCount {
-				totalCount = hc
-			}
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, el := range dataArr {
-		if len(recs) >= wave2cIpArchivesMaxRecords {
-			break
-		}
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		hit, okHit := m["hit"].(map[string]any)
-		if !okHit || hit == nil {
-			hit = m
-		}
-		pubRecID := wave2cIpPlain(hit["public_records_id"], 80)
-		regNum := wave2cIpValidateCopyrightNum(wave2cIpFirstNonEmpty(
-			jsonScalarToString(hit["copyright_number_for_display"]),
-			jsonScalarToString(hit["registration_number"]),
-			jsonScalarToString(hit["recordation_number"]),
-		))
-		title := wave2cIpPlain(hit["title_concatenated"], 240)
-		if title == "" {
-			if ptl, okPT := hit["primary_titles_list"].([]any); okPT && len(ptl) > 0 {
-				if pt0, ok0 := ptl[0].(map[string]any); ok0 {
-					title = wave2cIpPlain(pt0["title_primary_title_title_proper"], 240)
-				}
-			}
-		}
-		recType := wave2cIpPlain(wave2cIpFirstNonEmpty(
-			jsonScalarToString(hit["type_of_work_to_english"]),
-			jsonScalarToString(hit["type_of_record"]),
-			jsonScalarToString(hit["record_schema_type"]),
-		), 80)
-		regClass := wave2cIpPlain(hit["registration_class"], 24)
-		regDate := wave2cIpNormalizeDate(wave2cIpFirstNonEmpty(
-			jsonScalarToString(hit["registration_date"]),
-			jsonScalarToString(hit["representative_date"]),
-		))
-		pubDate := wave2cIpNormalizeDate(jsonScalarToString(hit["first_published_date"]))
-
-		var claimant string
-		if cl, okCL := hit["claimants_list"].([]any); okCL && len(cl) > 0 {
-			if c0, ok0 := cl[0].(map[string]any); ok0 {
-				claimant = wave2cIpPlain(c0["claimant_full_name"], 140)
-			}
-		}
-		var author string
-		if al, okAL := hit["author_statement_list"].([]any); okAL && len(al) > 0 {
-			if a0, ok0 := al[0].(map[string]any); ok0 {
-				author = wave2cIpPlain(a0["author_full_name"], 140)
-			}
-		}
-		var isbn string
-		if il, okIL := hit["isbn_list"].([]any); okIL && len(il) > 0 {
-			if i0, ok0 := il[0].(map[string]any); ok0 {
-				isbn = wave2cIpValidateISBN(jsonScalarToString(i0["isbn"]))
-			}
-		}
-
-		if pubRecID == "" && regNum == "" && title == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "copyright-office",
-		}
-		if pubRecID != "" {
-			rec["publicRecordsId"] = pubRecID
-			u := "https://publicrecords.copyright.gov/detailed-record/" + url.PathEscape(pubRecID)
-			rec["url"] = u
-			if !seenLinks[u] {
-				seenLinks[u] = true
-				links = append(links, u)
-			}
-		}
-		if regNum != "" {
-			rec["registrationNumber"] = regNum
-		}
-		if title != "" {
-			rec["title"] = title
-		}
-		if recType != "" {
-			rec["workType"] = recType
-		}
-		if regClass != "" {
-			rec["registrationClass"] = regClass
-		}
-		if regDate != "" {
-			rec["registrationDate"] = regDate
-		}
-		if pubDate != "" {
-			rec["firstPublishedDate"] = pubDate
-		}
-		if claimant != "" {
-			rec["claimant"] = claimant
-		}
-		if author != "" {
-			rec["author"] = author
-		}
-		if isbn != "" {
-			rec["isbn"] = isbn
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cIpFirstNonEmpty(regNum, pubRecID),
-			title,
-			recType,
-			regDate,
-			wave2cIpFirstNonEmpty(claimant, author),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	docTitle := "U.S. Copyright Office Public Records"
-	var pubTime, docAuthor string
-	if len(recs) == 1 {
-		if t, _ := recs[0]["title"].(string); t != "" {
-			docTitle = t
-		}
-		pubTime, _ = recs[0]["registrationDate"].(string)
-		docAuthor, _ = recs[0]["author"].(string)
-		if docAuthor == "" {
-			docAuthor, _ = recs[0]["claimant"].(string)
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(docTitle),
-		fmt.Sprintf("- **Returned**: %d of %d records", len(recs), totalCount),
-		"## Copyright Records\n\n" + formatDeclarativeGFMTable(
-			[]string{"Number", "Title", "Type", "Reg Date", "Claimant / Author"},
-			rows,
-		),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         docTitle,
-		Author:        docAuthor,
-		PublishedTime: pubTime,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-		Total:         wave2cIpIntPtr(totalCount),
-		Returned:      wave2cIpIntPtr(len(recs)),
-		Truncated:     wave2cIpBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #125 Library of Congress & #126 Chronicling America JSON Formatters ───────────────────────────

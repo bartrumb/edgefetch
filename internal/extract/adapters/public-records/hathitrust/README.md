@@ -19,8 +19,8 @@ HathiTrust Bibliographic API (catalog.hathitrust.org/api/volumes) adapter for OC
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hathitrust#twin-0` | hosts: `catalog.hathitrust.org`, prefix: `/api/volumes/` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L2149-L2363)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `hathitrust#twin-1` | hosts: `catalog.hathitrust.org`, `/Record/{recordId}` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L2149-L2363)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `hathitrust#twin-0` | hosts: `catalog.hathitrust.org`, prefix: `/api/volumes/` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L1959-L2173)) | Migrate me: `needs-primitive:date-format` — Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture. |
+| `twin` | `hathitrust#twin-1` | hosts: `catalog.hathitrust.org`, `/Record/{recordId}` | `legacy/hathitrust_json` ([wave2cIpFormatHathiTrustJSON](../../../wave2c_ip_archives.go#L1959-L2173)) | Migrate me: `needs-primitive:date-format` — Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture. |
 
 ## Fixtures & Testing
 

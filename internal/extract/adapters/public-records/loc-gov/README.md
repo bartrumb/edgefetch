@@ -19,10 +19,10 @@ Library of Congress JSON (?fo=json) adapter for items, resources, and collection
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `loc-gov#twin-0` | hosts: `loc.gov, www.loc.gov`, `/item/{itemId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L1166-L1486)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `twin` | `loc-gov#twin-1` | hosts: `loc.gov, www.loc.gov`, `/resource/{resourceId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L1166-L1486)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `twin` | `loc-gov#twin-2` | hosts: `loc.gov, www.loc.gov`, `/collections/{collectionId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L1166-L1486)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `html` | `loc-gov` | hosts: `loc.gov, www.loc.gov`, prefix: `/item/` \| hosts: `loc.gov, www.loc.gov`, prefix: `/resource/` \| hosts: `loc.gov, www.loc.gov`, `/collections/{collectionId}` | `legacy/loc_gov_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2481-L2590)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `loc-gov#twin-0` | hosts: `loc.gov, www.loc.gov`, `/item/{itemId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L976-L1296)) | Migrate me: `needs-primitive:parse-json-in-string` — Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget. |
+| `twin` | `loc-gov#twin-1` | hosts: `loc.gov, www.loc.gov`, `/resource/{resourceId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L976-L1296)) | Migrate me: `needs-primitive:parse-json-in-string` — Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget. |
+| `twin` | `loc-gov#twin-2` | hosts: `loc.gov, www.loc.gov`, `/collections/{collectionId}` | `legacy/loc_gov_json` ([wave2cIpFormatLocOrChroniclingSlim](../../../wave2c_ip_archives.go#L976-L1296)) | Migrate me: `needs-primitive:parse-json-in-string` — Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget. |
+| `html` | `loc-gov` | hosts: `loc.gov, www.loc.gov`, prefix: `/item/` \| hosts: `loc.gov, www.loc.gov`, prefix: `/resource/` \| hosts: `loc.gov, www.loc.gov`, `/collections/{collectionId}` | `legacy/loc_gov_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests loc.gov ?fo=json twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
 
 ## Fixtures & Testing
 

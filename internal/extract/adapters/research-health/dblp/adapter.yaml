@@ -1,5 +1,4 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: DBLP (#306)
 id: dblp
 name: DBLP Computer Science Bibliography
 category: research-health
@@ -12,9 +11,8 @@ min_interval_ms: 4000
 max_concurrent: 1
 strict_robots: true
 exampleUrls:
-  - "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2"
-  - "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"
-
+  - https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2
+  - https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html
 routes:
   - match:
       hosts:
@@ -31,8 +29,118 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/dblp_json
-
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireAnyFields:
+          - result.hits.hit
+      source:
+        kind: json
+      emit:
+        titleTemplate: DBLP Search Results
+        sections:
+          - arrayPath: result.hits.hit
+            limit: 25
+            requireItemVar: title
+            itemVars:
+              title:
+                paths:
+                  - info.title
+                  - info.author
+                trim: true
+                sliceMax: 260
+              authArr:
+                paths:
+                  - info.authors.author
+                domObjectScalar: true
+                subField: text
+                limit: 12
+                join: ", "
+                trim: true
+              authSingle:
+                paths:
+                  - info.authors.author.text
+                trim: true
+                sliceMax: 80
+              authors:
+                coalesceVars:
+                  - authArr
+                  - authSingle
+              venue:
+                paths:
+                  - info.venue
+                trim: true
+                sliceMax: 100
+              year:
+                paths:
+                  - info.year
+                trim: true
+                sliceMax: 8
+              doi:
+                paths:
+                  - info.doi
+                steps:
+                  - op: trim
+                  - op: trimPrefix
+                    prefix: https://doi.org/
+                    ignoreCase: true
+                  - op: trimPrefix
+                    prefix: http://doi.org/
+                    ignoreCase: true
+                  - op: trimPrefix
+                    prefix: https://dx.doi.org/
+                    ignoreCase: true
+                  - op: trimPrefix
+                    prefix: http://dx.doi.org/
+                    ignoreCase: true
+                  - op: trimPrefix
+                    prefix: "doi:"
+                    ignoreCase: true
+                  - op: trim
+                  - op: when
+                    when:
+                      op: prefix
+                      value: "10."
+              key:
+                paths:
+                  - info.key
+                trim: true
+                sliceMax: 120
+              dblpUrl:
+                paths:
+                  - info.url
+                trim: true
+                requireHttps: true
+              ee:
+                paths:
+                  - info.ee
+                trim: true
+                requireHttps: true
+            columns:
+              - header: Title
+                template: "{title}"
+              - header: Authors
+                template: "{authors}"
+              - header: Venue
+                template: "{venue}"
+              - header: Year
+                template: "{year}"
+              - header: DOI
+                template: "{doi}"
+            collectLinkVars:
+              - dblpUrl
+              - ee
+            recordFields:
+              source: dblp
+              title: "{title}"
+              key: "{key}"
+              authors: "{authors}"
+              venue: "{venue}"
+              year: "{year}"
+              doi: "{doi}"
+              url: "{dblpUrl}"
+        pagination:
+          totalPath: result.hits.@total
   - match:
       hosts:
         - dblp.org
@@ -45,7 +153,7 @@ routes:
       accept: application/xml
       maxBytes: 2097152
     uses: legacy/dblp_xml
-
+    justification: "Held on Go: DBLP person/venue XML bibliography routes (/pid/*.xml, /db/*.xml) lack committed XML fixtures (Anubis challenge on live HTML/XML endpoints)."
 htmlRoutes:
   - id: dblp
     match:
@@ -54,3 +162,5 @@ htmlRoutes:
         - www.dblp.org
       exactSegments: false
     uses: legacy/dblp_html
+    justification: Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture.
+dsl: 2

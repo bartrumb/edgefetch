@@ -19,8 +19,8 @@ Extracts edX course catalog API JSON and Coursera / edX public course landing pa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `edx-coursera` | hosts: `courses.edx.org`, prefix: `/api/courses/v1/courses` | `legacy/edx_course_json` ([wave3EduFormatEdxCourseJSON](../../../wave3_edu.go#L1685-L1788)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `edx-coursera` | hosts: `courses.edx.org, www.edx.org, edx.org, www.coursera.org, coursera.org` | `legacy/edx_coursera_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1893-L2105)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `edx-coursera` | hosts: `courses.edx.org`, prefix: `/api/courses/v1/courses` | `legacy/edx_course_json` ([wave3EduFormatEdxCourseJSON](../../../wave3_edu.go#L1584-L1687)) | Migrate me: `needs-primitive:date-format` — Held on Go: DSL v2 WASM latency ratio was 2.87x (> 2.0x Part A gate) and YAML exceeded Go LOC (+141 vs -104). |
+| `html` | `edx-coursera` | hosts: `courses.edx.org, www.edx.org, edx.org, www.coursera.org, coursera.org` | `legacy/edx_coursera_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1792-L2004)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: bioRxiv & medRxiv (#307)
 id: biorxiv-medrxiv
 name: bioRxiv & medRxiv Preprints
 category: research-health
-description: "Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XML links from api.biorxiv.org JSON and bioRxiv/medRxiv HTML (no cross-domain medrxiv.org -> api.biorxiv.org twin)."
+description: Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XML links from api.biorxiv.org JSON and bioRxiv/medRxiv HTML (no cross-domain medrxiv.org -> api.biorxiv.org twin).
 domains:
   - api.biorxiv.org
   - www.biorxiv.org
@@ -13,10 +12,9 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json"
-  - "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"
-  - "https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1"
-
+  - https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json
+  - https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json
+  - https://www.biorxiv.org/content/10.1101/2020.09.02.278911v1
 routes:
   - match:
       hosts:
@@ -27,8 +25,192 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/biorxiv_medrxiv_json
-
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireAnyFields:
+          - collection
+        requireVars:
+          - title
+          - doi
+      source:
+        kind: json
+      collections:
+        latest:
+          arrayPath: collection
+          sort:
+            - field: version
+              type: num
+              dir: desc
+          limit: 1
+      vars:
+        title:
+          paths:
+            - latest.0.title
+          trim: true
+          sliceMax: 300
+        doi:
+          paths:
+            - latest.0.doi
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "10."
+        authors:
+          paths:
+            - latest.0.authors
+          trim: true
+          sliceMax: 600
+        date:
+          paths:
+            - latest.0.date
+          trim: true
+          steps:
+            - op: formatDate
+              date:
+                output: isoDate
+                onInvalid: keep
+        version:
+          paths:
+            - latest.0.version
+          trim: true
+          sliceMax: 16
+        category:
+          paths:
+            - latest.0.category
+          trim: true
+          sliceMax: 80
+        server:
+          paths:
+            - latest.0.server
+          trim: true
+          sliceMax: 32
+        license:
+          paths:
+            - latest.0.license
+          trim: true
+          sliceMax: 64
+        published:
+          paths:
+            - latest.0.published
+          trim: true
+          excludeEquals: NA
+          sliceMax: 120
+        abstract:
+          paths:
+            - latest.0.abstract
+          trim: true
+          sliceMax: 4000
+        descShort:
+          template: "{abstract}"
+          whenVars:
+            - abstract
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ...
+        jatsxml:
+          paths:
+            - latest.0.jatsxml
+          trim: true
+          requireHttps: true
+        serverHost:
+          paths:
+            - latest.0.server
+          steps:
+            - op: trim
+            - op: lookup
+              ignoreCase: true
+              map:
+                medrxiv: www.medrxiv.org
+              default: www.biorxiv.org
+          default: www.biorxiv.org
+        pageUrlVersioned:
+          template: https://{serverHost}/content/{doi}v{version}
+          whenVars:
+            - doi
+            - version
+        pageUrlBase:
+          template: https://{serverHost}/content/{doi}
+          whenVars:
+            - doi
+        pageUrl:
+          coalesceVars:
+            - pageUrlVersioned
+            - pageUrlBase
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descShort
+        authorVar: authors
+        publishedTimeVar: date
+        bullets:
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+          - label: Server
+            template: "{server}"
+            whenVar: server
+          - label: Version
+            template: v{version}
+            whenVar: version
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Posted
+            template: "{date}"
+            whenVar: date
+          - label: Category
+            template: "{category}"
+            whenVar: category
+          - label: License
+            template: "{license}"
+            whenVar: license
+          - label: Published DOI
+            template: "{published}"
+            whenVar: published
+          - label: JATS XML
+            template: "{jatsxml}"
+            whenVar: jatsxml
+        sections:
+          - heading: Abstract
+            textVar: abstract
+            whenVar: abstract
+        linksVars:
+          - pageUrl
+          - doiUrl
+          - jatsxml
+        recordFields:
+          source: biorxiv-medrxiv
+          doi: "{doi}"
+          title: "{title}"
+          server: "{server}"
+          version: "{version}"
+          date: "{date}"
+          category: "{category}"
+          authors: "{authors}"
+          license: "{license}"
 htmlRoutes:
   - id: biorxiv-medrxiv
     match:
@@ -39,3 +221,5 @@ htmlRoutes:
         - medrxiv.org
       exactSegments: false
     uses: legacy/biorxiv_medrxiv_html
+    justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture.
+dsl: 2

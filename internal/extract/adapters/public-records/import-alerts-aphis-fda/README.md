@@ -20,8 +20,8 @@ Extracts FDA Import Alerts (/cms_ia/* on accessdata.fda.gov) and USDA APHIS impo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `import-alerts-aphis-fda` | hosts: `www.accessdata.fda.gov, accessdata.fda.gov`, prefix: `/cms_ia/` | `legacy/import_alerts_fda_aphis_html` ([wave3TradeExtractImportAlertsHTML](../../../wave3_trade.go#L1811-L1950)) | Migrate me: `needs-primitive:html-table-kv` |
-| `html` | `import-alerts-aphis-fda` | hosts: `www.aphis.usda.gov, aphis.usda.gov` | `legacy/import_alerts_fda_aphis_html` ([wave3TradeExtractImportAlertsHTML](../../../wave3_trade.go#L1811-L1950)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `import-alerts-aphis-fda` | hosts: `www.accessdata.fda.gov, accessdata.fda.gov`, prefix: `/cms_ia/` | `legacy/import_alerts_fda_aphis_html` ([wave3TradeExtractImportAlertsHTML](../../../wave3_trade.go#L1710-L1849)) | Migrate me: `needs-primitive:html-table-kv` — Slices unlabelled FDA prose via FindAllStringSubmatchIndex span offsets alongside APHIS Article JSON-LD and dynamic multi-column tables. |
+| `html` | `import-alerts-aphis-fda` | hosts: `www.aphis.usda.gov, aphis.usda.gov` | `legacy/import_alerts_fda_aphis_html` ([wave3TradeExtractImportAlertsHTML](../../../wave3_trade.go#L1710-L1849)) | Migrate me: `needs-primitive:html-table-kv` — Slices unlabelled FDA prose via FindAllStringSubmatchIndex span offsets alongside APHIS Article JSON-LD and dynamic multi-column tables. |
 
 ## Fixtures & Testing
 

@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/ridb_json
+    justification: "Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture."
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/ridb_json
+    justification: "Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture."
 
 htmlRoutes:
   - id: recreation-gov-ridb
@@ -56,3 +58,4 @@ htmlRoutes:
         - recreation.gov
       exactSegments: false
     uses: legacy/recreation_gov_html
+    justification: Twin-primary adapter (default.json tests RIDB v1 API twin); HTML facility fallback lacks dedicated HTML fixture.

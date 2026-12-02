@@ -21,3 +21,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/prop65_warnings_html
+    justification: Combines dynamic arbitrary-header OEHHA chemical table column mapping, <dl> KV bullets, and CAS regex extraction.

@@ -5,7 +5,7 @@ FAA Civil Aviation Registry HTML extractor for N-Number lookups (/aircraftinquir
 
 - **ID:** `faa-registry`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `registry.faa.gov`
 
@@ -17,7 +17,7 @@ FAA Civil Aviation Registry HTML extractor for N-Number lookups (/aircraftinquir
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `faa-registry` | hosts: `registry.faa.gov`, prefix: `/aircraftinquiry/search/` | `legacy/faa_registry_html` ([wave2cHTExtractFAARegistryHTML](../../../wave2c_health_transport.go#L2730-L2842)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `faa-registry` | hosts: `registry.faa.gov`, prefix: `/aircraftinquiry/search/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

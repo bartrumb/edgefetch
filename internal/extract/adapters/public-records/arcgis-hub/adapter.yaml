@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/arcgis_hub_json
+    justification: "Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON."
 
   - match:
       pathPrefix: /api/search/v1/
@@ -35,9 +36,11 @@ routes:
       accept: "application/geo+json, application/json"
       maxBytes: 4194304
     uses: legacy/arcgis_hub_json
+    justification: "Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON."
 
 htmlRoutes:
   - id: arcgis-hub
     match:
       exactSegments: false
     uses: legacy/arcgis_hub_html
+    justification: Twin-primary adapter (default.json tests ArcGIS Hub API twin); HTML fallback lacks dedicated HTML fixture.

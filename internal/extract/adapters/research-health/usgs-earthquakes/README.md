@@ -5,7 +5,7 @@ USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSO
 
 - **ID:** `usgs-earthquakes`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `earthquake.usgs.gov`
 
@@ -19,12 +19,13 @@ USGS GeoJSON earthquake summary feeds, FDSNWS Event Query API, and eventpage JSO
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usgs-earthquakes#twin-0` | prefix: `/earthquakes/feed/` \| prefix: `/fdsnws/event/` | `legacy/usgs_earthquakes_json` ([wave2cScienceFormatUsgsEarthquakesJSON](../../../wave2c_science.go#L1656-L1818)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `usgs-earthquakes#twin-1` | hosts: `earthquake.usgs.gov`, `/earthquakes/eventpage/{eventId}` | `legacy/usgs_earthquakes_json` ([wave2cScienceFormatUsgsEarthquakesJSON](../../../wave2c_science.go#L1656-L1818)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `usgs-earthquakes#twin-0` | prefix: `/earthquakes/feed/` \| prefix: `/fdsnws/event/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `usgs-earthquakes#twin-1` | hosts: `earthquake.usgs.gov`, `/earthquakes/eventpage/{eventId}` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/eventpage-twin.json`](./fixtures/eventpage-twin.json)
 
 ```bash
 npm --prefix hub run adapter:test -- usgs-earthquakes

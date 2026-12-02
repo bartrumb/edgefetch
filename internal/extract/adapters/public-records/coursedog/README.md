@@ -20,8 +20,8 @@ Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendere
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `coursedog` | hosts: `app.coursedog.com`, prefix: `/api/v1/` | `legacy/coursedog_json` ([wave3EduFormatCoursedogJSON](../../../wave3_edu.go#L1290-L1376)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `coursedog` | `*` | `legacy/coursedog_html` ([wave3EduExtractCoursedogHTML](../../../wave3_edu.go#L1378-L1466)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `coursedog` | hosts: `app.coursedog.com`, prefix: `/api/v1/` | `legacy/coursedog_json` ([wave3EduFormatCoursedogJSON](../../../wave3_edu.go#L1283-L1369)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Live app.coursedog.com API returns HTTP 401 without institution session credentials so no public twin fixture can be recorded. |
+| `html` | `coursedog` | `*` | `legacy/coursedog_html` ([wave3EduExtractCoursedogHTML](../../../wave3_edu.go#L1371-L1459)) | Migrate me: `needs-primitive:hydration-balanced-json` — Dereferences Nuxt 3 flat index-pointer array (#__NUXT_DATA__) via wave3EduScanNuxtDataForCoursedog alongside DOM course cards. |
 
 ## Fixtures & Testing
 

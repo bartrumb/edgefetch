@@ -1,12 +1,15 @@
 package hub
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -219,4 +222,185 @@ func TestAgentInteractBrowserObserveAndClickByRefAcrossSteps(t *testing.T) {
 	if !foundObserveToolMsg {
 		t.Fatalf("expected step 2 tool message to include observe list and budget truncation marker; got %+v", step2Messages)
 	}
+}
+
+func TestAgentInteractBrowserClosesRetainedSessionOnTimeoutAndFailedFirstStep(t *testing.T) {
+	t.Run("context_timeout_still_sends_close_session", func(t *testing.T) {
+		var (
+			mu          sync.Mutex
+			turn        int
+			dispatched  []crawl.Request
+			sawCloseSID string
+		)
+		serverDone := make(chan struct{})
+		llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			turn++
+			cur := turn
+			mu.Unlock()
+			if cur == 1 {
+				writeJSON(w, http.StatusOK, map[string]any{
+					"choices": []any{map[string]any{"message": map[string]any{
+						"role": "assistant",
+						"tool_calls": []any{map[string]any{
+							"id":   "call_t1",
+							"type": "function",
+							"function": map[string]any{
+								"name":      "interact_browser",
+								"arguments": `{"url":"https://app.example.com/slow","actions":[{"type":"observe"}]}`,
+							},
+						}},
+					}}},
+				})
+				return
+			}
+			// Block until caller request context cancels/times out!
+			select {
+			case <-r.Context().Done():
+			case <-serverDone:
+			}
+		}))
+		defer func() {
+			close(serverDone)
+			llmSrv.Close()
+		}()
+
+		rte := newRouteTestEnv(t, llmSrv.Client())
+		origDispatch := rte.handler.deps.DispatchFetch
+		rte.handler.deps.DispatchFetch = func(dCtx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (crawl.FetchReply, string, int, error) {
+			if err := dCtx.Err(); err != nil {
+				return crawl.FetchReply{}, "", http.StatusGatewayTimeout, err
+			}
+			return origDispatch(dCtx, call, target, site, hdr)
+		}
+		rte.mu.Lock()
+		rte.hasBrowser = true
+		rte.env["EDGEFETCH_LLM_PROVIDER"] = "ollama"
+		rte.env["EDGEFETCH_LLM_BASE_URL"] = llmSrv.URL + "/v1"
+		rte.env["EDGEFETCH_LLM_MODEL"] = "qwen2.5:7b"
+		rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+			mu.Lock()
+			dispatched = append(dispatched, rq)
+			if rq.Interact != nil && rq.Interact.CloseSession {
+				sawCloseSID = rq.Interact.SessionID
+			}
+			mu.Unlock()
+			return crawl.Result{
+				URL:       rq.URL,
+				FinalURL:  "https://app.example.com/slow",
+				Status:    http.StatusOK,
+				Outcome:   classify.OutcomeOK,
+				Rendered:  true,
+				SessionID: "efsess_timeout_must_close",
+				Body:      `<html><body><button>Continue</button></body></html>`,
+			}
+		}
+		rte.mu.Unlock()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+		defer cancel()
+		rawBody, _ := json.Marshal(map[string]any{
+			"prompt":   "Inspect slow page",
+			"urls":     []string{"https://app.example.com/slow"},
+			"maxSteps": 4,
+		})
+		req := httptest.NewRequest("POST", "/v1/agent", bytes.NewReader(rawBody)).WithContext(ctx)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		rte.handler.ServeHTTP(rec, req)
+
+		mu.Lock()
+		gotClose := sawCloseSID
+		mu.Unlock()
+		if gotClose != "efsess_timeout_must_close" {
+			t.Fatalf("expected backend CloseSession for efsess_timeout_must_close after agent context timeout, got %q (dispatches=%d)", gotClose, len(dispatched))
+		}
+	})
+
+	t.Run("non_200_first_interact_step_still_closes_minted_session", func(t *testing.T) {
+		var (
+			mu          sync.Mutex
+			turn        int
+			sawCloseSID string
+		)
+		llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			turn++
+			cur := turn
+			mu.Unlock()
+			if cur == 1 {
+				writeJSON(w, http.StatusOK, map[string]any{
+					"choices": []any{map[string]any{"message": map[string]any{
+						"role": "assistant",
+						"tool_calls": []any{map[string]any{
+							"id":   "call_err1",
+							"type": "function",
+							"function": map[string]any{
+								"name":      "interact_browser",
+								"arguments": `{"url":"https://app.example.com/flaky","actions":[{"type":"click","selector":"#missing"}]}`,
+							},
+						}},
+					}}},
+				})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"choices": []any{map[string]any{"message": map[string]any{
+					"role":    "assistant",
+					"content": "Interaction failed cleanly.",
+				}}},
+			})
+		}))
+		defer llmSrv.Close()
+
+		rte := newRouteTestEnv(t, llmSrv.Client())
+		origDispatch := rte.handler.deps.DispatchFetch
+		rte.handler.deps.DispatchFetch = func(dCtx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (crawl.FetchReply, string, int, error) {
+			if err := dCtx.Err(); err != nil {
+				return crawl.FetchReply{}, "", http.StatusGatewayTimeout, err
+			}
+			return origDispatch(dCtx, call, target, site, hdr)
+		}
+		rte.mu.Lock()
+		rte.hasBrowser = true
+		rte.env["EDGEFETCH_LLM_PROVIDER"] = "ollama"
+		rte.env["EDGEFETCH_LLM_BASE_URL"] = llmSrv.URL + "/v1"
+		rte.env["EDGEFETCH_LLM_MODEL"] = "qwen2.5:7b"
+		rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+			mu.Lock()
+			if rq.Interact != nil && rq.Interact.CloseSession {
+				sawCloseSID = rq.Interact.SessionID
+			}
+			mu.Unlock()
+			if rq.Interact != nil && rq.Interact.CloseSession {
+				return crawl.Result{Status: http.StatusOK, Outcome: classify.OutcomeOK, SessionID: rq.Interact.SessionID}
+			}
+			// Simulate action failure (HTTP 422 from ExecuteInteract) after worker already retained a browser session!
+			return crawl.Result{
+				URL:       rq.URL,
+				FinalURL:  rq.URL,
+				Status:    http.StatusUnprocessableEntity,
+				Outcome:   classify.OutcomeError,
+				Problem:   "interact action 0 (click): selector #missing not found",
+				Rendered:  true,
+				SessionID: "efsess_failed_step1_must_close",
+			}
+		}
+		rte.mu.Unlock()
+
+		rec, _ := doJSONReq(t, rte.handler, "POST", "/v1/agent", map[string]any{
+			"prompt":   "Try clicking #missing on https://app.example.com/flaky",
+			"urls":     []string{"https://app.example.com/flaky"},
+			"maxSteps": 3,
+		}, nil, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", rec.Code)
+		}
+		mu.Lock()
+		gotClose := sawCloseSID
+		mu.Unlock()
+		if gotClose != "efsess_failed_step1_must_close" {
+			t.Fatalf("expected backend CloseSession for efsess_failed_step1_must_close after non-200 interact step, got %q", gotClose)
+		}
+	})
 }

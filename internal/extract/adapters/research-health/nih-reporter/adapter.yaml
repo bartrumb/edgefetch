@@ -27,6 +27,7 @@ routes:
       requestBody: '{"criteria":{"project_nums":["5R01CA242003-04"]},"limit":5}'
       maxBytes: 2097152
     uses: legacy/nih_reporter_json
+    justification: "retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio"
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       requestBody: '{"criteria":{"appl_ids":[{applId}]},"limit":1}'
       maxBytes: 2097152
     uses: legacy/nih_reporter_json
+    justification: "retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio"
 
 htmlRoutes:
   - id: nih-reporter
@@ -55,3 +57,4 @@ htmlRoutes:
         - reporter.nih.gov
       exactSegments: false
     uses: legacy/nih_reporter_html
+    justification: "CSR Angular SPA shell rejection guard when twin POST fails"

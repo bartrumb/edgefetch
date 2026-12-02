@@ -188,14 +188,29 @@ type ArtifactRef struct {
 	Retention     string `json:"retention"`
 }
 
-// TraceStep records an explicit per-request execution or policy step in Result.Trace (for example,
-// step: "robots_bypass" when an owner-allowlisted host skipped /robots.txt under respectRobots: false).
+// TraceStep records an explicit per-request execution, policy, or active adapter pack step in Result.Trace
+// (for example, step: "robots_bypass" when an owner-allowlisted host skipped /robots.txt under respectRobots: false,
+// or step: "adapter_pack" with packSeq > 0 when a signed remote adapter pack is active).
 type TraceStep struct {
 	Step    string `json:"step"`
 	Outcome string `json:"outcome,omitempty"`
 	Host    string `json:"host,omitempty"`
 	Source  string `json:"source,omitempty"`
 	Hop     int    `json:"hop"`
+	PackSeq uint64 `json:"packSeq,omitempty"`
+}
+
+// AppendAdapterPackTraceStep appends an `adapter_pack` provenance step when `packSeq > 0` (idempotent).
+func AppendAdapterPackTraceStep(steps []TraceStep, packSeq uint64) []TraceStep {
+	if packSeq == 0 {
+		return steps
+	}
+	for _, st := range steps {
+		if st.Step == "adapter_pack" && st.PackSeq == packSeq {
+			return steps
+		}
+	}
+	return append(steps, TraceStep{Step: "adapter_pack", PackSeq: packSeq})
 }
 
 // RobotsBypassHostFromTrace returns unique canonical hostnames recorded in steps with step == "robots_bypass"

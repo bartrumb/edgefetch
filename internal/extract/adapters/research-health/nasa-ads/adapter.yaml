@@ -1,5 +1,4 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NASA ADS (#308)
 id: nasa-ads
 name: NASA Astrophysics Data System (ADS)
 category: research-health
@@ -10,9 +9,8 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author"
-  - "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"
-
+  - https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author
+  - https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract
 routes:
   - match:
       hosts:
@@ -25,7 +23,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/nasa_ads_json
-
+    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."
   - match:
       hosts:
         - ui.adsabs.harvard.edu
@@ -37,13 +35,13 @@ routes:
           minLen: 10
           maxLen: 32
     twin:
-      fetchUrl: "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:{bibcode}&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier"
+      fetchUrl: https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:{bibcode}&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier
       kind: json
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/nasa_ads_json
-
+    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."
 htmlRoutes:
   - id: nasa-ads
     match:
@@ -51,3 +49,4 @@ htmlRoutes:
         - ui.adsabs.harvard.edu
       exactSegments: false
     uses: legacy/nasa_ads_html
+    justification: "Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback."

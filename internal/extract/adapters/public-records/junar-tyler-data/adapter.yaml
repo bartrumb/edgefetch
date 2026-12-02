@@ -26,9 +26,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/junar_tyler_json
+    justification: "Blocked by robots.txt Disallow: /api/catalog/v1 on live Tyler/Junar portals so no public twin fixture can be recorded."
 
 htmlRoutes:
   - id: junar-tyler-data
     match:
       exactSegments: false
     uses: legacy/junar_tyler_html
+    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."

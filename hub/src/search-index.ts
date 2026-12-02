@@ -15,6 +15,11 @@ import {
   resolveAdapterPolicyForUrl,
 } from './adapter-policy';
 import {
+  appendAdapterPackTrace,
+  getActiveAdapterPackSeq,
+  type PackEnvFlags,
+} from './pack-verify';
+import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
   hasExplicitCallerApiKeys,
@@ -3390,5 +3395,17 @@ export async function executeExtractCall(params: {
     },
   };
   };
-  return activeTracer ? activeTracer.run(runExtract) : runExtract();
+  const rawExtractOut = await (activeTracer ? activeTracer.run(runExtract) : runExtract());
+  const activePackSeq = getActiveAdapterPackSeq(params.env as unknown as PackEnvFlags);
+  setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);
+  const mergedTrace =
+    activePackSeq > 0 ? appendAdapterPackTrace(rawExtractOut.body.trace, activePackSeq) : rawExtractOut.body.trace;
+  return {
+    ...rawExtractOut,
+    body: {
+      packSeq: activePackSeq,
+      ...rawExtractOut.body,
+      ...(Array.isArray(mergedTrace) && mergedTrace.length > 0 ? { trace: mergedTrace } : {}),
+    },
+  };
 }

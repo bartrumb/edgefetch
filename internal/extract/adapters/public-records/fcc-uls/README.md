@@ -19,11 +19,11 @@ Extracts FCC Universal Licensing System (ULS) Socrata datasets and catalog recor
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fcc-uls#twin-0` | hosts: `opendata.fcc.gov`, prefix: `/resource/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `fcc-uls#twin-1` | hosts: `opendata.fcc.gov`, prefix: `/api/views/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `fcc-uls#twin-2` | hosts: `opendata.fcc.gov`, prefix: `/api/catalog/v1` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `fcc-uls#twin-3` | hosts: `data.fcc.gov`, prefix: `/api/license-view/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `fcc-uls` | hosts: `wireless2.fcc.gov, opendata.fcc.gov, data.fcc.gov` | `legacy/fcc_uls_html` ([wave3K1ExtractFCCULSHTML](../../../wave3_regulators.go#L1732-L1802)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fcc-uls#twin-0` | hosts: `opendata.fcc.gov`, prefix: `/resource/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
+| `twin` | `fcc-uls#twin-1` | hosts: `opendata.fcc.gov`, prefix: `/api/views/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
+| `twin` | `fcc-uls#twin-2` | hosts: `opendata.fcc.gov`, prefix: `/api/catalog/v1` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
+| `twin` | `fcc-uls#twin-3` | hosts: `data.fcc.gov`, prefix: `/api/license-view/` | `legacy/fcc_uls_json` ([wave3K1FormatFCCULSJSON](../../../wave3_regulators.go#L1496-L1730)) | Migrate me: `needs-primitive:date-format` — Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3). |
+| `html` | `fcc-uls` | hosts: `wireless2.fcc.gov, opendata.fcc.gov, data.fcc.gov` | `legacy/fcc_uls_html` ([wave3K1ExtractFCCULSHTML](../../../wave3_regulators.go#L1732-L1802)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FCC ULS JSON twin); HTML license table fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

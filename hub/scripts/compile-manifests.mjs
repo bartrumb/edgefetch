@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
 import {
   buildYamlAstLocationIndex,
@@ -23,10 +24,13 @@ import {
   PURE_DATA_HTML_MODES,
   renderAdapterReadme,
   scopeDisplayName,
+  VALID_CHARSETS,
   VALID_COMMERCE_MODES,
   VALID_JSON_MODES,
+  VALID_PARAM_TRANSFORMS,
   VALID_TEXT_MODES,
   VALID_UNIVERSAL_ENGINES,
+  VALID_V1_FORMATS,
   validateDslV2Spec,
   validateManifestTemplateLiteralsJs,
   validateRouteUsesSpec,
@@ -51,7 +55,16 @@ const hubRoot = process.env.EDGEFETCH_HUB_ROOT
 const repoRoot = resolve(hubRoot, '..');
 const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
 const outPath = join(manifestsDir, 'compiled.json');
+const outGzipPath = join(manifestsDir, 'compiled.json.gz');
 const schemaOutPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
+
+function deterministicGzip(utf8Str) {
+  const gz = Buffer.from(gzipSync(Buffer.from(utf8Str, 'utf8'), { level: 9, mtime: 0 }));
+  if (gz.length >= 10) {
+    gz[9] = 255; // RFC 1952 OS=255 (unknown) for byte-identical cross-OS output
+  }
+  return gz;
+}
 // Hub-local copy the Worker imports (gitignored). A hub-only checkout (the Deploy to Cloudflare button clones just
 // hub/) has no internal/, so scripts/prepare-deploy.mjs fetches this file from the signed release instead.
 const hubGeneratedPath = join(hubRoot, 'src', 'generated', 'compiled.json');
@@ -199,7 +212,6 @@ export const VALID_HTML_MODES = new Set([
   'cdc_wonder_html',
   'hrsa_samhsa_html',
   'fmcsa_safer_html',
-  'faa_registry_html',
   'bts_transtats_html',
   'transitland_html',
   'auto_dealer_html',
@@ -404,7 +416,6 @@ export const VALID_HTML_MODES = new Set([
   'doe_osti_html',
   'research_repo_pack_html',
   'datacite_html',
-  'ssrn_nber_html',
   // Wave 3 B4 Category M (Security & Vulnerability Intelligence #315-#326)
   'cisa_kev_html',
   'mitre_attack_html',
@@ -926,8 +937,20 @@ function assertAllowedKeys(obj, allowSet, ctxPath) {
   }
 }
 
+const VALID_CHARSET_SET = new Set(VALID_CHARSETS);
+const VALID_PARAM_TRANSFORM_SET = new Set(VALID_PARAM_TRANSFORMS);
+const VALID_V1_FORMAT_SET = new Set(VALID_V1_FORMATS);
+
+function assertOptionalEnum(val, allowSet, ctxPath, fieldName) {
+  if (val === undefined) return;
+  if (typeof val !== 'string' || !allowSet.has(val)) {
+    throw new Error(`${ctxPath}.${fieldName}: invalid value "${String(val)}"${formatDidYouMean(val, allowSet)}`);
+  }
+}
+
 function validateMatch(match, ctxPath) {
   assertAllowedKeys(match, SCHEMA_KEYS.match, ctxPath);
+  assertOptionalEnum(match.allSegmentsCharset, VALID_CHARSET_SET, ctxPath, 'allSegmentsCharset');
   for (const [i, sub] of (match.anyOf ?? []).entries()) {
     validateMatch(sub, `${ctxPath}.anyOf[${i}]`);
   }
@@ -942,6 +965,8 @@ function validateMatch(match, ctxPath) {
     if (match.scanSegment.scanLast !== undefined && typeof match.scanSegment.scanLast !== 'boolean') {
       throw new Error(`${ctxPath}.scanSegment.scanLast: must be boolean`);
     }
+    assertOptionalEnum(match.scanSegment.charset, VALID_CHARSET_SET, `${ctxPath}.scanSegment`, 'charset');
+    assertOptionalEnum(match.scanSegment.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.scanSegment`, 'transform');
   }
   if (match.splitOnSegment) {
     assertAllowedKeys(match.splitOnSegment, SCHEMA_KEYS.splitOnSegment, `${ctxPath}.splitOnSegment`);
@@ -952,6 +977,8 @@ function validateMatch(match, ctxPath) {
     if (typeof seg.param !== 'string' || !seg.param) {
       throw new Error(`${ctxPath}.pathSegments[${i}]: missing param name`);
     }
+    assertOptionalEnum(seg.charset, VALID_CHARSET_SET, `${ctxPath}.pathSegments[${i}]`, 'charset');
+    assertOptionalEnum(seg.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.pathSegments[${i}]`, 'transform');
     for (const listKey of ['reserved', 'allowValues']) {
       if (seg[listKey] !== undefined) {
         if (!Array.isArray(seg[listKey]) || !seg[listKey].every((x) => typeof x === 'string')) {
@@ -962,22 +989,29 @@ function validateMatch(match, ctxPath) {
   }
   for (const [i, qp] of (match.queryParams ?? []).entries()) {
     assertAllowedKeys(qp, SCHEMA_KEYS.queryParam, `${ctxPath}.queryParams[${i}]`);
+    assertOptionalEnum(qp.charset, VALID_CHARSET_SET, `${ctxPath}.queryParams[${i}]`, 'charset');
+    assertOptionalEnum(qp.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.queryParams[${i}]`, 'transform');
   }
   if (match.derivedParams) {
     for (const [dk, dv] of Object.entries(match.derivedParams)) {
       assertAllowedKeys(dv, SCHEMA_KEYS.derivedParam, `${ctxPath}.derivedParams.${dk}`);
+      assertOptionalEnum(dv.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.derivedParams.${dk}`, 'transform');
     }
   }
 }
 
 function validateExtract(ext, ctxPath) {
   assertAllowedKeys(ext, SCHEMA_KEYS.extract, ctxPath);
+  assertOptionalEnum(ext.commerceMode, VALID_COMMERCE_MODES, ctxPath, 'commerceMode');
+  assertOptionalEnum(ext.jsonMode, VALID_JSON_MODES, ctxPath, 'jsonMode');
+  assertOptionalEnum(ext.textMode, VALID_TEXT_MODES, ctxPath, 'textMode');
   if (ext.fallbackExtract) {
     validateExtract(ext.fallbackExtract, `${ctxPath}.fallbackExtract`);
   }
   if (ext.vars) {
     for (const [vk, vs] of Object.entries(ext.vars)) {
       assertAllowedKeys(vs, SCHEMA_KEYS.varSpec, `${ctxPath}.vars.${vk}`);
+      assertOptionalEnum(vs.format, VALID_V1_FORMAT_SET, `${ctxPath}.vars.${vk}`, 'format');
     }
   }
   for (const [i, ml] of (ext.metaLine ?? []).entries()) {
@@ -1000,6 +1034,7 @@ function validateExtract(ext, ctxPath) {
     if (sec.itemVars) {
       for (const [ivk, ivs] of Object.entries(sec.itemVars)) {
         assertAllowedKeys(ivs, SCHEMA_KEYS.varSpec, `${ctxPath}.sections[${i}].itemVars.${ivk}`);
+        assertOptionalEnum(ivs.format, VALID_V1_FORMAT_SET, `${ctxPath}.sections[${i}].itemVars.${ivk}`, 'format');
       }
     }
   }
@@ -1628,6 +1663,7 @@ export function getCanonicalAdapterSchemaJson() {
     validCatalogPlatforms: VALID_CATALOG_PLATFORMS,
     validHtmlModes: VALID_HTML_MODES,
     schemaKeys: SCHEMA_KEYS,
+    repoRoot,
   });
   return `${JSON.stringify(schemaObj, null, 2)}\n`;
 }
@@ -1786,6 +1822,7 @@ if (isMainModule) {
   }
   const manifests = parsedEntries.map((e) => e.obj);
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
+  const canonicalGzip = deterministicGzip(canonicalJson);
   const canonicalSchemaJson = getCanonicalAdapterSchemaJson();
   const invIndex = loadInventoryIndex(repoRoot);
 
@@ -1793,6 +1830,10 @@ if (isMainModule) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       console.error('internal/extract/manifests/compiled.json is out of date. Run: npm run adapter:compile');
+      process.exit(1);
+    }
+    if (!existsSync(outGzipPath) || !readFileSync(outGzipPath).equals(canonicalGzip)) {
+      console.error('internal/extract/manifests/compiled.json.gz is out of date. Run: npm run adapter:compile');
       process.exit(1);
     }
     const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';
@@ -1818,6 +1859,9 @@ if (isMainModule) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       writeFileSync(outPath, canonicalJson, 'utf8');
+    }
+    if (!existsSync(outGzipPath) || !readFileSync(outGzipPath).equals(canonicalGzip)) {
+      writeFileSync(outGzipPath, canonicalGzip);
     }
     mkdirSync(dirname(schemaOutPath), { recursive: true });
     const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';

@@ -301,8 +301,10 @@ func buildGoHubOpenAPISpec(origin string) map[string]any {
 						"mode":            map[string]any{"type": "string"},
 						"version":         map[string]any{"type": "string"},
 						"connectedAgents": map[string]any{"type": "integer"},
+						"packSeq":         map[string]any{"type": "integer", "minimum": 0},
+						"packExpired":     map[string]any{"type": "boolean"},
 					},
-					"required": []string{"ok"},
+					"required": []string{"ok", "packSeq"},
 				},
 				"ScrapeRequest": map[string]any{
 					"type":     "object",

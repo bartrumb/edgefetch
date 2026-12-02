@@ -131,11 +131,7 @@ func IsWave3RegulatorsHealthHTMLMode(mode string) bool {
 // IsWave3RegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
 func IsWave3RegulatorsHealthJSONMode(mode string) bool {
 	switch mode {
-	case "everycrs_json",
-		"gov_wp_posts_json",
-		"gsa_site_scanning_json",
-		"va_facilities_json",
-		"healthcare_marketplace_json",
+	case "healthcare_marketplace_json",
 		"cms_mrf_json",
 		"medicaid_nadac_json",
 		"usps_addresses_json",
@@ -167,13 +163,13 @@ func wave3K2DefaultExtractorID(mode string) string {
 		return "gao-reports"
 	case "cbo_html", "cbo_rss_xml":
 		return "cbo"
-	case "everycrs_html", "everycrs_json", "everycrs_csv":
+	case "everycrs_html", "everycrs_csv":
 		return "everycrsreport"
-	case "gov_wp_newsroom_html", "gov_wp_posts_json":
+	case "gov_wp_newsroom_html":
 		return "gov-wordpress-newsrooms"
-	case "gsa_site_scanning_html", "gsa_site_scanning_json":
+	case "gsa_site_scanning_html":
 		return "gsa-site-scanning"
-	case "va_facilities_html", "va_facilities_json":
+	case "va_facilities_html":
 		return "va-lighthouse-facilities"
 	case "healthcare_gov_html", "healthcare_marketplace_json":
 		return "healthcare-gov-marketplace"
@@ -297,14 +293,6 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "everycrs_json":
-		doc, handled = wave3K2FormatEveryCRSJSON(parsed, origURL)
-	case "gov_wp_posts_json":
-		doc, handled = wave3K2FormatGovWPPostsJSON(parsed, origURL)
-	case "gsa_site_scanning_json":
-		doc, handled = wave3K2FormatGSASiteScanningJSON(parsed, origURL)
-	case "va_facilities_json":
-		doc, handled = wave3K2FormatVAFacilitiesJSON(parsed, origURL)
 	case "healthcare_marketplace_json":
 		doc, handled = wave3K2FormatHealthcareMarketplaceJSON(parsed, origURL)
 	case "medicaid_nadac_json":
@@ -561,21 +549,6 @@ func wave3K2ExtractMainHTML(rawHTML, baseURL string) string {
 	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
-		IncludeImages:           false,
-		IsFragment:              true,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	return strings.TrimSpace(doc.Markdown)
-}
-
-func wave3K2FragToMD(frag, baseURL string) string {
-	if strings.TrimSpace(frag) == "" {
-		return ""
-	}
-	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         false,
 		IncludeImages:           false,
 		IsFragment:              true,
 		SkipUniversalExtractors: true,
@@ -872,121 +845,7 @@ func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *De
 	}
 }
 
-// ── #291 EveryCRSReport (JSON, CSV, HTML) ───────────────────────────────────────────────────────
-
-func wave3K2FormatEveryCRSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-	number := wave3K2Plain(obj["number"], 64)
-	versions := wave3K2Slice(obj["versions"])
-	if number == "" && len(versions) == 0 {
-		return nil, false
-	}
-
-	reportType := wave3K2Plain(obj["type"], 120)
-	source := wave3K2Plain(obj["source"], 180)
-	activeStr := wave3K2Plain(obj["active"], 16)
-
-	var latestTitle, latestDate, latestSummary, latestSourceLink string
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for idx, v := range versions {
-		vm := waveCommonAsMap(v)
-		if vm == nil {
-			continue
-		}
-		vTitle := wave3K2Plain(vm["title"], 280)
-		vDate := wave3K2Plain(vm["date"], 48)
-		vSummary := wave3K2Plain(vm["summary"], 1600)
-		vSource := SanitizeSchemaHTTPSURL(vm["sourceLink"], origURL)
-		if idx == 0 {
-			latestTitle = vTitle
-			latestDate = vDate
-			latestSummary = vSummary
-			latestSourceLink = vSource
-		}
-		var fmtNames []string
-		for _, f := range wave3K2Slice(vm["formats"]) {
-			fm := waveCommonAsMap(f)
-			if fm == nil {
-				continue
-			}
-			fn := wave3K2Plain(fm["format"], 32)
-			fu := SanitizeSchemaHTTPSURL(fm["url"], origURL)
-			if fn != "" {
-				fmtNames = append(fmtNames, fn)
-			}
-			if fu != "" {
-				wave3K2AddLink(&links, seen, fu, origURL)
-			}
-		}
-		if vSource != "" {
-			wave3K2AddLink(&links, seen, vSource, origURL)
-		}
-		if len(records) < wave3K2MaxRecords {
-			records = append(records, map[string]any{
-				"number":  number,
-				"date":    vDate,
-				"title":   vTitle,
-				"formats": strings.Join(fmtNames, ", "),
-			})
-			rows = append(rows, []string{vDate, escapeDeclMarkdownBrackets(vTitle), strings.Join(fmtNames, ", ")})
-		}
-	}
-
-	title := wave3K2FirstNonEmpty(latestTitle, "CRS Report "+number)
-	var bullets []string
-	if number != "" {
-		bullets = append(bullets, "- **Report Number**: `"+sanitizeDeclInlineCodeVal(number)+"`")
-	}
-	if reportType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(reportType))
-	}
-	if latestDate != "" {
-		bullets = append(bullets, "- **Latest Version**: "+escapeDeclMarkdownBrackets(latestDate))
-	}
-	if activeStr != "" {
-		bullets = append(bullets, "- **Active**: "+escapeDeclMarkdownBrackets(activeStr))
-	}
-	if source != "" {
-		bullets = append(bullets, "- **Source**: "+escapeDeclMarkdownBrackets(source))
-	}
-	if latestSourceLink != "" {
-		bullets = append(bullets, "- **Official Link**: ["+latestSourceLink+"]("+latestSourceLink+")")
-	}
-
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBrackets(title))
-	if len(bullets) > 0 {
-		md = append(md, wave3K2JoinBullets(bullets))
-	}
-	if latestSummary != "" {
-		md = append(md, "## Summary\n\n"+escapeDeclMarkdownBlock(latestSummary))
-	}
-	if len(rows) > 0 {
-		md = append(md, "## Versions\n\n"+formatDeclarativeGFMTable([]string{"Date", "Title", "Formats"}, rows))
-	}
-
-	total := len(versions)
-	ret := len(records)
-	trunc := total > ret
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(latestSummary, 500),
-		PublishedTime: latestDate,
-		Markdown:      strings.Join(md, "\n\n"),
-		Links:         links,
-		Records:       records,
-		Total:         wave3K2IntPtr(total),
-		Returned:      wave3K2IntPtr(ret),
-		Truncated:     wave3K2BoolPtr(trunc),
-	}, true
-}
+// ── #291 EveryCRSReport (CSV, HTML) ─────────────────────────────────────────────────────────────
 
 func wave3K2FormatEveryCRSCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if isLikelyHTMLSoft404(rawBody) {
@@ -1121,150 +980,6 @@ func wave3K2GovAgencyName(origURL string) string {
 	}
 }
 
-func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	agency := wave3K2GovAgencyName(origURL)
-	var posts []map[string]any
-	switch tv := parsed.(type) {
-	case map[string]any:
-		if waveCommonIsJSONError(tv, &wave3K2JSONErrOpts) {
-			return nil, false
-		}
-		if _, hasTitle := tv["title"]; !hasTitle {
-			if _, hasSlug := tv["slug"]; !hasSlug {
-				return nil, false
-			}
-		}
-		posts = []map[string]any{tv}
-	case []any:
-		if len(tv) == 0 {
-			return nil, false
-		}
-		for _, el := range tv {
-			if m := waveCommonAsMap(el); m != nil {
-				posts = append(posts, m)
-			}
-		}
-	default:
-		return nil, false
-	}
-	if len(posts) == 0 {
-		return nil, false
-	}
-
-	if len(posts) == 1 {
-		p := posts[0]
-		titleObj := waveCommonAsMap(p["title"])
-		titleRaw := ""
-		if titleObj != nil {
-			titleRaw = waveCommonCleanText(wave3K2StringVal(titleObj["rendered"]))
-		} else {
-			titleRaw = waveCommonCleanText(wave3K2StringVal(p["title"]))
-		}
-		if titleRaw == "" {
-			return nil, false
-		}
-		link := SanitizeSchemaHTTPSURL(p["link"], origURL)
-		date := wave3K2Plain(wave3K2FirstNonEmpty(wave3K2StringVal(p["date_gmt"]), wave3K2StringVal(p["date"])), 48)
-		contentObj := waveCommonAsMap(p["content"])
-		excerptObj := waveCommonAsMap(p["excerpt"])
-		contentHTML := ""
-		if contentObj != nil {
-			contentHTML = wave3K2StringVal(contentObj["rendered"])
-		}
-		excerptHTML := ""
-		if excerptObj != nil {
-			excerptHTML = wave3K2StringVal(excerptObj["rendered"])
-		}
-		bodyMD := wave3K2FragToMD(contentHTML, origURL)
-		if bodyMD == "" {
-			bodyMD = wave3K2FragToMD(excerptHTML, origURL)
-		}
-		if bodyMD == "" {
-			return nil, false
-		}
-		var bullets []string
-		bullets = append(bullets, "- **Agency**: "+escapeDeclMarkdownBrackets(agency))
-		if date != "" {
-			bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(date))
-		}
-		if idStr := wave3K2Plain(p["id"], 32); idStr != "" {
-			bullets = append(bullets, "- **Post ID**: `"+sanitizeDeclInlineCodeVal(idStr)+"`")
-		}
-		if link != "" {
-			bullets = append(bullets, "- **Canonical URL**: ["+link+"]("+link+")")
-		}
-		var links []string
-		if link != "" {
-			links = append(links, link)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         titleRaw,
-			Author:        agency,
-			PublishedTime: date,
-			Markdown:      "# " + escapeDeclMarkdownBrackets(titleRaw) + "\n\n" + wave3K2JoinBullets(bullets) + "\n\n" + bodyMD,
-			Links:         links,
-			Records: []map[string]any{{
-				"id":        wave3K2Plain(p["id"], 32),
-				"title":     titleRaw,
-				"date":      date,
-				"url":       link,
-				"publisher": agency,
-			}},
-		}, true
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	for _, p := range posts {
-		if len(records) >= wave3K2MaxRecords {
-			break
-		}
-		titleObj := waveCommonAsMap(p["title"])
-		titleRaw := ""
-		if titleObj != nil {
-			titleRaw = waveCommonCleanText(wave3K2StringVal(titleObj["rendered"]))
-		} else {
-			titleRaw = waveCommonCleanText(wave3K2StringVal(p["title"]))
-		}
-		if titleRaw == "" {
-			continue
-		}
-		link := SanitizeSchemaHTTPSURL(p["link"], origURL)
-		date := wave3K2Plain(wave3K2FirstNonEmpty(wave3K2StringVal(p["date_gmt"]), wave3K2StringVal(p["date"])), 48)
-		if link != "" {
-			wave3K2AddLink(&links, seen, link, origURL)
-		}
-		records = append(records, map[string]any{
-			"id":        wave3K2Plain(p["id"], 32),
-			"title":     titleRaw,
-			"date":      date,
-			"url":       link,
-			"publisher": agency,
-		})
-		cell := escapeDeclMarkdownBrackets(titleRaw)
-		if link != "" {
-			cell = "[" + cell + "](" + link + ")"
-		}
-		rows = append(rows, []string{cell, date})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	title := agency + " — Newsroom Posts"
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Author:    agency,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Title", "Published"}, rows),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(len(posts)),
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(len(posts) > len(records)),
-	}, true
-}
-
 func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)
 	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
@@ -1310,198 +1025,7 @@ func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *
 	}
 }
 
-// ── #293 GSA Site Scanning ──────────────────────────────────────────────────────────────────────
-
-func wave3K2FormatGSASiteScanningJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	var items []map[string]any
-	if rawItems := wave3K2Slice(obj["items"]); rawItems != nil {
-		for _, el := range rawItems {
-			if m := waveCommonAsMap(el); m != nil {
-				items = append(items, m)
-			}
-		}
-	} else if _, hasDom := obj["initial_base_domain"]; hasDom {
-		items = []map[string]any{obj}
-	} else if _, hasDom2 := obj["target_url_domain"]; hasDom2 {
-		items = []map[string]any{obj}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, it := range items {
-		if len(records) >= wave3K2MaxRecords {
-			break
-		}
-		dom := wave3K2Plain(firstNonNilSchemaGo(it["initial_base_domain"], it["target_url_domain"], it["final_url_domain"]), 120)
-		finalU := SanitizeSchemaHTTPSURL(it["final_url"], origURL)
-		agency := wave3K2Plain(it["agency"], 120)
-		bureau := wave3K2Plain(it["bureau"], 120)
-		scanDate := wave3K2Plain(it["scan_date"], 48)
-		status := wave3K2Plain(firstNonNilSchemaGo(it["final_url_status_code"], it["primary_scan_status"]), 32)
-		uswds := wave3K2Plain(it["uswds_semantic_version"], 32)
-		dap := wave3K2Plain(it["dap_detected"], 16)
-		if dom == "" && finalU == "" {
-			continue
-		}
-		if finalU != "" {
-			wave3K2AddLink(&links, seen, finalU, origURL)
-		}
-		rec := map[string]any{
-			"domain":   dom,
-			"finalUrl": finalU,
-			"agency":   agency,
-			"bureau":   bureau,
-			"scanDate": scanDate,
-			"status":   status,
-			"uswds":    uswds,
-			"dap":      dap,
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			"`" + sanitizeDeclInlineCodeVal(dom) + "`",
-			escapeDeclMarkdownBrackets(wave3K2FirstNonEmpty(agency, bureau, "-")),
-			status,
-			uswds,
-			dap,
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "GSA Site Scanning Websites"
-	if len(records) == 1 {
-		if dom, ok := records[0]["domain"].(string); ok && dom != "" {
-			title = "GSA Site Scan: " + dom
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Domain", "Agency", "Status", "USWDS", "DAP"}, rows),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(len(items)),
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(len(items) > len(records)),
-	}, true
-}
-
 // ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
-
-func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	var rawFacilities []map[string]any
-	switch d := obj["data"].(type) {
-	case []any:
-		for _, el := range d {
-			if m := waveCommonAsMap(el); m != nil {
-				rawFacilities = append(rawFacilities, m)
-			}
-		}
-	case map[string]any:
-		rawFacilities = []map[string]any{d}
-	}
-	if len(rawFacilities) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, fac := range rawFacilities {
-		if len(records) >= wave3K2MaxRecords {
-			break
-		}
-		facID := wave3K2Plain(fac["id"], 64)
-		attrs := waveCommonAsMap(fac["attributes"])
-		if attrs == nil {
-			attrs = fac
-		}
-		name := wave3K2Plain(attrs["name"], 200)
-		if name == "" && facID == "" {
-			continue
-		}
-		facType := wave3K2Plain(attrs["facilityType"], 80)
-		classification := wave3K2Plain(attrs["classification"], 120)
-		website := SanitizeSchemaHTTPSURL(attrs["website"], origURL)
-		if website != "" {
-			wave3K2AddLink(&links, seen, website, origURL)
-		}
-		phone := ""
-		if ph := waveCommonAsMap(attrs["phone"]); ph != nil {
-			phone = wave3K2Plain(ph["main"], 48)
-		}
-		addrStr := ""
-		if addr := waveCommonAsMap(attrs["address"]); addr != nil {
-			if phys := waveCommonAsMap(addr["physical"]); phys != nil {
-				addrStr = strings.TrimSpace(strings.Join([]string{
-					wave3K2Plain(phys["address1"], 120),
-					wave3K2Plain(phys["city"], 64),
-					wave3K2Plain(phys["state"], 16),
-					wave3K2Plain(phys["zip"], 20),
-				}, ", "))
-				addrStr = strings.Trim(addrStr, ", ")
-			}
-		}
-		opStatus := ""
-		if osMap := waveCommonAsMap(attrs["operatingStatus"]); osMap != nil {
-			opStatus = wave3K2Plain(osMap["code"], 40)
-		}
-
-		records = append(records, map[string]any{
-			"id":             facID,
-			"name":           name,
-			"facilityType":   facType,
-			"classification": classification,
-			"address":        addrStr,
-			"phone":          phone,
-			"status":         opStatus,
-			"website":        website,
-		})
-		nameCell := escapeDeclMarkdownBrackets(name)
-		if website != "" {
-			nameCell = "[" + nameCell + "](" + website + ")"
-		}
-		rows = append(rows, []string{"`" + sanitizeDeclInlineCodeVal(facID) + "`", nameCell, wave3K2FirstNonEmpty(classification, facType), addrStr, phone, opStatus})
-	}
-
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "VA Facilities Directory"
-	if len(records) == 1 {
-		if n, ok := records[0]["name"].(string); ok && n != "" {
-			title = n
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"ID", "Facility", "Type", "Address", "Phone", "Status"}, rows),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(len(rawFacilities)),
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(len(rawFacilities) > len(records)),
-	}, true
-}
 
 func wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	// Reject unhydrated VA React locator shells when there is no rendered heading/content.

@@ -18,10 +18,10 @@ USGS NWIS Water Services (WaterML JSON and tab-delimited RDB) and api.waterdata.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usgs-water#twin-0` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/`, query: `format` | `legacy/usgs_water_rdb` ([FormatWave2cScienceTextDoc](../../../wave2c_science.go#L131-L143)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `twin` | `usgs-water#twin-1` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1127-L1545)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `usgs-water#twin-2` | hosts: `api.waterdata.usgs.gov`, prefix: `/ogcapi/` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1127-L1545)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `usgs-water#twin-3` | hosts: `waterdata.usgs.gov`, `/monitoring-location/{siteNo}` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1127-L1545)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `usgs-water#twin-0` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/`, query: `format` | `legacy/usgs_water_rdb` ([FormatWave2cScienceTextDoc](../../../wave2c_science.go#L128-L140)) | Migrate me: `needs-primitive:csv-tsv-table` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
+| `twin` | `usgs-water#twin-1` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1111-L1529)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
+| `twin` | `usgs-water#twin-2` | hosts: `api.waterdata.usgs.gov`, prefix: `/ogcapi/` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1111-L1529)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
+| `twin` | `usgs-water#twin-3` | hosts: `waterdata.usgs.gov`, `/monitoring-location/{siteNo}` | `legacy/usgs_water_json` ([wave2cScienceFormatUsgsWaterJSON](../../../wave2c_science.go#L1111-L1529)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
 
 ## Fixtures & Testing
 

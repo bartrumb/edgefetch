@@ -45,7 +45,6 @@ var (
 	wave2cHTRxNPI           = newLazyRegexp(`^\d{10}$`)
 	wave2cHTRxVIN           = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 	wave2cHTRxUSDOT         = newLazyRegexp(`^\d{1,12}$`)
-	wave2cHTRxNNumber       = newLazyRegexp(`(?i)^N?[1-9][A-Z0-9]{0,5}$`)
 	wave2cHTRxYearPrefix    = newLazyRegexp(`^(19\d{2}|20\d{2})\b`)
 	wave2cHTRxDDCJsonAssign = newLazyRegexp(`window\.DDC\s*=`)
 )
@@ -59,7 +58,6 @@ func IsWave2cHealthTransportJSONMode(mode string) bool {
 		"rxnorm_json",
 		"medlineplus_connect_json",
 		"cdc_healthdata_json",
-		"samhsa_locator_json",
 		"fmcsa_safer_json",
 		"bts_transtats_json",
 		"transitland_json",
@@ -92,7 +90,6 @@ func IsWave2cHealthTransportHTMLMode(mode string) bool {
 		"cdc_wonder_html",
 		"hrsa_samhsa_html",
 		"fmcsa_safer_html",
-		"faa_registry_html",
 		"bts_transtats_html",
 		"transitland_html",
 		"auto_dealer_html":
@@ -130,8 +127,6 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 		doc, handled = wave2cHTFormatMedlinePlusConnectJSON(parsed, origURL)
 	case "cdc_healthdata_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "cdc-wonder-healthdata", "CDC / HealthData.gov", origURL)
-	case "samhsa_locator_json":
-		doc, handled = wave2cHTFormatSAMHSALocatorJSON(parsed, origURL)
 	case "fmcsa_safer_json":
 		doc, handled = wave2cHTFormatFMCSASaferJSON(parsed, origURL)
 	case "bts_transtats_json":
@@ -222,8 +217,6 @@ func wave2cHTDefaultExtractorIDForHTMLMode(mode string) string {
 		return "hrsa-samhsa-locator"
 	case "fmcsa_safer_html":
 		return "fmcsa-safer"
-	case "faa_registry_html":
-		return "faa-registry"
 	case "bts_transtats_html":
 		return "bts-transtats"
 	case "transitland_html":
@@ -260,8 +253,6 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "hrsa-samhsa-locator", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 	case "fmcsa_safer_html":
 		return wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID)
-	case "faa_registry_html":
-		return wave2cHTExtractFAARegistryHTML(rawHTML, baseURL, extractorID)
 	case "bts_transtats_html":
 		return wave2cHTExtractBTSTranstatsHTML(rawHTML, baseURL, extractorID)
 	case "transitland_html":
@@ -1879,123 +1870,6 @@ func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL
 	}
 }
 
-// ── #101 HRSA / SAMHSA FindTreatment Locator JSON ────────────────────────────────────────────────
-
-func wave2cHTFormatSAMHSALocatorJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	rowsArr, okRows := obj["rows"].([]any)
-	if !okRows || len(rowsArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(rowsArr)
-	if rc, okRC := wave2cHTParseFloat(obj["recordCount"]); okRC && int(rc) > totalCount {
-		totalCount = int(rc)
-	}
-
-	var recs []map[string]any
-	var tableRows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, item := range rowsArr {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		name1 := wave2cHTPlain(m["name1"], 180)
-		name2 := wave2cHTPlain(m["name2"], 160)
-		name := name1
-		if name != "" && name2 != "" {
-			name += " - " + name2
-		} else {
-			name = wave2cHTFirstNonEmpty(name1, name2)
-		}
-		if name == "" {
-			continue
-		}
-		street := wave2cHTPlain(m["street1"], 120)
-		city := wave2cHTPlain(m["city"], 80)
-		st := wave2cHTPlain(m["state"], 16)
-		zip := wave2cHTPlain(m["zip"], 16)
-		phone := wave2cHTPlain(m["phone"], 40)
-		facType := wave2cHTPlain(m["typeFacility"], 32)
-		web := SanitizeSchemaHTTPSURL(m["website"], origURL)
-		if web != "" && !seenLinks[web] {
-			seenLinks[web] = true
-			links = append(links, web)
-		}
-		var addrParts []string
-		if street != "" {
-			addrParts = append(addrParts, street)
-		}
-		if city != "" && st != "" {
-			addrParts = append(addrParts, city+", "+st)
-		} else if city != "" || st != "" {
-			addrParts = append(addrParts, wave2cHTFirstNonEmpty(city, st))
-		}
-		if zip != "" {
-			addrParts = append(addrParts, zip)
-		}
-		addr := strings.Join(addrParts, ", ")
-
-		rec := map[string]any{
-			"source": "hrsa-samhsa-locator",
-			"name":   name,
-		}
-		if addr != "" {
-			rec["address"] = addr
-		}
-		if phone != "" {
-			rec["phone"] = phone
-		}
-		if facType != "" {
-			rec["facilityType"] = facType
-		}
-		if web != "" {
-			rec["website"] = web
-		}
-		if miles, okMi := wave2cHTParseFloat(m["miles"]); okMi && miles >= 0 && miles < 10000 {
-			rec["miles"] = math.Round(miles*100) / 100
-		}
-		recs = append(recs, rec)
-		tableRows = append(tableRows, []string{
-			name,
-			wave2cHTFirstNonEmpty(facType, "-"),
-			wave2cHTFirstNonEmpty(addr, "-"),
-			wave2cHTFirstNonEmpty(phone, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := fmt.Sprintf("SAMHSA Treatment Locator (%d facilities)", totalCount)
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d", len(recs), totalCount),
-		"## Facilities\n\n" + formatDeclarativeGFMTable([]string{"Facility", "Type", "Address", "Phone"}, tableRows),
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cHTIntPtr(totalCount),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
 // ── #115 FMCSA SAFER QCMobile JSON ───────────────────────────────────────────────────────────────
 
 func wave2cHTFormatFMCSASaferJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -2712,120 +2586,6 @@ func wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID string) *Declar
 				if norm := wave2cHTNormalizeDate(v); norm != "" {
 					rec["outOfServiceDate"] = norm
 				}
-			}
-		}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cHTIntPtr(1),
-		Returned:    wave2cHTIntPtr(1),
-		Truncated:   wave2cHTBoolPtr(false),
-	}
-}
-
-func wave2cHTExtractFAARegistryHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	fields := make(map[string]string)
-	for _, td := range doc.Select("td[data-label], th[data-label]", 80) {
-		lbl := strings.TrimSpace(td.AttrOrEmpty("data-label"))
-		val := SanitizeSchemaPlainField(td.Text(), 240)
-		if lbl != "" && val != "" {
-			if _, exists := fields[lbl]; !exists {
-				fields[lbl] = val
-			}
-		}
-	}
-	if len(fields) == 0 {
-		return nil
-	}
-
-	nNumber := wave2cHTExtractQueryParam(baseURL, "NNumberTxt")
-	if nNumber != "" {
-		nNumber = strings.ToUpper(nNumber)
-		if !strings.HasPrefix(nNumber, "N") {
-			nNumber = "N" + nNumber
-		}
-		if !wave2cHTRxNNumber.MatchString(nNumber) {
-			nNumber = ""
-		}
-	}
-	serial := fields["Serial Number"]
-	mfr := fields["Manufacturer Name"]
-	model := fields["Model"]
-	if serial == "" && mfr == "" && model == "" {
-		return nil
-	}
-	title := strings.TrimSpace(strings.Join([]string{mfr, model}, " "))
-	if title == "" {
-		title = "FAA Aircraft Registration"
-	}
-	if nNumber != "" {
-		title = nNumber + " — " + title
-	}
-
-	rec := map[string]any{
-		"source": "faa-registry",
-		"url":    baseURL,
-	}
-	var bullets []string
-	if nNumber != "" {
-		rec["nNumber"] = nNumber
-		bullets = append(bullets, "- **N-Number**: `"+nNumber+"`")
-	}
-	orderedLabels := []string{
-		"Serial Number",
-		"Status",
-		"Manufacturer Name",
-		"Model",
-		"Mfr Year",
-		"Aircraft Type",
-		"Engine Type",
-		"Type Registration",
-		"Name",
-		"City",
-		"State",
-		"Mode S Code (Base 16 / Hex)",
-		"Certificate Issue Date",
-		"Expiration Date",
-	}
-	for _, lbl := range orderedLabels {
-		v := fields[lbl]
-		if v == "" || strings.EqualFold(v, "None") {
-			continue
-		}
-		bullets = append(bullets, "- **"+escapeDeclMarkdownBrackets(lbl)+"**: "+v)
-		switch lbl {
-		case "Serial Number":
-			rec["serialNumber"] = v
-		case "Status":
-			rec["status"] = v
-		case "Manufacturer Name":
-			rec["manufacturer"] = v
-		case "Model":
-			rec["model"] = v
-		case "Mfr Year":
-			if yr, okY := wave2cHTValidateYear(v); okY {
-				rec["mfrYear"] = yr
-			}
-		case "Aircraft Type":
-			rec["aircraftType"] = v
-		case "Engine Type":
-			rec["engineType"] = v
-		case "Name":
-			rec["registrantName"] = v
-		case "Mode S Code (Base 16 / Hex)":
-			rec["modeSHex"] = v
-		case "Certificate Issue Date":
-			if d := wave2cHTNormalizeDate(v); d != "" {
-				rec["issueDate"] = d
-			}
-		case "Expiration Date":
-			if d := wave2cHTNormalizeDate(v); d != "" {
-				rec["expirationDate"] = d
 			}
 		}
 	}

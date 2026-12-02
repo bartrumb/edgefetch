@@ -212,8 +212,8 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   assert.equal(reactorStats.active, true);
   assert.ok(reactorStats.initialMemoryBytes > 0);
   assert.ok(
-    reactorStats.initialMemoryBytes <= 12 * 1024 * 1024,
-    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 12 MiB (~7.25 MiB after crypto/ removal + lazy regexes)`,
+    reactorStats.initialMemoryBytes <= 11.75 * 1024 * 1024,
+    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 11.75 MiB (>= 256 KiB headroom below 12 MiB budget as compiled.json grows)`,
   );
   assert.ok(
     memStats.init.heapAlloc < 1024 * 1024,

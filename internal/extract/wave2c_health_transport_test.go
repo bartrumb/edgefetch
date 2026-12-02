@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 )
@@ -61,7 +62,6 @@ func TestWave2cHealthTransportModePredicates(t *testing.T) {
 		"rxnorm_json",
 		"medlineplus_connect_json",
 		"cdc_healthdata_json",
-		"samhsa_locator_json",
 		"fmcsa_safer_json",
 		"bts_transtats_json",
 		"transitland_json",
@@ -98,7 +98,6 @@ func TestWave2cHealthTransportModePredicates(t *testing.T) {
 		"cdc_wonder_html",
 		"hrsa_samhsa_html",
 		"fmcsa_safer_html",
-		"faa_registry_html",
 		"bts_transtats_html",
 		"transitland_html",
 		"auto_dealer_html",
@@ -187,9 +186,13 @@ func TestWave2cHealthTransportHealthAdapters(t *testing.T) {
 	}
 
 	samhsaPayload := `{"page":1,"totalPages":2,"recordCount":3,"rows":[{"name1":"Conifer Park Inc","name2":"Med Sup Withdrawal Inpatient","street1":"79 Glenridge Rd","city":"Schenectady","state":"NY","zip":"12302","phone":"518-399-6446","website":"https://www.coniferpark.com","miles":1.2,"typeFacility":"SA"}]}`
-	samhsaDoc, samhsaOK := FormatWave2cHealthTransportJSONDoc("samhsa_locator_json", []byte(samhsaPayload), nil, "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA")
+	samhsaMatch, samhsaMatched := ResolveDeclarativeTwin("https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA")
+	if !samhsaMatched || samhsaMatch == nil {
+		t.Fatalf("expected hrsa-samhsa-locator twin match")
+	}
+	samhsaDoc, samhsaOK := samhsaMatch.Format(samhsaPayload)
 	if !samhsaOK || !strings.Contains(samhsaDoc.Markdown, "Conifer Park Inc") {
-		t.Fatalf("samhsa_locator_json failed: ok=%v doc=%+v", samhsaOK, samhsaDoc)
+		t.Fatalf("hrsa-samhsa-locator DSL v2 failed: ok=%v doc=%+v", samhsaOK, samhsaDoc)
 	}
 }
 
@@ -215,17 +218,24 @@ func TestWave2cHealthTransportTransportAdapters(t *testing.T) {
 		t.Fatalf("unexpected fmcsa_safer_html output: %+v", shRes)
 	}
 
-	// #116 faa-registry HTML + Akamai 403 rejection
+	// #116 faa-registry HTML + Akamai 403 rejection (migrated to dsl_v2)
+	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))
+	if errFAAM != nil {
+		t.Fatalf("read faa-registry manifest: %v", errFAAM)
+	}
+	faaManifest, errFAAP := ParseDeclarativeYAMLManifest(faaRawM)
+	if errFAAP != nil {
+		t.Fatalf("parse faa-registry manifest: %v", errFAAP)
+	}
 	faaHTML := `<!doctype html><html><head><title>FAA Registry - Aircraft - N-Number Inquiry</title></head><body><h1>FAA REGISTRY</h1><table><caption class="devkit-table-title">Aircraft Description</caption><tr><td data-label="Serial Number">208B0101</td><td data-label="Manufacturer Name">CESSNA</td><td data-label="Model">208B</td><td data-label="Mfr Year">1989</td><td data-label="Status">Valid</td><td data-label="Mode S Code (Base 16 / Hex)">A0041C</td></tr></table></body></html>`
-	faaRaw, faaOK := RunWave2cHealthTransportHTMLMode("faa_registry_html", faaHTML, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101")
-	if !faaOK {
-		t.Fatalf("faa_registry_html failed")
+	faaRes, faaOK := ExtractHTMLOnManifest(faaManifest, faaHTML, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil)
+	if !faaOK || faaRes == nil {
+		t.Fatalf("faa-registry dsl_v2 failed")
 	}
-	faaRes := wave2cHTDecodeHTMLResult(t, faaRaw)
 	if !strings.Contains(faaRes.Title, "N101") || !strings.Contains(faaRes.Markdown, "CESSNA") || !strings.Contains(faaRes.Markdown, "208B0101") {
-		t.Fatalf("unexpected faa_registry_html output: %+v", faaRes)
+		t.Fatalf("unexpected faa-registry dsl_v2 output: %+v", faaRes)
 	}
-	if _, akamaiErr := RunWave2cHealthTransportHTMLMode("faa_registry_html", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server. Reference #18.abc</p></body></html>`, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"); akamaiErr {
+	if _, akamaiErr := ExtractHTMLOnManifest(faaManifest, `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server. Reference #18.abc</p></body></html>`, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); akamaiErr {
 		t.Fatalf("expected Akamai 403 Access Denied page to be rejected")
 	}
 
@@ -402,7 +412,6 @@ func TestWave2cHealthTransportAdversarialXSSAndLatency(t *testing.T) {
 		"cdc_wonder_html",
 		"hrsa_samhsa_html",
 		"fmcsa_safer_html",
-		"faa_registry_html",
 		"bts_transtats_html",
 		"transitland_html",
 		"auto_dealer_html",
@@ -413,5 +422,19 @@ func TestWave2cHealthTransportAdversarialXSSAndLatency(t *testing.T) {
 		if _, ok2 := RunWave2cHealthTransportHTMLMode(mode, unclosedComments30k, "https://example.gov/page"); ok2 {
 			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", mode)
 		}
+	}
+	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))
+	if errFAAM != nil {
+		t.Fatalf("read faa-registry manifest: %v", errFAAM)
+	}
+	faaM, errFAAP := ParseDeclarativeYAMLManifest(faaRawM)
+	if errFAAP != nil {
+		t.Fatalf("parse faa-registry manifest: %v", errFAAP)
+	}
+	if _, ok1 := ExtractHTMLOnManifest(faaM, unclosed50k, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); ok1 {
+		t.Fatalf("faa-registry dsl_v2 unexpectedly extracted unclosed-pseudo-tags-50k")
+	}
+	if _, ok2 := ExtractHTMLOnManifest(faaM, unclosedComments30k, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); ok2 {
+		t.Fatalf("faa-registry dsl_v2 unexpectedly extracted unclosed-comments-30k")
 	}
 }

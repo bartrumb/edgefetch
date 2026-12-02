@@ -18,8 +18,8 @@ NOAA National Centers for Environmental Information CDO API v2 (token header) on
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov`, prefix: `/cdo-web/api/v2/` | `legacy/noaa_ncei_cdo_json` ([wave2cScienceFormatNoaaNceiCdoJSON](../../../wave2c_science.go#L735-L906)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov, www.ncdc.noaa.gov` | `legacy/noaa_ncei_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov`, prefix: `/cdo-web/api/v2/` | `legacy/noaa_ncei_cdo_json` ([wave2cScienceFormatNoaaNceiCdoJSON](../../../wave2c_science.go#L719-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback. |
+| `html` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov, www.ncdc.noaa.gov` | `legacy/noaa_ncei_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback. |
 
 ## Fixtures & Testing
 

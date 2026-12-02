@@ -1,0 +1,124 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: iCIMS Enterprise Career Portals
+id: icims
+name: iCIMS Enterprise Career Portals
+category: jobs
+description: "Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=1&in_iframe=1 twin, extracting JobPosting JSON-LD and open role cards without outer iframe shells."
+domains:
+  - "*.icims.com"
+exampleUrls:
+  - "https://careers-compsych.icims.com/jobs/search?ss=1"
+  - "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
+
+# Matches <org>.icims.com/ and <org>.icims.com/jobs/... while rejecting marketing/support subdomains
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .icims.com
+        param: org
+        reserved:
+          - www
+          - status
+          - support
+          - community
+          - developer
+          - developers
+          - login
+      exactSegments: true
+      pathSegments: []
+    twin:
+      id: icims
+      fetchUrl: "{requestUrl}"
+      overridePathIf:
+        matchPaths:
+          - /
+        newPath: /jobs/search
+      defaultQueryParams:
+        ss: "1"
+      setQueryParams:
+        in_iframe: "1"
+      kind: text
+      accept: text/html
+    uses: legacy/icimsPortal
+  - match:
+      hostSubdomain:
+        suffix: .icims.com
+        param: org
+        reserved:
+          - www
+          - status
+          - support
+          - community
+          - developer
+          - developers
+          - login
+      anyOf:
+        - exactSegments: true
+          pathSegments:
+            - jobs
+        - exactSegments: true
+          pathSegments:
+            - jobs
+            - intro
+        - exactSegments: true
+          pathSegments:
+            - jobs
+            - search
+    twin:
+      id: icims
+      fetchUrl: "{requestUrl}"
+      overridePathIf:
+        matchPaths:
+          - /jobs
+          - /jobs/intro
+          - /jobs/search
+        newPath: /jobs/search
+      defaultQueryParams:
+        ss: "1"
+      setQueryParams:
+        in_iframe: "1"
+      kind: text
+      accept: text/html
+    uses: legacy/icimsPortal
+  - match:
+      hostSubdomain:
+        suffix: .icims.com
+        param: org
+        reserved:
+          - www
+          - status
+          - support
+          - community
+          - developer
+          - developers
+          - login
+      exactSegments: false
+      pathSegments:
+        - jobs
+    twin:
+      id: icims
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        in_iframe: "1"
+      kind: text
+      accept: text/html
+    uses: legacy/icimsPortal
+
+htmlRoutes:
+  - id: icims
+    uses: legacy/icims_portal
+    match:
+      hostSubdomain:
+        suffix: .icims.com
+        param: org
+        reserved:
+          - www
+          - status
+          - support
+          - community
+          - developer
+          - developers
+          - login
+      exactSegments: false
+      pathSegments:
+        - jobs

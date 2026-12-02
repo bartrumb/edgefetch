@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Job Boards JobPosting JSON-LD Pack
+id: job-boards-jsonld-pack
+name: "Job Boards (CareerArc, Nexxt, Reed, Alljobs)"
+category: jobs
+description: "Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posting pages: title, company, locations, employment type, salary, posting/expiry dates, job ID, and description. Repairs the unescaped quotes CareerArc emits inside descriptions in one linear pass. Honors robots.txt."
+domains:
+  - www.careerarc.com
+  - careerarc.com
+  - www.nexxt.com
+  - nexxt.com
+  - www.reed.co.uk
+  - reed.co.uk
+  - www.alljobs.co.il
+  - alljobs.co.il
+auth_mode: html
+min_interval_ms: 3000
+strict_robots: true
+exampleUrls:
+  - "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582"
+  - "https://www.nexxt.com/jobs/registered-nurse-rn-lebanon-oh-3496987559-job.html"
+  - "https://www.reed.co.uk/jobs/nurse-wca/57553089"
+  - "https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511"
+
+htmlRoutes:
+  - id: job-boards-jsonld-pack
+    match:
+      hosts:
+        - www.careerarc.com
+        - careerarc.com
+        - www.nexxt.com
+        - nexxt.com
+        - www.reed.co.uk
+        - reed.co.uk
+        - www.alljobs.co.il
+        - alljobs.co.il
+      exactSegments: false
+    uses: legacy/job_boards_jsonld_html

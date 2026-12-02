@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: USAJOBS Federal Jobs (#163)
+id: usajobs
+name: USAJOBS Federal Jobs
+category: jobs
+description: "Extracts federal job search listings and codelists from data.usajobs.gov (with Authorization-Key + User-Agent) and JobPosting/HTML job details from www.usajobs.gov."
+domains:
+  - data.usajobs.gov
+  - www.usajobs.gov
+  - usajobs.gov
+auth_mode: key
+user_agent_profile: usajobs
+strict_robots: true
+exampleUrls:
+  - "https://data.usajobs.gov/api/search?Keyword=software"
+  - "https://www.usajobs.gov/job/893002300"
+
+routes:
+  - match:
+      hosts:
+        - data.usajobs.gov
+      anyOf:
+        - pathPrefix: /api/search
+        - pathPrefix: /api/codelist/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/usajobs_json
+
+htmlRoutes:
+  - id: usajobs
+    uses: legacy/usajobs_html
+    match:
+      hosts:
+        - www.usajobs.gov
+        - usajobs.gov
+      exactSegments: false

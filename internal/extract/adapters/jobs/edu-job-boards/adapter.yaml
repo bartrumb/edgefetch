@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Education Job Boards (#232)
+id: edu-job-boards
+name: "Education Job Boards (Chronicle Jobs, HigherEdJobs, K12JobSpot, EdJoin)"
+category: jobs
+description: "Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job board HTML while rejecting Incapsula/Cloudflare WAF challenges and unhydrated CSR templates."
+domains:
+  - jobs.chronicle.com
+  - www.higheredjobs.com
+  - higheredjobs.com
+  - www.k12jobspot.com
+  - k12jobspot.com
+  - www.edjoin.org
+  - edjoin.org
+auth_mode: pub
+exampleUrls:
+  - "https://jobs.chronicle.com/job/38070836/director-of-occupational-therapy/"
+  - "https://jobs.chronicle.com/jobsrss/?countrycode=US"
+  - "https://www.k12jobspot.com/en"
+  - "https://www.edjoin.org/Home/Jobs?keywords=teacher&searchType=all"
+
+routes:
+  # Chronicle of Higher Education Jobs RSS feed
+  - match:
+      hosts:
+        - jobs.chronicle.com
+      pathPrefix: /jobsrss
+      exactSegments: false
+    twin:
+      id: edu-job-boards
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - rss
+          - channel
+        itemTag: item
+        titleTemplate: "Chronicle of Higher Education Jobs ({itemCount})"
+        emptyText: "No open academic positions currently listed."
+        limit: 50
+        requireItemVar: jTitle
+        collectLinkVar: jLink
+        emitTotals: true
+        itemVars:
+          jTitle:
+            tags: [ title ]
+          jLink:
+            tags: [ link ]
+          dept:
+            tags: [ category ]
+            default: "-"
+          pubDate:
+            tags: [ pubDate ]
+            sliceMax: 16
+            default: "-"
+        recordFields:
+          title: "{jTitle}"
+          url: "{jLink}"
+          category: "{dept}"
+          postedAt: "{pubDate}"
+          source: chronicle
+        columns:
+          - header: Role
+            template: "[{jTitle}]({jLink})"
+          - header: Category
+            template: "{dept}"
+          - header: Published
+            template: "{pubDate}"
+
+htmlRoutes:
+  - id: edu-job-boards
+    uses: legacy/edu_job_boards_html
+    match:
+      hosts:
+        - jobs.chronicle.com
+        - www.higheredjobs.com
+        - higheredjobs.com
+        - www.k12jobspot.com
+        - k12jobspot.com
+        - www.edjoin.org
+        - edjoin.org
+      exactSegments: false

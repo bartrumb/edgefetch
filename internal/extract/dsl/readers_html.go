@@ -1,0 +1,3464 @@
+package dsl
+
+import (
+	"fmt"
+	stdhtml "html"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf8"
+)
+
+const (
+	maxDepthDOM                 = 128
+	maxNodesDOM                 = 40_000
+	maxOverflowTagEventsDOM     = 1_024
+	maxDocTotalVisitsDOM        = 90_000
+	maxSerializeNodesPerCallDOM = 15_000
+	maxDLMapVisitsDOM           = 4_000
+	maxSelectorCharsDOM         = 256
+	maxSelectorGroupsDOM        = 16
+	maxCombinatorStepsDOM       = 8
+	maxSelectLimitDOM           = 5_000
+)
+
+type htmlReadContext struct {
+	rawHTML        string
+	baseURL        string
+	host           string
+	doc            *htmlDoc
+	cleanHTML      string
+	hasCleanHTML   bool
+	ldObj          map[string]any
+	embeddedObj    map[string]any
+	htmlToMD       HTMLToMarkdownFunc
+	currentMD      string
+	getCurrentMD   func() string
+	currentMDReady bool
+	bodyLinksByVar map[string][]string
+	orderedObjKeys map[string][]string
+}
+
+func (c *htmlReadContext) getDoc() *htmlDoc {
+	if c.doc == nil {
+		c.doc = parseHTMLDoc(c.rawHTML, MaxHTMLBytes)
+	}
+	return c.doc
+}
+
+func (c *htmlReadContext) getCleanHTML() string {
+	if !c.hasCleanHTML {
+		c.cleanHTML = stripScriptsAndStylesLinear(c.rawHTML)
+		c.hasCleanHTML = true
+	}
+	return c.cleanHTML
+}
+
+func (c *htmlReadContext) getMD() string {
+	if c.currentMDReady {
+		return c.currentMD
+	}
+	if c.getCurrentMD != nil {
+		c.currentMD = c.getCurrentMD()
+	}
+	c.currentMDReady = true
+	return c.currentMD
+}
+
+var (
+	regexCacheMu sync.RWMutex
+	regexCache   = make(map[string]*regexp.Regexp)
+
+	reJSONLDScriptType = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:["']application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:[ \t]*;[^"']*)?[ \t]*["']|application/ld(?:\+|&#0*43;|&#x0*2b;)json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
+	})
+	reIETFPageFooter = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)\[Page\s+\d+\]$`)
+	})
+	reIETFRFCHeader = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}$`)
+	})
+	reIETFSection = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`^(\d+(?:\.\d+){0,3})\.\s+([A-Z][^\r\n]{1,90})$`)
+	})
+	reJSRPublished = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^Published\s+`)
+	})
+	reMediaWikiGen = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)\bcontent=["']MediaWiki\b`)
+	})
+	reMWFenceLine = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile("^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
+	})
+	reMWFooterHeading = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^(?:##+[ \t]+)?(?:Navigation menu|Namespaces|Views|Personal tools)\b`)
+	})
+	reMWChromeLine = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^(?:\[[ \t]*\]|Edit links|Links bearbeiten|Modifier les liens|Editar enlaces|Modifica link|Toggle the table of contents|Move to sidebar|hide)$`)
+	})
+	reMWJumpLine = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\[(?:Jump to content|Zum Inhalt springen|Aller au contenu)\]\(#[^)]*\)$`)
+	})
+	reMWWikidataLine = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\[[^\]]{1,64}\]\(https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/[^)]*\)$`)
+	})
+	reMWTagline = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^(?:From Wikipedia, the free encyclopedia|Aus Wikipedia, der freien Enzyklopädie|Un article de Wikipédia, l'encyclopédie libre\.?)$`)
+	})
+	reMWLangCount = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\d{1,4}[ \t]+(?:languages|language|Sprachen|langues|idiomas|lingue)$`)
+	})
+	reMWCheckedLine = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^(?:\*{1,2})?(?:Checked|Gesichtet|Vérifié|Revisado)(?:\*{1,2})?$`)
+	})
+	reMWWikidataHref = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/`)
+	})
+	reMWCiteHref = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^#cite_(?:note|ref)|Wikipedia:(?:Citation_needed|Please_clarify|Disputed_statement)`)
+	})
+	reMWCiteLabel = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?is)^(?:\d{1,4}|[a-z]|(?:note|nb|lower-alpha|upper-alpha)[ \t]*\d{1,3}|citation needed|clarification needed|when\?|who\?|dubious.{0,48})$`)
+	})
+	reMWFootnoteCaret = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\[\^[a-z0-9]{1,32}\][ \t]*`)
+	})
+	reMWInlineEditLabel = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\[(?:edit|Bearbeiten(?:[ \t]*\|[ \t]*Quelltext bearbeiten)?|modifier(?:[ \t]*\|[ \t]*modifier le code)?|editar|citation needed|clarification needed|when\?|who\?|dubious[ \t]*(?:–|-)[ \t]*discuss)\]$`)
+	})
+	reMWInlineNumNote = sync.OnceValue(func() *regexp.Regexp {
+		return regexp.MustCompile(`(?i)^\[(?:\d{1,4}|(?:note|nb)[ \t]*\d{1,3})\]$`)
+	})
+)
+
+func getCachedLinearRegex(pattern string) *regexp.Regexp {
+	if pattern == "" || len(pattern) > 512 {
+		return nil
+	}
+	regexCacheMu.RLock()
+	cached, exists := regexCache[pattern]
+	regexCacheMu.RUnlock()
+	if exists {
+		return cached
+	}
+	compiled, err := regexp.Compile("(?i)" + pattern)
+	if err != nil {
+		return nil
+	}
+	regexCacheMu.Lock()
+	if len(regexCache) < 512 {
+		regexCache[pattern] = compiled
+	}
+	regexCacheMu.Unlock()
+	return compiled
+}
+
+func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions) (*stage1Result, bool) {
+	var hs HTMLSourceSpec
+	if spec != nil {
+		hs = *spec
+	}
+	var host string
+	if u, err := url.Parse(input.URL); err == nil {
+		host = strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	}
+	hctx := &htmlReadContext{
+		rawHTML:        input.Body,
+		baseURL:        input.URL,
+		host:           host,
+		htmlToMD:       opts.HTMLToMarkdown,
+		currentMD:      input.CurrentMarkdown,
+		getCurrentMD:   input.GetCurrentMarkdown,
+		currentMDReady: input.CurrentMarkdown != "" || input.GetCurrentMarkdown == nil,
+		bodyLinksByVar: make(map[string][]string),
+		orderedObjKeys: make(map[string][]string),
+	}
+
+	if hs.CleanPreset != "" {
+		doc := runCleanPresetHTML(hs.CleanPreset, hctx, opts.Sanitizer)
+		if doc == nil {
+			return nil, false
+		}
+		return &stage1Result{
+			rootObj:   map[string]any{},
+			htmlCtx:   hctx,
+			directDoc: doc,
+		}, true
+	}
+
+	if len(hs.JSONLdTypes) > 0 {
+		ldList := extractJSONLDObjects(input.Body, 100)
+		lowerTypes := make([]string, len(hs.JSONLdTypes))
+		for i, t := range hs.JSONLdTypes {
+			lowerTypes[i] = strings.ToLower(t)
+		}
+		for _, o := range ldList {
+			tVal := strings.ToLower(jsonLDTypeString(o))
+			for _, want := range lowerTypes {
+				if strings.Contains(tVal, want) {
+					hctx.ldObj = o
+					break
+				}
+			}
+			if hctx.ldObj != nil {
+				break
+			}
+		}
+	}
+
+	if hs.EmbeddedBalancedKey != "" {
+		hctx.embeddedObj = extractBalancedJSONAfterKeyLinear(input.Body, hs.EmbeddedBalancedKey)
+	}
+
+	rootObj := make(map[string]any)
+	if hctx.ldObj != nil {
+		rootObj["$jsonLd"] = hctx.ldObj
+	}
+	if hctx.embeddedObj != nil {
+		rootObj["$embedded"] = hctx.embeddedObj
+	}
+
+	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
+		doc := hctx.getDoc()
+		for name, saSpec := range hs.SelectAll {
+			rootObj[name] = evalHTMLSelectAll(doc, saSpec, hctx)
+		}
+		for name, tblSpec := range hs.Tables {
+			val, ordKeys := evalHTMLTable(doc, tblSpec)
+			rootObj[name] = val
+			if len(ordKeys) > 0 {
+				hctx.orderedObjKeys[name] = ordKeys
+			}
+		}
+		for name, dlSpec := range hs.DLKv {
+			val, ordKeys := evalHTMLDLKv(doc, dlSpec)
+			rootObj[name] = val
+			if len(ordKeys) > 0 {
+				hctx.orderedObjKeys[name] = ordKeys
+			}
+		}
+	}
+
+	return &stage1Result{
+		rootObj: rootObj,
+		htmlCtx: hctx,
+	}, true
+}
+
+func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadContext) []any {
+	if doc == nil || strings.TrimSpace(spec.CSS) == "" {
+		return nil
+	}
+	capItems := spec.MaxItems
+	if capItems <= 0 || capItems > MaxSelectAllItems {
+		capItems = MaxSelectAllItems
+	}
+	nodes := doc.selectNodes(spec.CSS, capItems)
+	if len(nodes) == 0 {
+		return []any{}
+	}
+	fieldNames := sortedMapKeys(spec.Fields)
+	out := make([]any, 0, len(nodes))
+	for _, nd := range nodes {
+		item := make(map[string]any, len(fieldNames))
+		hasAny := false
+		for _, fn := range fieldNames {
+			fs := spec.Fields[fn]
+			val := readNodeField(nd, fs, hctx)
+			if val != "" {
+				hasAny = true
+			}
+			item[fn] = val
+		}
+		if hasAny || len(fieldNames) == 0 {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) string {
+	val := ""
+	for _, sel := range fs.CSSText {
+		var txt string
+		if sel == "" || sel == ":scope" {
+			txt = nd.text()
+		} else {
+			txt = nd.text(sel)
+		}
+		if txt != "" {
+			val = txt
+			break
+		}
+	}
+	if val == "" && fs.CSSAttr != nil {
+		sel := fs.CSSAttr.Selector
+		if sel == "" || sel == ":scope" {
+			val = strings.TrimSpace(nd.attrOrEmpty(fs.CSSAttr.Attr))
+		} else {
+			val = strings.TrimSpace(nd.attrOf(sel, fs.CSSAttr.Attr))
+		}
+	}
+	if val == "" && fs.CSSAllText != nil {
+		ca := fs.CSSAllText
+		lim := ca.Limit
+		if lim <= 0 || lim > MaxSelectAllItems {
+			lim = 50
+		}
+		subNodes := nd.selectNodes(ca.Selector, lim)
+		dedupe := ca.Dedupe == nil || *ca.Dedupe
+		seen := make(map[string]bool)
+		var list []string
+		for _, sn := range subNodes {
+			t := sn.text()
+			if t == "" {
+				continue
+			}
+			if dedupe {
+				if seen[t] {
+					continue
+				}
+				seen[t] = true
+			}
+			list = append(list, t)
+		}
+		if len(list) > 0 {
+			sep := ca.Join
+			if sep == "" {
+				sep = ", "
+			}
+			val = strings.Join(list, sep)
+		}
+	}
+	if val == "" && len(fs.CSSHTMLToMd) > 0 {
+		for _, sel := range fs.CSSHTMLToMd {
+			var inner string
+			if sel == "" || sel == ":scope" {
+				inner = nd.innerHTML()
+			} else {
+				inner = nd.innerHTML(sel)
+			}
+			if strings.TrimSpace(inner) == "" {
+				continue
+			}
+			if hctx != nil && hctx.htmlToMD != nil {
+				md, _ := hctx.htmlToMD(inner, hctx.baseURL)
+				if trimmed := strings.TrimSpace(md); trimmed != "" {
+					val = trimmed
+					break
+				}
+			}
+			if plain := stripTagsInlineLinear(inner); plain != "" {
+				val = plain
+				break
+			}
+		}
+	}
+	if fs.StripTags && val != "" {
+		val = stripTagsInlineLinear(val)
+	}
+	return strings.TrimSpace(val)
+}
+
+type rawTableRow struct {
+	cells   []string
+	allHead bool
+	inHead  bool
+}
+
+func evalHTMLTable(doc *htmlDoc, spec HTMLTableSpec) (any, []string) {
+	if doc == nil {
+		if spec.Mode == "kv" {
+			return map[string]any{}, nil
+		}
+		return []any{}, nil
+	}
+	css := spec.CSS
+	if css == "" {
+		css = "table"
+	}
+	maxRows := spec.MaxRows
+	if maxRows <= 0 || maxRows > MaxTableRows {
+		maxRows = MaxTableRows
+	}
+	maxCols := spec.MaxCols
+	if maxCols <= 0 || maxCols > MaxTableCols {
+		maxCols = MaxTableCols
+	}
+
+	target := doc.first(css)
+	if target == nil {
+		if spec.Mode == "kv" {
+			return map[string]any{}, nil
+		}
+		return []any{}, nil
+	}
+
+	var parsedRows []rawTableRow
+	rootIsTable := target.node.kind == nodeElementDOM && target.node.name == "table"
+
+	walkSubtreeElementsDOM(target.node, target.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		if rootIsTable && el != target.node && el.name == "table" {
+			return walkSkipDOM
+		}
+		if el.name != "tr" {
+			return walkContinueDOM
+		}
+		var cells []string
+		hasNonEmpty := false
+		allTH := true
+		sawCell := false
+		for _, child := range el.children {
+			if child.kind != nodeElementDOM {
+				continue
+			}
+			if child.name == "td" || child.name == "th" {
+				if len(cells) >= maxCols {
+					break
+				}
+				sawCell = true
+				if child.name != "th" {
+					allTH = false
+				}
+				txt := extractCleanNodeTextDOM(child, target.budget)
+				if txt != "" {
+					hasNonEmpty = true
+				}
+				cells = append(cells, txt)
+			}
+		}
+		if sawCell && hasNonEmpty {
+			inHead := el.parent != nil && el.parent.kind == nodeElementDOM && el.parent.name == "thead"
+			parsedRows = append(parsedRows, rawTableRow{
+				cells:   cells,
+				allHead: allTH,
+				inHead:  inHead,
+			})
+			if len(parsedRows) >= maxRows+1 {
+				return walkStopDOM
+			}
+		}
+		return walkSkipDOM
+	})
+
+	if spec.Mode == "kv" {
+		kv := make(map[string]any)
+		var ordKeys []string
+		for _, r := range parsedRows {
+			// Support 2-column (K, V) AND 4-column (K1, V1, K2, V2) spec tables cleanly.
+			for c := 0; c+1 < len(r.cells); c += 2 {
+				k := stripTrailingColonsAndWhitespaceDOM(r.cells[c])
+				if spec.NormalizeKeys {
+					k = strings.ToLower(k)
+				}
+				v := strings.TrimSpace(r.cells[c+1])
+				if k == "" || v == "" {
+					continue
+				}
+				if _, exists := kv[k]; !exists {
+					if len(ordKeys) >= maxRows {
+						break
+					}
+					kv[k] = v
+					ordKeys = append(ordKeys, k)
+				}
+			}
+			if len(ordKeys) >= maxRows {
+				break
+			}
+		}
+		return kv, ordKeys
+	}
+
+	if len(parsedRows) == 0 {
+		return []any{}, nil
+	}
+
+	var headers []string
+	dataStart := 0
+	if len(spec.Headers) > 0 {
+		headers = spec.Headers
+		if parsedRows[0].inHead || parsedRows[0].allHead {
+			dataStart = 1
+		}
+	} else {
+		useFirstAsHeader := parsedRows[0].inHead || parsedRows[0].allHead
+		if spec.HasHeader != nil {
+			useFirstAsHeader = *spec.HasHeader
+		}
+		if useFirstAsHeader && len(parsedRows) > 0 {
+			headers = make([]string, len(parsedRows[0].cells))
+			for i, h := range parsedRows[0].cells {
+				key := strings.TrimSpace(h)
+				if spec.NormalizeKeys {
+					key = normalizeHeaderIdentifier(key)
+				}
+				if key == "" {
+					key = "col" + strconv.Itoa(i)
+				}
+				headers[i] = key
+			}
+			dataStart = 1
+		}
+	}
+
+	out := make([]any, 0, minInt(len(parsedRows)-dataStart, maxRows))
+	for rIdx := dataStart; rIdx < len(parsedRows) && len(out) < maxRows; rIdx++ {
+		r := parsedRows[rIdx]
+		rowMap := make(map[string]any, len(r.cells))
+		for cIdx, cellVal := range r.cells {
+			key := ""
+			if cIdx < len(headers) && headers[cIdx] != "" {
+				key = headers[cIdx]
+			} else {
+				key = "col" + strconv.Itoa(cIdx)
+			}
+			rowMap[key] = cellVal
+		}
+		out = append(out, rowMap)
+	}
+	return out, nil
+}
+
+func normalizeHeaderIdentifier(raw string) string {
+	var sb strings.Builder
+	prevUnderscore := false
+	for _, r := range strings.ToLower(strings.TrimSpace(raw)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			sb.WriteRune(r)
+			prevUnderscore = false
+		} else if !prevUnderscore && sb.Len() > 0 {
+			sb.WriteByte('_')
+			prevUnderscore = true
+		}
+	}
+	return strings.TrimSuffix(sb.String(), "_")
+}
+
+func evalHTMLDLKv(doc *htmlDoc, spec HTMLDLKvSpec) (map[string]any, []string) {
+	out := make(map[string]any)
+	if doc == nil {
+		return out, nil
+	}
+	css := spec.CSS
+	normKeys := spec.NormalizeKeys == nil || *spec.NormalizeKeys
+
+	var containers []*htmlNode
+	if css != "" {
+		containers = doc.selectNodes(css, 200)
+	} else {
+		containers = []*htmlNode{&doc.htmlNode}
+	}
+
+	var ordKeys []string
+	visits := 0
+	seenElements := make(map[*domNodeDOM]bool)
+
+	for _, container := range containers {
+		if container == nil || container.node == nil {
+			continue
+		}
+		if container.node.kind == nodeElementDOM && seenElements[container.node] {
+			continue
+		}
+		pendingKey := ""
+		walkSubtreeElementsDOM(container.node, doc.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			visits++
+			if visits > maxDLMapVisitsDOM {
+				return walkStopDOM
+			}
+			seenElements[el] = true
+			switch el.name {
+			case "dt":
+				rawKey := extractCleanNodeTextDOM(el, doc.budget)
+				if normKeys {
+					rawKey = strings.ToLower(rawKey)
+				}
+				pendingKey = stripTrailingColonsAndWhitespaceDOM(rawKey)
+				return walkSkipDOM
+			case "dd":
+				if pendingKey != "" {
+					val := extractCleanNodeTextDOM(el, doc.budget)
+					if val != "" {
+						if _, exists := out[pendingKey]; !exists {
+							out[pendingKey] = val
+							ordKeys = append(ordKeys, pendingKey)
+							if len(ordKeys) >= MaxTableRows {
+								return walkStopDOM
+							}
+						}
+					}
+					pendingKey = ""
+				}
+				return walkSkipDOM
+			default:
+				return walkContinueDOM
+			}
+		})
+		if len(ordKeys) >= MaxTableRows || visits > maxDLMapVisitsDOM || doc.budget.remaining <= 0 {
+			break
+		}
+	}
+	return out, ordKeys
+}
+
+// ── Linear HTML Tag / Meta / JSON-LD Scanners ───────────────────────────────────────────────────
+
+type linearOpenTagMatch struct {
+	index       int
+	openEnd     int
+	attrStr     string
+	selfClosing bool
+}
+
+type scannedHTMLTag struct {
+	start       int
+	end         int
+	tagLower    string
+	attrs       string
+	isClosing   bool
+	selfClosing bool
+}
+
+func isHTMLTagBoundaryByte(b byte) bool {
+	return b == '>' || b == '/' || b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
+}
+
+func isHTMLWsByte(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
+}
+
+func isAttrNameByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') ||
+		b == '-' || b == '_' || b == ':' || b == '.'
+}
+
+func asciiLowerString(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
+
+func indexFoldASCII(s, lowerNeedle string) int {
+	m := len(lowerNeedle)
+	if m == 0 {
+		return 0
+	}
+	n := len(s)
+	if m > n {
+		return -1
+	}
+	c0 := lowerNeedle[0]
+	u0 := c0
+	if c0 >= 'a' && c0 <= 'z' {
+		u0 = c0 - 32
+	}
+	limit := n - m
+	for i := 0; i <= limit; i++ {
+		ch := s[i]
+		if ch != c0 && ch != u0 {
+			continue
+		}
+		match := true
+		for k := 1; k < m; k++ {
+			sc := s[i+k]
+			if sc >= 'A' && sc <= 'Z' {
+				sc += 32
+			}
+			if sc != lowerNeedle[k] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
+func getAttrValueLinear(attrStr, attrName string) (string, bool) {
+	target := asciiLowerString(attrName)
+	n := len(attrStr)
+	i := 0
+	for i < n {
+		for i < n && isHTMLWsByte(attrStr[i]) {
+			i++
+		}
+		if i >= n {
+			break
+		}
+		nameStart := i
+		for i < n && isAttrNameByte(attrStr[i]) {
+			i++
+		}
+		if i == nameStart {
+			i++
+			continue
+		}
+		curName := asciiLowerString(attrStr[nameStart:i])
+		for i < n && isHTMLWsByte(attrStr[i]) {
+			i++
+		}
+		val := ""
+		if i < n && attrStr[i] == '=' {
+			i++
+			for i < n && isHTMLWsByte(attrStr[i]) {
+				i++
+			}
+			if i < n {
+				q := attrStr[i]
+				if q == '"' || q == '\'' {
+					i++
+					vStart := i
+					closeRel := strings.IndexByte(attrStr[i:], q)
+					if closeRel < 0 {
+						val = attrStr[vStart:]
+						i = n
+					} else {
+						val = attrStr[vStart : i+closeRel]
+						i += closeRel + 1
+					}
+				} else {
+					vStart := i
+					for i < n && !isHTMLWsByte(attrStr[i]) && attrStr[i] != '>' {
+						i++
+					}
+					val = attrStr[vStart:i]
+				}
+			}
+		}
+		if curName == target {
+			return val, true
+		}
+	}
+	return "", false
+}
+
+func attrHasTokenLinear(attrStr, attrName, token string) bool {
+	val, ok := getAttrValueLinear(attrStr, attrName)
+	if !ok || val == "" {
+		return false
+	}
+	target := asciiLowerString(token)
+	for _, f := range strings.Fields(asciiLowerString(val)) {
+		if f == target {
+			return true
+		}
+	}
+	return false
+}
+
+func parseHTMLTagAttrs(attrStr string) map[string]string {
+	out := make(map[string]string, 4)
+	n := len(attrStr)
+	i := 0
+	for i < n {
+		for i < n && isHTMLWsByte(attrStr[i]) {
+			i++
+		}
+		if i >= n {
+			break
+		}
+		nameStart := i
+		for i < n && isAttrNameByte(attrStr[i]) {
+			i++
+		}
+		if i == nameStart {
+			i++
+			continue
+		}
+		curName := asciiLowerString(attrStr[nameStart:i])
+		for i < n && isHTMLWsByte(attrStr[i]) {
+			i++
+		}
+		val := ""
+		if i < n && attrStr[i] == '=' {
+			i++
+			for i < n && isHTMLWsByte(attrStr[i]) {
+				i++
+			}
+			if i < n {
+				q := attrStr[i]
+				if q == '"' || q == '\'' {
+					i++
+					vStart := i
+					closeRel := strings.IndexByte(attrStr[i:], q)
+					if closeRel < 0 {
+						val = attrStr[vStart:]
+						i = n
+					} else {
+						val = attrStr[vStart : i+closeRel]
+						i += closeRel + 1
+					}
+				} else {
+					vStart := i
+					for i < n && !isHTMLWsByte(attrStr[i]) && attrStr[i] != '>' {
+						i++
+					}
+					val = attrStr[vStart:i]
+				}
+			}
+		}
+		if _, exists := out[curName]; !exists {
+			out[curName] = val
+		}
+	}
+	return out
+}
+
+func scanNextHTMLTagQuoteAware(src string, from int, noDbl, noSgl *bool) (scannedHTMLTag, bool) {
+	n := len(src)
+	pos := from
+	for pos < n {
+		rel := strings.IndexByte(src[pos:], '<')
+		if rel < 0 {
+			return scannedHTMLTag{}, false
+		}
+		lt := pos + rel
+		if lt+1 >= n {
+			return scannedHTMLTag{}, false
+		}
+		c1 := src[lt+1]
+		if c1 == '!' {
+			if lt+3 < n && src[lt+2] == '-' && src[lt+3] == '-' {
+				endRel := strings.Index(src[lt+4:], "-->")
+				if endRel < 0 {
+					return scannedHTMLTag{}, false
+				}
+				pos = lt + 4 + endRel + 3
+				continue
+			}
+			gtRel := strings.IndexByte(src[lt+2:], '>')
+			if gtRel < 0 {
+				return scannedHTMLTag{}, false
+			}
+			pos = lt + 2 + gtRel + 1
+			continue
+		}
+		if c1 == '?' {
+			gtRel := strings.IndexByte(src[lt+2:], '>')
+			if gtRel < 0 {
+				return scannedHTMLTag{}, false
+			}
+			pos = lt + 2 + gtRel + 1
+			continue
+		}
+		isClosing := false
+		nameStart := lt + 1
+		if c1 == '/' {
+			isClosing = true
+			nameStart++
+		}
+		if nameStart >= n || !isASCIIAlphaDOM(src[nameStart]) {
+			pos = lt + 1
+			continue
+		}
+		p := nameStart + 1
+		for p < n && !isHTMLTagBoundaryByte(src[p]) {
+			p++
+		}
+		if p >= n {
+			return scannedHTMLTag{}, false
+		}
+		tagLower := asciiLowerString(src[nameStart:p])
+		if isClosing {
+			gtRel := strings.IndexByte(src[p:], '>')
+			if gtRel < 0 {
+				return scannedHTMLTag{}, false
+			}
+			return scannedHTMLTag{
+				start:     lt,
+				end:       p + gtRel + 1,
+				tagLower:  tagLower,
+				isClosing: true,
+			}, true
+		}
+
+		for {
+			j := p
+			var quote byte
+			for j < n {
+				c := src[j]
+				if quote != 0 {
+					if qRel := strings.IndexByte(src[j:], quote); qRel >= 0 {
+						j += qRel
+						quote = 0
+					} else {
+						j = n
+						break
+					}
+				} else {
+					if c == '"' && !*noDbl {
+						quote = '"'
+					} else if c == '\'' && !*noSgl {
+						quote = '\''
+					} else if c == '>' {
+						break
+					}
+				}
+				j++
+			}
+			if j < n && src[j] == '>' {
+				selfClosing := j > p && src[j-1] == '/'
+				attrEnd := j
+				if selfClosing {
+					attrEnd = j - 1
+				}
+				return scannedHTMLTag{
+					start:       lt,
+					end:         j + 1,
+					tagLower:    tagLower,
+					attrs:       src[p:attrEnd],
+					selfClosing: selfClosing,
+				}, true
+			}
+			if quote == '"' {
+				*noDbl = true
+				continue
+			}
+			if quote == '\'' {
+				*noSgl = true
+				continue
+			}
+			return scannedHTMLTag{}, false
+		}
+	}
+	return scannedHTMLTag{}, false
+}
+
+func findOpenTagLinear(htmlSrc, tagName string, pred func(string) bool, startPos int) (linearOpenTagMatch, bool) {
+	tagLower := asciiLowerString(tagName)
+	tLen := len(tagLower)
+	n := len(htmlSrc)
+	pos := startPos
+	if pos < 0 {
+		pos = 0
+	}
+	if pos >= n {
+		return linearOpenTagMatch{}, false
+	}
+	gtRel0 := strings.IndexByte(htmlSrc[pos:], '>')
+	if gtRel0 < 0 {
+		return linearOpenTagMatch{}, false
+	}
+	cachedGt := pos + gtRel0
+
+	for pos < n {
+		ltRel := strings.IndexByte(htmlSrc[pos:], '<')
+		if ltRel < 0 {
+			return linearOpenTagMatch{}, false
+		}
+		lt := pos + ltRel
+		if lt+1+tLen >= n {
+			return linearOpenTagMatch{}, false
+		}
+		matched := true
+		for k := 0; k < tLen; k++ {
+			c := htmlSrc[lt+1+k]
+			if c >= 'A' && c <= 'Z' {
+				c += 32
+			}
+			if c != tagLower[k] {
+				matched = false
+				break
+			}
+		}
+		afterName := lt + 1 + tLen
+		if !matched || !isHTMLTagBoundaryByte(htmlSrc[afterName]) {
+			pos = lt + 1
+			continue
+		}
+		if cachedGt < afterName {
+			rel := strings.IndexByte(htmlSrc[afterName:], '>')
+			if rel < 0 {
+				return linearOpenTagMatch{}, false
+			}
+			cachedGt = afterName + rel
+		}
+		if nextLtRel := strings.IndexByte(htmlSrc[afterName:cachedGt], '<'); nextLtRel >= 0 {
+			pos = afterName + nextLtRel
+			continue
+		}
+		selfClosing := cachedGt > afterName && htmlSrc[cachedGt-1] == '/'
+		attrEnd := cachedGt
+		if selfClosing {
+			attrEnd = cachedGt - 1
+		}
+		attrStr := htmlSrc[afterName:attrEnd]
+		if pred == nil || pred(attrStr) {
+			return linearOpenTagMatch{
+				index:       lt,
+				openEnd:     cachedGt + 1,
+				attrStr:     attrStr,
+				selfClosing: selfClosing,
+			}, true
+		}
+		pos = cachedGt + 1
+	}
+	return linearOpenTagMatch{}, false
+}
+
+func findCloseTagLinear(htmlSrc, tagLower string, startPos int) (closeStart, closeEnd int, ok bool) {
+	tLen := len(tagLower)
+	n := len(htmlSrc)
+	pos := startPos
+	if pos < 0 {
+		pos = 0
+	}
+	for pos < n {
+		ltRel := strings.IndexByte(htmlSrc[pos:], '<')
+		if ltRel < 0 {
+			return 0, 0, false
+		}
+		lt := pos + ltRel
+		if lt+2+tLen >= n {
+			return 0, 0, false
+		}
+		if htmlSrc[lt+1] != '/' {
+			pos = lt + 1
+			continue
+		}
+		matched := true
+		for k := 0; k < tLen; k++ {
+			c := htmlSrc[lt+2+k]
+			if c >= 'A' && c <= 'Z' {
+				c += 32
+			}
+			if c != tagLower[k] {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			pos = lt + 2
+			continue
+		}
+		p := lt + 2 + tLen
+		for p < n && isHTMLWsByte(htmlSrc[p]) {
+			p++
+		}
+		if p < n && htmlSrc[p] == '>' {
+			return lt, p + 1, true
+		}
+		pos = lt + 2
+	}
+	return 0, 0, false
+}
+
+func findElementInnerLinear(htmlSrc, tagName string, pred func(string) bool, startPos int) (string, bool) {
+	tagLower := asciiLowerString(tagName)
+	open, ok := findOpenTagLinear(htmlSrc, tagLower, pred, startPos)
+	if !ok {
+		return "", false
+	}
+	if open.selfClosing {
+		return "", true
+	}
+	closeStart, _, okClose := findCloseTagLinear(htmlSrc, tagLower, open.openEnd)
+	if !okClose {
+		return "", false
+	}
+	return htmlSrc[open.openEnd:closeStart], true
+}
+
+func findAllElementInnersLinear(htmlSrc, tagName string, pred func(string) bool, maxItems int) []string {
+	tagLower := asciiLowerString(tagName)
+	var out []string
+	pos := 0
+	for pos < len(htmlSrc) && len(out) < maxItems {
+		open, ok := findOpenTagLinear(htmlSrc, tagLower, pred, pos)
+		if !ok {
+			break
+		}
+		if open.selfClosing {
+			out = append(out, "")
+			pos = open.openEnd
+			continue
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinear(htmlSrc, tagLower, open.openEnd)
+		if !okClose {
+			break
+		}
+		out = append(out, htmlSrc[open.openEnd:closeStart])
+		pos = closeEnd
+	}
+	return out
+}
+
+func extractMetaContentLinear(rawHTML, key string) string {
+	if indexFoldASCII(rawHTML, "<meta") < 0 {
+		return ""
+	}
+	targetKey := asciiLowerString(key)
+	limit := len(rawHTML)
+	if limit > 120_000 {
+		limit = 120_000
+	}
+	src := rawHTML[:limit]
+	pos := 0
+	var noDbl, noSgl bool
+	for pos < len(src) {
+		tag, ok := scanNextHTMLTagQuoteAware(src, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		pos = tag.end
+		if tag.isClosing || tag.tagLower != "meta" {
+			continue
+		}
+		attrs := parseHTMLTagAttrs(tag.attrs)
+		nameVal := attrs["name"]
+		if nameVal == "" {
+			nameVal = attrs["property"]
+		}
+		if nameVal == "" {
+			nameVal = attrs["itemprop"]
+		}
+		if asciiLowerString(nameVal) == targetKey && attrs["content"] != "" {
+			clean := strings.TrimSpace(stdhtml.UnescapeString(attrs["content"]))
+			if clean != "" {
+				return clean
+			}
+		}
+	}
+	return ""
+}
+
+func extractAllMetaContentsLinear(rawHTML, key string) []string {
+	if indexFoldASCII(rawHTML, "<meta") < 0 {
+		return nil
+	}
+	targetKey := asciiLowerString(key)
+	limit := len(rawHTML)
+	if limit > 160_000 {
+		limit = 160_000
+	}
+	src := rawHTML[:limit]
+	var out []string
+	seen := make(map[string]bool)
+	pos := 0
+	var noDbl, noSgl bool
+	for pos < len(src) {
+		tag, ok := scanNextHTMLTagQuoteAware(src, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		pos = tag.end
+		if tag.isClosing || tag.tagLower != "meta" {
+			continue
+		}
+		attrs := parseHTMLTagAttrs(tag.attrs)
+		nameVal := attrs["name"]
+		if nameVal == "" {
+			nameVal = attrs["property"]
+		}
+		if asciiLowerString(nameVal) == targetKey && attrs["content"] != "" {
+			clean := strings.TrimSpace(stdhtml.UnescapeString(attrs["content"]))
+			if clean != "" && !seen[clean] {
+				seen[clean] = true
+				out = append(out, clean)
+			}
+		}
+	}
+	return out
+}
+
+func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
+	if indexFoldASCII(rawHTML, "application/ld") < 0 {
+		return nil
+	}
+	capCount := maxEntities
+	if capCount <= 0 {
+		capCount = 100
+	}
+	if capCount > 250 {
+		capCount = 250
+	}
+	src := rawHTML
+	if len(src) > MaxHTMLBytes {
+		src = src[:MaxHTMLBytes]
+	}
+	var results []map[string]any
+	var pushItem func(item any, depth int)
+	pushItem = func(item any, depth int) {
+		if item == nil || depth > 16 || len(results) >= capCount {
+			return
+		}
+		switch tv := item.(type) {
+		case []any:
+			for _, el := range tv {
+				if len(results) >= capCount {
+					break
+				}
+				pushItem(el, depth+1)
+			}
+		case map[string]any:
+			results = append(results, tv)
+			if graph, isArr := tv["@graph"].([]any); isArr {
+				for _, g := range graph {
+					if len(results) >= capCount {
+						break
+					}
+					pushItem(g, depth+1)
+				}
+			}
+		}
+	}
+
+	rxType := reJSONLDScriptType()
+	pos := 0
+	for pos < len(src) && len(results) < capCount {
+		open, ok := findOpenTagLinear(src, "script", func(attrStr string) bool {
+			return rxType.MatchString(attrStr)
+		}, pos)
+		if !ok {
+			break
+		}
+		if open.selfClosing {
+			pos = open.openEnd
+			continue
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinear(src, "script", open.openEnd)
+		if !okClose {
+			break
+		}
+		raw := strings.TrimSpace(src[open.openEnd:closeStart])
+		pos = closeEnd
+		if raw == "" || len(raw) > MaxHTMLBytes {
+			continue
+		}
+		parsed, okP := decodeBoundedJSON([]byte(raw), MaxHTMLBytes, MaxJSONDepth, 0)
+		if !okP && strings.IndexByte(raw, '&') >= 0 {
+			parsed, okP = decodeBoundedJSON([]byte(stdhtml.UnescapeString(raw)), MaxHTMLBytes, MaxJSONDepth, 0)
+		}
+		if okP {
+			pushItem(parsed, 0)
+		}
+	}
+	return results
+}
+
+func jsonLDTypeString(obj map[string]any) string {
+	if obj == nil {
+		return ""
+	}
+	switch t := obj["@type"].(type) {
+	case string:
+		return t
+	case []any:
+		var parts []string
+		for _, el := range t {
+			if s, ok := el.(string); ok && s != "" {
+				parts = append(parts, s)
+			}
+		}
+		return strings.Join(parts, ",")
+	default:
+		return ""
+	}
+}
+
+func extractBalancedJSONAfterKeyLinear(src, keyName string) map[string]any {
+	needle := `"` + keyName + `"`
+	idx := strings.Index(src, needle)
+	if idx < 0 {
+		return nil
+	}
+	afterKey := idx + len(needle)
+	openRel := strings.IndexByte(src[afterKey:], '{')
+	if openRel < 0 {
+		return nil
+	}
+	openIdx := afterKey + openRel
+	sliced, ok := sliceBalancedJSONLinear(src, openIdx, 120_000, MaxHydrationDepth)
+	if !ok {
+		return nil
+	}
+	parsed, okP := decodeBoundedJSON([]byte(sliced), 120_000, MaxHydrationDepth, 0)
+	if !okP {
+		return nil
+	}
+	obj, _ := parsed.(map[string]any)
+	return obj
+}
+
+func stripScriptsAndStylesLinear(rawHTML string) string {
+	return stripHTMLDropTagsLinear(rawHTML, map[string]bool{
+		"script": true,
+		"style":  true,
+		"svg":    true,
+		"iframe": true,
+		"object": true,
+		"embed":  true,
+	})
+}
+
+func stripScriptsStylesNoscriptLinear(rawHTML string) string {
+	return stripHTMLDropTagsLinear(rawHTML, map[string]bool{
+		"script":   true,
+		"style":    true,
+		"noscript": true,
+	})
+}
+
+func stripHTMLDropTagsLinear(rawHTML string, dropTags map[string]bool) string {
+	src := rawHTML
+	if len(src) > MaxHTMLBytes {
+		src = src[:MaxHTMLBytes]
+	}
+	if len(dropTags) == 0 || strings.IndexByte(src, '<') < 0 {
+		return src
+	}
+	var sb strings.Builder
+	last := 0
+	pos := 0
+	var noDbl, noSgl bool
+	for pos < len(src) {
+		tag, ok := scanNextHTMLTagQuoteAware(src, pos, &noDbl, &noSgl)
+		if !ok {
+			break
+		}
+		if !tag.isClosing && dropTags[tag.tagLower] {
+			sb.WriteString(src[last:tag.start])
+			if tag.selfClosing || voidTagsDOM[tag.tagLower] {
+				last = tag.end
+				pos = tag.end
+				continue
+			}
+			_, closeEnd, okClose := findCloseTagLinear(src, tag.tagLower, tag.end)
+			if !okClose {
+				last = len(src)
+				break
+			}
+			last = closeEnd
+			pos = closeEnd
+			continue
+		}
+		pos = tag.end
+	}
+	if last == 0 {
+		return src
+	}
+	if last < len(src) {
+		sb.WriteString(src[last:])
+	}
+	return sb.String()
+}
+
+// ── Bounded HTML5 DOM & CSS Selector Engine (1:1 parity with internal/extract/html_dom.go) ──────
+
+type domNodeKind uint8
+
+const (
+	nodeDocumentDOM domNodeKind = iota
+	nodeElementDOM
+	nodeTextDOM
+)
+
+type visitBudgetDOM struct {
+	remaining int
+}
+
+type domNodeDOM struct {
+	kind      domNodeKind
+	name      string
+	attribs   map[string]string
+	attrOrder []string
+	data      string
+
+	parent   *domNodeDOM
+	prev     *domNodeDOM
+	next     *domNodeDOM
+	children []*domNodeDOM
+
+	rawTextCached      string
+	hasRawTextCached   bool
+	cleanTextCached    string
+	hasCleanTextCached bool
+}
+
+var strippedTextTagsDOM = map[string]bool{
+	"script": true, "style": true, "noscript": true, "template": true,
+	"svg": true, "xmp": true, "plaintext": true, "textarea": true,
+}
+
+var voidTagsDOM = map[string]bool{
+	"area": true, "base": true, "br": true, "col": true, "embed": true,
+	"hr": true, "img": true, "input": true, "keygen": true, "link": true,
+	"meta": true, "param": true, "source": true, "track": true, "wbr": true,
+}
+
+var blockBoundaryTagsDOM = map[string]bool{
+	"address": true, "article": true, "aside": true, "blockquote": true, "br": true,
+	"caption": true, "dd": true, "details": true, "div": true, "dl": true,
+	"dt": true, "fieldset": true, "figcaption": true, "figure": true, "footer": true,
+	"form": true, "h1": true, "h2": true, "h3": true, "h4": true, "h5": true,
+	"h6": true, "header": true, "hr": true, "li": true, "main": true,
+	"nav": true, "ol": true, "p": true, "pre": true, "section": true,
+	"summary": true, "table": true, "tbody": true, "td": true, "tfoot": true,
+	"th": true, "thead": true, "tr": true, "ul": true,
+}
+
+var rawTextSerializerParentsDOM = map[string]bool{
+	"style": true, "script": true, "xmp": true, "iframe": true,
+	"noembed": true, "noframes": true, "plaintext": true, "noscript": true,
+}
+
+var pCloseTriggersDOM = map[string]bool{
+	"address": true, "article": true, "aside": true, "blockquote": true,
+	"details": true, "div": true, "dl": true, "fieldset": true,
+	"figcaption": true, "figure": true, "footer": true, "form": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"header": true, "hgroup": true, "hr": true, "main": true, "menu": true,
+	"nav": true, "ol": true, "p": true, "pre": true, "section": true,
+	"table": true, "ul": true,
+}
+
+var tableStructureTagsDOM = map[string]bool{
+	"table": true, "thead": true, "tbody": true, "tfoot": true,
+	"tr": true, "td": true, "th": true, "caption": true, "colgroup": true,
+}
+
+type attrMatcherDOM struct {
+	name       string
+	op         string
+	value      string
+	ignoreCase bool
+}
+
+type compoundStepDOM struct {
+	tag        string
+	hasTagName bool
+	ids        []string
+	classes    []string
+	attrs      []attrMatcherDOM
+}
+
+type selectorStepDOM struct {
+	combinatorFromPrev byte
+	compound           compoundStepDOM
+}
+
+type chainMemoDOM struct {
+	step []map[*domNodeDOM]bool
+	anc  []map[*domNodeDOM]bool
+}
+
+type walkDirectiveDOM uint8
+
+const (
+	walkContinueDOM walkDirectiveDOM = iota
+	walkSkipDOM
+	walkStopDOM
+)
+
+type htmlNode struct {
+	tag    string
+	node   *domNodeDOM
+	budget *visitBudgetDOM
+}
+
+type htmlDoc struct {
+	htmlNode
+}
+
+func isSimpleASCIIIdentCharDOM(ch byte) bool {
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+		(ch >= '0' && ch <= '9') || ch == '-' || ch == '_' || ch == ':'
+}
+
+func isSimpleIdentCharNoColonDOM(ch byte) bool {
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+		(ch >= '0' && ch <= '9') || ch == '-' || ch == '_'
+}
+
+func splitSelectorGroupsDOM(raw string) ([]string, bool) {
+	var groups []string
+	bracketDepth := 0
+	var quoteChar byte
+	start := 0
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if ch == '\\' {
+			i++
+			continue
+		}
+		if quoteChar != 0 {
+			if ch == quoteChar {
+				quoteChar = 0
+			}
+			continue
+		}
+		if ch == '"' || ch == '\'' {
+			quoteChar = ch
+			continue
+		}
+		if ch == '[' {
+			bracketDepth++
+			continue
+		}
+		if ch == ']' {
+			if bracketDepth == 0 {
+				return nil, false
+			}
+			bracketDepth--
+			continue
+		}
+		if ch == ',' && bracketDepth == 0 {
+			part := strings.TrimSpace(raw[start:i])
+			if part == "" {
+				return nil, false
+			}
+			groups = append(groups, part)
+			if len(groups) > maxSelectorGroupsDOM {
+				return nil, false
+			}
+			start = i + 1
+		}
+	}
+	if quoteChar != 0 || bracketDepth != 0 {
+		return nil, false
+	}
+	tail := strings.TrimSpace(raw[start:])
+	if tail == "" {
+		return nil, false
+	}
+	groups = append(groups, tail)
+	if len(groups) > maxSelectorGroupsDOM {
+		return nil, false
+	}
+	return groups, true
+}
+
+func parseAttrSelectorDOM(src string, openBracketIdx int) (attrMatcherDOM, int, bool) {
+	n := len(src)
+	p := openBracketIdx + 1
+	for p < n && src[p] <= ' ' {
+		p++
+	}
+	nameStart := p
+	for p < n && (isSimpleASCIIIdentCharDOM(src[p]) || src[p] == '.') {
+		p++
+	}
+	if p == nameStart {
+		return attrMatcherDOM{}, 0, false
+	}
+	attrName := asciiLowerString(src[nameStart:p])
+	for p < n && src[p] <= ' ' {
+		p++
+	}
+	if p >= n {
+		return attrMatcherDOM{}, 0, false
+	}
+	if src[p] == ']' {
+		return attrMatcherDOM{name: attrName, op: "exists"}, p + 1, true
+	}
+	var op string
+	c0 := src[p]
+	if c0 == '=' {
+		op = "="
+		p++
+	} else if p+1 < n && src[p+1] == '=' && (c0 == '*' || c0 == '^' || c0 == '$' || c0 == '~' || c0 == '|') {
+		op = src[p : p+2]
+		p += 2
+	}
+	if op == "" {
+		return attrMatcherDOM{}, 0, false
+	}
+	for p < n && src[p] <= ' ' {
+		p++
+	}
+	if p >= n {
+		return attrMatcherDOM{}, 0, false
+	}
+	var value string
+	q := src[p]
+	if q == '"' || q == '\'' {
+		p++
+		var sb strings.Builder
+		closed := false
+		for p < n {
+			ch := src[p]
+			if ch == '\\' && p+1 < n {
+				sb.WriteByte(src[p+1])
+				p += 2
+				continue
+			}
+			if ch == q {
+				closed = true
+				p++
+				break
+			}
+			sb.WriteByte(ch)
+			p++
+		}
+		if !closed {
+			return attrMatcherDOM{}, 0, false
+		}
+		value = sb.String()
+	} else {
+		valStart := p
+		for p < n && src[p] > ' ' && src[p] != ']' {
+			p++
+		}
+		value = src[valStart:p]
+	}
+	for p < n && src[p] <= ' ' {
+		p++
+	}
+	ignoreCase := false
+	if p < n && (src[p] == 'i' || src[p] == 'I') {
+		afterFlag := p + 1
+		if afterFlag < n && (src[afterFlag] <= ' ' || src[afterFlag] == ']') {
+			ignoreCase = true
+			p = afterFlag
+			for p < n && src[p] <= ' ' {
+				p++
+			}
+		}
+	}
+	if p >= n || src[p] != ']' {
+		return attrMatcherDOM{}, 0, false
+	}
+	if ignoreCase {
+		value = strings.ToLower(value)
+	}
+	return attrMatcherDOM{name: attrName, op: op, value: value, ignoreCase: ignoreCase}, p + 1, true
+}
+
+func readSimpleIdentDOM(src string, startIdx int) (string, int, bool) {
+	n := len(src)
+	p := startIdx
+	var sb strings.Builder
+	for p < n {
+		ch := src[p]
+		if ch == '\\' && p+1 < n {
+			_, width := utf8.DecodeRuneInString(src[p+1:])
+			sb.WriteString(src[p+1 : p+1+width])
+			p += 1 + width
+			continue
+		}
+		if isSimpleIdentCharNoColonDOM(ch) {
+			sb.WriteByte(ch)
+			p++
+			continue
+		}
+		break
+	}
+	if sb.Len() == 0 {
+		return "", 0, false
+	}
+	return sb.String(), p, true
+}
+
+func parseSingleSelectorChainDOM(groupSrc string) ([]selectorStepDOM, bool) {
+	var steps []selectorStepDOM
+	n := len(groupSrc)
+	p := 0
+	for p < n && groupSrc[p] <= ' ' {
+		p++
+	}
+	var pendingCombinator byte
+	if p < n && (groupSrc[p] == '>' || groupSrc[p] == '+') {
+		if groupSrc[p] != '>' {
+			return nil, false
+		}
+		pendingCombinator = '>'
+		p++
+		for p < n && groupSrc[p] <= ' ' {
+			p++
+		}
+		if p >= n {
+			return nil, false
+		}
+	}
+	for p < n {
+		var tag string
+		hasTagName := false
+		hasExplicitUniversal := false
+		var ids []string
+		var classes []string
+		var attrs []attrMatcherDOM
+
+		if groupSrc[p] == '*' {
+			hasExplicitUniversal = true
+			p++
+		} else {
+			firstCh := groupSrc[p]
+			if (firstCh >= 'a' && firstCh <= 'z') || (firstCh >= 'A' && firstCh <= 'Z') {
+				ident, nextIdx, ok := readSimpleIdentDOM(groupSrc, p)
+				if !ok {
+					return nil, false
+				}
+				tag = asciiLowerString(ident)
+				hasTagName = true
+				p = nextIdx
+			}
+		}
+		for p < n {
+			ch := groupSrc[p]
+			if ch == '#' {
+				idIdent, nextIdx, ok := readSimpleIdentDOM(groupSrc, p+1)
+				if !ok {
+					return nil, false
+				}
+				ids = append(ids, idIdent)
+				p = nextIdx
+			} else if ch == '.' {
+				clsIdent, nextIdx, ok := readSimpleIdentDOM(groupSrc, p+1)
+				if !ok {
+					return nil, false
+				}
+				classes = append(classes, clsIdent)
+				p = nextIdx
+			} else if ch == '[' {
+				m, nextIdx, ok := parseAttrSelectorDOM(groupSrc, p)
+				if !ok {
+					return nil, false
+				}
+				attrs = append(attrs, m)
+				p = nextIdx
+			} else {
+				break
+			}
+		}
+		if !hasTagName && !hasExplicitUniversal && len(ids) == 0 && len(classes) == 0 && len(attrs) == 0 {
+			return nil, false
+		}
+		steps = append(steps, selectorStepDOM{
+			combinatorFromPrev: pendingCombinator,
+			compound: compoundStepDOM{
+				tag: tag, hasTagName: hasTagName, ids: ids, classes: classes, attrs: attrs,
+			},
+		})
+		if len(steps) > maxCombinatorStepsDOM {
+			return nil, false
+		}
+		sawSpace := false
+		for p < n && groupSrc[p] <= ' ' {
+			sawSpace = true
+			p++
+		}
+		if p >= n {
+			break
+		}
+		combCh := groupSrc[p]
+		if combCh == '>' || combCh == '+' {
+			pendingCombinator = combCh
+			p++
+			for p < n && groupSrc[p] <= ' ' {
+				p++
+			}
+			if p >= n {
+				return nil, false
+			}
+		} else if sawSpace {
+			pendingCombinator = ' '
+		} else {
+			return nil, false
+		}
+	}
+	if len(steps) == 0 {
+		return nil, false
+	}
+	return steps, true
+}
+
+func parseSelectorDOM(selector string) ([][]selectorStepDOM, bool) {
+	trimmed := strings.TrimSpace(selector)
+	if trimmed == "" || len(trimmed) > maxSelectorCharsDOM {
+		return nil, false
+	}
+	rawGroups, ok := splitSelectorGroupsDOM(trimmed)
+	if !ok {
+		return nil, false
+	}
+	chains := make([][]selectorStepDOM, 0, len(rawGroups))
+	for _, g := range rawGroups {
+		chain, okChain := parseSingleSelectorChainDOM(g)
+		if !okChain {
+			return nil, false
+		}
+		chains = append(chains, chain)
+	}
+	return chains, true
+}
+
+func hasClassTokenDOM(classAttr, target string) bool {
+	if classAttr == "" || target == "" {
+		return false
+	}
+	tLen := len(target)
+	searchFrom := 0
+	for searchFrom <= len(classAttr)-tLen {
+		rel := strings.Index(classAttr[searchFrom:], target)
+		if rel < 0 {
+			return false
+		}
+		pos := searchFrom + rel
+		beforeOK := pos == 0 || classAttr[pos-1] <= ' '
+		afterIdx := pos + tLen
+		afterOK := afterIdx == len(classAttr) || classAttr[afterIdx] <= ' '
+		if beforeOK && afterOK {
+			return true
+		}
+		searchFrom = pos + 1
+	}
+	return false
+}
+
+func matchesAttrDOM(el *domNodeDOM, m attrMatcherDOM) bool {
+	if el.attribs == nil {
+		return false
+	}
+	rawVal, exists := el.attribs[m.name]
+	if !exists {
+		return false
+	}
+	if m.op == "exists" {
+		return true
+	}
+	actual := rawVal
+	if m.ignoreCase {
+		actual = strings.ToLower(rawVal)
+	}
+	expected := m.value
+	switch m.op {
+	case "=":
+		return actual == expected
+	case "*=":
+		return expected != "" && strings.Contains(actual, expected)
+	case "^=":
+		return expected != "" && strings.HasPrefix(actual, expected)
+	case "$=":
+		return expected != "" && strings.HasSuffix(actual, expected)
+	case "~=":
+		return expected != "" && hasClassTokenDOM(actual, expected)
+	case "|=":
+		return actual == expected || strings.HasPrefix(actual, expected+"-")
+	default:
+		return false
+	}
+}
+
+func matchesCompoundDOM(el *domNodeDOM, c compoundStepDOM) bool {
+	if c.hasTagName && el.name != c.tag {
+		return false
+	}
+	if len(c.ids) > 0 {
+		if el.attribs == nil {
+			return false
+		}
+		elID, ok := el.attribs["id"]
+		if !ok {
+			return false
+		}
+		for _, id := range c.ids {
+			if elID != id {
+				return false
+			}
+		}
+	}
+	if len(c.classes) > 0 {
+		if el.attribs == nil {
+			return false
+		}
+		cls := el.attribs["class"]
+		if cls == "" {
+			return false
+		}
+		for _, token := range c.classes {
+			if !hasClassTokenDOM(cls, token) {
+				return false
+			}
+		}
+	}
+	for _, attr := range c.attrs {
+		if !matchesAttrDOM(el, attr) {
+			return false
+		}
+	}
+	return true
+}
+
+func prevElementSiblingDOM(el *domNodeDOM) *domNodeDOM {
+	cur := el.prev
+	for cur != nil {
+		if cur.kind == nodeElementDOM {
+			return cur
+		}
+		cur = cur.prev
+	}
+	return nil
+}
+
+func hasMatchingAncestorDOM(el *domNodeDOM, steps []selectorStepDOM, prevStepIdx int, scopeRoot *domNodeDOM, memo *chainMemoDOM) bool {
+	p := el.parent
+	if p == nil || p == scopeRoot.parent || p.kind != nodeElementDOM {
+		return false
+	}
+	ancMap := memo.anc[prevStepIdx]
+	if hit, ok := ancMap[p]; ok {
+		return hit
+	}
+	var path []*domNodeDOM
+	res := false
+	for p != nil && p != scopeRoot.parent && p.kind == nodeElementDOM {
+		if cached, ok := ancMap[p]; ok {
+			res = cached
+			break
+		}
+		path = append(path, p)
+		if p == scopeRoot {
+			break
+		}
+		p = p.parent
+	}
+	for i := len(path) - 1; i >= 0; i-- {
+		node := path[i]
+		if !res {
+			res = matchesChainAtStepDOM(node, steps, prevStepIdx, scopeRoot, memo)
+		}
+		ancMap[node] = res
+	}
+	return res
+}
+
+func matchesChainAtStepDOM(el *domNodeDOM, steps []selectorStepDOM, stepIdx int, scopeRoot *domNodeDOM, memo *chainMemoDOM) bool {
+	stepMap := memo.step[stepIdx]
+	if existing, ok := stepMap[el]; ok {
+		return existing
+	}
+	step := steps[stepIdx]
+	if !matchesCompoundDOM(el, step.compound) {
+		stepMap[el] = false
+		return false
+	}
+	if stepIdx == 0 {
+		ok := true
+		if step.combinatorFromPrev == '>' {
+			ok = el.parent == scopeRoot
+		}
+		stepMap[el] = ok
+		return ok
+	}
+	switch step.combinatorFromPrev {
+	case '>':
+		parent := el.parent
+		if parent == nil || parent == scopeRoot.parent || parent.kind != nodeElementDOM {
+			stepMap[el] = false
+			return false
+		}
+		ok := matchesChainAtStepDOM(parent, steps, stepIdx-1, scopeRoot, memo)
+		stepMap[el] = ok
+		return ok
+	case '+':
+		prev := prevElementSiblingDOM(el)
+		if prev == nil {
+			stepMap[el] = false
+			return false
+		}
+		ok := matchesChainAtStepDOM(prev, steps, stepIdx-1, scopeRoot, memo)
+		stepMap[el] = ok
+		return ok
+	default:
+		ok := hasMatchingAncestorDOM(el, steps, stepIdx-1, scopeRoot, memo)
+		stepMap[el] = ok
+		return ok
+	}
+}
+
+func isASCIIOrUnicodeWhitespaceRuneDOM(r rune) bool {
+	return r <= 0x20 || r == 0x00A0 || r == 0x1680 || (r >= 0x2000 && r <= 0x200A) ||
+		r == 0x2028 || r == 0x2029 || r == 0x202F || r == 0x205F || r == 0x3000 || r == 0xFEFF
+}
+
+func stripTrailingColonsAndWhitespaceDOM(s string) string {
+	end := len(s)
+	for end > 0 {
+		r, width := utf8.DecodeLastRuneInString(s[:end])
+		if r == ':' || r == '：' || isASCIIOrUnicodeWhitespaceRuneDOM(r) {
+			end -= width
+		} else {
+			break
+		}
+	}
+	start := 0
+	for start < end {
+		r, width := utf8.DecodeRuneInString(s[start:end])
+		if isASCIIOrUnicodeWhitespaceRuneDOM(r) {
+			start += width
+		} else {
+			break
+		}
+	}
+	return s[start:end]
+}
+
+func collapseAndTrimWhitespaceDOM(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	inSpace := true
+	chunkStart := -1
+	i := 0
+	for i < len(raw) {
+		b := raw[i]
+		if b < 0x80 {
+			if b <= 0x20 {
+				if chunkStart >= 0 {
+					if sb.Len() > 0 {
+						sb.WriteByte(' ')
+					}
+					sb.WriteString(raw[chunkStart:i])
+					chunkStart = -1
+				}
+				inSpace = true
+			} else if inSpace {
+				chunkStart = i
+				inSpace = false
+			}
+			i++
+			continue
+		}
+		r, width := utf8.DecodeRuneInString(raw[i:])
+		if isASCIIOrUnicodeWhitespaceRuneDOM(r) {
+			if chunkStart >= 0 {
+				if sb.Len() > 0 {
+					sb.WriteByte(' ')
+				}
+				sb.WriteString(raw[chunkStart:i])
+				chunkStart = -1
+			}
+			inSpace = true
+		} else if inSpace {
+			chunkStart = i
+			inSpace = false
+		}
+		i += width
+	}
+	if chunkStart >= 0 {
+		if sb.Len() > 0 {
+			sb.WriteByte(' ')
+		}
+		sb.WriteString(raw[chunkStart:])
+	}
+	return sb.String()
+}
+
+func isSimpleLeafTextElementDOM(node *domNodeDOM) bool {
+	if node.kind != nodeElementDOM || strippedTextTagsDOM[node.name] {
+		return false
+	}
+	for _, child := range node.children {
+		if child.kind != nodeTextDOM {
+			return false
+		}
+	}
+	return true
+}
+
+func leafTextContentDOM(node *domNodeDOM) string {
+	if len(node.children) == 0 {
+		return ""
+	}
+	if len(node.children) == 1 {
+		return node.children[0].data
+	}
+	var sb strings.Builder
+	for _, ch := range node.children {
+		sb.WriteString(ch.data)
+	}
+	return sb.String()
+}
+
+type textEvalFrameDOM struct {
+	target   *domNodeDOM
+	childIdx int
+	chunks   []string
+}
+
+func computeRawNodeTextCachedDOM(node *domNodeDOM, budget *visitBudgetDOM) string {
+	if node.hasRawTextCached {
+		return node.rawTextCached
+	}
+	if node.kind == nodeElementDOM && strippedTextTagsDOM[node.name] {
+		node.rawTextCached = ""
+		node.hasRawTextCached = true
+		return ""
+	}
+	stack := []textEvalFrameDOM{{target: node, childIdx: 0}}
+	for len(stack) > 0 {
+		topIdx := len(stack) - 1
+		top := &stack[topIdx]
+		children := top.target.children
+		if top.childIdx >= len(children) || budget.remaining <= 0 {
+			joined := ""
+			if len(top.chunks) == 1 {
+				joined = top.chunks[0]
+			} else if len(top.chunks) > 1 {
+				joined = strings.Join(top.chunks, "")
+			}
+			finishedTarget := top.target
+			finishedTarget.rawTextCached = joined
+			finishedTarget.hasRawTextCached = true
+			stack = stack[:topIdx]
+			if len(stack) > 0 {
+				parentFrame := &stack[len(stack)-1]
+				isBlock := finishedTarget.kind == nodeElementDOM && blockBoundaryTagsDOM[finishedTarget.name]
+				if isBlock {
+					parentFrame.chunks = append(parentFrame.chunks, " ")
+				}
+				if joined != "" {
+					parentFrame.chunks = append(parentFrame.chunks, joined)
+				}
+				if isBlock {
+					parentFrame.chunks = append(parentFrame.chunks, " ")
+				}
+			}
+			continue
+		}
+		budget.remaining--
+		child := children[top.childIdx]
+		top.childIdx++
+		if child.kind == nodeTextDOM {
+			if child.data != "" {
+				top.chunks = append(top.chunks, child.data)
+			}
+			continue
+		}
+		if child.kind != nodeElementDOM {
+			continue
+		}
+		tagLower := child.name
+		if strippedTextTagsDOM[tagLower] {
+			continue
+		}
+		if tagLower == "br" || tagLower == "hr" {
+			top.chunks = append(top.chunks, " ")
+			continue
+		}
+		if child.hasRawTextCached {
+			isBlock := blockBoundaryTagsDOM[tagLower]
+			if isBlock {
+				top.chunks = append(top.chunks, " ")
+			}
+			if child.rawTextCached != "" {
+				top.chunks = append(top.chunks, child.rawTextCached)
+			}
+			if isBlock {
+				top.chunks = append(top.chunks, " ")
+			}
+			continue
+		}
+		stack = append(stack, textEvalFrameDOM{target: child, childIdx: 0})
+	}
+	return node.rawTextCached
+}
+
+func extractCleanNodeTextDOM(node *domNodeDOM, budget *visitBudgetDOM) string {
+	if node.hasCleanTextCached {
+		return node.cleanTextCached
+	}
+	if budget.remaining <= 0 {
+		return ""
+	}
+	if node.kind == nodeElementDOM && strippedTextTagsDOM[node.name] {
+		node.cleanTextCached = ""
+		node.hasCleanTextCached = true
+		return ""
+	}
+	var clean string
+	if isSimpleLeafTextElementDOM(node) {
+		budget.remaining--
+		clean = collapseAndTrimWhitespaceDOM(leafTextContentDOM(node))
+	} else {
+		raw := computeRawNodeTextCachedDOM(node, budget)
+		if raw != "" {
+			clean = collapseAndTrimWhitespaceDOM(raw)
+		}
+	}
+	node.cleanTextCached = clean
+	node.hasCleanTextCached = true
+	return clean
+}
+
+func stripNULAndZeroEntitiesDOM(s string) string {
+	hasNUL := strings.IndexByte(s, 0) >= 0
+	hasNumEnt := strings.Contains(s, "&#")
+	if !hasNUL && !hasNumEnt {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	i := 0
+	n := len(s)
+	for i < n {
+		c := s[i]
+		if c == 0 {
+			i++
+			continue
+		}
+		if c == '&' && i+3 < n && s[i+1] == '#' {
+			p := i + 2
+			if s[p] == 'x' || s[p] == 'X' {
+				p++
+				zStart := p
+				for p < n && s[p] == '0' {
+					p++
+				}
+				if p > zStart && p < n && s[p] == ';' {
+					i = p + 1
+					continue
+				}
+			} else if s[p] == '0' {
+				for p < n && s[p] == '0' {
+					p++
+				}
+				if p < n && s[p] == ';' {
+					i = p + 1
+					continue
+				}
+			}
+		}
+		sb.WriteByte(c)
+		i++
+	}
+	return sb.String()
+}
+
+func decodeHTMLEntitiesSafeDOM(s string) string {
+	if strings.IndexByte(s, '&') < 0 {
+		return s
+	}
+	dec := stdhtml.UnescapeString(s)
+	if strings.IndexByte(dec, 0) >= 0 {
+		dec = strings.ReplaceAll(dec, "\x00", "")
+	}
+	return dec
+}
+
+func isTagNameBoundaryDOM(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f' || b == '\v' || b == '/' || b == '>'
+}
+
+func isHTMLSpaceDOM(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
+}
+
+func isASCIIAlphaDOM(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+func appendChildLinearDOM(parent, child *domNodeDOM) {
+	siblings := parent.children
+	var prev *domNodeDOM
+	if len(siblings) > 0 {
+		prev = siblings[len(siblings)-1]
+	}
+	child.parent = parent
+	child.prev = prev
+	child.next = nil
+	if prev != nil {
+		prev.next = child
+	}
+	parent.children = append(siblings, child)
+}
+
+func isInForeignContextDOM(stack []*domNodeDOM) bool {
+	for i := len(stack) - 1; i >= 1; i-- {
+		nm := stack[i].name
+		if nm == "svg" || nm == "math" {
+			return true
+		}
+	}
+	return false
+}
+
+func shouldAutoCloseTopTagDOM(topTag, newTag string) bool {
+	if topTag == "p" && pCloseTriggersDOM[newTag] {
+		return true
+	}
+	switch newTag {
+	case "li":
+		return topTag == "li"
+	case "dt", "dd":
+		return topTag == "dt" || topTag == "dd" || topTag == "p"
+	case "td":
+		return topTag == "td" || topTag == "th" || topTag == "thead" || topTag == "p"
+	case "th":
+		return topTag == "th" || topTag == "td" || topTag == "p"
+	case "tr":
+		return topTag == "tr" || topTag == "th" || topTag == "td" || topTag == "p"
+	case "thead", "tbody", "tfoot":
+		return topTag == "td" || topTag == "th" || topTag == "tr" ||
+			topTag == "thead" || topTag == "tbody" || topTag == "tfoot" || topTag == "p"
+	case "option":
+		return topTag == "option"
+	case "optgroup":
+		return topTag == "option" || topTag == "optgroup"
+	case "rt", "rp":
+		return topTag == "rt" || topTag == "rp"
+	default:
+		return false
+	}
+}
+
+func autoCloseImplicitOpenTagsDOM(stack *[]*domNodeDOM, newTag string) {
+	for len(*stack) > 1 {
+		top := (*stack)[len(*stack)-1].name
+		if !shouldAutoCloseTopTagDOM(top, newTag) {
+			break
+		}
+		*stack = (*stack)[:len(*stack)-1]
+	}
+}
+
+func scanRawElementCloseDOM(html string, from int, tagLower string) (innerEnd int, afterClose int) {
+	n := len(html)
+	tLen := len(tagLower)
+	pos := from
+	for pos < n {
+		rel := strings.IndexByte(html[pos:], '<')
+		if rel < 0 {
+			return n, n
+		}
+		lt := pos + rel
+		if lt+2+tLen >= n || html[lt+1] != '/' {
+			pos = lt + 1
+			continue
+		}
+		matched := true
+		for k := 0; k < tLen; k++ {
+			c := html[lt+2+k]
+			if c >= 'A' && c <= 'Z' {
+				c += 32
+			}
+			if c != tagLower[k] {
+				matched = false
+				break
+			}
+		}
+		afterName := lt + 2 + tLen
+		if !matched || !isTagNameBoundaryDOM(html[afterName]) {
+			pos = lt + 2
+			continue
+		}
+		gtRel := strings.IndexByte(html[afterName:], '>')
+		if gtRel < 0 {
+			return lt, n
+		}
+		return lt, afterName + gtRel + 1
+	}
+	return n, n
+}
+
+func parseOpenTagAttribsDOM(html string, p int) (attribs map[string]string, order []string, selfClosing bool, afterGt int, ok bool) {
+	n := len(html)
+	for p < n {
+		for p < n && isHTMLSpaceDOM(html[p]) {
+			p++
+		}
+		if p >= n {
+			return nil, nil, false, n, false
+		}
+		if html[p] == '>' {
+			return attribs, order, false, p + 1, true
+		}
+		if html[p] == '/' {
+			p++
+			if p < n && html[p] == '>' {
+				return attribs, order, true, p + 1, true
+			}
+			continue
+		}
+		nameStart := p
+		for p < n && !isHTMLSpaceDOM(html[p]) && html[p] != '=' && html[p] != '>' && html[p] != '/' {
+			p++
+		}
+		if p == nameStart {
+			p++
+			continue
+		}
+		attrName := asciiLowerString(html[nameStart:p])
+		for p < n && isHTMLSpaceDOM(html[p]) {
+			p++
+		}
+		attrVal := ""
+		if p < n && html[p] == '=' {
+			p++
+			for p < n && isHTMLSpaceDOM(html[p]) {
+				p++
+			}
+			if p >= n {
+				return nil, nil, false, n, false
+			}
+			q := html[p]
+			if q == '"' || q == '\'' {
+				p++
+				valStart := p
+				closeRel := strings.IndexByte(html[p:], q)
+				if closeRel < 0 {
+					return nil, nil, false, n, false
+				}
+				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart : p+closeRel])
+				p += closeRel + 1
+			} else {
+				valStart := p
+				for p < n && !isHTMLSpaceDOM(html[p]) && html[p] != '>' {
+					p++
+				}
+				if p >= n {
+					return nil, nil, false, n, false
+				}
+				attrVal = decodeHTMLEntitiesSafeDOM(html[valStart:p])
+			}
+		}
+		if attribs == nil {
+			attribs = make(map[string]string, 4)
+		}
+		if _, exists := attribs[attrName]; !exists {
+			attribs[attrName] = attrVal
+			order = append(order, attrName)
+		}
+	}
+	return nil, nil, false, n, false
+}
+
+func buildBoundedDocumentDOM(html string) *domNodeDOM {
+	root := &domNodeDOM{kind: nodeDocumentDOM}
+	stack := []*domNodeDOM{root}
+	nodeCount := 0
+	overflowDepth := 0
+	overflowEvents := 0
+	overflowInForeign := false
+	halted := false
+	var coalescedBufs map[*domNodeDOM][]byte
+	var coalescedOrder []*domNodeDOM
+
+	emitText := func(raw string, decode bool) {
+		if halted || raw == "" {
+			return
+		}
+		txt := raw
+		if decode {
+			txt = decodeHTMLEntitiesSafeDOM(raw)
+		}
+		if txt == "" {
+			return
+		}
+		parent := stack[len(stack)-1]
+		siblings := parent.children
+		if len(siblings) > 0 && siblings[len(siblings)-1].kind == nodeTextDOM {
+			last := siblings[len(siblings)-1]
+			if coalescedBufs == nil {
+				coalescedBufs = make(map[*domNodeDOM][]byte)
+			}
+			buf, exists := coalescedBufs[last]
+			if !exists {
+				buf = make([]byte, 0, len(last.data)+len(txt)+64)
+				buf = append(buf, last.data...)
+				coalescedOrder = append(coalescedOrder, last)
+			}
+			coalescedBufs[last] = append(buf, txt...)
+			return
+		}
+		if nodeCount >= maxNodesDOM {
+			halted = true
+			return
+		}
+		appendChildLinearDOM(parent, &domNodeDOM{kind: nodeTextDOM, data: txt})
+		nodeCount++
+	}
+
+	n := len(html)
+	i := 0
+	nextStdCommentClose := -2
+	nextBangCommentClose := -2
+	nextCDATAClose := -2
+
+	for i < n && !halted {
+		ltRel := strings.IndexByte(html[i:], '<')
+		if ltRel < 0 {
+			emitText(html[i:], true)
+			break
+		}
+		if ltRel > 0 {
+			emitText(html[i:i+ltRel], true)
+			if halted {
+				break
+			}
+		}
+		lt := i + ltRel
+		if lt+1 >= n {
+			emitText("<", false)
+			break
+		}
+		c1 := html[lt+1]
+		if c1 == '!' {
+			if lt+3 < n && html[lt+2] == '-' && html[lt+3] == '-' {
+				bodyStart := lt + 4
+				if bodyStart < n && html[bodyStart] == '>' {
+					i = bodyStart + 1
+					continue
+				}
+				if bodyStart+1 < n && html[bodyStart] == '-' && html[bodyStart+1] == '>' {
+					i = bodyStart + 2
+					continue
+				}
+				if nextStdCommentClose != -1 && nextStdCommentClose < bodyStart {
+					rel := strings.Index(html[bodyStart:], "-->")
+					if rel < 0 {
+						nextStdCommentClose = -1
+					} else {
+						nextStdCommentClose = bodyStart + rel
+					}
+				}
+				if nextBangCommentClose != -1 && nextBangCommentClose < bodyStart {
+					rel := strings.Index(html[bodyStart:], "--!>")
+					if rel < 0 {
+						nextBangCommentClose = -1
+					} else {
+						nextBangCommentClose = bodyStart + rel
+					}
+				}
+				if nextStdCommentClose < 0 && nextBangCommentClose < 0 {
+					break
+				}
+				if nextStdCommentClose >= 0 && (nextBangCommentClose < 0 || nextStdCommentClose <= nextBangCommentClose) {
+					i = nextStdCommentClose + 3
+				} else {
+					i = nextBangCommentClose + 4
+				}
+				continue
+			}
+			if lt+9 <= n && strings.HasPrefix(html[lt+2:], "[CDATA[") {
+				bodyStart := lt + 9
+				if nextCDATAClose != -1 && nextCDATAClose < bodyStart {
+					rel := strings.Index(html[bodyStart:], "]]>")
+					if rel < 0 {
+						nextCDATAClose = -1
+					} else {
+						nextCDATAClose = bodyStart + rel
+					}
+				}
+				if nextCDATAClose < 0 {
+					if isInForeignContextDOM(stack) {
+						emitText(html[bodyStart:], false)
+					}
+					break
+				}
+				if isInForeignContextDOM(stack) {
+					emitText(html[bodyStart:nextCDATAClose], false)
+				}
+				i = nextCDATAClose + 3
+				continue
+			}
+			gtRel := strings.IndexByte(html[lt+2:], '>')
+			if gtRel < 0 {
+				break
+			}
+			i = lt + 2 + gtRel + 1
+			continue
+		}
+		if c1 == '?' {
+			gtRel := strings.IndexByte(html[lt+2:], '>')
+			if gtRel < 0 {
+				break
+			}
+			i = lt + 2 + gtRel + 1
+			continue
+		}
+		if c1 == '/' {
+			if lt+2 >= n {
+				emitText("</", false)
+				break
+			}
+			if html[lt+2] == '>' {
+				i = lt + 3
+				continue
+			}
+			if !isASCIIAlphaDOM(html[lt+2]) {
+				gtRel := strings.IndexByte(html[lt+2:], '>')
+				if gtRel < 0 {
+					break
+				}
+				i = lt + 2 + gtRel + 1
+				continue
+			}
+			nameStart := lt + 2
+			p := nameStart + 1
+			for p < n && !isTagNameBoundaryDOM(html[p]) {
+				p++
+			}
+			if p >= n {
+				break
+			}
+			closeName := asciiLowerString(html[nameStart:p])
+			gtRel := strings.IndexByte(html[p:], '>')
+			if gtRel < 0 {
+				break
+			}
+			i = p + gtRel + 1
+
+			isVoid := voidTagsDOM[closeName] || (closeName == "image" && !isInForeignContextDOM(stack))
+			if overflowDepth > 0 {
+				if !isVoid {
+					overflowDepth--
+				}
+				continue
+			}
+			if isVoid {
+				if closeName == "br" && nodeCount < maxNodesDOM && len(stack)-1 < maxDepthDOM {
+					appendChildLinearDOM(stack[len(stack)-1], &domNodeDOM{kind: nodeElementDOM, name: "br"})
+					nodeCount++
+				}
+				continue
+			}
+			isTableTag := tableStructureTagsDOM[closeName]
+			foundIdx := -1
+			for sIdx := len(stack) - 1; sIdx >= 1; sIdx-- {
+				curName := stack[sIdx].name
+				if curName == closeName {
+					foundIdx = sIdx
+					break
+				}
+				if !isTableTag && (curName == "table" || curName == "td" || curName == "th" || curName == "template") {
+					break
+				}
+			}
+			if foundIdx >= 1 {
+				stack = stack[:foundIdx]
+			}
+			continue
+		}
+		if !isASCIIAlphaDOM(c1) {
+			k := lt + 1
+			for k < n && html[k] == '<' {
+				if k+1 < n {
+					nxt := html[k+1]
+					if isASCIIAlphaDOM(nxt) || nxt == '/' || nxt == '!' || nxt == '?' {
+						break
+					}
+				}
+				k++
+			}
+			emitText(html[lt:k], false)
+			i = k
+			continue
+		}
+
+		nameStart := lt + 1
+		p := nameStart + 1
+		for p < n && !isTagNameBoundaryDOM(html[p]) {
+			p++
+		}
+		if p >= n {
+			break
+		}
+		tagName := asciiLowerString(html[nameStart:p])
+		inForeign := isInForeignContextDOM(stack)
+		if tagName == "image" && !inForeign {
+			tagName = "img"
+		}
+		isVoid := voidTagsDOM[tagName]
+
+		if overflowDepth > 0 || len(stack)-1 >= maxDepthDOM {
+			if overflowDepth == 0 {
+				overflowInForeign = inForeign
+			}
+			_, _, selfClosing, afterGt, ok := parseOpenTagAttribsDOM(html, p)
+			if !ok {
+				break
+			}
+			i = afterGt
+			if isVoid {
+				continue
+			}
+			if !(selfClosing && overflowInForeign) {
+				overflowDepth++
+			}
+			overflowEvents++
+			if overflowEvents >= maxOverflowTagEventsDOM {
+				halted = true
+				break
+			}
+			continue
+		}
+
+		attribs, order, selfClosing, afterGt, ok := parseOpenTagAttribsDOM(html, p)
+		if !ok {
+			break
+		}
+		i = afterGt
+
+		autoCloseImplicitOpenTagsDOM(&stack, tagName)
+		if nodeCount >= maxNodesDOM {
+			halted = true
+			break
+		}
+		el := &domNodeDOM{
+			kind:      nodeElementDOM,
+			name:      tagName,
+			attribs:   attribs,
+			attrOrder: order,
+		}
+		appendChildLinearDOM(stack[len(stack)-1], el)
+		nodeCount++
+
+		if isVoid || (selfClosing && (inForeign || tagName == "svg" || tagName == "math")) {
+			continue
+		}
+		stack = append(stack, el)
+
+		switch tagName {
+		case "plaintext":
+			if i < n {
+				emitText(html[i:], false)
+			}
+			i = n
+		case "script", "style", "xmp":
+			innerEnd, afterClose := scanRawElementCloseDOM(html, i, tagName)
+			if innerEnd > i {
+				emitText(html[i:innerEnd], false)
+			}
+			i = afterClose
+			if len(stack) > 1 && stack[len(stack)-1] == el {
+				stack = stack[:len(stack)-1]
+			}
+		case "textarea", "title":
+			innerEnd, afterClose := scanRawElementCloseDOM(html, i, tagName)
+			if innerEnd > i {
+				emitText(html[i:innerEnd], true)
+			}
+			i = afterClose
+			if len(stack) > 1 && stack[len(stack)-1] == el {
+				stack = stack[:len(stack)-1]
+			}
+		}
+	}
+
+	for _, tn := range coalescedOrder {
+		tn.data = string(coalescedBufs[tn])
+	}
+	return root
+}
+
+func walkSubtreeElementsDOM(root *domNodeDOM, budget *visitBudgetDOM, visit func(el *domNodeDOM) walkDirectiveDOM) {
+	if budget.remaining <= 0 {
+		return
+	}
+	stack := make([]*domNodeDOM, 0, len(root.children))
+	for i := len(root.children) - 1; i >= 0; i-- {
+		stack = append(stack, root.children[i])
+	}
+	for len(stack) > 0 {
+		if budget.remaining <= 0 {
+			return
+		}
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if cur.kind != nodeElementDOM {
+			continue
+		}
+		budget.remaining--
+		dir := visit(cur)
+		if dir == walkStopDOM {
+			return
+		}
+		if dir == walkSkipDOM {
+			continue
+		}
+		for i := len(cur.children) - 1; i >= 0; i-- {
+			stack = append(stack, cur.children[i])
+		}
+	}
+}
+
+func chargeSerializeBudgetDOM(nodes []*domNodeDOM, budget *visitBudgetDOM) bool {
+	if budget.remaining <= 0 {
+		return false
+	}
+	stack := make([]*domNodeDOM, 0, len(nodes))
+	for i := len(nodes) - 1; i >= 0; i-- {
+		stack = append(stack, nodes[i])
+	}
+	count := 0
+	for len(stack) > 0 {
+		if budget.remaining <= 0 || count >= maxSerializeNodesPerCallDOM {
+			return false
+		}
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		budget.remaining--
+		count++
+		if cur.kind == nodeElementDOM || cur.kind == nodeDocumentDOM {
+			for i := len(cur.children) - 1; i >= 0; i-- {
+				stack = append(stack, cur.children[i])
+			}
+		}
+	}
+	return true
+}
+
+type serializeStepDOM struct {
+	node       *domNodeDOM
+	closingTag string
+}
+
+func serializeNodesDOM(nodes []*domNodeDOM) string {
+	var sb strings.Builder
+	stack := make([]serializeStepDOM, 0, len(nodes))
+	for i := len(nodes) - 1; i >= 0; i-- {
+		stack = append(stack, serializeStepDOM{node: nodes[i]})
+	}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if cur.closingTag != "" {
+			sb.WriteString("</")
+			sb.WriteString(cur.closingTag)
+			sb.WriteByte('>')
+			continue
+		}
+		nd := cur.node
+		switch nd.kind {
+		case nodeDocumentDOM:
+			for i := len(nd.children) - 1; i >= 0; i-- {
+				stack = append(stack, serializeStepDOM{node: nd.children[i]})
+			}
+		case nodeTextDOM:
+			if nd.parent != nil && nd.parent.kind == nodeElementDOM && rawTextSerializerParentsDOM[nd.parent.name] {
+				sb.WriteString(nd.data)
+			} else {
+				for i := 0; i < len(nd.data); i++ {
+					switch nd.data[i] {
+					case '&':
+						sb.WriteString("&amp;")
+					case '<':
+						sb.WriteString("&lt;")
+					case '>':
+						sb.WriteString("&gt;")
+					default:
+						sb.WriteByte(nd.data[i])
+					}
+				}
+			}
+		case nodeElementDOM:
+			sb.WriteByte('<')
+			sb.WriteString(nd.name)
+			for _, k := range nd.attrOrder {
+				v := nd.attribs[k]
+				sb.WriteByte(' ')
+				sb.WriteString(k)
+				sb.WriteString(`="`)
+				for i := 0; i < len(v); i++ {
+					switch v[i] {
+					case '&':
+						sb.WriteString("&amp;")
+					case '"':
+						sb.WriteString("&quot;")
+					default:
+						sb.WriteByte(v[i])
+					}
+				}
+				sb.WriteByte('"')
+			}
+			sb.WriteByte('>')
+			if voidTagsDOM[nd.name] {
+				continue
+			}
+			stack = append(stack, serializeStepDOM{closingTag: nd.name})
+			for i := len(nd.children) - 1; i >= 0; i-- {
+				stack = append(stack, serializeStepDOM{node: nd.children[i]})
+			}
+		}
+	}
+	return sb.String()
+}
+
+func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
+	if n == nil || n.node == nil || limit <= 0 || n.budget == nil || n.budget.remaining <= 0 {
+		return nil
+	}
+	cappedLimit := limit
+	if cappedLimit > maxSelectLimitDOM {
+		cappedLimit = maxSelectLimitDOM
+	}
+	chains, ok := parseSelectorDOM(selector)
+	if !ok {
+		return nil
+	}
+	memosByChain := make([]chainMemoDOM, len(chains))
+	for g, c := range chains {
+		stepMaps := make([]map[*domNodeDOM]bool, len(c))
+		ancMaps := make([]map[*domNodeDOM]bool, len(c))
+		for sIdx := range c {
+			stepMaps[sIdx] = make(map[*domNodeDOM]bool)
+			ancMaps[sIdx] = make(map[*domNodeDOM]bool)
+		}
+		memosByChain[g] = chainMemoDOM{step: stepMaps, anc: ancMaps}
+	}
+	results := make([]*htmlNode, 0, 8)
+	walkSubtreeElementsDOM(n.node, n.budget, func(el *domNodeDOM) walkDirectiveDOM {
+		for g, steps := range chains {
+			if matchesChainAtStepDOM(el, steps, len(steps)-1, n.node, &memosByChain[g]) {
+				results = append(results, &htmlNode{tag: el.name, node: el, budget: n.budget})
+				if len(results) >= cappedLimit {
+					return walkStopDOM
+				}
+				break
+			}
+		}
+		return walkContinueDOM
+	})
+	return results
+}
+
+func (n *htmlNode) first(selector string) *htmlNode {
+	hits := n.selectNodes(selector, 1)
+	if len(hits) > 0 {
+		return hits[0]
+	}
+	return nil
+}
+
+func (n *htmlNode) text(subSelector ...string) string {
+	if n == nil || n.node == nil || n.budget == nil {
+		return ""
+	}
+	if len(subSelector) > 0 {
+		target := n.first(subSelector[0])
+		if target == nil {
+			return ""
+		}
+		return target.text()
+	}
+	return extractCleanNodeTextDOM(n.node, n.budget)
+}
+
+func (n *htmlNode) innerHTML(subSelector ...string) string {
+	if n == nil || n.node == nil || n.budget == nil {
+		return ""
+	}
+	if len(subSelector) > 0 {
+		target := n.first(subSelector[0])
+		if target == nil {
+			return ""
+		}
+		return target.innerHTML()
+	}
+	if len(n.node.children) == 0 {
+		return ""
+	}
+	if !chargeSerializeBudgetDOM(n.node.children, n.budget) {
+		return ""
+	}
+	return serializeNodesDOM(n.node.children)
+}
+
+func (n *htmlNode) attrOrEmpty(name string) string {
+	if n == nil || n.node == nil || n.node.kind != nodeElementDOM || name == "" || n.node.attribs == nil {
+		return ""
+	}
+	return n.node.attribs[asciiLowerString(name)]
+}
+
+func (n *htmlNode) attrOf(subSelector, name string) string {
+	target := n.first(subSelector)
+	if target == nil {
+		return ""
+	}
+	return target.attrOrEmpty(name)
+}
+
+func parseHTMLDoc(rawHTML string, maxChars int) *htmlDoc {
+	effectiveMax := MaxHTMLBytes
+	if maxChars > 0 && maxChars < effectiveMax {
+		effectiveMax = maxChars
+	}
+	safeHTML := rawHTML
+	if len(safeHTML) > effectiveMax {
+		cut := effectiveMax
+		floor := effectiveMax - 3
+		if floor < 0 {
+			floor = 0
+		}
+		for cut > floor && (safeHTML[cut]&0xC0) == 0x80 {
+			cut--
+		}
+		safeHTML = safeHTML[:cut]
+	}
+	safeHTML = stripNULAndZeroEntitiesDOM(safeHTML)
+	root := buildBoundedDocumentDOM(safeHTML)
+	return &htmlDoc{
+		htmlNode: htmlNode{
+			node:   root,
+			budget: &visitBudgetDOM{remaining: maxDocTotalVisitsDOM},
+		},
+	}
+}
+
+// ── Markdown Clean Presets (`ietf_rfc`, `jsr_io`, `mediawiki`) ──────────────────────────────────
+
+func stripTagsPreservingNewlinesLinear(s string) string {
+	if strings.IndexByte(s, '<') < 0 {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	i := 0
+	n := len(s)
+	for i < n {
+		if s[i] != '<' {
+			sb.WriteByte(s[i])
+			i++
+			continue
+		}
+		gtRel := strings.IndexByte(s[i+1:], '>')
+		if gtRel < 0 {
+			sb.WriteString(s[i:])
+			break
+		}
+		i += 1 + gtRel + 1
+	}
+	return sb.String()
+}
+
+func collapseExcessBlankLines(s string) string {
+	if !strings.Contains(s, "\n\n\n") {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	nlRun := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\n' {
+			nlRun++
+			if nlRun <= 2 {
+				sb.WriteByte('\n')
+			}
+			continue
+		}
+		nlRun = 0
+		sb.WriteByte(s[i])
+	}
+	return sb.String()
+}
+
+func stripMediaWikiInlineLinks(ln string) string {
+	if !strings.Contains(ln, "](") || strings.IndexByte(ln, ')') < 0 {
+		return ln
+	}
+	if !strings.Contains(ln, "wikidata.org/wiki/Special:EntityPage/") &&
+		!strings.Contains(ln, "action=edit") &&
+		!strings.Contains(ln, "#cite_note") &&
+		!strings.Contains(ln, "#cite_ref") &&
+		!strings.Contains(ln, "Wikipedia:Citation_needed") &&
+		!strings.Contains(ln, "Wikipedia:Please_clarify") &&
+		!strings.Contains(ln, "Wikipedia:Disputed_statement") {
+		return ln
+	}
+
+	var out strings.Builder
+	lastEmit := 0
+	searchPos := 0
+	n := len(ln)
+	rxWiki := reMWWikidataHref()
+	rxCiteHref := reMWCiteHref()
+	rxCiteLbl := reMWCiteLabel()
+
+	for searchPos < n {
+		midRel := strings.Index(ln[searchPos:], "](")
+		if midRel < 0 {
+			break
+		}
+		mid := searchPos + midRel
+		scanCap := mid + 2050
+		if scanCap > n {
+			scanCap = n
+		}
+		parenDepth := 1
+		endParen := -1
+		nextMid := -1
+		for p := mid + 2; p < scanCap; p++ {
+			ch := ln[p]
+			if ch == ']' && p+1 < n && ln[p+1] == '(' {
+				nextMid = p
+				break
+			}
+			if ch == '(' {
+				parenDepth++
+			} else if ch == ')' {
+				parenDepth--
+				if parenDepth == 0 {
+					endParen = p
+					break
+				}
+			}
+		}
+		if nextMid >= 0 {
+			searchPos = nextMid
+			continue
+		}
+		if endParen < 0 {
+			if scanCap >= n {
+				break
+			}
+			searchPos = scanCap
+			continue
+		}
+
+		isDoubleClose := mid > lastEmit && ln[mid-1] == ']'
+		lblEnd := mid
+		if isDoubleClose {
+			lblEnd = mid - 1
+		}
+		minBack := lblEnd - 66
+		if minBack < lastEmit {
+			minBack = lastEmit
+		}
+		openBr := -1
+		for b := lblEnd - 1; b >= minBack; b-- {
+			bc := ln[b]
+			if bc == '[' {
+				openBr = b
+				break
+			}
+			if bc == ']' {
+				break
+			}
+		}
+
+		if openBr >= 0 && lblEnd > openBr {
+			hasDoubleOpen := isDoubleClose && openBr > lastEmit && ln[openBr-1] == '['
+			if !isDoubleClose || hasDoubleOpen {
+				openStart := openBr
+				if hasDoubleOpen {
+					openStart = openBr - 1
+				}
+				label := ln[openBr+1 : lblEnd]
+				href := ln[mid+2 : endParen]
+				lowHref := asciiLowerString(href)
+				isWikidataSitelink := !hasDoubleOpen && rxWiki.MatchString(href)
+				isActionEdit := strings.Contains(lowHref, "?action=edit") || strings.Contains(lowHref, "&action=edit")
+				isCiteLink := rxCiteHref.MatchString(href) && rxCiteLbl.MatchString(label)
+				if isWikidataSitelink || isActionEdit || isCiteLink {
+					cutStart := openStart
+					if isWikidataSitelink || isActionEdit {
+						for cutStart > lastEmit && (ln[cutStart-1] == ' ' || ln[cutStart-1] == '\t') {
+							cutStart--
+						}
+					}
+					out.WriteString(ln[lastEmit:cutStart])
+					lastEmit = endParen + 1
+					searchPos = endParen + 1
+					continue
+				}
+			}
+		}
+		searchPos = endParen + 1
+	}
+	if lastEmit == 0 {
+		return ln
+	}
+	out.WriteString(ln[lastEmit:])
+	return out.String()
+}
+
+func stripMediaWikiUnlinkedBrackets(ln string) string {
+	var sb strings.Builder
+	sb.Grow(len(ln))
+	n := len(ln)
+	last := 0
+	i := 0
+	rxEdit := reMWInlineEditLabel()
+	rxNum := reMWInlineNumNote()
+	for i < n {
+		rel := strings.IndexByte(ln[i:], '[')
+		if rel < 0 {
+			break
+		}
+		openIdx := i + rel
+		closeRel := strings.IndexByte(ln[openIdx+1:], ']')
+		if closeRel < 0 {
+			break
+		}
+		closeIdx := openIdx + 1 + closeRel
+		if innerOpen := strings.IndexByte(ln[openIdx+1:closeIdx], '['); innerOpen >= 0 {
+			i = openIdx + 1 + innerOpen
+			continue
+		}
+		afterIdx := closeIdx + 1
+		followedByLink := afterIdx < n && (ln[afterIdx] == '(' || ln[afterIdx] == ':')
+		token := ln[openIdx:afterIdx]
+		innerTrimmed := strings.Trim(ln[openIdx+1:closeIdx], " \t")
+		if !followedByLink {
+			if innerTrimmed == "" || rxEdit.MatchString(token) {
+				cutStart := openIdx
+				for cutStart > last && (ln[cutStart-1] == ' ' || ln[cutStart-1] == '\t') {
+					cutStart--
+				}
+				sb.WriteString(ln[last:cutStart])
+				last = afterIdx
+				i = afterIdx
+				continue
+			}
+			if rxNum.MatchString(token) {
+				sb.WriteString(ln[last:openIdx])
+				last = afterIdx
+				i = afterIdx
+				continue
+			}
+		}
+		i = afterIdx
+	}
+	if last == 0 {
+		return ln
+	}
+	sb.WriteString(ln[last:])
+	return sb.String()
+}
+
+func cleanMediaWikiMarkdown(rawMD string) string {
+	bounded := rawMD
+	if len(bounded) > MaxHTMLBytes {
+		bounded = bounded[:MaxHTMLBytes]
+	}
+	lines := strings.Split(bounded, "\n")
+	out := make([]string, 0, len(lines))
+	inFence := false
+	var fenceChar byte
+	fenceLen := 0
+	rxFence := reMWFenceLine()
+	rxFooter := reMWFooterHeading()
+	rxChrome := reMWChromeLine()
+	rxJump := reMWJumpLine()
+	rxWikiLn := reMWWikidataLine()
+	rxTagline := reMWTagline()
+	rxLang := reMWLangCount()
+	rxChecked := reMWCheckedLine()
+	rxFnCaret := reMWFootnoteCaret()
+
+	for i, rawLn := range lines {
+		ln := rawLn
+		trimmed := strings.TrimSpace(ln)
+		if trimmed == "" {
+			out = append(out, "")
+			continue
+		}
+		if len(ln) <= 4096 {
+			if fm := rxFence.FindStringSubmatch(ln); len(fm) == 3 {
+				ticks := fm[1]
+				rest := fm[2]
+				if !inFence {
+					if !(ticks[0] == '`' && strings.IndexByte(rest, '`') >= 0) {
+						inFence = true
+						fenceChar = ticks[0]
+						fenceLen = len(ticks)
+						out = append(out, ln)
+						continue
+					}
+				} else if ticks[0] == fenceChar && len(ticks) >= fenceLen && strings.Trim(rest, " \t") == "" {
+					inFence = false
+					fenceChar = 0
+					fenceLen = 0
+					out = append(out, ln)
+					continue
+				}
+			}
+		}
+		if inFence {
+			out = append(out, ln)
+			continue
+		}
+		if len(trimmed) <= 256 && rxFooter.MatchString(trimmed) {
+			break
+		}
+		if !strings.HasPrefix(trimmed, "|") && len(trimmed) <= 512 {
+			if rxChrome.MatchString(trimmed) ||
+				rxJump.MatchString(trimmed) ||
+				rxWikiLn.MatchString(trimmed) ||
+				rxTagline.MatchString(trimmed) ||
+				rxLang.MatchString(trimmed) ||
+				(i < 40 && rxChecked.MatchString(trimmed)) {
+				continue
+			}
+		}
+		if strings.IndexByte(ln, '[') >= 0 && strings.IndexByte(ln, ']') >= 0 {
+			ln = stripMediaWikiInlineLinks(ln)
+			ln = stripMediaWikiUnlinkedBrackets(ln)
+		}
+		retrimmed := strings.TrimSpace(ln)
+		if strings.HasPrefix(retrimmed, "^") {
+			caretIdx := strings.IndexByte(ln, '^')
+			p := caretIdx + 1
+			for p < len(ln) && (ln[p] == ' ' || ln[p] == '\t') {
+				p++
+			}
+			if p > caretIdx+1 {
+				restAfterCaret := ln[p:]
+				if fnLoc := rxFnCaret.FindStringIndex(restAfterCaret); fnLoc != nil {
+					ln = "^ " + restAfterCaret[fnLoc[1]:]
+				} else {
+					k := 0
+					letterCount := 0
+					for k+1 < len(restAfterCaret) {
+						lc := restAfterCaret[k] | 32
+						sc := restAfterCaret[k+1]
+						if lc >= 'a' && lc <= 'z' && (sc == ' ' || sc == '\t') {
+							letterCount++
+							k += 2
+							for k < len(restAfterCaret) && (restAfterCaret[k] == ' ' || restAfterCaret[k] == '\t') {
+								k++
+							}
+						} else {
+							break
+						}
+					}
+					if letterCount >= 2 {
+						ln = "^ " + restAfterCaret[k:]
+					}
+				}
+			}
+		}
+		if trimmed != "" && strings.TrimSpace(ln) == "" {
+			continue
+		}
+		out = append(out, ln)
+	}
+	return strings.TrimSpace(collapseExcessBlankLines(strings.Join(out, "\n")))
+}
+
+func runCleanPresetHTML(preset string, ctx *htmlReadContext, hooks *SanitizerHooks) *Document {
+	switch preset {
+	case "ietf_rfc":
+		preBlocks := findAllElementInnersLinear(ctx.rawHTML, "pre", func(a string) bool {
+			return attrHasTokenLinear(a, "class", "newpage")
+		}, 400)
+		var sourceText string
+		if len(preBlocks) > 0 {
+			parts := make([]string, len(preBlocks))
+			for i, inner := range preBlocks {
+				parts[i] = stdhtml.UnescapeString(stripTagsPreservingNewlinesLinear(inner))
+			}
+			sourceText = strings.Join(parts, "\n")
+		} else {
+			sourceText = ctx.getMD()
+		}
+		if len(strings.TrimSpace(sourceText)) < 80 {
+			return nil
+		}
+		norm := strings.ReplaceAll(strings.ReplaceAll(sourceText, "\r\n", "\n"), "\f", "\n")
+		cleanedLines := make([]string, 0, 512)
+		rxFooter := reIETFPageFooter()
+		rxHeader := reIETFRFCHeader()
+		rxSec := reIETFSection()
+		for _, rawLine := range strings.Split(norm, "\n") {
+			rTrim := strings.TrimRight(rawLine, " \t\r")
+			if strings.HasSuffix(rTrim, "]") && rxFooter.MatchString(rTrim) {
+				continue
+			}
+			fullTrim := strings.TrimLeft(rTrim, " \t")
+			if strings.HasPrefix(fullTrim, "RFC ") && strings.Contains(fullTrim, "  ") && rxHeader.MatchString(fullTrim) {
+				continue
+			}
+			if rawLine == fullTrim && len(fullTrim) > 2 && fullTrim[0] >= '0' && fullTrim[0] <= '9' {
+				if secMatch := rxSec.FindStringSubmatch(fullTrim); len(secMatch) == 3 {
+					safeSecTitle := escapeMarkdownBrackets(sanitizeMetaField(secMatch[2], hooks))
+					depth := strings.Count(secMatch[1], ".") + 2
+					if depth > 4 {
+						depth = 4
+					}
+					cleanedLines = append(cleanedLines, fmt.Sprintf("\n%s %s. %s\n", strings.Repeat("#", depth), secMatch[1], safeSecTitle))
+					continue
+				}
+			}
+			safeLine := escapeUnescapedMarkdownBrackets(rawLine)
+			safeLine = escapeDangerousRawHTMLInLine(safeLine)
+			trimmedSafe := strings.TrimLeft(safeLine, " \t")
+			if strings.HasPrefix(trimmedSafe, "#") {
+				leadingLen := len(safeLine) - len(trimmedSafe)
+				safeLine = safeLine[:leadingLen] + `\` + trimmedSafe
+			}
+			cleanedLines = append(cleanedLines, safeLine)
+		}
+		md := strings.TrimSpace(collapseExcessBlankLines(strings.Join(cleanedLines, "\n")))
+		rawTitle, _ := findElementInnerLinear(ctx.rawHTML, "title", nil, 0)
+		title := sanitizeMetaField(stripTagsInlineLinear(rawTitle), hooks)
+		if title != "" && !strings.HasPrefix(md, "# ") {
+			md = "# " + escapeMarkdownBrackets(title) + "\n\n" + md
+		}
+		return &Document{Title: title, Markdown: md}
+
+	case "jsr_io":
+		curMD := ctx.getMD()
+		if curMD == "" {
+			return nil
+		}
+		body := curMD
+		skipIdx := strings.Index(strings.ToLower(body), "skip to main content")
+		if skipIdx != -1 && skipIdx < 1500 {
+			if h1Rel := strings.Index(body[skipIdx:], "\n# "); h1Rel != -1 {
+				h1Idx := skipIdx + h1Rel
+				lineStart := strings.LastIndexByte(body[:skipIdx], '\n')
+				if lineStart == -1 {
+					body = body[h1Idx:]
+				} else {
+					body = body[:lineStart] + body[h1Idx:]
+				}
+			}
+		}
+		var outLines []string
+		rxPub := reJSRPublished()
+		for _, ln := range strings.Split(body, "\n") {
+			tr := strings.TrimSpace(ln)
+			if rxPub.MatchString(tr) {
+				continue
+			}
+			if (strings.HasPrefix(tr, "[Overview](") || strings.HasPrefix(tr, "Overview")) &&
+				(strings.Contains(tr, "Docs") || strings.Contains(tr, "Versions") || strings.Contains(tr, "Score")) {
+				continue
+			}
+			outLines = append(outLines, ln)
+		}
+		cleaned := strings.TrimSpace(collapseExcessBlankLines(strings.Join(outLines, "\n")))
+		if cleaned != "" && cleaned != strings.TrimSpace(curMD) {
+			return &Document{Markdown: cleaned}
+		}
+		return nil
+
+	case "mediawiki":
+		headSlice := ctx.rawHTML
+		if len(headSlice) > 4000 {
+			headSlice = headSlice[:4000]
+		}
+		if !strings.HasSuffix(ctx.host, ".wikipedia.org") &&
+			ctx.host != "wiki.archlinux.org" &&
+			!reMediaWikiGen().MatchString(headSlice) {
+			return nil
+		}
+		curMD := ctx.getMD()
+		cleaned := cleanMediaWikiMarkdown(curMD)
+		if cleaned != "" && (len(cleaned) != len(curMD) || cleaned != strings.TrimSpace(curMD)) {
+			return &Document{Markdown: cleaned}
+		}
+		return nil
+	default:
+		return nil
+	}
+}

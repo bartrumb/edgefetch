@@ -22,3 +22,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/finalsite_html
+    justification: Requires >180 KiB post-header Finalsite /fs/ marker scan and multi-element fsCalendar/fsResource card extraction.

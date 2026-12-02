@@ -400,7 +400,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		hasArray := false
 		if sec.ParallelArrays != nil {
 			hasArray = true
-			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, sec.Limit)
+			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, MaxCollectionItems)
 			rawSourceLen = len(rawArr)
 		} else if sec.ObjectEntries != nil {
 			rawArr, rawSourceLen = extractObjectEntries(rootObj, sec.ObjectEntries)
@@ -642,6 +642,21 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						}
 						if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 							continue
+						}
+						for _, lv := range sec.CollectLinkVars {
+							pushLink(rowLookup(lv))
+						}
+						if len(secRecordKeys) > 0 {
+							rec := make(map[string]any, len(secRecordKeys))
+							for _, rk := range secRecordKeys {
+								val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
+								if val != "" || sec.KeepEmptyRecordFields {
+									rec[rk] = val
+								}
+							}
+							if len(rec) > 0 {
+								collectedRecords = append(collectedRecords, rec)
+							}
 						}
 						rendered := expandSafeMarkdownTemplate(sec.ItemTemplate, rowLookup, func(k string) bool {
 							if _, has := itemMap[k]; has {
@@ -1332,7 +1347,13 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 	}
 	if pag.TotalPath != "" {
 		if tf, ok := ValueToFloat(GetByDotPath(rootObj, pag.TotalPath)); ok && tf >= 0 {
-			cand := int(tf)
+			const maxSafePaginationInt = 2147483647 // cross-arch deterministic ceiling (`amd64` + 32-bit `wasm`)
+			var cand int
+			if tf >= maxSafePaginationInt {
+				cand = maxSafePaginationInt
+			} else {
+				cand = int(math.Round(tf))
+			}
 			if !hasTotal || cand > tot {
 				tot = cand
 				hasTotal = true
@@ -1445,7 +1466,12 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 			val = formatUSDCompact(raw)
 		case "int_comma":
 			if f, ok := ValueToFloat(raw); ok {
-				val = formatIntComma(int64(math.Round(f)))
+				if n, okI := safeRoundInt64(f); okI {
+					val = formatIntComma(n)
+				} else {
+					zeroDec := 0
+					val = FormatNumberValue(f, &NumberFormatSpec{Decimals: &zeroDec, ThousandsSep: ","})
+				}
 			}
 		case "bytes_human":
 			val = formatBytesLegacyHuman(raw)
@@ -2020,6 +2046,15 @@ func detectFenceLang(filePath string) (string, bool) {
 	if mapped, ok := codeFenceLangMap[ext]; ok {
 		return mapped, false
 	}
+	if len(ext) > 32 {
+		return "", false
+	}
+	for i := 0; i < len(ext); i++ {
+		c := ext[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '+') {
+			return "", false
+		}
+	}
 	return ext, false
 }
 
@@ -2203,11 +2238,17 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	doc.Description = sanitizeMetaField(doc.Description, hooks)
 	doc.Author = sanitizeMetaField(doc.Author, hooks)
 	doc.PublishedTime = sanitizeMetaField(doc.PublishedTime, hooks)
+	doc.NextCursor = sanitizeMetaField(doc.NextCursor, hooks)
 	doc.Markdown = sanitizeMarkdownBody(doc.Markdown, hooks)
 	for _, rec := range doc.Records {
 		for k, v := range rec {
 			if sv, ok := v.(string); ok && sv != "" {
-				rec[k] = enforceStandaloneMetaInvariants(sv)
+				cleaned := enforceStandaloneRecordStringInvariants(sv)
+				if cleaned == "" {
+					delete(rec, k)
+				} else {
+					rec[k] = cleaned
+				}
 			}
 		}
 	}
@@ -2293,19 +2334,111 @@ func sanitizeMetaStandalone(s string) string {
 		res = decodeSafeProseEntitiesPreservingLt(res)
 	}
 	res = stripInvisibleSmugglingChars(res)
+	if hasExecutableURISchemePrefix(res) {
+		return ""
+	}
 	res = neutralizeUnsafeMarkdownLinksLinear(res)
 	res = strings.ReplaceAll(res, "<", "&lt;")
 	return strings.Join(strings.Fields(res), " ")
+}
+
+func truncateUTF8BytesSafe(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut]
+}
+
+func hasExecutableURISchemePrefix(s string) bool {
+	probe := strings.TrimSpace(s)
+	if probe == "" {
+		return false
+	}
+	if len(probe) > 4096 {
+		probe = probe[:4096]
+	}
+	if strings.IndexByte(probe, '&') >= 0 {
+		probe = stdhtml.UnescapeString(probe)
+	}
+	if strings.IndexByte(probe, '%') >= 0 {
+		if unesc, err := url.PathUnescape(probe); err == nil {
+			probe = unesc
+		}
+	}
+	if strings.IndexByte(probe, '&') >= 0 {
+		probe = stdhtml.UnescapeString(probe)
+	}
+	var compact [64]byte
+	cLen := 0
+	for i := 0; i < len(probe) && cLen < len(compact); i++ {
+		b := probe[i]
+		if b <= 0x20 || b == 0x7f || b == '\\' {
+			continue
+		}
+		if b >= 0x80 {
+			r, w := utf8.DecodeRuneInString(probe[i:])
+			if isSmugglingOrInvisibleRune(r) {
+				i += w - 1
+				continue
+			}
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 32
+		}
+		compact[cLen] = b
+		cLen++
+	}
+	norm := string(compact[:cLen])
+	return strings.HasPrefix(norm, "javascript:") ||
+		strings.HasPrefix(norm, "vbscript:") ||
+		strings.HasPrefix(norm, "data:text/html") ||
+		strings.HasPrefix(norm, "data:application/xhtml") ||
+		strings.HasPrefix(norm, "data:image/svg+xml") ||
+		strings.HasPrefix(norm, "file:") ||
+		strings.HasPrefix(norm, "blob:")
 }
 
 func enforceStandaloneMetaInvariants(s string) string {
 	if s == "" {
 		return ""
 	}
+	s = truncateUTF8BytesSafe(s, 4096)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
 	clean := stripInvisibleSmugglingChars(s)
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
 	if strings.IndexByte(clean, '<') < 0 &&
 		strings.IndexByte(clean, '\r') < 0 && strings.IndexByte(clean, '\n') < 0 &&
-		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") {
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
+		return clean
+	}
+	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
+	return strings.Join(strings.Fields(clean), " ")
+}
+
+func enforceStandaloneRecordStringInvariants(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = truncateUTF8BytesSafe(s, MaxScalarOutputBytes)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
+	clean := stripInvisibleSmugglingChars(s)
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
+	if strings.IndexByte(clean, '<') < 0 &&
+		strings.IndexByte(clean, '\r') < 0 && strings.IndexByte(clean, '\n') < 0 &&
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
 	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
@@ -2426,9 +2559,11 @@ func stripInvisibleSmugglingChars(s string) string {
 
 func isSmugglingOrInvisibleRune(r rune) bool {
 	if r == 0x00AD || r == 0x034F || r == 0x061C ||
+		r == 0x115F || r == 0x1160 || r == 0x3164 || r == 0xFFA0 ||
+		(r >= 0x180B && r <= 0x180F) ||
 		(r >= 0x200B && r <= 0x200F) ||
 		(r >= 0x202A && r <= 0x202E) ||
-		(r >= 0x2060 && r <= 0x2069) ||
+		(r >= 0x2060 && r <= 0x206F) ||
 		r == 0xFEFF ||
 		(r >= 0xFE00 && r <= 0xFE0F) ||
 		(r >= 0xFFF9 && r <= 0xFFFB) ||
@@ -2531,29 +2666,70 @@ func isBlankASCIILine(s string) bool {
 	return true
 }
 
-func escapeDangerousRawHTMLInLine(line string) string {
+func detectListMarkerContentIndent(ln string) int {
+	lead := 0
+	for lead < len(ln) && lead < 4 && ln[lead] == ' ' {
+		lead++
+	}
+	if lead >= len(ln) {
+		return 0
+	}
+	rest := ln[lead:]
+	if len(rest) >= 2 && (rest[0] == '-' || rest[0] == '*' || rest[0] == '+') && (rest[1] == ' ' || rest[1] == '\t') {
+		spaces := 1
+		for 1+spaces < len(rest) && spaces < 4 && rest[1+spaces] == ' ' {
+			spaces++
+		}
+		return lead + 1 + spaces
+	}
+	d := 0
+	for d < len(rest) && d < 9 && rest[d] >= '0' && rest[d] <= '9' {
+		d++
+	}
+	if d > 0 && d+1 < len(rest) && (rest[d] == '.' || rest[d] == ')') && (rest[d+1] == ' ' || rest[d+1] == '\t') {
+		spaces := 1
+		for d+1+spaces < len(rest) && spaces < 4 && rest[d+1+spaces] == ' ' {
+			spaces++
+		}
+		return lead + d + 1 + spaces
+	}
+	return 0
+}
+
+func escapeDangerousRawHTMLInLineWithState(line string, disallowCodeSpans bool) (string, bool) {
 	firstLt := strings.IndexByte(line, '<')
 	hasInline := strings.Contains(line, "](")
 	hasRef := strings.Contains(line, "]:")
-	if firstLt < 0 && !hasInline && !hasRef && !strings.Contains(line, "//") {
-		return line
+	hasTick := strings.IndexByte(line, '`') >= 0
+	if firstLt < 0 && !hasInline && !hasRef && !strings.Contains(line, "//") && !hasTick {
+		return line, false
 	}
+	sawUnclosedBacktick := false
 	out := line
-	if firstLt >= 0 {
+	if firstLt >= 0 || hasTick {
 		var sb strings.Builder
-		sb.Grow(len(line) + 8)
+		if firstLt >= 0 {
+			sb.Grow(len(line) + 8)
+		}
 		i := 0
 		n := len(line)
 		var scannedByLen [32]int
 		for i < n {
 			ch := line[i]
 			if ch == '`' {
+				if isBackslashEscapedAt(line, i) {
+					if firstLt >= 0 {
+						sb.WriteByte('`')
+					}
+					i++
+					continue
+				}
 				tEnd := i + 1
 				for tEnd < n && line[tEnd] == '`' {
 					tEnd++
 				}
 				tickLen := tEnd - i
-				if tickLen < 32 {
+				if !disallowCodeSpans && tickLen < 32 {
 					search := tEnd
 					if scannedByLen[tickLen] > search {
 						search = scannedByLen[tickLen]
@@ -2566,6 +2742,10 @@ func escapeDangerousRawHTMLInLine(line string) string {
 							break
 						}
 						hit := search + rel
+						if isBackslashEscapedAt(line, hit) {
+							search = hit + 1
+							continue
+						}
 						cEnd := hit + 1
 						for cEnd < n && line[cEnd] == '`' {
 							cEnd++
@@ -2579,12 +2759,17 @@ func escapeDangerousRawHTMLInLine(line string) string {
 						scannedByLen[tickLen] = cEnd
 					}
 					if closeStart >= 0 {
-						sb.WriteString(line[i : closeStart+tickLen])
+						if firstLt >= 0 {
+							sb.WriteString(line[i : closeStart+tickLen])
+						}
 						i = closeStart + tickLen
 						continue
 					}
 				}
-				sb.WriteString(line[i:tEnd])
+				sawUnclosedBacktick = true
+				if firstLt >= 0 {
+					sb.WriteString(line[i:tEnd])
+				}
 				i = tEnd
 				continue
 			}
@@ -2593,14 +2778,23 @@ func escapeDangerousRawHTMLInLine(line string) string {
 				i++
 				continue
 			}
-			sb.WriteByte(ch)
+			if firstLt >= 0 {
+				sb.WriteByte(ch)
+			}
 			i++
 		}
-		out = sb.String()
+		if firstLt >= 0 {
+			out = sb.String()
+		}
 	}
 	if hasInline || hasRef || strings.Contains(out, "//") {
 		out = neutralizeUnsafeMarkdownLinksLinear(out)
 	}
+	return out, sawUnclosedBacktick
+}
+
+func escapeDangerousRawHTMLInLine(line string) string {
+	out, _ := escapeDangerousRawHTMLInLineWithState(line, false)
 	return out
 }
 
@@ -2617,29 +2811,94 @@ func escapeDangerousRawHTMLOutsideFences(s string) string {
 	inFence := false
 	var fenceCh byte
 	fenceLen := 0
-	for i, ln := range lines {
-		lead := 0
-		for lead < len(ln) && lead < 4 && ln[lead] == ' ' {
-			lead++
+	fenceMinIndent := 0
+	activeListIndent := 0
+	inMultilineTickHazard := false
+	nonFenceStart := 0
+
+	flushNonFenceLinks := func(endIdx int) {
+		if endIdx <= nonFenceStart {
+			return
 		}
-		if lead <= 3 && lead+3 <= len(ln) {
-			c0 := ln[lead]
+		block := strings.Join(lines[nonFenceStart:endIdx], "\n")
+		if strings.Contains(block, "](") || strings.Contains(block, "]:") {
+			cleaned := neutralizeUnsafeMarkdownLinksLinear(block)
+			if cleaned != block {
+				newLines := strings.Split(cleaned, "\n")
+				if len(newLines) == endIdx-nonFenceStart {
+					copy(lines[nonFenceStart:endIdx], newLines)
+				} else {
+					lines[nonFenceStart] = cleaned
+					for j := nonFenceStart + 1; j < endIdx; j++ {
+						lines[j] = ""
+					}
+				}
+			}
+		}
+	}
+
+	for i, ln := range lines {
+		blank := isBlankASCIILine(ln)
+		allLeadSpaces := 0
+		for allLeadSpaces < len(ln) && ln[allLeadSpaces] == ' ' {
+			allLeadSpaces++
+		}
+
+		if inFence && !blank && fenceMinIndent > 0 && allLeadSpaces < fenceMinIndent {
+			// CommonMark §5.2: a fenced code block opened inside a list item closes immediately
+			// when a subsequent non-blank line dedents below the list item's required content indent!
+			inFence = false
+			fenceCh = 0
+			fenceLen = 0
+			fenceMinIndent = 0
+			activeListIndent = 0
+			nonFenceStart = i
+		}
+
+		if !inFence {
+			if blank {
+				inMultilineTickHazard = false
+			} else {
+				if activeListIndent > 0 && allLeadSpaces < activeListIndent {
+					activeListIndent = 0
+				}
+				if li := detectListMarkerContentIndent(ln); li > 0 {
+					activeListIndent = li
+					inMultilineTickHazard = false
+				}
+			}
+		}
+
+		fenceEffLead := allLeadSpaces
+		if !inFence && activeListIndent > 0 && allLeadSpaces >= activeListIndent {
+			fenceEffLead = allLeadSpaces - activeListIndent
+		} else if inFence && fenceMinIndent > 0 && allLeadSpaces >= fenceMinIndent {
+			fenceEffLead = allLeadSpaces - fenceMinIndent
+		}
+
+		if fenceEffLead <= 3 && allLeadSpaces+3 <= len(ln) {
+			c0 := ln[allLeadSpaces]
 			if c0 == '`' || c0 == '~' {
-				p := lead
+				p := allLeadSpaces
 				for p < len(ln) && ln[p] == c0 {
 					p++
 				}
-				rLen := p - lead
+				rLen := p - allLeadSpaces
 				if !inFence && rLen >= 3 && !(c0 == '`' && strings.IndexByte(ln[p:], '`') >= 0) {
+					flushNonFenceLinks(i)
 					inFence = true
 					fenceCh = c0
 					fenceLen = rLen
+					fenceMinIndent = activeListIndent
+					inMultilineTickHazard = false
 					continue
 				}
 				if inFence && c0 == fenceCh && rLen >= fenceLen && isBlankASCIILine(ln[p:]) {
 					inFence = false
 					fenceCh = 0
 					fenceLen = 0
+					fenceMinIndent = 0
+					nonFenceStart = i + 1
 					continue
 				}
 			}
@@ -2647,13 +2906,21 @@ func escapeDangerousRawHTMLOutsideFences(s string) string {
 		if inFence {
 			continue
 		}
-		lines[i] = escapeDangerousRawHTMLInLine(ln)
+		escaped, sawUnclosedTick := escapeDangerousRawHTMLInLineWithState(ln, inMultilineTickHazard)
+		lines[i] = escaped
+		if sawUnclosedTick {
+			inMultilineTickHazard = true
+		}
+	}
+	if !inFence {
+		flushNonFenceLinks(len(lines))
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
 // isDangerousLinkDestination checks decoded/unescaped link destinations for `javascript:`, `vbscript:`,
-// `data:`, `file:`, `blob:`, unknown non-http/mailto schemes, or protocol-relative `//` URLs.
+// `data:`, `file:`, `blob:`, unknown non-http/mailto schemes, scheme-without-authority (`https:javascript:...`),
+// entity/percent-padded schemes (>96 or >4096 bytes), or protocol-relative `//` URLs.
 func isDangerousLinkDestination(rawDest string) bool {
 	s := strings.TrimSpace(rawDest)
 	if len(s) >= 2 && ((s[0] == '<' && s[len(s)-1] == '>') || strings.HasPrefix(s, "&lt;")) {
@@ -2664,11 +2931,16 @@ func isDangerousLinkDestination(rawDest string) bool {
 	if s == "" || s[0] == '#' {
 		return false
 	}
-	// Unescape HTML entities & strip ASCII whitespace/control/backslashes inside scheme prefix to defeat `java&#x09;script:` / `javascript&colon;`.
-	probe := s
-	if len(probe) > 96 {
-		probe = probe[:96]
+	// If the destination exceeds the 4096-byte inline scan window, fail closed whenever any scheme/entity/escape marker is present.
+	if len(s) > 4096 {
+		if strings.IndexByte(s, ':') >= 0 || strings.IndexByte(s, '&') >= 0 || strings.IndexByte(s, '%') >= 0 || strings.Contains(s, "//") {
+			return true
+		}
+		s = s[:4096]
 	}
+	// Unescape HTML entities & percent-encoding across the full bounded destination BEFORE compacting whitespace/controls,
+	// so `&#x09;` padding or `&#x000...006a;avascript:` (>96 bytes) cannot push the scheme past a fixed prefix slice.
+	probe := s
 	if strings.IndexByte(probe, '&') >= 0 {
 		probe = stdhtml.UnescapeString(probe)
 	}
@@ -2677,12 +2949,24 @@ func isDangerousLinkDestination(rawDest string) bool {
 			probe = unesc
 		}
 	}
-	var compact [64]byte
+	// Second-pass unescape catches `&#x25;09` or `%26colon;` double-encoding tricks.
+	if strings.IndexByte(probe, '&') >= 0 {
+		probe = stdhtml.UnescapeString(probe)
+	}
+	var compact [96]byte
 	cLen := 0
 	for i := 0; i < len(probe) && cLen < len(compact); i++ {
 		b := probe[i]
 		if b <= 0x20 || b == 0x7f || b == '\\' {
 			continue
+		}
+		// Strip UTF-8 invisible/smuggling runes inside the scheme prefix if any survived.
+		if b >= 0x80 {
+			r, w := utf8.DecodeRuneInString(probe[i:])
+			if isSmugglingOrInvisibleRune(r) {
+				i += w - 1
+				continue
+			}
 		}
 		if b >= 'A' && b <= 'Z' {
 			b += 32
@@ -2696,6 +2980,17 @@ func isDangerousLinkDestination(rawDest string) bool {
 	}
 	colon := strings.IndexByte(norm, ':')
 	if colon < 0 {
+		// Reject unescaped or malformed entity references before the first path delimiter (`/`, `?`, `#`) fail-closed.
+		firstDelim := len(s)
+		for i := 0; i < len(s); i++ {
+			if s[i] == '/' || s[i] == '?' || s[i] == '#' {
+				firstDelim = i
+				break
+			}
+		}
+		if amp := strings.IndexByte(s[:firstDelim], '&'); amp >= 0 {
+			return true
+		}
 		return false
 	}
 	// If `/` or `?` or `#` appears before `:`, it is a relative path (`./foo:bar` or `/path/a:b`), not a URI scheme.
@@ -2710,8 +3005,12 @@ func isDangerousLinkDestination(rawDest string) bool {
 	}
 	scheme := norm[:colon]
 	switch scheme {
-	case "https", "http", "mailto":
-		return false
+	case "https", "http":
+		rest := norm[colon:]
+		return !(strings.HasPrefix(rest, "://") && len(rest) > 3 && rest[3] != '/')
+	case "mailto":
+		rest := norm[colon+1:]
+		return rest == "" || strings.HasPrefix(rest, "//")
 	default:
 		// Blocks `javascript`, `vbscript`, `data`, `file`, `blob`, `ws`, `wss`, `ftp`, etc. fail-closed!
 		return true
@@ -2798,6 +3097,12 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 				for k < n && (prose[k] == ' ' || prose[k] == '\t' || prose[k] == '\r') {
 					k++
 				}
+				if k < n && prose[k] == '\n' {
+					k++
+					for k < n && (prose[k] == ' ' || prose[k] == '\t' || prose[k] == '\r') {
+						k++
+					}
+				}
 				dest, tokEnd, closeParen := scanLinkDestinationBounds(prose, k, true)
 				if isDangerousLinkDestination(dest) {
 					if last == 0 {
@@ -2827,7 +3132,26 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 					if closeParen >= 0 {
 						i = closeParen + 1
 					} else {
-						i = tokEnd
+						// Advance past the rest of an over-4096-byte dangerous inline link on this line in O(1) amortized time.
+						p := tokEnd
+						depth := 1
+						for p < n && prose[p] != '\n' {
+							if prose[p] == '\\' && p+1 < n {
+								p += 2
+								continue
+							}
+							if prose[p] == '(' {
+								depth++
+							} else if prose[p] == ')' {
+								depth--
+								if depth == 0 {
+									p++
+									break
+								}
+							}
+							p++
+						}
+						i = p
 					}
 					last = i
 					continue
@@ -2836,6 +3160,12 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 				k := i + 2
 				for k < n && (prose[k] == ' ' || prose[k] == '\t' || prose[k] == '\r') {
 					k++
+				}
+				if k < n && prose[k] == '\n' {
+					k++
+					for k < n && (prose[k] == ' ' || prose[k] == '\t' || prose[k] == '\r') {
+						k++
+					}
 				}
 				dest, tokEnd, _ := scanLinkDestinationBounds(prose, k, false)
 				if isDangerousLinkDestination(dest) {

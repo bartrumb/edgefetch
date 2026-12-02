@@ -38,6 +38,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/opendatasoft_records_json
+    justification: "Dynamically discovers arbitrary dataset record field keys from results[]/records[] in round2FormatODSRecords; lacks fixture."
 
   - match:
       pathEquals:
@@ -48,6 +49,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/opendatasoft_dataset_json
+    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."
 
   - match:
       exactSegments: true
@@ -67,6 +69,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/opendatasoft_dataset_json
+    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."
 
   - match:
       exactSegments: false
@@ -83,3 +86,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/opendatasoft_dataset_json
+    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."

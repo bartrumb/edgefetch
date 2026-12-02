@@ -1,18 +1,18 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: GSA Site Scanning API (#293)
 id: gsa-site-scanning
-name: "GSA Site Scanning API"
+name: GSA Site Scanning API
 category: public-records
-description: "GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and open.gsa.gov documentation fallback."
+description: GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and open.gsa.gov documentation fallback.
 domains:
   - api.gsa.gov
   - open.gsa.gov
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5"
-  - "https://api.gsa.gov/technology/site-scanning/v1/websites/usa.gov"
-
+  - https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5
+  - https://api.gsa.gov/technology/site-scanning/v1/websites/usa.gov
+dsl: 2
 routes:
   - match:
       hosts:
@@ -24,7 +24,105 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/gsa_site_scanning_json
+    dslV2:
+      variants:
+        - when: { nonEmptyArray: items }
+          extract:
+            guard: { rejectJsonError: true }
+            source: { kind: json }
+            vars:
+              itemCount: { paths: [ items ], format: array_len }
+              firstDom:
+                paths: [ items.0.initial_base_domain, items.0.target_url_domain, items.0.final_url_domain ]
+                sliceMax: 120
+                trim: true
+              singleDom:
+                coalesceVars: [ firstDom ]
+                steps:
+                  - { op: when, when: { var: itemCount, op: equals, value: "1" } }
+            emit:
+              titleTemplate: "GSA Site Scan: {singleDom}"
+              titleWhenVar: singleDom
+              titleFallbackTemplate: GSA Site Scanning Websites
+              sections:
+                - arrayPath: items
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  keepEmptyRecordFields: true
+                  collectLinkVars: [ finalUrl ]
+                  itemVars:
+                    dom: { paths: [ initial_base_domain, target_url_domain, final_url_domain ], sliceMax: 120, trim: true }
+                    finalUrl:
+                      paths: [ final_url ]
+                      steps:
+                        - { op: resolveUrl }
+                    agency: { paths: [ agency ], sliceMax: 120, trim: true }
+                    bureau: { paths: [ bureau ], sliceMax: 120, trim: true }
+                    agencyOrBureau: { coalesceVars: [ agency, bureau ] }
+                    scanDate: { paths: [ scan_date ], sliceMax: 48, trim: true }
+                    status: { paths: [ final_url_status_code, primary_scan_status ], sliceMax: 32, trim: true }
+                    uswds: { paths: [ uswds_semantic_version ], sliceMax: 32, trim: true }
+                    dap: { paths: [ dap_detected ], sliceMax: 16, trim: true }
+                    hasRow: { coalesceVars: [ dom, finalUrl ] }
+                  columns:
+                    - { header: Domain, template: "{dom}", code: true }
+                    - { header: Agency, template: "{agencyOrBureau}" }
+                    - { header: Status, template: "{status}" }
+                    - { header: USWDS, template: "{uswds}" }
+                    - { header: DAP, template: "{dap}" }
+                  recordFields:
+                    domain: "{dom}"
+                    finalUrl: "{finalUrl}"
+                    agency: "{agency}"
+                    bureau: "{bureau}"
+                    scanDate: "{scanDate}"
+                    status: "{status}"
+                    uswds: "{uswds}"
+                    dap: "{dap}"
+              pagination: { totalFromCollection: true }
+        - when: { hasAnyPath: [ initial_base_domain, target_url_domain ] }
+          extract:
+            guard: { rejectJsonError: true }
+            source: { kind: json }
+            vars:
+              dom: { paths: [ initial_base_domain, target_url_domain, final_url_domain ], sliceMax: 120, trim: true }
+              finalUrl:
+                paths: [ final_url ]
+                steps:
+                  - { op: resolveUrl }
+              agency: { paths: [ agency ], sliceMax: 120, trim: true }
+              bureau: { paths: [ bureau ], sliceMax: 120, trim: true }
+              agencyOrBureau: { coalesceVars: [ agency, bureau ], default: "-" }
+              scanDate: { paths: [ scan_date ], sliceMax: 48, trim: true }
+              status: { paths: [ final_url_status_code, primary_scan_status ], sliceMax: 32, trim: true }
+              uswds: { paths: [ uswds_semantic_version ], sliceMax: 32, trim: true }
+              dap: { paths: [ dap_detected ], sliceMax: 16, trim: true }
+              hasRow: { coalesceVars: [ dom, finalUrl ] }
+              tableMd:
+                template: |-
+                  | Domain | Agency | Status | USWDS | DAP |
+                  | --- | --- | --- | --- | --- |
+                  | `{dom}` | {agencyOrBureau} | {status} | {uswds} | {dap} |
+                safeMarkdownTpl: true
+                markdownFormatted: true
+            emit:
+              titleTemplate: "GSA Site Scan: {dom}"
+              titleWhenVar: dom
+              titleFallbackTemplate: GSA Site Scanning Websites
+              bodyVar: tableMd
+              linksVars: [ finalUrl ]
+              keepEmptyRecordFields: true
+              recordFields:
+                domain: "{dom}"
+                finalUrl: "{finalUrl}"
+                agency: "{agency}"
+                bureau: "{bureau}"
+                scanDate: "{scanDate}"
+                status: "{status}"
+                uswds: "{uswds}"
+                dap: "{dap}"
+              pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: gsa-site-scanning
@@ -33,3 +131,4 @@ htmlRoutes:
         - open.gsa.gov
       exactSegments: false
     uses: legacy/gsa_site_scanning_html
+    justification: Twin-primary adapter (default.json tests GSA Site Scanning API twin); shares wave3K2ExtractPortalDocsHTML fallback helper.

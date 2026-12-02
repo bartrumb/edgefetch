@@ -157,7 +157,6 @@ func RegisterWave3ScholarlyHTMLModes() {
 		"doe_osti_html",
 		"research_repo_pack_html",
 		"datacite_html",
-		"ssrn_nber_html",
 	} {
 		m := mode
 		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
@@ -181,8 +180,7 @@ func IsWave3ScholarlyHTMLMode(mode string) bool {
 		"nsf_awards_html",
 		"doe_osti_html",
 		"research_repo_pack_html",
-		"datacite_html",
-		"ssrn_nber_html":
+		"datacite_html":
 		return true
 	default:
 		return false
@@ -197,14 +195,11 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 		"core_ac_json",
 		"orcid_json",
 		"ror_json",
-		"dblp_json",
-		"biorxiv_medrxiv_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
 		"nsf_awards_json",
 		"doe_osti_json",
-		"research_repo_pack_json",
-		"datacite_json":
+		"research_repo_pack_json":
 		return true
 	default:
 		return false
@@ -228,9 +223,9 @@ func wave3ScholarlyDefaultExtractorID(mode string) string {
 		return "orcid"
 	case "ror_html", "ror_json":
 		return "ror"
-	case "dblp_html", "dblp_json", "dblp_xml":
+	case "dblp_html", "dblp_xml":
 		return "dblp"
-	case "biorxiv_medrxiv_html", "biorxiv_medrxiv_json":
+	case "biorxiv_medrxiv_html":
 		return "biorxiv-medrxiv"
 	case "nasa_ads_html", "nasa_ads_json":
 		return "nasa-ads"
@@ -242,10 +237,8 @@ func wave3ScholarlyDefaultExtractorID(mode string) string {
 		return "doe-osti"
 	case "research_repo_pack_html", "research_repo_pack_json":
 		return "research-repo-pack"
-	case "datacite_html", "datacite_json":
+	case "datacite_html":
 		return "datacite"
-	case "ssrn_nber_html":
-		return "ssrn-nber"
 	default:
 		return ""
 	}
@@ -307,8 +300,6 @@ func Wave3ScholarlyRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 		res = wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
 	case "datacite_html":
 		res = wave3ScholarlyExtractDataCiteHTML(rawHTML, baseURL, extractorID)
-	case "ssrn_nber_html":
-		res = wave3ScholarlyExtractSSRNNBERHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -360,10 +351,6 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3ScholarlyFormatORCIDJSON(parsed, origURL)
 	case "ror_json":
 		doc, handled = wave3ScholarlyFormatRORJSON(parsed, origURL)
-	case "dblp_json":
-		doc, handled = wave3ScholarlyFormatDBLPJSON(parsed, origURL)
-	case "biorxiv_medrxiv_json":
-		doc, handled = wave3ScholarlyFormatBioRxivJSON(parsed, origURL)
 	case "nasa_ads_json":
 		doc, handled = wave3ScholarlyFormatNASAADSJSON(parsed, origURL)
 	case "nih_reporter_json":
@@ -374,8 +361,6 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3ScholarlyFormatDOEOSTIJSON(parsed, origURL)
 	case "research_repo_pack_json":
 		doc, handled = wave3ScholarlyFormatRepoPackJSON(parsed, origURL)
-	case "datacite_json":
-		doc, handled = wave3ScholarlyFormatDataCiteJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -489,12 +474,6 @@ func wave3ScholarlyMatchesModePrefilter(mode, probeLower, urlLower string) bool 
 		return strings.Contains(urlLower, "commons.datacite.org") ||
 			strings.Contains(probeLower, "datacite commons") ||
 			strings.Contains(probeLower, "application/ld+json")
-	case "ssrn_nber_html":
-		return strings.Contains(probeLower, "citation_title") ||
-			strings.Contains(probeLower, "citation_doi") ||
-			strings.Contains(probeLower, "abstract-text") ||
-			strings.Contains(urlLower, "nber.org") ||
-			strings.Contains(urlLower, "ssrn.com")
 	default:
 		return false
 	}
@@ -1889,121 +1868,7 @@ func wave3ScholarlyFormatRORJSON(parsed any, origURL string) (*DeclarativeFormat
 	}, true
 }
 
-// ── #306 DBLP JSON & XML ────────────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatDBLPJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-	hitsMap := wave3ScholarlyMapAt(m, "result", "hits")
-	if hitsMap == nil {
-		return nil, false
-	}
-	hitArr, okH := hitsMap["hit"].([]any)
-	if !okH || len(hitArr) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, hv := range hitArr {
-		if len(recs) >= wave3ScholarlyMaxRecords {
-			break
-		}
-		hm, okHM := hv.(map[string]any)
-		if !okHM {
-			continue
-		}
-		info := wave3ScholarlyMapAt(hm, "info")
-		if info == nil {
-			continue
-		}
-		title := wave3ScholarlyPlain(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(info["title"]), wave3ScholarlyStringVal(info["author"])), 260)
-		if title == "" {
-			continue
-		}
-		venue := wave3ScholarlyPlain(info["venue"], 100)
-		year := wave3ScholarlyPlain(info["year"], 8)
-		doi := wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(info["doi"]))
-		key := wave3ScholarlyPlain(info["key"], 120)
-		ee := SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(info["ee"]), origURL)
-		dblpURL := SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(info["url"]), origURL)
-		wave3ScholarlyAddLink(&links, seen, dblpURL, origURL)
-		wave3ScholarlyAddLink(&links, seen, ee, origURL)
-
-		var authors []string
-		if rawAuth := wave3ScholarlyValAt(info, "authors", "author"); rawAuth != nil {
-			switch ta := rawAuth.(type) {
-			case []any:
-				for _, av := range ta {
-					if len(authors) >= 12 {
-						break
-					}
-					switch tv := av.(type) {
-					case string:
-						if s := wave3ScholarlyPlain(tv, 80); s != "" {
-							authors = append(authors, s)
-						}
-					case map[string]any:
-						if s := wave3ScholarlyPlain(tv["text"], 80); s != "" {
-							authors = append(authors, s)
-						}
-					}
-				}
-			case map[string]any:
-				if s := wave3ScholarlyPlain(ta["text"], 80); s != "" {
-					authors = append(authors, s)
-				}
-			}
-		}
-
-		rec := map[string]any{
-			"source": "dblp",
-			"title":  title,
-		}
-		if key != "" {
-			rec["key"] = key
-		}
-		if len(authors) > 0 {
-			rec["authors"] = authors
-		}
-		if venue != "" {
-			rec["venue"] = venue
-		}
-		if year != "" {
-			rec["year"] = year
-		}
-		if doi != "" {
-			rec["doi"] = doi
-		}
-		if dblpURL != "" {
-			rec["url"] = dblpURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{title, strings.Join(authors, ", "), venue, year, doi})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	total := len(recs)
-	if f, okF := wave3ScholarlyFloatVal(hitsMap["@total"]); okF && int(f) > total {
-		total = int(f)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     "DBLP Search Results",
-		Markdown:  "# DBLP Search Results\n\n" + formatDeclarativeGFMTable([]string{"Title", "Authors", "Venue", "Year", "DOI"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave3ScholarlyIntPtr(total),
-		Returned:  wave3ScholarlyIntPtr(len(recs)),
-		Truncated: wave3ScholarlyBoolPtr(total > len(recs)),
-	}, true
-}
+// ── #306 DBLP XML ───────────────────────────────────────────────────────────────────────────────
 
 func wave3ScholarlyFormatDBLPXML(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	low := asciiLowerExtractString(rawBody)
@@ -2151,116 +2016,6 @@ func wave3ScholarlyFormatDBLPXML(rawBody, origURL string) (*DeclarativeFormatted
 		Records:       recs,
 		Total:         wave3ScholarlyIntPtr(len(recs)),
 		Returned:      wave3ScholarlyIntPtr(len(recs)),
-	}, true
-}
-
-// ── #307 bioRxiv / medRxiv JSON ─────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatBioRxivJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-	coll, okC := m["collection"].([]any)
-	if !okC || len(coll) == 0 {
-		return nil, false
-	}
-
-	// Pick latest version in collection
-	latest, _ := coll[len(coll)-1].(map[string]any)
-	if latest == nil {
-		return nil, false
-	}
-	title := wave3ScholarlyPlain(latest["title"], 300)
-	doi := wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(latest["doi"]))
-	if title == "" || doi == "" {
-		return nil, false
-	}
-	authors := wave3ScholarlyPlain(latest["authors"], 600)
-	date := wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(latest["date"]))
-	version := wave3ScholarlyPlain(latest["version"], 16)
-	category := wave3ScholarlyPlain(latest["category"], 80)
-	server := wave3ScholarlyPlain(latest["server"], 32)
-	license := wave3ScholarlyPlain(latest["license"], 64)
-	published := wave3ScholarlyPlain(latest["published"], 120)
-	abstract := wave3ScholarlyPlain(latest["abstract"], 4000)
-	jatsxml := SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(latest["jatsxml"]), origURL)
-
-	host := "www.biorxiv.org"
-	if strings.EqualFold(server, "medrxiv") || strings.Contains(strings.ToLower(origURL), "/medrxiv/") {
-		host = "www.medrxiv.org"
-	}
-	pageURL := "https://" + host + "/content/" + doi
-	if version != "" {
-		pageURL += "v" + version
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **DOI**: `"+doi+"`")
-	if server != "" {
-		bullets = append(bullets, "- **Server**: "+server)
-	}
-	if version != "" {
-		bullets = append(bullets, "- **Version**: v"+version)
-	}
-	if authors != "" {
-		bullets = append(bullets, "- **Authors**: "+authors)
-	}
-	if date != "" {
-		bullets = append(bullets, "- **Posted**: "+date)
-	}
-	if category != "" {
-		bullets = append(bullets, "- **Category**: "+category)
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+license)
-	}
-	if published != "" && published != "NA" {
-		bullets = append(bullets, "- **Published DOI**: "+published)
-	}
-	if jatsxml != "" {
-		bullets = append(bullets, "- **JATS XML**: "+jatsxml)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if abstract != "" {
-		blocks = append(blocks, "## Abstract\n\n"+abstract)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3ScholarlyAddLink(&links, seen, pageURL, origURL)
-	wave3ScholarlyAddLink(&links, seen, "https://doi.org/"+doi, origURL)
-	wave3ScholarlyAddLink(&links, seen, jatsxml, origURL)
-
-	rec := map[string]any{
-		"source":   "biorxiv-medrxiv",
-		"doi":      doi,
-		"title":    title,
-		"server":   server,
-		"version":  version,
-		"date":     date,
-		"category": category,
-	}
-	if authors != "" {
-		rec["authors"] = authors
-	}
-	if license != "" {
-		rec["license"] = license
-	}
-
-	desc := abstract
-	desc = wave3ScholarlyTruncateDesc(desc)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   desc,
-		Author:        authors,
-		PublishedTime: date,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave3ScholarlyIntPtr(len(coll)),
-		Returned:      wave3ScholarlyIntPtr(1),
 	}, true
 }
 
@@ -3163,187 +2918,7 @@ func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeF
 	}, true
 }
 
-// ── #313 DataCite JSON:API ──────────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatDataCiteJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-
-	var items []map[string]any
-	switch dv := m["data"].(type) {
-	case map[string]any:
-		items = []map[string]any{dv}
-	case []any:
-		for _, el := range dv {
-			if len(items) >= wave3ScholarlyMaxRecords {
-				break
-			}
-			if em, okEM := el.(map[string]any); okEM {
-				items = append(items, em)
-			}
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, item := range items {
-		attrs := wave3ScholarlyMapAt(item, "attributes")
-		if attrs == nil {
-			continue
-		}
-		doi := wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(attrs["doi"]), wave3ScholarlyStringVal(item["id"])))
-		title := ""
-		if titles, okT := attrs["titles"].([]any); okT && len(titles) > 0 {
-			if tm, okTM := titles[0].(map[string]any); okTM {
-				title = wave3ScholarlyPlain(tm["title"], 280)
-			}
-		}
-		if title == "" && doi == "" {
-			continue
-		}
-		if title == "" {
-			title = doi
-		}
-		publisher := wave3ScholarlyPlain(attrs["publisher"], 140)
-		pubYear := wave3ScholarlyPlain(attrs["publicationYear"], 8)
-		resType := wave3ScholarlyPlain(wave3ScholarlyValAt(attrs, "types", "resourceTypeGeneral"), 64)
-		targetURL := SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(attrs["url"]), origURL)
-		wave3ScholarlyAddLink(&links, seen, targetURL, origURL)
-		if doi != "" {
-			wave3ScholarlyAddLink(&links, seen, "https://doi.org/"+doi, origURL)
-			wave3ScholarlyAddLink(&links, seen, "https://commons.datacite.org/doi.org/"+doi, origURL)
-		}
-
-		var creators []string
-		if crArr, okCR := attrs["creators"].([]any); okCR {
-			for _, cv := range crArr {
-				if len(creators) >= 16 {
-					break
-				}
-				if cm, okCM := cv.(map[string]any); okCM {
-					n := wave3ScholarlyPlain(cm["name"], 100)
-					if n == "" {
-						n = strings.TrimSpace(wave3ScholarlyPlain(cm["givenName"], 50) + " " + wave3ScholarlyPlain(cm["familyName"], 50))
-					}
-					if n != "" {
-						creators = append(creators, n)
-					}
-				}
-			}
-		}
-
-		desc := ""
-		if descArr, okD := attrs["descriptions"].([]any); okD && len(descArr) > 0 {
-			if dm, okDM := descArr[0].(map[string]any); okDM {
-				desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(dm["description"])), 3500)
-			}
-		}
-
-		rec := map[string]any{
-			"source": "datacite",
-			"doi":    doi,
-			"title":  title,
-		}
-		if len(creators) > 0 {
-			rec["creators"] = creators
-		}
-		if publisher != "" {
-			rec["publisher"] = publisher
-		}
-		if pubYear != "" {
-			rec["publicationYear"] = pubYear
-		}
-		if resType != "" {
-			rec["resourceType"] = resType
-		}
-		if targetURL != "" {
-			rec["url"] = targetURL
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{doi, title, publisher, pubYear, resType})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	total := len(recs)
-	if f, okF := wave3ScholarlyFloatVal(wave3ScholarlyValAt(m, "meta", "total")); okF && int(f) > total {
-		total = int(f)
-	}
-
-	if len(recs) == 1 {
-		r := recs[0]
-		title := wave3ScholarlyStringVal(r["title"])
-		var bullets []string
-		if d := wave3ScholarlyStringVal(r["doi"]); d != "" {
-			bullets = append(bullets, "- **DOI**: `"+d+"`")
-		}
-		if cr, okCR := r["creators"].([]string); okCR && len(cr) > 0 {
-			bullets = append(bullets, "- **Creators**: "+strings.Join(cr, ", "))
-		}
-		if pub := wave3ScholarlyStringVal(r["publisher"]); pub != "" {
-			bullets = append(bullets, "- **Publisher**: "+pub)
-		}
-		if py := wave3ScholarlyStringVal(r["publicationYear"]); py != "" {
-			bullets = append(bullets, "- **Publication Year**: "+py)
-		}
-		if rt := wave3ScholarlyStringVal(r["resourceType"]); rt != "" {
-			bullets = append(bullets, "- **Resource Type**: "+rt)
-		}
-		if u := wave3ScholarlyStringVal(r["url"]); u != "" {
-			bullets = append(bullets, "- **Landing URL**: "+u)
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-		desc := wave3ScholarlyStringVal(r["description"])
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+desc)
-		}
-		shortDesc := desc
-		shortDesc = wave3ScholarlyTruncateDesc(shortDesc)
-		authShort := ""
-		if cr, okCR := r["creators"].([]string); okCR && len(cr) > 0 {
-			if len(cr) > 4 {
-				authShort = strings.Join(cr[:4], ", ")
-			} else {
-				authShort = strings.Join(cr, ", ")
-			}
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   shortDesc,
-			Author:        authShort,
-			PublishedTime: wave3ScholarlyStringVal(r["publicationYear"]),
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-			Total:         wave3ScholarlyIntPtr(total),
-			Returned:      wave3ScholarlyIntPtr(1),
-		}, true
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     "DataCite DOIs",
-		Markdown:  "# DataCite DOIs\n\n" + formatDeclarativeGFMTable([]string{"DOI", "Title", "Publisher", "Year", "Type"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave3ScholarlyIntPtr(total),
-		Returned:  wave3ScholarlyIntPtr(len(recs)),
-		Truncated: wave3ScholarlyBoolPtr(total > len(recs)),
-	}, true
-}
-
-// ── HTML Extractors (#301-#314) ─────────────────────────────────────────────────────────────────
+// ── HTML Extractors (#301-#313) ─────────────────────────────────────────────────────────────────
 
 func wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, sourceName string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
@@ -3906,137 +3481,4 @@ func wave3ScholarlyExtractDataCiteHTML(rawHTML, baseURL, extractorID string) *De
 		}
 	}
 	return wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, "datacite")
-}
-
-func wave3ScholarlyExtractSSRNNBERHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
-	title := wave3ScholarlyFirstNonEmpty(
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "citation_title"), 280),
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 280),
-	)
-	if title == "" && doc != nil {
-		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 280)
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
-		return nil
-	}
-
-	var authors []string
-	for _, a := range extractAllMetaContentsDeclHTML(rawHTML, "citation_author") {
-		if len(authors) >= 20 {
-			break
-		}
-		if clean := SanitizeSchemaPlainField(a, 100); clean != "" {
-			authors = append(authors, clean)
-		}
-	}
-	pubDate := wave3ScholarlyNormalizeDate(wave3ScholarlyFirstNonEmpty(
-		extractMetaContentDeclHTML(rawHTML, "citation_publication_date"),
-		extractMetaContentDeclHTML(rawHTML, "citation_date"),
-		extractMetaContentDeclHTML(rawHTML, "dcterms.issued"),
-	))
-	doi := wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(
-		extractMetaContentDeclHTML(rawHTML, "citation_doi"),
-		extractMetaContentDeclHTML(rawHTML, "dcterms.identifier"),
-	))
-	reportNum := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "citation_technical_report_number"), 48)
-	pdfURL := SanitizeSchemaHTTPSURL(extractMetaContentDeclHTML(rawHTML, "citation_pdf_url"), baseURL)
-	abstract := SanitizeSchemaPlainField(wave3ScholarlyFirstNonEmpty(
-		extractMetaContentDeclHTML(rawHTML, "citation_abstract"),
-		extractMetaContentDeclHTML(rawHTML, "dcterms.abstract"),
-		extractMetaContentDeclHTML(rawHTML, "description"),
-		extractMetaContentDeclHTML(rawHTML, "og:description"),
-	), 3500)
-
-	if doc != nil && (abstract == "" || len(abstract) < 60) {
-		for _, sel := range []string{".page-header__intro", ".abstract-text", "#abstract", ".field--name-body", "article p", "main p"} {
-			if txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 3500); len(txt) >= 40 {
-				txt = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(txt, "Abstract"), ":"))
-				if len(txt) > len(abstract) {
-					abstract = txt
-				}
-				break
-			}
-		}
-	}
-	if len(authors) == 0 && doi == "" && abstract == "" && reportNum == "" {
-		return nil
-	}
-
-	venue := "NBER Working Paper"
-	if strings.Contains(urlLower, "ssrn.com") {
-		venue = "SSRN"
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Source**: "+venue)
-	if reportNum != "" {
-		bullets = append(bullets, "- **Working Paper #**: `"+reportNum+"`")
-	}
-	if len(authors) > 0 {
-		bullets = append(bullets, "- **Authors**: "+strings.Join(authors, ", "))
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+pubDate)
-	}
-	if doi != "" {
-		bullets = append(bullets, "- **DOI**: `"+doi+"`")
-	}
-	if pdfURL != "" {
-		bullets = append(bullets, "- **PDF**: "+pdfURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if abstract != "" {
-		blocks = append(blocks, "## Abstract\n\n"+abstract)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3ScholarlyAddLink(&links, seen, baseURL, baseURL)
-	wave3ScholarlyAddLink(&links, seen, pdfURL, baseURL)
-	if doi != "" {
-		wave3ScholarlyAddLink(&links, seen, "https://doi.org/"+doi, baseURL)
-	}
-
-	rec := map[string]any{
-		"source": "ssrn-nber",
-		"venue":  venue,
-		"title":  title,
-		"url":    baseURL,
-	}
-	if reportNum != "" {
-		rec["workingPaperNumber"] = reportNum
-	}
-	if len(authors) > 0 {
-		rec["authors"] = authors
-	}
-	if pubDate != "" {
-		rec["publishedDate"] = pubDate
-	}
-	if doi != "" {
-		rec["doi"] = doi
-	}
-	if pdfURL != "" {
-		rec["pdfUrl"] = pdfURL
-	}
-
-	shortDesc := abstract
-	shortDesc = wave3ScholarlyTruncateDesc(shortDesc)
-	authShort := strings.Join(authors, ", ")
-	if len(authors) > 4 {
-		authShort = strings.Join(authors[:4], ", ")
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   shortDesc,
-		Author:        authShort,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave3ScholarlyIntPtr(1),
-		Returned:      wave3ScholarlyIntPtr(1),
-	}
 }

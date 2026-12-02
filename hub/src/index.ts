@@ -50,6 +50,13 @@ import {
   type RobotsBypassTraceStep,
 } from './robots-bypass';
 import {
+  appendAdapterPackTrace,
+  getActiveAdapterPackHealthStatus,
+  getActiveAdapterPackSeq,
+  isRemoteAdapterPacksEnabled,
+  maybeSyncRemoteAdapterPack,
+} from './pack-verify';
+import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,
   isTrackerListDisabled,
@@ -303,6 +310,10 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   EDGEFETCH_DISABLE_UPDATE_CHECK?: string;
   EDGEFETCH_TRACKER_LIST?: string;
   TRACKER_BUCKET?: TrackerBucketLike;
+  EDGEFETCH_ENABLE_REMOTE_PACKS?: string;
+  EDGEFETCH_DISABLE_REMOTE_PACKS?: string;
+  EDGEFETCH_REMOTE_PACK_POINTER_URL?: string;
+  PACKS_BUCKET?: TrackerBucketLike;
   EDGEFETCH_DEV_TELEMETRY?: string;
   EDGEFETCH_DEV_TELEMETRY_ENDPOINT?: string;
   EDGEFETCH_DEV_TELEMETRY_URL?: string;
@@ -1923,17 +1934,24 @@ export default {
                   hydrateR2Ms = Date.now() - hydStart;
                 }
 
+                const hubPackSeq = getActiveAdapterPackSeq(env);
+                let effectivePackSeq = hubPackSeq;
                 const recordedBypassHostsSet = new Set<string>(robotsCheck.bypassedHosts);
-                if (res.status === 200 && (robotsCheck.bypassedHosts.length > 0 || bodyText.includes('"robots_bypass"'))) {
+                if (res.status === 200) {
                   try {
                     const parsedReply = JSON.parse(bodyText) as {
+                      packSeq?: unknown;
                       results?: Array<Record<string, unknown>>;
                       trace?: unknown;
                       [k: string]: unknown;
                     };
+                    if (typeof parsedReply.packSeq === 'number' && Number.isSafeInteger(parsedReply.packSeq) && parsedReply.packSeq > 0) {
+                      effectivePackSeq = parsedReply.packSeq;
+                    }
+                    let mutatedReply = parsedReply.packSeq !== effectivePackSeq;
+                    parsedReply.packSeq = effectivePackSeq;
                     if (Array.isArray(parsedReply.results)) {
-                      let mutatedTrace = false;
-                      const aggregatedTrace: RobotsBypassTraceStep[] = [];
+                      const aggregatedTrace: Array<Record<string, unknown>> = [];
                       for (const item of parsedReply.results) {
                         if (!item || typeof item !== 'object') continue;
                         if (!Array.isArray(item.trace) && robotsCheck.bypassedHosts.length > 0 && item.outcome !== 'not_tried') {
@@ -1955,14 +1973,21 @@ export default {
                                   hop: 0,
                                 },
                               ];
-                              mutatedTrace = true;
+                              mutatedReply = true;
                             }
+                          }
+                        }
+                        if (effectivePackSeq > 0) {
+                          const nextItemTrace = appendAdapterPackTrace(item.trace, effectivePackSeq);
+                          if (!Array.isArray(item.trace) || item.trace.length !== nextItemTrace.length) {
+                            item.trace = nextItemTrace;
+                            mutatedReply = true;
                           }
                         }
                         if (Array.isArray(item.trace)) {
                           for (const st of item.trace) {
                             if (st && typeof st === 'object') {
-                              aggregatedTrace.push(st as RobotsBypassTraceStep);
+                              aggregatedTrace.push(st as Record<string, unknown>);
                             }
                           }
                           for (const h of extractRobotsBypassHostsFromTrace(item.trace)) {
@@ -1970,18 +1995,31 @@ export default {
                           }
                         }
                       }
-                      if (aggregatedTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
-                        parsedReply.trace = aggregatedTrace;
-                        mutatedTrace = true;
+                      const finalBatchTrace =
+                        effectivePackSeq > 0
+                          ? appendAdapterPackTrace(parsedReply.trace ?? aggregatedTrace, effectivePackSeq)
+                          : aggregatedTrace;
+                      if (finalBatchTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
+                        parsedReply.trace = finalBatchTrace;
+                        mutatedReply = true;
+                      } else if (effectivePackSeq > 0) {
+                        parsedReply.trace = finalBatchTrace;
+                        mutatedReply = true;
                       }
-                      if (mutatedTrace) {
-                        bodyText = JSON.stringify(parsedReply);
-                      }
+                    } else if (effectivePackSeq > 0) {
+                      parsedReply.trace = appendAdapterPackTrace(parsedReply.trace, effectivePackSeq);
+                      mutatedReply = true;
+                    }
+                    if (mutatedReply) {
+                      bodyText = JSON.stringify(parsedReply);
                     }
                   } catch {
                     // Preserve bodyText if non-JSON
                   }
                 }
+                span.setAttribute('edgefetch.pack_seq', effectivePackSeq);
+                dispatchSpan.setAttribute('edgefetch.pack_seq', effectivePackSeq);
+                activeParent?.setAttribute('edgefetch.pack_seq', effectivePackSeq);
                 const allBypassedHosts = [...recordedBypassHostsSet];
                 if (allBypassedHosts.length > 0) {
                   pendingEvents.push({
@@ -2194,8 +2232,16 @@ export default {
       name: string,
       attrs: Record<string, string | number | boolean | undefined>,
       fn: () => Promise<Response>,
-    ): Promise<Response> =>
-      (getActiveRequestTracer() ?? rootTracer).withSpan(name, { kind: 1, attributes: attrs }, async (routeSpan) => {
+    ): Promise<Response> => {
+      const packSeqSpanNames =
+        name === 'edgefetch.fetch' ||
+        name === 'edgefetch.scrape' ||
+        name === 'edgefetch.extract' ||
+        name === 'edgefetch.crawl' ||
+        name === 'edgefetch.map' ||
+        name === 'edgefetch.batch_scrape';
+      const initialAttrs = packSeqSpanNames ? { 'edgefetch.pack_seq': getActiveAdapterPackSeq(env), ...attrs } : attrs;
+      return (getActiveRequestTracer() ?? rootTracer).withSpan(name, { kind: 1, attributes: initialAttrs }, async (routeSpan) => {
         let res: Response;
         try {
           res = await fn();
@@ -2203,14 +2249,23 @@ export default {
           if (!(err instanceof AccessPolicyDeniedSignal)) throw err;
           res = err.response;
         }
+        if (packSeqSpanNames) {
+          routeSpan.setAttribute('edgefetch.pack_seq', getActiveAdapterPackSeq(env));
+        }
         routeSpan.setAttribute('http.response.status_code', res.status);
         routeSpan.setStatus(res.status < 500);
         return res;
       });
+    };
 
     const routeRequest = async (): Promise<Response> => {
       if (request.method === 'GET' && url.pathname === '/health') {
-        return Response.json({ ok: true });
+        const packSt = getActiveAdapterPackHealthStatus(env);
+        return Response.json({
+          ok: true,
+          packSeq: packSt.packSeq,
+          ...(packSt.packExpired ? { packExpired: true } : {}),
+        });
       }
       const openApiRes = handleOpenApiRoute(request, url, HUB_VERSION);
       if (openApiRes) return openApiRes;
@@ -2804,6 +2859,7 @@ export default {
                 executeHubFetch,
                 selfHost: url.hostname,
                 source: `mcp-map:${principal ?? 'client'}`,
+                env,
               });
               return { status: out.status, body: { via: out.via, ...out.body } };
             } finally {
@@ -4456,6 +4512,7 @@ export default {
               executeHubFetch,
               selfHost: url.hostname,
               source: `map:${auth.principal}`,
+              env,
             });
             const isPrivOut = isPrivateReq || (out.body as { visibility?: string }).visibility === 'private';
             return Response.json(
@@ -4710,9 +4767,11 @@ export default {
               },
             );
           }
+          const batchPackSeq = getActiveAdapterPackSeq(env);
           return Response.json(
             {
               ok: true,
+              packSeq: batchPackSeq,
               ...(isPrivateReq ? { visibility: 'private' as const } : {}),
               id: batchOut.job.id,
               status: batchOut.job.status,
@@ -4722,6 +4781,7 @@ export default {
               retryable: batchOut.job.retryable,
               url: `${url.origin}/v1/batch/scrape/${batchOut.job.id}`,
               ...(payload.sync === true ? { data: batchOut.job.data, errors: batchOut.job.errors } : {}),
+              ...(batchPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, batchPackSeq) } : {}),
             },
             { status: batchOut.status, headers: batchHdrs },
           );
@@ -4770,8 +4830,15 @@ export default {
             }
             const isPrivBatch = isCallerPrivate || job.visibility === 'private';
             const { visibility: _jobVis, ...restJob } = job;
+            const batchGetPackSeq = getActiveAdapterPackSeq(env);
             return Response.json(
-              { ok: true, ...(isPrivBatch ? { visibility: 'private' as const } : {}), ...restJob },
+              {
+                ok: true,
+                packSeq: batchGetPackSeq,
+                ...(isPrivBatch ? { visibility: 'private' as const } : {}),
+                ...restJob,
+                ...(batchGetPackSeq > 0 ? { trace: appendAdapterPackTrace(undefined, batchGetPackSeq) } : {}),
+              },
               { status: 200, headers: { 'cache-control': isPrivBatch ? 'private, no-store' : 'no-store' } },
             );
           }
@@ -5145,15 +5212,19 @@ export default {
               await jobPromise;
             }
           }
+          const crawlPackSeq = getActiveAdapterPackSeq(env);
+          const mergedCrawlTrace =
+            crawlPackSeq > 0 ? appendAdapterPackTrace(syncCrawlTrace, crawlPackSeq) : syncCrawlTrace;
           return Response.json(
             {
               ok: true,
+              packSeq: crawlPackSeq,
               ...(isPrivateReq ? { visibility: 'private' as const } : {}),
               id: created.crawlId,
               status: payload.sync === true ? 'completed' : 'queued',
               collectionId: displayCollectionId ?? created.options.collectionId,
               url: `${url.origin}/v1/crawl/${created.crawlId}`,
-              ...(syncCrawlTrace && syncCrawlTrace.length > 0 ? { trace: syncCrawlTrace } : {}),
+              ...(mergedCrawlTrace && mergedCrawlTrace.length > 0 ? { trace: mergedCrawlTrace } : {}),
             },
             { status: payload.sync === true ? 200 : 202, headers: crawlHdrs },
           );
@@ -5209,8 +5280,9 @@ export default {
             }
             const isCrawlPrivate = isCallerPrivate || st.crawl.visibility === 'private';
             const crawlStatusHdrs = { 'cache-control': isCrawlPrivate ? 'private, no-store' : 'no-store' };
+            const crawlPackSeq = getActiveAdapterPackSeq(env);
             return Response.json(
-              { ok: true, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
+              { ok: true, packSeq: crawlPackSeq, ...(isCrawlPrivate ? { visibility: 'private' as const } : {}), ...st.crawl },
               { status: 200, headers: crawlStatusHdrs },
             );
           }
@@ -5951,6 +6023,10 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: Env, _ctx?: ExecutionContext): Promise<void> {
+    // DARK BY DEFAULT (`PACKS-RFC` §1): zero R2/HTTP remote pack reads unless `EDGEFETCH_ENABLE_REMOTE_PACKS === 'true'`.
+    if (isRemoteAdapterPacksEnabled(env)) {
+      await maybeSyncRemoteAdapterPack(env).catch(() => null);
+    }
     if (env.META) {
       await pruneExpiredFetchHistory(env.META).catch(() => undefined);
     }

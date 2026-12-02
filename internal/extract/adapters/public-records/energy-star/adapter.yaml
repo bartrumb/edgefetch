@@ -3,7 +3,7 @@
 id: energy-star
 name: ENERGY STAR Certified Products & Open Data
 category: public-records
-description: "Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and energystar.gov HTML pages while rejecting unhydrated ProductFinder SPA shells."
+description: Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and energystar.gov HTML pages while rejecting unhydrated ProductFinder SPA shells.
 domains:
   - data.energystar.gov
   - www.energystar.gov
@@ -11,10 +11,10 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://data.energystar.gov/api/views/7p2p-wkbf.json"
-  - "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=5"
-  - "https://data.energystar.gov/api/catalog/v1?q=certified&limit=3"
-
+  - https://data.energystar.gov/api/views/7p2p-wkbf.json
+  - https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=5
+  - https://data.energystar.gov/api/catalog/v1?q=certified&limit=3
+dsl: 2
 routes:
   - match:
       hosts:
@@ -31,8 +31,133 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/energy_star_json
-
+    dslV2:
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: rows } }
+            vars:
+              rowCount: { paths: [ rows ], format: array_len }
+              b0: { paths: [ rows.0.brand_name ], sliceMax: 120, trim: true }
+              m0: { paths: [ rows.0.model_name, rows.0.product_type, rows.0.model_number ], sliceMax: 140, trim: true }
+              bmBoth: { template: "{b0} {m0}", whenVars: [ b0, m0 ] }
+              bmAny: { coalesceVars: [ bmBoth, b0, m0 ] }
+              singleBm:
+                coalesceVars: [ bmAny ]
+                steps:
+                  - { op: when, when: { var: rowCount, op: equals, value: "1" } }
+            emit:
+              titleTemplate: "ENERGY STAR: {singleBm}"
+              titleWhenVar: singleBm
+              titleFallbackTemplate: ENERGY STAR Certified Products
+              sections:
+                - arrayPath: rows
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    pdId: { paths: [ pd_id, id ], sliceMax: 40, trim: true }
+                    partner: { paths: [ energy_star_partner, partner_name ], sliceMax: 140, trim: true }
+                    brand: { paths: [ brand_name ], sliceMax: 120, trim: true }
+                    modelName: { paths: [ model_name, product_type ], sliceMax: 140, trim: true }
+                    modelNum: { paths: [ model_number ], sliceMax: 120, trim: true }
+                    modelCol: { coalesceVars: [ modelName, modelNum ] }
+                    certDate: { paths: [ date_certified ], sliceMax: 32, trim: true }
+                    energyUse: { paths: [ annual_energy_use_kwh_yr, energy_consumption ], sliceMax: 48, trim: true }
+                    hasRow: { coalesceVars: [ pdId, brand, modelName, modelNum ] }
+                  columns:
+                    - { header: PD ID, template: "{pdId}" }
+                    - { header: Brand, template: "{brand}" }
+                    - { header: Partner, template: "{partner}" }
+                    - { header: Model, template: "{modelCol}" }
+                    - { header: Model Number, template: "{modelNum}" }
+                    - { header: Date Certified, template: "{certDate}" }
+                  recordFields:
+                    pdId: "{pdId}"
+                    partner: "{partner}"
+                    brand: "{brand}"
+                    modelName: "{modelName}"
+                    modelNumber: "{modelNum}"
+                    dateCertified: "{certDate}"
+                    annualEnergyUse: "{energyUse}"
+        - when: { nonEmptyArray: results }
+          extract:
+            guard: { rejectJsonError: true }
+            source: { kind: json }
+            emit:
+              titleTemplate: ENERGY STAR Open Data Catalog
+              sections:
+                - arrayPath: results
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  keepEmptyRecordFields: true
+                  collectLinkVars: [ safeUrl ]
+                  itemVars:
+                    dsId: { paths: [ resource.id ], sliceMax: 32, trim: true }
+                    dsName: { paths: [ resource.name ], sliceMax: 180, trim: true }
+                    dsDesc: { paths: [ resource.description ], sliceMax: 260, trim: true }
+                    updated: { paths: [ resource.updatedAt ], sliceMax: 32, trim: true }
+                    perma: { paths: [ permalink ], trim: true }
+                    safeUrl:
+                      paths: [ permalink ]
+                      steps:
+                        - { op: resolveUrl }
+                    hasRow: { coalesceVars: [ dsName, dsId ] }
+                  columns:
+                    - { header: Dataset ID, template: "{dsId}" }
+                    - { header: Name, template: "{dsName}" }
+                    - { header: Updated, template: "{updated}" }
+                  recordFields:
+                    id: "{dsId}"
+                    name: "{dsName}"
+                    description: "{dsDesc}"
+                    updatedAt: "{updated}"
+                    url: "{perma}"
+        - when: { hasPath: name }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ vid, name ] }
+            source: { kind: json }
+            vars:
+              idFromJson: { paths: [ id ], sliceMax: 32, trim: true }
+              vid: { coalesceVars: [ idFromJson, viewId ], sliceMax: 32, trim: true }
+              name: { paths: [ name ], sliceMax: 220, trim: true }
+              attribution: { paths: [ attribution ], sliceMax: 160, trim: true }
+              category: { paths: [ category ], sliceMax: 120, trim: true }
+              desc: { paths: [ description ], sliceMax: 1200, trim: true }
+              desc260:
+                coalesceVars: [ desc ]
+                steps:
+                  - { op: truncate, maxChars: 260 }
+              sodaUrl: { template: "https://data.energystar.gov/resource/{vid}.json?$limit=50", whenVars: [ vid ] }
+              csvUrl: { template: "https://data.energystar.gov/api/views/{vid}/rows.csv?accessType=DOWNLOAD", whenVars: [ vid ] }
+            emit:
+              titleTemplate: "{name}"
+              descriptionVar: desc260
+              authorVar: attribution
+              bullets:
+                - { label: Dataset ID, template: "`{vid}`" }
+                - { label: SODA JSON API, template: "`{sodaUrl}`" }
+                - { label: Attribution, template: "{attribution}", whenVar: attribution }
+                - { label: Category, template: "{category}", whenVar: category }
+              linksVars: [ sodaUrl, csvUrl ]
+              keepEmptyRecordFields: true
+              recordFields: { id: "{vid}", name: "{name}", category: "{category}", attribution: "{attribution}" }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+                - heading: Schema
+                  arrayPath: columns
+                  filter: { requireField: fieldName, excludeFieldPrefix: { field: fieldName, prefix: ":@" } }
+                  limit: 40
+                  itemVars:
+                    fn: { paths: [ fieldName ], sliceMax: 80, trim: true }
+                    colName: { paths: [ name ], sliceMax: 100, trim: true }
+                    labelCol: { coalesceVars: [ colName, fn ] }
+                    dtype: { paths: [ dataTypeName ], sliceMax: 48, trim: true }
+                  columns:
+                    - { header: Field Name, template: "{fn}", code: true }
+                    - { header: Label, template: "{labelCol}" }
+                    - { header: Type, template: "{dtype}" }
   - match:
       hosts:
         - data.energystar.gov
@@ -50,11 +175,53 @@ routes:
             charset: socrata_4x4
             transform: lower
     twin:
-      fetchUrl: "https://data.energystar.gov/api/views/{viewId}.json"
+      fetchUrl: https://data.energystar.gov/api/views/{viewId}.json
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/energy_star_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ vid, name ] }
+      source: { kind: json }
+      vars:
+        idFromJson: { paths: [ id ], sliceMax: 32, trim: true }
+        vid: { coalesceVars: [ idFromJson, viewId ], sliceMax: 32, trim: true }
+        name: { paths: [ name ], sliceMax: 220, trim: true }
+        attribution: { paths: [ attribution ], sliceMax: 160, trim: true }
+        category: { paths: [ category ], sliceMax: 120, trim: true }
+        desc: { paths: [ description ], sliceMax: 1200, trim: true }
+        desc260:
+          coalesceVars: [ desc ]
+          steps:
+            - { op: truncate, maxChars: 260 }
+        sodaUrl: { template: "https://data.energystar.gov/resource/{vid}.json?$limit=50", whenVars: [ vid ] }
+        csvUrl: { template: "https://data.energystar.gov/api/views/{vid}/rows.csv?accessType=DOWNLOAD", whenVars: [ vid ] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc260
+        authorVar: attribution
+        bullets:
+          - { label: Dataset ID, template: "`{vid}`" }
+          - { label: SODA JSON API, template: "`{sodaUrl}`" }
+          - { label: Attribution, template: "{attribution}", whenVar: attribution }
+          - { label: Category, template: "{category}", whenVar: category }
+        linksVars: [ sodaUrl, csvUrl ]
+        keepEmptyRecordFields: true
+        recordFields: { id: "{vid}", name: "{name}", category: "{category}", attribution: "{attribution}" }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Schema
+            arrayPath: columns
+            filter: { requireField: fieldName, excludeFieldPrefix: { field: fieldName, prefix: ":@" } }
+            limit: 40
+            itemVars:
+              fn: { paths: [ fieldName ], sliceMax: 80, trim: true }
+              colName: { paths: [ name ], sliceMax: 100, trim: true }
+              labelCol: { coalesceVars: [ colName, fn ] }
+              dtype: { paths: [ dataTypeName ], sliceMax: 48, trim: true }
+            columns:
+              - { header: Field Name, template: "{fn}", code: true }
+              - { header: Label, template: "{labelCol}" }
+              - { header: Type, template: "{dtype}" }
 
 htmlRoutes:
   - id: energy-star
@@ -65,3 +232,4 @@ htmlRoutes:
         - data.energystar.gov
       exactSegments: false
     uses: legacy/energy_star_html
+    justification: Twin-primary adapter (default.json tests ENERGY STAR Socrata JSON twin); HTML spec fallback lacks dedicated HTML fixture.

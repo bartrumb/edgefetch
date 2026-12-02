@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/oversight_gov_html
+    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."

@@ -22,6 +22,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/medicaid_nadac_json
+    justification: "dual DKAN metastore schema + dynamic-column datastore row table formatting"
 
   - match:
       pathPrefix: /api/1/datastore/query/
@@ -31,6 +32,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/medicaid_nadac_json
+    justification: "dual DKAN metastore schema + dynamic-column datastore row table formatting"
 
   - match:
       exactSegments: false
@@ -46,9 +48,11 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/medicaid_nadac_json
+    justification: "dual DKAN metastore schema + dynamic-column datastore row table formatting"
 
 htmlRoutes:
   - id: medicaid-nadac
     match:
       exactSegments: false
     uses: legacy/medicaid_nadac_html
+    justification: "CMS Medicaid Data empty React root shell rejection guard"

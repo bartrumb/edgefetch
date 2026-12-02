@@ -21,3 +21,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/municipal_cms_html
+    justification: Linear <script>/<style> stripper + 80 KiB body cap required for <25ms latency on 1.4 MiB OpenCities/Revize portals and generic H1 fallback.

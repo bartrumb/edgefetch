@@ -17,7 +17,7 @@ Covers USA Trade Online portal pages (usatradeonline.census.gov, usatrade.census
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `census-foreign-trade` | hosts: `usatradeonline.census.gov, usatrade.census.gov` | `legacy/census_foreign_trade_html` ([wave3TradeExtractCensusForeignTradeHTML](../../../wave3_trade.go#L1092-L1129)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `census-foreign-trade` | hosts: `usatradeonline.census.gov, usatrade.census.gov` | `legacy/census_foreign_trade_html` ([wave3TradeExtractCensusForeignTradeHTML](../../../wave3_trade.go#L1084-L1121)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

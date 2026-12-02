@@ -305,8 +305,15 @@ export function createMemorySiteStatsStore(): SiteStatsStore {
     setStats(record) {
       const k = record.siteId.trim().toLowerCase();
       if (!k) return;
+      const prev = map.get(k);
+      const folded = runFleetPlan({ statsList: prev ? [prev, record] : [record] }).foldedStats;
       map.delete(k);
-      map.set(k, { siteId: k, lastJobAt: record.lastJobAt, jobsOk: record.jobsOk, jobsErr: record.jobsErr });
+      map.set(k, {
+        siteId: k,
+        lastJobAt: folded?.lastJobAt ?? Math.max(0, Math.floor(record.lastJobAt || 0)),
+        jobsOk: folded?.jobsOk ?? Math.max(0, Math.floor(record.jobsOk || 0)),
+        jobsErr: folded?.jobsErr ?? Math.max(0, Math.floor(record.jobsErr || 0)),
+      });
       while (map.size > MAX_TRACKED_HOSTS) {
         const oldest = map.keys().next().value;
         if (oldest === undefined) break;

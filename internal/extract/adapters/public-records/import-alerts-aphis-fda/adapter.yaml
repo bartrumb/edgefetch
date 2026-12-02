@@ -24,7 +24,7 @@ htmlRoutes:
         - accessdata.fda.gov
       pathPrefix: /cms_ia/
     uses: legacy/import_alerts_fda_aphis_html
-
+    justification: Slices unlabelled FDA prose via FindAllStringSubmatchIndex span offsets alongside APHIS Article JSON-LD and dynamic multi-column tables.
   - id: import-alerts-aphis-fda
     match:
       hosts:
@@ -32,3 +32,4 @@ htmlRoutes:
         - aphis.usda.gov
       exactSegments: false
     uses: legacy/import_alerts_fda_aphis_html
+    justification: Slices unlabelled FDA prose via FindAllStringSubmatchIndex span offsets alongside APHIS Article JSON-LD and dynamic multi-column tables.

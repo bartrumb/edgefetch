@@ -2,13 +2,17 @@ package extract
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
 
 func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
-	rawCompiled, err := embeddedManifestFS.ReadFile("manifests/compiled.json")
+	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
 	}
@@ -47,6 +51,118 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	}
 	if htmlRoutes != 425 {
 		t.Fatalf("expected 425 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	}
+
+	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
+	gzBytes, err := os.ReadFile(filepath.Join("testdata", "v2_8_42_compiled.json.gz"))
+	if err != nil {
+		t.Fatalf("ReadFile(testdata/v2_8_42_compiled.json.gz): %v", err)
+	}
+	gzReader, err := gzip.NewReader(bytes.NewReader(gzBytes))
+	if err != nil {
+		t.Fatalf("gzip.NewReader(v2_8_42_compiled.json.gz): %v", err)
+	}
+	defer gzReader.Close()
+
+	var v42Bundle compiledManifestBundle
+	v42Dec := json.NewDecoder(gzReader)
+	v42Dec.DisallowUnknownFields()
+	if err := v42Dec.Decode(&v42Bundle); err != nil {
+		t.Fatalf("Decode v2.8.42 compiled.json: %v", err)
+	}
+	if len(v42Bundle.Manifests) != len(bundle.Manifests) {
+		t.Fatalf("v2.8.42 manifest count %d != current %d", len(v42Bundle.Manifests), len(bundle.Manifests))
+	}
+
+	regV42 := &declarativeRegistry{
+		byHost: make(map[string][]*DeclarativeAdapterManifest),
+	}
+	seenV42 := make(map[string]bool)
+	twinsV42 := make(map[string]string)
+	for i := range v42Bundle.Manifests {
+		if v42Bundle.Manifests[i].ID != bundle.Manifests[i].ID {
+			t.Fatalf("manifest order changed vs v2.8.42 at index %d: v2.8.42=%q vs current=%q", i, v42Bundle.Manifests[i].ID, bundle.Manifests[i].ID)
+		}
+		if err := registerManifestInRegistry(regV42, &v42Bundle.Manifests[i], seenV42, twinsV42); err != nil {
+			t.Fatalf("registerManifestInRegistry(v2.8.42[%d] %s): %v", i, v42Bundle.Manifests[i].ID, err)
+		}
+	}
+
+	regCur := loadRegistry()
+	opts := AdapterWhereOptions{}
+	idx := buildWhereMetadataIndex(opts)
+
+	seenExampleURLs := make(map[string]bool)
+	var exampleURLs []string
+	for i := range v42Bundle.Manifests {
+		for _, u := range v42Bundle.Manifests[i].ExampleURLs {
+			if !seenExampleURLs[u] {
+				seenExampleURLs[u] = true
+				exampleURLs = append(exampleURLs, u)
+			}
+		}
+	}
+	for i := range bundle.Manifests {
+		for _, u := range bundle.Manifests[i].ExampleURLs {
+			if !seenExampleURLs[u] {
+				seenExampleURLs[u] = true
+				exampleURLs = append(exampleURLs, u)
+			}
+		}
+	}
+
+	var changed []string
+	for _, exURL := range exampleURLs {
+		repV42, errV42 := whereAdapterByURL(exURL, regV42, idx, opts)
+		repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
+		if (errV42 != nil) != (errCur != nil) {
+			changed = append(changed, exURL+": error mismatch")
+			continue
+		}
+		if errV42 != nil {
+			continue
+		}
+
+		var hostsV42, hostsCur []string
+		for _, hc := range repV42.HostCandidates {
+			hostsV42 = append(hostsV42, hc.AdapterID)
+		}
+		for _, hc := range repCur.HostCandidates {
+			hostsCur = append(hostsCur, hc.AdapterID)
+		}
+
+		twinV42, twinCur := "", ""
+		if repV42.WinningTwin != nil {
+			twinV42 = repV42.WinningTwin.AdapterID
+		}
+		if repCur.WinningTwin != nil {
+			twinCur = repCur.WinningTwin.AdapterID
+		}
+
+		var htmlV42, htmlCur []string
+		for _, hr := range repV42.HTMLCandidateChain {
+			if hr.Matched {
+				htmlV42 = append(htmlV42, hr.AdapterID)
+			}
+		}
+		for _, hr := range repCur.HTMLCandidateChain {
+			if hr.Matched {
+				htmlCur = append(htmlCur, hr.AdapterID)
+			}
+		}
+
+		if !reflect.DeepEqual(hostsV42, hostsCur) || twinV42 != twinCur || !reflect.DeepEqual(htmlV42, htmlCur) {
+			changed = append(changed,
+				exURL+": hostCandidates "+strings.Join(hostsV42, "->")+" vs "+strings.Join(hostsCur, "->")+
+					" | winningTwin "+twinV42+" vs "+twinCur+
+					" | htmlChain "+strings.Join(htmlV42, "->")+" vs "+strings.Join(htmlCur, "->"),
+			)
+		}
+	}
+
+	t.Logf("Verified %d unique exampleUrls across 491 manifests against v2.8.42 match order: changed=%d", len(exampleURLs), len(changed))
+	if len(changed) > 0 {
+		t.Fatalf("matching adapter order changed vs v2.8.42 on %d URL(s):\n%s", len(changed), strings.Join(changed, "\n"))
 	}
 }
 

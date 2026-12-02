@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: HealthCare.gov Marketplace API (#295)
 id: healthcare-gov-marketplace
-name: "HealthCare.gov Marketplace API"
+name: HealthCare.gov Marketplace API
 category: research-health
-description: "CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan Detail API (HEALTHCARE_GOV_API_KEY) with healthcare.gov HTML fallback."
+description: CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan Detail API (HEALTHCARE_GOV_API_KEY) with healthcare.gov HTML fallback.
 domains:
   - marketplace.api.healthcare.gov
   - www.healthcare.gov
@@ -11,10 +10,9 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - "https://marketplace.api.healthcare.gov/api/v1/plans/search"
-  - "https://marketplace.api.healthcare.gov/api/v1/states"
-  - "https://www.healthcare.gov/glossary/affordable-care-act/"
-
+  - https://marketplace.api.healthcare.gov/api/v1/plans/search
+  - https://marketplace.api.healthcare.gov/api/v1/states
+  - https://www.healthcare.gov/glossary/affordable-care-act/
 routes:
   - match:
       hosts:
@@ -30,7 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/healthcare_marketplace_json
-
+    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."
   - match:
       hosts:
         - marketplace.api.healthcare.gov
@@ -46,7 +44,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/healthcare_marketplace_json
-
+    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."
 htmlRoutes:
   - id: healthcare-gov-marketplace
     match:
@@ -55,3 +53,4 @@ htmlRoutes:
         - healthcare.gov
       exactSegments: false
     uses: legacy/healthcare_gov_html
+    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."

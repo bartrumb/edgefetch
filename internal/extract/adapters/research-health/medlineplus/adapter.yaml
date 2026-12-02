@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NLM MedlinePlus (#99)
 id: medlineplus
 name: NLM MedlinePlus
 category: research-health
-description: "MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and medlineplus.gov topic HTML extractor."
+description: MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and medlineplus.gov topic HTML extractor.
 domains:
   - medlineplus.gov
   - www.medlineplus.gov
@@ -11,9 +10,8 @@ domains:
   - connect.medlineplus.gov
 auth_mode: pub
 exampleUrls:
-  - "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2"
-  - "https://medlineplus.gov/diabetes.html"
-
+  - https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&term=diabetes&retmax=2
+  - https://medlineplus.gov/diabetes.html
 routes:
   - match:
       hosts:
@@ -26,7 +24,7 @@ routes:
       accept: text/xml
       maxBytes: 2097152
     uses: legacy/medlineplus_xml
-
+    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."
   - match:
       hosts:
         - connect.medlineplus.gov
@@ -40,7 +38,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/medlineplus_connect_json
-
+    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."
 htmlRoutes:
   - id: medlineplus
     match:
@@ -49,3 +47,4 @@ htmlRoutes:
         - www.medlineplus.gov
       exactSegments: false
     uses: legacy/medlineplus_html
+    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."

@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/schema_course_html
+    justification: Shares 213-line wave3EduExtractCourseJSONLDCore polymorphic Course/CourseInstance/EducationalOccupationalProgram @graph & Offer validator.

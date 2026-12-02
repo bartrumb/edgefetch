@@ -31,3 +31,4 @@ htmlRoutes:
           optional: true
           minLen: 1
           maxLen: 120
+    justification: Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering to exclude robots-disallowed ViewExhibitReport.cfm links.

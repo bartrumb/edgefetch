@@ -43,6 +43,7 @@ export const LOCKSTEP_FILES = [
   'hub/test/live-mcp-audit.test.ts',
   'hub/test/updates-telemetry.test.ts',
   'internal/agent/agent.go',
+  'internal/extract/pack_loader.go',
   'internal/hub/hubauth/admin_html.go',
   'internal/otel/otlp.go',
   'internal/otel/otlp_test.go',

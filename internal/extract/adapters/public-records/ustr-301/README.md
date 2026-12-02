@@ -19,12 +19,13 @@ Extracts U.S. Trade Representative Section 301 investigation actions, tariff lis
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | `legacy/ustr_301_rss_xml` ([wave3TradeFormatUSTR301RSS](../../../wave3_trade.go#L1207-L1298)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | `legacy/ustr_301_html` ([wave3TradeExtractUSTR301HTML](../../../wave3_trade.go#L1133-L1205)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `ustr-301` | hosts: `ustr.gov, www.ustr.gov` | `legacy/ustr_301_html` ([wave3TradeExtractUSTR301HTML](../../../wave3_trade.go#L1125-L1197)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-0-rss.json`](./fixtures/route-0-rss.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ustr-301

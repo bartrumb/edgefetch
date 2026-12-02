@@ -152,9 +152,9 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #306 dblp: /search/publ/api -> JSON, /rec/*.xml -> XML, /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
+	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML, /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.ExtractMode() != "dblp_json" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.RouteExtractTextMode() != "dblp_xml" {
@@ -166,7 +166,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #307 biorxiv-medrxiv: Rule 7 — www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
 	bio := byID["biorxiv-medrxiv"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.ExtractMode() != "biorxiv_medrxiv_json" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("biorxiv-medrxiv direct API failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"); ok || tm != nil {
@@ -279,9 +279,13 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("ror_json must reject errors")
 	}
 
-	// #306 dblp_json & dblp_xml
-	if _, ok := FormatWave3ScholarlyJSONMode("dblp_json", []byte(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Ashish Vaswani"}]},"venue":"NIPS","year":"2017"}}]}}}`), nil, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok {
-		t.Fatalf("dblp_json failed")
+	// #306 dblp (DSL v2 JSON) & dblp_xml
+	dblpMatch, okDBLP := ResolveDeclarativeTwin("https://dblp.org/search/publ/api?q=attention&format=json")
+	if !okDBLP || dblpMatch == nil {
+		t.Fatalf("dblp twin failed to resolve")
+	}
+	if _, ok := dblpMatch.Format(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Ashish Vaswani"}]},"venue":"NIPS","year":"2017"}}]}}}`); !ok {
+		t.Fatalf("dblp DSL v2 failed")
 	}
 	if _, ok := FormatWave3ScholarlyTextMode("dblp_xml", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Ashish Vaswani</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
 		t.Fatalf("dblp_xml failed")
@@ -290,12 +294,16 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("dblp_xml must reject Anubis PoW HTML")
 	}
 
-	// #307 biorxiv_medrxiv_json
-	if _, ok := FormatWave3ScholarlyJSONMode("biorxiv_medrxiv_json", []byte(`{"collection":[{"doi":"10.1101/2020.09.02.278911","title":"Viral Genomics","authors":"Smith, A.","date":"2020-09-03","version":"1","server":"bioRxiv"}]}`), nil, "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json"); !ok {
-		t.Fatalf("biorxiv_medrxiv_json failed")
+	// #307 biorxiv-medrxiv (DSL v2 JSON)
+	bioMatch, okBio := ResolveDeclarativeTwin("https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json")
+	if !okBio || bioMatch == nil {
+		t.Fatalf("biorxiv-medrxiv twin failed to resolve")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("biorxiv_medrxiv_json", []byte(`{"messages":[{"status":"DOI not recognizable"}],"collection":[]}`), nil, "https://api.biorxiv.org/details/biorxiv/bad/na/json"); neg {
-		t.Fatalf("biorxiv_medrxiv_json must reject empty collection")
+	if _, ok := bioMatch.Format(`{"collection":[{"doi":"10.1101/2020.09.02.278911","title":"Viral Genomics","authors":"Smith, A.","date":"2020-09-03","version":"1","server":"bioRxiv"}]}`); !ok {
+		t.Fatalf("biorxiv-medrxiv DSL v2 failed")
+	}
+	if _, neg := bioMatch.Format(`{"messages":[{"status":"DOI not recognizable"}],"collection":[]}`); neg {
+		t.Fatalf("biorxiv-medrxiv DSL v2 must reject empty collection")
 	}
 
 	// #308 nasa_ads_json
@@ -347,25 +355,32 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("research_repo_pack_json osf failed")
 	}
 
-	// #313 datacite_json
-	if _, ok := FormatWave3ScholarlyJSONMode("datacite_json", []byte(`{"data":{"id":"10.5281/zenodo.24485086","type":"dois","attributes":{"doi":"10.5281/zenodo.24485086","titles":[{"title":"Multilingual Benchmark"}],"publisher":"Zenodo","publicationYear":2025}}}`), nil, "https://api.datacite.org/dois/10.5281/zenodo.24485086"); !ok {
-		t.Fatalf("datacite_json failed")
+	// #313 datacite (DSL v2 JSON)
+	dcMatch, okDC := ResolveDeclarativeTwin("https://api.datacite.org/dois/10.5281/zenodo.24485086")
+	if !okDC || dcMatch == nil {
+		t.Fatalf("datacite twin failed to resolve")
 	}
-	if _, neg := FormatWave3ScholarlyJSONMode("datacite_json", []byte(`{"errors":[{"status":"404","title":"Not found"}]}`), nil, "https://api.datacite.org/dois/10.9999/bad"); neg {
-		t.Fatalf("datacite_json must reject errors")
+	if _, ok := dcMatch.Format(`{"data":{"id":"10.5281/zenodo.24485086","type":"dois","attributes":{"doi":"10.5281/zenodo.24485086","titles":[{"title":"Multilingual Benchmark"}],"publisher":"Zenodo","publicationYear":2025}}}`); !ok {
+		t.Fatalf("datacite DSL v2 failed")
+	}
+	if _, neg := dcMatch.Format(`{"errors":[{"status":"404","title":"Not found"}]}`); neg {
+		t.Fatalf("datacite DSL v2 must reject errors")
 	}
 }
 
 func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
-	// Positive HTML checks
+	// Positive HTML checks (ssrn-nber via DSL v2)
 	start := time.Now()
 	nberHTML := `<!doctype html><html><head><title>Macroeconomic Effects | NBER</title><meta name="citation_title" content="Macroeconomic Effects"><meta name="citation_author" content="Alice Economist"><meta name="citation_publication_date" content="2022/04/25"><meta name="citation_doi" content="10.3386/w30000"><meta name="citation_technical_report_number" content="w30000"></head><body><main><h1>Macroeconomic Effects</h1><div class="page-header__intro"><p>We analyze supply chain bottlenecks and inflation dynamics across sectors.</p></div></main></body></html>`
-	rawOut, ok := RunWave3ScholarlyHTMLMode("ssrn_nber_html", nberHTML, "https://www.nber.org/papers/w30000")
-	if !ok || !strings.Contains(rawOut, "10.3386/w30000") || !strings.Contains(rawOut, "Alice Economist") {
-		t.Fatalf("ssrn_nber_html positive NBER failed: ok=%v out=%s", ok, rawOut)
+	nberRes, ok := ApplyDeclarativeHTMLExtractor(nberHTML, "https://www.nber.org/papers/w30000", "", nil)
+	if !ok || nberRes == nil || !strings.Contains(nberRes.Markdown, "10.3386/w30000") || !strings.Contains(nberRes.Markdown, "Alice Economist") {
+		t.Fatalf("ssrn-nber DSL v2 positive NBER failed: ok=%v res=%+v", ok, nberRes)
 	}
 	if elapsed := time.Since(start); elapsed > 50*time.Millisecond*time.Duration(extractRaceSlowdown) {
-		t.Fatalf("ssrn_nber_html exceeded latency target: %v", elapsed)
+		t.Fatalf("ssrn-nber exceeded latency target: %v", elapsed)
+	}
+	if ssrnNeg, negOK := ApplyDeclarativeHTMLExtractor(`<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`, "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630", "", nil); negOK {
+		t.Fatalf("ssrn-nber DSL v2 must reject challenge shell, got %+v", ssrnNeg)
 	}
 
 	zenodoHTML := `<!doctype html><html><head><title>Open Corpus | Zenodo</title><meta name="citation_title" content="Open Corpus"><meta name="citation_author" content="Jane Doe"><meta name="citation_doi" content="10.5281/zenodo.24485086"><meta name="citation_publication_date" content="2025-01-10"></head><body><main><h1>Open Corpus</h1><div id="description"><p>Curated open dataset for benchmark evaluation.</p></div></main></body></html>`
@@ -392,7 +407,6 @@ func TestWave3ScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 		{"nih_reporter_html", "https://reporter.nih.gov/project-details/10476325", `<!doctype html><html><head><title>RePORT &rsaquo; RePORTER</title></head><body><div id="root"></div></body></html>`},
 		{"nsf_awards_html", "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346", `<!doctype html><html><head><title>Award Details - NSF Award Search</title></head><body><app-root></app-root></body></html>`},
 		{"datacite_html", "https://commons.datacite.org/doi.org/10.5281/zenodo.24485086", `<html><body><h2>This website is under heavy load (queue full)</h2></body></html>`},
-		{"ssrn_nber_html", "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630", `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`},
 		{"semantic_scholar_html", "https://www.semanticscholar.org/paper/foo/204e3073870fae3d05bcbc2f6a8e263d9b72e776", `<!doctype html><html><head><title>Semantic Scholar</title></head><body><div id="app"></div><script src="https://awswaf.com/challenge.js"></script></body></html>`},
 	}
 
@@ -469,17 +483,10 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q want=%q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			var rawDoc string
-			var fmtOK bool
-			if tm.ExtractMode() != "" {
-				rawDoc, fmtOK = FormatWave3ScholarlyJSONMode(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-			} else if tm.RouteExtractTextMode() != "" {
-				rawDoc, fmtOK = FormatWave3ScholarlyTextMode(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
-			}
-			if !fmtOK {
+			doc, fmtOK := tm.Format(fx.MockPayload)
+			if !fmtOK || doc == nil {
 				t.Fatalf("%s: golden formatter failed", id)
 			}
-			doc := wave3ScholarlyDecodeDoc(t, rawDoc)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s: title %q missing %q", id, doc.Title, fx.ExpectTitleIncludes)
 			}
@@ -492,13 +499,9 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes for mode=html", id)
 			}
-			rawOut, ok := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL)
-			if !ok {
+			res, ok := ApplyDeclarativeHTMLExtractor(fx.MockPayload, fx.InputURL, "", nil)
+			if !ok || res == nil {
 				t.Fatalf("%s: golden HTML extractor failed", id)
-			}
-			var res DeclarativePostFetchResult
-			if err := json.Unmarshal([]byte(rawOut), &res); err != nil {
-				t.Fatalf("%s: unmarshal HTML result: %v", id, err)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s: title %q missing %q", id, res.Title, fx.ExpectTitleIncludes)
@@ -517,7 +520,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			if nc.FinalURL != "" {
 				if len(m.HTMLRoutes) > 0 {
-					if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, nc.FinalURL); negOK {
+					if _, negOK := ApplyDeclarativeHTMLExtractor(nc.Payload, nc.FinalURL, "", nil); negOK {
 						t.Fatalf("%s:%s redirect HTML unexpectedly succeeded", id, nc.Name)
 					}
 				}
@@ -525,13 +528,13 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			trim := strings.TrimSpace(nc.Payload)
 			if strings.HasPrefix(trim, "{") || strings.HasPrefix(trim, "[") {
-				if tm, ok := wave3ScholarlyResolveManifest(t, m, ncURL); ok && tm.ExtractMode() != "" {
-					if _, negOK := FormatWave3ScholarlyJSONMode(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL); negOK {
+				if tm, ok := wave3ScholarlyResolveManifest(t, m, ncURL); ok {
+					if _, negOK := tm.Format(nc.Payload); negOK {
 						t.Fatalf("%s:%s negative JSON unexpectedly succeeded", id, nc.Name)
 					}
 				}
 			} else if len(m.HTMLRoutes) > 0 {
-				if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, ncURL); negOK {
+				if _, negOK := ApplyDeclarativeHTMLExtractor(nc.Payload, ncURL, "", nil); negOK {
 					t.Fatalf("%s:%s negative HTML unexpectedly succeeded", id, nc.Name)
 				}
 			}

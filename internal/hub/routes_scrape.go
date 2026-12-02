@@ -100,7 +100,7 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 }
 
 // ExecuteScrape performs a single-URL scrape with cache, twin pre-fetch, raw HTML extraction, Content-Signal/x402 gates, SPA fallback, and artifact slicing.
-func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (map[string]any, string, int) {
+func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr http.Header, ownerID string) (outBody map[string]any, outVia string, outStatus int) {
 	started := time.Now()
 	u := strings.TrimSpace(req.URL)
 	// Wayback replay links fetch the raw archived page (`id_`) instead of the script-heavy replay shell.
@@ -116,7 +116,18 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	statusOut := http.StatusOK
 	errMsg := ""
 	defer func() {
+		activePackSeq := extract.ActiveAdapterPackSeq()
+		if outBody != nil {
+			if _, hasSeq := outBody["packSeq"]; !hasSeq {
+				outBody["packSeq"] = activePackSeq
+			}
+			if activePackSeq > 0 {
+				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
+				outBody["trace"] = crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq)
+			}
+		}
 		if span != nil {
+			span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
 			span.SetAttribute("http.response.status_code", statusOut)
 			span.End(statusOut >= 200 && statusOut < 400, errMsg)
 		}
@@ -313,6 +324,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		if len(res.Trace) > 0 {
 			errBody["trace"] = res.Trace
 		}
+		if req.interactSpec != nil && res.SessionID != "" {
+			errBody["_backendSessionId"] = res.SessionID
+		}
 		statusOut = errStatus
 		errMsg = firstNonEmpty(fmt.Sprint(errBody["outcome"]), res.Problem)
 		if span != nil {
@@ -472,7 +486,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		out["actionResults"] = res.ActionResults
 	}
 	if req.interactSpec != nil && req.interactSpec.IncludeScreenshots && len(res.ActionScreenshots) > 0 {
-		out["actionScreenshots"] = res.ActionScreenshots
+		if capped := browser.CapActionScreenshots(res.ActionScreenshots); len(capped) > 0 {
+			out["actionScreenshots"] = capped
+		}
 	}
 	if res.SessionID != "" {
 		out["_backendSessionId"] = res.SessionID

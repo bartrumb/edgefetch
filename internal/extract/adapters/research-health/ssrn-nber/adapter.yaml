@@ -3,7 +3,8 @@
 id: ssrn-nber
 name: NBER Working Papers & SSRN
 category: research-health
-description: "Extracts NBER working paper bibliographic metadata and abstracts (citation_* metas + DOM) and SSRN abstract metadata with strict Cloudflare challenge rejection."
+dsl: 2
+description: Extracts NBER working paper bibliographic metadata and abstracts (citation_* metas + DOM) and SSRN abstract metadata with strict Cloudflare challenge rejection.
 domains:
   - www.nber.org
   - nber.org
@@ -11,9 +12,8 @@ domains:
 auth_mode: html
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.nber.org/papers/w30000"
-  - "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630"
-
+  - https://www.nber.org/papers/w30000
+  - https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4131630
 htmlRoutes:
   - id: ssrn-nber
     match:
@@ -21,5 +21,214 @@ htmlRoutes:
         - www.nber.org
         - nber.org
         - papers.ssrn.com
-      exactSegments: false
-    uses: legacy/ssrn_nber_html
+      anyOf:
+        - allSegmentsCharset: url_seg
+        - exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        requireAnyProbe:
+          - citation_title
+          - citation_doi
+          - abstract-text
+          - nber.org
+          - ssrn.com
+        genericTitles:
+          - ssrn
+          - search
+        extraNotFoundSubstrings:
+          - "406"
+          - "401"
+          - "403"
+          - "429"
+          - forbidden
+          - under heavy load
+        requireVars:
+          - title
+          - hasSignal
+      source:
+        kind: html
+      vars:
+        venue:
+          template: "{host}"
+          steps:
+            - op: lookup
+              ignoreCase: true
+              map:
+                papers.ssrn.com: SSRN
+                ssrn.com: SSRN
+              default: NBER Working Paper
+        title:
+          metaKeys:
+            - citation_title
+            - og:title
+          cssText:
+            - h1
+          trim: true
+          sliceMax: 280
+        authors:
+          allMetaKey: citation_author
+          limit: 20
+          join: ", "
+          trim: true
+        authorShort:
+          allMetaKey: citation_author
+          limit: 4
+          join: ", "
+          trim: true
+        pubDateRaw:
+          metaKeys:
+            - citation_publication_date
+            - citation_date
+            - dcterms.issued
+          trim: true
+        pubDate:
+          template: "{pubDateRaw}"
+          whenVars:
+            - pubDateRaw
+          steps:
+            - op: trim
+            - op: formatDate
+              date:
+                output: isoDate
+                onInvalid: keep
+        doiRaw:
+          metaKeys:
+            - citation_doi
+            - dcterms.identifier
+          trim: true
+        doi:
+          template: "{doiRaw}"
+          whenVars:
+            - doiRaw
+          steps:
+            - op: trim
+            - op: trimPrefix
+              prefix: https://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: https://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: http://dx.doi.org/
+              ignoreCase: true
+            - op: trimPrefix
+              prefix: "doi:"
+              ignoreCase: true
+            - op: trim
+            - op: when
+              when:
+                op: prefix
+                value: "10."
+        reportNum:
+          metaKeys:
+            - citation_technical_report_number
+          trim: true
+          sliceMax: 48
+        pdfUrl:
+          metaKeys:
+            - citation_pdf_url
+          trim: true
+          requireHttps: true
+        abstractMeta:
+          metaKeys:
+            - citation_abstract
+            - dcterms.abstract
+            - description
+            - og:description
+          trim: true
+          sliceMax: 3500
+        abstractDom:
+          cssText:
+            - .page-header__intro
+            - .abstract-text
+            - "#abstract"
+            - .field--name-body
+            - article p
+            - main p
+          trim: true
+          minLen: 40
+          sliceMax: 3500
+          steps:
+            - op: trimPrefix
+              prefix: Abstract
+            - op: trim
+            - op: trimPrefix
+              prefix: ":"
+            - op: trim
+        abstract:
+          coalesceVars:
+            - abstractMeta
+            - abstractDom
+        descShort:
+          template: "{abstract}"
+          whenVars:
+            - abstract
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: ...
+        hasSignal:
+          coalesceVars:
+            - authors
+            - doi
+            - abstract
+            - reportNum
+        pageUrlWithPath:
+          template: "{origin}/{joinedPath}"
+          whenVars:
+            - joinedPath
+        pageUrl:
+          coalesceVars:
+            - pageUrlWithPath
+          fallbackTemplate: "{origin}"
+        doiUrl:
+          template: https://doi.org/{doi}
+          whenVars:
+            - doi
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descShort
+        authorVar: authorShort
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Source
+            template: "{venue}"
+            whenVar: venue
+          - label: "Working Paper #"
+            template: "`{reportNum}`"
+            whenVar: reportNum
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Published
+            template: "{pubDate}"
+            whenVar: pubDate
+          - label: DOI
+            template: "`{doi}`"
+            whenVar: doi
+          - label: PDF
+            template: "{pdfUrl}"
+            whenVar: pdfUrl
+        sections:
+          - heading: Abstract
+            textVar: abstract
+            whenVar: abstract
+        linksVars:
+          - pageUrl
+          - pdfUrl
+          - doiUrl
+        recordFields:
+          source: ssrn-nber
+          venue: "{venue}"
+          title: "{title}"
+          url: "{pageUrl}"
+          workingPaperNumber: "{reportNum}"
+          authors: "{authors}"
+          publishedDate: "{pubDate}"
+          doi: "{doi}"
+          pdfUrl: "{pdfUrl}"

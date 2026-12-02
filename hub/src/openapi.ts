@@ -1765,10 +1765,39 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
           required: ['requests'],
         },
+        TraceStep: {
+          type: 'object',
+          description: 'Per-request execution, policy, or active signed adapter pack provenance step.',
+          properties: {
+            step: {
+              type: 'string',
+              description: 'Trace step identifier (e.g. `robots_bypass`, `adapter_pack`).',
+            },
+            outcome: { type: 'string' },
+            host: { type: 'string' },
+            source: { type: 'string' },
+            hop: { type: 'integer', minimum: 0 },
+            packSeq: {
+              type: 'integer',
+              minimum: 0,
+              description: 'Active signed adapter pack sequence (`0` when running embedded `compiled.json`).',
+            },
+          },
+          required: ['step'],
+        },
         CoordinatorFetchReply: {
           type: 'object',
           properties: {
+            packSeq: {
+              type: 'integer',
+              minimum: 0,
+              description: 'Active signed adapter pack sequence (`0` when running embedded `compiled.json`).',
+            },
             summary: { type: 'object' },
+            trace: {
+              type: 'array',
+              items: schemaRef('TraceStep'),
+            },
             results: {
               type: 'array',
               items: {
@@ -1784,6 +1813,10 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
                   body: { type: 'string' },
                   timing: { type: 'object' },
                   artifact: { type: 'object' },
+                  trace: {
+                    type: 'array',
+                    items: schemaRef('TraceStep'),
+                  },
                 },
               },
             },
@@ -1826,8 +1859,18 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           type: 'object',
           properties: {
             ok: { type: 'boolean', const: true },
+            packSeq: {
+              type: 'integer',
+              minimum: 0,
+              description: 'Active signed adapter pack sequence (`0` when running embedded `compiled.json`).',
+            },
+            packExpired: {
+              type: 'boolean',
+              description:
+                'True when an already-active signed adapter pack has passed `expiresAt` and continues serving while awaiting refresh.',
+            },
           },
-          required: ['ok'],
+          required: ['ok', 'packSeq'],
         },
         BotManifestResponse: {
           type: 'object',
@@ -1927,6 +1970,11 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           type: 'object',
           properties: {
             ok: { type: 'boolean' },
+            packSeq: {
+              type: 'integer',
+              minimum: 0,
+              description: 'Active signed adapter pack sequence (`0` when running embedded `compiled.json`).',
+            },
             cached: { type: 'boolean' },
             url: { type: 'string' },
             finalUrl: { type: 'string' },
@@ -1945,26 +1993,31 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             links: { type: 'array', items: { type: 'string' } },
             metadata: { type: 'object' },
             blocked: { type: ['object', 'null'] },
+            trace: { type: 'array', items: schemaRef('TraceStep') },
           },
         },
         BatchScrapeStatusResponse: {
           type: 'object',
           properties: {
             ok: { type: 'boolean' },
+            packSeq: { type: 'integer', minimum: 0 },
             id: { type: 'string' },
             status: { type: 'string' },
             total: { type: 'integer' },
             completed: { type: 'integer' },
             url: { type: 'string' },
             data: { type: 'array', items: { type: 'object' } },
+            trace: { type: 'array', items: schemaRef('TraceStep') },
           },
         },
         ExtractResponse: {
           type: 'object',
           properties: {
             ok: { type: 'boolean' },
+            packSeq: { type: 'integer', minimum: 0 },
             results: { type: 'array', items: { type: 'object' } },
             failedResults: { type: 'array', items: { type: 'object' } },
+            trace: { type: 'array', items: schemaRef('TraceStep') },
           },
         },
         InteractResponse: {
@@ -1994,19 +2047,23 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           type: 'object',
           properties: {
             ok: { type: 'boolean' },
+            packSeq: { type: 'integer', minimum: 0 },
             url: { type: 'string' },
             total: { type: 'integer' },
             links: { type: 'array', items: { type: 'string' } },
+            trace: { type: 'array', items: schemaRef('TraceStep') },
           },
         },
         CrawlCreateResponse: {
           type: 'object',
           properties: {
             ok: { type: 'boolean' },
+            packSeq: { type: 'integer', minimum: 0 },
             id: { type: 'string' },
             status: { type: 'string' },
             collectionId: { type: 'string' },
             url: { type: 'string' },
+            trace: { type: 'array', items: schemaRef('TraceStep') },
           },
         },
         SearchResponse: {

@@ -20,3 +20,4 @@ htmlRoutes:
         - patft.uspto.gov
       exactSegments: false
     uses: legacy/uspto_ppubs_html
+    justification: Shares wave2cIpExtractSpaGuardedGovHTML helper across 9 IP/archive adapters (2-line switch case vs ~30-line YAML bloat).

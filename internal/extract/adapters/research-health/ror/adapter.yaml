@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ror_json
+    justification: "retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization"
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ror_json
+    justification: "retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization"
 
 htmlRoutes:
   - id: ror
@@ -57,3 +59,4 @@ htmlRoutes:
         - www.ror.org
       exactSegments: false
     uses: legacy/ror_html
+    justification: "Vercel bot challenge guard with ROR HTML metadata fallback"

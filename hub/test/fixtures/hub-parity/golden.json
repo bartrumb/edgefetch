@@ -21,6 +21,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -53,6 +54,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -82,6 +84,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
         "rendered": false,
@@ -112,6 +115,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
         "rendered": false,
@@ -148,6 +152,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -177,6 +182,7 @@
           "wordCount": 43
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -203,6 +209,7 @@
           "wordCount": 11
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -230,6 +237,7 @@
           "wordCount": 23
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -255,6 +263,7 @@
           "wordCount": 5
         },
         "ok": true,
+        "packSeq": 0,
         "pipelineVersion": 42,
         "rendered": false,
         "status": 200,
@@ -269,6 +278,7 @@
       "body": {
         "ok": false,
         "outcome": "not_found",
+        "packSeq": 0,
         "problem": "Origin scrape did not return HTTP 2xx",
         "status": 404,
         "url": "https://parity.example.com/missing",
@@ -282,6 +292,7 @@
         "error": "invalid_url",
         "message": "url must be a non-empty https:// string",
         "ok": false,
+        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -292,6 +303,7 @@
         "error": "invalid_url",
         "message": "only https:// URLs are permitted",
         "ok": false,
+        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -302,6 +314,7 @@
         "error": "invalid_url",
         "message": "only https:// URLs are permitted",
         "ok": false,
+        "packSeq": 0,
         "via": "<volatile>"
       }
     },
@@ -311,6 +324,7 @@
       "body": {
         "failedResults": [],
         "ok": true,
+        "packSeq": 0,
         "query": "first paragraph rule",
         "results": [
           {
@@ -383,6 +397,7 @@
           "https://parity.example.com/page"
         ],
         "ok": true,
+        "packSeq": 0,
         "sources": [
           {
             "outcome": "ok",
@@ -442,6 +457,7 @@
         "failed": 0,
         "id": "<volatile>",
         "ok": true,
+        "packSeq": 0,
         "retryable": 0,
         "status": "scraping",
         "total": 2,
@@ -469,6 +485,7 @@
             "wordCount": 36
           },
           "ok": true,
+          "packSeq": 0,
           "pipelineVersion": 42,
           "rendered": false,
           "status": 200,
@@ -522,6 +539,7 @@
         "data": {
           "failedResults": [],
           "ok": true,
+          "packSeq": 0,
           "results": [
             {
               "cached": false,
@@ -548,6 +566,7 @@
         },
         "failedResults": [],
         "ok": true,
+        "packSeq": 0,
         "results": [
           {
             "cached": false,
@@ -605,6 +624,7 @@
             "wordCount": 36
           },
           "ok": true,
+          "packSeq": 0,
           "pipelineVersion": 42,
           "rendered": false,
           "status": 200,
@@ -748,6 +768,7 @@
               "wordCount": 36
             },
             "ok": true,
+            "packSeq": 0,
             "pipelineVersion": 42,
             "rendered": false,
             "status": 200,
@@ -768,6 +789,7 @@
           {
             "failedResults": [],
             "ok": true,
+            "packSeq": 0,
             "query": "first paragraph rule",
             "results": [
               {
@@ -829,6 +851,7 @@
               "https://parity.example.com/page"
             ],
             "ok": true,
+            "packSeq": 0,
             "sources": [
               {
                 "outcome": "ok",

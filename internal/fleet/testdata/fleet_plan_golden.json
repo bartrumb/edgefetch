@@ -1,0 +1,84 @@
+[
+  {
+    "name": "interleave_public_ips_ahead_of_busy",
+    "request": {
+      "candidates": [
+        { "siteId": "us-east-1", "publicIp": "198.51.100.10", "lastJobAt": 1200, "connectedAt": 100 },
+        { "siteId": "us-east-2", "publicIp": "198.51.100.10", "lastJobAt": 900, "connectedAt": 110 },
+        { "siteId": "eu-west-1", "publicIp": "203.0.113.50", "lastJobAt": 1100, "connectedAt": 120 },
+        { "siteId": "ap-south-1", "publicIp": "192.0.2.90", "lastJobAt": 500, "connectedAt": 130 }
+      ],
+      "busy": ["ap-south-1"],
+      "now": 2000,
+      "lastStamp": 1500
+    },
+    "expected": {
+      "order": ["eu-west-1", "us-east-2", "us-east-1", "ap-south-1"],
+      "nextStamp": 2000
+    }
+  },
+  {
+    "name": "hibernated_candidates_fold_persisted_stats_and_advance_stamp",
+    "request": {
+      "candidates": [
+        { "siteId": "Site-Alpha", "publicIp": "198.51.100.1", "lastJobAt": 0, "connectedAt": 50 },
+        { "siteId": "Site-Beta", "publicIp": "203.0.113.2", "lastJobAt": 0, "connectedAt": 60 }
+      ],
+      "stats": {
+        "Site-Alpha": [
+          { "siteId": "site-alpha", "lastJobAt": 9000, "jobsOk": 14, "jobsErr": 2 },
+          { "siteId": "site-alpha", "lastJobAt": 4000, "jobsOk": 20, "jobsErr": 1 }
+        ],
+        "Site-Beta": [
+          { "siteId": "site-beta", "lastJobAt": 7500, "jobsOk": 8, "jobsErr": 0 }
+        ]
+      },
+      "now": 8500,
+      "lastStamp": 8900,
+      "floor": 9005
+    },
+    "expected": {
+      "order": ["site-beta", "site-alpha"],
+      "mergedStats": {
+        "site-alpha": { "siteId": "site-alpha", "lastJobAt": 9000, "jobsOk": 20, "jobsErr": 2 },
+        "site-beta": { "siteId": "site-beta", "lastJobAt": 7500, "jobsOk": 8, "jobsErr": 0 }
+      },
+      "nextStamp": 9005
+    }
+  },
+  {
+    "name": "shard_hint_deterministic_fnv1a_rotation",
+    "request": {
+      "shardHint": "  Api.GitHub.COM  ",
+      "shards": ["coordinator-0", "coordinator-1", "coordinator-2", "coordinator-3"]
+    },
+    "expected": {
+      "shardOrder": ["coordinator-3", "coordinator-0", "coordinator-1", "coordinator-2"]
+    }
+  },
+  {
+    "name": "shard_seq_round_robin_when_hint_empty",
+    "request": {
+      "shardSeq": 14,
+      "shards": ["shard-a", "shard-b", "shard-c", "shard-d"]
+    },
+    "expected": {
+      "shardOrder": ["shard-c", "shard-d", "shard-a", "shard-b"]
+    }
+  },
+  {
+    "name": "stats_list_monotonic_clamp_negative_values",
+    "request": {
+      "statsList": [
+        { "siteId": "Node-Z", "lastJobAt": -50, "jobsOk": -3, "jobsErr": 4 },
+        { "siteId": "", "lastJobAt": 3200, "jobsOk": 19, "jobsErr": -1 }
+      ],
+      "now": 3000,
+      "lastStamp": 3200
+    },
+    "expected": {
+      "foldedStats": { "siteId": "node-z", "lastJobAt": 3200, "jobsOk": 19, "jobsErr": 4 },
+      "nextStamp": 3201
+    }
+  }
+]

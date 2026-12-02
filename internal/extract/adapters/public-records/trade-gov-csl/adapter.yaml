@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/trade_gov_csl_json
+    justification: "Emits typed string-slice programs[], addresses[], and alt_names[] on Consolidated Screening List entries."
 
 htmlRoutes:
   - id: trade-gov-csl
@@ -36,3 +37,4 @@ htmlRoutes:
         - trade.gov
       exactSegments: false
     uses: legacy/trade_gov_csl_html
+    justification: Twin-primary adapter (default.json tests Trade.gov CSL JSON twin); shares wave3TradeExtractScreeningPortalHTML fallback helper.

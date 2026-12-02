@@ -29,6 +29,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usitc_hts_json
+    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
   - match:
       hosts:
@@ -58,6 +59,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usitc_hts_json
+    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
   - match:
       hosts:
@@ -73,6 +75,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usitc_hts_json
+    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
 htmlRoutes:
   - id: usitc-hts
@@ -81,3 +84,4 @@ htmlRoutes:
         - hts.usitc.gov
       exactSegments: false
     uses: legacy/usitc_hts_html
+    justification: Twin-primary adapter (default.json tests USITC HTS REST JSON twin); HTML tariff table fallback lacks dedicated HTML fixture.

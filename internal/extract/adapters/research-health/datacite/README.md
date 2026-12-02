@@ -18,12 +18,13 @@ Extracts DataCite JSON:API DOI metadata (titles, creators, publisher, resourceTy
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `datacite#twin-0` | `/dois/{doi...}` \| equals: `/dois` | `legacy/datacite_json` ([wave3ScholarlyFormatDataCiteJSON](../../../wave3_scholarly.go#L3168-L3344)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `datacite#twin-1` | hosts: `commons.datacite.org`, `/doi.org/{doi...}` | `legacy/datacite_json` ([wave3ScholarlyFormatDataCiteJSON](../../../wave3_scholarly.go#L3168-L3344)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `datacite` | hosts: `commons.datacite.org` | `legacy/datacite_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L3348-L3493)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `datacite#twin-0` | `/dois/{doi...}` \| equals: `/dois` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `datacite#twin-1` | hosts: `commons.datacite.org`, `/doi.org/{doi...}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `datacite` | hosts: `commons.datacite.org` | `legacy/datacite_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/datacite_html) lacks a dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
+- [`fixtures/commons-doi.json`](./fixtures/commons-doi.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

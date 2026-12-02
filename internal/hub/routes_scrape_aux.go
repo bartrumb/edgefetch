@@ -41,10 +41,21 @@ func (h *RouteHandler) HandleExtract(w http.ResponseWriter, r *http.Request) {
 // ExecuteExtract returns the passages of 1..20 URLs that best match a query (BM25, internal/passages), as the
 // Cloudflare hub's `POST /v1/extract` does. Without a query it returns each page's first passages. Structured JSON
 // extraction with a schema is `POST /v1/agent`.
-func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, string, int) {
+func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, outVia string, outStatus int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.extract", 1, nil)
 	statusOut := http.StatusOK
-	defer func() { span.End(statusOut < 400, "") }()
+	defer func() {
+		activePackSeq := extract.ActiveAdapterPackSeq()
+		if outBody != nil {
+			outBody["packSeq"] = activePackSeq
+			if activePackSeq > 0 {
+				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
+				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
+			}
+		}
+		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
+		span.End(statusOut < 400, "")
+	}()
 
 	urls := stringSliceField(payload["urls"])
 	if len(urls) == 0 {
@@ -219,6 +230,24 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 }
 
 var reHeadingStart = regexp.MustCompile(`^#{1,6}\s`)
+
+func deduplicateAdapterPackTraceSteps(steps []crawl.TraceStep) []crawl.TraceStep {
+	if len(steps) <= 1 {
+		return steps
+	}
+	out := make([]crawl.TraceStep, 0, len(steps))
+	sawSeq := map[uint64]bool{}
+	for _, st := range steps {
+		if st.Step == "adapter_pack" {
+			if sawSeq[st.PackSeq] {
+				continue
+			}
+			sawSeq[st.PackSeq] = true
+		}
+		out = append(out, st)
+	}
+	return out
+}
 
 func intAny(v any) int {
 	switch n := v.(type) {

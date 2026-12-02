@@ -1,17 +1,15 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NLM RxNorm / RxNav (#98)
 id: rxnorm-rxnav
 name: NLM RxNorm / RxNav
 category: research-health
-description: "National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, concept properties, drug groups, and approximate term matches."
+description: National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, concept properties, drug groups, and approximate term matches.
 domains:
   - rxnav.nlm.nih.gov
 auth_mode: pub
 exampleUrls:
-  - "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor"
-  - "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
-  - "https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen"
-
+  - https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor
+  - https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json
+  - https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen
 routes:
   - match:
       pathPrefix: /REST/
@@ -22,3 +20,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/rxnorm_json
+    justification: "Held on Go: multi-endpoint NLM RxNorm/RxNav concept/interaction JSON formatter with unfixtured secondary routes."

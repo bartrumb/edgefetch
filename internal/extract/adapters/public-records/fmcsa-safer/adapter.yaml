@@ -24,6 +24,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fmcsa_safer_json
+    justification: "Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]."
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fmcsa_safer_json
+    justification: "Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]."
 
 htmlRoutes:
   - id: fmcsa-safer
@@ -55,3 +57,4 @@ htmlRoutes:
         - safer.fmcsa.dot.gov
       exactSegments: false
     uses: legacy/fmcsa_safer_html
+    justification: Twin-primary adapter (default.json tests FMCSA QCMobile API twin); SAFER snapshot HTML fallback lacks dedicated HTML fixture.

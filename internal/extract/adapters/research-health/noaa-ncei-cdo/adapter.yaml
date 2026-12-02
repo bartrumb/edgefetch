@@ -1,18 +1,16 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NOAA NCEI Climate Data Online (#103)
 id: noaa-ncei-cdo
 name: NOAA NCEI Climate Data Online (CDO)
 category: research-health
-description: "NOAA National Centers for Environmental Information CDO API v2 (token header) on www.ncei.noaa.gov with HTML fallback."
+description: NOAA National Centers for Environmental Information CDO API v2 (token header) on www.ncei.noaa.gov with HTML fallback.
 domains:
   - www.ncei.noaa.gov
   - ncei.noaa.gov
   - www.ncdc.noaa.gov
 auth_mode: key
 exampleUrls:
-  - "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2"
-  - "https://www.ncei.noaa.gov/cdo-web/"
-
+  - https://www.ncei.noaa.gov/cdo-web/api/v2/datasets?limit=2
+  - https://www.ncei.noaa.gov/cdo-web/
 routes:
   - match:
       hosts:
@@ -26,7 +24,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/noaa_ncei_cdo_json
-
+    justification: "Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback."
 htmlRoutes:
   - id: noaa-ncei-cdo
     match:
@@ -36,3 +34,4 @@ htmlRoutes:
         - www.ncdc.noaa.gov
       exactSegments: false
     uses: legacy/noaa_ncei_html
+    justification: "Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback."

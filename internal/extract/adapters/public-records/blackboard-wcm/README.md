@@ -19,7 +19,7 @@ Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Pres
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `blackboard-wcm` | `*` | `legacy/blackboard_wcm_html` ([wave3EduExtractBlackboardWCMHTML](../../../wave3_edu.go#L879-L1005)) | Migrate me: `needs-primitive:array-filter` |
+| `html` | `blackboard-wcm` | `*` | `legacy/blackboard_wcm_html` ([wave3EduExtractBlackboardWCMHTML](../../../wave3_edu.go#L872-L998)) | Migrate me: `needs-primitive:array-filter` — Requires full-document >180 KiB Finalsite /fs/ cross-platform negative probe exclusion not supported by 64 KiB GuardSpec. |
 
 ## Fixtures & Testing
 

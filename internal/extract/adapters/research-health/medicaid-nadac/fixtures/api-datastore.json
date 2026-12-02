@@ -1,0 +1,34 @@
+{
+  "adapterId": "medicaid-nadac",
+  "mode": "twin",
+  "inputUrl": "https://data.medicaid.gov/api/1/datastore/query/e3af839d-8175-5be0-b94e-4a302ed7a035/0?limit=5",
+  "expectedFetchUrl": "https://data.medicaid.gov/api/1/datastore/query/e3af839d-8175-5be0-b94e-4a302ed7a035/0?limit=5",
+  "mockPayload": "{\"results\":[{\"drug_product\":\"DAYVIGO 5 MG TABLET\",\"brief_indicationdescription\":\"INSOMNIA\",\"drug_class\":\"Legend\",\"package_size\":\"30\",\"ncpdp_billing_unit_standard\":\"EA\",\"nadac_rate\":\"8.7826\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":\"1\",\"primary_reason_code\":\"New Drug\\/New Generic\",\"as_of_date\":\"2020-09-25\",\"classification_for_rate_setting\":\"Brand\"},{\"drug_product\":\"NEXLETOL 180 MG TABLET\",\"brief_indicationdescription\":\"HYPERCHOLESTEROLEMIA\",\"drug_class\":\"Legend\",\"package_size\":\"30\",\"ncpdp_billing_unit_standard\":\"EA\",\"nadac_rate\":\"10.53491\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":\"1\",\"primary_reason_code\":\"New on COD File\",\"as_of_date\":\"2020-09-25\",\"classification_for_rate_setting\":\"Brand\"},{\"drug_product\":\"OTREXUP 25 MG\\/0.4 ML AUTO\\u201a\\u00c4\\u00eaINJ\",\"brief_indicationdescription\":\"RHEUMATOID ARTHRITIS\",\"drug_class\":\"Legend\",\"package_size\":\"1.6\",\"ncpdp_billing_unit_standard\":\"ML\",\"nadac_rate\":\"391.29167\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":\"1\",\"primary_reason_code\":\"First Time Enough Qualifying Observations\",\"as_of_date\":\"2020-09-25\",\"classification_for_rate_setting\":\"Brand\"},{\"drug_product\":\"RINVOQ ER 15 MG TABLET\",\"brief_indicationdescription\":\"RHEUMATOID ARTHRITIS\",\"drug_class\":\"Legend\",\"package_size\":\"30\",\"ncpdp_billing_unit_standard\":\"EA\",\"nadac_rate\":\"161.02094\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":\"1\",\"primary_reason_code\":\"First Time Enough Qualifying Observations\",\"as_of_date\":\"2020-09-25\",\"classification_for_rate_setting\":\"Brand\"},{\"drug_product\":\"CHLD ALLRGY RLF 12.5MG CHEW TB\",\"brief_indicationdescription\":\"ANTIHISTAMINE\",\"drug_class\":\"OTC\",\"package_size\":\"20\",\"ncpdp_billing_unit_standard\":\"EA\",\"nadac_rate\":\"0.1\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":\"1\",\"primary_reason_code\":\"First Time Enough Qualifying Observations\",\"as_of_date\":\"2020-09-25\",\"classification_for_rate_setting\":\"Generic\"}],\"count\":1432,\"schema\":{\"97bdf428-5519-5505-9cfa-6d3996d6fe09\":{\"fields\":{\"drug_product\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"\\ufeffDrug Product\"},\"brief_indicationdescription\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Brief Indication\\/Description\"},\"drug_class\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Drug Class\"},\"package_size\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Package Size\"},\"ncpdp_billing_unit_standard\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"NCPDP Billing Unit Standard\"},\"nadac_rate\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"NADAC Rate\"},\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Number of Active NDCs Within The RateGroup That Are On The Covered Outpatient Drug File\"},\"primary_reason_code\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Primary Reason Code\"},\"as_of_date\":{\"type\":\"varchar\",\"mysql_type\":\"date\",\"description\":\"As of Date\"},\"classification_for_rate_setting\":{\"type\":\"text\",\"mysql_type\":\"text\",\"description\":\"Classification for Rate Setting\"}},\"indexes\":{\"record_number\":[\"record_number\"]}}},\"query\":{\"limit\":5,\"resources\":[{\"id\":\"97bdf428-5519-5505-9cfa-6d3996d6fe09\",\"alias\":\"t\"}],\"offset\":0,\"count\":true,\"results\":true,\"schema\":true,\"keys\":true,\"format\":\"json\",\"rowIds\":false,\"properties\":[\"drug_product\",\"brief_indicationdescription\",\"drug_class\",\"package_size\",\"ncpdp_billing_unit_standard\",\"nadac_rate\",\"number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0\",\"primary_reason_code\",\"as_of_date\",\"classification_for_rate_setting\"]}}",
+  "expectTitleIncludes": "Medicaid NADAC Data — Datastor",
+  "expectMarkdownIncludes": [
+    "Medicaid NADAC Data — Datastore Query"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json-object",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "api-error-envelope",
+      "status": 200,
+      "payload": "{\"error\":\"Not found\",\"status\":404}"
+    },
+    {
+      "name": "soft-404-html",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-login",
+      "status": 200,
+      "finalUrl": "https://evil-redirect.example.org/login",
+      "payload": "<html><title>Sign In</title><body>Login</body></html>"
+    }
+  ]
+}

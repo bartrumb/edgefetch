@@ -5,7 +5,7 @@ Extracts Rust crate metadata, version, feature flags, doc coverage, and rustdoc 
 
 - **ID:** `docs-rs`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `docs.rs`
 
@@ -18,7 +18,7 @@ Extracts Rust crate metadata, version, feature flags, doc coverage, and rustdoc 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `docs-rs` | hosts: `docs.rs` | `legacy/docs_rs_html` ([wave2dDevRunDocsRsHTML](../../../wave2d_dev.go#L1063-L1138)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `html` | `docs-rs` | hosts: `docs.rs`, `/{reqPath...}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

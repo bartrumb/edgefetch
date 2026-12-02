@@ -3,6 +3,7 @@
 id: vscode-open-vsx
 name: VS Code Marketplace & Open VSX
 category: developer
+dsl: 2
 description: "Extracts IDE extension versions, publishers, licenses, and download metrics from open-vsx.org REST JSON and marketplace.visualstudio.com SSR HTML."
 domains:
   - open-vsx.org
@@ -23,7 +24,78 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/open_vsx_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ ns, name, ver ] }
+      source: { kind: json }
+      vars:
+        ns:
+          paths: [ namespace ]
+          trim: true
+        name:
+          paths: [ name ]
+          trim: true
+        extId:
+          template: "{ns}.{name}"
+        ver:
+          paths: [ version ]
+          trim: true
+        display:
+          paths: [ displayName ]
+          trim: true
+          fallbackVar: extId
+        publisher:
+          paths: [ "publishedBy.loginName" ]
+          trim: true
+        authorVal:
+          coalesceVars: [ publisher, ns ]
+        lic:
+          paths: [ license ]
+          trim: true
+        dlCount:
+          paths: [ downloadCount ]
+          trim: true
+        avgRating:
+          paths: [ averageRating ]
+          trim: true
+        ts:
+          paths: [ timestamp ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        desc:
+          paths: [ description ]
+          steps: [ { op: trim }, { op: truncate, maxChars: 1200 } ]
+        descMeta:
+          template: "{desc}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+        repoUrl:
+          paths: [ repository ]
+          requireHttps: true
+        homeUrl:
+          paths: [ homepage ]
+          requireHttps: true
+        dlUrl:
+          paths: [ "files.download" ]
+          requireHttps: true
+      emit:
+        titleTemplate: "{display}"
+        descriptionVar: descMeta
+        authorVar: authorVal
+        publishedTimeVar: ts
+        bullets:
+          - { label: Extension ID, template: "`{extId}`" }
+          - { label: Version, template: "`{ver}`" }
+          - { label: Publisher, template: "{publisher}", whenVar: publisher }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Downloads, template: "{dlCount}", whenVar: dlCount }
+          - { label: Rating, template: "{avgRating}", whenVar: avgRating }
+          - { label: Published, template: "{ts}", whenVar: ts }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        linksVars: [ repoUrl, homeUrl, dlUrl ]
+        recordFields:
+          id: "{extId}"
+          version: "{ver}"
+          license: "{lic}"
+          downloads: "{dlCount}"
 
 htmlRoutes:
   - id: vscode-open-vsx
@@ -37,3 +109,4 @@ htmlRoutes:
           param: itemName
           charset: pkg
     uses: legacy/vscode_marketplace_html
+    justification: "Extracts Visual Studio Marketplace <script class=\"vss-extension\"> JSON payload with DOM fallback."

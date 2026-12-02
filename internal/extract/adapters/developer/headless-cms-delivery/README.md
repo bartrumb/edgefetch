@@ -21,17 +21,18 @@ Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `headless-cms-delivery#twin-0` | hosts: `cdn.contentful.com`, `/spaces/{spaceId}/environments/{envId}/entries/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `headless-cms-delivery#twin-1` | hosts: `api.storyblok.com, api-us.storyblok.com`, `/v2/cdn/stories/{slug...}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `headless-cms-delivery#twin-2` | hosts: `cdn.builder.io`, `/api/v3/content/{model}/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `headless-cms-delivery#twin-3` | host: `*.apicdn.sanity.io`, `/{version}/data/query/{dataset}`, query: `query` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `headless-cms-delivery#twin-4` | host: `*.cdn.prismic.io`, `/api/v2/documents/search`, query: `q` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `headless-cms-delivery#twin-5` | `/api/{contentType}/{docId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1407-L1522)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `headless-cms-delivery` | `*` | `legacy/headless_cms_html` ([runHeadlessCMSHTML](../../../wave2b_status_changelog_cms.go#L1618-L1712)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `headless-cms-delivery#twin-0` | hosts: `cdn.contentful.com`, `/spaces/{spaceId}/environments/{envId}/entries/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-1` | hosts: `api.storyblok.com, api-us.storyblok.com`, `/v2/cdn/stories/{slug...}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-2` | hosts: `cdn.builder.io`, `/api/v3/content/{model}/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-3` | host: `*.apicdn.sanity.io`, `/{version}/data/query/{dataset}`, query: `query` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-4` | host: `*.cdn.prismic.io`, `/api/v2/documents/search`, query: `q` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-5` | `/api/{contentType}/{docId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `html` | `headless-cms-delivery` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/sanity-docs-html.json`](./fixtures/sanity-docs-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- headless-cms-delivery

@@ -19,16 +19,17 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `lang-registry-pack#twin-0` | hosts: `pub.dev`, prefix: `/api/packages/` | `legacy/pubdev_json` ([wave2dDevFormatPubDevJSON](../../../wave2d_dev.go#L1389-L1488)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}` | `legacy/pubdev_json` ([wave2dDevFormatPubDevJSON](../../../wave2d_dev.go#L1389-L1488)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | `legacy/anaconda_json` ([wave2dDevFormatAnacondaJSON](../../../wave2d_dev.go#L1490-L1587)) | Migrate me: `already-expressible` |
-| `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | `legacy/anaconda_json` ([wave2dDevFormatAnacondaJSON](../../../wave2d_dev.go#L1490-L1587)) | Migrate me: `already-expressible` |
-| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | `legacy/cran_html` ([wave2dDevRunCranHTML](../../../wave2d_dev.go#L1589-L1667)) | Migrate me: `needs-primitive:html-table-kv` |
-| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | `legacy/cocoapods_html` ([wave2dDevRunCocoaPodsHTML](../../../wave2d_dev.go#L1669-L1728)) | Migrate me: `needs-primitive:string-split-join` |
+| `twin` | `lang-registry-pack#twin-0` | hosts: `pub.dev`, prefix: `/api/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | `legacy/anaconda_json` ([wave2dDevFormatAnacondaJSON](../../../wave2d_dev.go#L1132-L1229)) | Migrate me: `already-expressible` — Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease. |
+| `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | `legacy/anaconda_json` ([wave2dDevFormatAnacondaJSON](../../../wave2d_dev.go#L1132-L1229)) | Migrate me: `already-expressible` — Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease. |
+| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | `legacy/cran_html` ([wave2dDevRunCranHTML](../../../wave2d_dev.go#L1231-L1309)) | Migrate me: `needs-primitive:html-table-kv` — Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata. |
+| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | `legacy/cocoapods_html` ([wave2dDevRunCocoaPodsHTML](../../../wave2d_dev.go#L1311-L1370)) | Migrate me: `needs-primitive:string-split-join` — Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/pubdev-api.json`](./fixtures/pubdev-api.json)
 
 ```bash
 npm --prefix hub run adapter:test -- lang-registry-pack

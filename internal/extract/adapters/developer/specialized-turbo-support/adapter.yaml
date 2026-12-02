@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/specialized_turbo_support_html
+    justification: "Rejects empty eGain launcher shells and extracts multi-table Specialized Turbo support specifications."

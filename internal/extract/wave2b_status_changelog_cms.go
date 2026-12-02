@@ -41,8 +41,6 @@ func runWave2bStatusChangelogCMSHTMLMode(mode string, ctx *htmlExtractContextDec
 		res = runStatusPagePackHTML(ctx, extractorID)
 	case "changelog_roadmap_html":
 		res = runChangelogRoadmapHTML(ctx, extractorID)
-	case "headless_cms_html":
-		res = runHeadlessCMSHTML(ctx, extractorID)
 	case "hubspot_cms_html":
 		res = runHubSpotCMSHTML(ctx, extractorID)
 	default:
@@ -1613,102 +1611,6 @@ func buildSingleHeadlessCMSDoc(provider, docID, published string, fields, meta m
 		Links:         links,
 		Records:       []map[string]any{rec},
 	}, true
-}
-
-func runHeadlessCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	probe := ctx.rawHTML
-	if len(probe) > 150_000 {
-		probe = probe[:150_000]
-	}
-	// Gate strictly on Headless CMS vendor markers or direct CMS vendor hosts
-	hostLow := strings.ToLower(ctx.host)
-	isCMSHost := hostLow == "www.sanity.io" || hostLow == "www.storyblok.com" || hostLow == "prismic.io" ||
-		hostLow == "www.builder.io" || hostLow == "strapi.io" || strings.HasSuffix(hostLow, ".sanity.io") ||
-		strings.HasSuffix(hostLow, ".storyblok.com") || strings.HasSuffix(hostLow, ".prismic.io")
-	hasCMSMarker := strings.Contains(probe, "cdn.sanity.io") ||
-		strings.Contains(probe, "apicdn.sanity.io") ||
-		strings.Contains(probe, "cdn.builder.io") ||
-		strings.Contains(probe, "cdn.contentful.com") ||
-		strings.Contains(probe, "cdn.prismic.io") ||
-		strings.Contains(probe, "a.storyblok.com")
-	if !isCMSHost && !hasCMSMarker {
-		return nil
-	}
-	if ctx.getCommunityNeg() {
-		return nil
-	}
-
-	// Never leak embedded page keys or tokens! Strip scripts before DOM extraction, and read JSON-LD cleanly.
-	ldArticles := extractHelpCenterJSONLDArticles(ctx.rawHTML, "TechArticle", "Article", "BlogPosting", "WebPage")
-	var ldTitle, ldDesc, ldAuthor, ldDate, ldBody string
-	for _, ld := range ldArticles {
-		ldTitle = firstNonEmptyWave2a(ldTitle, SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(ld["headline"]), jsonScalarToString(ld["name"])), 280))
-		ldDesc = firstNonEmptyWave2a(ldDesc, SanitizeSchemaPlainField(jsonScalarToString(ld["description"]), 400))
-		ldAuthor = firstNonEmptyWave2a(ldAuthor, extractJSONLDAuthorName(ld["author"]))
-		ldDate = firstNonEmptyWave2a(ldDate, normalizeISODateWave2a(firstNonEmptyWave2a(jsonScalarToString(ld["dateModified"]), jsonScalarToString(ld["datePublished"]))))
-		ldBody = firstNonEmptyWave2a(ldBody, jsonScalarToString(ld["articleBody"]))
-	}
-
-	doc := ParseHTMLDoc(stripScriptsStylesNoscriptDeclHTML(ctx.rawHTML), wave2bStatusCMSMaxHTMLBytes)
-	if hasHelpCenterErrorHeadingInDoc(doc) {
-		return nil
-	}
-	title := SanitizeSchemaPlainField(firstNonEmptyWave2a(
-		doc.Text("main h1"),
-		doc.Text("article h1"),
-		doc.Text("h1"),
-		ldTitle,
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-		extractHelpCenterDocTitle(doc),
-		ExtractSlugTitleFromURL(ctx.baseURL),
-	), 280)
-	if title == "" {
-		return nil
-	}
-
-	var bodyMD string
-	var links []string
-	bodyEl := doc.First("article")
-	if bodyEl == nil {
-		bodyEl = doc.First("main")
-	}
-	if bodyEl != nil {
-		bHTML := serializeHTMLNodeExcluding(bodyEl, map[string]bool{"script": true, "style": true, "nav": true, "aside": true, "footer": true}, nil)
-		bodyMD, links = wave2aHTMLToMD(bHTML, ctx.baseURL, ctx.htmlToMD)
-	}
-	if strings.TrimSpace(bodyMD) == "" && ldBody != "" {
-		bodyMD, links = wave2aHTMLToMD(ldBody, ctx.baseURL, ctx.htmlToMD)
-	}
-	if strings.TrimSpace(bodyMD) == "" && ldDesc != "" {
-		bodyMD = ldDesc
-	}
-	if strings.TrimSpace(bodyMD) == "" {
-		return nil
-	}
-
-	var mdParts []string
-	mdParts = append(mdParts, "# "+escapeMarkdownBracketsOnlyGo(title))
-	var bullets []string
-	if ldAuthor != "" {
-		bullets = append(bullets, "- **Author**: "+escapeMarkdownBracketsOnlyGo(ldAuthor))
-	}
-	if ldDate != "" {
-		bullets = append(bullets, "- **Published**: "+ldDate)
-	}
-	if len(bullets) > 0 {
-		mdParts = append(mdParts, strings.Join(bullets, "\n"))
-	}
-	mdParts = append(mdParts, strings.TrimSpace(bodyMD))
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   ldDesc,
-		Author:        ldAuthor,
-		PublishedTime: ldDate,
-		Markdown:      strings.Join(mdParts, "\n\n"),
-		Links:         links,
-	}
 }
 
 // -----------------------------------------------------------------------------

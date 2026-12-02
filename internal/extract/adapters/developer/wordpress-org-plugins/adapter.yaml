@@ -3,6 +3,7 @@
 id: wordpress-org-plugins
 name: WordPress.org Plugin Directory
 category: developer
+dsl: 2
 description: "Extracts WordPress plugin versions, compatibility, ratings, and descriptions from wordpress.org/plugins/ SoftwareApplication JSON-LD/HTML without cross-upgrading to api.wordpress.org."
 domains:
   - wordpress.org
@@ -24,6 +25,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/wordpress_plugin_json
+    justification: "Disallowed by api.wordpress.org/robots.txt for /plugins/info/ so no live fixture can be recorded; kept on Go legacy formatter per fixture gate."
 
 htmlRoutes:
   - id: wordpress-org-plugins
@@ -32,4 +34,82 @@ htmlRoutes:
         - wordpress.org
         - www.wordpress.org
       pathPrefix: /plugins/
-    uses: legacy/wordpress_plugin_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [ "wordpress plugins", "search" ]
+        extraNotFoundSubstrings: [ "plugin not found" ]
+        requireVars: [ title, hasContent ]
+      source: { kind: html, html: { jsonLdTypes: [ softwareapplication ] } }
+      vars:
+        ldTitle:
+          jsonLdPaths: [ name ]
+          trim: true
+        domTitle:
+          cssText: [ "h1", "title" ]
+          metaKeys: [ "og:title" ]
+          trim: true
+        title: { coalesceVars: [ ldTitle, domTitle ] }
+        ldDesc:
+          jsonLdPaths: [ description ]
+          steps: [ { op: trim }, { op: truncate, maxChars: 1600 } ]
+        metaDesc:
+          metaKeys: [ "description", "og:description" ]
+          trim: true
+        desc:
+          coalesceVars: [ ldDesc, metaDesc ]
+        descMeta:
+          template: "{desc}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+        ver:
+          jsonLdPaths: [ softwareVersion ]
+          trim: true
+        author:
+          jsonLdPaths: [ "author.name", "author.0.name" ]
+          trim: true
+        osName:
+          jsonLdPaths: [ operatingSystem ]
+          trim: true
+        ratingVal:
+          jsonLdPaths: [ "aggregateRating.ratingValue" ]
+          trim: true
+        ratingCount:
+          jsonLdPaths: [ "aggregateRating.ratingCount" ]
+          trim: true
+        ratingWithCount:
+          template: "{ratingVal} ({ratingCount} ratings)"
+          whenVars: [ ratingVal, ratingCount ]
+        ratingStr:
+          coalesceVars: [ ratingWithCount, ratingVal ]
+        updated:
+          jsonLdPaths: [ dateModified ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        dlUrl:
+          jsonLdPaths: [ downloadUrl ]
+          requireHttps: true
+        domBody:
+          cssHtmlToMd: [ "#tab-description, .plugin-description" ]
+        bodyToEmit:
+          coalesceVars: [ domBody, desc ]
+        hasContent:
+          coalesceVars: [ desc, domBody, ver ]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        authorVar: author
+        publishedTimeVar: updated
+        bullets:
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Platform, template: "{osName}", whenVar: osName }
+          - { label: Rating, template: "{ratingStr}", whenVar: ratingStr }
+          - { label: Last Updated, template: "{updated}", whenVar: updated }
+          - { label: Download, template: "{dlUrl}", whenVar: dlUrl }
+        sections:
+          - { heading: Description, textVar: bodyToEmit, whenVar: bodyToEmit }
+        linksVars: [ dlUrl ]
+        recordFields:
+          name: "{title}"
+          version: "{ver}"
+          author: "{author}"

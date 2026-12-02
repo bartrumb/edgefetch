@@ -22,6 +22,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/deps_dev_json
+    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
   - match:
       hosts:
@@ -43,6 +44,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/deps_dev_json
+    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
   - match:
       hosts:
@@ -67,6 +69,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/deps_dev_json
+    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
 htmlRoutes:
   - id: deps-dev
@@ -75,3 +78,4 @@ htmlRoutes:
         - deps.dev
       exactSegments: false
     uses: legacy/deps_dev_html
+    justification: "Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate."

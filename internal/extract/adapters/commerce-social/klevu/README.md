@@ -18,7 +18,7 @@ Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search` | `legacy/klevu` ([formatKlevuJSON](../../../wave2b_search_reviews_locators.go#L476-L596)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search` | `legacy/klevu` ([formatKlevuJSON](../../../wave2b_search_reviews_locators.go#L475-L595)) | Migrate me: `needs-primitive:currency-format` |
 | `html` | `klevu` | `*` | `legacy/klevu_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

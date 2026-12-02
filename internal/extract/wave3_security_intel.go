@@ -126,7 +126,6 @@ func IsWave3SecurityIntelJSONMode(mode string) bool {
 	switch mode {
 	case "cisa_kev_json",
 		"first_epss_json",
-		"mitre_attack_index_json",
 		"mitre_cwe_json",
 		"cve_org_json",
 		"vendor_csaf_json",
@@ -165,7 +164,7 @@ func wave3SecDefaultExtractorID(mode string) string {
 		return "cisa-kev"
 	case "first_epss_json":
 		return "first-epss"
-	case "mitre_attack_html", "mitre_attack_index_json", "mitre_attack_stix_bundle":
+	case "mitre_attack_html", "mitre_attack_stix_bundle":
 		return "mitre-attack"
 	case "mitre_cwe_capec_html", "mitre_cwe_json":
 		return "mitre-cwe-capec"
@@ -289,8 +288,6 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 		doc, handled = wave3SecFormatCISAKEVJSON(parsed, origURL)
 	case "first_epss_json":
 		doc, handled = wave3SecFormatFirstEPSSJSON(parsed, origURL)
-	case "mitre_attack_index_json":
-		doc, handled = wave3SecFormatMitreAttackIndexJSON(parsed, origURL)
 	case "mitre_cwe_json":
 		doc, handled = wave3SecFormatMitreCWEJSON(parsed, origURL)
 	case "cve_org_json":
@@ -1017,75 +1014,6 @@ func wave3SecFormatFirstEPSSJSON(parsed any, origURL string) (*DeclarativeFormat
 }
 
 // ── #317 MITRE ATT&CK (STIX Index JSON / Linear Prefix STIX Scanner / HTML) ──────────────────────
-
-func wave3SecFormatMitreAttackIndexJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	cols, okC := obj["collections"].([]any)
-	if !okC || len(cols) == 0 {
-		return nil, false
-	}
-	title := wave3SecFirstNonEmpty(wave3SecPlain(obj["name"], 180), "MITRE ATT&CK STIX Collections Index")
-	var records []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, rawCol := range cols {
-		if len(records) >= wave3SecMaxRecords {
-			break
-		}
-		cm, okM := rawCol.(map[string]any)
-		if !okM {
-			continue
-		}
-		name := wave3SecPlain(cm["name"], 120)
-		id := wave3SecPlain(cm["id"], 80)
-		if name == "" && id == "" {
-			continue
-		}
-		latestVer := ""
-		latestURL := ""
-		latestMod := ""
-		if vers, okV := cm["versions"].([]any); okV && len(vers) > 0 {
-			if vm, okVM := vers[0].(map[string]any); okVM {
-				latestVer = wave3SecPlain(vm["version"], 32)
-				latestURL = SanitizeSchemaHTTPSURL(wave3SecStringVal(vm["url"]), origURL)
-				latestMod = wave3SecNormalizeDate(wave3SecStringVal(vm["modified"]))
-				wave3SecAddLink(&links, seen, latestURL, origURL)
-			}
-		}
-		records = append(records, map[string]any{
-			"id":            id,
-			"name":          name,
-			"latestVersion": latestVer,
-			"modified":      latestMod,
-			"url":           latestURL,
-		})
-		rows = append(rows, []string{
-			wave3SecFirstNonEmpty(name, id),
-			wave3SecFirstNonEmpty(latestVer, "-"),
-			wave3SecFirstNonEmpty(latestMod, "-"),
-			wave3SecFirstNonEmpty(latestURL, "-"),
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	md.WriteString(formatDeclarativeGFMTable([]string{"Collection", "Latest Version", "Modified", "STIX URL"}, rows))
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md.String(),
-		Links:    links,
-		Records:  records,
-		Total:    wave3SecIntPtr(len(cols)),
-		Returned: wave3SecIntPtr(len(records)),
-	}, true
-}
 
 // wave3SecFormatMitreAttackSTIXBundle linearly scans a bounded (possibly Range-truncated) STIX 2.1
 // bundle prefix without failing on truncated EOF, extracting collection metadata + up to 25 complete objects.

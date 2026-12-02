@@ -19,9 +19,9 @@ Extracts repair guides, steps, tools, parts, and category wikis from ifixit.com 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ifixit#twin-0` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/guides/{guideId}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ifixit#twin-1` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/wikis/{ns}/{name...}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | `legacy/ifixit_html` ([wave3CycExtractIFixitHTML](../../../wave3_cycling_components.go#L1311-L1368)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `ifixit#twin-0` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/guides/{guideId}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps. |
+| `twin` | `ifixit#twin-1` | hosts: `ifixit.com, www.ifixit.com`, `/api/2.0/wikis/{ns}/{name...}` | `legacy/ifixit_json` ([wave3CycFormatIFixitJSON](../../../wave3_cycling_components.go#L1089-L1309)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps. |
+| `html` | `ifixit` | hosts: `ifixit.com, www.ifixit.com` | `legacy/ifixit_html` ([wave3CycExtractIFixitHTML](../../../wave3_cycling_components.go#L1311-L1368)) | Migrate me: `needs-primitive:html-select-all` — Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM. |
 
 ## Fixtures & Testing
 

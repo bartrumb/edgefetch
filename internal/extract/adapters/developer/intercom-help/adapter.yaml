@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/intercom_help_html
+    justification: "Recursively renders nested Intercom __NEXT_DATA__ articleContent blocks past >220 KiB head markup while ignoring intl 404 strings."

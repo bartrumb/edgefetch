@@ -25,6 +25,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/kaggle_json
+    justification: "Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/kaggle_json
+    justification: "Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount."
 
 htmlRoutes:
   - id: kaggle
@@ -57,3 +59,4 @@ htmlRoutes:
         - kaggle.com
       exactSegments: false
     uses: legacy/kaggle_html
+    justification: "Unfixtured Kaggle Dataset JSON-LD/HTML fallback; kept on Go legacy handler per fixture gate."

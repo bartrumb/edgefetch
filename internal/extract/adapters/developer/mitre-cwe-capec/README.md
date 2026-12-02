@@ -19,9 +19,9 @@ Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1528-L1678)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1528-L1678)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | `legacy/mitre_cwe_capec_html` ([wave3SecExtractMitreCWECAPECHTML](../../../wave3_security_intel.go#L1680-L1727)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1456-L1606)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
+| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1456-L1606)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
+| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | `legacy/mitre_cwe_capec_html` ([wave3SecExtractMitreCWECAPECHTML](../../../wave3_security_intel.go#L1608-L1655)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images. |
 
 ## Fixtures & Testing
 

@@ -46,6 +46,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/khoros_message
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links."
 
   - match:
       pathSegments:
@@ -61,9 +62,47 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/khoros_message
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links."
 
 htmlRoutes:
   - id: khoros-lithium
     match:
       exactSegments: false
-    uses: legacy/khoros_html
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source: { kind: html }
+      guard:
+        requireAnyProbe:
+          - "lia-message"
+          - "lia-page"
+          - "lia-component-"
+          - "lia-quilt-"
+          - "lithium.communityjsonobject"
+          - "lithium."
+        requireVars: [ hasLiaMsg, title ]
+      vars:
+        msgSubj:
+          cssText: [ ".lia-message-subject" ]
+          sliceMax: 350
+        msgBody:
+          cssHtmlToMd: [ ".lia-message-body-content" ]
+        hasLiaMsg:
+          coalesceVars: [ msgSubj, msgBody ]
+        domTitle:
+          cssText: [ h1 ]
+          metaKeys: [ og:site_name, title ]
+          sliceMax: 350
+        title: { coalesceVars: [ msgSubj, domTitle, host ] }
+        author:
+          cssText: [ ".lia-user-name-link" ]
+          sliceMax: 120
+        body:
+          cssHtmlToMd: [ ".lia-message-body-content", article ]
+      emit:
+        titleTemplate: "{title}"
+        authorVar: author
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+        bodyVar: body
+        preserveBodyLinksFromVar: body

@@ -21,8 +21,8 @@ Extracts changelog releases and roadmap items from Canny, Productboard Portal, H
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `changelog-roadmap-pack` | equals: `/changelog.json, /releases.json, /updates.json` | `legacy/changelog_roadmap_json` ([formatChangelogRoadmapJSON](../../../wave2b_status_changelog_cms.go#L695-L761)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `changelog-roadmap-pack` | `*` | `legacy/changelog_roadmap_html` ([runChangelogRoadmapHTML](../../../wave2b_status_changelog_cms.go#L931-L1001)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `changelog-roadmap-pack` | equals: `/changelog.json, /releases.json, /updates.json` | `legacy/changelog_roadmap_json` ([formatChangelogRoadmapJSON](../../../wave2b_status_changelog_cms.go#L693-L759)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unfixtured generic /changelog.json route supporting heterogeneous Canny/Productboard/Headway schemas (+365 YAML lines vs 80 Go lines). |
+| `html` | `changelog-roadmap-pack` | `*` | `legacy/changelog_roadmap_html` ([runChangelogRoadmapHTML](../../../wave2b_status_changelog_cms.go#L929-L999)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Canny window.__data with JS :undefined literals, Productboard tab-ID joins, and Beamer skeleton companion upgrades. |
 
 ## Fixtures & Testing
 

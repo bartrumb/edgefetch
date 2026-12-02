@@ -31,6 +31,7 @@ routes:
       contentType: application/json
       requestBody: '{"page":{"id":"{pageUuid}"},"limit":50,"cursor":{"stack":[]},"chunkNumber":0,"verticalColumns":false}'
     uses: legacy/notion_public_site
+    justification: "Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages)."
 
   - match:
       hosts:
@@ -51,9 +52,11 @@ routes:
       contentType: application/json
       requestBody: '{"page":{"id":"{pageUuid}"},"limit":50,"cursor":{"stack":[]},"chunkNumber":0,"verticalColumns":false}'
     uses: legacy/notion_public_site
+    justification: "Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages)."
 
 htmlRoutes:
   - id: notion-public-site
     match:
       exactSegments: false
     uses: legacy/notion_public_site_html
+    justification: "Fail-closed Notion CSR shell guard rejecting unhydrated Notion pages so twin POST /api/v3/loadCachedPageChunk handles public pages."

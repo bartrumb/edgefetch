@@ -19,7 +19,7 @@ Extracts Freshdesk support portal articles, folders, and categories from public 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `freshdesk-portal` | `*` | `legacy/freshdesk_portal_html` ([runFreshdeskPortalHTML](../../../wave2b_help_centers.go#L634-L844)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `freshdesk-portal` | `*` | `legacy/freshdesk_portal_html` ([runFreshdeskPortalHTML](../../../wave2b_help_centers.go#L634-L844)) | Migrate me: `needs-primitive:html-select-all` — Handles both Freshdesk KB articles (stripping hidden .plans-table) and 25-capped folder indexes with portal-wrapper soft-404 guards. |
 
 ## Fixtures & Testing
 

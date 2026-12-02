@@ -18,9 +18,9 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `stamped-loox-junip#twin-0` | hosts: `stamped.io`, equals: `/api/widget/reviews, /api/widget/reviews/` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1282-L1487)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `stamped-loox-junip#twin-1` | hosts: `api.juniphq.com, apid.juniphq.com`, equals: `/v1/product_reviews, /v1/display_settings` \| hosts: `api.juniphq.com, apid.juniphq.com`, `/v1/products/{productId}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1282-L1487)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `stamped-loox-junip#twin-2` | hosts: `storefront-api.loox.io`, `/storefront/v1/store/{storeId}/{endpoint}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1282-L1487)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `stamped-loox-junip#twin-0` | hosts: `stamped.io`, equals: `/api/widget/reviews, /api/widget/reviews/` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1281-L1486)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `stamped-loox-junip#twin-1` | hosts: `api.juniphq.com, apid.juniphq.com`, equals: `/v1/product_reviews, /v1/display_settings` \| hosts: `api.juniphq.com, apid.juniphq.com`, `/v1/products/{productId}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1281-L1486)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `stamped-loox-junip#twin-2` | hosts: `storefront-api.loox.io`, `/storefront/v1/store/{storeId}/{endpoint}` | `legacy/stamped_loox_junip_reviews` ([formatStampedLooxJunipJSON](../../../wave2b_search_reviews_locators.go#L1281-L1486)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `stamped-loox-junip` | `*` | `legacy/stamped_loox_junip_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

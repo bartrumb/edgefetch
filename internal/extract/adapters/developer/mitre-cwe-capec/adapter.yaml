@@ -27,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/mitre_cwe_json
+    justification: "cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate."
 
   - match:
       hosts:
@@ -46,6 +47,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/mitre_cwe_json
+    justification: "cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate."
 
 htmlRoutes:
   - id: mitre-cwe-capec
@@ -55,3 +57,4 @@ htmlRoutes:
         - capec.mitre.org
       exactSegments: false
     uses: legacy/mitre_cwe_capec_html
+    justification: "Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images."

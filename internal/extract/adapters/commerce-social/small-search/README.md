@@ -18,10 +18,10 @@ Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto sear
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `small-search#twin-0` | hosts: `searchserverapi1.com, www.searchserverapi1.com`, equals: `/getresults, /getwidgets` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L705-L1040)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `small-search#twin-1` | host: `*-search.doofinder.com`, equals: `/5/search` \| host: `*-search.doofinder.com`, `/6/{hashid}/_search` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L705-L1040)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `small-search#twin-2` | hosts: `api-v3.findify.io`, equals: `/v3/search, /v3/autocomplete` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L705-L1040)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `small-search#twin-3` | hosts: `api.nosto.com`, equals: `/v1/graphql` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L705-L1040)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `small-search#twin-0` | hosts: `searchserverapi1.com, www.searchserverapi1.com`, equals: `/getresults, /getwidgets` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L704-L1039)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `small-search#twin-1` | host: `*-search.doofinder.com`, equals: `/5/search` \| host: `*-search.doofinder.com`, `/6/{hashid}/_search` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L704-L1039)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `small-search#twin-2` | hosts: `api-v3.findify.io`, equals: `/v3/search, /v3/autocomplete` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L704-L1039)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `small-search#twin-3` | hosts: `api.nosto.com`, equals: `/v1/graphql` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L704-L1039)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `small-search` | `*` | `legacy/small_search_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

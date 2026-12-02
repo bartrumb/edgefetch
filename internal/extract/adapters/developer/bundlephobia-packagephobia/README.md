@@ -18,13 +18,14 @@ Extracts npm bundle minified/gzip sizes and install size metrics from bundlephob
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bundlephobia-packagephobia#twin-0` | hosts: `bundlephobia.com`, equals: `/api/size`, query: `package` | `legacy/bundlephobia_json` ([wave3DevFormatBundlephobiaJSON](../../../wave3_dev_infra.go#L3663-L3726)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `twin` | `bundlephobia-packagephobia#twin-1` | hosts: `bundlephobia.com`, prefix: `/package/`, `/package/{pkg...}` | `legacy/bundlephobia_json` ([wave3DevFormatBundlephobiaJSON](../../../wave3_dev_infra.go#L3663-L3726)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `twin` | `bundlephobia-packagephobia#twin-2` | hosts: `packagephobia.com`, equals: `/v2/api.json` | `legacy/packagephobia_json` ([wave3DevFormatPackagephobiaJSON](../../../wave3_dev_infra.go#L3728-L3781)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `html` | `bundlephobia-packagephobia` | hosts: `bundlephobia.com, packagephobia.com` | `legacy/bundle_packagephobia_html` ([wave3DevExtractBundlePackagephobiaHTML](../../../wave3_dev_infra.go#L3783-L3813)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `bundlephobia-packagephobia#twin-0` | hosts: `bundlephobia.com`, equals: `/api/size`, query: `package` | `legacy/bundlephobia_json` ([wave3DevFormatBundlephobiaJSON](../../../wave3_dev_infra.go#L2766-L2829)) | Migrate me: `needs-primitive:unit-bytes-duration` — Shares wave3DevFormatBundlephobiaJSON with unfixtured bundle_packagephobia_html (__NEXT_DATA__ initialResult), avoiding duplicate YAML with zero Go LOC reduction |
+| `twin` | `bundlephobia-packagephobia#twin-1` | hosts: `bundlephobia.com`, prefix: `/package/`, `/package/{pkg...}` | `legacy/bundlephobia_json` ([wave3DevFormatBundlephobiaJSON](../../../wave3_dev_infra.go#L2766-L2829)) | Migrate me: `needs-primitive:unit-bytes-duration` — Shares wave3DevFormatBundlephobiaJSON with unfixtured bundle_packagephobia_html (__NEXT_DATA__ initialResult), avoiding duplicate YAML with zero Go LOC reduction |
+| `twin` | `bundlephobia-packagephobia#twin-2` | hosts: `packagephobia.com`, equals: `/v2/api.json` | `legacy/packagephobia_json` ([wave3DevFormatPackagephobiaJSON](../../../wave3_dev_infra.go#L2831-L2884)) | Migrate me: `needs-primitive:unit-bytes-duration` — No recorded fixture and packagephobia.com/robots.txt returned HTTP 429 during polite probe |
+| `html` | `bundlephobia-packagephobia` | hosts: `bundlephobia.com, packagephobia.com` | `legacy/bundle_packagephobia_html` ([wave3DevExtractBundlePackagephobiaHTML](../../../wave3_dev_infra.go#L2886-L2916)) | Migrate me: `needs-primitive:hydration-balanced-json` — No recorded fixture; bundlephobia.com serves CSR SPA shell and packagephobia.com/robots.txt returned HTTP 429 |
 
 ## Fixtures & Testing
 
+- [`fixtures/bundlephobia-page-twin.json`](./fixtures/bundlephobia-page-twin.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

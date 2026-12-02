@@ -31,6 +31,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/bundlephobia_json
+    justification: "Shares wave3DevFormatBundlephobiaJSON with unfixtured bundle_packagephobia_html (__NEXT_DATA__ initialResult), avoiding duplicate YAML with zero Go LOC reduction"
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/bundlephobia_json
+    justification: "Shares wave3DevFormatBundlephobiaJSON with unfixtured bundle_packagephobia_html (__NEXT_DATA__ initialResult), avoiding duplicate YAML with zero Go LOC reduction"
 
   - match:
       hosts:
@@ -60,6 +62,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/packagephobia_json
+    justification: "No recorded fixture and packagephobia.com/robots.txt returned HTTP 429 during polite probe"
 
 htmlRoutes:
   - id: bundlephobia-packagephobia
@@ -69,3 +72,4 @@ htmlRoutes:
         - packagephobia.com
       exactSegments: false
     uses: legacy/bundle_packagephobia_html
+    justification: "No recorded fixture; bundlephobia.com serves CSR SPA shell and packagephobia.com/robots.txt returned HTTP 429"

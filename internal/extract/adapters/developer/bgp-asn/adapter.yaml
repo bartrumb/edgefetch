@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bgp_asn_ripe_json
+    justification: "Emits typed announced: bool records and merges RIPEstat ASN overview and prefix announcement shapes."
 
 htmlRoutes:
   - id: bgp-asn
@@ -34,3 +35,4 @@ htmlRoutes:
         - bgp.he.net
       exactSegments: false
     uses: legacy/bgp_he_html
+    justification: "Slices >4 MiB bgp.he.net HTML under 50ms and enforces full-document word-boundary Invalid AS rejection past 64 KiB."

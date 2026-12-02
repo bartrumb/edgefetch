@@ -168,7 +168,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
 		"bazaarvoice_html", "powerreviews_html", "yotpo_html", "stockist_html",
 		"storemapper_html", "storerocket_html", "yext_locator_html", "smartetailing_html",
-		"khoros_html", "statuspage_html", "aem_html", "arc_xp_html", "townnews_blox_html",
+		"statuspage_html", "aem_html", "arc_xp_html", "townnews_blox_html",
 		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
 		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
 		"legacy_cart_html", "headless_commerce_html", "constructor_io_html",
@@ -180,7 +180,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"helpscout_docs_html", "kb_platform_pack_html", "servicenow_kb_html",
 		"salesforce_knowledge_html", "confluence_public_html", "notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"status_page_pack_html", "changelog_roadmap_html", "headless_cms_html", "hubspot_cms_html":
+		"status_page_pack_html", "changelog_roadmap_html", "hubspot_cms_html":
 		return true
 	}
 	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||

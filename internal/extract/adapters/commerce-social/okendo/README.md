@@ -18,7 +18,7 @@ Extracts public Okendo product review and review aggregate JSON payloads without
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | `legacy/okendo_reviews` ([formatOkendoReviewsJSON](../../../wave2b_search_reviews_locators.go#L1043-L1134)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | `legacy/okendo_reviews` ([formatOkendoReviewsJSON](../../../wave2b_search_reviews_locators.go#L1042-L1133)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `okendo` | `*` | `legacy/okendo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

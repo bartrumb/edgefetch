@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Electronic Code of Federal Regulations (#67)
+id: ecfr
+name: Electronic Code of Federal Regulations (eCFR)
+category: public-records
+description: "Public eCFR Versioner and Search API adapter enforcing strict robots.txt politeness on structure, ancestry, versions, titles, and search endpoints."
+domains:
+  - ecfr.gov
+  - www.ecfr.gov
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://www.ecfr.gov/api/versioner/v1/titles.json"
+  - "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-16.json?part=1512"
+  - "https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2"
+
+routes:
+  # Direct allowed eCFR Versioner / Search / Admin API endpoints
+  - match:
+      anyOf:
+        - pathEquals:
+            - /api/versioner/v1/titles.json
+            - /api/search/v1/results
+            - /api/admin/v1/agencies.json
+        - pathPrefix: /api/versioner/v1/structure/
+        - pathPrefix: /api/versioner/v1/ancestry/
+        - pathPrefix: /api/versioner/v1/versions/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/ecfr_api_json
+
+  # Web /current/title-<N> URL -> safe allowed Search API twin
+  - match:
+      exactSegments: false
+      pathSegments:
+        - current
+        - param: title
+          charset: alnum_dash
+          stripPrefix: title-
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://www.ecfr.gov/api/search/v1/results?query=title+{title}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/ecfr_api_json

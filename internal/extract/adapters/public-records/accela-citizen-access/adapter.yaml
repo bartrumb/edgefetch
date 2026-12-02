@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Accela Citizen Access (#209)
+id: accela-citizen-access
+name: Accela Citizen Access Permitting Portals
+category: public-records
+description: "Strictly read-only GET HTML extractor for Accela Citizen Access permit and license CapDetail pages (never submits forms)."
+domains:
+  - aca-prod.accela.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&TabName=DSD&capID1=REC26&capID2=00000&capID3=008YQ&agencyCode=SANDIEGO"
+
+htmlRoutes:
+  - id: accela-citizen-access
+    match:
+      exactSegments: false
+    uses: legacy/accela_html

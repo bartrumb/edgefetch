@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Smithsonian Open Access (#129)
+id: smithsonian-open-access
+name: Smithsonian Open Access
+category: public-records
+description: "Smithsonian Open Access API v1.0 adapter (api.si.edu/openaccess) via api.data.gov key helper with HTML fallback."
+domains:
+  - si.edu
+  - www.si.edu
+  - api.si.edu
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.si.edu/openaccess/api/v1.0/search?q=apollo"
+  - "https://api.si.edu/openaccess/api/v1.0/content/edanmdm:nasm_A19700102000"
+  - "https://www.si.edu/object/apollo-11-command-module-columbia:nasm_A19700102000"
+
+routes:
+  - match:
+      hosts:
+        - api.si.edu
+      pathPrefix: /openaccess/api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/smithsonian_open_access_json
+
+  - match:
+      hosts:
+        - si.edu
+        - www.si.edu
+      exactSegments: false
+      pathSegments:
+        - object
+        - param: objectSlug
+          charset: url_seg
+          minLen: 4
+          maxLen: 160
+    twin:
+      fetchUrl: "https://api.si.edu/openaccess/api/v1.0/search?q={objectSlug}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/smithsonian_open_access_json
+
+htmlRoutes:
+  - id: smithsonian-open-access
+    match:
+      hosts:
+        - si.edu
+        - www.si.edu
+      exactSegments: false
+      reservedFirstSegment:
+        - search
+        - admin
+        - core
+    uses: legacy/smithsonian_open_access_html

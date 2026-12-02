@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Municipal CMS Pack (#203)
+id: municipal-cms-pack
+name: Municipal CMS Pack (Revize & OpenCities)
+category: public-records
+description: "Universal HTML extractor for Revize and Granicus OpenCities (formerly Vision Internet) municipal government portals."
+domains:
+  - www.maplevalleywa.gov
+  - www.reno.gov
+  - www.culvercity.gov
+  - www.glendaleaz.gov
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php"
+  - "https://www.culvercity.gov/Home"
+  - "https://www.glendaleaz.gov/Home"
+
+htmlRoutes:
+  - id: municipal-cms-pack
+    match:
+      exactSegments: false
+    uses: legacy/municipal_cms_html

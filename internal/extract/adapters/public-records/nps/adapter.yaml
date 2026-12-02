@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: National Park Service (#111)
+id: nps
+name: National Park Service (NPS)
+category: public-records
+description: "National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with www.nps.gov HTML fallback."
+domains:
+  - developer.nps.gov
+  - www.nps.gov
+  - nps.gov
+auth_mode: key
+exampleUrls:
+  - "https://www.nps.gov/yell/index.htm"
+  - "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1"
+
+routes:
+  - match:
+      hosts:
+        - developer.nps.gov
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/nps_json
+
+  - match:
+      hosts:
+        - www.nps.gov
+        - nps.gov
+      exactSegments: true
+      pathSegments:
+        - param: parkCode
+          charset: alnum
+          minLen: 4
+          maxLen: 4
+          reserved:
+            - news
+            - plan
+            - maps
+            - fees
+            - find
+            - jobs
+            - kids
+            - faqs
+            - more
+            - docs
+            - help
+            - info
+            - blog
+            - home
+            - data
+            - form
+            - apps
+            - page
+          transform: lower
+        - index.htm
+    twin:
+      fetchUrl: "https://developer.nps.gov/api/v1/parks?parkCode={parkCode}&limit=5"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/nps_json
+
+htmlRoutes:
+  - id: nps
+    match:
+      hosts:
+        - www.nps.gov
+        - nps.gov
+      exactSegments: false
+    uses: legacy/nps_html

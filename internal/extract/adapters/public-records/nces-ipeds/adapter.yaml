@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: NCES IPEDS & Urban Institute Education Data (#94)
+id: nces-ipeds
+name: NCES IPEDS & Urban Institute Education Data
+category: public-records
+description: "NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute Education Data API JSON support (strict robots)."
+domains:
+  - nces.ed.gov
+  - educationdata.urban.org
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 1000
+exampleUrls:
+  - "https://nces.ed.gov/ipeds/use-the-data"
+  - "https://nces.ed.gov/programs/digest/current_tables.asp"
+
+routes:
+  - match:
+      hosts:
+        - educationdata.urban.org
+      exactSegments: false
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    uses: legacy/nces_ipeds_json
+
+htmlRoutes:
+  - id: nces-ipeds
+    match:
+      hosts:
+        - nces.ed.gov
+        - educationdata.urban.org
+      exactSegments: false
+    uses: legacy/nces_ipeds_html

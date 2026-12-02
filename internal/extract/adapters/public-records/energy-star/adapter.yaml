@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: ENERGY STAR (#372)
+id: energy-star
+name: ENERGY STAR Certified Products & Open Data
+category: public-records
+description: "Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and energystar.gov HTML pages while rejecting unhydrated ProductFinder SPA shells."
+domains:
+  - data.energystar.gov
+  - www.energystar.gov
+  - energystar.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://data.energystar.gov/api/views/7p2p-wkbf.json"
+  - "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=5"
+  - "https://data.energystar.gov/api/catalog/v1?q=certified&limit=3"
+
+routes:
+  - match:
+      hosts:
+        - data.energystar.gov
+      anyOf:
+        - pathPrefix: /api/views/
+          pathSuffix: .json
+        - pathPrefix: /resource/
+          pathSuffix: .json
+        - pathEquals:
+            - /api/catalog/v1
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/energy_star_json
+
+  - match:
+      hosts:
+        - data.energystar.gov
+      minSegments: 2
+      anyOf:
+        - exactSegments: false
+          pathSegments:
+            - d
+            - param: viewId
+              charset: socrata_4x4
+              transform: lower
+        - scanSegment:
+            lastOrBeforeLiteral: about_data
+            param: viewId
+            charset: socrata_4x4
+            transform: lower
+    twin:
+      fetchUrl: "https://data.energystar.gov/api/views/{viewId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/energy_star_json
+
+htmlRoutes:
+  - id: energy-star
+    match:
+      hosts:
+        - www.energystar.gov
+        - energystar.gov
+        - data.energystar.gov
+      exactSegments: false
+    uses: legacy/energy_star_html

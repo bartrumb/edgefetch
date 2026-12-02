@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Bureau of Labor Statistics (#88)
+id: bls
+name: Bureau of Labor Statistics (BLS)
+category: public-records
+description: "U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON adapter with bls.gov HTML fallback."
+domains:
+  - bls.gov
+  - www.bls.gov
+  - data.bls.gov
+  - api.bls.gov
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://www.bls.gov/cpi/"
+  - "https://www.bls.gov/ooh/"
+
+routes:
+  - match:
+      hosts:
+        - api.bls.gov
+      exactSegments: false
+      pathPrefix: /publicAPI/v1/timeseries/data
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: pub
+    uses: legacy/bls_json
+
+  - match:
+      hosts:
+        - api.bls.gov
+      exactSegments: false
+      pathPrefix: /publicAPI/v2/timeseries/data
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/bls_json
+
+htmlRoutes:
+  - id: bls
+    match:
+      hosts:
+        - bls.gov
+        - www.bls.gov
+        - data.bls.gov
+      exactSegments: false
+    uses: legacy/bls_html

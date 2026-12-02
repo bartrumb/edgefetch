@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: DKAN Open Data Portals (#214)
+id: dkan
+name: DKAN Open Data Portals (Metastore & Datastore)
+category: public-records
+description: "Universal DKAN 2 adapter (data.medicaid.gov, data.healthcare.gov, and state/city DKAN portals): formats /api/1/metastore/schemas/dataset/items catalogs and single datasets (publisher, modified, keywords, distributions) and /api/1/datastore/query/<id>/<n> rows with data-dictionary column labels. Dataset pages on declared portals upgrade to the metastore JSON while respecting dedicated CMS/HealthData adapters."
+domains:
+  - data.healthcare.gov
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 2000
+exampleUrls:
+  - "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false"
+  - "https://data.healthcare.gov/api/1/datastore/query/ae4d5347-5137-5f6c-b66c-3420fa0316d8/0?limit=3"
+  - "https://data.healthcare.gov/dataset/e4rr-zk4i"
+
+routes:
+  - match:
+      excludeHosts:
+        - data.cms.gov
+        - healthdata.gov
+        - www.healthdata.gov
+      pathPrefix: /api/1/metastore/schemas/dataset/items
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/dkan_metastore_json
+
+  - match:
+      excludeHosts:
+        - data.cms.gov
+        - healthdata.gov
+        - www.healthdata.gov
+      exactSegments: false
+      pathSegments:
+        - api
+        - "1"
+        - datastore
+        - query
+        - param: datasetId
+          charset: slug
+          minLen: 4
+          maxLen: 80
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/dkan_datastore_json
+
+  - match:
+      hosts:
+        - data.healthcare.gov
+      exactSegments: true
+      pathSegments:
+        - dataset
+        - param: datasetId
+          charset: slug
+          minLen: 4
+          maxLen: 80
+    twin:
+      fetchUrl: "https://{host}/api/1/metastore/schemas/dataset/items/{datasetId}?show-reference-ids=false"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/dkan_metastore_json

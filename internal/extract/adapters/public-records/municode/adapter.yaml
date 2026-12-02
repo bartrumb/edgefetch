@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Municode Municipal Codes (#69)
+id: municode
+name: Municode Municipal Codes
+category: public-records
+description: "Municode API JSON and municipal code library HTML adapter for city and county ordinances."
+domains:
+  - library.municode.com
+  - api.municode.com
+auth_mode: pub
+exampleUrls:
+  - "https://library.municode.com/tx/austin/codes/code_of_ordinances"
+  - "https://api.municode.com/States"
+
+routes:
+  # Direct Municode public JSON API
+  - match:
+      hosts:
+        - api.municode.com
+      pathPrefix: /
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/municode_json
+
+htmlRoutes:
+  - id: municode
+    match:
+      hosts:
+        - library.municode.com
+      exactSegments: false
+    uses: legacy/municode_html

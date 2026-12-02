@@ -1,0 +1,98 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Regulations.gov (#62)
+id: regulations-gov
+name: Regulations.gov Federal Rulemaking
+category: public-records
+description: "Official api.regulations.gov v4 JSON:API adapter for federal rulemaking documents, dockets, and public comments with HTML fallback."
+domains:
+  - regulations.gov
+  - www.regulations.gov
+  - api.regulations.gov
+auth_mode: key
+exampleUrls:
+  - "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001"
+  - "https://api.regulations.gov/v4/dockets/FTC-2023-0007"
+  - "https://www.regulations.gov/document/FTC-2023-0007-0001"
+
+routes:
+  # Direct Regulations.gov v4 API endpoints
+  - match:
+      hosts:
+        - api.regulations.gov
+      pathPrefix: /v4/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/regulations_gov_json
+
+  # Web document URL -> API v4 document twin
+  - match:
+      hosts:
+        - regulations.gov
+        - www.regulations.gov
+      exactSegments: false
+      pathSegments:
+        - document
+        - param: docId
+          charset: alnum_dash
+          minLen: 4
+          maxLen: 80
+    twin:
+      fetchUrl: "https://api.regulations.gov/v4/documents/{docId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/regulations_gov_json
+
+  # Web docket URL -> API v4 docket twin
+  - match:
+      hosts:
+        - regulations.gov
+        - www.regulations.gov
+      exactSegments: false
+      pathSegments:
+        - docket
+        - param: docketId
+          charset: alnum_dash
+          minLen: 4
+          maxLen: 80
+    twin:
+      fetchUrl: "https://api.regulations.gov/v4/dockets/{docketId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/regulations_gov_json
+
+  # Web comment URL -> API v4 comment twin
+  - match:
+      hosts:
+        - regulations.gov
+        - www.regulations.gov
+      exactSegments: false
+      pathSegments:
+        - comment
+        - param: commentId
+          charset: alnum_dash
+          minLen: 4
+          maxLen: 80
+    twin:
+      fetchUrl: "https://api.regulations.gov/v4/comments/{commentId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/regulations_gov_json
+
+htmlRoutes:
+  - id: regulations-gov
+    match:
+      hosts:
+        - regulations.gov
+        - www.regulations.gov
+      exactSegments: false
+    uses: legacy/regulations_gov_html

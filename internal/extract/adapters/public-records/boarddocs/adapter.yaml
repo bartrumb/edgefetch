@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: BoardDocs (#204)
+id: boarddocs
+name: Diligent BoardDocs Public Meeting Portals
+category: public-records
+description: "Extracts public school board and municipal BoardDocs meeting lists, agendas, and HTML views while detecting CloudFront blocks."
+domains:
+  - go.boarddocs.com
+auth_mode: pub
+strict_robots: true
+exampleUrls:
+  - "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList"
+  - "https://go.boarddocs.com/ca/sandi/Board.nsf/Public"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - param: state
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 8
+        - param: org
+          charset: alnum_dash
+          minLen: 2
+          maxLen: 48
+        - Board.nsf
+        - param: action
+          allowValues:
+            - BD-GetMeetingsList
+            - BD-GetAgenda
+            - BD-GetAgendaItem
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/xml
+      maxBytes: 4194304
+    uses: legacy/boarddocs_text
+
+htmlRoutes:
+  - id: boarddocs
+    match:
+      exactSegments: false
+    uses: legacy/boarddocs_html

@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: State Legislatures (#68)
+id: state-legislatures
+name: State Legislatures (Open States & LegiScan)
+category: public-records
+description: "Official Open States v3 API and LegiScan API adapter for state bills, sessions, legislators, and jurisdictions with HTML fallback."
+domains:
+  - openstates.org
+  - www.openstates.org
+  - v3.openstates.org
+  - legiscan.com
+  - www.legiscan.com
+  - api.legiscan.com
+auth_mode: key
+exampleUrls:
+  - "https://v3.openstates.org/bills/tx/89/HB%201"
+  - "https://api.legiscan.com/?op=getBill&id=1167968"
+
+routes:
+  # Direct Open States v3 API endpoints
+  - match:
+      hosts:
+        - v3.openstates.org
+      anyOf:
+        - pathPrefix: /bills
+        - pathPrefix: /jurisdictions
+        - pathPrefix: /people
+        - pathPrefix: /events
+        - pathPrefix: /committees
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/state_legislatures_json
+
+  # Open States web bill URL -> same-registrable-domain v3 API twin
+  - match:
+      hosts:
+        - openstates.org
+        - www.openstates.org
+      exactSegments: false
+      pathSegments:
+        - param: state
+          charset: alnum
+          minLen: 2
+          maxLen: 2
+          transform: lower
+        - bills
+        - param: session
+          charset: url_seg
+          minLen: 1
+          maxLen: 40
+        - param: billId
+          charset: url_seg
+          minLen: 1
+          maxLen: 40
+    twin:
+      fetchUrl: "https://v3.openstates.org/bills/{state}/{session}/{billId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/state_legislatures_json
+
+  # Direct LegiScan API (?op=...)
+  - match:
+      hosts:
+        - api.legiscan.com
+      queryParams:
+        - name: op
+          param: op
+          charset: alnum
+          minLen: 3
+          maxLen: 40
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/state_legislatures_json
+
+htmlRoutes:
+  - id: state-legislatures
+    match:
+      hosts:
+        - openstates.org
+        - www.openstates.org
+        - legiscan.com
+        - www.legiscan.com
+      exactSegments: false
+    uses: legacy/state_legislatures_html

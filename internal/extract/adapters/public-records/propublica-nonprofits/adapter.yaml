@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: ProPublica Nonprofit Explorer (#79)
+id: propublica-nonprofits
+name: ProPublica Nonprofit Explorer
+category: public-records
+description: Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JSON API v2 with HTML fallback.
+domains:
+  - projects.propublica.org
+auth_mode: pub
+exampleUrls:
+  - "https://projects.propublica.org/nonprofits/organizations/521693387"
+  - "https://projects.propublica.org/nonprofits/api/v2/organizations/521693387.json"
+
+routes:
+  - match:
+      hosts:
+        - projects.propublica.org
+      exactSegments: false
+      pathSegments:
+        - nonprofits
+        - organizations
+        - param: ein
+          charset: digits
+          minLen: 8
+          maxLen: 10
+    twin:
+      fetchUrl: "https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/propublica_nonprofit_json
+
+  - match:
+      hosts:
+        - projects.propublica.org
+      pathPrefix: /nonprofits/api/v2/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/propublica_nonprofit_json
+
+htmlRoutes:
+  - id: propublica-nonprofits
+    match:
+      hosts:
+        - projects.propublica.org
+      pathPrefix: /nonprofits/
+      exactSegments: false
+    uses: legacy/propublica_nonprofit_html

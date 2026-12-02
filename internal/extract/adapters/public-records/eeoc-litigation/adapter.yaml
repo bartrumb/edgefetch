@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: EEOC Litigation (#282)
+id: eeoc-litigation
+name: EEOC Litigation & Enforcement Releases
+category: public-records
+description: "Extracts EEOC enforcement press releases, litigation summaries, settlement figures, and district office metadata from eeoc.gov."
+domains:
+  - www.eeoc.gov
+  - eeoc.gov
+auth_mode: pub
+exampleUrls:
+  - "https://www.eeoc.gov/newsroom/boss-man-tacos-pay-42000-eeoc-sexual-harassment-suit"
+  - "https://www.eeoc.gov/eeoc-litigation"
+  - "https://www.eeoc.gov/newsroom"
+
+htmlRoutes:
+  - id: eeoc-litigation
+    match:
+      exactSegments: false
+    uses: legacy/eeoc_litigation_html

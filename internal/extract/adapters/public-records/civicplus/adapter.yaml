@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: CivicPlus CivicEngage (#201)
+id: civicplus
+name: CivicPlus CivicEngage Agenda & Document Portals
+category: public-records
+description: "Universal extractor for CivicPlus CivicEngage /AgendaCenter, /DocumentCenter, and /CivicAlerts.aspx pages on city and county domains: meeting dates, agenda titles, agenda/HTML/packet/minutes links, public document directories, and municipal alerts. Fingerprint-gated; never touches robots.txt-disallowed /RSSFeed.aspx."
+domains:
+  - www.gulfshoresal.gov
+  - www.ankenyiowa.gov
+  - www.springfieldmo.gov
+  - www.brownwoodtexas.gov
+  - www.fayetteville-ar.gov
+universalEngine: true
+auth_mode: html
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://www.gulfshoresal.gov/AgendaCenter"
+  - "https://www.brownwoodtexas.gov/DocumentCenter"
+  - "https://www.springfieldmo.gov/CivicAlerts.aspx"
+
+htmlRoutes:
+  - id: civicplus
+    match:
+      anyOf:
+        - pathPrefix: /AgendaCenter
+          exactSegments: false
+        - pathPrefix: /DocumentCenter
+          exactSegments: false
+        - pathEquals:
+            - /CivicAlerts.aspx
+    uses: legacy/civicplus_agenda_html

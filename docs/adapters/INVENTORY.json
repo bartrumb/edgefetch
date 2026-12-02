@@ -6609,7 +6609,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/acalog.json",
+          "file": "internal/extract/adapters/public-records/acalog/fixtures/default.json",
           "adapterId": "acalog",
           "caseIndex": 0,
           "caseName": "primary",
@@ -6707,7 +6707,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/accela-citizen-access.json",
+          "file": "internal/extract/adapters/public-records/accela-citizen-access/fixtures/default.json",
           "adapterId": "accela-citizen-access",
           "caseIndex": 0,
           "caseName": "primary",
@@ -7062,7 +7062,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/agenda-portal-pack.json",
+          "file": "internal/extract/adapters/public-records/agenda-portal-pack/fixtures/default.json",
           "adapterId": "agenda-portal-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -7500,7 +7500,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/american-legal-publishing.json",
+          "file": "internal/extract/adapters/public-records/american-legal-publishing/fixtures/default.json",
           "adapterId": "american-legal-publishing",
           "caseIndex": 0,
           "caseName": "primary",
@@ -12301,7 +12301,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bis-entity-list.json",
+          "file": "internal/extract/adapters/public-records/bis-entity-list/fixtures/default.json",
           "adapterId": "bis-entity-list",
           "caseIndex": 0,
           "caseName": "primary",
@@ -12663,7 +12663,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/blackboard-wcm.json",
+          "file": "internal/extract/adapters/public-records/blackboard-wcm/fixtures/default.json",
           "adapterId": "blackboard-wcm",
           "caseIndex": 0,
           "caseName": "primary",
@@ -13065,7 +13065,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/boarddocs.json",
+          "file": "internal/extract/adapters/public-records/boarddocs/fixtures/default.json",
           "adapterId": "boarddocs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -15599,7 +15599,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/census-foreign-trade.json",
+          "file": "internal/extract/adapters/public-records/census-foreign-trade/fixtures/default.json",
           "adapterId": "census-foreign-trade",
           "caseIndex": 0,
           "caseName": "primary",
@@ -17873,7 +17873,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/civicplus.json",
+          "file": "internal/extract/adapters/public-records/civicplus/fixtures/default.json",
           "adapterId": "civicplus",
           "caseIndex": 0,
           "caseName": "primary",
@@ -20313,7 +20313,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/county-assessor.json",
+          "file": "internal/extract/adapters/public-records/county-assessor/fixtures/default.json",
           "adapterId": "county-assessor",
           "caseIndex": 0,
           "caseName": "primary",
@@ -20457,7 +20457,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/coursedog.json",
+          "file": "internal/extract/adapters/public-records/coursedog/fixtures/default.json",
           "adapterId": "coursedog",
           "caseIndex": 0,
           "caseName": "primary",
@@ -20602,7 +20602,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/courseleaf.json",
+          "file": "internal/extract/adapters/public-records/courseleaf/fixtures/default.json",
           "adapterId": "courseleaf",
           "caseIndex": 0,
           "caseName": "primary",
@@ -21087,7 +21087,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cpsc-ebike-battery.json",
+          "file": "internal/extract/adapters/public-records/cpsc-ebike-battery/fixtures/default.json",
           "adapterId": "cpsc-ebike-battery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -23687,7 +23687,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/e-bike-state-laws.json",
+          "file": "internal/extract/adapters/public-records/e-bike-state-laws/fixtures/default.json",
           "adapterId": "e-bike-state-laws",
           "caseIndex": 0,
           "caseName": "primary",
@@ -24074,7 +24074,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ebike-state-laws.json",
+          "file": "internal/extract/adapters/public-records/ebike-state-laws/fixtures/default.json",
           "adapterId": "ebike-state-laws",
           "caseIndex": 0,
           "caseName": "primary",
@@ -24334,7 +24334,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ecode360-general-code.json",
+          "file": "internal/extract/adapters/public-records/ecode360-general-code/fixtures/default.json",
           "adapterId": "ecode360-general-code",
           "caseIndex": 0,
           "caseName": "primary",
@@ -24848,7 +24848,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/edlio-thrillshare.json",
+          "file": "internal/extract/adapters/public-records/edlio-thrillshare/fixtures/default.json",
           "adapterId": "edlio-thrillshare",
           "caseIndex": 0,
           "caseName": "primary",
@@ -25525,7 +25525,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/eeoc-litigation.json",
+          "file": "internal/extract/adapters/public-records/eeoc-litigation/fixtures/default.json",
           "adapterId": "eeoc-litigation",
           "caseIndex": 0,
           "caseName": "primary",
@@ -27430,7 +27430,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/faa-registry.json",
+          "file": "internal/extract/adapters/public-records/faa-registry/fixtures/default.json",
           "adapterId": "faa-registry",
           "caseIndex": 0,
           "caseName": "primary",
@@ -27938,7 +27938,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fcc-id.json",
+          "file": "internal/extract/adapters/public-records/fcc-id/fixtures/default.json",
           "adapterId": "fcc-id",
           "caseIndex": 0,
           "caseName": "primary",
@@ -28089,7 +28089,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fcc-test-report.json",
+          "file": "internal/extract/adapters/public-records/fcc-test-report/fixtures/default.json",
           "adapterId": "fcc-test-report",
           "caseIndex": 0,
           "caseName": "primary",
@@ -29222,7 +29222,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ferc-nrc-dockets.json",
+          "file": "internal/extract/adapters/public-records/ferc-nrc-dockets/fixtures/default.json",
           "adapterId": "ferc-nrc-dockets",
           "caseIndex": 0,
           "caseName": "primary",
@@ -29546,7 +29546,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/finalsite.json",
+          "file": "internal/extract/adapters/public-records/finalsite/fixtures/default.json",
           "adapterId": "finalsite",
           "caseIndex": 0,
           "caseName": "primary",
@@ -31039,7 +31039,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ftc-cases.json",
+          "file": "internal/extract/adapters/public-records/ftc-cases/fixtures/default.json",
           "adapterId": "ftc-cases",
           "caseIndex": 0,
           "caseName": "primary",
@@ -31423,7 +31423,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gao-reports.json",
+          "file": "internal/extract/adapters/public-records/gao-reports/fixtures/default.json",
           "adapterId": "gao-reports",
           "caseIndex": 0,
           "caseName": "primary",
@@ -32937,7 +32937,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/granicus-govdelivery.json",
+          "file": "internal/extract/adapters/public-records/granicus-govdelivery/fixtures/default.json",
           "adapterId": "granicus-govdelivery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -37336,7 +37336,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/import-alerts-aphis-fda.json",
+          "file": "internal/extract/adapters/public-records/import-alerts-aphis-fda/fixtures/default.json",
           "adapterId": "import-alerts-aphis-fda",
           "caseIndex": 0,
           "caseName": "primary",
@@ -38895,7 +38895,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/junar-tyler-data.json",
+          "file": "internal/extract/adapters/public-records/junar-tyler-data/fixtures/default.json",
           "adapterId": "junar-tyler-data",
           "caseIndex": 0,
           "caseName": "primary",
@@ -44270,7 +44270,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/municipal-cms-pack.json",
+          "file": "internal/extract/adapters/public-records/municipal-cms-pack/fixtures/default.json",
           "adapterId": "municipal-cms-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -46718,7 +46718,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nlrb-cases.json",
+          "file": "internal/extract/adapters/public-records/nlrb-cases/fixtures/default.json",
           "adapterId": "nlrb-cases",
           "caseIndex": 0,
           "caseName": "primary",
@@ -48855,7 +48855,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/opengov-portals.json",
+          "file": "internal/extract/adapters/public-records/opengov-portals/fixtures/default.json",
           "adapterId": "opengov-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -49581,7 +49581,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/osha-establishment.json",
+          "file": "internal/extract/adapters/public-records/osha-establishment/fixtures/default.json",
           "adapterId": "osha-establishment",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50010,7 +50010,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/oversight-gov.json",
+          "file": "internal/extract/adapters/public-records/oversight-gov/fixtures/default.json",
           "adapterId": "oversight-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50219,7 +50219,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/pacer-case-locator.json",
+          "file": "internal/extract/adapters/public-records/pacer-case-locator/fixtures/default.json",
           "adapterId": "pacer-case-locator",
           "caseIndex": 0,
           "caseName": "primary",
@@ -52907,7 +52907,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/prop65-warnings.json",
+          "file": "internal/extract/adapters/public-records/prop65-warnings/fixtures/default.json",
           "adapterId": "prop65-warnings",
           "caseIndex": 0,
           "caseName": "primary",
@@ -53252,7 +53252,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/public-bid-portals.json",
+          "file": "internal/extract/adapters/public-records/public-bid-portals/fixtures/default.json",
           "adapterId": "public-bid-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -57157,7 +57157,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-course.json",
+          "file": "internal/extract/adapters/public-records/schema-course/fixtures/default.json",
           "adapterId": "schema-course",
           "caseIndex": 0,
           "caseName": "primary",
@@ -57611,7 +57611,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-faq-howto.json",
+          "file": "internal/extract/adapters/public-records/schema-faq-howto/fixtures/default.json",
           "adapterId": "schema-faq-howto",
           "caseIndex": 0,
           "caseName": "primary",
@@ -60311,7 +60311,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nfpa.json",
+          "file": "internal/extract/adapters/public-records/nfpa/fixtures/default.json",
           "adapterId": "nfpa",
           "caseIndex": 0,
           "caseName": "primary",
@@ -64142,7 +64142,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/state-court-portals.json",
+          "file": "internal/extract/adapters/public-records/state-court-portals/fixtures/default.json",
           "adapterId": "state-court-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -65895,7 +65895,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/supremecourt-gov.json",
+          "file": "internal/extract/adapters/public-records/supremecourt-gov/fixtures/default.json",
           "adapterId": "supremecourt-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -68526,7 +68526,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/tyler-energov.json",
+          "file": "internal/extract/adapters/public-records/tyler-energov/fixtures/default.json",
           "adapterId": "tyler-energov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -68982,7 +68982,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ul-product-iq.json",
+          "file": "internal/extract/adapters/public-records/ul-product-iq/fixtures/default.json",
           "adapterId": "ul-product-iq",
           "caseIndex": 0,
           "caseName": "primary",
@@ -69946,7 +69946,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/uscode-house.json",
+          "file": "internal/extract/adapters/public-records/uscode-house/fixtures/default.json",
           "adapterId": "uscode-house",
           "caseIndex": 0,
           "caseName": "primary",
@@ -70909,7 +70909,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/uspto-ppubs.json",
+          "file": "internal/extract/adapters/public-records/uspto-ppubs/fixtures/default.json",
           "adapterId": "uspto-ppubs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -71322,7 +71322,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ustr-301.json",
+          "file": "internal/extract/adapters/public-records/ustr-301/fixtures/default.json",
           "adapterId": "ustr-301",
           "caseIndex": 0,
           "caseName": "primary",
@@ -75359,7 +75359,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/arcgis-hub.json",
+          "file": "internal/extract/adapters/public-records/arcgis-hub/fixtures/default.json",
           "adapterId": "arcgis-hub",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76488,7 +76488,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bike-index.json",
+          "file": "internal/extract/adapters/public-records/bike-index/fixtures/default.json",
           "adapterId": "bike-index",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77117,7 +77117,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bls.json",
+          "file": "internal/extract/adapters/public-records/bls/fixtures/default.json",
           "adapterId": "bls",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77519,7 +77519,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bts-transtats.json",
+          "file": "internal/extract/adapters/public-records/bts-transtats/fixtures/default.json",
           "adapterId": "bts-transtats",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78185,7 +78185,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/canvas-public-courses.json",
+          "file": "internal/extract/adapters/public-records/canvas-public-courses/fixtures/default.json",
           "adapterId": "canvas-public-courses",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78454,7 +78454,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cbp-cross-rulings.json",
+          "file": "internal/extract/adapters/public-records/cbp-cross-rulings/fixtures/default.json",
           "adapterId": "cbp-cross-rulings",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78719,7 +78719,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/census.json",
+          "file": "internal/extract/adapters/public-records/census/fixtures/default.json",
           "adapterId": "census",
           "caseIndex": 0,
           "caseName": "primary",
@@ -79253,7 +79253,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/chronicling-america.json",
+          "file": "internal/extract/adapters/public-records/chronicling-america/fixtures/default.json",
           "adapterId": "chronicling-america",
           "caseIndex": 0,
           "caseName": "primary",
@@ -79503,7 +79503,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/civicclerk.json",
+          "file": "internal/extract/adapters/public-records/civicclerk/fixtures/default.json",
           "adapterId": "civicclerk",
           "caseIndex": 0,
           "caseName": "primary",
@@ -79916,7 +79916,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/college-scorecard.json",
+          "file": "internal/extract/adapters/public-records/college-scorecard/fixtures/default.json",
           "adapterId": "college-scorecard",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80290,7 +80290,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/congress-gov.json",
+          "file": "internal/extract/adapters/public-records/congress-gov/fixtures/default.json",
           "adapterId": "congress-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80568,7 +80568,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/copyright-office.json",
+          "file": "internal/extract/adapters/public-records/copyright-office/fixtures/default.json",
           "adapterId": "copyright-office",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80943,7 +80943,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/courtlistener.json",
+          "file": "internal/extract/adapters/public-records/courtlistener/fixtures/default.json",
           "adapterId": "courtlistener",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81304,7 +81304,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cpsc-ebike-incidents.json",
+          "file": "internal/extract/adapters/public-records/cpsc-ebike-incidents/fixtures/default.json",
           "adapterId": "cpsc-ebike-incidents",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82328,7 +82328,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dkan.json",
+          "file": "internal/extract/adapters/public-records/dkan/fixtures/default.json",
           "adapterId": "dkan",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82710,7 +82710,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dol-enforcement.json",
+          "file": "internal/extract/adapters/public-records/dol-enforcement/fixtures/default.json",
           "adapterId": "dol-enforcement",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82841,7 +82841,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dpla.json",
+          "file": "internal/extract/adapters/public-records/dpla/fixtures/default.json",
           "adapterId": "dpla",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83154,7 +83154,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ecfr.json",
+          "file": "internal/extract/adapters/public-records/ecfr/fixtures/default.json",
           "adapterId": "ecfr",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83253,7 +83253,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/edx-coursera.json",
+          "file": "internal/extract/adapters/public-records/edx-coursera/fixtures/default.json",
           "adapterId": "edx-coursera",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83362,7 +83362,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/eia.json",
+          "file": "internal/extract/adapters/public-records/eia/fixtures/default.json",
           "adapterId": "eia",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83977,7 +83977,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/energy-star.json",
+          "file": "internal/extract/adapters/public-records/energy-star/fixtures/default.json",
           "adapterId": "energy-star",
           "caseIndex": 0,
           "caseName": "primary",
@@ -84524,7 +84524,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/everycrsreport.json",
+          "file": "internal/extract/adapters/public-records/everycrsreport/fixtures/default.json",
           "adapterId": "everycrsreport",
           "caseIndex": 0,
           "caseName": "primary",
@@ -84785,7 +84785,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fcc-ecfs.json",
+          "file": "internal/extract/adapters/public-records/fcc-ecfs/fixtures/default.json",
           "adapterId": "fcc-ecfs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85046,7 +85046,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fcc-uls.json",
+          "file": "internal/extract/adapters/public-records/fcc-uls/fixtures/default.json",
           "adapterId": "fcc-uls",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85324,7 +85324,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fec.json",
+          "file": "internal/extract/adapters/public-records/fec/fixtures/default.json",
           "adapterId": "fec",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85657,7 +85657,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fema-openfema.json",
+          "file": "internal/extract/adapters/public-records/fema-openfema/fixtures/default.json",
           "adapterId": "fema-openfema",
           "caseIndex": 0,
           "caseName": "primary",
@@ -86415,7 +86415,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fmcsa-safer.json",
+          "file": "internal/extract/adapters/public-records/fmcsa-safer/fixtures/default.json",
           "adapterId": "fmcsa-safer",
           "caseIndex": 0,
           "caseName": "primary",
@@ -86928,7 +86928,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/epa-fueleconomy.json",
+          "file": "internal/extract/adapters/public-records/epa-fueleconomy/fixtures/default.json",
           "adapterId": "epa-fueleconomy",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87288,7 +87288,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gov-wordpress-newsrooms.json",
+          "file": "internal/extract/adapters/public-records/gov-wordpress-newsrooms/fixtures/default.json",
           "adapterId": "gov-wordpress-newsrooms",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87419,7 +87419,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/grants-gov.json",
+          "file": "internal/extract/adapters/public-records/grants-gov/fixtures/default.json",
           "adapterId": "grants-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87683,7 +87683,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gsa-site-scanning.json",
+          "file": "internal/extract/adapters/public-records/gsa-site-scanning/fixtures/default.json",
           "adapterId": "gsa-site-scanning",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87823,7 +87823,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hathitrust.json",
+          "file": "internal/extract/adapters/public-records/hathitrust/fixtures/default.json",
           "adapterId": "hathitrust",
           "caseIndex": 0,
           "caseName": "primary",
@@ -88795,7 +88795,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/irs-teos.json",
+          "file": "internal/extract/adapters/public-records/irs-teos/fixtures/default.json",
           "adapterId": "irs-teos",
           "caseIndex": 0,
           "caseName": "primary",
@@ -90140,7 +90140,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/laserfiche-weblink.json",
+          "file": "internal/extract/adapters/public-records/laserfiche-weblink/fixtures/default.json",
           "adapterId": "laserfiche-weblink",
           "caseIndex": 0,
           "caseName": "primary",
@@ -90777,7 +90777,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/loc-gov.json",
+          "file": "internal/extract/adapters/public-records/loc-gov/fixtures/default.json",
           "adapterId": "loc-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92122,7 +92122,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/municode.json",
+          "file": "internal/extract/adapters/public-records/municode/fixtures/default.json",
           "adapterId": "municode",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92731,7 +92731,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/national-archives.json",
+          "file": "internal/extract/adapters/public-records/national-archives/fixtures/default.json",
           "adapterId": "national-archives",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92947,7 +92947,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nces-ipeds.json",
+          "file": "internal/extract/adapters/public-records/nces-ipeds/fixtures/default.json",
           "adapterId": "nces-ipeds",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94437,7 +94437,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nps.json",
+          "file": "internal/extract/adapters/public-records/nps/fixtures/default.json",
           "adapterId": "nps",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95518,7 +95518,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/opencorporates.json",
+          "file": "internal/extract/adapters/public-records/opencorporates/fixtures/default.json",
           "adapterId": "opencorporates",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95633,7 +95633,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/opendatasoft.json",
+          "file": "internal/extract/adapters/public-records/opendatasoft/fixtures/default.json",
           "adapterId": "opendatasoft",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95921,7 +95921,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/openstreetmap.json",
+          "file": "internal/extract/adapters/public-records/openstreetmap/fixtures/default.json",
           "adapterId": "openstreetmap",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96823,7 +96823,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/primegov.json",
+          "file": "internal/extract/adapters/public-records/primegov/fixtures/default.json",
           "adapterId": "primegov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97085,7 +97085,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/propublica-nonprofits.json",
+          "file": "internal/extract/adapters/public-records/propublica-nonprofits/fixtures/default.json",
           "adapterId": "propublica-nonprofits",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97926,7 +97926,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/regulations-gov.json",
+          "file": "internal/extract/adapters/public-records/regulations-gov/fixtures/default.json",
           "adapterId": "regulations-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98580,7 +98580,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/recreation-gov-ridb.json",
+          "file": "internal/extract/adapters/public-records/recreation-gov-ridb/fixtures/default.json",
           "adapterId": "recreation-gov-ridb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99312,7 +99312,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sam-gov.json",
+          "file": "internal/extract/adapters/public-records/sam-gov/fixtures/default.json",
           "adapterId": "sam-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100080,7 +100080,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/senate-lda.json",
+          "file": "internal/extract/adapters/public-records/senate-lda/fixtures/default.json",
           "adapterId": "senate-lda",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100928,7 +100928,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/smithsonian-open-access.json",
+          "file": "internal/extract/adapters/public-records/smithsonian-open-access/fixtures/default.json",
           "adapterId": "smithsonian-open-access",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101894,7 +101894,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/state-legislatures.json",
+          "file": "internal/extract/adapters/public-records/state-legislatures/fixtures/default.json",
           "adapterId": "state-legislatures",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102017,7 +102017,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/state-sos-business.json",
+          "file": "internal/extract/adapters/public-records/state-sos-business/fixtures/default.json",
           "adapterId": "state-sos-business",
           "caseIndex": 0,
           "caseName": "primary",
@@ -103692,7 +103692,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/trade-gov-csl.json",
+          "file": "internal/extract/adapters/public-records/trade-gov-csl/fixtures/default.json",
           "adapterId": "trade-gov-csl",
           "caseIndex": 0,
           "caseName": "primary",
@@ -103950,7 +103950,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/transitland-gtfs.json",
+          "file": "internal/extract/adapters/public-records/transitland-gtfs/fixtures/default.json",
           "adapterId": "transitland-gtfs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105454,7 +105454,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usfs-blm-trails.json",
+          "file": "internal/extract/adapters/public-records/usfs-blm-trails/fixtures/default.json",
           "adapterId": "usfs-blm-trails",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105843,7 +105843,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usitc-hts.json",
+          "file": "internal/extract/adapters/public-records/usitc-hts/fixtures/default.json",
           "adapterId": "usitc-hts",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105952,7 +105952,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usps-addresses.json",
+          "file": "internal/extract/adapters/public-records/usps-addresses/fixtures/default.json",
           "adapterId": "usps-addresses",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106110,7 +106110,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/uspto-patentsview.json",
+          "file": "internal/extract/adapters/public-records/uspto-patentsview/fixtures/default.json",
           "adapterId": "uspto-patentsview",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106248,7 +106248,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/uspto-tsdr.json",
+          "file": "internal/extract/adapters/public-records/uspto-tsdr/fixtures/default.json",
           "adapterId": "uspto-tsdr",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108887,7 +108887,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cbo.json",
+          "file": "internal/extract/adapters/public-records/cbo/fixtures/default.json",
           "adapterId": "cbo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -110525,7 +110525,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hud-fhfa.json",
+          "file": "internal/extract/adapters/public-records/hud-fhfa/fixtures/default.json",
           "adapterId": "hud-fhfa",
           "caseIndex": 0,
           "caseName": "primary",
@@ -110645,7 +110645,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fpds-sam-contract-awards.json",
+          "file": "internal/extract/adapters/public-records/fpds-sam-contract-awards/fixtures/default.json",
           "adapterId": "fpds-sam-contract-awards",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111381,7 +111381,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/eur-lex.json",
+          "file": "internal/extract/adapters/public-records/eur-lex/fixtures/default.json",
           "adapterId": "eur-lex",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111389,7 +111389,7 @@
           "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32016R0679"
         },
         {
-          "file": "hub/test/fixtures/adapters/us-cfr-govinfo.json",
+          "file": "internal/extract/adapters/public-records/us-cfr-govinfo/fixtures/default.json",
           "adapterId": "us-cfr-govinfo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113170,7 +113170,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ofac-sdn.json",
+          "file": "internal/extract/adapters/public-records/ofac-sdn/fixtures/default.json",
           "adapterId": "ofac-sdn",
           "caseIndex": 0,
           "caseName": "primary",

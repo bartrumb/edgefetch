@@ -1,0 +1,93 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: SAM.gov Opportunities & Entities (#75)
+id: sam-gov
+name: SAM.gov Opportunities & Entities
+category: public-records
+description: Extracts SAM.gov contract opportunities and entity registrations via official SAM.gov v2/v3 APIs (excluding /contract-awards handled by fpds-sam-contract-awards) with HTML fallback.
+domains:
+  - sam.gov
+  - www.sam.gov
+  - api.sam.gov
+auth_mode: key
+exampleUrls:
+  - "https://sam.gov/contracting"
+  - "https://sam.gov/help"
+  - "https://api.sam.gov/opportunities/v2/search?limit=1"
+
+routes:
+  - match:
+      hosts:
+        - sam.gov
+        - www.sam.gov
+      exactSegments: false
+      pathSegments:
+        - opp
+        - param: noticeId
+          charset: url_seg
+          minLen: 4
+          maxLen: 120
+        - view
+    twin:
+      fetchUrl: "https://api.sam.gov/opportunities/v2/search?noticeid={noticeId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/sam_gov_json
+
+  - match:
+      hosts:
+        - api.sam.gov
+      pathPrefix: /opportunities/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/sam_gov_json
+
+  - match:
+      hosts:
+        - api.sam.gov
+      pathPrefix: /prod/opportunities/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/sam_gov_json
+
+  - match:
+      hosts:
+        - api.sam.gov
+      pathPrefix: /entity-information/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/sam_gov_json
+
+  - match:
+      hosts:
+        - api.sam.gov
+      pathPrefix: /prod/entity-information/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/sam_gov_json
+
+htmlRoutes:
+  - id: sam-gov
+    match:
+      hosts:
+        - sam.gov
+        - www.sam.gov
+      exactSegments: false
+    uses: legacy/sam_gov_html

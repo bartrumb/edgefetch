@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: PACER Case Locator (#64)
+id: pacer-case-locator
+name: PACER Case Locator
+category: public-records
+description: "Extracts public PACER informational and case-finder pages on pacer.uscourts.gov while honestly classifying login-gated portals (pcl.uscourts.gov, pacer.login.uscourts.gov) as login_wall."
+domains:
+  - pcl.uscourts.gov
+  - pacer.uscourts.gov
+  - ecf.dcd.uscourts.gov
+  - pacer.login.uscourts.gov
+auth_mode: html
+min_interval_ms: 1500
+strict_robots: true
+exampleUrls:
+  - "https://pacer.uscourts.gov/find-case"
+  - "https://pacer.uscourts.gov/"
+  - "https://pcl.uscourts.gov/pcl/index.jsf"
+htmlRoutes:
+  - id: pacer-case-locator
+    match:
+      hosts:
+        - pcl.uscourts.gov
+        - pacer.uscourts.gov
+        - ecf.dcd.uscourts.gov
+        - pacer.login.uscourts.gov
+    uses: legacy/pacer_case_locator_html

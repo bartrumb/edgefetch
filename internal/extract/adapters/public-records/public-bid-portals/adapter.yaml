@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Public Bid Portals (#212)
+id: public-bid-portals
+name: Public Procurement & Bid Portals (Bonfire, BidNet, Periscope)
+category: public-records
+description: "Extracts public municipal solicitations and RFPs from BidNet Direct, Bonfire, and Periscope S2G while classifying login-gated bid details as login_wall."
+domains:
+  - "*.bonfirehub.com"
+  - www.bidnetdirect.com
+  - bidnetdirect.com
+  - www.bidsync.com
+  - app.periscopeholdings.com
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://www.bidnetdirect.com/colorado/cityandcountyofdenverdoti/solicitations/open-bids?selectedContent=BUYER"
+  - "https://www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-Design-Services/0000443656?purchasingGroupId=8409951&origin=2"
+
+htmlRoutes:
+  - id: public-bid-portals
+    match:
+      exactSegments: false
+    uses: legacy/public_bid_html

@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: U.S. National Archives (#127)
+id: national-archives
+name: U.S. National Archives (NARA Catalog)
+category: public-records
+description: "National Archives and Records Administration (NARA) Catalog API v2 adapter (catalog.archives.gov/api/v2) with HTML fallback."
+domains:
+  - catalog.archives.gov
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://catalog.archives.gov/api/v2/records/search?q=constitution"
+  - "https://catalog.archives.gov/id/1667751"
+
+routes:
+  - match:
+      hosts:
+        - catalog.archives.gov
+      pathPrefix: /api/v2/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/national_archives_json
+
+  - match:
+      hosts:
+        - catalog.archives.gov
+      exactSegments: false
+      pathSegments:
+        - id
+        - param: naId
+          charset: digits
+          minLen: 1
+          maxLen: 20
+    twin:
+      fetchUrl: "https://catalog.archives.gov/api/v2/records/search?naId={naId}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+      auth_mode: key
+    uses: legacy/national_archives_json
+
+htmlRoutes:
+  - id: national-archives
+    match:
+      hosts:
+        - catalog.archives.gov
+      exactSegments: false
+    uses: legacy/national_archives_html

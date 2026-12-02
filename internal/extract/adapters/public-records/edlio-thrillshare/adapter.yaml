@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Edlio & Apptegy Thrillshare (#219)
+id: edlio-thrillshare
+name: "Edlio & Apptegy Thrillshare"
+category: public-records
+description: "Extracts K-12 school district news feeds, events, and announcements from Edlio (/apps/news/, /apps/events/) and Apptegy Thrillshare portals."
+domains:
+  - "*.edlio.com"
+  - "*.apptegy.us"
+  - "*.sites.thrillshare.com"
+  - www.worldcompassacademy.com
+  - www.windsorc1.com
+  - www.eupschools.org
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 2000
+exampleUrls:
+  - "https://www.worldcompassacademy.com/apps/news/"
+  - "https://www.windsorc1.com/o/wcmo/news"
+  - "https://www.eupschools.org/"
+
+htmlRoutes:
+  - id: edlio-thrillshare
+    match:
+      exactSegments: false
+    uses: legacy/edlio_thrillshare_html

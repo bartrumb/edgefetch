@@ -105,8 +105,9 @@ func (h *RouteHandler) checkMCPRobotsBypassAllowed(args map[string]any, targetUR
 	if len(targetURLs) == 0 {
 		return false
 	}
+	bypassHosts := h.effectiveRobotsBypassHosts()
 	for _, u := range targetURLs {
-		if !IsRobotBypassedHost(u, h.deps.RobotsBypassHosts) {
+		if !IsRobotBypassedHost(u, bypassHosts) {
 			return false
 		}
 	}

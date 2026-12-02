@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 const (
@@ -90,6 +91,7 @@ func LoadAddonOptions(optionsPath string) (AddonOptions, bool, error) {
 	}
 	opts.CallerKey = strings.TrimSpace(opts.CallerKey)
 	opts.UserAgent = NormalizeAddonUserAgent(opts.UserAgent)
+	opts.RobotsBypassHosts = mcpfed.NormalizeRobotsBypassHosts(opts.RobotsBypassHosts)
 	return opts, true, nil
 }
 
@@ -286,6 +288,7 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 	cfg.SiteID = strings.ToLower(strings.TrimSpace(cfg.SiteID))
 	cfg.AgentToken = strings.TrimSpace(cfg.AgentToken)
 	cfg.UserAgent = NormalizeAddonUserAgent(cfg.UserAgent)
+	cfg.RobotsBypassHosts = mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts)
 
 	if err := crawl.ValidateUserAgent(cfg.UserAgent); err != nil {
 		return Config{}, err

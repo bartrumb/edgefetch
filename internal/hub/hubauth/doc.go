@@ -142,6 +142,8 @@ type Callbacks struct {
 	ClearEvents        func(ctx context.Context) error
 	RefreshTrackerList func(ctx context.Context) (updated bool, status any, err error)
 	OnTelemetryToggle  func(enabled bool)
+	GetRobotsBypass    func(ctx context.Context) (mcpfed.RobotsBypassView, error)
+	SetRobotsBypass    func(ctx context.Context, hosts []string, actorUserID string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error)
 }
 
 // Config configures a hubauth Manager.
@@ -242,6 +244,7 @@ type persistedState struct {
 	RevokedSessions map[string]int64                     `json:"revokedSessions"`
 	McpServers      map[string]mcpfed.StoredMCPServerRow `json:"mcpServers"`
 	TelemetryOptIn  *bool                                `json:"telemetryOptIn,omitempty"`
+	RobotsBypass    *mcpfed.StoredRobotsBypassRecord     `json:"robotsBypass,omitempty"`
 }
 
 // Manager coordinates OAuth 2.1, GitHub OAuth, /admin sessions, and the MCP credential vault.

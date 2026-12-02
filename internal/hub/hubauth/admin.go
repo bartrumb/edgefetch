@@ -291,6 +291,8 @@ func (m *Manager) HandleAdmin(w http.ResponseWriter, r *http.Request, origin str
 		m.HandleAdminTelemetry(w, r, sess, isHTTPS)
 	case p == "/admin/api/tracker-list/refresh" && r.Method == http.MethodPost:
 		m.HandleAdminTrackerListRefresh(w, r, sess, isHTTPS)
+	case p == "/admin/settings/robots-bypass" || p == "/admin/api/settings/robots-bypass":
+		m.HandleAdminRobotsBypass(w, r, sess, isHTTPS)
 	default:
 		writeJSONResp(w, isHTTPS, http.StatusNotFound, map[string]string{"error": "not_found"})
 	}
@@ -618,4 +620,174 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 	span.SetAttribute("admin.grant_id", gid)
 	finish(http.StatusOK)
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "revoked": revoked})
+}
+
+func decodeRobotsBypassRequestBody(buf []byte) ([]string, bool) {
+	var rawMap map[string]json.RawMessage
+	if err := json.Unmarshal(buf, &rawMap); err != nil || rawMap == nil {
+		return nil, false
+	}
+	rawField, ok := rawMap["hosts"]
+	if !ok {
+		rawField, ok = rawMap["adminHosts"]
+	}
+	if !ok {
+		rawField, ok = rawMap["robots_bypass_hosts"]
+	}
+	if !ok {
+		return nil, false
+	}
+	var rawItems []json.RawMessage
+	if err := json.Unmarshal(rawField, &rawItems); err != nil || rawItems == nil {
+		return nil, false
+	}
+	out := make([]string, 0, len(rawItems))
+	for _, elem := range rawItems {
+		if strings.TrimSpace(string(elem)) == "null" {
+			return nil, false
+		}
+		var s string
+		if err := json.Unmarshal(elem, &s); err != nil {
+			return nil, false
+		}
+		out = append(out, s)
+	}
+	return out, true
+}
+
+func formatRobotsBypassJSON(view mcpfed.RobotsBypassView) map[string]any {
+	out := map[string]any{
+		"ok":             true,
+		"hosts":          view.EffectiveHosts,
+		"envHosts":       view.EnvHosts,
+		"adminHosts":     view.AdminHosts,
+		"effectiveHosts": view.EffectiveHosts,
+		"maxHosts":       view.MaxHosts,
+	}
+	if view.UpdatedAt > 0 {
+		out["updatedAt"] = view.UpdatedAt
+	}
+	if view.UpdatedBy != "" {
+		out["updatedBy"] = view.UpdatedBy
+	}
+	return out
+}
+
+// HandleAdminRobotsBypass serves owner-only GET and PUT /admin/settings/robots-bypass.
+func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request, sess verifiedSession, isHTTPS bool) {
+	if r.Method != http.MethodGet && r.Method != http.MethodPut && r.Method != http.MethodPost {
+		writeJSONResp(w, isHTTPS, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+		return
+	}
+	spanName := "edgefetch.admin.robots_bypass_get"
+	if r.Method != http.MethodGet {
+		spanName = "edgefetch.admin.robots_bypass_set"
+	}
+	span := m.startSpan(r, spanName, map[string]any{"admin.user_id": sess.UserID})
+	finish := func(status int, outcome string) {
+		span.SetAttribute("admin.outcome", outcome)
+		span.SetAttribute("http.response.status_code", status)
+		span.End(status >= 200 && status < 400, "")
+	}
+	if !sess.IsOwner {
+		finish(http.StatusForbidden, "forbidden_role")
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role", "message": "Owner role required"})
+		return
+	}
+
+	if r.Method == http.MethodGet {
+		if m.cfg.Callbacks.GetRobotsBypass != nil {
+			view, err := m.cfg.Callbacks.GetRobotsBypass(r.Context())
+			if err != nil {
+				finish(http.StatusInternalServerError, "error")
+				writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "settings_read_failed"})
+				return
+			}
+			finish(http.StatusOK, "ok")
+			writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
+			return
+		}
+		envRaw := strings.TrimSpace(m.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"))
+		if envRaw == "" {
+			envRaw = strings.TrimSpace(m.getenv("ROBOTS_BYPASS_HOSTS"))
+		}
+		m.mu.Lock()
+		var rec mcpfed.StoredRobotsBypassRecord
+		if m.st.RobotsBypass != nil {
+			rec = *m.st.RobotsBypass
+		}
+		m.mu.Unlock()
+		view := mcpfed.BuildRobotsBypassView([]string{envRaw}, rec)
+		finish(http.StatusOK, "ok")
+		writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
+		return
+	}
+
+	buf, tooBig, err := readCappedBody(w, r, 16384)
+	if tooBig {
+		finish(http.StatusRequestEntityTooLarge, "payload_too_large")
+		writeJSONResp(w, isHTTPS, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload_too_large"})
+		return
+	}
+	if err != nil {
+		finish(http.StatusBadRequest, "bad_json")
+		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]string{"error": "bad_json"})
+		return
+	}
+	rawHosts, validShape := decodeRobotsBypassRequestBody(buf)
+	if !validShape {
+		finish(http.StatusBadRequest, "invalid_hosts")
+		writeJSONResp(w, isHTTPS, http.StatusBadRequest, map[string]any{
+			"ok":      false,
+			"error":   "invalid_hosts",
+			"message": "hosts must be a JSON array of hostname strings.",
+		})
+		return
+	}
+
+	actor := sess.UserID
+	if actor == "" {
+		actor = "owner"
+	}
+	if m.cfg.Callbacks.SetRobotsBypass != nil {
+		view, rErr, sErr := m.cfg.Callbacks.SetRobotsBypass(r.Context(), rawHosts, actor)
+		if rErr != nil {
+			finish(rErr.Status, rErr.Error)
+			writeJSONResp(w, isHTTPS, rErr.Status, map[string]any{"ok": false, "error": rErr.Error, "message": rErr.Message})
+			return
+		}
+		if sErr != nil {
+			finish(http.StatusInternalServerError, "error")
+			writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "settings_save_failed"})
+			return
+		}
+		span.SetAttribute("admin.host_count", len(view.AdminHosts))
+		finish(http.StatusOK, "ok")
+		writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
+		return
+	}
+
+	cleanHosts, rErr := mcpfed.ValidateAdminRobotsBypassHosts(rawHosts, false)
+	if rErr != nil {
+		finish(rErr.Status, rErr.Error)
+		writeJSONResp(w, isHTTPS, rErr.Status, map[string]any{"ok": false, "error": rErr.Error, "message": rErr.Message})
+		return
+	}
+	rec := mcpfed.StoredRobotsBypassRecord{
+		Hosts:     cleanHosts,
+		UpdatedAt: m.cfg.Now().UnixMilli(),
+		UpdatedBy: actor,
+	}
+	m.mu.Lock()
+	m.st.RobotsBypass = &rec
+	_ = m.saveLocked()
+	m.mu.Unlock()
+	envRaw := strings.TrimSpace(m.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"))
+	if envRaw == "" {
+		envRaw = strings.TrimSpace(m.getenv("ROBOTS_BYPASS_HOSTS"))
+	}
+	view := mcpfed.BuildRobotsBypassView([]string{envRaw}, rec)
+	span.SetAttribute("admin.host_count", len(view.AdminHosts))
+	finish(http.StatusOK, "ok")
+	writeJSONResp(w, isHTTPS, http.StatusOK, formatRobotsBypassJSON(view))
 }

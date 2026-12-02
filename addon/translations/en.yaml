@@ -27,8 +27,8 @@ configuration:
     name: Allowed Hosts (Optional)
     description: Optional public domain allowlist restricting which HTTPS hosts this add-on may fetch.
   robots_bypass_hosts:
-    name: Robots Bypass Hosts (Owner Domains Only)
-    description: Strictly for public domains you own and operate where respectRobots=false is explicitly authorized. Never add third-party websites.
+    name: Robots Bypass Hosts (Owner Public Domains Only)
+    description: External public domains only — never bypasses SSRF or private/LAN network restrictions. Strictly for public domains you own and operate where respectRobots=false is explicitly authorized. Never add third-party websites or internal/LAN hosts.
   allow_no_sandbox_browser:
     name: Enable Headless Chromium under HAOS AppArmor
     description: Enables Headless Chromium (browser-v1 and interact) on Home Assistant OS with Protection Mode ON (where HAOS Supervisor blocks inner user namespaces while confining the container via AppArmor, UID 65532, and SSRFProxy). Leave off to keep Chromium disabled.

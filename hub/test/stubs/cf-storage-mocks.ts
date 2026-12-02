@@ -637,8 +637,18 @@ export class LocalAgentHubCoordinator {
         events: this.activity.listPortalEvents ? await this.activity.listPortalEvents(75, 75) : await this.activity.listEvents(150),
       }),
       waitForHostWindow: async (hosts: string[], pauseMs?: number, dl?: number) => this.engine.waitForHostWindow(hosts, pauseMs, dl),
-      dispatchFetch: async (rawBody: string, trace: Record<string, string>, preferredSite?: string, artifactPolicy?: ArtifactDispatchPolicy) =>
-        this.engine.dispatchFetch(rawBody, trace, { preferredSite, ...(artifactPolicy ? { artifactPolicy } : {}) }),
+      dispatchFetch: async (
+        rawBody: string,
+        trace: Record<string, string>,
+        preferredSite?: string,
+        artifactPolicy?: ArtifactDispatchPolicy,
+        robotsBypassHosts?: string[],
+      ) =>
+        this.engine.dispatchFetch(rawBody, trace, {
+          preferredSite,
+          ...(artifactPolicy ? { artifactPolicy } : {}),
+          ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
+        }),
       hasPendingJob: async (jobId: string, siteId: string) => this.engine.hasPendingJob(jobId, siteId),
       verifyPendingJob: async (jobId: string, jobNonce: string, siteId: string) => this.engine.verifyPendingJob(jobId, jobNonce, siteId),
       authorizeArtifactUpload: async (p: AuthorizeArtifactUploadParams) => this.engine.authorizeArtifactUpload(p),

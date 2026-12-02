@@ -324,6 +324,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		if len(res.Trace) > 0 {
 			errBody["trace"] = res.Trace
 		}
+		if req.interactSpec != nil && res.SessionID != "" {
+			errBody["_backendSessionId"] = res.SessionID
+		}
 		statusOut = errStatus
 		errMsg = firstNonEmpty(fmt.Sprint(errBody["outcome"]), res.Problem)
 		if span != nil {

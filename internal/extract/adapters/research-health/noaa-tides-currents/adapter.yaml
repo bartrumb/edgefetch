@@ -1,18 +1,16 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: NOAA Tides & Currents CO-OPS (#104)
 id: noaa-tides-currents
 name: NOAA Tides & Currents (CO-OPS)
 category: research-health
-description: "NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGetter and station metadata JSON APIs with stationhome HTML fallback."
+description: NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGetter and station metadata JSON APIs with stationhome HTML fallback.
 domains:
   - tidesandcurrents.noaa.gov
   - api.tidesandcurrents.noaa.gov
 auth_mode: pub
 exampleUrls:
-  - "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8518750&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json"
-  - "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json"
-  - "https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750"
-
+  - https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8518750&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json
+  - https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json
+  - https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750
 routes:
   - match:
       hosts:
@@ -27,7 +25,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/noaa_tides_json
-
+    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
   - match:
       hosts:
         - api.tidesandcurrents.noaa.gov
@@ -38,7 +36,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/noaa_tides_json
-
+    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
   - match:
       hosts:
         - tidesandcurrents.noaa.gov
@@ -51,12 +49,12 @@ routes:
           minLen: 5
           maxLen: 12
     twin:
-      fetchUrl: "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/{stationId}.json"
+      fetchUrl: https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/{stationId}.json
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/noaa_tides_json
-
+    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
 htmlRoutes:
   - id: noaa-tides-currents
     match:
@@ -64,3 +62,4 @@ htmlRoutes:
         - tidesandcurrents.noaa.gov
       exactSegments: false
     uses: legacy/noaa_tides_html
+    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."

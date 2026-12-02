@@ -19,9 +19,9 @@ Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gov-wordpress-newsrooms#twin-0` | `/wp-json/wp/v2/posts` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1124-L1266)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `gov-wordpress-newsrooms#twin-1` | `/wp-json/wp/v2/posts/{postId}` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1124-L1266)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `gov-wordpress-newsrooms` | `*` | `legacy/gov_wp_newsroom_html` ([wave3K2ExtractGovWPHTML](../../../wave3_regulators_health.go#L1268-L1311)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `gov-wordpress-newsrooms#twin-0` | `/wp-json/wp/v2/posts` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1121-L1263)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `gov-wordpress-newsrooms#twin-1` | `/wp-json/wp/v2/posts/{postId}` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1121-L1263)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `gov-wordpress-newsrooms` | `*` | `legacy/gov_wp_newsroom_html` ([wave3K2ExtractGovWPHTML](../../../wave3_regulators_health.go#L1265-L1308)) | Migrate me: `needs-primitive:negative-shell-guard` |
 
 ## Fixtures & Testing
 

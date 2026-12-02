@@ -18,8 +18,8 @@ Extracts CBO publication and cost-estimate RSS feeds and HTML publication pages 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cbo` | prefix: `/publications/` | `legacy/cbo_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L618-L736)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `cbo` | `*` | `legacy/cbo_html` ([wave3K2ExtractCBOHTML](../../../wave3_regulators_health.go#L806-L873)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `cbo` | prefix: `/publications/` | `legacy/cbo_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L615-L733)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `html` | `cbo` | `*` | `legacy/cbo_html` ([wave3K2ExtractCBOHTML](../../../wave3_regulators_health.go#L803-L870)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

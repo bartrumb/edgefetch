@@ -404,7 +404,6 @@ export const VALID_HTML_MODES = new Set([
   'doe_osti_html',
   'research_repo_pack_html',
   'datacite_html',
-  'ssrn_nber_html',
   // Wave 3 B4 Category M (Security & Vulnerability Intelligence #315-#326)
   'cisa_kev_html',
   'mitre_attack_html',

@@ -18,8 +18,8 @@ OpenStreetMap Nominatim geocoding and Overpass API JSON adapter enforcing strict
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `openstreetmap#twin-0` | prefix: `/search` \| prefix: `/reverse` \| prefix: `/lookup` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L3231-L3399)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `openstreetmap#twin-1` | hosts: `overpass-api.de`, prefix: `/api/interpreter` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L3231-L3399)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `openstreetmap#twin-0` | prefix: `/search` \| prefix: `/reverse` \| prefix: `/lookup` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L3049-L3217)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `openstreetmap#twin-1` | hosts: `overpass-api.de`, prefix: `/api/interpreter` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L3049-L3217)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `openstreetmap` | hosts: `www.openstreetmap.org, openstreetmap.org` | `legacy/openstreetmap_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing

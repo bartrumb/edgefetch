@@ -18,8 +18,8 @@ Extracts U.S. Government Accountability Office RSS report feeds and product deta
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gao-reports` | prefix: `/rss/` | `legacy/gao_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L618-L736)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `gao-reports` | `*` | `legacy/gao_reports_html` ([wave3K2ExtractGAOHTML](../../../wave3_regulators_health.go#L738-L804)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `gao-reports` | prefix: `/rss/` | `legacy/gao_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L615-L733)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `html` | `gao-reports` | `*` | `legacy/gao_reports_html` ([wave3K2ExtractGAOHTML](../../../wave3_regulators_health.go#L735-L801)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

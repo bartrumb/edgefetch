@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/doe_osti_json
+    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/doe_osti_json
+    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
 
 htmlRoutes:
   - id: doe-osti
@@ -54,3 +56,4 @@ htmlRoutes:
       pathPrefix: /biblio/
       exactSegments: false
     uses: legacy/doe_osti_html
+    justification: "custom OSTI citation_meta + dt/dd bibliographic table parser with SPA shell guard"

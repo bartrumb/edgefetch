@@ -19,10 +19,10 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L877-L989)) | Migrate me: `already-expressible` |
-| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L877-L989)) | Migrate me: `already-expressible` |
-| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L991-L1077)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L1079-L1102)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L874-L986)) | Migrate me: `already-expressible` |
+| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L874-L986)) | Migrate me: `already-expressible` |
+| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L988-L1074)) | Migrate me: `needs-primitive:csv-tsv-table` |
+| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L1076-L1099)) | Migrate me: `needs-primitive:negative-shell-guard` |
 
 ## Fixtures & Testing
 

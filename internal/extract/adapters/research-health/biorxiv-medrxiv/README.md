@@ -19,8 +19,8 @@ Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XM
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `biorxiv-medrxiv` | hosts: `api.biorxiv.org`, prefix: `/details/` | `legacy/biorxiv_medrxiv_json` ([wave3ScholarlyFormatBioRxivJSON](../../../wave3_scholarly.go#L2159-L2265)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | `legacy/biorxiv_medrxiv_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L3348-L3493)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `biorxiv-medrxiv` | hosts: `api.biorxiv.org`, prefix: `/details/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | `legacy/biorxiv_medrxiv_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

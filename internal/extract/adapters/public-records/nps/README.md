@@ -18,8 +18,8 @@ National Park Service developer.nps.gov v1 JSON API (via DATA_GOV_API_KEY) with 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nps#twin-0` | hosts: `developer.nps.gov`, prefix: `/api/v1/` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2720-L2840)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `nps#twin-1` | hosts: `www.nps.gov, nps.gov`, `/{parkCode}/index.htm` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2720-L2840)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `nps#twin-0` | hosts: `developer.nps.gov`, prefix: `/api/v1/` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2538-L2658)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `nps#twin-1` | hosts: `www.nps.gov, nps.gov`, `/{parkCode}/index.htm` | `legacy/nps_json` ([wave2cScienceFormatNpsJSON](../../../wave2c_science.go#L2538-L2658)) | Migrate me: `needs-primitive:date-format` |
 | `html` | `nps` | hosts: `www.nps.gov, nps.gov` | `legacy/nps_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing

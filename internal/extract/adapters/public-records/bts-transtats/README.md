@@ -19,8 +19,8 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1710-L1880)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1710-L1880)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1707-L1877)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1707-L1877)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `bts-transtats` | hosts: `transtats.bts.gov, www.transtats.bts.gov` | `legacy/bts_transtats_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing

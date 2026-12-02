@@ -59,7 +59,6 @@ func IsWave2cHealthTransportJSONMode(mode string) bool {
 		"rxnorm_json",
 		"medlineplus_connect_json",
 		"cdc_healthdata_json",
-		"samhsa_locator_json",
 		"fmcsa_safer_json",
 		"bts_transtats_json",
 		"transitland_json",
@@ -130,8 +129,6 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 		doc, handled = wave2cHTFormatMedlinePlusConnectJSON(parsed, origURL)
 	case "cdc_healthdata_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "cdc-wonder-healthdata", "CDC / HealthData.gov", origURL)
-	case "samhsa_locator_json":
-		doc, handled = wave2cHTFormatSAMHSALocatorJSON(parsed, origURL)
 	case "fmcsa_safer_json":
 		doc, handled = wave2cHTFormatFMCSASaferJSON(parsed, origURL)
 	case "bts_transtats_json":
@@ -1877,123 +1874,6 @@ func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL
 	default:
 		return nil, false
 	}
-}
-
-// ── #101 HRSA / SAMHSA FindTreatment Locator JSON ────────────────────────────────────────────────
-
-func wave2cHTFormatSAMHSALocatorJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	rowsArr, okRows := obj["rows"].([]any)
-	if !okRows || len(rowsArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(rowsArr)
-	if rc, okRC := wave2cHTParseFloat(obj["recordCount"]); okRC && int(rc) > totalCount {
-		totalCount = int(rc)
-	}
-
-	var recs []map[string]any
-	var tableRows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, item := range rowsArr {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		name1 := wave2cHTPlain(m["name1"], 180)
-		name2 := wave2cHTPlain(m["name2"], 160)
-		name := name1
-		if name != "" && name2 != "" {
-			name += " - " + name2
-		} else {
-			name = wave2cHTFirstNonEmpty(name1, name2)
-		}
-		if name == "" {
-			continue
-		}
-		street := wave2cHTPlain(m["street1"], 120)
-		city := wave2cHTPlain(m["city"], 80)
-		st := wave2cHTPlain(m["state"], 16)
-		zip := wave2cHTPlain(m["zip"], 16)
-		phone := wave2cHTPlain(m["phone"], 40)
-		facType := wave2cHTPlain(m["typeFacility"], 32)
-		web := SanitizeSchemaHTTPSURL(m["website"], origURL)
-		if web != "" && !seenLinks[web] {
-			seenLinks[web] = true
-			links = append(links, web)
-		}
-		var addrParts []string
-		if street != "" {
-			addrParts = append(addrParts, street)
-		}
-		if city != "" && st != "" {
-			addrParts = append(addrParts, city+", "+st)
-		} else if city != "" || st != "" {
-			addrParts = append(addrParts, wave2cHTFirstNonEmpty(city, st))
-		}
-		if zip != "" {
-			addrParts = append(addrParts, zip)
-		}
-		addr := strings.Join(addrParts, ", ")
-
-		rec := map[string]any{
-			"source": "hrsa-samhsa-locator",
-			"name":   name,
-		}
-		if addr != "" {
-			rec["address"] = addr
-		}
-		if phone != "" {
-			rec["phone"] = phone
-		}
-		if facType != "" {
-			rec["facilityType"] = facType
-		}
-		if web != "" {
-			rec["website"] = web
-		}
-		if miles, okMi := wave2cHTParseFloat(m["miles"]); okMi && miles >= 0 && miles < 10000 {
-			rec["miles"] = math.Round(miles*100) / 100
-		}
-		recs = append(recs, rec)
-		tableRows = append(tableRows, []string{
-			name,
-			wave2cHTFirstNonEmpty(facType, "-"),
-			wave2cHTFirstNonEmpty(addr, "-"),
-			wave2cHTFirstNonEmpty(phone, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := fmt.Sprintf("SAMHSA Treatment Locator (%d facilities)", totalCount)
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d", len(recs), totalCount),
-		"## Facilities\n\n" + formatDeclarativeGFMTable([]string{"Facility", "Type", "Address", "Phone"}, tableRows),
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cHTIntPtr(totalCount),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #115 FMCSA SAFER QCMobile JSON ───────────────────────────────────────────────────────────────

@@ -18,9 +18,9 @@ FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L2001-L2170)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L2001-L2170)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | `legacy/fmcsa_safer_html` ([wave2cHTExtractFMCSASaferHTML](../../../wave2c_health_transport.go#L2618-L2728)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1881-L2050)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1881-L2050)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | `legacy/fmcsa_safer_html` ([wave2cHTExtractFMCSASaferHTML](../../../wave2c_health_transport.go#L2498-L2608)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

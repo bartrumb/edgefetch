@@ -42,7 +42,6 @@ func IsWave2cScienceJSONMode(mode string) bool {
 		"noaa_ncei_cdo_json",
 		"noaa_tides_json",
 		"usgs_water_json",
-		"usgs_earthquakes_json",
 		"nasa_apis_json",
 		"epa_envirofacts_json",
 		"airnow_json",
@@ -84,8 +83,6 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 		doc, handled = wave2cScienceFormatNoaaTidesJSON(parsed, origURL)
 	case "usgs_water_json":
 		doc, handled = wave2cScienceFormatUsgsWaterJSON(parsed, origURL)
-	case "usgs_earthquakes_json":
-		doc, handled = wave2cScienceFormatUsgsEarthquakesJSON(parsed, origURL)
 	case "nasa_apis_json":
 		doc, handled = wave2cScienceFormatNasaApisJSON(parsed, origURL)
 	case "epa_envirofacts_json":
@@ -314,19 +311,6 @@ func wave2cScienceNormalizeDate(raw string) string {
 		}
 	}
 	return ""
-}
-
-func wave2cScienceEpochMsToISO(v any) string {
-	f, ok := wave2cScienceParseFloat(v)
-	if !ok || f <= 0 {
-		return ""
-	}
-	ms := int64(math.Round(f))
-	// Sanity range: 1970-01-02 through 2100-01-01
-	if ms < 86_400_000 || ms > 4_102_444_800_000 {
-		return ""
-	}
-	return time.UnixMilli(ms).UTC().Format(time.RFC3339)
 }
 
 func wave2cScienceIsGenericError(obj map[string]any) bool {
@@ -1644,172 +1628,6 @@ func wave2cScienceFormatUsgsWaterRDB(rawBody, origURL string) (*DeclarativeForma
 		Total:     wave2cScienceIntPtr(totalRows),
 		Returned:  wave2cScienceIntPtr(len(recs)),
 		Truncated: wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-// ── #106 USGS Earthquakes GeoJSON Formatter ───────────────────────────────────────────────────────
-
-func wave2cScienceFormatUsgsEarthquakesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cScienceIsGenericError(obj) {
-		return nil, false
-	}
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		if st, okSt := wave2cScienceParseFloat(meta["status"]); okSt && st >= 400 {
-			return nil, false
-		}
-	}
-
-	var featureList []any
-	isSingleFeature := false
-	if arr, hasF := obj["features"].([]any); hasF {
-		featureList = arr
-	} else if strings.EqualFold(wave2cSciencePlain(obj["type"], 32), "Feature") {
-		featureList = []any{obj}
-		isSingleFeature = true
-	} else {
-		return nil, false
-	}
-	if len(featureList) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-	latestISO := ""
-
-	for _, item := range featureList {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		fm, okFM := item.(map[string]any)
-		if !okFM {
-			continue
-		}
-		props, okP := fm["properties"].(map[string]any)
-		if !okP {
-			continue
-		}
-		evID := wave2cSciencePlain(fm["id"], 64)
-		place := wave2cSciencePlain(props["place"], 200)
-		evTitle := wave2cSciencePlain(props["title"], 240)
-		magType := wave2cSciencePlain(props["magType"], 16)
-		status := wave2cSciencePlain(props["status"], 32)
-		isoTime := wave2cScienceEpochMsToISO(props["time"])
-		if latestISO == "" && isoTime != "" {
-			latestISO = isoTime
-		}
-		magStr := ""
-		var magVal float64
-		hasMag := false
-		if mv, okMV := wave2cScienceParseFloat(props["mag"]); okMV && mv >= -2.0 && mv <= 10.0 {
-			magVal = mv
-			hasMag = true
-			magStr = fmt.Sprintf("%.1f", mv)
-		}
-		var latVal, lonVal, depthKm float64
-		hasCoords := false
-		hasDepth := false
-		depthStr := "-"
-		if geom, okG := fm["geometry"].(map[string]any); okG {
-			if coords, okC := geom["coordinates"].([]any); okC && len(coords) >= 2 {
-				if lat, lon, valid := wave2cScienceValidateCoords(coords[1], coords[0]); valid {
-					latVal = lat
-					lonVal = lon
-					hasCoords = true
-				}
-				if len(coords) >= 3 {
-					if d, okD := wave2cScienceParseFloat(coords[2]); okD && d >= -10 && d <= 800 {
-						depthKm = d
-						hasDepth = true
-						depthStr = fmt.Sprintf("%.1f", d)
-					}
-				}
-			}
-		}
-		if place == "" && evTitle == "" && evID == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "usgs-earthquakes",
-		}
-		if evID != "" {
-			rec["id"] = evID
-		}
-		if hasMag {
-			rec["mag"] = magVal
-		}
-		if magType != "" {
-			rec["magType"] = magType
-		}
-		if place != "" {
-			rec["place"] = place
-		}
-		if isoTime != "" {
-			rec["time"] = isoTime
-		}
-		if status != "" {
-			rec["status"] = status
-		}
-		if hasCoords {
-			rec["lat"] = latVal
-			rec["lon"] = lonVal
-		}
-		if hasDepth {
-			rec["depthKm"] = depthKm
-		}
-		if evURL := SanitizeSchemaHTTPSURL(jsonScalarToString(props["url"]), origURL); evURL != "" {
-			rec["url"] = evURL
-			wave2cScienceAddLink(&links, seen, evURL, origURL)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cScienceFirstNonEmpty(magStr, "-"),
-			wave2cScienceFirstNonEmpty(place, evTitle, "-"),
-			depthStr,
-			wave2cScienceFirstNonEmpty(isoTime, "-"),
-			wave2cScienceFirstNonEmpty(evID, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	totalCount := len(featureList)
-	feedTitle := ""
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		feedTitle = wave2cSciencePlain(meta["title"], 200)
-		if c, okC := wave2cScienceParseFloat(meta["count"]); okC && int(c) > totalCount {
-			totalCount = int(c)
-		}
-	}
-	title := wave2cScienceFirstNonEmpty(feedTitle, "USGS Earthquakes")
-	if isSingleFeature {
-		if p, _ := recs[0]["place"].(string); p != "" {
-			title = fmt.Sprintf("USGS Earthquake — %s", p)
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Events**: %d of %d", len(recs), totalCount),
-		"## Earthquakes\n\n" + formatDeclarativeGFMTable([]string{"Mag", "Place", "Depth (km)", "Time (UTC)", "Event ID"}, rows),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: latestISO,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-		Total:         wave2cScienceIntPtr(totalCount),
-		Returned:      wave2cScienceIntPtr(len(recs)),
-		Truncated:     wave2cScienceBoolPtr(truncated),
 	}
 	if truncated {
 		doc.NextCursor = strconv.Itoa(len(recs))

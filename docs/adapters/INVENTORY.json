@@ -5,43 +5,43 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 128,
-      "pureDataPct": 18.42,
-      "goBacked": 567,
-      "goBackedPct": 81.58
+      "pureData": 136,
+      "pureDataPct": 19.57,
+      "goBacked": 559,
+      "goBackedPct": 80.43
     },
     "htmlRoutes": {
       "total": 425,
-      "pureData": 31,
-      "pureDataPct": 7.29,
-      "goBacked": 394,
-      "goBackedPct": 92.71
+      "pureData": 32,
+      "pureDataPct": 7.53,
+      "goBacked": 393,
+      "goBackedPct": 92.47
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 159,
-      "pureDataPct": 14.2,
-      "goBacked": 961,
-      "goBackedPct": 85.8
+      "pureData": 168,
+      "pureDataPct": 15,
+      "goBacked": 952,
+      "goBackedPct": 85
     },
-    "adaptersPureDataOnly": 69,
-    "adaptersPureDataOnlyPct": 14.05,
-    "adaptersWithGoCode": 422,
-    "adaptersWithGoCodePct": 85.95,
+    "adaptersPureDataOnly": 71,
+    "adaptersPureDataOnlyPct": 14.46,
+    "adaptersWithGoCode": 420,
+    "adaptersWithGoCodePct": 85.54,
     "distinctEntryPoints": {
-      "total": 723,
-      "htmlMode": 388,
-      "jsonMode": 256,
+      "total": 716,
+      "htmlMode": 387,
+      "jsonMode": 250,
       "textMode": 41,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 609,
+    "uniqueGoExtractorFunctions": 602,
     "extractPackageStats": {
       "files": 82,
-      "functions": 2952,
-      "loc": 173211,
-      "bytes": 5233626
+      "functions": 2944,
+      "loc": 172244,
+      "bytes": 5204505
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1703,
-      "extractWaveLoc": 102787,
-      "extractWaveBytes": 3164543,
+      "extractWaveFunctions": 1695,
+      "extractWaveLoc": 101820,
+      "extractWaveBytes": 3135422,
       "extractRound2Files": 5,
       "extractRound2Functions": 62,
       "extractRound2Loc": 2677,
@@ -155,9 +155,9 @@
         },
         {
           "file": "internal/extract/wave2c_health_transport.go",
-          "functions": 44,
-          "loc": 3177,
-          "bytes": 92900
+          "functions": 43,
+          "loc": 3057,
+          "bytes": 89461
         },
         {
           "file": "internal/extract/wave2c_ip_archives.go",
@@ -179,9 +179,9 @@
         },
         {
           "file": "internal/extract/wave2c_science.go",
-          "functions": 37,
-          "loc": 3657,
-          "bytes": 110594
+          "functions": 35,
+          "loc": 3475,
+          "bytes": 105497
         },
         {
           "file": "internal/extract/wave2d_dev.go",
@@ -293,9 +293,9 @@
         },
         {
           "file": "internal/extract/wave3_regulators_health.go",
-          "functions": 50,
-          "loc": 3013,
-          "bytes": 98316
+          "functions": 49,
+          "loc": 2906,
+          "bytes": 95110
         },
         {
           "file": "internal/extract/wave3_resale.go",
@@ -311,9 +311,9 @@
         },
         {
           "file": "internal/extract/wave3_scholarly.go",
-          "functions": 54,
-          "loc": 4042,
-          "bytes": 125404
+          "functions": 50,
+          "loc": 3484,
+          "bytes": 108025
         },
         {
           "file": "internal/extract/wave3_security_intel.go",
@@ -364,8 +364,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 50,
       "alreadyExpressibleRoutes": 65,
-      "needsPrimitiveEntryPoints": 621,
-      "needsPrimitiveRoutes": 848,
+      "needsPrimitiveEntryPoints": 614,
+      "needsPrimitiveRoutes": 839,
       "needsCodeEntryPoints": 52,
       "needsCodeRoutes": 48,
       "byClassEntryPoints": {
@@ -380,15 +380,15 @@
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 11,
         "needs-primitive:currency-format": 24,
-        "needs-primitive:date-format": 70,
+        "needs-primitive:date-format": 67,
         "needs-primitive:html-select-all": 73,
         "needs-primitive:html-table-kv": 111,
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 165,
+        "needs-primitive:multi-shape-dispatch": 162,
         "needs-primitive:negative-shell-guard": 43,
-        "needs-primitive:number-format": 2,
+        "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 7,
         "needs-primitive:slug-case-format": 2,
         "needs-primitive:string-split-join": 6,
@@ -407,15 +407,15 @@
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 12,
         "needs-primitive:currency-format": 25,
-        "needs-primitive:date-format": 101,
+        "needs-primitive:date-format": 97,
         "needs-primitive:html-select-all": 75,
         "needs-primitive:html-table-kv": 112,
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 322,
+        "needs-primitive:multi-shape-dispatch": 318,
         "needs-primitive:negative-shell-guard": 43,
-        "needs-primitive:number-format": 2,
+        "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
         "needs-primitive:slug-case-format": 2,
         "needs-primitive:string-split-join": 7,
@@ -423,23 +423,23 @@
         "needs-primitive:xml-feed-namespaces": 33
       }
     },
-    "fixturesTotalFiles": 454,
-    "fixturesVerifiedCases": 460
+    "fixturesTotalFiles": 461,
+    "fixturesVerifiedCases": 467
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 234,
-      "routesRequiring": 402,
-      "soloUnlockFormatters": 44,
-      "soloUnlockRoutes": 83,
+      "formattersRequiring": 231,
+      "routesRequiring": 398,
+      "soloUnlockFormatters": 41,
+      "soloUnlockRoutes": 79,
       "cumulativeStep": 1,
-      "cumulativeUnlockedFormatters": 94,
-      "cumulativeUnlockedFormatterPct": 13,
-      "cumulativeUnlockedRoutes": 307,
-      "cumulativeUnlockedRoutePct": 27.41,
+      "cumulativeUnlockedFormatters": 91,
+      "cumulativeUnlockedFormatterPct": 12.71,
+      "cumulativeUnlockedRoutes": 312,
+      "cumulativeUnlockedRoutePct": 27.86,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -451,15 +451,15 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 239,
-      "routesRequiring": 389,
-      "soloUnlockFormatters": 34,
-      "soloUnlockRoutes": 59,
+      "formattersRequiring": 236,
+      "routesRequiring": 385,
+      "soloUnlockFormatters": 33,
+      "soloUnlockRoutes": 58,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 159,
-      "cumulativeUnlockedFormatterPct": 21.99,
-      "cumulativeUnlockedRoutes": 441,
-      "cumulativeUnlockedRoutePct": 39.38,
+      "cumulativeUnlockedFormatters": 155,
+      "cumulativeUnlockedFormatterPct": 21.65,
+      "cumulativeUnlockedRoutes": 445,
+      "cumulativeUnlockedRoutePct": 39.73,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -471,15 +471,15 @@
       "rank": 3,
       "primitive": "negative-shell-guard",
       "description": "Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules",
-      "formattersRequiring": 317,
-      "routesRequiring": 323,
+      "formattersRequiring": 316,
+      "routesRequiring": 322,
       "soloUnlockFormatters": 43,
       "soloUnlockRoutes": 43,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 223,
-      "cumulativeUnlockedFormatterPct": 30.84,
-      "cumulativeUnlockedRoutes": 505,
-      "cumulativeUnlockedRoutePct": 45.09,
+      "cumulativeUnlockedFormatters": 218,
+      "cumulativeUnlockedFormatterPct": 30.45,
+      "cumulativeUnlockedRoutes": 508,
+      "cumulativeUnlockedRoutePct": 45.36,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -496,10 +496,10 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 250,
-      "cumulativeUnlockedFormatterPct": 34.58,
-      "cumulativeUnlockedRoutes": 532,
-      "cumulativeUnlockedRoutePct": 47.5,
+      "cumulativeUnlockedFormatters": 245,
+      "cumulativeUnlockedFormatterPct": 34.22,
+      "cumulativeUnlockedRoutes": 535,
+      "cumulativeUnlockedRoutePct": 47.77,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -516,10 +516,10 @@
       "soloUnlockFormatters": 8,
       "soloUnlockRoutes": 9,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 292,
-      "cumulativeUnlockedFormatterPct": 40.39,
-      "cumulativeUnlockedRoutes": 596,
-      "cumulativeUnlockedRoutePct": 53.21,
+      "cumulativeUnlockedFormatters": 287,
+      "cumulativeUnlockedFormatterPct": 40.08,
+      "cumulativeUnlockedRoutes": 599,
+      "cumulativeUnlockedRoutePct": 53.48,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -536,10 +536,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 333,
-      "cumulativeUnlockedFormatterPct": 46.06,
-      "cumulativeUnlockedRoutes": 638,
-      "cumulativeUnlockedRoutePct": 56.96,
+      "cumulativeUnlockedFormatters": 328,
+      "cumulativeUnlockedFormatterPct": 45.81,
+      "cumulativeUnlockedRoutes": 641,
+      "cumulativeUnlockedRoutePct": 57.23,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -556,10 +556,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 382,
-      "cumulativeUnlockedFormatterPct": 52.84,
-      "cumulativeUnlockedRoutes": 693,
-      "cumulativeUnlockedRoutePct": 61.88,
+      "cumulativeUnlockedFormatters": 377,
+      "cumulativeUnlockedFormatterPct": 52.65,
+      "cumulativeUnlockedRoutes": 696,
+      "cumulativeUnlockedRoutePct": 62.14,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -576,10 +576,10 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 417,
-      "cumulativeUnlockedFormatterPct": 57.68,
-      "cumulativeUnlockedRoutes": 743,
-      "cumulativeUnlockedRoutePct": 66.34,
+      "cumulativeUnlockedFormatters": 412,
+      "cumulativeUnlockedFormatterPct": 57.54,
+      "cumulativeUnlockedRoutes": 746,
+      "cumulativeUnlockedRoutePct": 66.61,
       "exampleEntryPoints": [
         "htmlMode:ap_news_html",
         "htmlMode:brightcove_html",
@@ -596,10 +596,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 451,
-      "cumulativeUnlockedFormatterPct": 62.38,
-      "cumulativeUnlockedRoutes": 781,
-      "cumulativeUnlockedRoutePct": 69.73,
+      "cumulativeUnlockedFormatters": 446,
+      "cumulativeUnlockedFormatterPct": 62.29,
+      "cumulativeUnlockedRoutes": 784,
+      "cumulativeUnlockedRoutePct": 70,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -616,10 +616,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 468,
-      "cumulativeUnlockedFormatterPct": 64.73,
-      "cumulativeUnlockedRoutes": 803,
-      "cumulativeUnlockedRoutePct": 71.7,
+      "cumulativeUnlockedFormatters": 463,
+      "cumulativeUnlockedFormatterPct": 64.66,
+      "cumulativeUnlockedRoutes": 806,
+      "cumulativeUnlockedRoutePct": 71.96,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -631,13 +631,13 @@
       "rank": 11,
       "primitive": "number-format",
       "description": "Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting",
-      "formattersRequiring": 53,
-      "routesRequiring": 73,
-      "soloUnlockFormatters": 2,
-      "soloUnlockRoutes": 2,
+      "formattersRequiring": 51,
+      "routesRequiring": 70,
+      "soloUnlockFormatters": 1,
+      "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 513,
-      "cumulativeUnlockedFormatterPct": 70.95,
+      "cumulativeUnlockedFormatters": 506,
+      "cumulativeUnlockedFormatterPct": 70.67,
       "cumulativeUnlockedRoutes": 867,
       "cumulativeUnlockedRoutePct": 77.41,
       "exampleEntryPoints": [
@@ -656,8 +656,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 560,
-      "cumulativeUnlockedFormatterPct": 77.46,
+      "cumulativeUnlockedFormatters": 553,
+      "cumulativeUnlockedFormatterPct": 77.23,
       "cumulativeUnlockedRoutes": 914,
       "cumulativeUnlockedRoutePct": 81.61,
       "exampleEntryPoints": [
@@ -676,8 +676,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 585,
-      "cumulativeUnlockedFormatterPct": 80.91,
+      "cumulativeUnlockedFormatters": 578,
+      "cumulativeUnlockedFormatterPct": 80.73,
       "cumulativeUnlockedRoutes": 950,
       "cumulativeUnlockedRoutePct": 84.82,
       "exampleEntryPoints": [
@@ -696,8 +696,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 609,
-      "cumulativeUnlockedFormatterPct": 84.23,
+      "cumulativeUnlockedFormatters": 602,
+      "cumulativeUnlockedFormatterPct": 84.08,
       "cumulativeUnlockedRoutes": 980,
       "cumulativeUnlockedRoutePct": 87.5,
       "exampleEntryPoints": [
@@ -716,8 +716,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 628,
-      "cumulativeUnlockedFormatterPct": 86.86,
+      "cumulativeUnlockedFormatters": 621,
+      "cumulativeUnlockedFormatterPct": 86.73,
       "cumulativeUnlockedRoutes": 1012,
       "cumulativeUnlockedRoutePct": 90.36,
       "exampleEntryPoints": [
@@ -736,8 +736,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 641,
-      "cumulativeUnlockedFormatterPct": 88.66,
+      "cumulativeUnlockedFormatters": 634,
+      "cumulativeUnlockedFormatterPct": 88.55,
       "cumulativeUnlockedRoutes": 1028,
       "cumulativeUnlockedRoutePct": 91.79,
       "exampleEntryPoints": [
@@ -756,8 +756,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 648,
-      "cumulativeUnlockedFormatterPct": 89.63,
+      "cumulativeUnlockedFormatters": 641,
+      "cumulativeUnlockedFormatterPct": 89.53,
       "cumulativeUnlockedRoutes": 1043,
       "cumulativeUnlockedRoutePct": 93.13,
       "exampleEntryPoints": [
@@ -776,8 +776,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 659,
-      "cumulativeUnlockedFormatterPct": 91.15,
+      "cumulativeUnlockedFormatters": 652,
+      "cumulativeUnlockedFormatterPct": 91.06,
       "cumulativeUnlockedRoutes": 1055,
       "cumulativeUnlockedRoutePct": 94.2,
       "exampleEntryPoints": [
@@ -796,8 +796,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 665,
-      "cumulativeUnlockedFormatterPct": 91.98,
+      "cumulativeUnlockedFormatters": 658,
+      "cumulativeUnlockedFormatterPct": 91.9,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.18,
       "exampleEntryPoints": [
@@ -816,8 +816,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 670,
-      "cumulativeUnlockedFormatterPct": 92.67,
+      "cumulativeUnlockedFormatters": 663,
+      "cumulativeUnlockedFormatterPct": 92.6,
       "cumulativeUnlockedRoutes": 1071,
       "cumulativeUnlockedRoutePct": 95.63,
       "exampleEntryPoints": [
@@ -1593,7 +1593,6 @@
         "jsonMode:core_ac_json",
         "jsonMode:courtlistener_v4_json",
         "jsonMode:cve_org_json",
-        "jsonMode:datacite_json",
         "jsonMode:discogs_json",
         "jsonMode:doe_osti_json",
         "jsonMode:dpla_json",
@@ -1638,7 +1637,6 @@
         "jsonMode:unpaywall_json",
         "jsonMode:upcitemdb_json",
         "jsonMode:usda_fdc_json",
-        "jsonMode:usgs_earthquakes_json",
         "jsonMode:usgs_water_json",
         "jsonMode:uspto_patentsview_json",
         "jsonMode:vendor_csaf_json",
@@ -1647,11 +1645,11 @@
         "jsonMode:wistia_media_json",
         "jsonMode:youtube_data_api_json"
       ],
-      "adapterCount": 68,
-      "routeCount": 148,
-      "removableFunctions": 68,
-      "removableLoc": 12129,
-      "differencesSummary": "68 entry points (148 routes, 12129 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 66,
+      "routeCount": 144,
+      "removableFunctions": 66,
+      "removableLoc": 11787,
+      "differencesSummary": "66 entry points (144 routes, 11787 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records",
         "params": [
@@ -1667,64 +1665,6 @@
     },
     {
       "clusterId": "behavioral-family-02",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "htmlMode:accela_html",
-        "htmlMode:appfolio_listings_html",
-        "htmlMode:big_cartel_html",
-        "htmlMode:biorxiv_medrxiv_html",
-        "htmlMode:core_ac_html",
-        "htmlMode:datacite_html",
-        "htmlMode:doe_osti_html",
-        "htmlMode:e_bike_state_laws_html",
-        "htmlMode:ecwid_html",
-        "htmlMode:edlio_thrillshare_html",
-        "htmlMode:edu_job_boards_html",
-        "htmlMode:gao_reports_html",
-        "htmlMode:hcl_wcs_html",
-        "htmlMode:job_boards_jsonld_html",
-        "htmlMode:lightspeed_ecom_html",
-        "htmlMode:medusa_html",
-        "htmlMode:nasa_ads_html",
-        "htmlMode:ofac_html",
-        "htmlMode:oracle_commerce_html",
-        "htmlMode:orcid_html",
-        "htmlMode:pm_listing_widgets_html",
-        "htmlMode:puppet_forge_html",
-        "htmlMode:research_repo_pack_html",
-        "htmlMode:saleor_html",
-        "htmlMode:sap_occ_html",
-        "htmlMode:schema_menu_html",
-        "htmlMode:semantic_scholar_html",
-        "htmlMode:slideshare_html",
-        "htmlMode:smartetailing_html",
-        "htmlMode:speakerdeck_html",
-        "htmlMode:spree_solidus_html",
-        "htmlMode:square_online_html",
-        "htmlMode:ssrn_nber_html",
-        "htmlMode:staffing_ats_pack_html",
-        "htmlMode:tech_job_boards_jsonld_html",
-        "htmlMode:trade_gov_csl_html",
-        "htmlMode:vtex_html"
-      ],
-      "adapterCount": 37,
-      "routeCount": 37,
-      "removableFunctions": 37,
-      "removableLoc": 5348,
-      "differencesSummary": "37 entry points (37 routes, 5348 LOC) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "selectors",
-          "negativeShellGuard",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-03",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:bike_index_html",
@@ -1781,6 +1721,63 @@
       }
     },
     {
+      "clusterId": "behavioral-family-03",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "htmlMode:accela_html",
+        "htmlMode:appfolio_listings_html",
+        "htmlMode:big_cartel_html",
+        "htmlMode:biorxiv_medrxiv_html",
+        "htmlMode:core_ac_html",
+        "htmlMode:datacite_html",
+        "htmlMode:doe_osti_html",
+        "htmlMode:e_bike_state_laws_html",
+        "htmlMode:ecwid_html",
+        "htmlMode:edlio_thrillshare_html",
+        "htmlMode:edu_job_boards_html",
+        "htmlMode:gao_reports_html",
+        "htmlMode:hcl_wcs_html",
+        "htmlMode:job_boards_jsonld_html",
+        "htmlMode:lightspeed_ecom_html",
+        "htmlMode:medusa_html",
+        "htmlMode:nasa_ads_html",
+        "htmlMode:ofac_html",
+        "htmlMode:oracle_commerce_html",
+        "htmlMode:orcid_html",
+        "htmlMode:pm_listing_widgets_html",
+        "htmlMode:puppet_forge_html",
+        "htmlMode:research_repo_pack_html",
+        "htmlMode:saleor_html",
+        "htmlMode:sap_occ_html",
+        "htmlMode:schema_menu_html",
+        "htmlMode:semantic_scholar_html",
+        "htmlMode:slideshare_html",
+        "htmlMode:smartetailing_html",
+        "htmlMode:speakerdeck_html",
+        "htmlMode:spree_solidus_html",
+        "htmlMode:square_online_html",
+        "htmlMode:staffing_ats_pack_html",
+        "htmlMode:tech_job_boards_jsonld_html",
+        "htmlMode:trade_gov_csl_html",
+        "htmlMode:vtex_html"
+      ],
+      "adapterCount": 36,
+      "routeCount": 36,
+      "removableFunctions": 36,
+      "removableLoc": 5216,
+      "differencesSummary": "36 entry points (36 routes, 5216 LOC) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "selectors",
+          "negativeShellGuard",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
       "clusterId": "behavioral-family-04",
       "clusterKind": "behavioral-family",
       "members": [
@@ -1805,7 +1802,6 @@
         "jsonMode:ridb_json",
         "jsonMode:runsignup_json",
         "jsonMode:sam_gov_json",
-        "jsonMode:samhsa_locator_json",
         "jsonMode:searchspring_search",
         "jsonMode:shopify_filter_apps_json",
         "jsonMode:small_search",
@@ -1817,11 +1813,11 @@
         "jsonMode:typeform_json",
         "jsonMode:yext_locator"
       ],
-      "adapterCount": 32,
-      "routeCount": 54,
-      "removableFunctions": 32,
-      "removableLoc": 4133,
-      "differencesSummary": "32 entry points (54 routes, 4133 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 31,
+      "routeCount": 53,
+      "removableFunctions": 31,
+      "removableLoc": 4019,
+      "differencesSummary": "31 entry points (53 routes, 4019 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
         "params": [
@@ -2073,92 +2069,6 @@
       "clusterId": "behavioral-family-10",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:adp_wfn_json",
-        "jsonMode:arcgis_hub_json",
-        "jsonMode:civicclerk_json",
-        "jsonMode:cpsc_ebike_incidents_json",
-        "jsonMode:dblp_json",
-        "jsonMode:eightfold_board_json",
-        "jsonMode:farcaster_hub_json",
-        "jsonMode:fcc_test_report_json",
-        "jsonMode:fhfa_hpi_json",
-        "jsonMode:gsa_site_scanning_json",
-        "jsonMode:junar_tyler_json",
-        "jsonMode:mcp_registry_json",
-        "jsonMode:mitre_attack_index_json",
-        "jsonMode:nyt_api_json",
-        "jsonMode:paycom_json",
-        "jsonMode:paylocity_feed",
-        "jsonMode:primegov_json",
-        "jsonMode:rebuy_searchanise_json",
-        "jsonMode:smithery_registry_json",
-        "jsonMode:usajobs_json",
-        "jsonMode:va_facilities_json",
-        "jsonMode:wikidata_gtin_sparql_json"
-      ],
-      "adapterCount": 22,
-      "routeCount": 37,
-      "removableFunctions": 22,
-      "removableLoc": 2441,
-      "differencesSummary": "22 entry points (37 routes, 2441 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-11",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "jsonMode:amo_addon_json",
-        "jsonMode:ansible_galaxy_json",
-        "jsonMode:arc_xp_ans",
-        "jsonMode:artifact_hub_json",
-        "jsonMode:biorxiv_medrxiv_json",
-        "jsonMode:bundlephobia_json",
-        "jsonMode:eightfold_job_json",
-        "jsonMode:fediverse_pack_json",
-        "jsonMode:grants_gov_json",
-        "jsonMode:ifixit_json",
-        "jsonMode:laserfiche_doc_json",
-        "jsonMode:launchpad_json",
-        "jsonMode:lemmy_json",
-        "jsonMode:open_vsx_json",
-        "jsonMode:peertube_json",
-        "jsonMode:puppet_forge_json",
-        "jsonMode:research_repo_pack_json",
-        "jsonMode:reverb_listing_json",
-        "jsonMode:sourceforge_json",
-        "jsonMode:spotify_api_json",
-        "jsonMode:wordpress_plugin_json"
-      ],
-      "adapterCount": 21,
-      "routeCount": 42,
-      "removableFunctions": 21,
-      "removableLoc": 2388,
-      "differencesSummary": "21 entry points (42 routes, 2388 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-12",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:back_market_swappa_html",
         "htmlMode:bicycle_brake_docs_html",
         "htmlMode:bicycle_tire_specs_html",
@@ -2193,6 +2103,89 @@
           "selectors",
           "negativeShellGuard",
           "bullets",
+          "arrayOrRowSelector",
+          "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-11",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:amo_addon_json",
+        "jsonMode:ansible_galaxy_json",
+        "jsonMode:arc_xp_ans",
+        "jsonMode:artifact_hub_json",
+        "jsonMode:bundlephobia_json",
+        "jsonMode:eightfold_job_json",
+        "jsonMode:fediverse_pack_json",
+        "jsonMode:grants_gov_json",
+        "jsonMode:ifixit_json",
+        "jsonMode:laserfiche_doc_json",
+        "jsonMode:launchpad_json",
+        "jsonMode:lemmy_json",
+        "jsonMode:open_vsx_json",
+        "jsonMode:peertube_json",
+        "jsonMode:puppet_forge_json",
+        "jsonMode:research_repo_pack_json",
+        "jsonMode:reverb_listing_json",
+        "jsonMode:sourceforge_json",
+        "jsonMode:spotify_api_json",
+        "jsonMode:wordpress_plugin_json"
+      ],
+      "adapterCount": 20,
+      "routeCount": 41,
+      "removableFunctions": 20,
+      "removableLoc": 2281,
+      "differencesSummary": "20 entry points (41 routes, 2281 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-12",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:adp_wfn_json",
+        "jsonMode:arcgis_hub_json",
+        "jsonMode:civicclerk_json",
+        "jsonMode:cpsc_ebike_incidents_json",
+        "jsonMode:eightfold_board_json",
+        "jsonMode:farcaster_hub_json",
+        "jsonMode:fcc_test_report_json",
+        "jsonMode:fhfa_hpi_json",
+        "jsonMode:gsa_site_scanning_json",
+        "jsonMode:junar_tyler_json",
+        "jsonMode:mcp_registry_json",
+        "jsonMode:mitre_attack_index_json",
+        "jsonMode:nyt_api_json",
+        "jsonMode:paycom_json",
+        "jsonMode:paylocity_feed",
+        "jsonMode:primegov_json",
+        "jsonMode:rebuy_searchanise_json",
+        "jsonMode:smithery_registry_json",
+        "jsonMode:usajobs_json",
+        "jsonMode:wikidata_gtin_sparql_json"
+      ],
+      "adapterCount": 20,
+      "routeCount": 35,
+      "removableFunctions": 20,
+      "removableLoc": 2225,
+      "differencesSummary": "20 entry points (35 routes, 2225 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
           "arrayOrRowSelector",
           "columns",
           "recordFields"
@@ -3496,7 +3489,7 @@
         "function": "wave2cHTFormatTransitlandJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2c_health_transport.go",
-        "lines": "2174-2272",
+        "lines": "2054-2152",
         "emittedLabel": "needs-primitive:multi-shape-dispatch",
         "missingPrimitives": [
           "multi-shape-dispatch"
@@ -3561,7 +3554,7 @@
         "function": "wave3ScholarlyFormatDBLPXML",
         "kind": "textMode",
         "file": "internal/extract/wave3_scholarly.go",
-        "lines": "2008-2155",
+        "lines": "1873-2020",
         "emittedLabel": "needs-primitive:xml-feed-namespaces",
         "missingPrimitives": [
           "lookup-switch",
@@ -8860,8 +8853,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2878,
-      "endLine": 3177,
+      "startLine": 2758,
+      "endLine": 3057,
       "loc": 300,
       "reachableLoc": 313,
       "modeHelpers": [
@@ -11900,8 +11893,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -15022,8 +15015,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 806,
-      "endLine": 873,
+      "startLine": 803,
+      "endLine": 870,
       "loc": 68,
       "reachableLoc": 68,
       "docComment": "",
@@ -18467,8 +18460,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2434,
-      "endLine": 2459,
+      "startLine": 2327,
+      "endLine": 2352,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "",
@@ -19824,8 +19817,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -21897,8 +21890,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2492,
-      "endLine": 2551,
+      "startLine": 2372,
+      "endLine": 2431,
       "loc": 60,
       "reachableLoc": 60,
       "docComment": "",
@@ -22021,8 +22014,8 @@
         "wave3ScholarlyExtractDataCiteHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -22192,8 +22185,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3620,
-      "endLine": 3666,
+      "startLine": 3195,
+      "endLine": 3241,
       "loc": 47,
       "reachableLoc": 47,
       "docComment": "",
@@ -22880,8 +22873,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -26781,8 +26774,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1079,
-      "endLine": 1102,
+      "startLine": 1076,
+      "endLine": 1099,
       "loc": 24,
       "reachableLoc": 24,
       "docComment": "",
@@ -27309,8 +27302,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2730,
-      "endLine": 2842,
+      "startLine": 2610,
+      "endLine": 2722,
       "loc": 113,
       "reachableLoc": 113,
       "docComment": "",
@@ -29796,8 +29789,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2618,
-      "endLine": 2728,
+      "startLine": 2498,
+      "endLine": 2608,
       "loc": 111,
       "reachableLoc": 117,
       "modeHelpers": [
@@ -31047,8 +31040,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 738,
-      "endLine": 804,
+      "startLine": 735,
+      "endLine": 801,
       "loc": 67,
       "reachableLoc": 67,
       "docComment": "",
@@ -32250,8 +32243,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1268,
-      "endLine": 1311,
+      "startLine": 1265,
+      "endLine": 1308,
       "loc": 44,
       "reachableLoc": 61,
       "modeHelpers": [
@@ -34514,8 +34507,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1709,
-      "endLine": 1726,
+      "startLine": 1602,
+      "endLine": 1619,
       "loc": 18,
       "reachableLoc": 18,
       "docComment": "",
@@ -41050,8 +41043,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2635,
-      "endLine": 2657,
+      "startLine": 2528,
+      "endLine": 2550,
       "loc": 23,
       "reachableLoc": 23,
       "docComment": "",
@@ -41395,8 +41388,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2553,
-      "endLine": 2609,
+      "startLine": 2433,
+      "endLine": 2489,
       "loc": 57,
       "reachableLoc": 57,
       "docComment": "",
@@ -44496,8 +44489,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -49094,8 +49087,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3541,
-      "endLine": 3587,
+      "startLine": 3116,
+      "endLine": 3162,
       "loc": 47,
       "reachableLoc": 62,
       "modeHelpers": [
@@ -54414,8 +54407,8 @@
         "wave2cScienceRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 3549,
-      "endLine": 3657,
+      "startLine": 3367,
+      "endLine": 3475,
       "loc": 109,
       "reachableLoc": 109,
       "docComment": "",
@@ -55214,8 +55207,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3668,
-      "endLine": 3870,
+      "startLine": 3243,
+      "endLine": 3445,
       "loc": 203,
       "reachableLoc": 203,
       "docComment": "",
@@ -55377,8 +55370,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3589,
-      "endLine": 3618,
+      "startLine": 3164,
+      "endLine": 3193,
       "loc": 30,
       "reachableLoc": 30,
       "docComment": "",
@@ -56632,8 +56625,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2659,
-      "endLine": 2681,
+      "startLine": 2552,
+      "endLine": 2574,
       "loc": 23,
       "reachableLoc": 23,
       "docComment": "",
@@ -58407,8 +58400,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3348,
-      "endLine": 3493,
+      "startLine": 2923,
+      "endLine": 3068,
       "loc": 146,
       "reachableLoc": 146,
       "docComment": "",
@@ -63148,164 +63141,6 @@
         "lookup-switch",
         "multi-shape-dispatch",
         "string-split-join"
-      ]
-    },
-    {
-      "id": "htmlMode:ssrn_nber_html",
-      "mode": "ssrn_nber_html",
-      "function": "wave3ScholarlyExtractSSRNNBERHTML",
-      "name": "ssrn_nber_html (wave3ScholarlyExtractSSRNNBERHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "externalHTMLModesLazy[ssrn_nber_html]",
-        "Wave3ScholarlyRunHTML"
-      ],
-      "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3911,
-      "endLine": 4042,
-      "loc": 132,
-      "reachableLoc": 132,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "ssrn-nber",
-          "category": "research-health",
-          "routeIds": [
-            "ssrn-nber"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractAllMetaContentsDeclHTML",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3ScholarlyAddLink",
-        "wave3ScholarlyFirstNonEmpty",
-        "wave3ScholarlyIntPtr",
-        "wave3ScholarlyNormalizeDOI",
-        "wave3ScholarlyNormalizeDate",
-        "wave3ScholarlyTruncateDesc",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonParseUSSlashDate",
-        "waveCommonParseYMDSlashDate",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "authors",
-          "doi",
-          "pdfUrl",
-          "publishedDate",
-          "workingPaperNumber"
-        ],
-        "cssSelectorsOrTags": [
-          "citation_abstract",
-          "citation_author",
-          "citation_date",
-          "citation_doi",
-          "citation_pdf_url",
-          "citation_publication_date",
-          "citation_technical_report_number",
-          "citation_title",
-          "dcterms.abstract",
-          "dcterms.identifier",
-          "dcterms.issued",
-          "description",
-          "h1",
-          "og:description",
-          "og:title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "html"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/ssrn-nber/fixtures/default.json",
-          "adapterId": "ssrn-nber",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "html",
-          "url": "https://www.nber.org/papers/w30000"
-        }
-      ],
-      "astNormalizedHash": "6c3c75f8ea97e41c4b2d20b294c9fe97246027ec7aca1bddd07c7ce53c0f0aa3",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+sections+links+records",
-      "expressibility": "needs-primitive:date-format",
-      "missingPrimitives": [
-        "date-format",
-        "negative-shell-guard"
       ]
     },
     {
@@ -68836,8 +68671,8 @@
         "Wave3ScholarlyRunHTML"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3495,
-      "endLine": 3539,
+      "startLine": 3070,
+      "endLine": 3114,
       "loc": 45,
       "reachableLoc": 45,
       "docComment": "",
@@ -71174,8 +71009,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1506,
-      "endLine": 1529,
+      "startLine": 1399,
+      "endLine": 1422,
       "loc": 24,
       "reachableLoc": 24,
       "docComment": "",
@@ -72199,8 +72034,8 @@
         "wave2cScienceRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 3458,
-      "endLine": 3547,
+      "startLine": 3276,
+      "endLine": 3365,
       "loc": 90,
       "reachableLoc": 90,
       "docComment": "",
@@ -74065,8 +73900,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2418,
-      "endLine": 2540,
+      "startLine": 2236,
+      "endLine": 2358,
       "loc": 123,
       "reachableLoc": 123,
       "docComment": "",
@@ -76327,128 +76162,6 @@
       ]
     },
     {
-      "id": "jsonMode:biorxiv_medrxiv_json",
-      "mode": "biorxiv_medrxiv_json",
-      "function": "wave3ScholarlyFormatBioRxivJSON",
-      "name": "biorxiv_medrxiv_json (wave3ScholarlyFormatBioRxivJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3ScholarlyJSONDoc"
-      ],
-      "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2159,
-      "endLine": 2265,
-      "loc": 107,
-      "reachableLoc": 107,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "biorxiv-medrxiv",
-          "category": "research-health",
-          "routeIds": [
-            "biorxiv-medrxiv#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3ScholarlyAddLink",
-        "wave3ScholarlyIntPtr",
-        "wave3ScholarlyNormalizeDOI",
-        "wave3ScholarlyNormalizeDate",
-        "wave3ScholarlyPlain",
-        "wave3ScholarlyStringVal",
-        "wave3ScholarlyTruncateDesc",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonParseUSSlashDate",
-        "waveCommonParseYMDSlashDate"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "abstract",
-          "authors",
-          "category",
-          "collection",
-          "date",
-          "doi",
-          "jatsxml",
-          "license",
-          "published",
-          "server",
-          "title",
-          "version"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/biorxiv-medrxiv/fixtures/default.json",
-          "adapterId": "biorxiv-medrxiv",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json"
-        }
-      ],
-      "astNormalizedHash": "48b910c537ee303c955526af030d421557c22a2141e1d7e90ddfd6c37ceb83cc",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+sections+links+records",
-      "expressibility": "needs-primitive:date-format",
-      "missingPrimitives": [
-        "date-format"
-      ]
-    },
-    {
       "id": "jsonMode:bitbucket_json",
       "mode": "bitbucket_json",
       "function": "wave3DevFormatBitbucketJSON",
@@ -77108,8 +76821,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1710,
-      "endLine": 1880,
+      "startLine": 1707,
+      "endLine": 1877,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -77911,8 +77624,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2758,
-      "endLine": 3013,
+      "startLine": 2651,
+      "endLine": 2906,
       "loc": 256,
       "reachableLoc": 256,
       "docComment": "",
@@ -78181,8 +77894,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1710,
-      "endLine": 1880,
+      "startLine": 1707,
+      "endLine": 1877,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -79094,8 +78807,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 668,
-      "endLine": 771,
+      "startLine": 665,
+      "endLine": 768,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "",
@@ -79228,10 +78941,10 @@
         "(DeclarativeTwinMatch).formatJSONBytesTwin"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 270,
-      "endLine": 323,
-      "loc": 54,
-      "reachableLoc": 463,
+      "startLine": 269,
+      "endLine": 320,
+      "loc": 52,
+      "reachableLoc": 460,
       "modeHelpers": [
         "IsWave3RegulatorsHealthJSONMode",
         "wave3K2DetectArchiveFormat",
@@ -79311,7 +79024,6 @@
         "wave3K2FormatHealthcareMarketplaceJSON",
         "wave3K2FormatMedicaidDKANJSON",
         "wave3K2FormatUSPSAddressesJSON",
-        "wave3K2FormatVAFacilitiesJSON",
         "wave3K2FragToMD",
         "wave3K2GovAgencyName",
         "wave3K2IntPtr",
@@ -79363,7 +79075,7 @@
         "inputKind": "json"
       },
       "fixtures": [],
-      "astNormalizedHash": "5cf8cdf4d6fb0782eabbca29266f94dbfb460a5ee1cd95dd5090c143b7ece18e",
+      "astNormalizedHash": "0ec682448d7a46ae63c2a37e08037c771eb618c98c495fa27c4e76cd24728977",
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
       "expressibility": "needs-code:streaming-partial-json",
       "missingPrimitives": []
@@ -80161,8 +79873,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 1307,
-      "endLine": 1491,
+      "startLine": 1286,
+      "endLine": 1470,
       "loc": 185,
       "reachableLoc": 185,
       "docComment": "",
@@ -81053,8 +80765,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 868,
-      "endLine": 962,
+      "startLine": 865,
+      "endLine": 959,
       "loc": 95,
       "reachableLoc": 95,
       "docComment": "",
@@ -81148,255 +80860,6 @@
       "expressibility": "needs-primitive:date-format",
       "missingPrimitives": [
         "date-format"
-      ]
-    },
-    {
-      "id": "jsonMode:datacite_json",
-      "mode": "datacite_json",
-      "function": "wave3ScholarlyFormatDataCiteJSON",
-      "name": "datacite_json (wave3ScholarlyFormatDataCiteJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3ScholarlyJSONDoc"
-      ],
-      "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 3168,
-      "endLine": 3344,
-      "loc": 177,
-      "reachableLoc": 177,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "datacite",
-          "category": "research-health",
-          "routeIds": [
-            "datacite#twin-0",
-            "datacite#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3ScholarlyAddLink",
-        "wave3ScholarlyBoolPtr",
-        "wave3ScholarlyFirstNonEmpty",
-        "wave3ScholarlyFloatVal",
-        "wave3ScholarlyIntPtr",
-        "wave3ScholarlyMapAt",
-        "wave3ScholarlyNormalizeDOI",
-        "wave3ScholarlyPlain",
-        "wave3ScholarlyStringVal",
-        "wave3ScholarlyTruncateDesc",
-        "wave3ScholarlyValAt",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "creators",
-          "data",
-          "description",
-          "descriptions",
-          "doi",
-          "familyName",
-          "givenName",
-          "id",
-          "name",
-          "publicationYear",
-          "publisher",
-          "resourceType",
-          "title",
-          "titles",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/datacite/fixtures/default.json",
-          "adapterId": "datacite",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.datacite.org/dois/10.5281/zenodo.24485086"
-        }
-      ],
-      "astNormalizedHash": "aecfa18dcb3445db9037df3d8ab843d52e621539d0e724f8220ec2aae8770e58",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch"
-      ]
-    },
-    {
-      "id": "jsonMode:dblp_json",
-      "mode": "dblp_json",
-      "function": "wave3ScholarlyFormatDBLPJSON",
-      "name": "dblp_json (wave3ScholarlyFormatDBLPJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3ScholarlyJSONDoc"
-      ],
-      "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 1894,
-      "endLine": 2006,
-      "loc": 113,
-      "reachableLoc": 113,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "dblp",
-          "category": "research-health",
-          "routeIds": [
-            "dblp#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3ScholarlyAddLink",
-        "wave3ScholarlyBoolPtr",
-        "wave3ScholarlyFirstNonEmpty",
-        "wave3ScholarlyFloatVal",
-        "wave3ScholarlyIntPtr",
-        "wave3ScholarlyMapAt",
-        "wave3ScholarlyNormalizeDOI",
-        "wave3ScholarlyPlain",
-        "wave3ScholarlyStringVal",
-        "wave3ScholarlyValAt",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "@total",
-          "author",
-          "authors",
-          "doi",
-          "ee",
-          "hit",
-          "key",
-          "text",
-          "title",
-          "url",
-          "venue",
-          "year"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/dblp/fixtures/default.json",
-          "adapterId": "dblp",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2"
-        }
-      ],
-      "astNormalizedHash": "b23f6b0e13f194a81ef5e4137184f1092c289c0a3a32c1fdc39e322b9fe18812",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch"
       ]
     },
     {
@@ -82029,8 +81492,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2787,
-      "endLine": 2965,
+      "startLine": 2542,
+      "endLine": 2720,
       "loc": 179,
       "reachableLoc": 179,
       "docComment": "",
@@ -82137,6 +81600,14 @@
         "inputKind": "json"
       },
       "fixtures": [
+        {
+          "file": "internal/extract/adapters/research-health/doe-osti/fixtures/api-record.json",
+          "adapterId": "doe-osti",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://www.osti.gov/api/v1/records/1800000"
+        },
         {
           "file": "internal/extract/adapters/research-health/doe-osti/fixtures/default.json",
           "adapterId": "doe-osti",
@@ -83570,8 +83041,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2207,
-      "endLine": 2414,
+      "startLine": 2025,
+      "endLine": 2232,
       "loc": 208,
       "reachableLoc": 208,
       "docComment": "",
@@ -83992,8 +83463,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 877,
-      "endLine": 989,
+      "startLine": 874,
+      "endLine": 986,
       "loc": 113,
       "reachableLoc": 113,
       "docComment": "",
@@ -84995,8 +84466,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2544,
-      "endLine": 2716,
+      "startLine": 2362,
+      "endLine": 2534,
       "loc": 173,
       "reachableLoc": 173,
       "docComment": "",
@@ -85750,8 +85221,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2001,
-      "endLine": 2170,
+      "startLine": 1881,
+      "endLine": 2050,
       "loc": 170,
       "reachableLoc": 170,
       "docComment": "",
@@ -86128,8 +85599,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2276,
-      "endLine": 2402,
+      "startLine": 2156,
+      "endLine": 2282,
       "loc": 127,
       "reachableLoc": 127,
       "docComment": "",
@@ -86390,8 +85861,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1124,
-      "endLine": 1266,
+      "startLine": 1121,
+      "endLine": 1263,
       "loc": 143,
       "reachableLoc": 174,
       "modeHelpers": [
@@ -86882,8 +86353,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1315,
-      "endLine": 1398,
+      "startLine": 1312,
+      "endLine": 1395,
       "loc": 84,
       "reachableLoc": 84,
       "docComment": "",
@@ -87289,8 +86760,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1533,
-      "endLine": 1707,
+      "startLine": 1426,
+      "endLine": 1600,
       "loc": 175,
       "reachableLoc": 175,
       "docComment": "",
@@ -90433,8 +89904,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2463,
-      "endLine": 2633,
+      "startLine": 2356,
+      "endLine": 2526,
       "loc": 171,
       "reachableLoc": 202,
       "modeHelpers": [
@@ -90542,6 +90013,22 @@
       },
       "fixtures": [
         {
+          "file": "internal/extract/adapters/research-health/medicaid-nadac/fixtures/api-datastore.json",
+          "adapterId": "medicaid-nadac",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://data.medicaid.gov/api/1/datastore/query/e3af839d-8175-5be0-b94e-4a302ed7a035/0?limit=5"
+        },
+        {
+          "file": "internal/extract/adapters/research-health/medicaid-nadac/fixtures/api-metastore.json",
+          "adapterId": "medicaid-nadac",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704"
+        },
+        {
           "file": "internal/extract/adapters/research-health/medicaid-nadac/fixtures/default.json",
           "adapterId": "medicaid-nadac",
           "caseIndex": 0,
@@ -90568,8 +90055,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1419,
-      "endLine": 1516,
+      "startLine": 1416,
+      "endLine": 1513,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -91388,8 +90875,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2269,
-      "endLine": 2429,
+      "startLine": 2024,
+      "endLine": 2184,
       "loc": 161,
       "reachableLoc": 161,
       "docComment": "",
@@ -91522,8 +91009,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 1822,
-      "endLine": 2203,
+      "startLine": 1640,
+      "endLine": 2021,
       "loc": 382,
       "reachableLoc": 382,
       "docComment": "",
@@ -92569,8 +92056,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2433,
-      "endLine": 2619,
+      "startLine": 2188,
+      "endLine": 2374,
       "loc": 187,
       "reachableLoc": 221,
       "modeHelpers": [
@@ -92690,6 +92177,14 @@
       },
       "fixtures": [
         {
+          "file": "internal/extract/adapters/research-health/nih-reporter/fixtures/api-search.json",
+          "adapterId": "nih-reporter",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://api.reporter.nih.gov/v2/projects/search"
+        },
+        {
           "file": "internal/extract/adapters/research-health/nih-reporter/fixtures/default.json",
           "adapterId": "nih-reporter",
           "caseIndex": 0,
@@ -92718,8 +92213,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 735,
-      "endLine": 906,
+      "startLine": 719,
+      "endLine": 890,
       "loc": 172,
       "reachableLoc": 172,
       "docComment": "",
@@ -92828,8 +92323,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 910,
-      "endLine": 1123,
+      "startLine": 894,
+      "endLine": 1107,
       "loc": 214,
       "reachableLoc": 214,
       "docComment": "",
@@ -93229,8 +92724,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 426,
-      "endLine": 664,
+      "startLine": 423,
+      "endLine": 661,
       "loc": 239,
       "reachableLoc": 246,
       "modeHelpers": [
@@ -93371,8 +92866,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2720,
-      "endLine": 2840,
+      "startLine": 2538,
+      "endLine": 2658,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "",
@@ -93492,8 +92987,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2623,
-      "endLine": 2783,
+      "startLine": 2378,
+      "endLine": 2538,
       "loc": 161,
       "reachableLoc": 195,
       "modeHelpers": [
@@ -94859,8 +94354,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 3231,
-      "endLine": 3399,
+      "startLine": 3049,
+      "endLine": 3217,
       "loc": 169,
       "reachableLoc": 223,
       "modeHelpers": [
@@ -94977,8 +94472,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 1495,
-      "endLine": 1657,
+      "startLine": 1474,
+      "endLine": 1636,
       "loc": 163,
       "reachableLoc": 178,
       "modeHelpers": [
@@ -96987,8 +96482,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2969,
-      "endLine": 3164,
+      "startLine": 2724,
+      "endLine": 2919,
       "loc": 196,
       "reachableLoc": 196,
       "docComment": "",
@@ -97389,8 +96884,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2844,
-      "endLine": 2981,
+      "startLine": 2662,
+      "endLine": 2799,
       "loc": 138,
       "reachableLoc": 138,
       "docComment": "",
@@ -97522,8 +97017,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 1700,
-      "endLine": 1890,
+      "startLine": 1679,
+      "endLine": 1869,
       "loc": 191,
       "reachableLoc": 244,
       "modeHelpers": [
@@ -97637,6 +97132,14 @@
           "caseName": "primary",
           "mode": "twin",
           "url": "https://api.ror.org/v2/organizations/03yrm5c26"
+        },
+        {
+          "file": "internal/extract/adapters/research-health/ror/fixtures/page-twin.json",
+          "adapterId": "ror",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://ror.org/03yrm5c26"
         }
       ],
       "astNormalizedHash": "2e027d78d93fae85b76bde7c469593429a382b88647ba24d8373c5a285e3a5bd",
@@ -97997,8 +97500,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1187,
-      "endLine": 1415,
+      "startLine": 1184,
+      "endLine": 1412,
       "loc": 229,
       "reachableLoc": 229,
       "docComment": "",
@@ -98246,126 +97749,6 @@
       ]
     },
     {
-      "id": "jsonMode:samhsa_locator_json",
-      "mode": "samhsa_locator_json",
-      "function": "wave2cHTFormatSAMHSALocatorJSON",
-      "name": "samhsa_locator_json (wave2cHTFormatSAMHSALocatorJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2cHealthTransportJSONDoc"
-      ],
-      "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1884,
-      "endLine": 1997,
-      "loc": 114,
-      "reachableLoc": 114,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "hrsa-samhsa-locator",
-          "category": "research-health",
-          "routeIds": [
-            "hrsa-samhsa-locator#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2cHTBoolPtr",
-        "wave2cHTFirstNonEmpty",
-        "wave2cHTIntPtr",
-        "wave2cHTParseFloat",
-        "wave2cHTPlain",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "city",
-          "facilityType",
-          "miles",
-          "name1",
-          "name2",
-          "phone",
-          "recordCount",
-          "rows",
-          "state",
-          "street1",
-          "typeFacility",
-          "website",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/hrsa-samhsa-locator/fixtures/default.json",
-          "adapterId": "hrsa-samhsa-locator",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
-        }
-      ],
-      "astNormalizedHash": "2e5ba917c91361caa100a41338a96a3cc776ea40b5912088e289adfa0cba9b42",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:number-format",
-      "missingPrimitives": [
-        "number-format"
-      ]
-    },
-    {
       "id": "jsonMode:sba_dkan_json",
       "mode": "sba_dkan_json",
       "function": "wave3K2FormatMedicaidDKANJSON",
@@ -98376,8 +97759,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2463,
-      "endLine": 2633,
+      "startLine": 2356,
+      "endLine": 2526,
       "loc": 171,
       "reachableLoc": 202,
       "modeHelpers": [
@@ -98722,8 +98105,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 777,
-      "endLine": 1066,
+      "startLine": 756,
+      "endLine": 1045,
       "loc": 290,
       "reachableLoc": 290,
       "docComment": "",
@@ -102763,8 +102146,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2174,
-      "endLine": 2272,
+      "startLine": 2054,
+      "endLine": 2152,
       "loc": 99,
       "reachableLoc": 99,
       "docComment": "",
@@ -103607,8 +102990,8 @@
         "FormatWave3ScholarlyJSONDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 1070,
-      "endLine": 1303,
+      "startLine": 1049,
+      "endLine": 1282,
       "loc": 234,
       "reachableLoc": 234,
       "docComment": "",
@@ -104259,8 +103642,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 2985,
-      "endLine": 3227,
+      "startLine": 2803,
+      "endLine": 3045,
       "loc": 243,
       "reachableLoc": 243,
       "docComment": "",
@@ -104383,132 +103766,6 @@
       ]
     },
     {
-      "id": "jsonMode:usgs_earthquakes_json",
-      "mode": "usgs_earthquakes_json",
-      "function": "wave2cScienceFormatUsgsEarthquakesJSON",
-      "name": "usgs_earthquakes_json (wave2cScienceFormatUsgsEarthquakesJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2cScienceJSONDoc"
-      ],
-      "file": "internal/extract/wave2c_science.go",
-      "startLine": 1656,
-      "endLine": 1818,
-      "loc": 163,
-      "reachableLoc": 175,
-      "modeHelpers": [
-        "wave2cScienceEpochMsToISO"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "usgs-earthquakes",
-          "category": "research-health",
-          "routeIds": [
-            "usgs-earthquakes#twin-0",
-            "usgs-earthquakes#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2cScienceAddLink",
-        "wave2cScienceBoolPtr",
-        "wave2cScienceEpochMsToISO",
-        "wave2cScienceFirstNonEmpty",
-        "wave2cScienceIntPtr",
-        "wave2cScienceIsGenericError",
-        "wave2cScienceParseFloat",
-        "wave2cSciencePlain",
-        "wave2cScienceValidateCoords"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "coordinates",
-          "count",
-          "depthKm",
-          "features",
-          "geometry",
-          "id",
-          "lat",
-          "lon",
-          "mag",
-          "magType",
-          "metadata",
-          "place",
-          "properties",
-          "status",
-          "time",
-          "title",
-          "type",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [
-          "Place"
-        ],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/usgs-earthquakes/fixtures/default.json",
-          "adapterId": "usgs-earthquakes",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"
-        }
-      ],
-      "astNormalizedHash": "2bbe87788e6c9ceeed344e199bf43cf3474ae55fa318a1c93bcbab83fc31cf87",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:date-format",
-      "missingPrimitives": [
-        "date-format",
-        "number-format"
-      ]
-    },
-    {
       "id": "jsonMode:usgs_water_json",
       "mode": "usgs_water_json",
       "function": "wave2cScienceFormatUsgsWaterJSON",
@@ -104519,8 +103776,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 1127,
-      "endLine": 1545,
+      "startLine": 1111,
+      "endLine": 1529,
       "loc": 419,
       "reachableLoc": 419,
       "docComment": "",
@@ -104781,8 +104038,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2685,
-      "endLine": 2756,
+      "startLine": 2578,
+      "endLine": 2649,
       "loc": 72,
       "reachableLoc": 72,
       "docComment": "",
@@ -105173,132 +104430,6 @@
       "expressibility": "needs-primitive:date-format",
       "missingPrimitives": [
         "date-format"
-      ]
-    },
-    {
-      "id": "jsonMode:va_facilities_json",
-      "mode": "va_facilities_json",
-      "function": "wave3K2FormatVAFacilitiesJSON",
-      "name": "va_facilities_json (wave3K2FormatVAFacilitiesJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3RegulatorsHealthJSONDoc"
-      ],
-      "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1402,
-      "endLine": 1504,
-      "loc": 103,
-      "reachableLoc": 103,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "va-lighthouse-facilities",
-          "category": "research-health",
-          "routeIds": [
-            "va-lighthouse-facilities#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "sanitizeDeclInlineCodeVal",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3K2AddLink",
-        "wave3K2BoolPtr",
-        "wave3K2FirstNonEmpty",
-        "wave3K2IntPtr",
-        "wave3K2Plain",
-        "wave3K2StringVal",
-        "waveCommonAsMap",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "address1",
-          "attributes",
-          "city",
-          "classification",
-          "code",
-          "data",
-          "facilityType",
-          "id",
-          "main",
-          "name",
-          "operatingStatus",
-          "phone",
-          "physical",
-          "state",
-          "website",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/va-lighthouse-facilities/fixtures/default.json",
-          "adapterId": "va-lighthouse-facilities",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5"
-        }
-      ],
-      "astNormalizedHash": "50840b6aba480ec039513ec5b2b18ae4a45050975553785c8750e5e145d87765",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch"
       ]
     },
     {
@@ -105877,8 +105008,8 @@
         "FormatWave2cScienceJSONDoc"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 382,
-      "endLine": 731,
+      "startLine": 366,
+      "endLine": 715,
       "loc": 350,
       "reachableLoc": 350,
       "docComment": "",
@@ -107686,8 +106817,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 618,
-      "endLine": 736,
+      "startLine": 615,
+      "endLine": 733,
       "loc": 119,
       "reachableLoc": 119,
       "docComment": "",
@@ -108158,8 +107289,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1767,
-      "endLine": 1910,
+      "startLine": 1660,
+      "endLine": 1803,
       "loc": 144,
       "reachableLoc": 144,
       "docComment": "",
@@ -108249,8 +107380,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1744,
-      "endLine": 1765,
+      "startLine": 1637,
+      "endLine": 1658,
       "loc": 22,
       "reachableLoc": 22,
       "docComment": "",
@@ -108448,8 +107579,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 964,
-      "endLine": 1183,
+      "startLine": 961,
+      "endLine": 1180,
       "loc": 220,
       "reachableLoc": 220,
       "docComment": "",
@@ -108548,8 +107679,8 @@
         "FormatWave3ScholarlyTextDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
-      "startLine": 2008,
-      "endLine": 2155,
+      "startLine": 1873,
+      "endLine": 2020,
       "loc": 148,
       "reachableLoc": 148,
       "docComment": "",
@@ -108858,8 +107989,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 991,
-      "endLine": 1077,
+      "startLine": 988,
+      "endLine": 1074,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -109510,8 +108641,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 618,
-      "endLine": 736,
+      "startLine": 615,
+      "endLine": 733,
       "loc": 119,
       "reachableLoc": 119,
       "docComment": "",
@@ -111092,8 +110223,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1518,
-      "endLine": 1706,
+      "startLine": 1515,
+      "endLine": 1703,
       "loc": 189,
       "reachableLoc": 189,
       "docComment": "",
@@ -112396,8 +111527,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2c_science.go",
-      "startLine": 131,
-      "endLine": 143,
+      "startLine": 128,
+      "endLine": 140,
       "loc": 13,
       "reachableLoc": 119,
       "modeHelpers": [
@@ -115828,6 +114959,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "ssrn-nber",
+      "category": "research-health",
+      "twinRoutes": 0,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "teamtailor",
       "category": "jobs",
       "twinRoutes": 1,
@@ -115864,6 +115005,16 @@
       "htmlRoutes": 0,
       "modes": [
         "json_dsl"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "usgs-earthquakes",
+      "category": "research-health",
+      "twinRoutes": 2,
+      "htmlRoutes": 0,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },

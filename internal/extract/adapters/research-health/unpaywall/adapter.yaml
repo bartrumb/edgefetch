@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: Unpaywall (#302)
 id: unpaywall
 name: Unpaywall Open Access Resolver
 category: research-health
-description: "Resolves scholarly DOI open-access status, licenses, best OA PDF locations, and author metadata via api.unpaywall.org/v2 (strictly enforcing ?email=bot@edgefetch.dev)."
+description: Resolves scholarly DOI open-access status, licenses, best OA PDF locations, and author metadata via api.unpaywall.org/v2 (strictly enforcing ?email=bot@edgefetch.dev).
 domains:
   - api.unpaywall.org
   - unpaywall.org
@@ -11,8 +10,7 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev"
-
+  - https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot@edgefetch.dev
 routes:
   - match:
       hosts:
@@ -23,12 +21,12 @@ routes:
     twin:
       fetchUrl: "{requestUrl}"
       setQueryParams:
-        email: "bot@edgefetch.dev"
+        email: bot@edgefetch.dev
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/unpaywall_json
-
+    justification: "Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured."
   - match:
       hosts:
         - api.unpaywall.org
@@ -42,12 +40,12 @@ routes:
     twin:
       fetchUrl: "{requestUrl}"
       setQueryParams:
-        email: "bot@edgefetch.dev"
+        email: bot@edgefetch.dev
       kind: json
       accept: application/json
       maxBytes: 2097152
     uses: legacy/unpaywall_json
-
+    justification: "Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured."
 htmlRoutes:
   - id: unpaywall
     match:
@@ -56,3 +54,4 @@ htmlRoutes:
         - www.unpaywall.org
       exactSegments: false
     uses: legacy/unpaywall_html
+    justification: "Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured."

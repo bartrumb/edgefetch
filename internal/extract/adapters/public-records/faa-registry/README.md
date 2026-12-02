@@ -17,7 +17,7 @@ FAA Civil Aviation Registry HTML extractor for N-Number lookups (/aircraftinquir
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `faa-registry` | hosts: `registry.faa.gov`, prefix: `/aircraftinquiry/search/` | `legacy/faa_registry_html` ([wave2cHTExtractFAARegistryHTML](../../../wave2c_health_transport.go#L2730-L2842)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `faa-registry` | hosts: `registry.faa.gov`, prefix: `/aircraftinquiry/search/` | `legacy/faa_registry_html` ([wave2cHTExtractFAARegistryHTML](../../../wave2c_health_transport.go#L2610-L2722)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

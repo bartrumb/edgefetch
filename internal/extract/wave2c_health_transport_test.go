@@ -61,7 +61,6 @@ func TestWave2cHealthTransportModePredicates(t *testing.T) {
 		"rxnorm_json",
 		"medlineplus_connect_json",
 		"cdc_healthdata_json",
-		"samhsa_locator_json",
 		"fmcsa_safer_json",
 		"bts_transtats_json",
 		"transitland_json",
@@ -187,9 +186,13 @@ func TestWave2cHealthTransportHealthAdapters(t *testing.T) {
 	}
 
 	samhsaPayload := `{"page":1,"totalPages":2,"recordCount":3,"rows":[{"name1":"Conifer Park Inc","name2":"Med Sup Withdrawal Inpatient","street1":"79 Glenridge Rd","city":"Schenectady","state":"NY","zip":"12302","phone":"518-399-6446","website":"https://www.coniferpark.com","miles":1.2,"typeFacility":"SA"}]}`
-	samhsaDoc, samhsaOK := FormatWave2cHealthTransportJSONDoc("samhsa_locator_json", []byte(samhsaPayload), nil, "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA")
+	samhsaMatch, samhsaMatched := ResolveDeclarativeTwin("https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=10001&sType=SA")
+	if !samhsaMatched || samhsaMatch == nil {
+		t.Fatalf("expected hrsa-samhsa-locator twin match")
+	}
+	samhsaDoc, samhsaOK := samhsaMatch.Format(samhsaPayload)
 	if !samhsaOK || !strings.Contains(samhsaDoc.Markdown, "Conifer Park Inc") {
-		t.Fatalf("samhsa_locator_json failed: ok=%v doc=%+v", samhsaOK, samhsaDoc)
+		t.Fatalf("hrsa-samhsa-locator DSL v2 failed: ok=%v doc=%+v", samhsaOK, samhsaDoc)
 	}
 }
 

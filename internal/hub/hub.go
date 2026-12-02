@@ -285,6 +285,35 @@ func NewServer(cfg Config) *Server {
 	return srv
 }
 
+const maxTrackedSiteStats = 512
+
+func (s *Server) storeSiteStatsLocked(siteID string, next fleet.Stats) {
+	id := strings.ToLower(strings.TrimSpace(siteID))
+	if id == "" {
+		return
+	}
+	merged := fleet.MergeStats(s.siteStats[id], next)
+	merged.SiteID = id
+	s.siteStats[id] = merged
+	for len(s.siteStats) > maxTrackedSiteStats {
+		victim := ""
+		var victimStamp int64
+		for k, st := range s.siteStats {
+			if k == id || s.agents[k] != nil {
+				continue
+			}
+			if victim == "" || st.LastJobAt < victimStamp || (st.LastJobAt == victimStamp && k < victim) {
+				victim = k
+				victimStamp = st.LastJobAt
+			}
+		}
+		if victim == "" {
+			break
+		}
+		delete(s.siteStats, victim)
+	}
+}
+
 // Close disconnects any active agent WebSockets cleanly during server shutdown.
 func (s *Server) Close() error {
 	s.closed.Store(true)
@@ -823,7 +852,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		old.mu.Unlock()
 	}
 	applyFleetStatsToSession(sess, prevStats)
-	s.siteStats[siteID] = prevStats
+	s.storeSiteStatsLocked(siteID, prevStats)
 	s.agents[siteID] = sess
 	s.mu.Unlock()
 
@@ -839,11 +868,12 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		s.mu.Lock()
 		sess.mu.Lock()
-		s.siteStats[siteID] = fleet.MergeStats(s.siteStats[siteID], sessionFleetStats(sess))
+		snapStats := sessionFleetStats(sess)
 		sess.mu.Unlock()
 		if s.agents[siteID] == sess {
 			delete(s.agents, siteID)
 		}
+		s.storeSiteStatsLocked(siteID, snapStats)
 		for jid, pj := range s.pending {
 			if pj.session == sess {
 				delete(s.pending, jid)
@@ -1132,8 +1162,9 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 		} else {
 			pj.session.jobsOK++
 		}
-		s.siteStats[pj.siteID] = fleet.MergeStats(s.siteStats[pj.siteID], sessionFleetStats(pj.session))
+		snapStats := sessionFleetStats(pj.session)
 		pj.session.mu.Unlock()
+		s.storeSiteStatsLocked(pj.siteID, snapStats)
 		s.mu.Unlock()
 	}
 

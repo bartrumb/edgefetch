@@ -14402,3 +14402,28 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
   assert.equal(out?.siteId, 'site-x86');
   assert.deepEqual(triedOrder, plan.order, 'engine walk order must match WASM fleet_plan order');
 });
+
+test('createMemorySiteStatsStore keeps counters monotonic and prunes only above 512-entry cap', () => {
+  const store = createMemorySiteStatsStore();
+  store.setStats({ siteId: 'Site-Alpha', lastJobAt: 5_000, jobsOk: 12, jobsErr: 3 });
+  // Out-of-order / stale / negative write must never move counters backwards!
+  store.setStats({ siteId: 'site-alpha', lastJobAt: 1_200, jobsOk: 2, jobsErr: -4 });
+  assert.deepEqual(store.getStats('site-alpha'), {
+    siteId: 'site-alpha',
+    lastJobAt: 5_000,
+    jobsOk: 12,
+    jobsErr: 3,
+  });
+
+  store.clearAll();
+  for (let i = 0; i < 512; i++) {
+    store.setStats({ siteId: `site-${i}`, lastJobAt: 100 + i, jobsOk: 1, jobsErr: 0 });
+  }
+  assert.ok(store.getStats('site-0'), 'must NOT prune before exceeding 512-entry cap');
+  assert.ok(store.getStats('site-511'));
+
+  store.setStats({ siteId: 'site-512', lastJobAt: 999, jobsOk: 1, jobsErr: 0 });
+  assert.equal(store.getStats('site-0'), null, 'oldest entry must be pruned once cap 512 is exceeded');
+  assert.ok(store.getStats('site-1'));
+  assert.ok(store.getStats('site-512'));
+});

@@ -22,11 +22,77 @@ const (
 )
 
 var (
-	wave2dRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
-	wave2dRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|temporarily\s+down)`)
-	wave2dRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|402|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|402|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave2dRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|sign\s+in|log\s+in)$`)
-	wave2dRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
+	wave2dMediaTitleOpts = waveNegativeTitleOpts{
+		DisallowTrailingErrorSep: true,
+		ExtraGenericTitles:       []string{"sign in", "log in"},
+	}
+	wave2dMediaNegShellOpts = waveNegativeShellOpts{
+		RequireAngleBracket: true,
+		CheckH1Negative:     true,
+		SPAShellMaxBytes:    -1,
+		URL: waveNegativeURLOpts{
+			DisableDefaultURLCheck: true,
+		},
+		Title: wave2dMediaTitleOpts,
+		HardBodyMarkers: []string{
+			"just a moment...",
+			"we're unable to allow access",
+			"sign in to your wistia account",
+			"geo.captcha-delivery.com",
+			"datadome",
+			"px-captcha",
+			"<title>access restricted</title>",
+			"<h1>access restricted</h1>",
+		},
+		CustomCheck: func(_ string, rawHTML, probeLower, baseURL, title string, _ bool) bool {
+			needSPABodyCheck := false
+			if !strings.Contains(probeLower, "application/ld+json") && !strings.Contains(probeLower, "serialized-server-data") {
+				if strings.Contains(probeLower, `id="root"`) ||
+					strings.Contains(probeLower, `id="app"`) ||
+					strings.Contains(probeLower, `id="__next"`) ||
+					strings.Contains(probeLower, "enable javascript") ||
+					waveCommonIsGenericTitle(title, &wave2dMediaTitleOpts) {
+					needSPABodyCheck = true
+				}
+			}
+			isErrPath := false
+			if u, err := url.Parse(baseURL); err == nil {
+				p := strings.ToLower(u.Path)
+				if p == "/error" || p == "/404" || p == "/not-found" {
+					isErrPath = true
+				}
+			}
+			if !needSPABodyCheck && !isErrPath {
+				return false
+			}
+			probe := rawHTML
+			if len(probe) > 64*1024 {
+				probe = probe[:64*1024]
+			}
+			doc := ParseHTMLDoc(probe, 64*1024)
+			bodyText := strings.TrimSpace(doc.Text("body"))
+			if needSPABodyCheck {
+				if len(bodyText) < 20 && (strings.Contains(probeLower, `id="root"`) || strings.Contains(probeLower, `id="app"`) || strings.Contains(probeLower, `id="__next"`) || strings.Contains(probeLower, "enable javascript")) {
+					return true
+				}
+				if len(bodyText) < 12 && waveCommonIsGenericTitle(title, &wave2dMediaTitleOpts) {
+					return true
+				}
+			}
+			if isErrPath && len(bodyText) < 400 {
+				return true
+			}
+			return false
+		},
+	}
+	wave2dMediaJSONErrorOpts = waveJSONErrorOpts{
+		CheckDataStatus: true,
+	}
+	wave2dMediaFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:        wave2dMaxRecords,
+		SanitizeScrapedMD: true,
+		PublishedMeta:     true,
+	}
 )
 
 // IsWave2dMediaVideoJSONMode reports whether mode is handled by M4A Group B (US News & Video) JSON formatters.
@@ -142,7 +208,7 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dMediaFinalizeOpts), true
 }
 
 // FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.
@@ -170,7 +236,7 @@ func FormatWave2dMediaVideoTextDoc(mode string, rawBody string, params map[strin
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dMediaFinalizeOpts), true
 }
 
 // Wave2dMediaVideoRunHTML executes an M4A Group B post-fetch HTML extractor.
@@ -233,7 +299,7 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 	if out == nil || strings.TrimSpace(out.Markdown) == "" {
 		return nil
 	}
-	if wave2dHasNegativeHTMLShell(rawHTML, trimmedBase) {
+	if waveCommonHasNegativeShell("", rawHTML, "", trimmedBase, &wave2dMediaNegShellOpts) {
 		return nil
 	}
 	return sanitizePostFetchResultDeclHTML(out)
@@ -332,7 +398,7 @@ func wave2dNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2dRxISODatePrefix.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
 			return ""
 		}
@@ -373,49 +439,6 @@ func wave2dFormatDurationSeconds(sec float64) string {
 		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
 	}
 	return fmt.Sprintf("%d:%02d", m, s)
-}
-
-func wave2dIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_code", "errorMessage", "error_message", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if st, ok := jsonValueToFloat(obj["status"]); ok && int(st) >= 400 {
-		return true
-	}
-	if code, ok := jsonValueToFloat(obj["code"]); ok && int(code) >= 400 {
-		return true
-	}
-	if dataMap, ok := obj["data"].(map[string]any); ok {
-		if st, okSt := jsonValueToFloat(dataMap["status"]); okSt && int(st) >= 400 {
-			return true
-		}
-	}
-	return false
 }
 
 func wave2dHTMLFragmentToPlain(frag string, maxLen int) string {
@@ -591,33 +614,6 @@ func wave2dExtractJSONStringAfterKey(raw, keyLower string) string {
 	}
 }
 
-func wave2dFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		filtered := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			u := wave2dValidHTTPS(lk)
-			if u != "" && !seen[u] {
-				seen[u] = true
-				filtered = append(filtered, u)
-			}
-		}
-		doc.Links = filtered
-	}
-	if len(doc.Records) > wave2dMaxRecords {
-		doc.Records = doc.Records[:wave2dMaxRecords]
-	}
-	return doc
-}
-
 func wave2dHostMatchesAny(host string, targets ...string) bool {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	for _, t := range targets {
@@ -628,115 +624,11 @@ func wave2dHostMatchesAny(host string, targets ...string) bool {
 	return false
 }
 
-func wave2dExtractFirstTagTextLinear(probe string, tagLower string) string {
-	idx := indexFoldASCIIExtract(probe, "<"+tagLower)
-	for idx >= 0 {
-		nameEnd := idx + 1 + len(tagLower)
-		if nameEnd < len(probe) && isTagNameBoundaryByteFullDocGo(probe[nameEnd]) {
-			gt := strings.IndexByte(probe[nameEnd:], '>')
-			if gt < 0 {
-				return ""
-			}
-			innerStart := nameEnd + gt + 1
-			closeIdx := indexFoldASCIIExtract(probe[innerStart:], "</"+tagLower)
-			if closeIdx < 0 {
-				return ""
-			}
-			inner := probe[innerStart : innerStart+closeIdx]
-			if strings.IndexByte(inner, '<') >= 0 {
-				inner = stripHTMLTagsQuoteAwareLinearFullDocGo(inner, " ", 4096)
-			}
-			return strings.TrimSpace(DecodeHTMLEntities(inner))
-		}
-		next := indexFoldASCIIExtract(probe[idx+1:], "<"+tagLower)
-		if next < 0 {
-			break
-		}
-		idx = idx + 1 + next
-	}
-	return ""
-}
-
-func wave2dHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
-	if strings.TrimSpace(rawHTML) == "" || strings.IndexByte(rawHTML, '>') < 0 {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 64*1024 {
-		probe = probe[:64*1024]
-	}
-
-	for _, marker := range []string{
-		"just a moment...",
-		"attention required! | cloudflare",
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenge-platform",
-		"we're unable to allow access",
-		"sign in to your wistia account",
-		"geo.captcha-delivery.com",
-		"datadome",
-		"px-captcha",
-		"<title>access restricted</title>",
-		"<h1>access restricted</h1>",
-	} {
-		if wave2dContainsASCIIFold(probe, marker) {
-			return true
-		}
-	}
-
-	title := wave2dExtractFirstTagTextLinear(probe, "title")
-	if title != "" && (wave2dRxNotFoundTitle.MatchString(title) || wave2dRxMaintTitle.MatchString(title) || wave2dRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	h1 := wave2dExtractFirstTagTextLinear(probe, "h1")
-	if h1 != "" && (wave2dRxNotFoundTitle.MatchString(h1) || wave2dRxMaintTitle.MatchString(h1) || wave2dRxErrorTitle.MatchString(h1)) {
-		return true
-	}
-
-	// Empty SPA shell guard: only parse DOM when markers actually warrant body inspection.
-	needSPABodyCheck := false
-	if !wave2dContainsASCIIFold(probe, "application/ld+json") && !wave2dContainsASCIIFold(probe, "serialized-server-data") {
-		if wave2dContainsASCIIFold(probe, `id="root"`) ||
-			wave2dContainsASCIIFold(probe, `id="app"`) ||
-			wave2dContainsASCIIFold(probe, `id="__next"`) ||
-			wave2dContainsASCIIFold(probe, "enable javascript") ||
-			wave2dRxGenericTitle.MatchString(title) {
-			needSPABodyCheck = true
-		}
-	}
-	isErrPath := false
-	if u, err := url.Parse(baseURL); err == nil {
-		p := strings.ToLower(u.Path)
-		if p == "/error" || p == "/404" || p == "/not-found" {
-			isErrPath = true
-		}
-	}
-	if !needSPABodyCheck && !isErrPath {
-		return false
-	}
-
-	doc := ParseHTMLDoc(probe, 64*1024)
-	bodyText := strings.TrimSpace(doc.Text("body"))
-	if needSPABodyCheck {
-		if len(bodyText) < 20 && (wave2dContainsASCIIFold(probe, `id="root"`) || wave2dContainsASCIIFold(probe, `id="app"`) || wave2dContainsASCIIFold(probe, `id="__next"`) || wave2dContainsASCIIFold(probe, "enable javascript")) {
-			return true
-		}
-		if len(bodyText) < 12 && wave2dRxGenericTitle.MatchString(title) {
-			return true
-		}
-	}
-	if isErrPath && len(bodyText) < 400 {
-		return true
-	}
-	return false
-}
-
 // ── #149 WordPress VIP & Newspack JSON ──────────────────────────────────────────────────────────
 
 func wave2dFormatWPVipPostsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if obj, isObj := parsed.(map[string]any); isObj {
-		if wave2dIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 			return nil, false
 		}
 		if contentMap, ok := obj["content"].(map[string]any); ok {
@@ -833,7 +725,7 @@ func wave2dFormatWPVipPostsJSON(parsed any, origURL string) (*DeclarativeFormatt
 	var links []string
 	for _, el := range arr {
 		m, ok := el.(map[string]any)
-		if !ok || wave2dIsGenericJSONError(m) {
+		if !ok || waveCommonIsJSONError(m, &wave2dMediaJSONErrorOpts) {
 			continue
 		}
 		if len(recs) >= wave2dMaxRecords {
@@ -893,7 +785,7 @@ func wave2dFormatWPVipPostsJSON(parsed any, origURL string) (*DeclarativeFormatt
 
 func wave2dFormatNYTApiJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	if strings.EqualFold(wave2dPlain(obj["status"], 24), "ERROR") {
@@ -1003,7 +895,7 @@ func wave2dFormatNYTApiJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 
 func wave2dFormatMediumJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	payload, _ := obj["payload"].(map[string]any)
@@ -1166,7 +1058,7 @@ func wave2dFormatMediumJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 
 func wave2dFormatNewsletterGhostJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	posts, okP := obj["posts"].([]any)
@@ -1290,7 +1182,7 @@ func wave2dFormatNewsletterGhostJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave2dFormatApplePodcastLookupJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	results, okR := obj["results"].([]any)
@@ -1415,7 +1307,7 @@ func wave2dFormatApplePodcastLookupJSON(parsed any, origURL string) (*Declarativ
 
 func wave2dFormatVimeoOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	title := wave2dPlain(obj["title"], 280)
@@ -1511,7 +1403,7 @@ func wave2dFormatVimeoOEmbedJSON(parsed any, origURL string) (*DeclarativeFormat
 
 func wave2dFormatWistiaMediaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	media, okM := obj["media"].(map[string]any)
@@ -1626,7 +1518,7 @@ func wave2dFormatBrightcovePlaybackJSON(parsed any, origURL string) (*Declarativ
 		return nil, false
 	}
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	title := wave2dPlain(obj["name"], 280)
@@ -1744,7 +1636,7 @@ func wave2dFormatBrightcovePlaybackJSON(parsed any, origURL string) (*Declarativ
 
 func wave2dFormatJWPlayerJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 	playlist, _ := obj["playlist"].([]any)
@@ -1857,7 +1749,7 @@ func wave2dFormatJWPlayerJSON(parsed any, origURL string) (*DeclarativeFormatted
 
 func wave2dFormatTwitchKickJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2013,7 +1905,7 @@ func wave2dFormatTwitchKickJSON(parsed any, origURL string) (*DeclarativeFormatt
 
 func wave2dFormatRumbleOdyseeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2512,7 +2404,7 @@ func wave2dBuildArticleHTMLResultWithDoc(rawHTML, baseURL, extractorID string, p
 	if title == "" {
 		return nil
 	}
-	if wave2dRxNotFoundTitle.MatchString(title) || wave2dRxMaintTitle.MatchString(title) || wave2dRxErrorTitle.MatchString(title) {
+	if waveCommonIsNegativeTitle(title, &wave2dMediaTitleOpts) {
 		return nil
 	}
 	author := ldAuthor
@@ -2815,7 +2707,7 @@ func wave2dRunApplePodcastsHTML(rawHTML, baseURL, extractorID string) *Declarati
 			doc.Text("title"),
 		), 280)
 	}
-	if title == "" || wave2dRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dMediaTitleOpts) {
 		return nil
 	}
 
@@ -2893,7 +2785,7 @@ func wave2dRunVideoHTMLWithDoc(rawHTML, baseURL, extractorID, fallbackPrefix str
 			ExtractSlugTitleFromURL(baseURL),
 		), 280)
 	}
-	if title == "" || wave2dRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dMediaTitleOpts) {
 		return nil
 	}
 	if desc == "" {

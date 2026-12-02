@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"net/url"
 	"sort"
@@ -22,22 +21,60 @@ const (
 )
 
 var (
-	wave3FinRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|forbidden|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|blocked)(?:\b|$)`)
-	wave3FinRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3FinRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3FinRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|log\s*in|sign\s*in|emma|msrb\s+emma|ffiec\s+cdr|federal\s+reserve)$`)
-	wave3FinRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3FinRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
-	wave3FinRxTitleTag      = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	wave3FinRxMetaTag       = newLazyRegexp(`(?is)<meta\b[^>]*>`)
-	wave3FinRxISODate       = newLazyRegexp(`^\d{4}(?:-\d{2}(?:-\d{2})?)?$`)
-	wave3FinRxSlashDate     = newLazyRegexp(`^\d{1,2}/\d{1,2}/\d{4}$`)
-	wave3FinRxCUSIP         = newLazyRegexp(`\b([0-9A-Z]{6}[0-9A-Z*@#]{2}[0-9])\b`)
-	wave3FinRxCUSIPLabeled  = newLazyRegexp(`(?i)\bCUSIP\s*(?:No\.?|Number|#|:)?\s*([0-9A-Za-z]{9})\b`)
-	wave3FinRxCoupon        = newLazyRegexp(`(?i)\b(?:coupon(?:\s+rate)?|interest\s+rate)\s*:?\s*([0-9]+(?:\.[0-9]+)?\s*%)`)
-	wave3FinRxMaturity      = newLazyRegexp(`(?i)\bmaturity\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
-	wave3FinRxDatedDate     = newLazyRegexp(`(?i)\bdated\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
-	wave3FinRxAmount        = newLazyRegexp(`(?i)\b(?:par\s+amount|offering\s+amount|principal\s+amount|issue\s+amount)\s*:?\s*(\$[0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
+	wave3FinTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"forbidden", "blocked"},
+		ExtraGenericTitles: []string{
+			"search", "login", "log in", "signin", "sign in",
+			"emma", "msrb emma", "ffiec cdr", "federal reserve",
+		},
+	}
+	wave3FinNegShellOpts = waveNegativeShellOpts{
+		GateChallengePlatform: true,
+		CheckOGURL404:         true,
+		CheckPasswordWall:     true,
+		PasswordExemptMarkers: []string{"h15table", "cusip"},
+		SPAShellMaxBytes:      0,
+		UseRootDivRegex:       true,
+		IncludeMainContentDiv: true,
+		ExtraRichBodyMarkers:  []string{"<select"},
+		URL: waveNegativeURLOpts{
+			RejectPageNotFound: true,
+			RejectError1:       true,
+			RejectErrorAspx:    true,
+			RejectLoginPaths:   true,
+		},
+		Title: wave3FinTitleOpts,
+		HardBodyMarkers: []string{
+			"awselb/2.0", "403 forbidden", "cf-mitigated", "just a moment...",
+			"checking your browser", "error from cloudfront",
+			"the request could not be satisfied", "the requested url was rejected",
+			"your support id is", "_incapsula_resource", "incapsula incident",
+			"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+			"site maintenance", "server error in '/' application",
+			"runtime error", "you must log in to continue", `id="login_form"`,
+		},
+	}
+	wave3FinJSONErrorOpts = waveJSONErrorOpts{
+		ExtraPresenceErrorKeys: []string{"quandl_error", "Error Message"},
+		CheckStatusFailWords:   true,
+		CheckMessageMaxKeys:    4,
+		ExtraMessageSubstrings: []string{"supply a token", "not provided", "subscription"},
+		CustomCheck: func(obj map[string]any) bool {
+			if _, hasQuote := obj["Global Quote"]; !hasQuote && len(obj) <= 2 {
+				if wave3FinPlain(obj["Information"], 240) != "" || wave3FinPlain(obj["Note"], 240) != "" {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	wave3FinFinalizeOpts   = waveFinalizeOpts{MaxRecords: wave3FinanceMaxRecords}
+	wave3FinRxCUSIP        = newLazyRegexp(`\b([0-9A-Z]{6}[0-9A-Z*@#]{2}[0-9])\b`)
+	wave3FinRxCUSIPLabeled = newLazyRegexp(`(?i)\bCUSIP\s*(?:No\.?|Number|#|:)?\s*([0-9A-Za-z]{9})\b`)
+	wave3FinRxCoupon       = newLazyRegexp(`(?i)\b(?:coupon(?:\s+rate)?|interest\s+rate)\s*:?\s*([0-9]+(?:\.[0-9]+)?\s*%)`)
+	wave3FinRxMaturity     = newLazyRegexp(`(?i)\bmaturity\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
+	wave3FinRxDatedDate    = newLazyRegexp(`(?i)\bdated\s+date\s*:?\s*([A-Za-z0-9,/\- ]{4,32})`)
+	wave3FinRxAmount       = newLazyRegexp(`(?i)\b(?:par\s+amount|offering\s+amount|principal\s+amount|issue\s+amount)\s*:?\s*(\$[0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 )
 
 // registerBuiltinHTMLModesWave3Finance registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -134,7 +171,7 @@ func Wave3FinanceRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarativ
 	if !wave3FinMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3FinHasCommonNegativeShell(rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell("", rawHTML, probeLower, urlLower, &wave3FinNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -189,7 +226,7 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 		}
 		if bytes.Contains(headProbe, []byte(`"facts"`)) && !bytes.Contains(headProbe, []byte(`"data"`)) {
 			if doc, handled := wave3FinFormatSECCompanyFactsStream(trimmed, origURL); handled && doc != nil && strings.TrimSpace(doc.Markdown) != "" {
-				return wave3FinFinalizeDoc(doc), true
+				return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
 			}
 		}
 	}
@@ -198,7 +235,7 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 		return nil, false
 	}
 	if obj, isObj := parsed.(map[string]any); isObj {
-		if wave3FinIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave3FinJSONErrorOpts) {
 			return nil, false
 		}
 	}
@@ -218,7 +255,7 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3FinFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
 }
 
 // FormatWave3FinanceJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -246,7 +283,7 @@ func FormatWave3FinanceTextDoc(mode, rawBody string, params map[string]string, o
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3FinFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3FinFinalizeOpts), true
 }
 
 // FormatWave3FinanceTextMode formats a Category S text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -290,252 +327,8 @@ func wave3FinMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3FinIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3FinIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3FinRxNotFoundTitle.MatchString(t) ||
-		wave3FinRxMaintTitle.MatchString(t) ||
-		wave3FinRxErrorTitle.MatchString(t)
-}
-
-func wave3FinExtractTitleBounded(rawHTML string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if indexFoldASCIIExtract(head, "<title") < 0 {
-		return ""
-	}
-	if m := wave3FinRxTitleTag.FindStringSubmatch(head); len(m) >= 2 {
-		return wave3FinCleanText(m[1])
-	}
-	return ""
-}
-
-func wave3FinExtractMetaBounded(rawHTML, targetKey string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if indexFoldASCIIExtract(head, "<meta") < 0 || indexFoldASCIIExtract(head, strings.ToLower(targetKey)) < 0 {
-		return ""
-	}
-	for _, tag := range wave3FinRxMetaTag.FindAllString(head, 80) {
-		attrs := parseHTMLTagAttrsGo(tag)
-		k := strings.ToLower(wave3FinFirstNonEmpty(attrs["property"], attrs["name"]))
-		if strings.EqualFold(k, targetKey) {
-			if c := strings.TrimSpace(attrs["content"]); c != "" {
-				return stdhtml.UnescapeString(c)
-			}
-		}
-	}
-	return ""
-}
-
-func wave3FinHasCommonNegativeShell(rawHTML, probeLower, urlLower string) bool {
-	if wave3FinIsNegativeURL(urlLower) {
-		return true
-	}
-	for _, marker := range []string{
-		"awselb/2.0",
-		"403 forbidden",
-		"cf-browser-verification",
-		"cf-mitigated",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"checking your browser",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"_incapsula_resource",
-		"incapsula incident",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"site maintenance",
-		"server error in '/' application",
-		"runtime error",
-		"you must log in to continue",
-		`id="login_form"`,
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-
-	title := wave3FinExtractTitleBounded(rawHTML)
-	if wave3FinIsNegativeTitle(title) {
-		return true
-	}
-	if canon := strings.ToLower(wave3FinExtractMetaBounded(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
-		return true
-	}
-
-	rawLower := probeLower
-	if len(rawHTML) > len(probeLower) && len(rawHTML) <= 256*1024 {
-		rawLower = asciiLowerExtractString(rawHTML)
-	}
-	if (strings.Contains(rawLower, `type="password"`) || strings.Contains(rawLower, `type='password'`)) &&
-		!strings.Contains(rawLower, "h15table") && !strings.Contains(rawLower, "cusip") {
-		return true
-	}
-
-	hasRichMarkers := hasJSONLDScriptToken(rawLower) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, "<select") ||
-		strings.Contains(rawLower, "__next_data__")
-	if !hasRichMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRichMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
-	}
-	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "cf-turnstile")) &&
-		len(rawHTML) < 16384 && !hasRichMarkers {
-		return true
-	}
-	if wave3HasEmptyRootDivShell(rawHTML, probeLower, true) && !hasRichMarkers {
-		return true
-	}
-	return false
-}
-
-func wave3FinIsGenericJSONError(obj map[string]any) bool {
-	if len(obj) == 0 {
-		return true
-	}
-	if _, hasQuandlErr := obj["quandl_error"]; hasQuandlErr {
-		return true
-	}
-	if _, hasErrMsg := obj["Error Message"]; hasErrMsg {
-		return true
-	}
-	// Alpha Vantage rate-limit / notice payloads when no data keys exist
-	if _, hasQuote := obj["Global Quote"]; !hasQuote {
-		if info := wave3FinPlain(obj["Information"], 240); info != "" && len(obj) <= 2 {
-			return true
-		}
-		if note := wave3FinPlain(obj["Note"], 240); note != "" && len(obj) <= 2 {
-			return true
-		}
-	}
-	if st := strings.ToUpper(wave3FinPlain(obj["status"], 40)); st == "ERROR" || st == "NOT_AUTHORIZED" || st == "NOT_FOUND" {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "errorMessages", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code"} {
-		if f, ok := wave3FinFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	for _, mk := range []string{"message", "detail", "Message"} {
-		if msg := wave3FinPlain(obj[mk], 240); msg != "" && len(obj) <= 4 {
-			lm := strings.ToLower(msg)
-			if strings.Contains(lm, "not found") ||
-				strings.Contains(lm, "unauthorized") ||
-				strings.Contains(lm, "invalid") ||
-				strings.Contains(lm, "forbidden") ||
-				strings.Contains(lm, "supply a token") ||
-				strings.Contains(lm, "not provided") ||
-				strings.Contains(lm, "does not exist") ||
-				strings.Contains(lm, "api key") ||
-				strings.Contains(lm, "subscription") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func wave3FinIntPtr(n int) *int    { return &n }
 func wave3FinBoolPtr(b bool) *bool { return &b }
-
-func wave3FinFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3FinanceMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3FinIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3FinanceMaxRecords]
-		doc.Returned = wave3FinIntPtr(len(doc.Records))
-		doc.Truncated = wave3FinBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
 
 func wave3FinFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -555,24 +348,10 @@ func wave3FinFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePost
 	return res
 }
 
-func wave3FinCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3FinRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	s = wave3FinRxSpace.ReplaceAllString(s, " ")
-	return strings.TrimSpace(s)
-}
-
 func wave3FinPlain(v any, maxLen int) string {
 	switch tv := v.(type) {
 	case string:
-		return SanitizeSchemaPlainField(wave3FinCleanText(tv), maxLen)
+		return SanitizeSchemaPlainField(waveCommonCleanText(tv), maxLen)
 	case json.Number:
 		return SanitizeSchemaPlainField(tv.String(), maxLen)
 	case float64:
@@ -661,47 +440,6 @@ func wave3FinSafeHTTPSLink(raw, baseURL string) string {
 	return ""
 }
 
-func wave3FinEscapeCell(s string) string {
-	s = escapeDeclMarkdownBrackets(s)
-	s = strings.ReplaceAll(s, "\r", " ")
-	s = strings.ReplaceAll(s, "\n", " ")
-	s = strings.ReplaceAll(s, "|", "\\|")
-	return strings.TrimSpace(s)
-}
-
-func wave3FinBuildTable(headers []string, rows [][]string) string {
-	if len(headers) == 0 || len(rows) == 0 {
-		return ""
-	}
-	var sb strings.Builder
-	sb.WriteByte('|')
-	for _, h := range headers {
-		sb.WriteByte(' ')
-		sb.WriteString(wave3FinEscapeCell(h))
-		sb.WriteString(" |")
-	}
-	sb.WriteByte('\n')
-	sb.WriteByte('|')
-	for range headers {
-		sb.WriteString(" --- |")
-	}
-	sb.WriteByte('\n')
-	for _, row := range rows {
-		sb.WriteByte('|')
-		for i := range headers {
-			val := ""
-			if i < len(row) {
-				val = wave3FinEscapeCell(row[i])
-			}
-			sb.WriteByte(' ')
-			sb.WriteString(val)
-			sb.WriteString(" |")
-		}
-		sb.WriteByte('\n')
-	}
-	return strings.TrimRight(sb.String(), "\n")
-}
-
 func wave3FinSortedStringKeys(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -729,7 +467,30 @@ func wave3FinEpochMillisToISO(v any) string {
 
 func wave3FinIsValidDateToken(s string) bool {
 	t := strings.TrimSpace(s)
-	return wave3FinRxISODate.MatchString(t) || wave3FinRxSlashDate.MatchString(t)
+	isDigits := func(p string) bool {
+		for i := 0; i < len(p); i++ {
+			if p[i] < '0' || p[i] > '9' {
+				return false
+			}
+		}
+		return len(p) > 0
+	}
+	switch len(t) {
+	case 4:
+		if isDigits(t) {
+			return true
+		}
+	case 7:
+		if t[4] == '-' && isDigits(t[:4]) && isDigits(t[5:]) {
+			return true
+		}
+	case 10:
+		if t[4] == '-' && t[7] == '-' && isDigits(t[:4]) && isDigits(t[5:7]) && isDigits(t[8:]) {
+			return true
+		}
+	}
+	_, _, _, _, ok := waveCommonParseUSSlashDate(t, false)
+	return ok
 }
 
 // ── #387 Federal Reserve H.15 DataDownload (CSV + HTML) ──────────────────────────────────────────
@@ -947,7 +708,7 @@ func wave3FinFormatFedH15CSV(rawBody, origURL string) (*DeclarativeFormattedDoc,
 	}
 
 	md.WriteString("## Observations\n\n")
-	md.WriteString(wave3FinBuildTable(headers, tblRows))
+	md.WriteString(waveCommonBuildGFMTable(headers, tblRows))
 
 	doc := &DeclarativeFormattedDoc{
 		Title:       title,
@@ -976,9 +737,9 @@ func wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID string) *Declarativ
 	}
 	title := wave3FinFirstNonEmpty(
 		SanitizeSchemaPlainField(doc.Text("h1"), 200),
-		wave3FinExtractTitleBounded(rawHTML),
+		waveCommonExtractTitleBounded(rawHTML),
 	)
-	if wave3FinIsNegativeTitle(title) {
+	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) {
 		return nil
 	}
 
@@ -1062,7 +823,7 @@ func wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID string) *Declarativ
 		}
 		if len(tblRows) > 0 {
 			md.WriteString("## Selected Interest Rates\n\n")
-			md.WriteString(wave3FinBuildTable(cleanHdr, tblRows))
+			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
 			md.WriteString("\n\n")
 		}
 	}
@@ -1259,7 +1020,7 @@ func wave3FinFormatNasdaqDataLinkJSON(parsed any, origURL string) (*DeclarativeF
 		}
 		if len(tblRows) > 0 {
 			md.WriteString("\n## Observations\n\n")
-			md.WriteString(wave3FinBuildTable(hdr, tblRows))
+			md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
 		}
 		doc := &DeclarativeFormattedDoc{
 			Title:       title,
@@ -1339,7 +1100,7 @@ func wave3FinFormatNasdaqDataLinkJSON(parsed any, origURL string) (*DeclarativeF
 		md.WriteString(fmt.Sprintf("- **Columns:** %s\n", escapeDeclMarkdownBrackets(strings.Join(cols, ", "))))
 		md.WriteString(fmt.Sprintf("- **Rows Returned:** %d\n\n", len(records)))
 		md.WriteString("## Table Rows\n\n")
-		md.WriteString(wave3FinBuildTable(hdr, tblRows))
+		md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
 
 		nextCursor := ""
 		if meta, ok := obj["meta"].(map[string]any); ok {
@@ -1409,7 +1170,7 @@ func wave3FinFormatMarketQuotesJSON(parsed any, origURL string) (*DeclarativeFor
 			md.WriteString(fmt.Sprintf("- **Change:** %s (%s)\n", escapeDeclMarkdownBrackets(chg), escapeDeclMarkdownBrackets(chgPct)))
 		}
 		md.WriteString("\n")
-		md.WriteString(wave3FinBuildTable(
+		md.WriteString(waveCommonBuildGFMTable(
 			[]string{"Symbol", "Open", "High", "Low", "Price", "Prev Close", "Volume", "Date"},
 			[][]string{{sym, open, high, low, price, prev, vol, day}},
 		))
@@ -1507,7 +1268,7 @@ func wave3FinFormatMarketQuotesJSON(parsed any, origURL string) (*DeclarativeFor
 		if len(records) == 0 {
 			return nil, false
 		}
-		md.WriteString(wave3FinBuildTable([]string{"Date", "Open", "High", "Low", "Close", "Volume"}, tblRows))
+		md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Volume"}, tblRows))
 		doc := &DeclarativeFormattedDoc{
 			Title:    title,
 			Markdown: md.String(),
@@ -1651,9 +1412,9 @@ func wave3FinFormatMarketQuotesJSON(parsed any, origURL string) (*DeclarativeFor
 			}
 			md.WriteString(fmt.Sprintf("- **Results:** %d\n\n", total))
 			if isAggs {
-				md.WriteString(wave3FinBuildTable([]string{"Date", "Open", "High", "Low", "Close", "Volume", "VWAP"}, tblRows))
+				md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Volume", "VWAP"}, tblRows))
 			} else {
-				md.WriteString(wave3FinBuildTable([]string{"Ticker", "Name", "Market", "Exchange"}, tblRows))
+				md.WriteString(waveCommonBuildGFMTable([]string{"Ticker", "Name", "Market", "Exchange"}, tblRows))
 			}
 			doc := &DeclarativeFormattedDoc{
 				Title:    title,
@@ -1788,7 +1549,7 @@ func wave3FinFormatTiingoArrayJSON(arr []any, origURL string) (*DeclarativeForma
 		md.WriteString(fmt.Sprintf("- **Ticker:** `%s`\n", sanitizeDeclInlineCodeVal(inferredTicker)))
 	}
 	md.WriteString(fmt.Sprintf("- **Observations:** %d\n\n", total))
-	md.WriteString(wave3FinBuildTable([]string{"Date", "Open", "High", "Low", "Close", "Adj Close", "Volume"}, tblRows))
+	md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Adj Close", "Volume"}, tblRows))
 
 	doc := &DeclarativeFormattedDoc{
 		Title:    title,
@@ -1886,7 +1647,7 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 			md.WriteByte('\n')
 		}
 		md.WriteString("\n## Filers (Bounded Sample)\n\n")
-		md.WriteString(wave3FinBuildTable([]string{"Entity", "CIK", "Location", "Period End", "Value", "Accession"}, tblRows))
+		md.WriteString(waveCommonBuildGFMTable([]string{"Entity", "CIK", "Location", "Period End", "Value", "Accession"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:       title,
@@ -1977,7 +1738,7 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 			md.WriteByte('\n')
 		}
 		md.WriteString("\n## Concept Observations\n\n")
-		md.WriteString(wave3FinBuildTable([]string{"Unit", "Period End", "Value", "Form", "Fiscal", "Filed"}, tblRows))
+		md.WriteString(waveCommonBuildGFMTable([]string{"Unit", "Period End", "Value", "Form", "Fiscal", "Filed"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:       title,
@@ -2062,7 +1823,7 @@ func wave3FinFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFo
 		}
 		md.WriteString(fmt.Sprintf("- **Total Concepts:** %d (showing %d)\n\n", totalConcepts, len(records)))
 		md.WriteString("## Company Facts (Bounded Sample)\n\n")
-		md.WriteString(wave3FinBuildTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
+		md.WriteString(waveCommonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
 
 		doc := &DeclarativeFormattedDoc{
 			Title:    title,
@@ -2267,7 +2028,7 @@ doneStream:
 		md.WriteString(fmt.Sprintf("- **Total Concepts:** %d (showing %d)\n\n", totalConcepts, len(records)))
 	}
 	md.WriteString("## Company Facts (Bounded Sample)\n\n")
-	md.WriteString(wave3FinBuildTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
+	md.WriteString(waveCommonBuildGFMTable([]string{"Taxonomy", "Tag", "Unit", "Period End", "Latest Value", "Form"}, tblRows))
 
 	doc := &DeclarativeFormattedDoc{
 		Title:    title,
@@ -2317,9 +2078,9 @@ func wave3FinExtractMSRBEmmaHTML(rawHTML, baseURL, extractorID string) *Declarat
 		return nil
 	}
 	h1 := SanitizeSchemaPlainField(doc.Text("h1"), 220)
-	metaTitle := wave3FinExtractTitleBounded(rawHTML)
+	metaTitle := waveCommonExtractTitleBounded(rawHTML)
 	title := wave3FinFirstNonEmpty(h1, metaTitle)
-	if wave3FinIsNegativeTitle(title) || wave3FinRxGenericTitle.MatchString(strings.TrimSpace(title)) {
+	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) || waveCommonIsGenericTitle(title, &wave3FinTitleOpts) {
 		if doc.First("table") == nil && doc.First("dl") == nil {
 			return nil
 		}
@@ -2471,7 +2232,7 @@ func wave3FinExtractMSRBEmmaHTML(rawHTML, baseURL, extractorID string) *Declarat
 		}
 		if len(tblRows) > 0 {
 			md.WriteString("\n## Securities & Disclosures\n\n")
-			md.WriteString(wave3FinBuildTable(cleanHdr, tblRows))
+			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
 			md.WriteByte('\n')
 		}
 	}
@@ -2506,7 +2267,7 @@ func wave3FinExtractMSRBEmmaHTML(rawHTML, baseURL, extractorID string) *Declarat
 	res := &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3FinExtractMetaBounded(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    strings.TrimSpace(md.String()),
 		Links:       links,
 		Records:     records,
@@ -2532,9 +2293,9 @@ func wave3FinExtractFFIECCDRHTML(rawHTML, baseURL, extractorID string) *Declarat
 	title := wave3FinFirstNonEmpty(
 		SanitizeSchemaPlainField(doc.Text("h1"), 200),
 		SanitizeSchemaPlainField(doc.Text("h2"), 200),
-		wave3FinExtractTitleBounded(rawHTML),
+		waveCommonExtractTitleBounded(rawHTML),
 	)
-	if wave3FinIsNegativeTitle(title) || wave3FinRxGenericTitle.MatchString(strings.TrimSpace(title)) {
+	if waveCommonIsNegativeTitle(title, &wave3FinTitleOpts) || waveCommonIsGenericTitle(title, &wave3FinTitleOpts) {
 		if doc.First("table") == nil && doc.First("select") == nil {
 			return nil
 		}
@@ -2648,7 +2409,7 @@ func wave3FinExtractFFIECCDRHTML(rawHTML, baseURL, extractorID string) *Declarat
 		}
 		if len(tblRows) > 0 {
 			md.WriteString("## CDR Records\n\n")
-			md.WriteString(wave3FinBuildTable(cleanHdr, tblRows))
+			md.WriteString(waveCommonBuildGFMTable(cleanHdr, tblRows))
 			md.WriteByte('\n')
 		}
 	}
@@ -2765,7 +2526,7 @@ func wave3FinFormatFFIECCDRJSON(parsed any, origURL string) (*DeclarativeFormatt
 				md.WriteByte('\n')
 			}
 		} else if len(tblRows) > 0 {
-			md.WriteString(wave3FinBuildTable(tblHeaders, tblRows))
+			md.WriteString(waveCommonBuildGFMTable(tblHeaders, tblRows))
 		}
 		doc := &DeclarativeFormattedDoc{
 			Title:    title,

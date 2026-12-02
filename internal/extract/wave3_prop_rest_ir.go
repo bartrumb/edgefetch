@@ -1,10 +1,8 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"net/url"
 	"strconv"
 	"strings"
@@ -18,20 +16,58 @@ const (
 )
 
 var (
-	wave3PRIRRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|listing\s+not\s+found|property\s+not\s+found|menu\s+not\s+found|press\s+release\s+not\s+found)(?:\b|$)`)
-	wave3PRIRRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3PRIRRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3PRIRRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|resident\s+portal\s+login)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave3PRIRRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
-	wave3PRIRRxRent          = newLazyRegexp(`\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?(?:\s*/\s*(?:mo|month))?`)
-	wave3PRIRRxBeds          = newLazyRegexp(`(?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b`)
-	wave3PRIRRxBaths         = newLazyRegexp(`(?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b`)
-	wave3PRIRRxSqft          = newLazyRegexp(`(?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b`)
-	wave3PRIRRxBootstrap     = newLazyRegexp(`__BOOTSTRAP_STATE__\s*=`)
-	wave3PRIRRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
-	wave3PRIRRxApolloState   = newLazyRegexp(`__APOLLO_STATE__\s*=`)
-	wave3PRIRRxQ4Date        = newLazyRegexp(`(\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})`)
+	wave3PRIRRxRent        = newLazyRegexp(`\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?(?:\s*/\s*(?:mo|month))?`)
+	wave3PRIRRxBeds        = newLazyRegexp(`(?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b`)
+	wave3PRIRRxBaths       = newLazyRegexp(`(?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b`)
+	wave3PRIRRxSqft        = newLazyRegexp(`(?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b`)
+	wave3PRIRRxBootstrap   = newLazyRegexp(`__BOOTSTRAP_STATE__\s*=`)
+	wave3PRIRRxApolloState = newLazyRegexp(`__APOLLO_STATE__\s*=`)
+	wave3PRIRRxQ4Date      = newLazyRegexp(`(\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})`)
 )
+
+var wave3PRIRTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"forbidden", "listing not found", "property not found",
+		"menu not found", "press release not found",
+	},
+	ExtraLoginSubstrings: []string{"resident portal login"},
+}
+
+var wave3PRIRNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound: true,
+		RejectError1:       true,
+		Reject404Dot:       true,
+		RejectErrorAspx:    true,
+	},
+	Title:                   wave3PRIRTitleOpts,
+	GateChallengePlatform:   true,
+	ConditionalMaintMaxB:    48 * 1024,
+	CheckLoginTitleMaxBytes: 48 * 1024,
+	CheckPasswordWall:       true,
+	PasswordRequireSmall:    true,
+	SPAShellMaxBytes:        16384,
+	ExtraSPAShellMarkers:    []string{"<ui-view></ui-view>"},
+	ExtraRichBodyMarkers: []string{
+		"<main", "__bootstrap_state__", "__nuxt_data__", "__apollo_state__",
+	},
+	HardBodyMarkers: []string{
+		"cf-turnstile", "challenges.cloudflare.com/turnstile", "<title>just a moment",
+		"page not found | appfolio", "window.kpsdk", "kp_uidz",
+		"_incapsula_resource", "incapsula incident",
+	},
+	CustomCheck: func(_, rawHTML, _, _, title string, _ bool) bool {
+		if title != "" && len(rawHTML) < 48*1024 && !hasJSONLDScriptToken(rawHTML) {
+			norm := strings.ToLower(strings.TrimSpace(waveCommonCollapseSpace(title)))
+			if strings.HasPrefix(norm, "resident portal login") {
+				return true
+			}
+		}
+		return false
+	},
+}
+
+var wave3PRIRFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3PRIRMaxRecords}
 
 // registerBuiltinHTMLModesWave3PropRestIr registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3PropRestIr() {
@@ -175,7 +211,7 @@ func Wave3PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *Declara
 	if !wave3PRIRMatchesModePrefilter(mode, rawHTML, baseURL) {
 		return nil
 	}
-	if wave3PRIRHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell(mode, rawHTML, "", baseURL, &wave3PRIRNegShellOpts) {
 		return nil
 	}
 
@@ -228,23 +264,13 @@ func RunWave3PropRestIRHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 }
 
 // FormatWave3PropRestIRJSONDoc formats a Category H JSON twin payload (`q4_ir_json`) into DeclarativeFormattedDoc.
-func FormatWave3PropRestIRJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3PropRestIRJSONMode(mode) || len(raw) == 0 || len(raw) > wave3PRIRMaxJSONBytes {
+func FormatWave3PropRestIRJSONDoc(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	switch mode {
+	case "q4_ir_json":
+		return waveCommonFormatJSONBytesMode(raw, wave3PRIRMaxJSONBytes, true, origURL, wave3PRIRFormatQ4IRJSON, wave3PRIRFinalizeOpts)
+	default:
 		return nil, false
 	}
-	payload := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers(payload)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	doc, handled := wave3PRIRFormatQ4IRJSON(parsed, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return wave3PRIRFinalizeDoc(doc), true
 }
 
 // FormatWave3PropRestIRJSONMode formats a Category H JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -270,7 +296,7 @@ func FormatWave3PropRestIRTextDoc(mode, rawBody string, params map[string]string
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3PRIRFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3PRIRFinalizeOpts), true
 }
 
 // FormatWave3PropRestIRTextMode formats Category H RSS/Atom XML feeds and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -291,27 +317,6 @@ func FormatWave3PropRestIRTextMode(mode, rawBody string, params map[string]strin
 func wave3PRIRIntPtr(v int) *int    { return &v }
 func wave3PRIRBoolPtr(v bool) *bool { return &v }
 
-func wave3PRIRFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3PRIRMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3PRIRIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3PRIRMaxRecords]
-		doc.Returned = wave3PRIRIntPtr(len(doc.Records))
-		doc.Truncated = wave3PRIRBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
 func wave3PRIRFinalizeResult(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -330,39 +335,6 @@ func wave3PRIRFinalizeResult(res *DeclarativePostFetchResult) *DeclarativePostFe
 	return res
 }
 
-func wave3PRIRIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/page-not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") ||
-		strings.Contains(uLower, "error=1") ||
-		strings.Contains(uLower, "404.") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx")
-}
-
 func wave3PRIRContainsAny(lower string, needles ...string) bool {
 	for _, n := range needles {
 		if strings.Contains(lower, n) {
@@ -370,103 +342,6 @@ func wave3PRIRContainsAny(lower string, needles ...string) bool {
 		}
 	}
 	return false
-}
-
-func wave3PRIRHasNegativeShell(rawHTML, baseURL string) bool {
-	if wave3PRIRIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	hasRealBodyMarkers := hasJSONLDScriptToken(probe) ||
-		strings.Contains(lower, "<h1") ||
-		strings.Contains(lower, "<article") ||
-		strings.Contains(lower, "<table") ||
-		strings.Contains(lower, "<main") ||
-		strings.Contains(lower, "__next_data__") ||
-		strings.Contains(lower, "__nuxt__")
-	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "<article") >= 0 ||
-			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
-	}
-	if strings.Contains(lower, "challenge-platform") && len(rawHTML) < 16384 && !hasRealBodyMarkers {
-		return true
-	}
-	if wave3PRIRContainsAny(lower,
-		"cf-browser-verification",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"cf-turnstile",
-		"challenges.cloudflare.com/turnstile",
-		"attention required! | cloudflare",
-		"errors.edgesuite.net",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"<title>just a moment",
-		"page not found | appfolio",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-	) {
-		return true
-	}
-	if !hasJSONLDScriptToken(probe) &&
-		wave3PRIRContainsAny(lower, "scheduled maintenance", "down for maintenance", "under maintenance", "temporarily unavailable", "503 service unavailable") &&
-		len(rawHTML) < 48*1024 {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if title != "" && (wave3PRIRRxNotFoundTitle.MatchString(title) || wave3PRIRRxMaintTitle.MatchString(title) || wave3PRIRRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	if title != "" && wave3PRIRRxLoginTitle.MatchString(title) && !hasJSONLDScriptToken(probe) && len(rawHTML) < 48*1024 {
-		return true
-	}
-	if len(rawHTML) < 32*1024 && !hasJSONLDScriptToken(probe) &&
-		wave3PRIRContainsAny(lower, `name="samlrequest"`, `name="samlresponse"`, `<input type="password"`, `type='password'`) {
-		return true
-	}
-	if len(rawHTML) < 16384 &&
-		wave3PRIRContainsAny(lower,
-			`<div id="root"></div>`,
-			`<div id="app"></div>`,
-			`<div id="__next"></div>`,
-			`<div id="__nuxt"></div>`,
-			`<app-root></app-root>`,
-			`<ui-view></ui-view>`,
-		) &&
-		!hasJSONLDScriptToken(probe) &&
-		!strings.Contains(lower, "__bootstrap_state__") &&
-		!strings.Contains(lower, "__next_data__") &&
-		!strings.Contains(lower, "__nuxt_data__") &&
-		!strings.Contains(lower, "__apollo_state__") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") {
-		return true
-	}
-	return false
-}
-
-func wave3PRIRCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = stripTagsInlineLinear(s)
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave3PRIRRxSpace.ReplaceAllString(s, " "))
 }
 
 func wave3PRIRFirstNonEmpty(vals ...string) string {
@@ -522,14 +397,6 @@ func wave3PRIRSchemaTypes(obj map[string]any) []string {
 	return normalizeSchemaTypesSchemaGo(obj["@type"])
 }
 
-func wave3PRIRHasSchemaType(obj map[string]any, targets ...string) bool {
-	allowed := make(map[string]bool, len(targets))
-	for _, t := range targets {
-		allowed[strings.ToLower(t)] = true
-	}
-	return findMatchingSchemaTypeSchemaGo(wave3PRIRSchemaTypes(obj), allowed) != ""
-}
-
 func wave3PRIRNodeAttr(n *HTMLNode, name string) string {
 	if n == nil {
 		return ""
@@ -557,23 +424,6 @@ func wave3PRIRExtractBalancedAfterRegex(rawHTML string, rx *lazyRegexp, maxBytes
 	}
 	m, okM := parsed.(map[string]any)
 	return m, okM
-}
-
-func wave3PRIRExtractNextData(rawHTML string) (map[string]any, bool) {
-	m := wave3PRIRRxNextData.FindStringSubmatch(rawHTML)
-	if len(m) < 2 {
-		return nil, false
-	}
-	body := strings.TrimSpace(m[1])
-	if body == "" || body[0] != '{' {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(body))
-	if !ok {
-		return nil, false
-	}
-	obj, okObj := parsed.(map[string]any)
-	return obj, okObj
 }
 
 func wave3PRIRParsePriceSpec(text string) string {
@@ -631,7 +481,7 @@ func wave3PRIRExtractAppFolioHTML(rawHTML, baseURL, extractorID string) *Declara
 		if len(records) >= wave3PRIRMaxRecords {
 			break
 		}
-		cardText := wave3PRIRCleanText(card.Text())
+		cardText := waveCommonCleanText(card.Text())
 		if cardText == "" {
 			continue
 		}
@@ -702,7 +552,7 @@ func wave3PRIRExtractAppFolioHTML(rawHTML, baseURL, extractorID string) *Declara
 
 	// Single-listing detail page fallback (`/listings/detail/<uuid>`)
 	if len(records) == 0 && wave3PRIRContainsAny(lower, "listing-detail", "detail-box__value", "/listings/detail/") {
-		bodyText := wave3PRIRCleanText(doc.Text(`main, .listing-detail, body`))
+		bodyText := waveCommonCleanText(doc.Text(`main, .listing-detail, body`))
 		rent, beds, baths, sqft := wave3PRIRParsePropertySpecs(bodyText)
 		addr := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
 			doc.Text(`.listing-detail__title, h1`),
@@ -800,7 +650,7 @@ func wave3PRIRExtractPMWidgetsHTML(rawHTML, baseURL, extractorID string) *Declar
 		if len(records) >= wave3PRIRMaxRecords {
 			break
 		}
-		cardText := wave3PRIRCleanText(card.Text())
+		cardText := waveCommonCleanText(card.Text())
 		if cardText == "" {
 			continue
 		}
@@ -937,7 +787,7 @@ func wave3PRIRExtractMultifamilyHTML(rawHTML, baseURL, extractorID string) *Decl
 			if len(records) >= wave3PRIRMaxRecords {
 				break
 			}
-			if !wave3PRIRHasSchemaType(obj, "ApartmentComplex", "Apartment", "FloorPlan", "Residence") {
+			if !waveCommonHasJSONLDType(obj, "ApartmentComplex", "Apartment", "FloorPlan", "Residence") {
 				continue
 			}
 			name := wave3PRIRPlain(obj["name"], 200)
@@ -965,7 +815,7 @@ func wave3PRIRExtractMultifamilyHTML(rawHTML, baseURL, extractorID string) *Decl
 		if len(records) >= wave3PRIRMaxRecords {
 			break
 		}
-		txt := wave3PRIRCleanText(node.Text())
+		txt := waveCommonCleanText(node.Text())
 		if txt == "" {
 			continue
 		}
@@ -1082,7 +932,7 @@ func wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID string) *Decl
 
 	if hasJSONLDScriptToken(rawHTML) {
 		for _, obj := range ExtractJSONLDObjects(rawHTML, 40) {
-			if wave3PRIRHasSchemaType(obj, "RealEstateAgent", "Organization") {
+			if waveCommonHasJSONLDType(obj, "RealEstateAgent", "Organization") {
 				name := wave3PRIRPlain(obj["name"], 180)
 				tel := wave3PRIRPlain(obj["telephone"], 60)
 				if name != "" {
@@ -1095,7 +945,7 @@ func wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID string) *Decl
 					records = append(records, map[string]any{"name": wave3PRIRFirstNonEmpty(name, pageTitle), "telephone": tel, "url": u, "kind": "brokerage"})
 				}
 			}
-			if wave3PRIRHasSchemaType(obj, "RealEstateListing", "SingleFamilyResidence", "Product") && len(records) < wave3PRIRMaxRecords {
+			if waveCommonHasJSONLDType(obj, "RealEstateListing", "SingleFamilyResidence", "Product") && len(records) < wave3PRIRMaxRecords {
 				name := wave3PRIRPlain(obj["name"], 200)
 				price := ""
 				if offers, ok := obj["offers"].(map[string]any); ok {
@@ -1129,7 +979,7 @@ func wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID string) *Decl
 		if len(records) >= wave3PRIRMaxRecords {
 			break
 		}
-		txt := wave3PRIRCleanText(card.Text())
+		txt := waveCommonCleanText(card.Text())
 		if txt == "" {
 			continue
 		}
@@ -1463,7 +1313,7 @@ func wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID string) *Declara
 	var venueBullets []string
 	if len(records) == 0 && hasJSONLDScriptToken(rawHTML) {
 		for _, obj := range ExtractJSONLDObjects(rawHTML, 32) {
-			if wave3PRIRHasSchemaType(obj, "FoodEstablishment", "Restaurant", "Organization") {
+			if waveCommonHasJSONLDType(obj, "FoodEstablishment", "Restaurant", "Organization") {
 				vName := wave3PRIRPlain(obj["name"], 180)
 				vType := wave3PRIRFirstNonEmpty(wave3PRIRSchemaTypes(obj)...)
 				if vName != "" {
@@ -1480,7 +1330,7 @@ func wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID string) *Declara
 
 	// BentoBox platform homepage / content fallback (e.g. getbento.com)
 	if len(records) == 0 && strings.Contains(lower, "getbento.com") {
-		mainText := wave3PRIRCleanText(doc.Text(`main, h1, h2`))
+		mainText := waveCommonCleanText(doc.Text(`main, h1, h2`))
 		if len(mainText) >= 40 {
 			records = append(records, map[string]any{"name": pageTitle, "source": "bentobox"})
 			sectionBlocks = append(sectionBlocks, SanitizeSchemaPlainField(mainText, 800))
@@ -1740,7 +1590,7 @@ func wave3PRIRCollectMenuJSONLD(rawHTML, baseURL string, records *[]map[string]a
 		secURL := wave3PRIRAddLink(links, seenLinks, jsonScalarToString(sec["url"]), baseURL)
 		itemCount := 0
 		if rawItems, ok := sec["hasMenuItem"]; ok {
-			for _, it := range wave3PRIRAsSlice(rawItems) {
+			for _, it := range waveCommonAsSlice(rawItems) {
 				if im, okIM := it.(map[string]any); okIM {
 					addMenuItem(im, secName)
 					itemCount++
@@ -1763,7 +1613,7 @@ func wave3PRIRCollectMenuJSONLD(rawHTML, baseURL string, records *[]map[string]a
 			}
 		}
 		if rawSubSecs, ok := sec["hasMenuSection"]; ok {
-			for _, sub := range wave3PRIRAsSlice(rawSubSecs) {
+			for _, sub := range waveCommonAsSlice(rawSubSecs) {
 				if sm, okSM := sub.(map[string]any); okSM {
 					visitMenuSection(sm, menuName)
 				}
@@ -1775,14 +1625,14 @@ func wave3PRIRCollectMenuJSONLD(rawHTML, baseURL string, records *[]map[string]a
 		foundMenu = true
 		menuName := wave3PRIRPlain(menu["name"], 160)
 		if rawSecs, ok := menu["hasMenuSection"]; ok {
-			for _, s := range wave3PRIRAsSlice(rawSecs) {
+			for _, s := range waveCommonAsSlice(rawSecs) {
 				if sm, okSM := s.(map[string]any); okSM {
 					visitMenuSection(sm, menuName)
 				}
 			}
 		}
 		if rawItems, ok := menu["hasMenuItem"]; ok {
-			for _, it := range wave3PRIRAsSlice(rawItems) {
+			for _, it := range waveCommonAsSlice(rawItems) {
 				if im, okIM := it.(map[string]any); okIM {
 					addMenuItem(im, menuName)
 				}
@@ -1799,15 +1649,15 @@ func wave3PRIRCollectMenuJSONLD(rawHTML, baseURL string, records *[]map[string]a
 	}
 
 	for _, obj := range objs {
-		if wave3PRIRHasSchemaType(obj, "Menu") {
+		if waveCommonHasJSONLDType(obj, "Menu") {
 			visitMenu(obj)
-		} else if wave3PRIRHasSchemaType(obj, "MenuSection") {
+		} else if waveCommonHasJSONLDType(obj, "MenuSection") {
 			visitMenuSection(obj, "")
-		} else if wave3PRIRHasSchemaType(obj, "MenuItem") {
+		} else if waveCommonHasJSONLDType(obj, "MenuItem") {
 			foundMenu = true
 			addMenuItem(obj, "")
 		} else if hm, ok := obj["hasMenu"]; ok && hm != nil {
-			for _, entry := range wave3PRIRAsSlice(hm) {
+			for _, entry := range waveCommonAsSlice(hm) {
 				if mm, okMM := entry.(map[string]any); okMM {
 					visitMenu(mm)
 				}
@@ -1815,16 +1665,6 @@ func wave3PRIRCollectMenuJSONLD(rawHTML, baseURL string, records *[]map[string]a
 		}
 	}
 	return foundMenu && len(*records) > 0
-}
-
-func wave3PRIRAsSlice(v any) []any {
-	if v == nil {
-		return nil
-	}
-	if s, ok := v.([]any); ok {
-		return s
-	}
-	return []any{v}
 }
 
 func wave3PRIRExtractSchemaMenuHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -1926,8 +1766,8 @@ func wave3PRIRFormatQ4IRJSON(parsed any, origURL string) (*DeclarativeFormattedD
 		detailURL := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(m["LinkToDetailPage"]), origURL)
 		webcastURL := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(m["WebcastLink"]), origURL)
 		summary := wave3PRIRPlain(wave3PRIRFirstNonEmpty(
-			wave3PRIRCleanText(jsonScalarToString(m["ShortBody"])),
-			wave3PRIRCleanText(jsonScalarToString(m["Body"])),
+			waveCommonCleanText(jsonScalarToString(m["ShortBody"])),
+			waveCommonCleanText(jsonScalarToString(m["Body"])),
 		), 360)
 
 		rec := map[string]any{
@@ -2023,7 +1863,7 @@ func wave3PRIRExtractQ4IRHTML(rawHTML, baseURL, extractorID string) *Declarative
 			if len(records) >= wave3PRIRMaxRecords {
 				break
 			}
-			if !wave3PRIRHasSchemaType(obj, "NewsArticle", "Article", "Event", "Report") {
+			if !waveCommonHasJSONLDType(obj, "NewsArticle", "Article", "Event", "Report") {
 				continue
 			}
 			title := wave3PRIRPlain(wave3PRIRFirstNonEmpty(jsonScalarToString(obj["headline"]), jsonScalarToString(obj["name"])), 240)
@@ -2147,10 +1987,10 @@ func wave3PRIRFormatRSSXML(rawBody, origURL, source string) (*DeclarativeFormatt
 		block := rawBody[bodyStart : bodyStart+endRel]
 		pos = bodyStart + endRel + len(closeTag)
 
-		itTitle := SanitizeSchemaPlainField(wave3PRIRCleanText(matchFirstXMLTagFmtGo(block, []string{"title"})), 240)
+		itTitle := SanitizeSchemaPlainField(waveCommonCleanText(matchFirstXMLTagFmtGo(block, []string{"title"})), 240)
 		itLink := SanitizeSchemaHTTPSURL(matchFirstXMLTagFmtGo(block, []string{"link", "guid"}), origURL)
 		itDate := SanitizeSchemaPlainField(matchFirstXMLTagFmtGo(block, []string{"pubDate", "published", "updated", "dc:date"}), 64)
-		itDesc := SanitizeSchemaPlainField(wave3PRIRCleanText(matchFirstXMLTagFmtGo(block, []string{"description", "summary"})), 300)
+		itDesc := SanitizeSchemaPlainField(waveCommonCleanText(matchFirstXMLTagFmtGo(block, []string{"description", "summary"})), 300)
 		if itTitle == "" {
 			continue
 		}
@@ -2268,7 +2108,7 @@ func wave3PRIRExtractIRPortalPackHTML(rawHTML, baseURL, extractorID string) *Dec
 			if len(records) >= wave3PRIRMaxRecords {
 				break
 			}
-			if !wave3PRIRHasSchemaType(obj, "Corporation", "Organization", "NewsArticle", "WebSite") {
+			if !waveCommonHasJSONLDType(obj, "Corporation", "Organization", "NewsArticle", "WebSite") {
 				continue
 			}
 			name := wave3PRIRPlain(wave3PRIRFirstNonEmpty(jsonScalarToString(obj["headline"]), jsonScalarToString(obj["name"])), 240)
@@ -2370,7 +2210,7 @@ func wave3PRIRExtractCompanyNewsroomsHTML(rawHTML, baseURL, extractorID string) 
 			if len(records) >= wave3PRIRMaxRecords {
 				break
 			}
-			if !wave3PRIRHasSchemaType(obj, "NewsArticle", "Article", "BlogPosting") {
+			if !waveCommonHasJSONLDType(obj, "NewsArticle", "Article", "BlogPosting") {
 				continue
 			}
 			title := wave3PRIRPlain(wave3PRIRFirstNonEmpty(jsonScalarToString(obj["headline"]), jsonScalarToString(obj["name"])), 240)
@@ -2462,7 +2302,7 @@ func wave3PRIRExtractCompanyNewsroomsHTML(rawHTML, baseURL, extractorID string) 
 
 	// Prezly Next.js __NEXT_DATA__ stories fallback
 	if len(records) == 0 && strings.Contains(rawHTML, "__NEXT_DATA__") {
-		if nd, ok := wave3PRIRExtractNextData(rawHTML); ok {
+		if nd := waveCommonExtractNextDataObj(rawHTML); nd != nil {
 			if props, okP := nd["props"].(map[string]any); okP {
 				if pageProps, okPP := props["pageProps"].(map[string]any); okPP {
 					if stories, okS := pageProps["stories"].([]any); okS {

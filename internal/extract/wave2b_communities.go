@@ -47,7 +47,7 @@ func runWave2bCommunityHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, ex
 	default:
 		return nil
 	}
-	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || isHelpCenterNegativeTitleDeclHTML(res.Title) || isCommunityErrorTitle(res.Title)) {
+	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || waveCommonIsNegativeTitle(res.Title, &wave2bHelpCenterNegShellOpts.Title) || isCommunityErrorTitle(res.Title)) {
 		return nil
 	}
 	return res
@@ -61,28 +61,6 @@ func isCommunityErrorTitle(title string) bool {
 	if low == "forum | information" || low == "information" || low == "vbulletin message" ||
 		strings.Contains(low, "sorry, we could not find that") ||
 		strings.Contains(low, "error - ") || strings.HasSuffix(low, " | information") {
-		return true
-	}
-	return false
-}
-
-func hasCommunityNegativeShellCtx(ctx *htmlExtractContextDeclHTML) bool {
-	if ctx == nil {
-		return true
-	}
-	if ctx.getHelpCenterNeg() {
-		return true
-	}
-	probe := ctx.rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	title := extractTitleLinearQuick(probe)
-	if isCommunityErrorTitle(title) {
-		return true
-	}
-	lower := ctx.getLowerProbe64K()
-	if strings.Contains(lower, "just a moment...") && strings.Contains(lower, "cloudflare") {
 		return true
 	}
 	return false
@@ -228,7 +206,7 @@ func extractNodeMDWithQuotes(node *HTMLNode, baseURL string, htmlToMD func(frag,
 
 func formatVanillaForumsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if obj, okObj := parsed.(map[string]any); okObj {
-		if isWave2bJSONErrorObject(obj) {
+		if waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 			return nil, false
 		}
 		if st, okSt := jsonValueToFloat(obj["status"]); okSt && st >= 400 {
@@ -266,7 +244,7 @@ func formatVanillaForumsSingleDiscussion(obj map[string]any, origURL string) (*D
 	if title == "" {
 		return nil, false
 	}
-	if isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil, false
 	}
 
@@ -378,7 +356,7 @@ func formatVanillaForumsDiscussionList(items []any, origURL string) (*Declarativ
 	total := 0
 	for _, raw := range items {
 		m, okM := raw.(map[string]any)
-		if !okM || isWave2bJSONErrorObject(m) {
+		if !okM || waveCommonIsJSONError(m, &wave2bJSONErrorOpts) {
 			continue
 		}
 		idStr := wave2aPlain(m["discussionID"], 40)
@@ -535,7 +513,7 @@ func runVanillaForumsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -686,7 +664,7 @@ func runInvisionForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -751,7 +729,7 @@ func runVBulletinForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -844,7 +822,7 @@ func runPHPBBForumHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1070,7 +1048,7 @@ func runHigherLogicHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1122,7 +1100,7 @@ func runBettermodeHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1173,7 +1151,7 @@ func runCircleHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Declara
 		extractHelpCenterDocTitle(doc),
 		ExtractSlugTitleFromURL(ctx.baseURL),
 	), 280)
-	if title == "" || isCommunityErrorTitle(title) || isHelpCenterNegativeTitleDeclHTML(title) {
+	if title == "" || isCommunityErrorTitle(title) || waveCommonIsNegativeTitle(title, &wave2bHelpCenterNegShellOpts.Title) {
 		return nil
 	}
 

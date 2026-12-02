@@ -16,12 +16,11 @@ const (
 )
 
 var (
-	reWave2bCyclingNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|attention\s+required|just\s+a\s+moment)(?:\b|$)`)
-	reWave2bCyclingMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|503\s+service)`)
-	reWave2bCyclingErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	reWave2bCyclingPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
-	reWave2bCyclingULStd         = newLazyRegexp(`(?i)\b((?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580)|16\s*CFR\s*(?:Part\s*)?120[0-9]|ASTM\s*[A-Z]\d+(?:-\d+)?)\b`)
-	reWave2bCyclingSpecKVColon   = newLazyRegexp(`^([A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}):\s+(.+)$`)
+	wave2bCyclingNegShellOpts = waveNegativeShellOpts{
+		SPAShellMaxBytes: 4096,
+	}
+	reWave2bCyclingULStd       = newLazyRegexp(`(?i)\b((?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580)|16\s*CFR\s*(?:Part\s*)?120[0-9]|ASTM\s*[A-Z]\d+(?:-\d+)?)\b`)
+	reWave2bCyclingSpecKVColon = newLazyRegexp(`^([A-Za-z0-9][A-Za-z0-9\s/&().-]{1,64}):\s+(.+)$`)
 )
 
 func formatWave2bCyclingJSONMode(mode string, parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -55,85 +54,6 @@ func runWave2bCyclingHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extr
 	default:
 		return nil
 	}
-}
-
-func isCyclingNegativeTitleDeclHTML(title string) bool {
-	if title == "" {
-		return false
-	}
-	return reWave2bCyclingNotFoundTitle.MatchString(title) ||
-		reWave2bCyclingMaintTitle.MatchString(title) ||
-		reWave2bCyclingErrorTitle.MatchString(title)
-}
-
-func hasCyclingNegativeURLDeclHTML(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm")
-}
-
-func hasCyclingNegativeShellDeclHTML(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 {
-		return true
-	}
-	if hasCyclingNegativeURLDeclHTML(baseURL) {
-		return true
-	}
-
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "attention required! | cloudflare") {
-		return true
-	}
-
-	title := extractTitleLinearQuick(probe)
-	if isCyclingNegativeTitleDeclHTML(title) {
-		return true
-	}
-
-	// Fast empty SPA shell guard: <div id="root"></div> / <div id="app"></div> / <div id="__next"></div> with negligible visible text.
-	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return true
-	}
-	return false
 }
 
 func extractTitleLinearQuick(probe string) string {
@@ -231,11 +151,11 @@ func parseStrictCyclingPrice(raw string) (string, string) {
 	case strings.Contains(upper, "AUD"):
 		currency = "AUD"
 	}
-	m := reWave2bCyclingPriceNum.FindStringSubmatch(cleaned)
-	if len(m) < 2 {
+	rawNum := waveCommonExtractPriceNum(cleaned)
+	if rawNum == "" {
 		return "", ""
 	}
-	numStr := strings.ReplaceAll(m[1], ",", "")
+	numStr := strings.ReplaceAll(rawNum, ",", "")
 	val, err := strconv.ParseFloat(numStr, 64)
 	if err != nil || val <= 0 || val > 1_000_000 {
 		return "", ""
@@ -400,7 +320,7 @@ func formatBikeIndexJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, 
 	if !ok {
 		return nil, false
 	}
-	if isWave2bJSONErrorObject(obj) {
+	if waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -524,7 +444,7 @@ func formatBikeIndexJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, 
 }
 
 func runBikeIndexHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCyclingMaxHTMLBytes)
@@ -535,7 +455,7 @@ func runBikeIndexHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Decl
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 
@@ -603,7 +523,7 @@ func runBikeIndexHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Decl
 }
 
 func runSpecializedHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCyclingMaxHTMLBytes)
@@ -614,7 +534,7 @@ func runSpecializedHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 
@@ -929,7 +849,7 @@ func runSpecializedHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 }
 
 func runOutdoorRetailSpecsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCyclingMaxHTMLBytes)
@@ -940,7 +860,7 @@ func runOutdoorRetailSpecsHTML(ctx *htmlExtractContextDeclHTML, extractorID stri
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1228,7 +1148,7 @@ func formatTrailforksAPIJSON(parsed any, origURL string) (*DeclarativeFormattedD
 	if !ok {
 		return nil, false
 	}
-	if isWave2bJSONErrorObject(obj) {
+	if waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	if st, hasStatus := parseFiniteFloatWave2b(obj["status"]); hasStatus && st == 0 {
@@ -1336,7 +1256,7 @@ func formatTrailforksAPIJSON(parsed any, origURL string) (*DeclarativeFormattedD
 }
 
 func runTrailforksMTBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCyclingMaxHTMLBytes)
@@ -1347,7 +1267,7 @@ func runTrailforksMTBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 	if title == "" {
 		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1445,7 +1365,7 @@ func runTrailforksMTBHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *
 }
 
 func runEbikeStateLawsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 
@@ -1461,7 +1381,7 @@ func runEbikeStateLawsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 			if title == "" {
 				title = SanitizeSchemaPlainField(doc.Text("h1"), 256)
 			}
-			if title == "" || reWave2bCyclingNotFoundTitle.MatchString(title) {
+			if title == "" || waveCommonRxNotFoundTitle.MatchString(title) {
 				return nil
 			}
 			var bullets []string
@@ -1604,7 +1524,7 @@ func runEbikeStateLawsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 	if title == "" {
 		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "description"), 1000)
@@ -1668,7 +1588,7 @@ func runEbikeStateLawsHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 }
 
 func runCpscEbikeBatteryHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if hasCyclingNegativeShellDeclHTML(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2bCyclingNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(ctx.rawHTML, wave2bCyclingMaxHTMLBytes)
@@ -1679,7 +1599,7 @@ func runCpscEbikeBatteryHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || isCyclingNegativeTitleDeclHTML(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2bCyclingNegShellOpts.Title) {
 		return nil
 	}
 

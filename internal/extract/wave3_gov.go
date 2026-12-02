@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	stdhtml "html"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -18,16 +17,45 @@ const (
 )
 
 var (
-	wave3GovRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|page\s+not\s+found|not\s+found|not\s+acceptable|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|403\s+error)(?:\b|$)`)
-	wave3GovRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3GovRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|406|410|429|500|502|503)|error|str_error_page_title|opengov\s*[\-\x{2013}\x{2014}]\s*page\s+not\s+found)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3GovRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*[\|\-\x{2022}]\s*civicclerk)?)$`)
-	wave3GovRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3GovRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3GovRxHref          = newLazyRegexp(`(?i)<a\b[^>]*\bhref\s*=\s*["']([^"'#][^"']*)["'][^>]*>(.*?)</a>`)
-	wave3GovRxTRow          = newLazyRegexp(`(?is)<tr\b[^>]*>(.*?)</tr>`)
-	wave3GovRxTCell         = newLazyRegexp(`(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>`)
-	wave3GovRxDateLike      = newLazyRegexp(`\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b`)
+	wave3GovTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"406", "not acceptable", "forbidden"},
+		ExtraErrorPrefixes: []string{
+			"str_error_page_title",
+			"opengov - page not found", "opengov-page not found", "opengov \u2013 page not found", "opengov \u2014 page not found",
+		},
+		ExtraGenericTitles: []string{
+			"welcome to portal home", "search", "message bar",
+			"accela citizen access", "selfservice public site", "arcgis hub",
+			"public portal", "public portal | civicclerk", "public portal|civicclerk",
+			"public portal - civicclerk", "public portal-civicclerk",
+			"public portal \u2022 civicclerk", "public portal\u2022civicclerk",
+		},
+	}
+	wave3GovNegShellOpts = waveNegativeShellOpts{
+		SPAShellMaxBytes:     8192,
+		ExtraRichBodyMarkers: []string{"__og_zeus_global_vars", "reporting-classic-app", "window.gon"},
+		URL: waveNegativeURLOpts{
+			RejectErrorAspx:  true,
+			RejectLoginPaths: true,
+		},
+		Title: wave3GovTitleOpts,
+		HardBodyMarkers: []string{
+			"just a moment...", "error from cloudfront", "the request could not be satisfied",
+			"<title>not acceptable</title>", "window.kpsdk", "kp_uidz",
+			"_incapsula_resource", "incapsula incident", "x-amzn-waf-action",
+		},
+	}
+	wave3GovJSONErrorOpts = waveJSONErrorOpts{
+		CheckStatusFailWords: true,
+		CheckMessageMaxKeys:  3,
+	}
+	wave3GovFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:        wave3GovMaxRecords,
+		SanitizeScrapedMD: true,
+		EscapeRawHTML:     true,
+		SetReturnedTotal:  true,
+	}
+	wave3GovRxDateLike = newLazyRegexp(`\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b`)
 )
 
 // registerBuiltinHTMLModesWave3Gov registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -139,7 +167,7 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3GovFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3GovFinalizeOpts), true
 }
 
 // FormatWave3GovJSONMode formats a Category A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -162,14 +190,12 @@ func IsWave3GovTextMode(mode string) bool {
 
 // FormatWave3GovTextDoc formats a Category A text/XML/JSON payload (BoardDocs Domino responses).
 func FormatWave3GovTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3GovTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3GovMaxTextBytes {
+	switch mode {
+	case "boarddocs_text":
+		return waveCommonFormatTextMode(rawBody, wave3GovMaxTextBytes, params, origURL, wave3GovFormatBoardDocsText, wave3GovFinalizeOpts)
+	default:
 		return nil, false
 	}
-	doc, ok := wave3GovFormatBoardDocsText(rawBody, params, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return wave3GovFinalizeDoc(doc), true
 }
 
 // FormatWave3GovTextMode formats a Category A text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -238,7 +264,7 @@ func wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *Declar
 	if !wave3GovMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3GovHasCommonNegativeShell(rawHTML, probeLower, baseURL, urlLower) {
+	if waveCommonHasNegativeShell("", rawHTML, probeLower, urlLower, &wave3GovNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -360,162 +386,6 @@ func wave3GovMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 
 // ── Shared Negative-Shell, Sanitizing & DOM Helpers ──────────────────────────────────────────────
 
-func wave3GovIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3GovIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3GovRxNotFoundTitle.MatchString(t) ||
-		wave3GovRxMaintTitle.MatchString(t) ||
-		wave3GovRxErrorTitle.MatchString(t)
-}
-
-func wave3GovIsGenericTitle(title string) bool {
-	return wave3GovRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3GovHasCommonNegativeShell(rawHTML, probeLower, baseURL, urlLower string) bool {
-	if wave3GovIsNegativeURL(urlLower) {
-		return true
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"<title>not acceptable</title>",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-		"x-amzn-waf-action",
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-	title := extractTitleLinearQuick(rawHTML)
-	if wave3GovIsNegativeTitle(title) {
-		return true
-	}
-	if len(rawHTML) < 8192 &&
-		(strings.Contains(probeLower, `<div id="root"></div>`) ||
-			strings.Contains(probeLower, `<div id="app"></div>`) ||
-			strings.Contains(probeLower, `<div id="__next"></div>`) ||
-			strings.Contains(probeLower, `<app-root></app-root>`)) &&
-		!strings.Contains(probeLower, "__og_zeus_global_vars") &&
-		!strings.Contains(probeLower, "reporting-classic-app") &&
-		!strings.Contains(probeLower, "window.gon") &&
-		!hasJSONLDScriptToken(rawHTML) &&
-		!strings.Contains(probeLower, "<h1") &&
-		!strings.Contains(probeLower, "<article") &&
-		!strings.Contains(probeLower, "<table") {
-		return true
-	}
-	return false
-}
-
-func wave3GovIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code", "status"} {
-		if f, ok := wave3GovFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	if st := strings.ToUpper(wave3GovPlain(obj["status"], 48)); st == "ERROR" || st == "NOT_FOUND" || st == "PERMISSION_DENIED" || st == "UNAUTHENTICATED" || st == "NOTAUTHENTICATED" {
-		return true
-	}
-	if msg := wave3GovPlain(obj["message"], 200); msg != "" && len(obj) <= 3 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "unauthorized") || strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "invalid") || strings.Contains(lm, "forbidden") ||
-			strings.Contains(lm, "notauthenticated") || strings.Contains(lm, "no http resource") {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3GovCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3GovRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave3GovRxSpaceCollapse.ReplaceAllString(s, " "))
-}
-
 func wave3GovPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3GovStringVal(v), maxLen)
 }
@@ -621,34 +491,6 @@ func wave3GovAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	}
 }
 
-func wave3GovExtractH1(rawHTML string) string {
-	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "h1", nil, 0)
-	if !ok {
-		return ""
-	}
-	return wave3GovCleanText(inner)
-}
-
-func wave3GovExtractMeta(rawHTML, key string) string {
-	target := strings.ToLower(strings.TrimSpace(key))
-	pos := 0
-	for i := 0; i < 64 && pos < len(rawHTML); i++ {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "meta", nil, pos)
-		if !ok {
-			break
-		}
-		pos = open.openEnd
-		nameVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "name")
-		propVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "property")
-		if strings.EqualFold(strings.TrimSpace(nameVal), target) || strings.EqualFold(strings.TrimSpace(propVal), target) {
-			if content, okC := getAttrValueLinearDeclHTML(open.attrStr, "content"); okC {
-				return wave3GovCleanText(content)
-			}
-		}
-	}
-	return ""
-}
-
 func wave3GovExtractByID(rawHTML, tagName, id string) string {
 	if strings.EqualFold(tagName, "div") {
 		open, ok := findOpenTagLinearDeclHTML(rawHTML, "div", func(attrStr string) bool {
@@ -714,21 +556,18 @@ func wave3GovFragToMD(frag, baseURL string) string {
 }
 
 func wave3GovExtractLinks(frag, baseURL string, maxLinks int) []struct{ Text, URL string } {
-	matches := wave3GovRxHref.FindAllStringSubmatch(frag, maxLinks*3)
+	anchors := waveCommonExtractAnchors(frag, maxLinks*3)
 	out := make([]struct{ Text, URL string }, 0, maxLinks)
 	seen := make(map[string]bool)
-	for _, m := range matches {
+	for _, a := range anchors {
 		if len(out) >= maxLinks {
 			break
 		}
-		if len(m) < 3 {
-			continue
-		}
-		u := SanitizeSchemaHTTPSURL(stdhtml.UnescapeString(strings.TrimSpace(m[1])), baseURL)
+		u := SanitizeSchemaHTTPSURL(stdhtml.UnescapeString(strings.TrimSpace(a[0])), baseURL)
 		if u == "" || seen[u] {
 			continue
 		}
-		txt := wave3GovCleanText(m[2])
+		txt := waveCommonCleanText(a[1])
 		if txt == "" {
 			continue
 		}
@@ -827,13 +666,13 @@ func wave3GovHasType(obj map[string]any, wanted ...string) bool {
 func wave3GovNameField(v any) string {
 	switch tv := v.(type) {
 	case string:
-		return wave3GovCleanText(tv)
+		return waveCommonCleanText(tv)
 	case map[string]any:
-		if n := wave3GovCleanText(wave3GovStringVal(tv["name"])); n != "" {
+		if n := waveCommonCleanText(wave3GovStringVal(tv["name"])); n != "" {
 			return n
 		}
 		if d := wave3GovMap(tv["data"]); d != nil {
-			return wave3GovCleanText(wave3GovStringVal(d["name"]))
+			return waveCommonCleanText(wave3GovStringVal(d["name"]))
 		}
 		return ""
 	case []any:
@@ -867,49 +706,6 @@ func wave3GovStripHeaderChrome(rawHTML string) string {
 	return out
 }
 
-func wave3GovFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(escapeDangerousRawHTMLOutsideFencesDeclGo(doc.Markdown))
-	if len(doc.Links) > 0 {
-		clean := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, l := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(l, ""); u != "" && !seen[u] {
-				seen[u] = true
-				clean = append(clean, u)
-			}
-		}
-		doc.Links = clean
-	}
-	if len(doc.Records) > wave3GovMaxRecords {
-		total := len(doc.Records)
-		if doc.Total != nil && *doc.Total > total {
-			total = *doc.Total
-		}
-		doc.Records = doc.Records[:wave3GovMaxRecords]
-		doc.Total = wave3GovIntPtr(total)
-		doc.Returned = wave3GovIntPtr(len(doc.Records))
-		doc.Truncated = wave3GovBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	} else if len(doc.Records) > 0 {
-		if doc.Returned == nil {
-			doc.Returned = wave3GovIntPtr(len(doc.Records))
-		}
-		if doc.Total == nil {
-			doc.Total = wave3GovIntPtr(len(doc.Records))
-		}
-	}
-	return doc
-}
-
 func wave3GovCapRecords(recs []map[string]any, total int) ([]map[string]any, *int, *int, *bool) {
 	if len(recs) == 0 {
 		return nil, nil, nil, nil
@@ -926,14 +722,6 @@ func wave3GovCapRecords(recs []map[string]any, total int) ([]map[string]any, *in
 		return recs, wave3GovIntPtr(total), wave3GovIntPtr(len(recs)), wave3GovBoolPtr(true)
 	}
 	return recs, wave3GovIntPtr(total), wave3GovIntPtr(len(recs)), nil
-}
-
-func wave3GovHostFromURL(rawURL string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 }
 
 func wave3GovMDCell(s string) string {
@@ -1010,7 +798,7 @@ func wave3GovExtractGovDeliveryBodyFrag(slimHTML string) string {
 			pos = openT.openEnd + len(innerT)
 		}
 	}
-	if len(strings.Fields(wave3GovCleanText(bestTable))) >= 5 {
+	if len(strings.Fields(waveCommonCleanText(bestTable))) >= 5 {
 		return bestTable
 	}
 	if bFrag, okB := findElementInnerLinearDeclHTML(slimHTML, "body", nil, 0); okB {
@@ -1033,12 +821,12 @@ func wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID st
 		wave3GovExtractByClassSub(slimHTML, "h1", "bulletin_subject"),
 		wave3GovExtractByClassSub(slimHTML, "div", "bulletin_subject"),
 	)
-	h1 := wave3GovFirstNonEmpty(wave3GovCleanText(subjFrag), wave3GovExtractH1(slimHTML))
-	if h1 != "" && wave3GovIsGenericTitle(h1) {
+	h1 := wave3GovFirstNonEmpty(waveCommonCleanText(subjFrag), waveCommonExtractH1(slimHTML))
+	if h1 != "" && waveCommonIsGenericTitle(h1, &wave3GovTitleOpts) {
 		h1 = ""
 	}
-	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(headProbe, "og:title"), wave3GovCleanText(extractTitleLinearQuick(headProbe)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	title := wave3GovFirstNonEmpty(h1, waveCommonExtractMetaBounded(headProbe, "og:title"), waveCommonCleanText(extractTitleLinearQuick(headProbe)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -1060,8 +848,8 @@ func wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID st
 	}
 
 	headerFrag := wave3GovExtractByID(slimHTML, "div", "bulletin_header")
-	headerTxt := wave3GovCleanText(headerFrag)
-	pubDate := wave3GovRxDateLike.FindString(headerTxt + " " + wave3GovCleanText(wave3GovExtractByID(slimHTML, "div", "bulletin_footer")))
+	headerTxt := waveCommonCleanText(headerFrag)
+	pubDate := wave3GovRxDateLike.FindString(headerTxt + " " + waveCommonCleanText(wave3GovExtractByID(slimHTML, "div", "bulletin_footer")))
 
 	var links []string
 	seen := make(map[string]bool)
@@ -1098,7 +886,7 @@ func wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID st
 	return &DeclarativePostFetchResult{
 		ExtractorID:   extractorID,
 		Title:         title,
-		Description:   wave3GovExtractMeta(headProbe, "description"),
+		Description:   waveCommonExtractMetaBounded(headProbe, "description"),
 		PublishedTime: pubDate,
 		Markdown:      md.String(),
 		Links:         links,
@@ -1124,19 +912,19 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 		slimHTML = truncateUTF8SafeFullDocGo(slimHTML, 786_432)
 	}
 
-	ogTitle := wave3GovExtractMeta(headProbe, "og:title")
-	pageTitle := wave3GovCleanText(extractTitleLinearQuick(headProbe))
-	h1 := wave3GovExtractH1(slimHTML)
+	ogTitle := waveCommonExtractMetaBounded(headProbe, "og:title")
+	pageTitle := waveCommonCleanText(extractTitleLinearQuick(headProbe))
+	h1 := waveCommonExtractH1(slimHTML)
 	if h1 != "" {
-		if wave3GovIsNegativeTitle(h1) {
+		if waveCommonIsNegativeTitle(h1, &wave3GovTitleOpts) {
 			return nil
 		}
-		if wave3GovIsGenericTitle(h1) {
+		if waveCommonIsGenericTitle(h1, &wave3GovTitleOpts) {
 			h1 = ""
 		}
 	}
 	title := wave3GovFirstNonEmpty(h1, ogTitle, pageTitle)
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -1191,7 +979,7 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 		return nil
 	}
 
-	desc := wave3GovExtractMeta(headProbe, "description")
+	desc := waveCommonExtractMetaBounded(headProbe, "description")
 	var md strings.Builder
 	md.WriteString("# ")
 	md.WriteString(title)
@@ -1264,7 +1052,7 @@ func wave3GovFormatBoardDocsText(rawBody string, params map[string]string, origU
 		}
 		var arr []any
 		if m := wave3GovMap(parsed); m != nil {
-			if wave3GovIsGenericJSONError(m) {
+			if waveCommonIsJSONError(m, &wave3GovJSONErrorOpts) {
 				return nil, false
 			}
 			arr = wave3GovSlice(m["meetings"])
@@ -1309,18 +1097,18 @@ func wave3GovFormatBoardDocsText(rawBody string, params map[string]string, origU
 			}
 			for _, b := range blocks {
 				name := wave3GovFirstNonEmpty(
-					wave3GovCleanText(extractXMLTagTextGo(b, "name")),
-					wave3GovCleanText(extractXMLTagTextGo(b, "title")),
-					wave3GovCleanText(extractXMLTagTextGo(b, "subject")),
+					waveCommonCleanText(extractXMLTagTextGo(b, "name")),
+					waveCommonCleanText(extractXMLTagTextGo(b, "title")),
+					waveCommonCleanText(extractXMLTagTextGo(b, "subject")),
 				)
 				if name == "" {
 					continue
 				}
 				dt := wave3GovFirstNonEmpty(
-					wave3GovCleanText(extractXMLTagTextGo(b, "date")),
-					wave3GovCleanText(extractXMLTagTextGo(b, "start")),
+					waveCommonCleanText(extractXMLTagTextGo(b, "date")),
+					waveCommonCleanText(extractXMLTagTextGo(b, "start")),
 				)
-				id := wave3GovCleanText(extractXMLTagTextGo(b, "id"))
+				id := waveCommonCleanText(extractXMLTagTextGo(b, "id"))
 				rec := map[string]any{"source": "boarddocs", "title": name}
 				if dt != "" {
 					rec["date"] = dt
@@ -1378,8 +1166,8 @@ func wave3GovFormatBoardDocsText(rawBody string, params map[string]string, origU
 }
 
 func wave3GovExtractBoardDocsHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	title := wave3GovFirstNonEmpty(wave3GovExtractH1(rawHTML), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	title := wave3GovFirstNonEmpty(waveCommonExtractH1(rawHTML), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 	var recs []map[string]any
@@ -1432,11 +1220,11 @@ func wave3GovExtractBoardDocsHTML(rawHTML, probeLower, baseURL, extractorID stri
 
 func wave3GovFormatCivicClerkJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave3GovMap(parsed)
-	if obj == nil || wave3GovIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 		return nil, false
 	}
 
-	host := wave3GovHostFromURL(origURL)
+	host := waveCommonHostOf(origURL)
 	var items []any
 	if valArr := wave3GovSlice(obj["value"]); valArr != nil {
 		items = valArr
@@ -1541,8 +1329,8 @@ func wave3GovExtractCivicClerkHTML(rawHTML, probeLower, baseURL, extractorID str
 	if !strings.Contains(probeLower, "<article") && !strings.Contains(probeLower, "<table") && !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
-	h1 := wave3GovExtractH1(rawHTML)
-	if h1 == "" || wave3GovIsNegativeTitle(h1) || wave3GovIsGenericTitle(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave3GovTitleOpts) || waveCommonIsGenericTitle(h1, &wave3GovTitleOpts) {
 		return nil
 	}
 	bodyMD := wave3GovFragToMD(rawHTML, baseURL)
@@ -1563,7 +1351,7 @@ func wave3GovFormatPrimeGovJSON(parsed any, origURL string) (*DeclarativeFormatt
 	if a := wave3GovSlice(parsed); a != nil {
 		arr = a
 	} else if obj := wave3GovMap(parsed); obj != nil {
-		if wave3GovIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 			return nil, false
 		}
 		for _, k := range []string{"value", "data", "meetings", "items"} {
@@ -1621,7 +1409,7 @@ func wave3GovFormatPrimeGovJSON(parsed any, origURL string) (*DeclarativeFormatt
 		return nil, false
 	}
 
-	host := wave3GovHostFromURL(origURL)
+	host := waveCommonHostOf(origURL)
 	docTitle := "PrimeGov Upcoming Meetings"
 	if host != "" {
 		docTitle = "PrimeGov Meetings (" + host + ")"
@@ -1653,9 +1441,9 @@ func wave3GovFormatPrimeGovJSON(parsed any, origURL string) (*DeclarativeFormatt
 }
 
 func wave3GovExtractPrimeGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3GovExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3GovFirstNonEmpty(h1, waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 	var recs []map[string]any
@@ -1702,8 +1490,8 @@ func wave3GovExtractAgendaPortalHTML(rawHTML, probeLower, baseURL, extractorID s
 		platform = "novusagenda"
 	}
 
-	title := wave3GovFirstNonEmpty(wave3GovExtractH1(rawHTML), wave3GovExtractMeta(rawHTML, "og:title"), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	title := wave3GovFirstNonEmpty(waveCommonExtractH1(rawHTML), waveCommonExtractMetaBounded(rawHTML, "og:title"), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -1737,16 +1525,15 @@ func wave3GovExtractAgendaPortalHTML(rawHTML, probeLower, baseURL, extractorID s
 
 	// Fallback: check table rows for meeting rows if link paths differ
 	if len(recs) == 0 {
-		for _, tr := range wave3GovRxTRow.FindAllStringSubmatch(rawHTML, 40) {
-			cells := wave3GovRxTCell.FindAllStringSubmatch(tr[1], 8)
+		for _, cells := range waveCommonExtractTableRows(rawHTML, 40, 8) {
 			if len(cells) < 2 {
 				continue
 			}
-			rowTxt := wave3GovCleanText(cells[0][1])
+			rowTxt := waveCommonCleanText(cells[0])
 			if rowTxt == "" || len(rowTxt) < 4 {
 				continue
 			}
-			if dm := wave3GovRxDateLike.FindString(wave3GovCleanText(tr[1])); dm != "" {
+			if dm := wave3GovRxDateLike.FindString(waveCommonCleanText(strings.Join(cells, " "))); dm != "" {
 				recs = append(recs, map[string]any{
 					"source":   "agenda-portal-pack",
 					"platform": platform,
@@ -1794,15 +1581,15 @@ func wave3GovExtractAgendaPortalHTML(rawHTML, probeLower, baseURL, extractorID s
 
 func wave3GovExtractAccelaHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	// Extract Accela ASP.NET permit record spans directly; NEVER submit forms.
-	permitNum := wave3GovCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitNumber"))
-	permitType := wave3GovCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitType"))
-	status := wave3GovCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblRecordStatus"))
+	permitNum := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitNumber"))
+	permitType := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitType"))
+	status := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblRecordStatus"))
 	expDate := wave3GovFirstNonEmpty(
-		wave3GovCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirtionDate")),
-		wave3GovCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirationDate")),
+		waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirtionDate")),
+		waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirationDate")),
 	)
-	workLoc := wave3GovCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divWorkLocation"))
-	projDesc := wave3GovCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divProjectDescription"))
+	workLoc := waveCommonCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divWorkLocation"))
+	projDesc := waveCommonCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divProjectDescription"))
 
 	// Require at least permitNum or permitType (reject generic Default.aspx / "Message Bar" shells)
 	if permitNum == "" && permitType == "" {
@@ -1898,7 +1685,7 @@ func wave3GovExtractAccelaHTML(rawHTML, probeLower, baseURL, extractorID string)
 
 func wave3GovFormatEnerGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave3GovMap(parsed)
-	if obj == nil || wave3GovIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 		return nil, false
 	}
 	var items []any
@@ -1998,9 +1785,9 @@ func wave3GovExtractEnerGovHTML(rawHTML, probeLower, baseURL, extractorID string
 		!strings.Contains(probeLower, "<table") {
 		return nil
 	}
-	h1 := wave3GovExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3GovFirstNonEmpty(h1, waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 	detailFrag := wave3GovFirstNonEmpty(
@@ -2030,7 +1817,7 @@ func wave3GovExtractEnerGovHTML(rawHTML, probeLower, baseURL, extractorID string
 
 func wave3GovFormatOpenGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave3GovMap(parsed)
-	if obj == nil || wave3GovIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 		return nil, false
 	}
 	var arr []any
@@ -2071,7 +1858,7 @@ func wave3GovFormatOpenGovJSON(parsed any, origURL string) (*DeclarativeFormatte
 	if len(recs) == 0 {
 		return nil, false
 	}
-	title := "OpenGov Transparency (" + wave3GovFirstNonEmpty(wave3GovHostFromURL(origURL), "portal") + ")"
+	title := "OpenGov Transparency (" + wave3GovFirstNonEmpty(waveCommonHostOf(origURL), "portal") + ")"
 	var md strings.Builder
 	md.WriteString("# ")
 	md.WriteString(title)
@@ -2095,8 +1882,8 @@ func wave3GovFormatOpenGovJSON(parsed any, origURL string) (*DeclarativeFormatte
 }
 
 func wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	rawTitle := wave3GovCleanText(extractTitleLinearQuick(rawHTML))
-	if wave3GovIsNegativeTitle(rawTitle) {
+	rawTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML))
+	if waveCommonIsNegativeTitle(rawTitle, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -2153,24 +1940,24 @@ func wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID string
 		}
 	}
 
-	h1 := wave3GovExtractH1(rawHTML)
-	if h1 != "" && wave3GovIsNegativeTitle(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if h1 != "" && waveCommonIsNegativeTitle(h1, &wave3GovTitleOpts) {
 		return nil
 	}
-	ogTitle := wave3GovExtractMeta(rawHTML, "og:title")
-	desc = wave3GovExtractMeta(rawHTML, "description")
-	if wave3GovIsNegativeTitle(ogTitle) || wave3GovIsNegativeTitle(desc) {
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
+	desc = waveCommonExtractMetaBounded(rawHTML, "description")
+	if waveCommonIsNegativeTitle(ogTitle, &wave3GovTitleOpts) || waveCommonIsNegativeTitle(desc, &wave3GovTitleOpts) {
 		return nil
 	}
 	title := wave3GovFirstNonEmpty(entityName, h1, ogTitle, rawTitle)
 	if title == "" && (hasOpenGovMarkers || strings.Contains(strings.ToLower(baseURL), "opengov.com")) {
-		if descTitle := wave3GovPlain(desc, 140); descTitle != "" && !wave3GovIsGenericTitle(descTitle) {
+		if descTitle := wave3GovPlain(desc, 140); descTitle != "" && !waveCommonIsGenericTitle(descTitle, &wave3GovTitleOpts) {
 			title = descTitle
-		} else if host := wave3GovHostFromURL(baseURL); host != "" {
+		} else if host := waveCommonHostOf(baseURL); host != "" {
 			title = "OpenGov Transparency — " + host
 		}
 	}
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -2266,13 +2053,13 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 			continue
 		}
 		pos = open.openEnd + len(chunk)
-		lbl := wave3GovCleanText(wave3GovExtractByClassSub(chunk, "div", "mets-field-label"))
+		lbl := waveCommonCleanText(wave3GovExtractByClassSub(chunk, "div", "mets-field-label"))
 		if lbl == "" {
-			lbl = wave3GovCleanText(wave3GovExtractByClassSub(chunk, "span", "mets-field-label"))
+			lbl = waveCommonCleanText(wave3GovExtractByClassSub(chunk, "span", "mets-field-label"))
 		}
-		val := wave3GovCleanText(wave3GovExtractByClassSub(chunk, "div", "mets-field-body"))
+		val := waveCommonCleanText(wave3GovExtractByClassSub(chunk, "div", "mets-field-body"))
 		if val == "" {
-			val = wave3GovCleanText(wave3GovExtractByClassSub(chunk, "span", "mets-field-body"))
+			val = waveCommonCleanText(wave3GovExtractByClassSub(chunk, "span", "mets-field-body"))
 		}
 		if lbl != "" && val != "" {
 			fields = append(fields, kvPair{K: strings.TrimSuffix(lbl, ":"), V: val})
@@ -2287,12 +2074,12 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 		}
 	}
 
-	h1 := wave3GovExtractH1(mainSource)
+	h1 := waveCommonExtractH1(mainSource)
 	if h1 == "" {
-		h1 = wave3GovExtractH1(rawHTML)
+		h1 = waveCommonExtractH1(rawHTML)
 	}
-	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(rawHTML, "og:title"), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	title := wave3GovFirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -2374,7 +2161,7 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 		md.WriteString(f.V)
 		md.WriteByte('\n')
 	}
-	if desc := wave3GovExtractMeta(rawHTML, "description"); desc != "" {
+	if desc := waveCommonExtractMetaBounded(rawHTML, "description"); desc != "" {
 		md.WriteString("\n## Solicitation Summary\n\n")
 		md.WriteString(desc)
 		md.WriteByte('\n')
@@ -2402,7 +2189,7 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3GovExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    md.String(),
 		Links:       links,
 		Records:     capped,
@@ -2416,7 +2203,7 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 
 func wave3GovFormatArcGISHubJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave3GovMap(parsed)
-	if obj == nil || wave3GovIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2554,7 +2341,7 @@ func wave3GovFormatArcGISHubJSON(parsed any, origURL string) (*DeclarativeFormat
 		return nil, false
 	}
 
-	host := wave3GovHostFromURL(origURL)
+	host := waveCommonHostOf(origURL)
 	docTitle := "ArcGIS Hub Datasets"
 	if host != "" {
 		docTitle = "ArcGIS Hub Datasets (" + host + ")"
@@ -2598,17 +2385,17 @@ func wave3GovExtractArcGISHubHTML(rawHTML, probeLower, baseURL, extractorID stri
 			break
 		}
 	}
-	h1 := wave3GovExtractH1(rawHTML)
+	h1 := waveCommonExtractH1(rawHTML)
 	title := wave3GovFirstNonEmpty(
 		wave3GovPlain(dsObj["name"], 220),
 		h1,
-		wave3GovExtractMeta(rawHTML, "og:title"),
-		wave3GovCleanText(extractTitleLinearQuick(rawHTML)),
+		waveCommonExtractMetaBounded(rawHTML, "og:title"),
+		waveCommonCleanText(extractTitleLinearQuick(rawHTML)),
 	)
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
-	desc := wave3GovFirstNonEmpty(wave3GovPlain(dsObj["description"], 300), wave3GovExtractMeta(rawHTML, "description"))
+	desc := wave3GovFirstNonEmpty(wave3GovPlain(dsObj["description"], 300), waveCommonExtractMetaBounded(rawHTML, "description"))
 	bodyMD := wave3GovFragToMD(wave3GovExtractByID(rawHTML, "main", "main"), baseURL)
 	if dsObj == nil && len(strings.Fields(bodyMD)) < 15 {
 		return nil
@@ -2646,7 +2433,7 @@ func wave3GovExtractArcGISHubHTML(rawHTML, probeLower, baseURL, extractorID stri
 
 func wave3GovFormatJunarTylerJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave3GovMap(parsed)
-	if obj == nil || wave3GovIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2721,7 +2508,7 @@ func wave3GovFormatJunarTylerJSON(parsed any, origURL string) (*DeclarativeForma
 		return nil, false
 	}
 
-	docTitle := "Open Data Catalog (" + wave3GovFirstNonEmpty(wave3GovHostFromURL(origURL), "portal") + ")"
+	docTitle := "Open Data Catalog (" + wave3GovFirstNonEmpty(waveCommonHostOf(origURL), "portal") + ")"
 	if len(recs) == 1 {
 		docTitle = wave3GovStringVal(recs[0]["title"])
 	}
@@ -2753,9 +2540,9 @@ func wave3GovFormatJunarTylerJSON(parsed any, origURL string) (*DeclarativeForma
 }
 
 func wave3GovExtractJunarTylerHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3GovExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, wave3GovExtractMeta(rawHTML, "og:title"), wave3GovCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title) {
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3GovFirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
 		return nil
 	}
 
@@ -2804,7 +2591,7 @@ func wave3GovExtractJunarTylerHTML(rawHTML, probeLower, baseURL, urlLower, extra
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3GovExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    md.String(),
 		Links:       links,
 		Records:     capped,

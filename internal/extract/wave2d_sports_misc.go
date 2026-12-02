@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"net/url"
 	"strconv"
@@ -21,15 +20,115 @@ const (
 )
 
 var (
-	wave2dSportsRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|deck\s+not\s+found|form\s+not\s+found|file\s+not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
-	wave2dSportsRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|temporarily\s+down|form\s+over\s+quota)`)
-	wave2dSportsRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave2dSportsRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|sign\s+in|log\s+in|sign\s+up|register(?:\s+for\s+free)?|explore\s+typeform|typeform|jotform|calendly|acuity\s+scheduling|strava|slideshare|speaker\s*deck|google\s+(?:docs|sheets)|dropbox|box|onedrive|home)$`)
-	wave2dSportsRxISODate       = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)`)
-	wave2dSportsRxYear4         = newLazyRegexp(`^(18\d{2}|19\d{2}|20\d{2}|2100)$`)
-	wave2dSportsRxStravaTitle   = newLazyRegexp(`(?i)\s*\|\s*Strava(?:\s+[\w\s]+Segment(?:\s+in\s+.*)?)?$`)
-	wave2dSportsRxGoogleSuffix  = newLazyRegexp(`(?i)\s*[-\x{2013}|]\s*Google\s+(?:Docs|Sheets|Drive|Slides)$`)
-	wave2dSportsRxIframeSrc     = newLazyRegexp(`(?i)<iframe\b[^>]*\bsrc\s*=\s*["'](https://[^"']+)["']`)
+	wave2dSportsTitleOpts = waveNegativeTitleOpts{
+		DisallowTrailingErrorSep: true,
+		ExtraNotFoundWordTokens:  []string{"deck not found", "form not found", "file not found"},
+		ExtraMaintSubstrings:     []string{"form over quota"},
+		ExtraGenericTitles: []string{
+			"sign in", "log in", "sign up", "register", "register for free",
+			"explore typeform", "typeform", "jotform", "calendly",
+			"acuity scheduling", "strava", "slideshare", "speakerdeck", "speaker deck",
+			"google docs", "google sheets", "dropbox", "box", "onedrive",
+		},
+	}
+	wave2dSportsNegShellOpts = waveNegativeShellOpts{
+		AllowEmptyRawHTML: true,
+		CheckH1Negative:   true,
+		SPAShellMaxBytes:  -1,
+		URL: waveNegativeURLOpts{
+			SkipDefault404AndMaint: true,
+			ExtraURLSubstrings: []string{
+				"/register/free", "/login", "/signin", "typeform-incorrecturl",
+				"/error", "/404", "/not-found", "/notfound", "/maintenance", "/cdn-cgi/",
+			},
+		},
+		Title: wave2dSportsTitleOpts,
+		HardBodyMarkers: []string{
+			"just a moment...",
+			"challenges.cloudflare.com/turnstile",
+			"geo.captcha-delivery.com",
+			"enable javascript and cookies to continue",
+			"checking your browser before accessing",
+			"typeform-incorrecturl",
+			"that typeform doesn't exist",
+			"that typeform doesn&#x27;t exist",
+			"this typeform isn't accepting",
+			"sign in - google accounts",
+			"you need permission",
+			"sorry, this file is unavailable",
+			"deck not found - speaker deck",
+			"sign up | strava",
+			"log in | strava",
+			"profile_no_active",
+		},
+		CustomCheck: func(_ string, rawHTML, probeLower, baseURL, title string, _ bool) bool {
+			if baseURL != "" {
+				if parsed, err := url.Parse(baseURL); err == nil {
+					pLow := strings.ToLower(parsed.Path)
+					qLow := strings.ToLower(parsed.RawQuery)
+					hLow := strings.ToLower(parsed.Hostname())
+					if strings.Contains(hLow, "typeform.com") && strings.HasPrefix(pLow, "/explore") {
+						return true
+					}
+					if strings.Contains(hLow, "onedrive.live.com") && strings.Contains(qLow, "authkey=") {
+						return true
+					}
+					if strings.Contains(hLow, "acuityscheduling.com") && strings.Contains(qLow, "action=appt") {
+						return true
+					}
+				}
+			}
+			probe := rawHTML
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			needH1 := strings.Count(probeLower, "<h1") > 1
+			needSPA := !strings.Contains(probeLower, "application/ld+json") &&
+				!strings.Contains(probeLower, "__next_data__") &&
+				!strings.Contains(probeLower, "rendererdata") &&
+				(strings.Contains(probeLower, `id="root"`) || strings.Contains(probeLower, `id="app"`) || strings.Contains(probeLower, `id="__next"`) || waveCommonIsGenericTitle(title, &wave2dSportsTitleOpts))
+			if !needH1 && !needSPA {
+				return false
+			}
+			doc := ParseHTMLDoc(probe, 65536)
+			if doc == nil {
+				return false
+			}
+			if needH1 {
+				for _, h := range doc.Select("h1", 3) {
+					ht := strings.TrimSpace(SanitizeSchemaPlainField(h.Text(), 220))
+					if ht != "" && waveCommonIsNegativeTitle(ht, &wave2dSportsTitleOpts) {
+						return true
+					}
+				}
+			}
+			if needSPA {
+				bodyText := strings.TrimSpace(SanitizeSchemaPlainField(doc.Text("body"), 400))
+				hasSPA := strings.Contains(probeLower, `id="root"`) ||
+					strings.Contains(probeLower, `id="app"`) ||
+					strings.Contains(probeLower, `id="__next"`)
+				if hasSPA && len(bodyText) < 40 {
+					return true
+				}
+				if len(bodyText) < 20 && waveCommonIsGenericTitle(title, &wave2dSportsTitleOpts) {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	wave2dSportsJSONErrorOpts = waveJSONErrorOpts{
+		ExtraPresenceErrorKeys: []string{"messageNumber"},
+	}
+	wave2dSportsFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:                wave2dSportsMaxRecords,
+		SanitizeScrapedBeforeDecl: true,
+		KeepOnEmptyMD:             true,
+	}
+	wave2dSportsRxYear4        = newLazyRegexp(`^(18\d{2}|19\d{2}|20\d{2}|2100)$`)
+	wave2dSportsRxStravaTitle  = newLazyRegexp(`(?i)\s*\|\s*Strava(?:\s+[\w\s]+Segment(?:\s+in\s+.*)?)?$`)
+	wave2dSportsRxGoogleSuffix = newLazyRegexp(`(?i)\s*[-\x{2013}|]\s*Google\s+(?:Docs|Sheets|Drive|Slides)$`)
+	wave2dSportsRxIframeSrc    = newLazyRegexp(`(?i)<iframe\b[^>]*\bsrc\s*=\s*["'](https://[^"']+)["']`)
 )
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
@@ -83,7 +182,7 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dSportsFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dSportsFinalizeOpts), true
 }
 
 // FormatWave2dSportsMiscJSONMode formats a Category V JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -106,14 +205,12 @@ func IsWave2dSportsMiscTextMode(mode string) bool {
 
 // FormatWave2dSportsMiscTextDoc formats a Category V text/CSV payload into a DeclarativeFormattedDoc.
 func FormatWave2dSportsMiscTextDoc(mode string, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave2dSportsMiscTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dSportsMaxTextBytes {
+	switch mode {
+	case "public_share_csv":
+		return waveCommonFormatTextMode(rawBody, wave2dSportsMaxTextBytes, params, origURL, wave2dSportsFormatPublicShareCSV, wave2dSportsFinalizeOpts)
+	default:
 		return nil, false
 	}
-	doc, handled := wave2dSportsFormatPublicShareCSV(rawBody, params, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return wave2dSportsFinalizeDoc(doc), true
 }
 
 // FormatWave2dSportsMiscTextMode formats a Category V text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -164,7 +261,7 @@ func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extrac
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return nil
 	}
-	if wave2dSportsHasNegativeHTMLShell(rawHTML, trimmedBase) {
+	if waveCommonHasNegativeShell("", rawHTML, "", trimmedBase, &wave2dSportsNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -271,27 +368,6 @@ func wave2dSportsSlice(v any) []any {
 	return nil
 }
 
-func wave2dSportsIntFromAny(v any) (int, bool) {
-	switch tv := v.(type) {
-	case json.Number:
-		if i, err := tv.Int64(); err == nil {
-			return int(i), true
-		}
-		if f, err := tv.Float64(); err == nil {
-			return int(f), true
-		}
-	case float64:
-		return int(tv), true
-	case int:
-		return tv, true
-	case string:
-		if i, err := strconv.Atoi(strings.TrimSpace(tv)); err == nil {
-			return i, true
-		}
-	}
-	return 0, false
-}
-
 func wave2dSportsFloatFromAny(v any) (float64, bool) {
 	switch tv := v.(type) {
 	case json.Number:
@@ -323,9 +399,9 @@ func wave2dSportsNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if m := wave2dSportsRxISODate.FindStringSubmatch(s); len(m) == 2 {
-		if _, err := time.Parse("2006-01-02", m[1]); err == nil {
-			return m[1]
+	if ymd, ok := waveCommonMatchISODatePrefix(s, true); ok {
+		if _, err := time.Parse("2006-01-02", ymd); err == nil {
+			return ymd
 		}
 		return ""
 	}
@@ -350,82 +426,7 @@ func wave2dSportsIsGenericTitle(raw string) bool {
 	if clean == "" {
 		return true
 	}
-	return wave2dSportsRxGenericTitle.MatchString(clean)
-}
-
-func wave2dSportsIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	if _, hasMsgNum := obj["messageNumber"]; hasMsgNum {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_code", "errorMessage", "error_message", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if st, ok := wave2dSportsIntFromAny(obj["status"]); ok && st >= 400 {
-		return true
-	}
-	if code, ok := wave2dSportsIntFromAny(obj["code"]); ok && code >= 400 {
-		return true
-	}
-	return false
-}
-
-func wave2dSportsEscapeCell(s string) string {
-	clean := SanitizeSchemaPlainField(s, 180)
-	clean = strings.ReplaceAll(clean, "|", "\\|")
-	clean = strings.ReplaceAll(clean, "\n", " ")
-	clean = strings.ReplaceAll(clean, "\r", " ")
-	return strings.TrimSpace(clean)
-}
-
-func wave2dSportsFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Records) > wave2dSportsMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave2dSportsIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave2dSportsMaxRecords]
-		doc.Returned = wave2dSportsIntPtr(len(doc.Records))
-		doc.Truncated = wave2dSportsBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return doc
+	return waveCommonIsGenericTitle(clean, &wave2dSportsTitleOpts)
 }
 
 func wave2dSportsFinalizeHTML(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
@@ -447,157 +448,6 @@ func wave2dSportsFinalizeHTML(res *DeclarativePostFetchResult) *DeclarativePostF
 		res.Title = ""
 	}
 	return sanitizePostFetchResultDeclHTML(res)
-}
-
-func wave2dSportsHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
-	uLow := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLow != "" {
-		if strings.Contains(uLow, "/register/free") ||
-			strings.Contains(uLow, "/login") ||
-			strings.Contains(uLow, "/signin") ||
-			strings.Contains(uLow, "typeform-incorrecturl") ||
-			strings.Contains(uLow, "/error") ||
-			strings.Contains(uLow, "/404") ||
-			strings.Contains(uLow, "/not-found") ||
-			strings.Contains(uLow, "/notfound") ||
-			strings.Contains(uLow, "/maintenance") ||
-			strings.Contains(uLow, "/cdn-cgi/") {
-			return true
-		}
-		if parsed, err := url.Parse(baseURL); err == nil {
-			pLow := strings.ToLower(parsed.Path)
-			qLow := strings.ToLower(parsed.RawQuery)
-			hLow := strings.ToLower(parsed.Hostname())
-			if strings.Contains(hLow, "typeform.com") && strings.HasPrefix(pLow, "/explore") {
-				return true
-			}
-			if strings.Contains(hLow, "onedrive.live.com") && strings.Contains(qLow, "authkey=") {
-				return true
-			}
-			if strings.Contains(hLow, "acuityscheduling.com") && strings.Contains(qLow, "action=appt") {
-				return true
-			}
-		}
-	}
-
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	low := asciiLowerExtractString(probe)
-	for _, marker := range []string{
-		"just a moment...",
-		"attention required! | cloudflare",
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenges.cloudflare.com/turnstile",
-		"_cf_chl_opt",
-		"geo.captcha-delivery.com",
-		"enable javascript and cookies to continue",
-		"checking your browser before accessing",
-		"typeform-incorrecturl",
-		"that typeform doesn't exist",
-		"that typeform doesn&#x27;t exist",
-		"this typeform isn't accepting",
-		"sign in - google accounts",
-		"you need permission",
-		"sorry, this file is unavailable",
-		"deck not found - speaker deck",
-		"sign up | strava",
-		"log in | strava",
-		"profile_no_active",
-	} {
-		if strings.Contains(low, marker) {
-			return true
-		}
-	}
-
-	doc := ParseHTMLDoc(probe, 65536)
-	if doc != nil {
-		title := strings.TrimSpace(SanitizeSchemaPlainField(doc.Text("title"), 220))
-		if title != "" && (wave2dSportsRxNotFoundTitle.MatchString(title) || wave2dSportsRxMaintTitle.MatchString(title) || wave2dSportsRxErrorTitle.MatchString(title)) {
-			return true
-		}
-		for _, h := range doc.Select("h1", 3) {
-			ht := strings.TrimSpace(SanitizeSchemaPlainField(h.Text(), 220))
-			if ht != "" && (wave2dSportsRxNotFoundTitle.MatchString(ht) || wave2dSportsRxMaintTitle.MatchString(ht) || wave2dSportsRxErrorTitle.MatchString(ht)) {
-				return true
-			}
-		}
-		// Empty SPA shell check
-		if !strings.Contains(low, "application/ld+json") &&
-			!strings.Contains(low, "__next_data__") &&
-			!strings.Contains(low, "rendererdata") {
-			bodyText := strings.TrimSpace(SanitizeSchemaPlainField(doc.Text("body"), 400))
-			hasSPA := strings.Contains(low, `id="root"`) ||
-				strings.Contains(low, `id="app"`) ||
-				strings.Contains(low, `id="__next"`)
-			if hasSPA && len(bodyText) < 40 {
-				return true
-			}
-			if len(bodyText) < 20 && wave2dSportsRxGenericTitle.MatchString(title) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func wave2dSportsExtractNextData(rawHTML string) map[string]any {
-	pos := 0
-	for pos < len(rawHTML) {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "script", func(attr string) bool {
-			return strings.Contains(strings.ToLower(attr), "__next_data__")
-		}, pos)
-		if !ok {
-			return nil
-		}
-		if open.selfClosing {
-			pos = open.openEnd
-			continue
-		}
-		closeStart, _, okClose := findCloseTagLinearDeclHTML(rawHTML, "script", open.openEnd)
-		if !okClose {
-			return nil
-		}
-		raw := strings.TrimSpace(rawHTML[open.openEnd:closeStart])
-		if raw == "" || len(raw) > 2*1024*1024 {
-			return nil
-		}
-		parsed, okP := decodeJSONWithNumbers([]byte(raw))
-		if !okP {
-			return nil
-		}
-		return wave2dSportsMap(parsed)
-	}
-	return nil
-}
-
-func wave2dSportsExtractMeta(doc *HTMLDoc) (title, desc, siteName string) {
-	if doc == nil {
-		return "", "", ""
-	}
-	for _, m := range doc.Select("meta", 64) {
-		name := strings.ToLower(strings.TrimSpace(m.AttrOrEmpty("name")))
-		prop := strings.ToLower(strings.TrimSpace(m.AttrOrEmpty("property")))
-		content := strings.TrimSpace(SanitizeSchemaPlainField(m.AttrOrEmpty("content"), 400))
-		if content == "" {
-			continue
-		}
-		switch {
-		case prop == "og:title" && title == "":
-			title = content
-		case name == "title" && title == "":
-			title = content
-		case prop == "og:description" && desc == "":
-			desc = content
-		case name == "description" && desc == "":
-			desc = content
-		case prop == "og:site_name" && siteName == "":
-			siteName = content
-		}
-	}
-	return title, desc, siteName
 }
 
 func wave2dSportsExtractBalancedJSObj(src, marker string) map[string]any {
@@ -707,62 +557,11 @@ func wave2dSportsExtractBalancedJSArrayAfter(src, marker string) []any {
 	return nil
 }
 
-func wave2dSportsExtractJSONLD(rawHTML string) []map[string]any {
-	if rawHTML == "" || (indexFoldASCIIExtract(rawHTML, "ld+json") < 0 && indexFoldASCIIExtract(rawHTML, "ld&#x2b;json") < 0) {
-		return nil
-	}
-	var out []map[string]any
-	var push func(item any, depth int)
-	push = func(item any, depth int) {
-		if item == nil || depth > 12 || len(out) >= 40 {
-			return
-		}
-		switch tv := item.(type) {
-		case []any:
-			for _, el := range tv {
-				push(el, depth+1)
-			}
-		case map[string]any:
-			out = append(out, tv)
-			if graph, ok := tv["@graph"].([]any); ok {
-				for _, g := range graph {
-					push(g, depth+1)
-				}
-			}
-		}
-	}
-	pos := 0
-	for pos < len(rawHTML) && len(out) < 40 {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "script", func(attr string) bool {
-			return IsJSONLDScriptAttr(attr) || (strings.IndexByte(attr, '&') >= 0 && IsJSONLDScriptAttr(stdhtml.UnescapeString(attr)))
-		}, pos)
-		if !ok {
-			break
-		}
-		if open.selfClosing {
-			pos = open.openEnd
-			continue
-		}
-		cs, ce, okC := findCloseTagLinearDeclHTML(rawHTML, "script", open.openEnd)
-		if !okC {
-			break
-		}
-		raw := strings.TrimSpace(rawHTML[open.openEnd:cs])
-		pos = ce
-		if raw != "" && len(raw) <= 1024*1024 {
-			if p, okP := decodeJSONWithNumbers([]byte(raw)); okP {
-				push(p, 0)
-			}
-		}
-	}
-	return out
-}
-
 // ── #193 MLB Stats API ──────────────────────────────────────────────────────────────────────────
 
 func wave2dSportsFormatMLBJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dSportsMap(parsed)
-	if obj == nil || wave2dSportsIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1228,7 +1027,7 @@ func wave2dSportsMLBTeamSide(side map[string]any) (name, score string) {
 
 func wave2dSportsFormatNHLJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dSportsMap(parsed)
-	if obj == nil || wave2dSportsIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1585,7 +1384,7 @@ func wave2dSportsNHLDefaultText(v any) string {
 
 func wave2dSportsFormatStravaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dSportsMap(parsed)
-	if obj == nil || wave2dSportsIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 		return nil, false
 	}
 	name := wave2dSportsPlain(obj["name"], 200)
@@ -1700,9 +1499,9 @@ func wave2dSportsFormatStravaJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave2dSportsExtractStravaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 
-	nextData := wave2dSportsExtractNextData(rawHTML)
+	nextData := waveCommonExtractNextDataObj(rawHTML)
 	var seg map[string]any
 	if nextData != nil {
 		if props := wave2dSportsMap(nextData["props"]); props != nil {
@@ -1825,7 +1624,7 @@ func wave2dSportsExtractStravaHTML(rawHTML, baseURL, extractorID string) *Declar
 
 func wave2dSportsFormatSpeakerDeckOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dSportsMap(parsed)
-	if obj == nil || wave2dSportsIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 		return nil, false
 	}
 	title := wave2dSportsPlain(obj["title"], 240)
@@ -1899,9 +1698,9 @@ func wave2dSportsFormatSpeakerDeckOEmbedJSON(parsed any, origURL string) (*Decla
 
 func wave2dSportsExtractSlideShareHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 
-	nextData := wave2dSportsExtractNextData(rawHTML)
+	nextData := waveCommonExtractNextDataObj(rawHTML)
 	var ss map[string]any
 	if nextData != nil {
 		if props := wave2dSportsMap(nextData["props"]); props != nil {
@@ -2033,7 +1832,7 @@ func wave2dSportsExtractSlideShareHTML(rawHTML, baseURL, extractorID string) *De
 
 func wave2dSportsExtractSpeakerDeckHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 	title := wave2dSportsFirstNonEmpty(
 		metaTitle,
 		SanitizeSchemaPlainField(doc.Text("h1"), 240),
@@ -2179,7 +1978,7 @@ func wave2dSportsFormatPublicShareCSV(rawBody string, params map[string]string, 
 				if i >= 20 {
 					break
 				}
-				clean := wave2dSportsEscapeCell(h)
+				clean := waveCommonEscapeCell(h, 180)
 				if clean == "" {
 					clean = fmt.Sprintf("col_%d", i+1)
 				}
@@ -2192,7 +1991,7 @@ func wave2dSportsFormatPublicShareCSV(rawBody string, params map[string]string, 
 			row := make([]string, len(headers))
 			for i := range headers {
 				if i < len(rec) {
-					row[i] = wave2dSportsEscapeCell(rec[i])
+					row[i] = waveCommonEscapeCell(rec[i], 180)
 				}
 			}
 			dataRows = append(dataRows, row)
@@ -2271,7 +2070,7 @@ func wave2dSportsTransformShareURL(rawURL string) (canonical string, platform st
 
 func wave2dSportsExtractPublicShareHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 
 	rawTitle := wave2dSportsFirstNonEmpty(metaTitle, SanitizeSchemaPlainField(doc.Text("title"), 240))
 	cleanTitle := strings.TrimSpace(wave2dSportsRxGoogleSuffix.ReplaceAllString(rawTitle, ""))
@@ -2384,7 +2183,7 @@ func wave2dSportsExtractPublicShareHTML(rawHTML, baseURL, extractorID string) *D
 
 func wave2dSportsFormatTypeformJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dSportsMap(parsed)
-	if obj == nil || wave2dSportsIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 		return nil, false
 	}
 	// Typeform API errors often use {"code":"FORM_NOT_FOUND","description":"..."} without title/fields.
@@ -2530,7 +2329,7 @@ func wave2dSportsExtractTypeformHTML(rawHTML, baseURL, extractorID string) *Decl
 		}
 	}
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 	title := wave2dSportsFirstNonEmpty(metaTitle, SanitizeSchemaPlainField(doc.Text("title"), 220))
 	if title == "" || wave2dSportsIsGenericTitle(title) || metaDesc == "" {
 		return nil
@@ -2556,7 +2355,7 @@ func wave2dSportsExtractTypeformHTML(rawHTML, baseURL, extractorID string) *Decl
 
 func wave2dSportsExtractJotformHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 	h1 := ""
 	if doc != nil {
 		if h := doc.First("h1.form-header, h1"); h != nil {
@@ -2658,7 +2457,7 @@ func wave2dSportsFormatCalendlyJSON(parsed any, params map[string]string, origUR
 	if arr := wave2dSportsSlice(parsed); arr != nil {
 		items = arr
 	} else if obj := wave2dSportsMap(parsed); obj != nil {
-		if wave2dSportsIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
 			return nil, false
 		}
 		if msg := wave2dSportsPlain(obj["message"], 80); strings.EqualFold(msg, "not found") {
@@ -2794,7 +2593,7 @@ func wave2dSportsFormatCalendlyJSON(parsed any, params map[string]string, origUR
 
 func wave2dSportsExtractBookingHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
 
 	h1 := ""
 	if doc != nil {
@@ -2863,8 +2662,8 @@ func wave2dSportsExtractBookingHTML(rawHTML, baseURL, extractorID string) *Decla
 
 func wave2dSportsExtractGenericNewsSportsHTML(rawHTML, baseURL, extractorID, league string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := wave2dSportsExtractMeta(doc)
-	lds := wave2dSportsExtractJSONLD(rawHTML)
+	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
+	lds := waveCommonExtractJSONLDObjects(rawHTML, 40, nil, false)
 
 	ldTitle := ""
 	ldDesc := ""

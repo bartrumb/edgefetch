@@ -17,11 +17,55 @@ const (
 )
 
 var (
-	wave3SchemaRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden)(?:\b|$)`)
-	wave3SchemaRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3SchemaRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3SchemaRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|authentication\s+required|sso\s+login)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave3SchemaRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
+	wave3SchemaTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"406", "forbidden"},
+	}
+	wave3SchemaNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			RejectError1:    true,
+			Reject404Dot:    true,
+			RejectErrorAspx: true,
+		},
+		Title:                   wave3SchemaTitleOpts,
+		ConditionalMaintMaxB:    48 * 1024,
+		CheckLoginTitleMaxBytes: 48 * 1024,
+		SPAShellMaxBytes:        16384,
+		ExtraSPAShellMarkers:    []string{"<ui-view></ui-view>"},
+		HardBodyMarkers: []string{
+			"window.kpsdk", "kp_uidz", "_incapsula_resource",
+			"incapsula incident", "making sure you're not a bot!",
+		},
+		CustomCheck: func(_, rawHTML, lower, _, title string, _ bool) bool {
+			if len(rawHTML) < 48*1024 {
+				for _, maint := range []string{"scheduled maintenance", "down for maintenance", "under maintenance", "temporarily unavailable", "503 service unavailable"} {
+					if strings.Contains(lower, maint) {
+						return true
+					}
+				}
+				if title != "" && waveCommonRxLoginTitle.MatchString(strings.TrimSpace(title)) {
+					return true
+				}
+			}
+			if len(rawHTML) < 16384 &&
+				!strings.Contains(lower, "<h1") &&
+				!strings.Contains(lower, "<article") &&
+				!strings.Contains(lower, "<table") {
+				for _, spa := range []string{
+					`<div id="root"></div>`,
+					`<div id="app"></div>`,
+					`<div id="__next"></div>`,
+					`<div id="__nuxt"></div>`,
+					`<app-root></app-root>`,
+					`<ui-view></ui-view>`,
+				} {
+					if strings.Contains(lower, spa) {
+						return true
+					}
+				}
+			}
+			return false
+		},
+	}
 )
 
 // registerBuiltinHTMLModesWave3Schema registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -86,7 +130,7 @@ func Wave3SchemaRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	if !hasJSONLDScriptToken(rawHTML) {
 		return nil
 	}
-	if wave3SchemaHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell(mode, rawHTML, "", baseURL, &wave3SchemaNegShellOpts) {
 		return nil
 	}
 	if !wave3SchemaPassesModePrefilter(mode, rawHTML, baseURL) {
@@ -187,109 +231,6 @@ func wave3SchemaHasCommercePlatformMarkers(rawHTML string) bool {
 		"squarespace",
 		"wixstatic",
 	)
-}
-
-func wave3SchemaIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") ||
-		strings.Contains(uLower, "error=1") ||
-		strings.Contains(uLower, "404.") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx")
-}
-
-func wave3SchemaHasNegativeShell(rawHTML, baseURL string) bool {
-	if wave3SchemaIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"errors.edgesuite.net",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-		"making sure you're not a bot!",
-	} {
-		if strings.Contains(lower, marker) {
-			return true
-		}
-	}
-	title := extractTitleLinearQuick(probe)
-	if title != "" && (wave3SchemaRxNotFoundTitle.MatchString(title) ||
-		wave3SchemaRxMaintTitle.MatchString(title) ||
-		wave3SchemaRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	if len(rawHTML) < 48*1024 {
-		for _, maint := range []string{
-			"scheduled maintenance",
-			"down for maintenance",
-			"under maintenance",
-			"temporarily unavailable",
-			"503 service unavailable",
-		} {
-			if strings.Contains(lower, maint) {
-				return true
-			}
-		}
-		if title != "" && wave3SchemaRxLoginTitle.MatchString(title) {
-			return true
-		}
-	}
-	if len(rawHTML) < 16384 &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") {
-		for _, spa := range []string{
-			`<div id="root"></div>`,
-			`<div id="app"></div>`,
-			`<div id="__next"></div>`,
-			`<div id="__nuxt"></div>`,
-			`<app-root></app-root>`,
-			`<ui-view></ui-view>`,
-		} {
-			if strings.Contains(lower, spa) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // ── Shared JSON-LD Graph & Field Helpers ────────────────────────────────────────────────────────
@@ -520,7 +461,7 @@ func wave3SchemaValidatePrice(raw any) (string, bool) {
 
 func wave3SchemaValidateCurrency(raw string) string {
 	c := strings.ToUpper(strings.TrimSpace(raw))
-	if wave3SchemaRxCurrency3.MatchString(c) {
+	if waveCommonIsCurrency3(c, false) {
 		return c
 	}
 	return ""
@@ -1482,43 +1423,6 @@ func wave3SchemaBalancedElementInners(rawHTML, tagLower string, maxItems int) []
 	return out
 }
 
-func wave3SchemaStripTagsLinear(frag string) string {
-	if strings.IndexByte(frag, '<') < 0 {
-		return html.UnescapeString(frag)
-	}
-	var sb strings.Builder
-	sb.Grow(len(frag) / 2)
-	pos := 0
-	n := len(frag)
-	var noDbl, noSgl bool
-	nextStdComment := -2
-	nextBangComment := -2
-	for pos < n {
-		rel := strings.IndexByte(frag[pos:], '<')
-		if rel < 0 {
-			sb.WriteString(frag[pos:])
-			break
-		}
-		lt := pos + rel
-		if lt > pos {
-			sb.WriteString(frag[pos:lt])
-			sb.WriteByte(' ')
-		}
-		if lt+3 < n && frag[lt+1] == '!' && frag[lt+2] == '-' && frag[lt+3] == '-' {
-			pos = skipHTMLCommentDeclHTMLCached(frag, lt, &nextStdComment, &nextBangComment)
-			continue
-		}
-		tag, ok := scanNextHTMLTagQuoteAwareGo(frag, lt, &noDbl, &noSgl)
-		if !ok || tag.start != lt {
-			sb.WriteByte(frag[lt])
-			pos = lt + 1
-			continue
-		}
-		pos = tag.end
-	}
-	return html.UnescapeString(sb.String())
-}
-
 func wave3SchemaMainOrArticleWords(rawHTML string) int {
 	maxWords := 0
 	for _, tag := range []struct {
@@ -1530,7 +1434,7 @@ func wave3SchemaMainOrArticleWords(rawHTML string) int {
 	} {
 		for _, frag := range wave3SchemaBalancedElementInners(rawHTML, tag.name, tag.limit) {
 			cleaned := stripHTMLDropTagsDeclHTML(frag, wave3SchemaNonProseDropTags)
-			words := countWordsSchemaGo(wave3SchemaStripTagsLinear(cleaned))
+			words := countWordsSchemaGo(html.UnescapeString(waveCommonStripHTMLTags(stripHtmlCommentsLinearGo(cleaned, false), true)))
 			if words > maxWords {
 				maxWords = words
 				if maxWords >= wave3SchemaSoftwareAppArticleMinWords {

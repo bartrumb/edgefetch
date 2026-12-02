@@ -48,7 +48,7 @@ func runWave2bStatusChangelogCMSHTMLMode(mode string, ctx *htmlExtractContextDec
 	default:
 		return nil
 	}
-	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || isHelpCenterNegativeTitleDeclHTML(res.Title)) {
+	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || waveCommonIsNegativeTitle(res.Title, &wave2bHelpCenterNegShellOpts.Title)) {
 		return nil
 	}
 	return res
@@ -60,7 +60,7 @@ func runWave2bStatusChangelogCMSHTMLMode(mode string, ctx *htmlExtractContextDec
 
 func formatStatusPagePackJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, okObj := parsed.(map[string]any)
-	if !okObj || isWave2bJSONErrorObject(obj) {
+	if !okObj || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -699,7 +699,7 @@ func formatChangelogRoadmapJSON(parsed any, origURL string) (*DeclarativeFormatt
 	case []any:
 		rawItems = tv
 	case map[string]any:
-		if isWave2bJSONErrorObject(tv) {
+		if waveCommonIsJSONError(tv, &wave2bJSONErrorOpts) {
 			return nil, false
 		}
 		title = SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(tv["title"]), jsonScalarToString(tv["name"])), 240)
@@ -1406,7 +1406,7 @@ func runLaunchNotesHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 
 func formatHeadlessCMSDoc(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, okObj := parsed.(map[string]any)
-	if !okObj || isWave2bJSONErrorObject(obj) {
+	if !okObj || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1725,7 +1725,7 @@ func normalizeHubDBTimestamp(v any) string {
 
 func formatHubSpotHubDBJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, okObj := parsed.(map[string]any)
-	if !okObj || isWave2bJSONErrorObject(obj) {
+	if !okObj || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	if strings.EqualFold(jsonScalarToString(obj["status"]), "error") {
@@ -1858,7 +1858,7 @@ func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 		headProbe = headProbe[:65536]
 	}
 	rawTitle := extractTitleLinearQuick(headProbe)
-	if strings.Contains(probe, "page_id") && reWave2bHubSpotZeroPageID.MatchString(probe) && (strings.TrimSpace(rawTitle) == "" || isHelpCenterNegativeTitleDeclHTML(rawTitle)) {
+	if strings.Contains(probe, "page_id") && reWave2bHubSpotZeroPageID.MatchString(probe) && (strings.TrimSpace(rawTitle) == "" || waveCommonIsNegativeTitle(rawTitle, &wave2bHelpCenterNegShellOpts.Title)) {
 		return nil
 	}
 

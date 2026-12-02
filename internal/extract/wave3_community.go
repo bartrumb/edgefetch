@@ -18,16 +18,62 @@ const (
 )
 
 var (
-	wave3CommRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|we'?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|making\s+sure\s+you(?:'|&#39;|&#x27;)?re\s+not\s+a\s+bot!?)(?:\b|$)`)
-	wave3CommRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3CommRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3CommRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|member\s+login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|account\s+login)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave3CommRxGenericHead   = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|calendar|news|events|menu|navigation|wrong\s+document\s+context!?|athlinks|misskey)$`)
-	wave3CommRxISODate       = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}| \d{2}:\d{2})`)
-	wave3CommRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}:\d{2}))?$`)
-	wave3CommRxASPNetDate    = newLazyRegexp(`^/Date\((-?\d+)([+-]\d{4})?\)/$`)
-	wave3CommRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
-	wave3CommRxTitleSep      = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
+	wave3CommRxASPNetDate = newLazyRegexp(`^/Date\((-?\d+)([+-]\d{4})?\)/$`)
+	wave3CommRxTitleSep   = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
+
+	wave3CommTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"forbidden"},
+		ExtraGenericTitles: []string{
+			"search", "calendar", "news", "events", "menu", "navigation",
+			"wrong document context", "wrong document context!", "athlinks", "misskey",
+		},
+	}
+	wave3CommNegShellOpts = waveNegativeShellOpts{
+		AllowEmptyRawHTML:       true,
+		ConditionalMaintMaxB:    48 * 1024,
+		CheckLoginTitleMaxBytes: 48 * 1024,
+		CheckPasswordWall:       true,
+		PasswordRequireSmall:    true,
+		PasswordExemptMarkers:   []string{"wagadgetevents", "wagadgetupcomingevents", "wagadgetmemberdirectory", "mn-content", "novi-content-wrapper"},
+		SPAShellMaxBytes:        -1,
+		URL: waveNegativeURLOpts{
+			RejectError1:       true,
+			Reject404Dot:       true,
+			RejectErrorAspx:    true,
+			RejectLoginPaths:   true,
+			RejectSigninSignup: true,
+			ExtraURLSubstrings: []string{"/sys/login"},
+		},
+		Title: wave3CommTitleOpts,
+		HardBodyMarkers: []string{
+			"window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident",
+			`id="anubis_version"`, `id="anubis_challenge"`, "/.within.website/x/xess/",
+			"making sure you're not a bot!", "making sure you&#39;re not a bot!",
+		},
+		CustomCheck: func(_ string, rawHTML, probeLower, _ string, _ string, _ bool) bool {
+			if len(rawHTML) >= 24*1024 {
+				return false
+			}
+			probe := rawHTML
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			if hasJSONLDScriptToken(probe) || strings.Contains(probeLower, "data-page=") {
+				return false
+			}
+			if strings.Contains(probeLower, "<table") || strings.Contains(probeLower, "<article") {
+				return false
+			}
+			return wave3CommContainsAny(probeLower,
+				`<div id="root"></div>`, `<div id='root'></div>`,
+				`<div id="app"></div>`, `<div id='app'></div>`,
+				`<div id="__next"></div>`, `<div id="__nuxt"></div>`,
+				`<div id="misskey_app"></div>`, `<app-root></app-root>`, `<ui-view></ui-view>`,
+				`<meta name="fragment" content="!"`, "isnotprerender=!1",
+			)
+		},
+	}
+	wave3CommFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3CommMaxRecords}
 )
 
 // registerBuiltinHTMLModesWave3Community registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
@@ -160,7 +206,7 @@ func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 	if !wave3CommMatchesModePrefilter(mode, rawHTML) {
 		return nil
 	}
-	if wave3CommHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave3CommNegShellOpts) {
 		return nil
 	}
 	var res *DeclarativePostFetchResult
@@ -218,7 +264,7 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3CommFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3CommFinalizeOpts), true
 }
 
 // FormatWave3CommunityJSONMode formats a Category E Community JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -236,67 +282,6 @@ func FormatWave3CommunityJSONMode(mode string, raw []byte, params map[string]str
 
 // ── Shared Hygiene & Parsing Helpers ──────────────────────────────────────────────────────────────
 
-func wave3CommIntPtr(v int) *int    { return &v }
-func wave3CommBoolPtr(v bool) *bool { return &v }
-
-func wave3CommFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3CommMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3CommIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3CommMaxRecords]
-		doc.Returned = wave3CommIntPtr(len(doc.Records))
-		doc.Truncated = wave3CommBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
-func wave3CommIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "/sys/login") ||
-		strings.Contains(uLower, "error=true") ||
-		strings.Contains(uLower, "error=1") ||
-		strings.Contains(uLower, "404.") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.HasSuffix(pathOnly, "/signin") ||
-		strings.HasSuffix(pathOnly, "/sign-in") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
 func wave3CommLowerProbe(rawHTML string, maxBytes int) string {
 	if len(rawHTML) > maxBytes {
 		rawHTML = rawHTML[:maxBytes]
@@ -311,91 +296,6 @@ func wave3CommContainsAny(lower string, needles ...string) bool {
 		}
 	}
 	return false
-}
-
-func wave3CommHasNegativeShell(rawHTML, baseURL string) bool {
-	if wave3CommIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	// WAF, Cloudflare, Anubis PoW, and access-denied interstitials
-	if wave3CommContainsAny(lower,
-		"cf-browser-verification",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"errors.edgesuite.net",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-		`id="anubis_version"`,
-		`id="anubis_challenge"`,
-		"/.within.website/x/xess/",
-		"making sure you're not a bot!",
-		"making sure you&#39;re not a bot!",
-	) {
-		return true
-	}
-	if !hasJSONLDScriptToken(probe) && !strings.Contains(lower, "data-page=") &&
-		wave3CommContainsAny(lower, "scheduled maintenance", "down for maintenance", "under maintenance", "temporarily unavailable", "503 service unavailable") &&
-		len(rawHTML) < 48*1024 {
-		return true
-	}
-	title := wave3CommCleanText(extractTitleLinearQuick(probe))
-	if title != "" && (wave3CommRxNotFoundTitle.MatchString(title) || wave3CommRxMaintTitle.MatchString(title) || wave3CommRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	if title != "" && wave3CommRxLoginTitle.MatchString(title) && !hasJSONLDScriptToken(probe) && len(rawHTML) < 48*1024 {
-		return true
-	}
-	if len(rawHTML) < 32*1024 && !hasJSONLDScriptToken(probe) && !strings.Contains(lower, "data-page=") &&
-		wave3CommContainsAny(lower, `name="samlrequest"`, `name="samlresponse"`, `<input type="password"`, `type='password'`) &&
-		!wave3CommContainsAny(lower, "wagadgetevents", "wagadgetupcomingevents", "wagadgetmemberdirectory", "mn-content", "novi-content-wrapper") {
-		return true
-	}
-	// Empty unhydrated CSR SPA shells (including Athlinks/ACTIVE <meta name="fragment" content="!"> and Misskey SPA shell)
-	hasInertia := strings.Contains(lower, "data-page=")
-	hasJSONLD := hasJSONLDScriptToken(probe)
-	if len(rawHTML) < 24*1024 && !hasJSONLD && !hasInertia {
-		isSpaShell := wave3CommContainsAny(lower,
-			`<div id="root"></div>`,
-			`<div id='root'></div>`,
-			`<div id="app"></div>`,
-			`<div id='app'></div>`,
-			`<div id="__next"></div>`,
-			`<div id="__nuxt"></div>`,
-			`<div id="misskey_app"></div>`,
-			`<app-root></app-root>`,
-			`<ui-view></ui-view>`,
-		) || (strings.Contains(lower, `<meta name="fragment" content="!"`) && !strings.Contains(lower, "<table") && !strings.Contains(lower, "<article")) ||
-			(strings.Contains(lower, "isnotprerender=!1") && !strings.Contains(lower, "<table") && !strings.Contains(lower, "<article"))
-		if isSpaShell && !strings.Contains(lower, "<table") && !strings.Contains(lower, "<article") {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3CommCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = stripTagsInlineLinear(s)
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave3CommRxSpace.ReplaceAllString(s, " "))
 }
 
 func wave3CommFragToMD(frag, baseURL string) string {
@@ -470,17 +370,17 @@ func wave3CommNormalizeDate(raw string) string {
 	if strings.HasPrefix(s, "/Date(") {
 		return wave3CommParseASPNetDate(s)
 	}
-	if m := wave3CommRxISODate.FindStringSubmatch(s); len(m) == 2 {
-		return m[1]
+	if ymd, ok := waveCommonMatchISODatePrefix(s, false); ok {
+		return ymd
 	}
-	if m := wave3CommRxSlashDate.FindStringSubmatch(s); len(m) >= 4 {
-		mo, errMo := strconv.Atoi(m[1])
-		dy, errDy := strconv.Atoi(m[2])
-		yr, errYr := strconv.Atoi(m[3])
+	if mm, dd, yyyy, hhmm, ok := waveCommonParseUSSlashDate(s, true); ok {
+		mo, errMo := strconv.Atoi(mm)
+		dy, errDy := strconv.Atoi(dd)
+		yr, errYr := strconv.Atoi(yyyy)
 		if errMo == nil && errDy == nil && errYr == nil && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			iso := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
-			if len(m) >= 5 && m[4] != "" {
-				return iso + " " + m[4]
+			if hhmm != "" {
+				return iso + " " + hhmm
 			}
 			return iso
 		}
@@ -508,35 +408,6 @@ func wave3CommFormatPrice(raw any) string {
 		if f, err := strconv.ParseFloat(s, 64); err == nil && f >= 0 {
 			return fmt.Sprintf("$%.2f", f)
 		}
-	}
-	return ""
-}
-
-func wave3CommResolveURL(rawRef, baseURL string) string {
-	ref := strings.TrimSpace(stdhtml.UnescapeString(rawRef))
-	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(strings.ToLower(ref), "javascript:") || strings.HasPrefix(strings.ToLower(ref), "mailto:") {
-		return ""
-	}
-	u, err := url.Parse(ref)
-	if err != nil {
-		return ""
-	}
-	if u.IsAbs() {
-		if u.Scheme == "https" || u.Scheme == "http" {
-			return u.String()
-		}
-		return ""
-	}
-	if baseURL == "" {
-		return ""
-	}
-	b, err := url.Parse(baseURL)
-	if err != nil {
-		return ""
-	}
-	res := b.ResolveReference(u)
-	if res.Scheme == "https" || res.Scheme == "http" {
-		return res.String()
 	}
 	return ""
 }
@@ -577,42 +448,6 @@ func wave3CommExtractAttr(tag, attrName string) string {
 		return rest[:end]
 	}
 	return rest
-}
-
-func wave3CommExtractMeta(rawHTML, key string) string {
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	target := strings.ToLower(key)
-	pos := 0
-	for pos < len(probe) {
-		idx := indexFoldASCIIExtract(probe[pos:], "<meta")
-		if idx < 0 {
-			break
-		}
-		start := pos + idx
-		end := strings.IndexByte(probe[start:], '>')
-		if end < 0 {
-			break
-		}
-		tag := probe[start : start+end+1]
-		pos = start + end + 1
-		lowTag := asciiLowerExtractString(tag)
-		if !strings.Contains(lowTag, target) {
-			continue
-		}
-		nameVal := wave3CommExtractAttr(tag, "property")
-		if nameVal == "" {
-			nameVal = wave3CommExtractAttr(tag, "name")
-		}
-		if strings.EqualFold(nameVal, key) {
-			if content := wave3CommCleanText(wave3CommExtractAttr(tag, "content")); content != "" {
-				return content
-			}
-		}
-	}
-	return ""
 }
 
 type wave3CommTagMatch struct {
@@ -691,15 +526,15 @@ func wave3CommExtractBestHeadingAndSite(rawHTML string) (string, string) {
 	if len(probe) > 128*1024 {
 		probe = probe[:128*1024]
 	}
-	pageTitle := wave3CommCleanText(extractTitleLinearQuick(probe))
-	ogTitle := wave3CommExtractMeta(probe, "og:title")
-	siteName := wave3CommExtractMeta(probe, "og:site_name")
+	pageTitle := waveCommonCleanText(extractTitleLinearQuick(probe))
+	ogTitle := waveCommonExtractMetaBounded(probe, "og:title")
+	siteName := waveCommonExtractMetaBounded(probe, "og:site_name")
 
 	h1 := ""
 	for _, m := range wave3CommScanTags(probe, 80) {
 		if m.Tag == "h1" {
-			cand := wave3CommCleanText(m.Inner)
-			if cand != "" && !wave3CommRxGenericHead.MatchString(cand) && len(cand) <= 220 {
+			cand := waveCommonCleanText(m.Inner)
+			if cand != "" && !waveCommonIsGenericTitle(cand, &wave3CommTitleOpts) && len(cand) <= 220 {
 				h1 = cand
 				break
 			}
@@ -711,7 +546,7 @@ func wave3CommExtractBestHeadingAndSite(rawHTML string) (string, string) {
 		parts := wave3CommRxTitleSep.Split(cleanedPage, 4)
 		for _, p := range parts {
 			cand := strings.TrimSpace(p)
-			if cand != "" && !wave3CommRxGenericHead.MatchString(cand) {
+			if cand != "" && !waveCommonIsGenericTitle(cand, &wave3CommTitleOpts) {
 				cleanedPage = cand
 				break
 			}
@@ -796,10 +631,10 @@ func wave3CommExtractAnchorLinks(rawHTML, baseURL string, pathNeedles []string, 
 		if closeIdx < 0 || closeIdx > 2048 {
 			continue
 		}
-		inner := wave3CommCleanText(scan[pos : pos+closeIdx])
+		inner := waveCommonCleanText(scan[pos : pos+closeIdx])
 		pos += closeIdx + 4
 		href := wave3CommExtractAttr(openTag, "href")
-		resolved := wave3CommResolveURL(href, baseURL)
+		resolved := waveCommonResolveHTTPURL(href, baseURL, false)
 		if resolved == "" || seen[resolved] {
 			continue
 		}
@@ -838,14 +673,14 @@ func wave3CommExtractDOMSnippets(rawHTML string, maxSnippets int) (headings []st
 	}
 	seen := make(map[string]bool)
 	for _, m := range wave3CommScanTags(scan, 260) {
-		txt := wave3CommCleanText(m.Inner)
+		txt := waveCommonCleanText(m.Inner)
 		if len(txt) < 4 || len(txt) > 800 || seen[txt] {
 			continue
 		}
 		seen[txt] = true
 		switch m.Tag {
 		case "h1", "h2", "h3":
-			if !wave3CommRxGenericHead.MatchString(txt) && len(headings) < maxSnippets {
+			if !waveCommonIsGenericTitle(txt, &wave3CommTitleOpts) && len(headings) < maxSnippets {
 				headings = append(headings, txt)
 			}
 		case "p", "article":
@@ -909,7 +744,7 @@ func wave3CommExtractWildApricotHTML(rawHTML, baseURL, extractorID string) *Decl
 	if title == "" {
 		title = "Wild Apricot Portal"
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	var records []map[string]any
 	var links []string
@@ -929,7 +764,7 @@ func wave3CommExtractWildApricotHTML(rawHTML, baseURL, extractorID string) *Decl
 			}
 			for _, m := range wave3CommScanTags(blk, 40) {
 				if m.Tag == "p" || m.Tag == "li" {
-					txt := wave3CommCleanText(m.Inner)
+					txt := waveCommonCleanText(m.Inner)
 					if len(txt) >= 18 && len(eventLines) < 20 {
 						eventLines = append(eventLines, "- "+escapeDeclMarkdownBrackets(txt))
 					}
@@ -943,7 +778,7 @@ func wave3CommExtractWildApricotHTML(rawHTML, baseURL, extractorID string) *Decl
 		for _, blk := range wave3CommExtractBalancedDivsByClass(rawHTML, cls, 5) {
 			for _, m := range wave3CommScanTags(blk, 60) {
 				if m.Tag == "tr" || m.Tag == "li" || m.Tag == "p" {
-					txt := wave3CommCleanText(m.Inner)
+					txt := waveCommonCleanText(m.Inner)
 					if len(txt) >= 8 && len(txt) <= 240 && len(records) < wave3CommMaxRecords {
 						records = append(records, map[string]any{"kind": "member", "entry": txt})
 						memberLines = append(memberLines, "- "+escapeDeclMarkdownBrackets(txt))
@@ -1018,7 +853,7 @@ func wave3CommExtractAssociationAMSHTML(rawHTML, baseURL, extractorID string) *D
 	if title == "" {
 		title = platform + " Association Portal"
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	var records []map[string]any
 	var links []string
@@ -1262,7 +1097,7 @@ func wave3CommExtractRunSignupHTML(rawHTML, baseURL, extractorID string) *Declar
 		return res
 	}
 	title, _ := wave3CommExtractBestHeadingAndSite(rawHTML)
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	_, paras, _ := wave3CommExtractDOMSnippets(rawHTML, 10)
 	if title == "" || (desc == "" && len(paras) == 0) {
 		return nil
@@ -1454,7 +1289,7 @@ func wave3CommExtractBikeRegUSACyclingHTML(rawHTML, baseURL, extractorID string)
 		return nil
 	}
 	title, _ := wave3CommExtractBestHeadingAndSite(rawHTML)
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	_, paras, listItems := wave3CommExtractDOMSnippets(rawHTML, 12)
 	if title == "" || (desc == "" && len(paras) == 0 && len(listItems) == 0) {
 		return nil
@@ -1632,7 +1467,7 @@ func wave3CommExtractRaceResultsPackHTML(rawHTML, baseURL, extractorID string) *
 	if wave3CommContainsAny(lowerProbe, "athlete-result", "race-results", "results-table", "<table") {
 		for _, m := range wave3CommScanTags(rawHTML, 120) {
 			if m.Tag == "tr" {
-				txt := wave3CommCleanText(m.Inner)
+				txt := waveCommonCleanText(m.Inner)
 				if len(txt) >= 8 && len(txt) <= 260 && len(records) < wave3CommMaxRecords {
 					records = append(records, map[string]any{"row": txt})
 					rowsMD = append(rowsMD, "- "+escapeDeclMarkdownBrackets(txt))
@@ -1642,7 +1477,7 @@ func wave3CommExtractRaceResultsPackHTML(rawHTML, baseURL, extractorID string) *
 	}
 	for _, cls := range []string{"athlete-result", "race-results", "event-details"} {
 		for _, blk := range wave3CommExtractBalancedDivsByClass(rawHTML, cls, 15) {
-			txt := wave3CommCleanText(blk)
+			txt := waveCommonCleanText(blk)
 			if len(txt) >= 12 && len(txt) <= 300 && len(records) < wave3CommMaxRecords {
 				records = append(records, map[string]any{"entry": txt})
 				rowsMD = append(rowsMD, "- "+escapeDeclMarkdownBrackets(txt))
@@ -1657,7 +1492,7 @@ func wave3CommExtractRaceResultsPackHTML(rawHTML, baseURL, extractorID string) *
 	if title == "" {
 		title = "Race Results"
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	bullets := []string{"- **Platform**: Endurance Race Results"}
 	if siteName != "" {
 		bullets = append(bullets, "- **Site**: "+escapeDeclMarkdownBrackets(siteName))
@@ -1957,7 +1792,7 @@ func wave3CommExtractLemmyHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	if title == "" {
 		title = "Lemmy Discussion"
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	_, paras, listItems := wave3CommExtractDOMSnippets(rawHTML, 15)
 	if desc == "" && len(paras) == 0 && len(listItems) == 0 {
 		return nil
@@ -2197,9 +2032,9 @@ func wave3CommExtractPeerTubeHTML(rawHTML, baseURL, extractorID string) *Declara
 	if title == "" {
 		return nil
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	if desc == "" {
-		desc = wave3CommExtractMeta(rawHTML, "og:description")
+		desc = waveCommonExtractMetaBounded(rawHTML, "og:description")
 	}
 	if desc == "" {
 		return nil
@@ -2367,12 +2202,12 @@ func wave3CommExtractFediversePackHTML(rawHTML, baseURL, extractorID string) *De
 	if title == "" {
 		title = "Mbin / Kbin Thread"
 	}
-	desc := wave3CommExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	var records []map[string]any
 	var comments []string
 	for _, blk := range wave3CommExtractBalancedDivsByClass(rawHTML, "entry-comment", 20) {
-		txt := wave3CommCleanText(blk)
+		txt := waveCommonCleanText(blk)
 		if len(txt) >= 8 && len(txt) <= 600 && len(records) < wave3CommMaxRecords {
 			records = append(records, map[string]any{"kind": "comment", "text": txt})
 			comments = append(comments, "- "+escapeDeclMarkdownBrackets(txt))

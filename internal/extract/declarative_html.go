@@ -147,7 +147,7 @@ func (ctx *htmlExtractContextDeclHTML) getLowerProbe200K() string {
 
 func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
 	if !ctx.helpCenterNegChecked {
-		ctx.helpCenterNegResult = hasHelpCenterNegativeShellWithLowerDeclHTML(ctx.rawHTML, ctx.baseURL, ctx.getLowerProbe64K())
+		ctx.helpCenterNegResult = waveCommonHasNegativeShell("", ctx.rawHTML, ctx.getLowerProbe64K(), ctx.baseURL, &wave2bHelpCenterNegShellOpts)
 		ctx.helpCenterNegChecked = true
 	}
 	return ctx.helpCenterNegResult
@@ -155,7 +155,17 @@ func (ctx *htmlExtractContextDeclHTML) getHelpCenterNeg() bool {
 
 func (ctx *htmlExtractContextDeclHTML) getCommunityNeg() bool {
 	if !ctx.communityNegChecked {
-		ctx.communityNegResult = hasCommunityNegativeShellCtx(ctx)
+		if ctx.getHelpCenterNeg() {
+			ctx.communityNegResult = true
+		} else {
+			probe := ctx.rawHTML
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			lower := ctx.getLowerProbe64K()
+			ctx.communityNegResult = isCommunityErrorTitle(extractTitleLinearQuick(probe)) ||
+				(strings.Contains(lower, "just a moment...") && strings.Contains(lower, "cloudflare"))
+		}
 		ctx.communityNegChecked = true
 	}
 	return ctx.communityNegResult
@@ -4590,14 +4600,15 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		out = runSitecoreJSSHTMLExtractorDeclHTML(ctx, extractorID)
 	case "giant_liv_html":
 		out = runGiantLivHTMLExtractorDeclHTML(ctx, extractorID)
-	case "algolia_html", "searchspring_html", "bazaarvoice_html", "powerreviews_html",
-		"yotpo_html", "stockist_html", "storemapper_html", "storerocket_html",
-		"yext_locator_html", "khoros_html", "statuspage_html", "aem_html",
-		"arc_xp_html", "townnews_blox_html":
+	case "aem_html", "algolia_html", "bazaarvoice_html", "bloomreach_discovery_html",
+		"constructor_io_html", "coveo_html", "dealer_locator_pack_html", "judgeme_html",
+		"klevu_html", "okendo_html", "powerreviews_html", "searchspring_html",
+		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
+		"storerocket_html", "yext_locator_html", "yotpo_html":
+		return runCompanionNoOpHTML()
+	case "khoros_html", "statuspage_html", "arc_xp_html", "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
-	case "constructor_io_html", "bloomreach_discovery_html", "klevu_html", "coveo_html",
-		"small_search_html", "okendo_html", "judgeme_html", "stamped_loox_junip_html",
-		"trustpilot_html", "dealer_locator_pack_html",
+	case "trustpilot_html",
 		"bike_index_html", "specialized_html", "outdoor_retail_specs_html",
 		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
 		"freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",

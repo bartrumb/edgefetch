@@ -16,16 +16,28 @@ const (
 )
 
 var (
-	reWave2bHCNotFoundTitle     = newLazyRegexp(`(?i)(?:^|\s*[|\x{2013}\x{2014}:\x{00b7}\x{2022}]\s*|\s+-\s*)(?:404(?:\s*(?:(?:page|article)\s+)?not\s+found|\s*error)?|(?:http\s+)?403(?:\s*forbidden)?|forbidden|(?:page|article)\s+not\s+found|not\s+found|access\s+denied|error\s*40[34]|not\s+permitted)(?:\s*[.!?]?\s*$|\s*[|\x{2013}\x{2014}\x{00b7}\x{2022}]\s*|\s+-\s*)|oops!\s*page\s+not\s+found|uh\s+oh\.\s*that\s+page\s+doesn.?t\s+exist|doesn.?t\s+exist\s*\(404\)|\(404\)(?:\s*[.!?]?\s*$|\s*[|\-\x{2013}\x{2014}:\x{00b7}\x{2022}])|4o.?4!|\battention\s+required\b|\bjust\s+a\s+moment\b`)
 	reWave2bHCExactErrorHeading = newLazyRegexp(`(?i)^(?:404(?:\s*[-|:\x{2013}\x{2014}]\s*(?:(?:page|article)\s+)?not\s+found|\s*(?:(?:page|article)\s+)?not\s+found|\s*error)?|403(?:\s*[-|:\x{2013}\x{2014}]\s*forbidden|\s+forbidden)?|forbidden|(?:page|article)\s+not\s+found|not\s+found|access\s+denied|error\s*40[34]|4o.?4!?)[.!?]?$`)
-	reWave2bHCMaintTitle        = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|503\s+service)`)
-	reWave2bHCErrorTitle        = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error)(?:\s*[|\x{2013}\x{2014}]\s*.*|\s+-\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	reWave2bHCLoginTitle        = newLazyRegexp(`(?i)(?:^|\b)(?:helpjuice\s+login|log\s+in\s+to\s+atlassian|sign\s+in\s*[-|:]|login\s*[-|:]|welcome\s+back!)(?:\b|$)`)
-	reWave2bHCDatePrefix        = newLazyRegexp(`(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*`)
-	reWave2bHCTZAbbrev          = newLazyRegexp(`\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$`)
-	reWave2bHCHelpjuiceDate     = newLazyRegexp(`(?i)\b(\d{1,2}/\d{1,2}/\d{4}(?:\s+\d{1,2}:\d{2}\s*(?:am|pm))?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},\s*\d{4})\b`)
-	reWave2bHCD360Date          = newLazyRegexp(`(?i)(?:Updated|Published)\s+on\s+([A-Za-z]+\s+\d{1,2},\s*\d{4})`)
-	reWave2bHCAtTime            = newLazyRegexp(`(?i)\s+at\s+`)
+
+	wave2bHelpCenterNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			ExtraURLSubstrings: []string{
+				"/not-authorized", "/users/sign_in", "/s/login", "/login/normal/",
+				"/support/login-verification", "nav_to.do", "login.do", "ec=302",
+			},
+			ExtraPathSuffixes: []string{"/login"},
+		},
+		Title: waveNegativeTitleOpts{
+			HelpCenterStrictTitle: true,
+		},
+		GatePermissionOnDOM:  true,
+		ExtraRichBodyMarkers: []string{"d360-article"},
+		SPAShellMaxBytes:     4096,
+	}
+	reWave2bHCDatePrefix    = newLazyRegexp(`(?i)^(?:modified\s+on|last\s+modified\s+on|updated\s+on|published\s+on|last\s+updated)\s*:\s*`)
+	reWave2bHCTZAbbrev      = newLazyRegexp(`\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$`)
+	reWave2bHCHelpjuiceDate = newLazyRegexp(`(?i)\b(\d{1,2}/\d{1,2}/\d{4}(?:\s+\d{1,2}:\d{2}\s*(?:am|pm))?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},\s*\d{4})\b`)
+	reWave2bHCD360Date      = newLazyRegexp(`(?i)(?:Updated|Published)\s+on\s+([A-Za-z]+\s+\d{1,2},\s*\d{4})`)
+	reWave2bHCAtTime        = newLazyRegexp(`(?i)\s+at\s+`)
 )
 
 func formatWave2bHelpCenterJSONMode(mode string, parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -64,7 +76,7 @@ func runWave2bHelpCenterHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, e
 	default:
 		return nil
 	}
-	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || isHelpCenterNegativeTitleDeclHTML(res.Title)) {
+	if res != nil && (isHelpCenterExactErrorHeading(res.Title) || waveCommonIsNegativeTitle(res.Title, &wave2bHelpCenterNegShellOpts.Title)) {
 		return nil
 	}
 	return res
@@ -76,16 +88,6 @@ func isHelpCenterExactErrorHeading(s string) bool {
 		return false
 	}
 	return reWave2bHCExactErrorHeading.MatchString(clean)
-}
-
-func isHelpCenterNegativeTitleDeclHTML(title string) bool {
-	if title == "" {
-		return false
-	}
-	return reWave2bHCMaintTitle.MatchString(title) ||
-		reWave2bHCErrorTitle.MatchString(title) ||
-		reWave2bHCLoginTitle.MatchString(title) ||
-		reWave2bHCNotFoundTitle.MatchString(title)
 }
 
 func isHelpCenterTitleNodeInSVG(node *HTMLNode) bool {
@@ -130,7 +132,7 @@ func hasHelpCenterErrorHeadingInDoc(doc *HTMLDoc) bool {
 			continue
 		}
 		pageTitle := SanitizeSchemaPlainField(t.Text(), 280)
-		if isHelpCenterNegativeTitleDeclHTML(pageTitle) || isHelpCenterExactErrorHeading(pageTitle) {
+		if waveCommonIsNegativeTitle(pageTitle, &wave2bHelpCenterNegShellOpts.Title) || isHelpCenterExactErrorHeading(pageTitle) {
 			return true
 		}
 	}
@@ -152,44 +154,6 @@ func hasHelpCenterErrorHeadingInDoc(doc *HTMLDoc) bool {
 		}
 	}
 	return false
-}
-
-func hasHelpCenterNegativeURLDeclHTML(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/not-authorized") ||
-		strings.Contains(uLower, "/users/sign_in") ||
-		strings.Contains(uLower, "/s/login") ||
-		strings.Contains(uLower, "/login/normal/") ||
-		strings.Contains(uLower, "/support/login-verification") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "nav_to.do") ||
-		strings.Contains(uLower, "login.do") ||
-		strings.Contains(uLower, "error=true") ||
-		strings.Contains(uLower, "ec=302") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/login")
 }
 
 func stripHelpCenterCourtesyPrefix(low string) string {
@@ -425,55 +389,6 @@ func hasNonErrorHelpCenterBodyDOM(rawHTML string) bool {
 				}
 			}
 		}
-	}
-	return false
-}
-
-func hasHelpCenterNegativeShellWithLowerDeclHTML(rawHTML, baseURL, preLower64K string) bool {
-	if len(rawHTML) == 0 {
-		return true
-	}
-	if hasHelpCenterNegativeURLDeclHTML(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := preLower64K
-	if lower == "" {
-		lower = asciiLowerExtractString(probe)
-	}
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "attention required! | cloudflare") {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if isHelpCenterNegativeTitleDeclHTML(title) {
-		return true
-	}
-	if strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "you do not have permission to access") {
-		visibleLower := asciiLowerExtractString(stripScriptsStylesNoscriptDeclHTML(probe))
-		if (strings.Contains(visibleLower, "you don't have permission to access") ||
-			strings.Contains(visibleLower, "you do not have permission to access")) && !hasNonErrorHelpCenterBodyDOM(rawHTML) {
-			return true
-		}
-	}
-	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") &&
-		!strings.Contains(lower, "__next_data__") &&
-		!strings.Contains(lower, "d360-article") {
-		return true
 	}
 	return false
 }
@@ -1091,7 +1006,7 @@ func runIntercomHelpHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *D
 	ogTitle := ""
 	ogSite := ""
 	pageTitle := extractTitleLinearQuick(slice)
-	if isHelpCenterNegativeTitleDeclHTML(pageTitle) || isHelpCenterExactErrorHeading(pageTitle) {
+	if waveCommonIsNegativeTitle(pageTitle, &wave2bHelpCenterNegShellOpts.Title) || isHelpCenterExactErrorHeading(pageTitle) {
 		return nil
 	}
 
@@ -2155,7 +2070,7 @@ func runSalesforceKnowledgeHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 // #49 confluence-public (JSON + SSR HTML)
 func formatConfluencePublicJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil || isWave2bJSONErrorObject(obj) {
+	if !ok || obj == nil || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	if msg := strings.ToLower(jsonScalarToString(obj["message"])); msg != "" &&
@@ -2346,7 +2261,7 @@ func runConfluencePublicHTML(ctx *htmlExtractContextDeclHTML, extractorID string
 		}
 	}
 	pageMetaTitle := SanitizeSchemaPlainField(doc.AttrOf(`meta[name="ajs-page-title"]`, "content"), 280)
-	if isHelpCenterNegativeTitleDeclHTML(pageMetaTitle) || isHelpCenterExactErrorHeading(pageMetaTitle) {
+	if waveCommonIsNegativeTitle(pageMetaTitle, &wave2bHelpCenterNegShellOpts.Title) || isHelpCenterExactErrorHeading(pageMetaTitle) {
 		return nil
 	}
 	siteMetaTitle := SanitizeSchemaPlainField(doc.AttrOf(`meta[name="ajs-site-title"]`, "content"), 160)
@@ -2678,7 +2593,7 @@ func renderNotionRawPlain(raw any) string {
 
 func formatNotionPublicSiteJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil || isWave2bJSONErrorObject(obj) {
+	if !ok || obj == nil || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	rawBlocks, okBlocks := getByDotPath(obj, "recordMap.block").(map[string]any)

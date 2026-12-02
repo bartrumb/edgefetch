@@ -18,8 +18,6 @@ const (
 	wave2aCompactRecordChars = 400
 )
 
-var reISODatePrefixWave2a = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-
 // ExtractSlugTitleFromURL derives an honest human-readable fallback title from the URL path slug or hostname.
 func ExtractSlugTitleFromURL(rawURL string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
@@ -65,7 +63,7 @@ func normalizeISODateWave2a(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if reISODatePrefixWave2a.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
 			return ""
 		}
@@ -192,9 +190,9 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "yotpo_reviews":
 		return formatYotpoReviewsJSON(parsed, origURL)
 	case "stockist_locations":
-		return formatStockistLocationsJSON(parsed, origURL)
+		return formatLocatorEnvelopeJSON(parsed, origURL, "locations", "stores")
 	case "storemapper_locations":
-		return formatStoremapperLocationsJSON(parsed, origURL)
+		return formatLocatorEnvelopeJSON(parsed, origURL, "stores", "locations")
 	case "storerocket_locations":
 		return formatStoreRocketLocationsJSON(parsed, origURL)
 	case "yext_locator":
@@ -876,31 +874,16 @@ func formatLocationsCommon(rawLocs []any, origURL string) (*DeclarativeFormatted
 	return outDoc, true
 }
 
-func formatStockistLocationsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
+func formatLocatorEnvelopeJSON(parsed any, origURL, primaryKey, secondaryKey string) (*DeclarativeFormattedDoc, bool) {
 	switch v := parsed.(type) {
 	case []any:
 		return formatLocationsCommon(v, origURL)
 	case map[string]any:
-		if locs, ok := v["locations"].([]any); ok {
-			return formatLocationsCommon(locs, origURL)
+		if items, ok := v[primaryKey].([]any); ok {
+			return formatLocationsCommon(items, origURL)
 		}
-		if stores, ok := v["stores"].([]any); ok {
-			return formatLocationsCommon(stores, origURL)
-		}
-	}
-	return nil, false
-}
-
-func formatStoremapperLocationsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch v := parsed.(type) {
-	case []any:
-		return formatLocationsCommon(v, origURL)
-	case map[string]any:
-		if stores, ok := v["stores"].([]any); ok {
-			return formatLocationsCommon(stores, origURL)
-		}
-		if locs, ok := v["locations"].([]any); ok {
-			return formatLocationsCommon(locs, origURL)
+		if items, ok := v[secondaryKey].([]any); ok {
+			return formatLocationsCommon(items, origURL)
 		}
 	}
 	return nil, false
@@ -1606,15 +1589,6 @@ func formatTownNewsBloxJSON(parsed any, origURL string, htmlToMD func(frag, base
 
 func runWave2aHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || ctx.rawHTML == "" {
-		return nil
-	}
-	switch mode {
-	case "aem_html", "algolia_html", "searchspring_html", "bazaarvoice_html", "powerreviews_html",
-		"yotpo_html", "stockist_html", "storemapper_html", "storerocket_html", "yext_locator_html":
-		// Widget/companion-only modes always return nil in HTML extraction so they never preempt
-		// commerce/content extractors in alphabetical reg.universal order or block Tier 1A
-		// UniversalSchemaOrg / Tier 1B CMS Auto-Twins on empty-body or thin SPA shells.
-		// Post-HTML companion discovery continues via DiscoverPlatformCompanionTwin.
 		return nil
 	}
 	slice := ctx.rawHTML

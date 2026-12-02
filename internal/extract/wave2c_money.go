@@ -3,7 +3,6 @@ package extract
 import (
 	"encoding/xml"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"math"
 	"net/url"
@@ -21,15 +20,27 @@ const (
 )
 
 var (
-	wave2cMoneyReNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|attention\s+required|just\s+a\s+moment|request\s+unsuccessful|ezsearch\s*-\s*page\s+not\s+found)(?:\b|$)`)
-	wave2cMoneyReMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|503\s+service)`)
-	wave2cMoneyReErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error|runtime\s+error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2cMoneyReISODate       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	wave2cMoneyReSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2cMoneyReYMDDate       = newLazyRegexp(`^(\d{4})/(\d{2})/(\d{2})`)
-	wave2cMoneyReEIN           = newLazyRegexp(`^(\d{2})-?(\d{7})$`)
-	wave2cMoneyReFECID         = newLazyRegexp(`^[A-Z0-9]{6,12}$`)
-	wave2cMoneyReDigits        = newLazyRegexp(`^\d+$`)
+	wave2cMoneyNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			RejectErrorAspx: true,
+		},
+		Title: waveNegativeTitleOpts{
+			ExtraNotFoundSubstrings: []string{"ezsearch - page not found", "ezsearch-page not found"},
+		},
+		HardBodyMarkers: []string{
+			"just a moment...", "_incapsula_resource", "incapsula incident id",
+			"request unsuccessful. incapsula", "site under maintenance",
+			"scheduled maintenance", "temporarily unavailable", "server error in '/' application",
+		},
+		ExtraRichBodyMarkers: []string{"<dl"},
+		SPAShellMaxBytes:     0,
+	}
+	wave2cMoneyJSONErrorOpts = waveJSONErrorOpts{
+		CheckMessageMaxKeys: -2,
+	}
+	wave2cMoneyReEIN    = newLazyRegexp(`^(\d{2})-?(\d{7})$`)
+	wave2cMoneyReFECID  = newLazyRegexp(`^[A-Z0-9]{6,12}$`)
+	wave2cMoneyReDigits = newLazyRegexp(`^\d+$`)
 )
 
 // IsWave2cMoneyJSONMode reports whether mode is handled by Category J (Money, Elections & Contracts) JSON dispatch.
@@ -199,7 +210,7 @@ func wave2cMoneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 	if ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
 		return nil
 	}
-	if wave2cMoneyHasNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2cMoneyNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -294,7 +305,7 @@ func wave2cMoneyNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2cMoneyReISODate.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
 			return ""
 		}
@@ -315,16 +326,16 @@ func wave2cMoneyNormalizeDate(raw string) string {
 		}
 		return s[:10]
 	}
-	if m := wave2cMoneyReYMDDate.FindStringSubmatch(s); len(m) >= 4 {
-		cand := fmt.Sprintf("%s-%s-%s", m[1], m[2], m[3])
+	if yyyy, mm, dd, ok := waveCommonParseYMDSlashDate(s, 2, true); ok {
+		cand := fmt.Sprintf("%s-%s-%s", yyyy, mm, dd)
 		if _, err := time.Parse("2006-01-02", cand); err == nil {
 			return cand
 		}
 	}
-	if m := wave2cMoneyReSlashDate.FindStringSubmatch(s); len(m) >= 4 {
-		mo, err1 := strconv.Atoi(m[1])
-		dy, err2 := strconv.Atoi(m[2])
-		yr, err3 := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, err1 := strconv.Atoi(mm)
+		dy, err2 := strconv.Atoi(dd)
+		yr, err3 := strconv.Atoi(yyyy)
 		if err1 == nil && err2 == nil && err3 == nil && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && yr >= 1900 && yr <= 2100 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -395,60 +406,8 @@ func wave2cMoneyNormalizeEIN(raw any) string {
 	return ""
 }
 
-func wave2cMoneyIsJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, errKey := range []string{"error", "errors", "errorMessage", "errorCode", "exception"} {
-		if v, exists := obj[errKey]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, statusKey := range []string{"status", "status_code", "statusCode", "code"} {
-		if f, ok := jsonValueToFloat(obj[statusKey]); ok && f >= 400 {
-			return true
-		}
-	}
-	if msg := strings.TrimSpace(jsonScalarToString(obj["message"])); msg != "" {
-		low := strings.ToLower(msg)
-		if strings.Contains(low, "not found") ||
-			strings.Contains(low, "invalid") ||
-			strings.Contains(low, "missing authentication") ||
-			strings.Contains(low, "unauthorized") ||
-			strings.Contains(low, "forbidden") ||
-			strings.Contains(low, "api key") ||
-			strings.Contains(low, "rate limit") {
-			return true
-		}
-	}
-	if detail := strings.TrimSpace(jsonScalarToString(obj["detail"])); detail != "" && len(obj) <= 3 {
-		return true
-	}
-	return false
-}
-
 func wave2cMoneyIsCanonicalSummary(obj map[string]any) (string, string, string, string, bool) {
-	if obj == nil || wave2cMoneyIsJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return "", "", "", "", false
 	}
 	id := wave2cMoneyPlain(obj["id"], 120)
@@ -501,124 +460,13 @@ func wave2cMoneyBuildCanonicalDoc(source, id, title, summary, updatedAt, origURL
 	}, true
 }
 
-func wave2cMoneyHasNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx")
-}
-
-func wave2cMoneyExtractTitleQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	if indexFoldASCIIExtract(src, "<svg") >= 0 {
-		src = stripHTMLDropTagsDeclHTML(src, map[string]bool{"svg": true})
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
-}
-
-func wave2cMoneyIsNegativeTitle(title string) bool {
-	if title == "" {
-		return false
-	}
-	return wave2cMoneyReNotFoundTitle.MatchString(title) ||
-		wave2cMoneyReMaintTitle.MatchString(title) ||
-		wave2cMoneyReErrorTitle.MatchString(title)
-}
-
-func wave2cMoneyHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(strings.TrimSpace(rawHTML)) == 0 {
-		return true
-	}
-	if wave2cMoneyHasNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-
-	// Reject Cloudflare, Akamai EdgeSuite, Incapsula/Imperva, Senate Maintenance, and ASP.NET runtime errors.
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "just a moment...") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "_incapsula_resource") ||
-		strings.Contains(lower, "incapsula incident id") ||
-		strings.Contains(lower, "request unsuccessful. incapsula") ||
-		strings.Contains(lower, "site under maintenance") ||
-		strings.Contains(lower, "scheduled maintenance") ||
-		strings.Contains(lower, "temporarily unavailable") ||
-		strings.Contains(lower, "server error in '/' application") {
-		return true
-	}
-
-	title := wave2cMoneyExtractTitleQuick(probe)
-	if wave2cMoneyIsNegativeTitle(title) {
-		return true
-	}
-
-	// Reject empty Angular / React / Next / Nuxt CSR shells lacking substantive visible DOM content.
-	hasSPAShell := strings.Contains(lower, `<app-root></app-root>`) ||
-		strings.Contains(lower, `<div id="root"></div>`) ||
-		strings.Contains(lower, `<div id="app"></div>`) ||
-		strings.Contains(lower, `<div id="__next"></div>`) ||
-		strings.Contains(lower, `<div id="__nuxt"></div>`)
-	if hasSPAShell &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<dl") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return true
-	}
-	return false
-}
-
 // ============================================================================
 // #73 FEC Campaign Finance (fec_json)
 // ============================================================================
 
 func wave2cMoneyFormatFECJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	results, hasRes := obj["results"].([]any)
@@ -845,7 +693,7 @@ func wave2cMoneyFormatFECJSON(parsed any, origURL string) (*DeclarativeFormatted
 
 func wave2cMoneyFormatSenateLDAJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1074,7 +922,7 @@ func wave2cMoneyExtractSenateLDAFiling(fm map[string]any) (map[string]any, []str
 
 func wave2cMoneyFormatSAMGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1272,7 +1120,7 @@ func wave2cMoneyFormatSAMGovJSON(parsed any, origURL string) (*DeclarativeFormat
 
 func wave2cMoneyFormatGrantsGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	if ec, okEC := jsonValueToFloat(obj["errorcode"]); okEC && ec != 0 {
@@ -1630,7 +1478,7 @@ xmlLoop:
 
 func wave2cMoneyFormatSAMAwardsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	var rawList []any
@@ -1731,7 +1579,7 @@ func wave2cMoneyFormatSAMAwardsJSON(parsed any, origURL string) (*DeclarativeFor
 
 func wave2cMoneyFormatTreasuryFiscalJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	dataArr, hasData := obj["data"].([]any)
@@ -1855,7 +1703,7 @@ func wave2cMoneyFormatTreasuryFiscalJSON(parsed any, origURL string) (*Declarati
 
 func wave2cMoneyFormatProPublicaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	org, hasOrg := obj["organization"].(map[string]any)
@@ -1970,7 +1818,7 @@ func wave2cMoneyFormatProPublicaJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave2cMoneyFormatIRSTeosJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	var items []any
@@ -2059,7 +1907,7 @@ func wave2cMoneyFormatIRSTeosJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave2cMoneyFormatFDICBankFindJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	dataArr, hasData := obj["data"].([]any)
@@ -2201,7 +2049,7 @@ func wave2cMoneyFormatFDICBankFindJSON(parsed any, origURL string) (*Declarative
 
 func wave2cMoneyFormatNCUAJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	charter := wave2cMoneyFirstNonEmpty(wave2cMoneyPlain(obj["charterNumber"], 24), wave2cMoneyPlain(obj["CharterNumber"], 24), wave2cMoneyPlain(obj["charter"], 24))
@@ -2271,7 +2119,7 @@ func wave2cMoneyFormatNCUAJSON(parsed any, origURL string) (*DeclarativeFormatte
 
 func wave2cMoneyFormatCFPBJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2453,7 +2301,7 @@ func wave2cMoneyFormatCFPBJSON(parsed any, origURL string) (*DeclarativeFormatte
 
 func wave2cMoneyFormatOpenCorporatesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	resObj, hasRes := obj["results"].(map[string]any)
@@ -2551,7 +2399,7 @@ func wave2cMoneyFormatOpenCorporatesJSON(parsed any, origURL string) (*Declarati
 
 func wave2cMoneyFormatStateSOSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cMoneyIsJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
 		return nil, false
 	}
 	if rowsObj, okRows := obj["rows"].(map[string]any); okRows && len(rowsObj) > 0 {
@@ -2650,7 +2498,7 @@ func wave2cMoneyRunOpenCorporatesHTML(ctx *htmlExtractContextDeclHTML, extractor
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 240)
 	}
-	if title == "" || wave2cMoneyIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cMoneyNegShellOpts.Title) {
 		return nil
 	}
 
@@ -2714,7 +2562,7 @@ func wave2cMoneyRunStateSOSHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 240)
 	}
-	if title == "" || wave2cMoneyIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cMoneyNegShellOpts.Title) {
 		return nil
 	}
 	var bullets []string
@@ -2799,7 +2647,7 @@ func wave2cMoneyRunGenericGovHTML(ctx *htmlExtractContextDeclHTML, extractorID, 
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 240)
 	}
-	if title == "" || wave2cMoneyIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cMoneyNegShellOpts.Title) {
 		return nil
 	}
 

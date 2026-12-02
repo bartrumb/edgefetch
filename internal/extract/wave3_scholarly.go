@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"math"
 	"net/url"
@@ -33,20 +32,109 @@ func wave3ScholarlyTruncateDesc(s string) string {
 }
 
 var (
-	wave3ScholarlyRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|401|403|429|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|making\s+sure\s+you'?re\s+not\s+a\s+bot|vercel\s+security\s+checkpoint|forbidden|under\s+heavy\s+load)(?:\b|$)`)
-	wave3ScholarlyRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3ScholarlyRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3ScholarlyRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|orcid|report\s*[\x{203a}>]\s*reporter|award\s+details\s*-\s*nsf\s+award\s+search|nsf\s+award\s+search|semantic\s+scholar|datacite\s+commons|core|ror|ssrn)$`)
-	wave3ScholarlyRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3ScholarlyRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3ScholarlyRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave3ScholarlyRxYYYYSlashDate = newLazyRegexp(`^(\d{4})/(\d{1,2})/(\d{1,2})$`)
-	wave3ScholarlyRxISODate       = newLazyRegexp(`^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?`)
-	wave3ScholarlyRxDOI           = newLazyRegexp(`^10\.\d{4,9}/\S+$`)
-	wave3ScholarlyRxORCID         = newLazyRegexp(`^0000-\d{4}-\d{4}-\d{3}[\dX]$`)
-	wave3ScholarlyRxROR           = newLazyRegexp(`^0[a-z0-9]{6}\d{2}$`)
-	wave3ScholarlyRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
+	wave3ScholarlyRxDOI   = newLazyRegexp(`^10\.\d{4,9}/\S+$`)
+	wave3ScholarlyRxORCID = newLazyRegexp(`^0000-\d{4}-\d{4}-\d{3}[\dX]$`)
+	wave3ScholarlyRxROR   = newLazyRegexp(`^0[a-z0-9]{6}\d{2}$`)
 )
+
+var wave3ScholarlyTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"406", "401", "403", "429", "forbidden", "under heavy load",
+	},
+	ExtraGenericTitles: []string{
+		"search", "orcid", "report > reporter", "report \u203a reporter",
+		"award details - nsf award search", "nsf award search",
+		"semantic scholar", "datacite commons", "core", "ror", "ssrn",
+	},
+}
+
+var wave3ScholarlyNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound: true,
+		RejectError1:       true,
+		RejectErrorAspx:    true,
+		RejectLoginPaths:   true,
+	},
+	Title:                 wave3ScholarlyTitleOpts,
+	CheckOGURL404:         true,
+	SPAShellMaxBytes:      0,
+	UseRootDivRegex:       true,
+	IncludeMainContentDiv: true,
+	CheckAppRootPrefix:    true,
+	FullScanRichBodyMaxB:  -1,
+	ExtraRichBodyMarkers:  []string{`name="citation_title"`, `name='citation_title'`},
+	HardBodyMarkers: []string{
+		"just a moment...", "anubis_version", "anubis_challenge",
+		"making sure you're not a bot!", "vercel security checkpoint",
+		"we're verifying your browser", "error from cloudfront",
+		"the request could not be satisfied", "the requested url was rejected",
+		"your support id is", "var dd=", "var dd =", "dd={'rt'",
+		"geo.captcha-delivery.com", "captcha-delivery.com",
+		"please enable js and disable any ad blocker",
+		"this website is under heavy load (queue full)",
+		"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+	},
+	CustomCheck: func(_, rawHTML, probeLower, _, _ string, hasRealBody bool) bool {
+		if len(rawHTML) < 16384 && !hasRealBody &&
+			(strings.Contains(probeLower, "x-amzn-waf") || strings.Contains(probeLower, "awswaf")) {
+			return true
+		}
+		return false
+	},
+}
+
+var wave3ScholarlyJSONErrOpts = waveJSONErrorOpts{
+	CheckStatusFailWords: true,
+	CheckMessageMaxKeys:  4,
+	CustomCheck: func(obj map[string]any) bool {
+		for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error-code", "error_description", "developer-message", "fault"} {
+			if v, ok := obj[k]; ok && v != nil {
+				if f, okF := jsonValueToFloat(v); okF && f != 0 {
+					return true
+				}
+			}
+		}
+		return false
+	},
+}
+
+var wave3ScholarlyFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3ScholarlyMaxRecords}
+
+func wave3ScholarlyExtractGrantAwardHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	titleSel := "h1.project-title, h1"
+	descSel := ".abstract-text, #abstract, main p"
+	source := "nih-reporter"
+	if mode == "nsf_awards_html" {
+		titleSel = "h1.award-title, h1"
+		descSel = ".award-abstract, #abstract, main p"
+		source = "nsf-awards"
+	}
+	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
+	title := ""
+	if doc != nil {
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(titleSel)), 260)
+	}
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
+		return nil
+	}
+	desc := ""
+	if doc != nil {
+		desc = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(descSel)), 2000)
+	}
+	if desc == "" {
+		return nil
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       title,
+		Description: desc,
+		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + desc,
+		Links:       []string{baseURL},
+		Records:     []map[string]any{{"source": source, "title": title, "url": baseURL}},
+		Total:       wave3ScholarlyIntPtr(1),
+		Returned:    wave3ScholarlyIntPtr(1),
+	}
+}
 
 // registerBuiltinHTMLModesWave3Scholarly registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Scholarly() {
@@ -186,7 +274,7 @@ func Wave3ScholarlyRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 	if !wave3ScholarlyMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3ScholarlyNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -211,10 +299,8 @@ func Wave3ScholarlyRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 		res = wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, "biorxiv-medrxiv")
 	case "nasa_ads_html":
 		res = wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, "nasa-ads")
-	case "nih_reporter_html":
-		res = wave3ScholarlyExtractNIHReporterHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "nsf_awards_html":
-		res = wave3ScholarlyExtractNSFAwardsHTML(rawHTML, probeLower, baseURL, extractorID)
+	case "nih_reporter_html", "nsf_awards_html":
+		res = wave3ScholarlyExtractGrantAwardHTML(mode, rawHTML, baseURL, extractorID)
 	case "doe_osti_html":
 		res = wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, "doe-osti")
 	case "research_repo_pack_html":
@@ -294,7 +380,7 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3ScholarlyFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3ScholarlyFinalizeOpts), true
 }
 
 // FormatWave3ScholarlyJSONMode formats a Category L JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -327,7 +413,7 @@ func FormatWave3ScholarlyTextDoc(mode, rawBody string, params map[string]string,
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3ScholarlyFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3ScholarlyFinalizeOpts), true
 }
 
 // FormatWave3ScholarlyTextMode formats a Category L text/XML payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -414,197 +500,8 @@ func wave3ScholarlyMatchesModePrefilter(mode, probeLower, urlLower string) bool 
 	}
 }
 
-func wave3ScholarlyIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3ScholarlyIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3ScholarlyRxNotFoundTitle.MatchString(t) ||
-		wave3ScholarlyRxMaintTitle.MatchString(t) ||
-		wave3ScholarlyRxErrorTitle.MatchString(t)
-}
-
-func wave3ScholarlyIsGenericTitle(title string) bool {
-	return wave3ScholarlyRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3ScholarlyHasCommonNegativeShell(rawHTML, probeLower, urlLower string) bool {
-	if wave3ScholarlyIsNegativeURL(urlLower) {
-		return true
-	}
-	rawLower := asciiLowerExtractString(rawHTML)
-	hasRealBodyMarkers := hasJSONLDScriptToken(rawHTML) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, `name="citation_title"`) ||
-		strings.Contains(rawLower, `name='citation_title'`)
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"anubis_version",
-		"anubis_challenge",
-		"making sure you're not a bot!",
-		"vercel security checkpoint",
-		"we're verifying your browser",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"var dd=",
-		"var dd =",
-		"dd={'rt'",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"please enable js and disable any ad blocker",
-		"this website is under heavy load (queue full)",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-	if len(rawHTML) < 16384 && !hasRealBodyMarkers &&
-		(strings.Contains(probeLower, "x-amzn-waf") || strings.Contains(probeLower, "awswaf")) {
-		return true
-	}
-	title := extractTitleLinearQuick(rawHTML)
-	if wave3ScholarlyIsNegativeTitle(title) {
-		return true
-	}
-	if canon := strings.ToLower(extractMetaContentDeclHTML(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
-		return true
-	}
-	if (strings.Contains(rawLower, "<app-root></app-root>") || strings.Contains(rawLower, "<app-root ")) &&
-		!hasRealBodyMarkers {
-		return true
-	}
-	if wave3HasEmptyRootDivShell(rawHTML, probeLower, true) && !hasRealBodyMarkers {
-		return true
-	}
-	return false
-}
-
-func wave3ScholarlyIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error-code", "error_description", "developer-message", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			case float64, int, int64, json.Number:
-				if f, fOK := wave3ScholarlyFloatVal(tv); fOK && f != 0 {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code", "HTTP_status_code", "status-code"} {
-		if f, ok := wave3ScholarlyFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	if st := strings.ToUpper(wave3ScholarlyPlain(obj["status"], 48)); st == "ERROR" || st == "NOT_FOUND" || st == "PERMISSION_DENIED" || st == "UNAUTHENTICATED" || st == "UNAUTHORIZED" {
-		return true
-	}
-	if msg := wave3ScholarlyPlain(obj["message"], 240); msg != "" && len(obj) <= 4 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "unauthorized") ||
-			strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "invalid") ||
-			strings.Contains(lm, "forbidden") ||
-			strings.Contains(lm, "missing") ||
-			strings.Contains(lm, "authentication") {
-			return true
-		}
-	}
-	return false
-}
-
 func wave3ScholarlyIntPtr(n int) *int    { return &n }
 func wave3ScholarlyBoolPtr(b bool) *bool { return &b }
-
-func wave3ScholarlyFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3ScholarlyMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3ScholarlyIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3ScholarlyMaxRecords]
-		doc.Returned = wave3ScholarlyIntPtr(len(doc.Records))
-		doc.Truncated = wave3ScholarlyBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
 
 func wave3ScholarlyFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -622,25 +519,6 @@ func wave3ScholarlyFinalizePostFetch(res *DeclarativePostFetchResult) *Declarati
 		}
 	}
 	return res
-}
-
-func wave3ScholarlyCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3ScholarlyRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-		if strings.IndexByte(s, '<') >= 0 {
-			s = wave3ScholarlyRxHTMLTag.ReplaceAllString(s, " ")
-		}
-	}
-	if !strings.ContainsAny(s, "\t\r\n") && !strings.Contains(s, "  ") {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(wave3ScholarlyRxSpaceCollapse.ReplaceAllString(s, " "))
 }
 
 func wave3ScholarlyStringVal(v any) string {
@@ -785,28 +663,29 @@ func wave3ScholarlyNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if m := wave3ScholarlyRxYYYYSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[2])
-		da, _ := strconv.Atoi(m[3])
+	if yyyy, mm, dd, ok := waveCommonParseYMDSlashDate(s, 0, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		da, _ := strconv.Atoi(dd)
 		if mo >= 1 && mo <= 12 && da >= 1 && da <= 31 {
-			return fmt.Sprintf("%s-%02d-%02d", m[1], mo, da)
+			return fmt.Sprintf("%s-%02d-%02d", yyyy, mo, da)
 		}
 	}
-	if m := wave3ScholarlyRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		da, _ := strconv.Atoi(m[2])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		da, _ := strconv.Atoi(dd)
 		if mo >= 1 && mo <= 12 && da >= 1 && da <= 31 {
-			return fmt.Sprintf("%s-%02d-%02d", m[3], mo, da)
+			return fmt.Sprintf("%s-%02d-%02d", yyyy, mo, da)
 		}
 	}
-	if m := wave3ScholarlyRxISODate.FindStringSubmatch(s); len(m) >= 2 && m[1] != "" {
-		if m[2] != "" && m[3] != "" {
-			return m[1] + "-" + m[2] + "-" + m[3]
+	isDig := func(b byte) bool { return b >= '0' && b <= '9' }
+	if len(s) >= 4 && isDig(s[0]) && isDig(s[1]) && isDig(s[2]) && isDig(s[3]) {
+		if len(s) >= 10 && s[4] == '-' && isDig(s[5]) && isDig(s[6]) && s[7] == '-' && isDig(s[8]) && isDig(s[9]) {
+			return s[:10]
 		}
-		if m[2] != "" {
-			return m[1] + "-" + m[2]
+		if len(s) >= 7 && s[4] == '-' && isDig(s[5]) && isDig(s[6]) {
+			return s[:7]
 		}
-		return m[1]
+		return s[:4]
 	}
 	return s
 }
@@ -897,7 +776,7 @@ func wave3ScholarlyFormatAmount(v any) string {
 
 func wave3ScholarlyFormatSemanticScholarJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -1190,7 +1069,7 @@ func wave3ScholarlyFormatSemanticScholarJSON(parsed any, origURL string) (*Decla
 
 func wave3ScholarlyFormatUnpaywallJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	// Search response (`results: [{response: {...}}]`)
@@ -1427,7 +1306,7 @@ func wave3ScholarlyFormatUnpaywallJSON(parsed any, origURL string) (*Declarative
 
 func wave3ScholarlyFormatCoreACJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -1615,7 +1494,7 @@ func wave3ScholarlyFormatCoreACJSON(parsed any, origURL string) (*DeclarativeFor
 
 func wave3ScholarlyFormatORCIDJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -1820,7 +1699,7 @@ func wave3ScholarlyExtractRORDisplayName(org map[string]any) (string, []string) 
 
 func wave3ScholarlyFormatRORJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -2014,7 +1893,7 @@ func wave3ScholarlyFormatRORJSON(parsed any, origURL string) (*DeclarativeFormat
 
 func wave3ScholarlyFormatDBLPJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	hitsMap := wave3ScholarlyMapAt(m, "result", "hits")
@@ -2279,7 +2158,7 @@ func wave3ScholarlyFormatDBLPXML(rawBody, origURL string) (*DeclarativeFormatted
 
 func wave3ScholarlyFormatBioRxivJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	coll, okC := m["collection"].([]any)
@@ -2389,7 +2268,7 @@ func wave3ScholarlyFormatBioRxivJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave3ScholarlyFormatNASAADSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	resp := wave3ScholarlyMapAt(m, "response")
@@ -2553,7 +2432,7 @@ func wave3ScholarlyFormatNASAADSJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave3ScholarlyFormatNIHReporterJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	resArr, okR := m["results"].([]any)
@@ -2743,7 +2622,7 @@ func wave3ScholarlyFormatNIHReporterJSON(parsed any, origURL string) (*Declarati
 
 func wave3ScholarlyFormatNSFAwardsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 	resp := wave3ScholarlyMapAt(m, "response")
@@ -2911,7 +2790,7 @@ func wave3ScholarlyFormatDOEOSTIJSON(parsed any, origURL string) (*DeclarativeFo
 	case []any:
 		items = pv
 	case map[string]any:
-		if wave3ScholarlyIsGenericJSONError(pv) {
+		if waveCommonIsJSONError(pv, &wave3ScholarlyJSONErrOpts) {
 			return nil, false
 		}
 		if arr, okR := pv["records"].([]any); okR {
@@ -3089,7 +2968,7 @@ func wave3ScholarlyFormatDOEOSTIJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -3124,7 +3003,7 @@ func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeF
 			return nil, false
 		}
 		title = wave3ScholarlyPlain(meta["title"], 280)
-		desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(wave3ScholarlyStringVal(meta["description"])), 3500)
+		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(meta["description"])), 3500)
 		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(m["doi"]), wave3ScholarlyStringVal(meta["doi"])))
 		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(meta["publication_date"]))
 		license = wave3ScholarlyPlain(wave3ScholarlyValAt(meta, "license", "id"), 64)
@@ -3153,7 +3032,7 @@ func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeF
 		repoName = "Dryad"
 		recID = wave3ScholarlyPlain(m["id"], 32)
 		title = wave3ScholarlyPlain(m["title"], 280)
-		desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(wave3ScholarlyStringVal(m["abstract"])), 3500)
+		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(m["abstract"])), 3500)
 		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(m["identifier"]))
 		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(m["publicationDate"]))
 		license = wave3ScholarlyPlain(m["license"], 120)
@@ -3179,7 +3058,7 @@ func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeF
 		repoName = "Figshare"
 		recID = wave3ScholarlyPlain(m["id"], 32)
 		title = wave3ScholarlyPlain(m["title"], 280)
-		desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(wave3ScholarlyStringVal(m["description"])), 3500)
+		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(m["description"])), 3500)
 		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(m["doi"]))
 		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(m["published_date"]), wave3ScholarlyStringVal(m["posted_date"]), wave3ScholarlyStringVal(m["created_date"])))
 		license = wave3ScholarlyPlain(wave3ScholarlyValAt(m, "license", "name"), 80)
@@ -3288,7 +3167,7 @@ func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeF
 
 func wave3ScholarlyFormatDataCiteJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	m, ok := parsed.(map[string]any)
-	if !ok || wave3ScholarlyIsGenericJSONError(m) {
+	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
 		return nil, false
 	}
 
@@ -3364,7 +3243,7 @@ func wave3ScholarlyFormatDataCiteJSON(parsed any, origURL string) (*DeclarativeF
 		desc := ""
 		if descArr, okD := attrs["descriptions"].([]any); okD && len(descArr) > 0 {
 			if dm, okDM := descArr[0].(map[string]any); okDM {
-				desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(wave3ScholarlyStringVal(dm["description"])), 3500)
+				desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(dm["description"])), 3500)
 			}
 		}
 
@@ -3473,12 +3352,12 @@ func wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, source
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 280),
 	)
 	if title == "" && doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 280)
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 280)
 	}
 	if title == "" {
 		title = SanitizeSchemaPlainField(extractTitleLinearQuick(rawHTML), 280)
 	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 
@@ -3527,7 +3406,7 @@ func wave3ScholarlyExtractAcademicMetaHTML(rawHTML, baseURL, extractorID, source
 
 	if abstract == "" && doc != nil {
 		for _, sel := range []string{"#abstract", ".abstract", ".pane-biorxiv-abstract", ".abstract-content", ".s-abstract-content", "article p", "main p"} {
-			if txt := SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(sel)), 3500); len(txt) >= 30 {
+			if txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 3500); len(txt) >= 30 {
 				abstract = strings.TrimPrefix(txt, "Abstract")
 				abstract = strings.TrimSpace(strings.TrimPrefix(abstract, ":"))
 				break
@@ -3619,11 +3498,11 @@ func wave3ScholarlyExtractInfoPageHTML(rawHTML, baseURL, extractorID, sourceName
 		return nil
 	}
 	title := wave3ScholarlyFirstNonEmpty(
-		SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 240),
+		SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 240),
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240),
 		SanitizeSchemaPlainField(extractTitleLinearQuick(rawHTML), 240),
 	)
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(wave3ScholarlyFirstNonEmpty(
@@ -3632,7 +3511,7 @@ func wave3ScholarlyExtractInfoPageHTML(rawHTML, baseURL, extractorID, sourceName
 	), 600)
 	var paras []string
 	for _, p := range doc.Select("main p, article p, p", 8) {
-		txt := SanitizeSchemaPlainField(wave3ScholarlyCleanText(p.Text()), 600)
+		txt := SanitizeSchemaPlainField(waveCommonCleanText(p.Text()), 600)
 		if len(txt) >= 25 {
 			paras = append(paras, txt)
 		}
@@ -3667,12 +3546,12 @@ func wave3ScholarlyExtractORCIDHTML(rawHTML, probeLower, baseURL, extractorID st
 	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
 	title := ""
 	if doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 180)
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 180)
 	}
 	if title == "" {
 		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 180)
 	}
-	if title == "" || strings.EqualFold(title, "ORCID") || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || strings.EqualFold(title, "ORCID") || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 	orcidID := ""
@@ -3688,7 +3567,7 @@ func wave3ScholarlyExtractORCIDHTML(rawHTML, probeLower, baseURL, extractorID st
 		blocks = append(blocks, strings.Join(bullets, "\n"))
 	}
 	if doc != nil {
-		if bio := SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(".biography, #biography")), 1500); bio != "" {
+		if bio := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".biography, #biography")), 1500); bio != "" {
 			blocks = append(blocks, "## Biography\n\n"+bio)
 		}
 	}
@@ -3711,17 +3590,17 @@ func wave3ScholarlyExtractRORHTML(rawHTML, baseURL, extractorID string) *Declara
 	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
 	title := ""
 	if doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 220)
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 220)
 	}
 	if title == "" {
 		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 220)
 	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 600)
 	if desc == "" && doc != nil {
-		desc = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("main p, p")), 600)
+		desc = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("main p, p")), 600)
 	}
 	if desc == "" {
 		return nil
@@ -3747,10 +3626,10 @@ func wave3ScholarlyExtractDBLPHTML(rawHTML, probeLower, baseURL, extractorID str
 		return nil
 	}
 	title := wave3ScholarlyFirstNonEmpty(
-		SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("#headline h1, h1")), 260),
+		SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#headline h1, h1")), 260),
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 260),
 	)
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 
@@ -3761,7 +3640,7 @@ func wave3ScholarlyExtractDBLPHTML(rawHTML, probeLower, baseURL, extractorID str
 	wave3ScholarlyAddLink(&links, seen, baseURL, baseURL)
 
 	for _, el := range doc.Select("li.entry cite.data, cite.data", 25) {
-		txt := SanitizeSchemaPlainField(wave3ScholarlyCleanText(el.Text()), 400)
+		txt := SanitizeSchemaPlainField(waveCommonCleanText(el.Text()), 400)
 		if txt == "" {
 			continue
 		}
@@ -3786,62 +3665,6 @@ func wave3ScholarlyExtractDBLPHTML(rawHTML, probeLower, baseURL, extractorID str
 	}
 }
 
-func wave3ScholarlyExtractNIHReporterHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
-	title := ""
-	if doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1.project-title, h1")), 260)
-	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
-		return nil
-	}
-	desc := ""
-	if doc != nil {
-		desc = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(".abstract-text, #abstract, main p")), 2000)
-	}
-	if desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + desc,
-		Links:       []string{baseURL},
-		Records:     []map[string]any{{"source": "nih-reporter", "title": title, "url": baseURL}},
-		Total:       wave3ScholarlyIntPtr(1),
-		Returned:    wave3ScholarlyIntPtr(1),
-	}
-}
-
-func wave3ScholarlyExtractNSFAwardsHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3ScholarlyMaxHTMLBytes)
-	title := ""
-	if doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1.award-title, h1")), 260)
-	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
-		return nil
-	}
-	desc := ""
-	if doc != nil {
-		desc = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(".award-abstract, #abstract, main p")), 2000)
-	}
-	if desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + desc,
-		Links:       []string{baseURL},
-		Records:     []map[string]any{{"source": "nsf-awards", "title": title, "url": baseURL}},
-		Total:       wave3ScholarlyIntPtr(1),
-		Returned:    wave3ScholarlyIntPtr(1),
-	}
-}
-
 func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	repoName := "Research Repository"
 	switch {
@@ -3861,9 +3684,9 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 280),
 	)
 	if title == "" && doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 280)
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 280)
 	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 
@@ -3899,7 +3722,7 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 				if dArr, okArr := ld["description"].([]any); okArr {
 					var parts []string
 					for _, item := range dArr {
-						if s := wave3ScholarlyCleanText(wave3ScholarlyStringVal(item)); s != "" {
+						if s := waveCommonCleanText(wave3ScholarlyStringVal(item)); s != "" {
 							parts = append(parts, s)
 						}
 					}
@@ -3907,7 +3730,7 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 				}
 			}
 			if rawDesc != "" {
-				desc = wave3ScholarlyPlain(wave3ScholarlyCleanText(rawDesc), 3500)
+				desc = wave3ScholarlyPlain(waveCommonCleanText(rawDesc), 3500)
 			}
 		}
 		if doi == "" {
@@ -3980,7 +3803,7 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 
 	if desc == "" && doc != nil {
 		for _, sel := range []string{"#description", ".abstract", "section p", "main p"} {
-			if txt := SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(sel)), 3500); len(txt) >= 25 {
+			if txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 3500); len(txt) >= 25 {
 				desc = txt
 				break
 			}
@@ -4047,9 +3870,9 @@ func wave3ScholarlyExtractRepoPackHTML(rawHTML, probeLower, baseURL, urlLower, e
 }
 
 func wave3ScholarlyExtractDataCiteHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if m := wave3ScholarlyRxNextData.FindStringSubmatch(rawHTML); len(m) >= 2 {
-		if parsed, ok := decodeJSONWithNumbers([]byte(m[1])); ok {
-			if pm, okPM := parsed.(map[string]any); okPM {
+	if pm := waveCommonExtractNextDataObj(rawHTML); pm != nil {
+		{
+			{
 				if work := wave3ScholarlyMapAt(pm, "props", "pageProps", "work"); work != nil {
 					if title := wave3ScholarlyPlain(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(work["title"]), wave3ScholarlyStringVal(wave3ScholarlyValAt(work, "titles", "0", "title"))), 280); title != "" {
 						doi := wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(work["doi"]))
@@ -4092,9 +3915,9 @@ func wave3ScholarlyExtractSSRNNBERHTML(rawHTML, probeLower, baseURL, urlLower, e
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 280),
 	)
 	if title == "" && doc != nil {
-		title = SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text("h1")), 280)
+		title = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 280)
 	}
-	if title == "" || wave3ScholarlyIsNegativeTitle(title) || wave3ScholarlyIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3ScholarlyTitleOpts) || waveCommonIsGenericTitle(title, &wave3ScholarlyTitleOpts) {
 		return nil
 	}
 
@@ -4127,7 +3950,7 @@ func wave3ScholarlyExtractSSRNNBERHTML(rawHTML, probeLower, baseURL, urlLower, e
 
 	if doc != nil && (abstract == "" || len(abstract) < 60) {
 		for _, sel := range []string{".page-header__intro", ".abstract-text", "#abstract", ".field--name-body", "article p", "main p"} {
-			if txt := SanitizeSchemaPlainField(wave3ScholarlyCleanText(doc.Text(sel)), 3500); len(txt) >= 40 {
+			if txt := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(sel)), 3500); len(txt) >= 40 {
 				txt = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(txt, "Abstract"), ":"))
 				if len(txt) > len(abstract) {
 					abstract = txt

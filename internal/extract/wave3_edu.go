@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -17,15 +15,37 @@ const (
 )
 
 var (
-	wave3EduRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|course\s+not\s+found|catalog\s+not\s+found)(?:\b|$)`)
-	wave3EduRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3EduRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3EduRxLoginTitle    = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|login|authentication\s+required|sso\s+login|single\s+sign[- ]on|web\s+login|central\s+authentication)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave3EduRxGenericHead   = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|calendar|news|courses|catalog|menu|navigation)$`)
-	wave3EduRxISODate       = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}| \d{2}:\d{2})`)
-	wave3EduRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
-	wave3EduRxCourseCode    = newLazyRegexp(`\b([A-Z]{2,6}[ -]?\d{2,4}[A-Z]{0,2})\b`)
-	wave3EduRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
+	wave3EduRxCourseCode = newLazyRegexp(`\b([A-Z]{2,6}[ -]?\d{2,4}[A-Z]{0,2})\b`)
+
+	wave3EduTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"forbidden", "course not found", "catalog not found"},
+		ExtraGenericTitles:      []string{"search", "calendar", "news", "courses", "catalog", "menu", "navigation"},
+	}
+	wave3EduNegShellOpts = waveNegativeShellOpts{
+		AllowEmptyRawHTML:       true,
+		ConditionalMaintMaxB:    48 * 1024,
+		CheckLoginTitleMaxBytes: 48 * 1024,
+		CheckPasswordWall:       true,
+		PasswordRequireSmall:    true,
+		PasswordExemptMarkers:   []string{"courseblock", "fscalendar"},
+		SPAShellMaxBytes:        16384,
+		ExtraSPAShellMarkers:    []string{"<ui-view></ui-view>"},
+		ExtraRichBodyMarkers:    []string{"__nuxt_data__"},
+		URL: waveNegativeURLOpts{
+			RejectError1:    true,
+			Reject404Dot:    true,
+			RejectErrorAspx: true,
+		},
+		Title: wave3EduTitleOpts,
+		HardBodyMarkers: []string{
+			"window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident",
+		},
+		CustomCheck: func(_ string, _ string, probeLower, _ string, _ string, _ bool) bool {
+			return strings.Contains(probeLower, "free-for-teacher platform") &&
+				(strings.Contains(probeLower, "unavailable") || strings.Contains(probeLower, "maintenance"))
+		},
+	}
+	wave3EduFinalizeOpts    = waveFinalizeOpts{MaxRecords: wave3EduMaxRecords}
 	wave3EduRxTitleSep      = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 	wave3EduRxAcalogCredits = newLazyRegexp(`(?i)\b(?:credits?|units?|hours?)\s*[:\-]\s*([0-9]+(?:\.[0-9]+)?(?:\s*-\s*[0-9]+(?:\.[0-9]+)?)?)`)
 	wave3EduRxCourseCredits = newLazyRegexp(`\(\s*([0-9]+(?:\.[0-9]+)?(?:\s*[-\x{2013}]\s*[0-9]+(?:\.[0-9]+)?)?)\s*(?:credits?|credit\s+hours?|units?|hrs?\.?)?\s*\)`)
@@ -153,7 +173,7 @@ func Wave3EduRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePos
 	if !wave3EduMatchesModePrefilter(mode, rawHTML, baseURL) {
 		return nil
 	}
-	if wave3EduHasCommonNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave3EduNegShellOpts) {
 		return nil
 	}
 	var res *DeclarativePostFetchResult
@@ -207,7 +227,7 @@ func FormatWave3EduJSONDoc(mode string, raw []byte, params map[string]string, or
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3EduFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3EduFinalizeOpts), true
 }
 
 // FormatWave3EduJSONMode formats a Category B Education JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -225,62 +245,6 @@ func FormatWave3EduJSONMode(mode string, raw []byte, params map[string]string, o
 
 // ── Shared Hygiene & Parsing Helpers ──────────────────────────────────────────────────────────────
 
-func wave3EduIntPtr(v int) *int    { return &v }
-func wave3EduBoolPtr(v bool) *bool { return &v }
-
-func wave3EduFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3EduMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3EduIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3EduMaxRecords]
-		doc.Returned = wave3EduIntPtr(len(doc.Records))
-		doc.Truncated = wave3EduBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
-func wave3EduIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") ||
-		strings.Contains(uLower, "error=1") ||
-		strings.Contains(uLower, "404.") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx")
-}
-
 func wave3EduLowerProbe(rawHTML string, maxBytes int) string {
 	if len(rawHTML) > maxBytes {
 		rawHTML = rawHTML[:maxBytes]
@@ -295,88 +259,6 @@ func wave3EduContainsAny(lower string, needles ...string) bool {
 		}
 	}
 	return false
-}
-
-func wave3EduHasCommonNegativeShell(rawHTML, baseURL string) bool {
-	if wave3EduIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	// WAF / challenge / 503 maintenance markers
-	if wave3EduContainsAny(lower,
-		"cf-browser-verification",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"errors.edgesuite.net",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-	) {
-		return true
-	}
-	if strings.Contains(lower, "free-for-teacher platform") &&
-		(strings.Contains(lower, "unavailable") || strings.Contains(lower, "maintenance")) {
-		return true
-	}
-	if !hasJSONLDScriptToken(probe) &&
-		wave3EduContainsAny(lower, "scheduled maintenance", "down for maintenance", "under maintenance", "temporarily unavailable", "503 service unavailable") &&
-		len(rawHTML) < 48*1024 {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if title != "" && (wave3EduRxNotFoundTitle.MatchString(title) || wave3EduRxMaintTitle.MatchString(title) || wave3EduRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	// SAML / SSO / Login gates without rich content
-	if title != "" && wave3EduRxLoginTitle.MatchString(title) && !hasJSONLDScriptToken(probe) && len(rawHTML) < 48*1024 {
-		return true
-	}
-	if len(rawHTML) < 32*1024 && !hasJSONLDScriptToken(probe) &&
-		wave3EduContainsAny(lower, `name="samlrequest"`, `name="samlresponse"`, `<input type="password"`, `type='password'`) &&
-		!strings.Contains(lower, "courseblock") && !strings.Contains(lower, "fscalendar") {
-		return true
-	}
-	// Empty unhydrated SPA shell
-	if len(rawHTML) < 16384 &&
-		wave3EduContainsAny(lower,
-			`<div id="root"></div>`,
-			`<div id="app"></div>`,
-			`<div id="__next"></div>`,
-			`<div id="__nuxt"></div>`,
-			`<app-root></app-root>`,
-			`<ui-view></ui-view>`,
-		) &&
-		!hasJSONLDScriptToken(probe) &&
-		!strings.Contains(lower, "__nuxt_data__") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") {
-		return true
-	}
-	return false
-}
-
-func wave3EduCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = stripTagsInlineLinear(s)
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave3EduRxSpace.ReplaceAllString(s, " "))
 }
 
 func wave3EduFirstNonEmpty(vals ...string) string {
@@ -394,15 +276,15 @@ func wave3EduPlain(v any, maxLen int) string {
 
 func wave3EduValidateISODate(raw string) string {
 	s := strings.TrimSpace(raw)
-	if m := wave3EduRxISODate.FindStringSubmatch(s); len(m) == 2 {
-		return m[1]
+	if ymd, ok := waveCommonMatchISODatePrefix(s, false); ok {
+		return ymd
 	}
 	return ""
 }
 
 func wave3EduValidateCurrency(raw string) string {
 	c := strings.ToUpper(strings.TrimSpace(raw))
-	if wave3EduRxCurrency3.MatchString(c) {
+	if waveCommonIsCurrency3(c, false) {
 		return c
 	}
 	return ""
@@ -442,71 +324,6 @@ func wave3EduValidatePrice(raw any) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func wave3EduResolveURL(rawRef, baseURL string) string {
-	ref := strings.TrimSpace(stdhtml.UnescapeString(rawRef))
-	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(strings.ToLower(ref), "javascript:") || strings.HasPrefix(strings.ToLower(ref), "mailto:") {
-		return ""
-	}
-	u, err := url.Parse(ref)
-	if err != nil {
-		return ""
-	}
-	if u.IsAbs() {
-		if u.Scheme == "https" || u.Scheme == "http" {
-			return u.String()
-		}
-		return ""
-	}
-	if baseURL == "" {
-		return ""
-	}
-	b, err := url.Parse(baseURL)
-	if err != nil {
-		return ""
-	}
-	res := b.ResolveReference(u)
-	if res.Scheme == "https" || res.Scheme == "http" {
-		return res.String()
-	}
-	return ""
-}
-
-func wave3EduExtractMeta(rawHTML, key string) string {
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	target := strings.ToLower(key)
-	pos := 0
-	for pos < len(probe) {
-		idx := indexFoldASCIIExtract(probe[pos:], "<meta")
-		if idx < 0 {
-			break
-		}
-		start := pos + idx
-		end := strings.IndexByte(probe[start:], '>')
-		if end < 0 {
-			break
-		}
-		tag := probe[start : start+end+1]
-		pos = start + end + 1
-		lowTag := asciiLowerExtractString(tag)
-		if !strings.Contains(lowTag, target) {
-			continue
-		}
-		nameVal := wave3EduExtractAttr(tag, "property")
-		if nameVal == "" {
-			nameVal = wave3EduExtractAttr(tag, "name")
-		}
-		if strings.EqualFold(nameVal, key) {
-			if content := wave3EduCleanText(wave3EduExtractAttr(tag, "content")); content != "" {
-				return content
-			}
-		}
-	}
-	return ""
 }
 
 func wave3EduExtractAttr(tag, attrName string) string {
@@ -703,16 +520,16 @@ func wave3EduExtractBestHeadingAndPageTitle(rawHTML string) (string, string) {
 	if len(probe) > 128*1024 {
 		probe = probe[:128*1024]
 	}
-	pageTitle := wave3EduCleanText(extractTitleLinearQuick(probe))
-	ogTitle := wave3EduExtractMeta(probe, "og:title")
-	siteName := wave3EduExtractMeta(probe, "og:site_name")
+	pageTitle := waveCommonCleanText(extractTitleLinearQuick(probe))
+	ogTitle := waveCommonExtractMetaBounded(probe, "og:title")
+	siteName := waveCommonExtractMetaBounded(probe, "og:site_name")
 
 	h1 := ""
 	matches := wave3EduScanTags(probe, 60)
 	for _, m := range matches {
 		if m.Tag == "h1" {
-			cand := wave3EduCleanText(m.Inner)
-			if cand != "" && !wave3EduRxGenericHead.MatchString(cand) && len(cand) <= 220 {
+			cand := waveCommonCleanText(m.Inner)
+			if cand != "" && !waveCommonIsGenericTitle(cand, &wave3EduTitleOpts) && len(cand) <= 220 {
 				h1 = cand
 				break
 			}
@@ -724,14 +541,14 @@ func wave3EduExtractBestHeadingAndPageTitle(rawHTML string) (string, string) {
 		parts := wave3EduRxTitleSep.Split(cleanedPage, 4)
 		for _, p := range parts {
 			cand := strings.TrimSpace(p)
-			if cand != "" && !wave3EduRxGenericHead.MatchString(cand) {
+			if cand != "" && !waveCommonIsGenericTitle(cand, &wave3EduTitleOpts) {
 				cleanedPage = cand
 				break
 			}
 		}
 	}
 	best := wave3EduFirstNonEmpty(h1, ogTitle, cleanedPage, pageTitle)
-	if wave3EduRxGenericHead.MatchString(best) && siteName != "" {
+	if waveCommonIsGenericTitle(best, &wave3EduTitleOpts) && siteName != "" {
 		best = siteName + " — " + best
 	}
 	return best, siteName
@@ -751,14 +568,14 @@ func wave3EduExtractDOMSnippets(rawHTML string, maxSnippets int) (headings []str
 	seen := make(map[string]bool)
 	matches := wave3EduScanTags(scan, 250)
 	for _, m := range matches {
-		txt := wave3EduCleanText(m.Inner)
+		txt := waveCommonCleanText(m.Inner)
 		if len(txt) < 4 || len(txt) > 800 || seen[txt] {
 			continue
 		}
 		seen[txt] = true
 		switch m.Tag {
 		case "h1", "h2", "h3":
-			if !wave3EduRxGenericHead.MatchString(txt) && len(headings) < maxSnippets {
+			if !waveCommonIsGenericTitle(txt, &wave3EduTitleOpts) && len(headings) < maxSnippets {
 				headings = append(headings, txt)
 			}
 		case "p", "article":
@@ -798,10 +615,10 @@ func wave3EduExtractAnchorLinks(rawHTML, baseURL string, pathNeedles []string, l
 		if closeIdx < 0 || closeIdx > 2048 {
 			continue
 		}
-		inner := wave3EduCleanText(scan[pos : pos+closeIdx])
+		inner := waveCommonCleanText(scan[pos : pos+closeIdx])
 		pos += closeIdx + 4
 		href := wave3EduExtractAttr(openTag, "href")
-		resolved := wave3EduResolveURL(href, baseURL)
+		resolved := waveCommonResolveHTTPURL(href, baseURL, false)
 		if resolved == "" || seen[resolved] {
 			continue
 		}
@@ -863,13 +680,13 @@ func wave3EduExtractFinalsiteHTML(rawHTML, baseURL, extractorID string) *Declara
 	}
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	if desc == "" {
-		desc = wave3EduExtractMeta(rawHTML, "og:description")
+		desc = waveCommonExtractMetaBounded(rawHTML, "og:description")
 	}
 
 	var records []map[string]any
@@ -930,14 +747,14 @@ func wave3EduExtractFinalsiteHTML(rawHTML, baseURL, extractorID string) *Declara
 	for _, blk := range wave3EduExtractBalancedDivsByClass(rawHTML, "fsCalendarEvent", 20) {
 		evTitle := ""
 		for _, m := range wave3EduScanTags(blk, 12) {
-			txt := wave3EduCleanText(m.Inner)
+			txt := waveCommonCleanText(m.Inner)
 			if txt != "" && len(txt) <= 200 {
 				evTitle = txt
 				break
 			}
 		}
 		if evTitle == "" {
-			evTitle = wave3EduCleanText(blk)
+			evTitle = waveCommonCleanText(blk)
 		}
 		if len(evTitle) > 180 {
 			evTitle = evTitle[:180]
@@ -972,7 +789,7 @@ func wave3EduExtractFinalsiteHTML(rawHTML, baseURL, extractorID string) *Declara
 			links = append(links, nURL)
 		}
 		if nTitle == "" {
-			nTitle = wave3EduCleanText(blk)
+			nTitle = waveCommonCleanText(blk)
 		}
 		if len(nTitle) > 180 {
 			nTitle = nTitle[:180]
@@ -1083,11 +900,11 @@ func wave3EduExtractBlackboardWCMHTML(rawHTML, baseURL, extractorID string) *Dec
 	}
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	platformLabel := "Blackboard WCM"
 	if wave3EduContainsAny(lowerProbe, "schoolmessenger", "cs-calendar", "/media/filter/news") {
 		platformLabel = "SchoolMessenger Presence"
@@ -1120,7 +937,7 @@ func wave3EduExtractBlackboardWCMHTML(rawHTML, baseURL, extractorID string) *Dec
 
 	for _, className := range []string{"ui-article", "sw-calendar-block", "cs-calendar", "news-item", "staff-member"} {
 		for _, blk := range wave3EduExtractBalancedDivsByClass(rawHTML, className, 12) {
-			txt := wave3EduCleanText(blk)
+			txt := waveCommonCleanText(blk)
 			if len(txt) < 8 {
 				continue
 			}
@@ -1208,11 +1025,11 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 	slimLower := asciiLowerExtractString(slimHTML)
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(headProbe)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(headProbe)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(headProbe)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(headProbe, "description")
+	desc := waveCommonExtractMetaBounded(headProbe, "description")
 	platformLabel := "Edlio"
 	if isApptegy && !isEdlio {
 		platformLabel = "Apptegy Thrillshare"
@@ -1229,7 +1046,7 @@ func wave3EduExtractEdlioThrillshareHTML(rawHTML, baseURL, extractorID string) *
 			continue
 		}
 		for _, blk := range wave3EduExtractBalancedDivsByClass(slimHTML, className, 15) {
-			txt := wave3EduCleanText(blk)
+			txt := waveCommonCleanText(blk)
 			if len(txt) < 8 {
 				continue
 			}
@@ -1461,7 +1278,7 @@ func wave3EduExtractBalancedByIDOrTag(rawHTML, idAttr string) string {
 			}
 		}
 		if endPos > openStart+gt+1 {
-			return wave3EduCleanText(rawHTML[openStart+gt+1 : endPos])
+			return waveCommonCleanText(rawHTML[openStart+gt+1 : endPos])
 		}
 		return ""
 	}
@@ -1565,11 +1382,11 @@ func wave3EduExtractCoursedogHTML(rawHTML, baseURL, extractorID string) *Declara
 	}
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	var records []map[string]any
 	var links []string
@@ -1765,7 +1582,7 @@ func wave3EduFormatCanvasCourseJSON(parsed any, params map[string]string, origUR
 			sb.WriteString("- **State**: " + wf + "\n")
 		}
 		if sylHTML, ok := c["syllabus_body"].(string); ok && strings.TrimSpace(sylHTML) != "" {
-			if sylClean := wave3EduCleanText(sylHTML); sylClean != "" {
+			if sylClean := waveCommonCleanText(sylHTML); sylClean != "" {
 				if len(sylClean) > 4000 {
 					sylClean = sylClean[:4000]
 				}
@@ -1807,15 +1624,15 @@ func wave3EduExtractCanvasPublicHTML(rawHTML, baseURL, extractorID string) *Decl
 	}
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	syllabus := wave3EduExtractBalancedByIDOrTag(rawHTML, "course_syllabus")
 	if syllabus == "" {
 		if divs := wave3EduExtractBalancedDivsByClass(rawHTML, "show-content", 1); len(divs) > 0 {
-			syllabus = wave3EduCleanText(divs[0])
+			syllabus = waveCommonCleanText(divs[0])
 		}
 	}
 	headings, paras, items := wave3EduExtractDOMSnippets(rawHTML, 15)
@@ -1986,11 +1803,11 @@ func wave3EduExtractEdxCourseraHTML(rawHTML, baseURL, extractorID string) *Decla
 	}
 
 	title, siteName := wave3EduExtractBestHeadingAndPageTitle(rawHTML)
-	if rawPageTitle := wave3EduCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
-		!wave3EduRxGenericHead.MatchString(rawPageTitle) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
+	if rawPageTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML)); rawPageTitle != "" && len(rawPageTitle) <= 220 &&
+		!waveCommonIsGenericTitle(rawPageTitle, &wave3EduTitleOpts) && strings.Contains(rawPageTitle, title) && rawPageTitle != title {
 		title = rawPageTitle
 	}
-	desc := wave3EduExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	headings, paras, items := wave3EduExtractDOMSnippets(rawHTML, 15)
 	if title == "" && len(headings) > 0 {
 		title = headings[0]

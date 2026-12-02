@@ -51,7 +51,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 	if !ok || parsed == nil {
 		return nil, false
 	}
-	host := round2HostOf(origURL)
+	host := waveCommonHostOf(origURL)
 	var doc *DeclarativeFormattedDoc
 	switch mode {
 	case "dkan_metastore_json":
@@ -74,7 +74,7 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dDevFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
 }
 
 // IsRound2HTMLMode reports whether mode is handled by the round-2 HTML extractors.
@@ -117,7 +117,7 @@ func Round2RunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostF
 		return nil
 	}
 	// The missing-repo mode reads WebLink's own error page, so it must not be filtered as an error shell.
-	if mode != "laserfiche_missing_repo_html" && wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+	if mode != "laserfiche_missing_repo_html" && waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -194,14 +194,6 @@ func round2DefaultExtractorID(mode string) string {
 }
 
 // ── Shared helpers ──────────────────────────────────────────────────────────────────────────────
-
-func round2HostOf(rawURL string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-}
 
 func round2Plain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(jsonScalarToString(v), maxLen)

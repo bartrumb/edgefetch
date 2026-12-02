@@ -20,20 +20,143 @@ const (
 )
 
 var (
-	wave3SocialRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|forbidden|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|checking\s+your\s+browser|blocked|event\s+not\s+found|note\s+not\s+found|post\s+not\s+found|profile\s+not\s+found|user\s+not\s+found|content\s+isn'?t\s+available)(?:\b|$)`)
-	wave3SocialRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3SocialRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3SocialRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|log\s*in|sign\s*in|sign\s*up|threads|threads\s*[•|\-]\s*log\s*in|tumblr|farcaster|product\s*hunt|substack|patreon|njump)$`)
-	wave3SocialRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
-	wave3SocialRxTitleTag      = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	wave3SocialRxMetaTag       = newLazyRegexp(`(?is)<meta\b[^>]*>`)
-	wave3SocialRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 	wave3SocialRxISODuration   = newLazyRegexp(`^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$`)
 	wave3SocialRxTumblrSuffix  = newLazyRegexp(`(?i)\s*\|\s*Tumblr\s*$`)
 	wave3SocialRxPHSuffix      = newLazyRegexp(`(?i)\s*[-|]\s*Product Hunt\s*$`)
 	wave3SocialRxPatreonSuffix = newLazyRegexp(`(?i)\s*\|\s*Patreon\s*$`)
 	wave3SocialRxJSLink        = newLazyRegexp(`(?i)(?:javascript|vbscript|data|file|blob):`)
 )
+
+var wave3SocialTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"forbidden", "blocked", "event not found", "note not found",
+		"post not found", "profile not found", "user not found",
+		"content isn't available", "content isnt available",
+	},
+	ExtraGenericTitles: []string{
+		"search", "login", "log in", "signin", "sign in", "signup", "sign up",
+		"threads", "threads \u2022 log in", "threads | log in", "threads - log in",
+		"threads \u2022 login", "threads | login", "threads - login",
+		"tumblr", "farcaster", "producthunt", "product hunt", "substack", "patreon", "njump",
+	},
+}
+
+var wave3SocialNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound:  true,
+		RejectError1:        true,
+		RejectErrorAspx:     true,
+		RejectLoginPaths:    true,
+		RejectSigninSignup:  true,
+		RejectSignupPath:    true,
+		ExtraPathSubstrings: []string{"/__challenge/"},
+	},
+	Title:                 wave3SocialTitleOpts,
+	GateChallengePlatform: true,
+	SPAShellMaxBytes:      -1, // handled in CustomCheck with og:title / og:description exemption
+	HardBodyMarkers: []string{
+		"/__challenge/challenge.js", "hashcash_config", "cf-mitigated",
+		"just a moment...", "checking your browser", "sorry, you have been blocked",
+		"error from cloudfront", "the request could not be satisfied",
+		"the requested url was rejected", "your support id is",
+		"geo.captcha-delivery.com", "captcha-delivery.com",
+		"vercel security checkpoint", "failed to verify your browser",
+		"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+		"site maintenance", "sorry, this content isn't available",
+		"log in to patreon", "log in to threads", `id="login_form"`, `name="login_form"`,
+	},
+	CustomCheck: func(_, rawHTML, probeLower, _, title string, _ bool) bool {
+		hasRichPayload := indexFoldASCIIExtract(rawHTML, "application/ld+json") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, "___initial_state___") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, "preloads-json") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, "window._preloads") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, "__next_data__") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, "__next_f") >= 0 ||
+			indexFoldASCIIExtract(rawHTML, `itemprop="articlebody"`) >= 0 ||
+			indexFoldASCIIExtract(rawHTML, `itemprop='articlebody'`) >= 0
+		if !hasRichPayload && (strings.Contains(probeLower, "cf-turnstile") ||
+			strings.Contains(probeLower, "challenges.cloudflare.com") ||
+			strings.Contains(probeLower, `id="challenge-platform"`) ||
+			strings.Contains(probeLower, `id='challenge-platform'`)) {
+			return true
+		}
+		if len(rawHTML) < 32*1024 && !hasRichPayload {
+			ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
+			ogDesc := waveCommonExtractMetaBounded(rawHTML, "og:description")
+			isSpaShell := strings.Contains(probeLower, `<div id="root"></div>`) ||
+				strings.Contains(probeLower, `<div id='root'></div>`) ||
+				strings.Contains(probeLower, `<div id="app"></div>`) ||
+				strings.Contains(probeLower, `<div id='app'></div>`) ||
+				strings.Contains(probeLower, `<div id="__next"></div>`) ||
+				strings.Contains(probeLower, `<div id="entry"></div>`) ||
+				strings.Contains(probeLower, `<div id="mount_0_0"></div>`) ||
+				strings.Contains(probeLower, `<div id="splash-screen"></div>`) ||
+				strings.Contains(probeLower, `<div id="renderpagecontentwrapper"></div>`) ||
+				strings.Contains(probeLower, `<app-root></app-root>`)
+			if isSpaShell && ogDesc == "" && (ogTitle == "" || waveCommonIsGenericTitle(ogTitle, &wave3SocialTitleOpts)) {
+				return true
+			}
+			if (waveCommonIsGenericTitle(title, &wave3SocialTitleOpts) || title == "") && ogDesc == "" && ogTitle == "" &&
+				!strings.Contains(probeLower, "<article") {
+				plainBody := waveCommonCleanText(stripInvisibleAndNUL(rawHTML))
+				if len(plainBody) < 80 {
+					return true
+				}
+			}
+		}
+		return false
+	},
+}
+
+var wave3SocialJSONErrOpts = waveJSONErrorOpts{
+	IgnoreErrorsWhenDataPres: true,
+	CustomCheck: func(obj map[string]any) bool {
+		if len(obj) == 0 {
+			return true
+		}
+		if errVal, ok := obj["error"]; ok && errVal != nil {
+			if _, hasItems := obj["items"]; !hasItems {
+				if _, hasData := obj["data"]; !hasData {
+					return true
+				}
+			}
+		}
+		if errs, ok := obj["errors"].([]any); ok && len(errs) > 0 {
+			if dataVal, hasData := obj["data"]; !hasData || dataVal == nil {
+				return true
+			}
+		}
+		if meta, ok := obj["meta"].(map[string]any); ok {
+			if st, okNum := wave3SocialToInt(meta["status"]); okNum && st >= 400 {
+				return true
+			}
+		}
+		if ec := strings.TrimSpace(jsonScalarToString(obj["errCode"])); ec != "" {
+			return true
+		}
+		if st, okNum := wave3SocialToInt(obj["status"]); okNum && st >= 400 {
+			return true
+		}
+		if code, okNum := wave3SocialToInt(obj["code"]); okNum && code >= 400 {
+			if _, hasData := obj["data"]; !hasData {
+				return true
+			}
+		}
+		if msg := strings.TrimSpace(jsonScalarToString(obj["message"])); msg != "" && len(obj) <= 3 {
+			if _, hasName := obj["name"]; !hasName {
+				if _, hasData := obj["data"]; !hasData {
+					return true
+				}
+			}
+		}
+		return false
+	},
+}
+
+var wave3SocialFinalizeOpts = waveFinalizeOpts{
+	MaxRecords:  wave3SocialMaxRecords,
+	SocialStyle: true,
+}
 
 // registerBuiltinHTMLModesWave3SocialCreator registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3SocialCreator() {
@@ -143,7 +266,7 @@ func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 	if !wave3SocialMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3SocialHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3SocialNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -204,7 +327,7 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 		return nil, false
 	}
 	obj, isObj := parsed.(map[string]any)
-	if !isObj || wave3SocialIsGenericJSONError(obj) {
+	if !isObj || waveCommonIsJSONError(obj, &wave3SocialJSONErrOpts) {
 		return nil, false
 	}
 
@@ -229,7 +352,7 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3SocialFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3SocialFinalizeOpts), true
 }
 
 // FormatWave3SocialCreatorJSONMode formats a Category T JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -289,269 +412,6 @@ func wave3SocialMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	default:
 		return false
 	}
-}
-
-func wave3SocialIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/") ||
-		strings.HasSuffix(pathOnly, "/signin") ||
-		strings.HasSuffix(pathOnly, "/signup") ||
-		strings.Contains(pathOnly, "/__challenge/")
-}
-
-func wave3SocialIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3SocialRxNotFoundTitle.MatchString(t) ||
-		wave3SocialRxMaintTitle.MatchString(t) ||
-		wave3SocialRxErrorTitle.MatchString(t)
-}
-
-func wave3SocialIsGenericTitle(title string) bool {
-	return wave3SocialRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3SocialContainsASCIIFold(haystack, needleLower string) bool {
-	n := len(needleLower)
-	if n == 0 {
-		return true
-	}
-	if len(haystack) < n {
-		return false
-	}
-	limit := len(haystack) - n
-	for i := 0; i <= limit; i++ {
-		matched := true
-		for j := 0; j < n; j++ {
-			hc := haystack[i+j]
-			if hc >= 'A' && hc <= 'Z' {
-				hc += 32
-			}
-			if hc != needleLower[j] {
-				matched = false
-				break
-			}
-		}
-		if matched {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3SocialExtractTitleBounded(rawHTML string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3SocialContainsASCIIFold(head, "<title") {
-		return ""
-	}
-	if m := wave3SocialRxTitleTag.FindStringSubmatch(head); len(m) >= 2 {
-		return wave3SocialCleanText(m[1])
-	}
-	return ""
-}
-
-func wave3SocialExtractMetaBounded(rawHTML, targetKey string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3SocialContainsASCIIFold(head, "<meta") || !wave3SocialContainsASCIIFold(head, strings.ToLower(targetKey)) {
-		return ""
-	}
-	for _, tag := range wave3SocialRxMetaTag.FindAllString(head, 90) {
-		attrs := parseHTMLTagAttrsGo(tag)
-		k := strings.ToLower(wave3SocialFirstNonEmpty(attrs["property"], attrs["name"]))
-		if strings.EqualFold(k, targetKey) {
-			if c := strings.TrimSpace(attrs["content"]); c != "" {
-				return stdhtml.UnescapeString(c)
-			}
-		}
-	}
-	return ""
-}
-
-func wave3SocialHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower string) bool {
-	if wave3SocialIsNegativeURL(urlLower) {
-		return true
-	}
-	// Hard WAF / PoW / maintenance / login-wall markers
-	for _, marker := range []string{
-		"/__challenge/challenge.js",
-		"hashcash_config",
-		"cf-mitigated",
-		"cf-browser-verification",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"checking your browser",
-		"sorry, you have been blocked",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"vercel security checkpoint",
-		"failed to verify your browser",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"site maintenance",
-		"sorry, this content isn't available",
-		"log in to patreon",
-		"log in to threads",
-		`id="login_form"`,
-		`name="login_form"`,
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-	title := wave3SocialExtractTitleBounded(rawHTML)
-	if wave3SocialIsNegativeTitle(title) {
-		return true
-	}
-
-	hasRichPayload := wave3SocialContainsASCIIFold(rawHTML, "application/ld+json") ||
-		wave3SocialContainsASCIIFold(rawHTML, "___initial_state___") ||
-		wave3SocialContainsASCIIFold(rawHTML, "preloads-json") ||
-		wave3SocialContainsASCIIFold(rawHTML, "window._preloads") ||
-		wave3SocialContainsASCIIFold(rawHTML, "__next_data__") ||
-		wave3SocialContainsASCIIFold(rawHTML, "__next_f") ||
-		wave3SocialContainsASCIIFold(rawHTML, `itemprop="articlebody"`) ||
-		wave3SocialContainsASCIIFold(rawHTML, `itemprop='articlebody'`)
-
-	// Turnstile / challenge-platform is fatal unless a real SSR payload is present without challenge title
-	if !hasRichPayload && (strings.Contains(probeLower, "cf-turnstile") ||
-		strings.Contains(probeLower, "challenges.cloudflare.com") ||
-		strings.Contains(probeLower, "id=\"challenge-platform\"") ||
-		strings.Contains(probeLower, "id='challenge-platform'")) {
-		return true
-	}
-
-	// Empty SPA / CSR shells
-	if len(rawHTML) < 32*1024 && !hasRichPayload {
-		ogTitle := wave3SocialExtractMetaBounded(rawHTML, "og:title")
-		ogDesc := wave3SocialExtractMetaBounded(rawHTML, "og:description")
-		isSpaShell := strings.Contains(probeLower, `<div id="root"></div>`) ||
-			strings.Contains(probeLower, `<div id='root'></div>`) ||
-			strings.Contains(probeLower, `<div id="app"></div>`) ||
-			strings.Contains(probeLower, `<div id='app'></div>`) ||
-			strings.Contains(probeLower, `<div id="__next"></div>`) ||
-			strings.Contains(probeLower, `<div id="entry"></div>`) ||
-			strings.Contains(probeLower, `<div id="mount_0_0"></div>`) ||
-			strings.Contains(probeLower, `<div id="splash-screen"></div>`) ||
-			strings.Contains(probeLower, `<div id="renderpagecontentwrapper"></div>`) ||
-			strings.Contains(probeLower, `<app-root></app-root>`)
-		if isSpaShell && ogDesc == "" && (ogTitle == "" || wave3SocialIsGenericTitle(ogTitle)) {
-			return true
-		}
-		if (wave3SocialIsGenericTitle(title) || title == "") && ogDesc == "" && ogTitle == "" &&
-			!strings.Contains(probeLower, "<article") {
-			plainBody := wave3SocialCleanText(rawHTML)
-			if len(plainBody) < 80 {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func wave3SocialIsGenericJSONError(obj map[string]any) bool {
-	if len(obj) == 0 {
-		return true
-	}
-	// YouTube / Threads / GraphQL errors
-	if errVal, ok := obj["error"]; ok && errVal != nil {
-		if _, hasItems := obj["items"]; !hasItems {
-			if _, hasData := obj["data"]; !hasData {
-				return true
-			}
-		}
-	}
-	if errs, ok := obj["errors"].([]any); ok && len(errs) > 0 {
-		if dataVal, hasData := obj["data"]; !hasData || dataVal == nil {
-			return true
-		}
-	}
-	// Tumblr meta.status >= 400
-	if meta, ok := obj["meta"].(map[string]any); ok {
-		if st, okNum := wave3SocialToInt(meta["status"]); okNum && st >= 400 {
-			return true
-		}
-	}
-	// Neynar / Beehiiv / generic status >= 400 or errCode
-	if ec := strings.TrimSpace(jsonScalarToString(obj["errCode"])); ec != "" {
-		return true
-	}
-	if st, okNum := wave3SocialToInt(obj["status"]); okNum && st >= 400 {
-		return true
-	}
-	if code, okNum := wave3SocialToInt(obj["code"]); okNum && code >= 400 {
-		if _, hasData := obj["data"]; !hasData {
-			return true
-		}
-	}
-	if msg := strings.TrimSpace(jsonScalarToString(obj["message"])); msg != "" {
-		if len(obj) <= 3 {
-			if _, hasName := obj["name"]; !hasName {
-				if _, hasData := obj["data"]; !hasData {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
-
-func wave3SocialCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = stripTagsInlineLinear(s)
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	s = stripInvisibleAndNUL(s)
-	return strings.TrimSpace(wave3SocialRxSpace.ReplaceAllString(s, " "))
 }
 
 func wave3SocialPlain(v any, maxLen int) string {
@@ -662,27 +522,7 @@ func wave3SocialTableCell(s string, maxRunes int) string {
 	c = strings.ReplaceAll(c, "\r", " ")
 	c = strings.ReplaceAll(c, "\n", " ")
 	c = strings.ReplaceAll(c, "|", "\\|")
-	return strings.TrimSpace(wave3SocialRxSpace.ReplaceAllString(c, " "))
-}
-
-func wave3SocialFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3SocialMaxRecords {
-		doc.Records = doc.Records[:wave3SocialMaxRecords]
-		tr := true
-		doc.Truncated = &tr
-	}
-	if len(doc.Records) > 0 && doc.Returned == nil {
-		ret := len(doc.Records)
-		doc.Returned = &ret
-	}
-	san, ok := sanitizeDeclarativeFormattedDocGo(doc)
-	if !ok {
-		return nil
-	}
-	return san
+	return strings.TrimSpace(waveCommonCollapseSpace(c))
 }
 
 func wave3SocialFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
@@ -750,7 +590,7 @@ func wave3SocialExtractBalancedJSON(src string, startIdx int) (string, int, bool
 }
 
 func wave3SocialExtractScriptByID(rawHTML, targetID string) string {
-	if !wave3SocialContainsASCIIFold(rawHTML, targetID) {
+	if indexFoldASCIIExtract(rawHTML, targetID) < 0 {
 		return ""
 	}
 	found := ""
@@ -1222,13 +1062,13 @@ func wave3SocialFormatThreadsJSON(obj map[string]any, origURL string) (*Declarat
 
 func wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	ogTitle := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	metaDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "description"), 1000)
-	titleTag := wave3SocialExtractTitleBounded(rawHTML)
+	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	metaDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "description"), 1000)
+	titleTag := waveCommonExtractTitleBounded(rawHTML)
 
 	title := wave3SocialFirstNonEmpty(ogTitle, titleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 
@@ -1257,7 +1097,7 @@ func wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID string) *Declar
 
 	var links []string
 	seenLinks := make(map[string]bool)
-	if ogURL := wave3SocialExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
+	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
 		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
 	}
 
@@ -1523,9 +1363,9 @@ func wave3SocialExtractTumblrHTML(rawHTML, baseURL, extractorID string) *Declara
 		}
 	}
 
-	ogTitle := wave3SocialRxTumblrSuffix.ReplaceAllString(SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240), "")
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	rawTitleTag := wave3SocialRxTumblrSuffix.ReplaceAllString(wave3SocialExtractTitleBounded(rawHTML), "")
+	ogTitle := wave3SocialRxTumblrSuffix.ReplaceAllString(SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240), "")
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	rawTitleTag := wave3SocialRxTumblrSuffix.ReplaceAllString(waveCommonExtractTitleBounded(rawHTML), "")
 
 	var blogTitle, blogName, blogDesc string
 	var recs []map[string]any
@@ -1533,7 +1373,7 @@ func wave3SocialExtractTumblrHTML(rawHTML, baseURL, extractorID string) *Declara
 	var links []string
 	seenLinks := make(map[string]bool)
 
-	if ogURL := wave3SocialExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
+	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
 		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
 	}
 
@@ -1623,7 +1463,7 @@ func wave3SocialExtractTumblrHTML(rawHTML, baseURL, extractorID string) *Declara
 	}
 
 	title := wave3SocialFirstNonEmpty(blogTitle, ogTitle, rawTitleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 	desc := wave3SocialFirstNonEmpty(blogDesc, ogDesc)
@@ -1832,21 +1672,21 @@ func wave3SocialFormatFarcasterJSON(obj map[string]any, origURL string) (*Declar
 }
 
 func wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ogTitle := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	twTitle := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "twitter:title"), 240)
-	twDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "twitter:description"), 1600)
-	titleTag := wave3SocialExtractTitleBounded(rawHTML)
+	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	twTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "twitter:title"), 240)
+	twDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "twitter:description"), 1600)
+	titleTag := waveCommonExtractTitleBounded(rawHTML)
 
 	title := wave3SocialFirstNonEmpty(ogTitle, twTitle, titleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 	body := wave3SocialFirstNonEmpty(ogDesc, twDesc)
 	if body == "" {
 		doc := ParseHTMLDoc(rawHTML, wave3SocialStdHTMLMaxBytes)
 		if doc != nil {
-			body = SanitizeSchemaPlainField(wave3SocialCleanText(doc.Text("main, article")), 1200)
+			body = SanitizeSchemaPlainField(waveCommonCleanText(stripInvisibleAndNUL(doc.Text("main, article"))), 1200)
 		}
 	}
 	if title == "" || body == "" {
@@ -1854,7 +1694,7 @@ func wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID string) *Decl
 	}
 	var links []string
 	seenLinks := make(map[string]bool)
-	if ogURL := wave3SocialExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
+	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
 		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
 	}
 	rec := map[string]any{"title": title, "content": body}
@@ -2287,14 +2127,14 @@ func wave3SocialFormatNostrJSON(obj map[string]any, origURL string) (*Declarativ
 
 func wave3SocialExtractNjumpHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SocialStdHTMLMaxBytes)
-	ogTitle := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := wave3SocialExtractTitleBounded(rawHTML)
+	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	titleTag := waveCommonExtractTitleBounded(rawHTML)
 
 	var articleBody, author, pubTime string
 	if doc != nil {
 		articleBody = wave3SocialSanitizeUntrustedContent(doc.Text("article[itemprop='articleBody'], [itemprop='articleBody'], article, main"), 2400)
-		author = SanitizeSchemaPlainField(wave3SocialCleanText(doc.Text("[rel='author'], [itemprop='author'], .author")), 120)
+		author = SanitizeSchemaPlainField(waveCommonCleanText(stripInvisibleAndNUL(doc.Text("[rel='author'], [itemprop='author'], .author"))), 120)
 		if tNode := doc.First("time[datetime]"); tNode != nil {
 			if dt, okDT := tNode.Attr("datetime"); okDT {
 				pubTime = SanitizeSchemaPlainField(dt, 48)
@@ -2303,7 +2143,7 @@ func wave3SocialExtractNjumpHTML(rawHTML, baseURL, extractorID string) *Declarat
 	}
 
 	title := wave3SocialFirstNonEmpty(ogTitle, titleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 	body := wave3SocialFirstNonEmpty(articleBody, ogDesc)
@@ -2313,7 +2153,7 @@ func wave3SocialExtractNjumpHTML(rawHTML, baseURL, extractorID string) *Declarat
 
 	var links []string
 	seenLinks := make(map[string]bool)
-	if ogURL := wave3SocialExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
+	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
 		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
 	}
 	rec := map[string]any{"title": title, "content": sliceRunesMax(body, 600)}
@@ -2534,9 +2374,9 @@ func wave3SocialFormatProductHuntJSON(obj map[string]any, origURL string) (*Decl
 
 func wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	ogTitle := wave3SocialRxPHSuffix.ReplaceAllString(SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240), "")
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := wave3SocialRxPHSuffix.ReplaceAllString(wave3SocialExtractTitleBounded(rawHTML), "")
+	ogTitle := wave3SocialRxPHSuffix.ReplaceAllString(SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240), "")
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	titleTag := wave3SocialRxPHSuffix.ReplaceAllString(waveCommonExtractTitleBounded(rawHTML), "")
 
 	var name, desc, maker, datePub, votes string
 	for _, ld := range ldObjs {
@@ -2554,10 +2394,10 @@ func wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID string) *De
 		}
 	}
 
-	if (name == "" || desc == "") && wave3SocialContainsASCIIFold(rawHTML, "__NEXT_DATA__") {
-		if m := wave3SocialRxNextData.FindStringSubmatch(rawHTML); len(m) >= 2 {
-			if parsed, ok := decodeJSONWithNumbers([]byte(m[1])); ok {
-				if root, ok := parsed.(map[string]any); ok {
+	if name == "" || desc == "" {
+		if root := waveCommonExtractNextDataObj(rawHTML); root != nil {
+			{
+				{
 					if props, ok := root["props"].(map[string]any); ok {
 						if pp, ok := props["pageProps"].(map[string]any); ok {
 							if post, ok := pp["post"].(map[string]any); ok {
@@ -2573,7 +2413,7 @@ func wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID string) *De
 	}
 
 	title := wave3SocialFirstNonEmpty(name, ogTitle, titleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 	desc = wave3SocialFirstNonEmpty(desc, ogDesc)
@@ -2813,9 +2653,9 @@ func wave3SocialExtractSubstackPreloads(rawHTML string) map[string]any {
 
 func wave3SocialExtractSubstackNotesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	preloads := wave3SocialExtractSubstackPreloads(rawHTML)
-	ogTitle := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := wave3SocialExtractTitleBounded(rawHTML)
+	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	titleTag := waveCommonExtractTitleBounded(rawHTML)
 
 	var profileName, profileHandle, profileBio, subCount string
 	var recs []map[string]any
@@ -2824,7 +2664,7 @@ func wave3SocialExtractSubstackNotesHTML(rawHTML, baseURL, extractorID string) *
 	seenLinks := make(map[string]bool)
 	var singleBody, singleDate string
 
-	if ogURL := wave3SocialExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
+	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
 		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
 	}
 
@@ -2956,7 +2796,7 @@ func wave3SocialExtractSubstackNotesHTML(rawHTML, baseURL, extractorID string) *
 	}
 
 	title := wave3SocialFirstNonEmpty(profileName, ogTitle, titleTag)
-	if title != "" && (wave3SocialIsNegativeTitle(title) || wave3SocialIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
 		title = ""
 	}
 	if title == "" && profileHandle != "" {
@@ -3077,7 +2917,7 @@ func wave3SocialExtractPatreonRSC(rawHTML string) (creatorName, creationName, pa
 			if c == '"' {
 				var out string
 				if err := json.Unmarshal([]byte(src[valStart:i+1]), &out); err == nil {
-					return wave3SocialCleanText(out)
+					return waveCommonCleanText(stripInvisibleAndNUL(out))
 				}
 				return ""
 			}
@@ -3139,9 +2979,9 @@ func wave3SocialExtractPatreonRSC(rawHTML string) (creatorName, creationName, pa
 
 func wave3SocialExtractPatreonHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	ogTitle := wave3SocialRxPatreonSuffix.ReplaceAllString(SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:title"), 240), "")
-	ogDesc := SanitizeSchemaPlainField(wave3SocialExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := wave3SocialRxPatreonSuffix.ReplaceAllString(wave3SocialExtractTitleBounded(rawHTML), "")
+	ogTitle := wave3SocialRxPatreonSuffix.ReplaceAllString(SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240), "")
+	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
+	titleTag := wave3SocialRxPatreonSuffix.ReplaceAllString(waveCommonExtractTitleBounded(rawHTML), "")
 
 	var creatorName, creatorDesc, creatorURL, memberCount string
 	var links []string
@@ -3175,7 +3015,7 @@ func wave3SocialExtractPatreonHTML(rawHTML, baseURL, extractorID string) *Declar
 
 	rscName, rscCreation, rscPatrons, rscSummary, rscPosts := wave3SocialExtractPatreonRSC(rawHTML)
 	creatorName = wave3SocialFirstNonEmpty(creatorName, rscName, ogTitle, titleTag)
-	if creatorName != "" && (wave3SocialIsNegativeTitle(creatorName) || wave3SocialIsGenericTitle(creatorName)) {
+	if creatorName != "" && (waveCommonIsNegativeTitle(creatorName, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(creatorName, &wave3SocialTitleOpts)) {
 		creatorName = ""
 	}
 	creatorDesc = wave3SocialFirstNonEmpty(creatorDesc, rscSummary, ogDesc)

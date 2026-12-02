@@ -3,7 +3,6 @@ package extract
 import (
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"net/url"
 	"sort"
@@ -19,13 +18,22 @@ const (
 )
 
 var (
-	wave2cEconRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+rejected|missing\s+key|invalid\s+(?:api\s+)?key|attention\s+required|just\s+a\s+moment)(?:\b|$)`)
-	wave2cEconRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|503\s+service)`)
-	wave2cEconRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error(?:\s*-\s*st\.\s*louis\s*fed)?)$`)
-	wave2cEconRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	wave2cEconRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2cEconRxGenericTitle  = newLazyRegexp(`(?i)^\s*(?:home|index|untitled|loading(?:\.\.\.)?|welcome|careers?|job\s+details?)\s*[:.!]?\s*$`)
-	wave2cEconRxTitleSplit    = newLazyRegexp(`\s*:\s+|\s+:\s*|\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
+	wave2cEconNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			ExtraURLSubstrings: []string{"missing_key.html"},
+		},
+		Title: waveNegativeTitleOpts{
+			AllowTrailingPunctGeneric: true,
+			ExtraNotFoundWordTokens:   []string{"missing key", "invalid key", "invalid api key"},
+			ExtraErrorSuffixes:        []string{"error - st. louis fed", "error-st. louis fed"},
+			ExtraGenericTitles:        []string{"career", "careers", "job detail", "job details"},
+		},
+		HardBodyMarkers:  []string{"the requested url was rejected", "missing_key.html", "invalid api key"},
+		SPAShellMaxBytes: 4096,
+	}
+	wave2cEconJSONErrorOpts = waveJSONErrorOpts{}
+	wave2cEconFinalizeOpts  = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
+	wave2cEconRxTitleSplit  = newLazyRegexp(`\s*:\s+|\s+:\s*|\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 )
 
 // IsWave2cEconJSONMode reports whether mode is handled by the Category K Economy & Statistics JSON formatter.
@@ -156,14 +164,14 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cEconFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cEconFinalizeOpts), true
 }
 
 func wave2cEconRunHTMLResult(mode string, rawHTML string, baseURL string, extractorID string) *DeclarativePostFetchResult {
 	if !IsWave2cEconHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
-	if wave2cEconHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cEconNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -286,16 +294,16 @@ func wave2cEconNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2cEconRxISODatePrefix.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return s
 		}
 		return ""
 	}
-	if m := wave2cEconRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		dy, _ := strconv.Atoi(m[2])
-		yr, _ := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
+		yr, _ := strconv.Atoi(yyyy)
 		if yr >= 1700 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -318,64 +326,6 @@ func wave2cEconExtractQueryParam(rawURL string, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func wave2cEconIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if ec, ok := wave2cEconParseFloat(obj["error_code"]); ok && ec >= 400 {
-		return true
-	}
-	return false
-}
-
-func wave2cEconFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		var cleanLinks []string
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	return doc
 }
 
 func wave2cEconLookupFlatOrNested(obj map[string]any, dottedKey string, nestedPath ...string) any {
@@ -406,7 +356,7 @@ func wave2cEconLookupFlatOrNested(obj map[string]any, dottedKey string, nestedPa
 
 func wave2cEconFormatFredJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -671,7 +621,7 @@ func wave2cEconFormatFredJSON(parsed any, params map[string]string, origURL stri
 
 func wave2cEconFormatBlsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	status := strings.TrimSpace(jsonScalarToString(obj["status"]))
@@ -787,7 +737,7 @@ func wave2cEconFormatBlsJSON(parsed any, origURL string) (*DeclarativeFormattedD
 
 func wave2cEconFormatBeaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	beaObj, okBea := obj["BEAAPI"].(map[string]any)
@@ -1095,7 +1045,7 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 	}
 
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1240,7 +1190,7 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 
 func wave2cEconFormatEiaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	resp, okResp := obj["response"].(map[string]any)
@@ -1420,7 +1370,7 @@ func wave2cEconFormatUsdaFdcJSON(parsed any, origURL string) (*DeclarativeFormat
 		return wave2cEconFormatUsdaFdcList(arr, len(arr), origURL)
 	}
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1618,7 +1568,7 @@ func wave2cEconFormatUsdaFdcList(foodsArr []any, totalHits int, origURL string) 
 
 func wave2cEconFormatUsdaNassJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	dataArr, okData := obj["data"].([]any)
@@ -1691,7 +1641,7 @@ func wave2cEconFormatUsdaNassJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave2cEconFormatCollegeScorecardJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	resultsArr, okRes := obj["results"].([]any)
@@ -1831,7 +1781,7 @@ func wave2cEconFormatCollegeScorecardJSON(parsed any, origURL string) (*Declarat
 
 func wave2cEconFormatNcesIpedsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cEconIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
 		return nil, false
 	}
 	if detail := wave2cEconPlain(obj["detail"], 120); detail != "" {
@@ -1936,150 +1886,9 @@ func wave2cEconFormatNcesIpedsJSON(parsed any, origURL string) (*DeclarativeForm
 
 // ── Category K HTML Fallback Extractors & Negative Guards ─────────────────────────────────────────
 
-func wave2cEconHasNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "missing_key.html") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm")
-}
-
-func wave2cEconIsNegativeTitle(title string) bool {
-	if title == "" {
-		return false
-	}
-	return wave2cEconRxNotFoundTitle.MatchString(title) ||
-		wave2cEconRxMaintTitle.MatchString(title) ||
-		wave2cEconRxErrorTitle.MatchString(title)
-}
-
-func wave2cEconExtractTitleQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
-}
-
-func wave2cEconHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 || wave2cEconHasNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
-		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
-		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
-		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
-		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
-		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
-		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
-		indexFoldASCIIExtract(probe, "missing_key.html") >= 0 ||
-		indexFoldASCIIExtract(probe, "invalid api key") >= 0 {
-		return true
-	}
-	if title := wave2cEconExtractTitleQuick(probe); wave2cEconIsNegativeTitle(title) {
-		return true
-	}
-	// Empty SPA shell guard (React/Next/Vue/Angular)
-	if len(rawHTML) < 4096 &&
-		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
-		indexFoldASCIIExtract(probe, "<article") < 0 &&
-		indexFoldASCIIExtract(probe, "<table") < 0 &&
-		indexFoldASCIIExtract(probe, "<h1") < 0 &&
-		indexFoldASCIIExtract(probe, "application/ld+json") < 0 {
-		return true
-	}
-	return false
-}
-
-func wave2cEconExtractTableBlock(doc *HTMLDoc) (string, int) {
-	if doc == nil {
-		return "", 0
-	}
-	rows := doc.TableRows("table")
-	if len(rows) < 2 {
-		return "", 0
-	}
-	headers := rows[0]
-	if len(headers) == 0 {
-		return "", 0
-	}
-	cols := len(headers)
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(headers[i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < wave2cEconMaxRecords; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-				if dr[c] != "" {
-					nonEmpty = true
-				}
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", 0
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), len(dataRows)
-}
-
 func wave2cEconIsGenericTitle(raw string) bool {
 	trimmed := strings.TrimSpace(raw)
-	return trimmed == "" || wave2cEconRxGenericTitle.MatchString(trimmed)
+	return trimmed == "" || waveCommonIsGenericTitle(trimmed, &wave2cEconNegShellOpts.Title)
 }
 
 func wave2cEconCleanCompositeTitle(raw string) string {
@@ -2121,7 +1930,7 @@ func wave2cEconPickNonGenericTitle(doc *HTMLDoc, rawHTML, baseURL string) string
 	if ogTitle := wave2cEconCleanCompositeTitle(extractMetaContentDeclHTML(rawHTML, "og:title")); ogTitle != "" {
 		return ogTitle
 	}
-	if quickTitle := wave2cEconCleanCompositeTitle(wave2cEconExtractTitleQuick(rawHTML)); quickTitle != "" {
+	if quickTitle := wave2cEconCleanCompositeTitle(extractTitleLinearQuick(rawHTML)); quickTitle != "" {
 		return quickTitle
 	}
 	if doc != nil {
@@ -2154,7 +1963,7 @@ func wave2cEconPickNonGenericTitle(doc *HTMLDoc, rawHTML, baseURL string) string
 func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cEconMaxHTMLBytes)
 	title := wave2cEconPickNonGenericTitle(doc, rawHTML, baseURL)
-	if title == "" || wave2cEconIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cEconNegShellOpts.Title) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
@@ -2189,7 +1998,7 @@ func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *Declarativ
 			paras = append(paras, txt)
 		}
 	}
-	tableMD, _ := wave2cEconExtractTableBlock(doc)
+	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave2cEconMaxRecords, false)
 	if len(bullets) == 0 && desc == "" && len(paras) == 0 && tableMD == "" {
 		return nil
 	}
@@ -2230,7 +2039,7 @@ func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *Declarativ
 func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cEconMaxHTMLBytes)
 	title := wave2cEconPickNonGenericTitle(doc, rawHTML, baseURL)
-	if title == "" || wave2cEconIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cEconNegShellOpts.Title) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
@@ -2257,7 +2066,7 @@ func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source strin
 	}
 	var tableMD string
 	if indexFoldASCIIExtract(rawHTML, "<table") >= 0 {
-		tableMD, _ = wave2cEconExtractTableBlock(doc)
+		tableMD, _ = waveCommonExtractTableBlock(doc, "table", wave2cEconMaxRecords, false)
 	}
 	if desc == "" && len(paras) == 0 && tableMD == "" {
 		return nil
@@ -2307,7 +2116,7 @@ func wave2cEconExtractCensusHTML(rawHTML, baseURL, extractorID string) *Declarat
 			ldURL = SanitizeSchemaHTTPSURL(ld["url"], baseURL)
 		}
 	}
-	if ldName == "" || wave2cEconIsNegativeTitle(ldName) {
+	if ldName == "" || waveCommonIsNegativeTitle(ldName, &wave2cEconNegShellOpts.Title) {
 		return nil
 	}
 	if ldDesc == "" {

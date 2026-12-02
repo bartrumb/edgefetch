@@ -836,11 +836,29 @@ func exprTypeIdentName(expr ast.Expr) string {
 var wrapperAdapterFuncs = map[string]bool{
 	"extract.sanitizePostFetchResultDeclHTML":         true,
 	"extract.sanitizePostFetchResultDeclHTMLWithOpts": true,
-	"extract.wave3GovFinalizeDoc":                     true,
-	"extract.wave2dDevFinalizeDoc":                    true,
+	"extract.waveCommonFinalizeDoc":                   true,
+	"extract.waveCommonFormatJSONBytesMode":           true,
+	"extract.waveCommonFormatTextMode":                true,
 	"extract.FormatYAMLFrontmatterCard":               true,
 	"catalog.postFetchResultToExtract":                true,
 	"catalog.twinDocToExtract":                        true,
+}
+
+func resolveFuncExprTarget(idx *CodebaseIndex, pp *ParsedPackage, expr ast.Expr) *FuncInfo {
+	var ident *ast.Ident
+	switch f := expr.(type) {
+	case *ast.Ident:
+		ident = f
+	case *ast.SelectorExpr:
+		ident = f.Sel
+	}
+	if ident == nil || pp == nil || pp.TypesInfo == nil {
+		return nil
+	}
+	if obj, ok := pp.TypesInfo.Uses[ident].(*types.Func); ok {
+		return idx.ByTypesFunc[obj]
+	}
+	return nil
 }
 
 func findExtractorCalleeInNodes(idx *CodebaseIndex, pp *ParsedPackage, stmts []ast.Stmt, selfKey string) []*FuncInfo {
@@ -859,7 +877,16 @@ func findExtractorCalleeInNodes(idx *CodebaseIndex, pp *ParsedPackage, stmts []a
 				return true
 			}
 			callee := resolveCallTarget(idx, pp, ce)
-			if callee == nil || callee.Key == selfKey || wrapperAdapterFuncs[callee.Key] {
+			if callee == nil || callee.Key == selfKey {
+				return true
+			}
+			if wrapperAdapterFuncs[callee.Key] {
+				for _, arg := range ce.Args {
+					if argFn := resolveFuncExprTarget(idx, pp, arg); argFn != nil && argFn.Key != selfKey && isExtractorOrFormatterSig(argFn) && !seen[argFn.Key] {
+						seen[argFn.Key] = true
+						out = append(out, argFn)
+					}
+				}
 				return true
 			}
 			if callee.Name == "ExtractHTMLDocumentFull" {

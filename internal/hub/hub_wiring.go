@@ -2,7 +2,9 @@ package hub
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -23,6 +25,24 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
+
+func resolveOrInitHubID(store *hubstore.Store) string {
+	if store != nil {
+		if raw, ok := store.GetSetting("hub_id"); ok {
+			clean := strings.TrimSpace(raw)
+			if strings.HasPrefix(clean, "efhub_") && len(clean) >= 18 && len(clean) <= 64 {
+				return clean
+			}
+		}
+	}
+	var b [12]byte
+	_, _ = rand.Read(b[:])
+	id := "efhub_" + hex.EncodeToString(b[:])
+	if store != nil {
+		store.SetSetting("hub_id", id)
+	}
+	return id
+}
 
 func (s *Server) initSubsystems() {
 	getenv := s.cfg.Getenv
@@ -47,6 +67,7 @@ func (s *Server) initSubsystems() {
 		store, _ = hubstore.NewStore("", s.maxBlobCap)
 	}
 	s.store = store
+	s.hubID = resolveOrInitHubID(store)
 
 	if !s.cfg.NoLocalCollections {
 		colIdx, err := hubstore.NewCollectionIndex(dataDir)

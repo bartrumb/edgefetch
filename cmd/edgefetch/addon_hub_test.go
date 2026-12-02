@@ -100,7 +100,7 @@ func TestAddonHubCallerKeyRequiredAndSupervisorInternalBind(t *testing.T) {
 	t.Parallel()
 
 	// 1. Verify resolveHAHubBindAddr selects ONLY the Home Assistant Supervisor 172.30.32.0/23 interface IP
-	// (ignoring loopback and RFC1918 LAN interfaces), and falls back to container-isolated :<port> when absent.
+	// (ignoring loopback and RFC1918 LAN interfaces), and fails closed when no 172.30.32.0/23 interface is present.
 	mustCIDR := func(cidr string) net.Addr {
 		ip, ipNet, err := net.ParseCIDR(cidr)
 		if err != nil {
@@ -109,7 +109,7 @@ func TestAddonHubCallerKeyRequiredAndSupervisorInternalBind(t *testing.T) {
 		ipNet.IP = ip
 		return ipNet
 	}
-	gotBind := resolveHAHubBindAddr("8080", "", "", func() ([]net.Addr, error) {
+	gotBind, bindErr := resolveHAHubBindAddr("8080", func() ([]net.Addr, error) {
 		return []net.Addr{
 			mustCIDR("127.0.0.1/8"),
 			mustCIDR("192.168.1.50/24"),
@@ -117,18 +117,18 @@ func TestAddonHubCallerKeyRequiredAndSupervisorInternalBind(t *testing.T) {
 			mustCIDR("fe80::1/64"),
 		}, nil
 	})
-	if gotBind != "172.30.33.9:8080" {
-		t.Fatalf("expected Supervisor internal bind 172.30.33.9:8080, got %q", gotBind)
+	if bindErr != nil || gotBind != "172.30.33.9:8080" {
+		t.Fatalf("expected Supervisor internal bind 172.30.33.9:8080, got %q err=%v", gotBind, bindErr)
 	}
 
-	gotBoundary := resolveHAHubBindAddr("8080", "", "", func() ([]net.Addr, error) {
+	gotBoundary, boundaryErr := resolveHAHubBindAddr("8080", func() ([]net.Addr, error) {
 		return []net.Addr{
 			mustCIDR("172.30.31.254/24"), // just below 172.30.32.0/23
 			mustCIDR("172.30.34.1/24"),   // just above 172.30.32.0/23
 		}, nil
 	})
-	if gotBoundary != ":8080" {
-		t.Fatalf("expected container-isolated fallback :8080 outside 172.30.32.0/23, got %q", gotBoundary)
+	if boundaryErr == nil || gotBoundary != "" {
+		t.Fatalf("expected fail-closed error outside 172.30.32.0/23, got %q err=%v", gotBoundary, boundaryErr)
 	}
 
 	// 2. Hub mode MUST refuse to start without caller_key (even with --allow-unauthenticated and loopback --addr),
@@ -282,7 +282,8 @@ func TestAddonHubPersistencePrivilegeDropOrderAndSupervisorDiscovery(t *testing.
 					return ""
 				}
 			},
-			haPath: haOptsPath,
+			haPath:         haOptsPath,
+			haTestBindAddr: "127.0.0.1:0",
 			lockDownSecrets: func(paths ...string) error {
 				recordStep("lockDownSecrets")
 				return nil
@@ -427,6 +428,7 @@ func TestAddonHubBlocksAllTenHomeLANSSRFVectors(t *testing.T) {
 				}
 			},
 			haPath:            haOptsPath,
+			haTestBindAddr:    "127.0.0.1:0",
 			lockDownSecrets:   func(...string) error { return nil },
 			prepareHubDataDir: func(_, hubDir string) error { return os.MkdirAll(hubDir, 0o700) },
 			dropRoot:          func() error { return nil },

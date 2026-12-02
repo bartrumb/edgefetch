@@ -2653,7 +2653,8 @@ func escapeDangerousRawHTMLOutsideFences(s string) string {
 }
 
 // isDangerousLinkDestination checks decoded/unescaped link destinations for `javascript:`, `vbscript:`,
-// `data:`, `file:`, `blob:`, unknown non-http/mailto schemes, or protocol-relative `//` URLs.
+// `data:`, `file:`, `blob:`, unknown non-http/mailto schemes, scheme-without-authority (`https:javascript:...`),
+// entity/percent-padded schemes (>96 or >4096 bytes), or protocol-relative `//` URLs.
 func isDangerousLinkDestination(rawDest string) bool {
 	s := strings.TrimSpace(rawDest)
 	if len(s) >= 2 && ((s[0] == '<' && s[len(s)-1] == '>') || strings.HasPrefix(s, "&lt;")) {
@@ -2664,11 +2665,16 @@ func isDangerousLinkDestination(rawDest string) bool {
 	if s == "" || s[0] == '#' {
 		return false
 	}
-	// Unescape HTML entities & strip ASCII whitespace/control/backslashes inside scheme prefix to defeat `java&#x09;script:` / `javascript&colon;`.
-	probe := s
-	if len(probe) > 96 {
-		probe = probe[:96]
+	// If the destination exceeds the 4096-byte inline scan window, fail closed whenever any scheme/entity/escape marker is present.
+	if len(s) > 4096 {
+		if strings.IndexByte(s, ':') >= 0 || strings.IndexByte(s, '&') >= 0 || strings.IndexByte(s, '%') >= 0 || strings.Contains(s, "//") {
+			return true
+		}
+		s = s[:4096]
 	}
+	// Unescape HTML entities & percent-encoding across the full bounded destination BEFORE compacting whitespace/controls,
+	// so `&#x09;` padding or `&#x000...006a;avascript:` (>96 bytes) cannot push the scheme past a fixed prefix slice.
+	probe := s
 	if strings.IndexByte(probe, '&') >= 0 {
 		probe = stdhtml.UnescapeString(probe)
 	}
@@ -2677,12 +2683,24 @@ func isDangerousLinkDestination(rawDest string) bool {
 			probe = unesc
 		}
 	}
-	var compact [64]byte
+	// Second-pass unescape catches `&#x25;09` or `%26colon;` double-encoding tricks.
+	if strings.IndexByte(probe, '&') >= 0 {
+		probe = stdhtml.UnescapeString(probe)
+	}
+	var compact [96]byte
 	cLen := 0
 	for i := 0; i < len(probe) && cLen < len(compact); i++ {
 		b := probe[i]
 		if b <= 0x20 || b == 0x7f || b == '\\' {
 			continue
+		}
+		// Strip UTF-8 invisible/smuggling runes inside the scheme prefix if any survived.
+		if b >= 0x80 {
+			r, w := utf8.DecodeRuneInString(probe[i:])
+			if isSmugglingOrInvisibleRune(r) {
+				i += w - 1
+				continue
+			}
 		}
 		if b >= 'A' && b <= 'Z' {
 			b += 32
@@ -2696,6 +2714,17 @@ func isDangerousLinkDestination(rawDest string) bool {
 	}
 	colon := strings.IndexByte(norm, ':')
 	if colon < 0 {
+		// Reject unescaped or malformed entity references before the first path delimiter (`/`, `?`, `#`) fail-closed.
+		firstDelim := len(s)
+		for i := 0; i < len(s); i++ {
+			if s[i] == '/' || s[i] == '?' || s[i] == '#' {
+				firstDelim = i
+				break
+			}
+		}
+		if amp := strings.IndexByte(s[:firstDelim], '&'); amp >= 0 {
+			return true
+		}
 		return false
 	}
 	// If `/` or `?` or `#` appears before `:`, it is a relative path (`./foo:bar` or `/path/a:b`), not a URI scheme.
@@ -2710,8 +2739,12 @@ func isDangerousLinkDestination(rawDest string) bool {
 	}
 	scheme := norm[:colon]
 	switch scheme {
-	case "https", "http", "mailto":
-		return false
+	case "https", "http":
+		rest := norm[colon:]
+		return !(strings.HasPrefix(rest, "://") && len(rest) > 3 && rest[3] != '/')
+	case "mailto":
+		rest := norm[colon+1:]
+		return rest == "" || strings.HasPrefix(rest, "//")
 	default:
 		// Blocks `javascript`, `vbscript`, `data`, `file`, `blob`, `ws`, `wss`, `ftp`, etc. fail-closed!
 		return true
@@ -2827,7 +2860,26 @@ func neutralizeUnsafeMarkdownLinksLinear(prose string) string {
 					if closeParen >= 0 {
 						i = closeParen + 1
 					} else {
-						i = tokEnd
+						// Advance past the rest of an over-4096-byte dangerous inline link on this line in O(1) amortized time.
+						p := tokEnd
+						depth := 1
+						for p < n && prose[p] != '\n' {
+							if prose[p] == '\\' && p+1 < n {
+								p += 2
+								continue
+							}
+							if prose[p] == '(' {
+								depth++
+							} else if prose[p] == ')' {
+								depth--
+								if depth == 0 {
+									p++
+									break
+								}
+							}
+							p++
+						}
+						i = p
 					}
 					last = i
 					continue

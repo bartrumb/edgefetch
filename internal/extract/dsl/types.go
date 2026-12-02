@@ -3,6 +3,7 @@ package dsl
 import (
 	"encoding/json"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -981,14 +982,6 @@ func sortedMapKeys[V any](m map[string]V) []string {
 	for k := range m {
 		keys = append(keys, k)
 	}
-	for i := 1; i < len(keys); i++ {
-		cur := keys[i]
-		j := i - 1
-		for j >= 0 && keys[j] > cur {
-			keys[j+1] = keys[j]
-			j--
-		}
-		keys[j+1] = cur
-	}
+	sort.Strings(keys)
 	return keys
 }

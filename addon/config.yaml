@@ -2,7 +2,7 @@ name: "EdgeFetch"
 version: "2.8.43"
 slug: "edgefetch"
 image: "ghcr.io/bartrumb/edgefetch-addon-{arch}"
-description: "Outbound-only Go HTTP/2 + on-demand Headless Chromium JS rendering + streaming Poppler PDF worker for EdgeFetch Hubs (zero inbound ports, loopback SSRF CONNECT proxy, AppArmor confined)."
+description: "Go HTTP/2 web extraction add-on for Home Assistant OS: run as an outbound-only EdgeFetch worker (default) or a local self-hosted EdgeFetch Hub on the internal Supervisor network (Headless Chromium + Poppler PDF, AppArmor confined)."
 url: "https://github.com/bartrumb/edgefetch"
 arch:
   - aarch64
@@ -11,15 +11,19 @@ init: false
 apparmor: true
 startup: services
 boot: auto
-hassio_api: false
+hassio_api: true
 homeassistant_api: false
 host_network: false
+discovery:
+  - edgefetch
 
 options:
+  mode: "worker"
   hub_url: ""
   agent_token: ""
+  caller_key: ""
   site_id: "site-ha-1"
-  user_agent: "EdgeFetch/2.7 (bot@edgefetch.dev)"
+  user_agent: "EdgeFetch (bot@edgefetch.dev)"
   pause_ms: 1000
   pause_jitter_ms: 400
   allowed_hosts: []
@@ -27,8 +31,10 @@ options:
   allow_no_sandbox_browser: false
 
 schema:
-  hub_url: url
-  agent_token: password
+  mode: "list(worker|hub)"
+  hub_url: url?
+  agent_token: password?
+  caller_key: password?
   site_id: "match(^[a-z0-9][a-z0-9_-]{0,31}$)"
   user_agent: str
   pause_ms: "int(1000,60000)"

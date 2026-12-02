@@ -6,7 +6,8 @@ profile edgefetch flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/ssl_certs>
   #include <abstractions/fonts>
 
-  # Only outbound TCP/UDP (DNS + HTTPS/WSS + loopback CDP/SSRFProxy); explicitly deny raw/packet sockets.
+  # TCP/UDP sockets (outbound DNS + HTTPS/WSS + loopback CDP/SSRFProxy; in `hub` mode also Supervisor-internal
+  # `:8080` listener + `POST http://supervisor/discovery`); explicitly deny raw/packet sockets.
   network inet stream,
   network inet6 stream,
   network inet dgram,
@@ -61,12 +62,16 @@ profile edgefetch flags=(attach_disconnected,mediate_deleted) {
   /etc/ r,
   /etc/** r,
 
-  # `/data` holds Home Assistant Supervisor's `/data/options.json` (read once as UID 0, locked to `0700 /data` +
-  # `0600 /data/options.json` owned by `0:0`, and thereafter denied by VFS DAC + `deny capability dac_override` /
-  # `dac_read_search` once `DropRoot` switches all threads to `65532:65532`).
+  # `/data` holds Home Assistant Supervisor's `/data/options.json` (read once as UID 0, locked to `0600 /data/options.json`
+  # owned by `0:0`, with `/data` locked to `0700` `0:0` in `worker` mode or `0710` `0:65532` traverse-only in `hub` mode,
+  # so `/data/options.json` is denied by VFS DAC + `deny capability dac_override` / `dac_read_search` once `DropRoot`
+  # switches all threads to `65532:65532`).
+  # `/data/hub` holds persistent Go Hub state and artifacts (`0700` owned by `65532:65532`) when `mode: hub` is active.
   # `/tmp` holds ephemeral per-render Chromium profiles and streamed PDF scratch files (`1777`).
   /data/ rw,
   /data/options.json rw,
+  /data/hub/ rw,
+  /data/hub/** rwkl,
   /tmp/ rw,
   /tmp/** rwklm,
 

@@ -331,20 +331,45 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 		}
 	}
 	if hasHubEnv || hasHAFile {
-		cfg, err := agent.LoadConfigFrom(deps.haPath, deps.getenv)
-		if err != nil {
-			failed = true
-			checks = append(checks, doctorCheck{
-				Name:   "agent_config",
-				Status: "fail",
-				Detail: err.Error(),
-			})
+		addonOpts, hasAddon, addonErr := agent.LoadAddonOptions(deps.haPath)
+		if !hasHubEnv && hasHAFile && addonErr == nil && hasAddon && addonOpts.Mode == "hub" {
+			if len(addonOpts.CallerKey) < agent.MinTokenLength {
+				failed = true
+				checks = append(checks, doctorCheck{
+					Name:   "hub_config",
+					Status: "fail",
+					Detail: fmt.Sprintf("caller_key is required in hub mode and must be at least %d characters", agent.MinTokenLength),
+				})
+			} else if err := crawl.ValidateUserAgent(addonOpts.UserAgent); err != nil {
+				failed = true
+				checks = append(checks, doctorCheck{
+					Name:   "hub_config",
+					Status: "fail",
+					Detail: err.Error(),
+				})
+			} else {
+				checks = append(checks, doctorCheck{
+					Name:   "hub_config",
+					Status: "ok",
+					Detail: "mode=hub data_dir=/data/hub",
+				})
+			}
 		} else {
-			checks = append(checks, doctorCheck{
-				Name:   "agent_config",
-				Status: "ok",
-				Detail: fmt.Sprintf("site=%s hub=%s", cfg.SiteID, cfg.HubURL),
-			})
+			cfg, err := agent.LoadConfigFrom(deps.haPath, deps.getenv)
+			if err != nil {
+				failed = true
+				checks = append(checks, doctorCheck{
+					Name:   "agent_config",
+					Status: "fail",
+					Detail: err.Error(),
+				})
+			} else {
+				checks = append(checks, doctorCheck{
+					Name:   "agent_config",
+					Status: "ok",
+					Detail: fmt.Sprintf("site=%s hub=%s", cfg.SiteID, cfg.HubURL),
+				})
+			}
 		}
 	}
 

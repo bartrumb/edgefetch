@@ -1,12 +1,18 @@
 configuration:
+  mode:
+    name: Mode
+    description: Choose "worker" (default, outbound-only worker connecting to an external EdgeFetch Hub) or "hub" (runs a self-hosted Go EdgeFetch Hub on Home Assistant's internal Supervisor network and announces it via Supervisor discovery).
   hub_url:
-    name: Hub URL
-    description: HTTPS or WSS URL of your EdgeFetch Hub coordinator.
+    name: Hub URL (Worker Mode)
+    description: HTTPS or WSS URL of your external EdgeFetch Hub coordinator (required when mode is "worker", e.g. https://hub.example.com).
   agent_token:
-    name: Agent Token
-    description: Per-site worker secret (>= 24 characters) matching AGENT_TOKENS on your Hub.
+    name: Agent Token (Worker Mode)
+    description: Per-site worker secret (>= 24 characters) matching AGENT_TOKENS on your external Hub (required when mode is "worker").
+  caller_key:
+    name: Caller Key (Hub Mode)
+    description: Required Bearer secret (>= 24 characters) when mode is "hub". Paste this same key into the EdgeFetch Home Assistant integration after Supervisor auto-discovery; hub mode refuses to start if left empty.
   site_id:
-    name: Site ID
+    name: Site ID (Worker Mode)
     description: Lowercase identifier for this worker node (e.g. site-arm64, site-x86).
   user_agent:
     name: User-Agent
@@ -19,10 +25,10 @@ configuration:
     description: Random jitter added to per-host pauses.
   allowed_hosts:
     name: Allowed Hosts (Optional)
-    description: Optional domain allowlist restricting which public hosts this node may fetch.
+    description: Optional public domain allowlist restricting which HTTPS hosts this add-on may fetch.
   robots_bypass_hosts:
-    name: Robots Bypass Hosts (Optional)
-    description: Domains you own where respectRobots=false is permitted.
+    name: Robots Bypass Hosts (Owner Domains Only)
+    description: Strictly for public domains you own and operate where respectRobots=false is explicitly authorized. Never add third-party websites.
   allow_no_sandbox_browser:
     name: Enable Headless Chromium under HAOS AppArmor
     description: Enables Headless Chromium (browser-v1 and interact) on Home Assistant OS with Protection Mode ON (where HAOS Supervisor blocks inner user namespaces while confining the container via AppArmor, UID 65532, and SSRFProxy). Leave off to keep Chromium disabled.

@@ -43,8 +43,62 @@ type FetchReply struct {
 	DurationMs int64    `json:"durationMs"`
 }
 
+var disallowedPublicHostSuffixes = []string{
+	".localhost",
+	".localhost.localdomain",
+	".local",
+	".home.arpa",
+	".arpa",
+	".internal",
+	".intranet",
+	".corp",
+	".lan",
+	".nip.io",
+	".sslip.io",
+	".xip.io",
+	".localtest.me",
+	".lvh.me",
+	".vcap.me",
+	".traefik.me",
+	".1u.ms",
+	".rebind.network",
+}
+
+var disallowedPublicExactHosts = map[string]bool{
+	"localhost":                  true,
+	"localhost.localdomain":      true,
+	"local":                      true,
+	"home.arpa":                  true,
+	"arpa":                       true,
+	"nip.io":                     true,
+	"sslip.io":                   true,
+	"xip.io":                     true,
+	"localtest.me":               true,
+	"lvh.me":                     true,
+	"vcap.me":                    true,
+	"traefik.me":                 true,
+	"1u.ms":                      true,
+	"rebind.network":             true,
+	"metadata.goog":              true,
+	"metadata.google.internal":   true,
+	"instance-data.ec2.internal": true,
+}
+
+func isDisallowedPublicHost(host string) bool {
+	if disallowedPublicExactHosts[host] {
+		return true
+	}
+	for _, suf := range disallowedPublicHostSuffixes {
+		if strings.HasSuffix(host, suf) {
+			return true
+		}
+	}
+	return false
+}
+
 // PublicHTTPS enforces the baseline SSRF URL invariant: https on port 443 with a multi-label DNS hostname (never an
-// IP literal, localhost, or credentialed user:pass@ URL). Paired with politeness.RejectNonPublicPeer at dial time.
+// IP literal, localhost, mDNS .local, RFC 8375 .home.arpa, .internal, or credentialed user:pass@ URL).
+// Paired with politeness.RejectNonPublicPeer at dial time.
 func PublicHTTPS(u *url.URL) error {
 	if u.Scheme != "https" {
 		return fmt.Errorf("only https URLs: %s", politeness.SanitizeURL(u.String()))
@@ -59,8 +113,7 @@ func PublicHTTPS(u *url.URL) error {
 	if host == "" ||
 		net.ParseIP(host) != nil ||
 		isNetipLiteralOrShorthandIP(host) ||
-		host == "localhost" ||
-		strings.HasSuffix(host, ".localhost") ||
+		isDisallowedPublicHost(host) ||
 		!strings.Contains(host, ".") {
 		return fmt.Errorf("host %q not allowed", host)
 	}

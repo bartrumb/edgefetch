@@ -56,12 +56,24 @@ func classifyTargetURLRejection(u *url.URL) (reason, message string) {
 	if p := u.Port(); p != "" && p != "443" {
 		return targetURLPort, "only port 443 is permitted"
 	}
-	host := u.Hostname()
+	host := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(u.Hostname())), ".")
 	if addr, err := netip.ParseAddr(host); err == nil {
 		if isPublicIP(addr) {
 			return targetURLIPLiteral, "IP address literals are not allowed (" + host + "); provide a public DNS hostname."
 		}
 		return targetURLSSRF, "disallowed non-public IP address (" + host + "): private, loopback, and metadata IPs are blocked"
+	}
+	if !strings.Contains(host, ".") ||
+		host == "localhost" ||
+		strings.HasSuffix(host, ".localhost") ||
+		strings.HasSuffix(host, ".local") ||
+		strings.HasSuffix(host, ".home.arpa") ||
+		strings.HasSuffix(host, ".arpa") ||
+		strings.HasSuffix(host, ".internal") ||
+		strings.HasSuffix(host, ".lan") ||
+		strings.HasSuffix(host, ".intranet") ||
+		strings.HasSuffix(host, ".corp") {
+		return targetURLSSRF, "disallowed hostname: " + u.Hostname()
 	}
 	labels := strings.Split(host, ".")
 	if reNumericTLD.MatchString(labels[len(labels)-1]) {

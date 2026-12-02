@@ -37,4 +37,4 @@ COPY --from=build /out/edgefetch /edgefetch
 ENV EDGEFETCH_CHROME_BIN=/usr/lib/chromium/chromium \
     GOMEMLIMIT=384MiB \
     HOME=/tmp
-ENTRYPOINT ["/edgefetch", "--mode=agent"]
+ENTRYPOINT ["/edgefetch"]

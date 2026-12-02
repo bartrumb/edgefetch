@@ -61,6 +61,12 @@ func (h *RouteHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
+type agentInteractState struct {
+	sessionID string
+	url       string
+	expiresAt time.Time
+}
+
 // ExecuteAgent resolves BYO-LLM configuration, executes `agentloop.RunAgentLoop` with OTLP `edgefetch.llm.turn` spans, and persists state.
 func (h *RouteHandler) ExecuteAgent(
 	ctx context.Context, payload map[string]any, hdr http.Header, p AuthPrincipal, onSSE func(string, map[string]any),
@@ -98,6 +104,14 @@ func (h *RouteHandler) ExecuteAgent(
 		onSSE("agent.started", map[string]any{"id": agentID, "status": "processing"})
 	}
 
+	interactState := &agentInteractState{}
+	defer func() {
+		if interactState.sessionID != "" {
+			_, _, _ = h.ExecuteInteract(ctx, map[string]any{"sessionId": interactState.sessionID, "close": true}, hdr, ownerID)
+			interactState.sessionID = ""
+		}
+	}()
+
 	schema, _ := payload["schema"].(map[string]any)
 	var transport agentloop.LLMTransportFunc
 	if llmOut.Config != nil {
@@ -123,7 +137,7 @@ func (h *RouteHandler) ExecuteAgent(
 	}, agentloop.AgentLoopCallbacks{
 		LLMTransport: transport,
 		ExecuteTool: func(tCtx context.Context, inv agentloop.AgentToolInvocation) (agentloop.AgentToolExecutionOutput, error) {
-			out := h.executeAgentTool(tCtx, inv, hdr, p, zdr)
+			out := h.executeAgentTool(tCtx, inv, hdr, p, zdr, interactState)
 			if onSSE != nil {
 				onSSE("agent.step", map[string]any{"id": agentID, "step": inv.Step, "tool": inv.ToolCall.Name, "ok": out.OK})
 			}
@@ -150,7 +164,7 @@ func (h *RouteHandler) ExecuteAgent(
 	return agentloop.FormatPublicAgentResponse(*rec, boolField(payload["includeTrace"])), http.StatusOK
 }
 
-func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.AgentToolInvocation, hdr http.Header, p AuthPrincipal, zdr bool) agentloop.AgentToolExecutionOutput {
+func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.AgentToolInvocation, hdr http.Header, p AuthPrincipal, zdr bool, interactState *agentInteractState) agentloop.AgentToolExecutionOutput {
 	args := inv.ToolCall.Arguments
 	ownerID := p.EffectiveOwnerID()
 	switch inv.ToolCall.Name {
@@ -208,6 +222,73 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			ArtifactID:         pg.ArtifactID,
 			ArtifactBaseOffset: pg.Offset,
 			Evidence:           []agentloop.AgentEvidenceItem{{URL: "artifact://" + pg.ArtifactID, Markdown: pg.Content}},
+		}
+	case "interact_browser":
+		rawURL := strings.TrimSpace(strField(args["url"]))
+		now := time.Now()
+		hasActive := interactState != nil && interactState.sessionID != "" && now.Before(interactState.expiresAt)
+		if !hasActive && interactState != nil && interactState.sessionID != "" {
+			_, _, _ = h.ExecuteInteract(ctx, map[string]any{"sessionId": interactState.sessionID, "close": true}, hdr, ownerID)
+			interactState.sessionID = ""
+			interactState.url = ""
+		}
+		if !hasActive && rawURL == "" {
+			return agentloop.AgentToolExecutionOutput{
+				OK:            false,
+				SummaryForLLM: `{"error":"missing_url","message":"url is required on the first interact_browser call."}`,
+			}
+		}
+		sendURL := rawURL
+		effectiveURL := rawURL
+		if hasActive {
+			if rawURL == "" || rawURL == interactState.url {
+				sendURL = ""
+				effectiveURL = interactState.url
+			}
+		}
+		intPayload := map[string]any{
+			"actions":     args["actions"],
+			"keepSession": true,
+		}
+		if sendURL != "" {
+			intPayload["url"] = sendURL
+		}
+		if hasActive {
+			intPayload["sessionId"] = interactState.sessionID
+		}
+		iOut, via, st := h.ExecuteInteract(ctx, intPayload, hdr, ownerID)
+		okCall := st == http.StatusOK && iOut["ok"] == true
+		finalURL := firstNonEmpty(strField(iOut["finalUrl"]), effectiveURL)
+		if okCall && interactState != nil {
+			if sid := strField(iOut["sessionId"]); sid != "" {
+				interactState.sessionID = sid
+				interactState.url = finalURL
+				interactState.expiresAt = time.Now().Add(interactSessionTTL)
+			}
+		}
+		if !okCall {
+			b, _ := json.Marshal(iOut)
+			return agentloop.AgentToolExecutionOutput{OK: false, ConsumedPage: true, SummaryForLLM: string(b)}
+		}
+		md := strField(iOut["markdown"])
+		title := strField(iOut["title"])
+		var actMaps []map[string]any
+		if rawAR := iOut["actionResults"]; rawAR != nil {
+			b, _ := json.Marshal(rawAR)
+			_ = json.Unmarshal(b, &actMaps)
+		} else if rawActs := iOut["actions"]; rawActs != nil {
+			b, _ := json.Marshal(rawActs)
+			_ = json.Unmarshal(b, &actMaps)
+		}
+		summary := agentloop.FormatAgentInteractSummary(md, actMaps)
+		var sources []agentloop.AgentSourceRef
+		var evidence []agentloop.AgentEvidenceItem
+		if finalURL != "" && md != "" {
+			sources = []agentloop.AgentSourceRef{{URL: finalURL, Title: title, Via: via}}
+			evidence = []agentloop.AgentEvidenceItem{{URL: finalURL, Title: title, Markdown: md}}
+		}
+		return agentloop.AgentToolExecutionOutput{
+			OK: true, ConsumedPage: true, SummaryForLLM: summary, Sources: sources, Evidence: evidence,
 		}
 	case "web_search":
 		sr, st := h.ExecuteSearch(ctx, map[string]any{"query": strField(args["query"]), "limit": 5}, hdr, ownerID)

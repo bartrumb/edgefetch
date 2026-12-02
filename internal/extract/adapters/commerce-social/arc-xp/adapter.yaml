@@ -25,3 +25,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/arc_xp_html
+    justification: "Unescapes Fusion.globalContent ANS story elements into full Markdown prose and bylines."

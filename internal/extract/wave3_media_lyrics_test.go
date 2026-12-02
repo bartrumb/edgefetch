@@ -183,13 +183,11 @@ func TestWave3MediaJSONTextAndHTMLModes(t *testing.T) {
 	expectedHTMLModes := []string{
 		"tmdb_html",
 		"imdb_datasets_html",
-		"tvmaze_html",
 		"musicbrainz_html",
 		"discogs_html",
 		"podcast_index_html",
 		"spotify_html",
 		"setlist_lastfm_html",
-		"steam_store_html",
 		"igdb_html",
 		"bandcamp_html",
 		"genius_lyrics_html",
@@ -409,9 +407,14 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
 			htmlMode := m.HTMLRoutes[0].EffectiveMode()
-			res := Wave3MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
+			} else {
+				res = Wave3MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			}
 			if res == nil {
-				t.Fatalf("%s: Wave3MediaLyricsRunHTML(%s) returned nil on golden payload", id, htmlMode)
+				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
@@ -436,7 +439,14 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3MediaLyricsRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
+				htmlMode := m.HTMLRoutes[0].EffectiveMode()
+				var res *DeclarativePostFetchResult
+				if htmlMode == "dsl_v2" {
+					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
+				} else {
+					res = Wave3MediaLyricsRunHTML(htmlMode, nc.Payload, negURL, id)
+				}
+				if res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}

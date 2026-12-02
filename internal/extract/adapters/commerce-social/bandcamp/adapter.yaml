@@ -24,3 +24,4 @@ htmlRoutes:
         - www.bandcamp.com
       exactSegments: false
     uses: legacy/bandcamp_html
+    justification: "Decodes HTML-escaped data-tralbum JSON attributes with tracklist duration formatting and lyrics."

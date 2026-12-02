@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/shopify_hydrogen_html
+    justification: "Extracts Remix/Hydrogen __remixContext and Oxygen storefront GraphQL hydration payloads."

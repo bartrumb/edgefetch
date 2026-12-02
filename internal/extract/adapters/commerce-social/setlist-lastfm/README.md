@@ -19,9 +19,9 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `setlist-lastfm#twin-0` | hosts: `api.setlist.fm`, prefix: `/rest/1.0/` | `legacy/setlist_fm_json` ([wave3MediaFormatSetlistFmJSON](../../../wave3_media_lyrics.go#L2422-L2570)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `setlist-lastfm#twin-1` | hosts: `ws.audioscrobbler.com`, prefix: `/2.0` | `legacy/lastfm_json` ([wave3MediaFormatLastfmJSON](../../../wave3_media_lyrics.go#L2572-L2653)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | `legacy/setlist_lastfm_html` ([wave3MediaExtractSetlistLastfmHTML](../../../wave3_media_lyrics.go#L2655-L2738)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `setlist-lastfm#twin-0` | hosts: `api.setlist.fm`, prefix: `/rest/1.0/` | `legacy/setlist_fm_json` ([wave3MediaFormatSetlistFmJSON](../../../wave3_media_lyrics.go#L2345-L2493)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `setlist-lastfm#twin-1` | hosts: `ws.audioscrobbler.com`, prefix: `/2.0` | `legacy/lastfm_json` ([wave3MediaFormatLastfmJSON](../../../wave3_media_lyrics.go#L2495-L2576)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | `legacy/setlist_lastfm_html` ([wave3MediaExtractSetlistLastfmHTML](../../../wave3_media_lyrics.go#L2578-L2661)) | Migrate me: `needs-primitive:html-select-all` — Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture. |
 
 ## Fixtures & Testing
 

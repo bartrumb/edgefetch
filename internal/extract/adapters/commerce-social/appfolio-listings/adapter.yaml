@@ -18,4 +18,72 @@ htmlRoutes:
   - id: appfolio-listings
     match:
       exactSegments: false
-    uses: legacy/appfolio_listings_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [js-listing-item, listing-item__, images.cdn.appfolio.com, appfolio.com/listings, detail-box__value, /listings/detail/]
+        rejectNegativeShell: true
+        extraNotFoundSubstrings: [page-not-found-sub]
+        requireVars: [pageTitle]
+      source:
+        kind: html
+        html:
+          selectAll:
+            cards:
+              css: ".listing-item, .js-listing-item"
+              maxItems: 25
+              fields:
+                title: { cssText: [.listing-item__title, .js-listing-address, h2, h3] }
+                href: { cssAttr: { selector: "a[href*='/listings/detail/'], a.js-link-to-detail, .listing-item__title a", attr: href } }
+                info: { cssText: [.listing-item__info, ":scope"] }
+      vars:
+        pageTitle: { cssText: [h1, title], metaKeys: [og:title], default: AppFolio Rental Listings, sliceMax: 220 }
+        siteName: { metaKeys: [og:site_name], sliceMax: 160 }
+        pageDesc: { metaKeys: [description, og:description], sliceMax: 400 }
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - { label: Property Manager, template: "{siteName}", whenVar: siteName }
+        sections:
+          - heading: Rental Listings
+            arrayPath: cards
+            failIfEmptyRows: true
+            itemVars:
+              title: { paths: [title], sliceMax: 200 }
+              url: { paths: [href], steps: [{ op: resolveUrl }], requireHttps: true }
+              rent:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 0 }
+                  - { op: split, sep: "/", index: 0 }
+                  - { op: trim }
+              beds:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 1 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+              baths:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 2 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+              sqft:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 3 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+            requireItemVar: title
+            collectLinkVars: [url]
+            itemBlockTemplate: "### [{title}]({url})\n- Rent: {rent} | Beds: {beds} | Baths: {baths} | Sq Ft: {sqft}"
+            recordFields:
+              baths: "{baths}"
+              beds: "{beds}"
+              rent: "{rent}"
+              source: appfolio
+              sqft: "{sqft}"
+              title: "{title}"
+              url: "{url}"

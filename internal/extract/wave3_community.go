@@ -81,11 +81,8 @@ func registerBuiltinHTMLModesWave3Community() {
 	for _, mode := range []string{
 		"wild_apricot_html",
 		"association_ams_html",
-		"runsignup_html",
 		"bikereg_usacycling_html",
-		"race_results_pack_html",
 		"lemmy_html",
-		"peertube_html",
 		"fediverse_pack_html",
 	} {
 		m := mode
@@ -100,11 +97,8 @@ func IsWave3CommunityHTMLMode(mode string) bool {
 	switch mode {
 	case "wild_apricot_html",
 		"association_ams_html",
-		"runsignup_html",
 		"bikereg_usacycling_html",
-		"race_results_pack_html",
 		"lemmy_html",
-		"peertube_html",
 		"fediverse_pack_html":
 		return true
 	default:
@@ -132,15 +126,13 @@ func wave3CommDefaultExtractorID(mode string) string {
 		return "wild-apricot"
 	case "association_ams_html":
 		return "association-ams-pack"
-	case "runsignup_html", "runsignup_json":
+	case "runsignup_json":
 		return "runsignup"
 	case "bikereg_usacycling_html", "bikereg_json":
 		return "bikereg-usacycling"
-	case "race_results_pack_html":
-		return "race-results-pack"
 	case "lemmy_html", "lemmy_json":
 		return "lemmy"
-	case "peertube_html", "peertube_json":
+	case "peertube_json":
 		return "peertube"
 	case "fediverse_pack_html", "fediverse_pack_json":
 		return "fediverse-pack"
@@ -173,14 +165,10 @@ func wave3CommMatchesModePrefilter(mode, rawHTML string) bool {
 			"personifycorp", "personify.com", "personifycloud", "personify_orig", "memberclicks", "/external/wcpages/", "wc-eventcalendar",
 			"site-ym", "yourmembership", "ym-event", "ym-directory",
 		)
-	case "runsignup_html":
-		return hasJSONLDScriptToken(rawHTML) || containsAnyFoldASCIIExtract(rawHTML, "runsignup", "race")
 	case "bikereg_usacycling_html":
 		return hasJSONLDScriptToken(rawHTML) || containsAnyFoldASCIIExtract(rawHTML, "data-page", "bikereg", "usacycling", "sport80")
 	case "lemmy_html":
 		return containsAnyFoldASCIIExtract(probe180K, "isodata", "lemmy")
-	case "peertube_html":
-		return containsAnyFoldASCIIExtract(probe180K, "peertube")
 	case "fediverse_pack_html":
 		return containsAnyFoldASCIIExtract(probe180K, "page-entry-single", "entry--single", "entry__meta", "magazine-inline", "comments-tree", "entry-comment")
 	default:
@@ -215,16 +203,10 @@ func Wave3CommunityRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarat
 		res = wave3CommExtractWildApricotHTML(rawHTML, baseURL, extractorID)
 	case "association_ams_html":
 		res = wave3CommExtractAssociationAMSHTML(rawHTML, baseURL, extractorID)
-	case "runsignup_html":
-		res = wave3CommExtractRunSignupHTML(rawHTML, baseURL, extractorID)
 	case "bikereg_usacycling_html":
 		res = wave3CommExtractBikeRegUSACyclingHTML(rawHTML, baseURL, extractorID)
-	case "race_results_pack_html":
-		res = wave3CommExtractRaceResultsPackHTML(rawHTML, baseURL, extractorID)
 	case "lemmy_html":
 		res = wave3CommExtractLemmyHTML(rawHTML, baseURL, extractorID)
-	case "peertube_html":
-		res = wave3CommExtractPeerTubeHTML(rawHTML, baseURL, extractorID)
 	case "fediverse_pack_html":
 		res = wave3CommExtractFediversePackHTML(rawHTML, baseURL, extractorID)
 	}
@@ -1089,39 +1071,6 @@ func wave3CommFormatRunSignupJSON(parsed any, origURL string) (*DeclarativeForma
 	}, true
 }
 
-func wave3CommExtractRunSignupHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !hasJSONLDScriptToken(rawHTML) && !containsAnyFoldASCIIExtract(rawHTML, "runsignup", "race") {
-		return nil
-	}
-	if res := wave3CommExtractSportsEventJSONLD(rawHTML, baseURL, extractorID, "RunSignup"); res != nil {
-		return res
-	}
-	title, _ := wave3CommExtractBestHeadingAndSite(rawHTML)
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	_, paras, _ := wave3CommExtractDOMSnippets(rawHTML, 10)
-	if title == "" || (desc == "" && len(paras) == 0) {
-		return nil
-	}
-	bullets := []string{"- **Platform**: RunSignup"}
-	if baseURL != "" {
-		bullets = append(bullets, "- **Source**: "+baseURL)
-	}
-	var sections []string
-	if desc != "" {
-		sections = append(sections, desc)
-	}
-	if len(paras) > 0 {
-		sections = append(sections, "## Race Info\n\n"+strings.Join(paras, "\n\n"))
-	}
-	md := wave3CommRenderBulletsAndSections(title, bullets, sections)
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md,
-	}
-}
-
 // ── #246 BikeReg & USA Cycling JSON & HTML Extractors ─────────────────────────────────────────────
 
 func wave3CommFormatBikeRegJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -1437,80 +1386,6 @@ func wave3CommExtractSport80Inertia(component string, props map[string]any, base
 		Title:       title,
 		Markdown:    md,
 		Links:       links,
-		Records:     records,
-	}
-}
-
-// ── #247 Race Results Pack HTML Extractor (Athlinks, Race Roster, ACTIVE) ─────────────────────────
-
-func wave3CommExtractRaceResultsPackHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lowerProbe := wave3CommLowerProbe(rawHTML, 256*1024)
-	// Strictly reject empty/unhydrated CSR shells even if GTM/favicon is present
-	if wave3CommContainsAny(lowerProbe, `<meta name="fragment" content="!"`, `isnotprerender=!1`, `<div id="root"></div>`, `<div id="app"></div>`) {
-		hasSubstantive := hasJSONLDScriptToken(rawHTML) ||
-			wave3CommContainsAny(lowerProbe, "athlete-result", "race-results", "<table", "<tr")
-		if !hasSubstantive {
-			return nil
-		}
-	}
-
-	// 1. SportsEvent / Event JSON-LD (e.g. active.com event pages, raceroster event pages)
-	if hasJSONLDScriptToken(rawHTML) {
-		if res := wave3CommExtractSportsEventJSONLD(rawHTML, baseURL, extractorID, "Race Results Pack"); res != nil {
-			return res
-		}
-	}
-
-	// 2. Rendered results tables or athlete result blocks
-	var records []map[string]any
-	var rowsMD []string
-	if wave3CommContainsAny(lowerProbe, "athlete-result", "race-results", "results-table", "<table") {
-		for _, m := range wave3CommScanTags(rawHTML, 120) {
-			if m.Tag == "tr" {
-				txt := waveCommonCleanText(m.Inner)
-				if len(txt) >= 8 && len(txt) <= 260 && len(records) < wave3CommMaxRecords {
-					records = append(records, map[string]any{"row": txt})
-					rowsMD = append(rowsMD, "- "+escapeDeclMarkdownBrackets(txt))
-				}
-			}
-		}
-	}
-	for _, cls := range []string{"athlete-result", "race-results", "event-details"} {
-		for _, blk := range wave3CommExtractBalancedDivsByClass(rawHTML, cls, 15) {
-			txt := waveCommonCleanText(blk)
-			if len(txt) >= 12 && len(txt) <= 300 && len(records) < wave3CommMaxRecords {
-				records = append(records, map[string]any{"entry": txt})
-				rowsMD = append(rowsMD, "- "+escapeDeclMarkdownBrackets(txt))
-			}
-		}
-	}
-	if len(rowsMD) == 0 {
-		return nil
-	}
-
-	title, siteName := wave3CommExtractBestHeadingAndSite(rawHTML)
-	if title == "" {
-		title = "Race Results"
-	}
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	bullets := []string{"- **Platform**: Endurance Race Results"}
-	if siteName != "" {
-		bullets = append(bullets, "- **Site**: "+escapeDeclMarkdownBrackets(siteName))
-	}
-	if baseURL != "" {
-		bullets = append(bullets, "- **Source**: "+baseURL)
-	}
-	var sections []string
-	if desc != "" {
-		sections = append(sections, desc)
-	}
-	sections = append(sections, "## Results & Event Details\n\n"+strings.Join(rowsMD, "\n"))
-	md := wave3CommRenderBulletsAndSections(title, bullets, sections)
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md,
 		Records:     records,
 	}
 }
@@ -1967,92 +1842,6 @@ func wave3CommFormatPeerTubeJSON(parsed any, origURL string) (*DeclarativeFormat
 		Links:         links,
 		Records:       []map[string]any{rec},
 	}, true
-}
-
-func wave3CommExtractPeerTubeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lowerProbe := wave3CommLowerProbe(rawHTML, 180_000)
-	if !strings.Contains(lowerProbe, "peertube") ||
-		!wave3CommContainsAny(lowerProbe, "videoobject", "/videos/embed/", "/static/streaming-playlists/", "peertube-", "joinpeertube") {
-		return nil
-	}
-
-	if hasJSONLDScriptToken(rawHTML) {
-		for _, ent := range flattenJsonLdEntitiesFullDocGo(rawHTML) {
-			t := strings.ToLower(wave3CommPlain(ent["@type"], 80))
-			if !strings.Contains(t, "videoobject") {
-				continue
-			}
-			name := wave3CommPlain(ent["name"], 240)
-			if name == "" {
-				continue
-			}
-			desc := wave3CommPlain(ent["description"], 1200)
-			dur := wave3CommPlain(ent["duration"], 40)
-			pub := wave3CommNormalizeDate(wave3CommPlain(ent["uploadDate"], 64))
-			author := extractAuthorNameSchemaGo(ent["author"])
-			embedURL := SanitizeSchemaHTTPSURL(ent["embedUrl"], baseURL)
-
-			bullets := []string{"- **Platform**: PeerTube"}
-			if author != "" {
-				bullets = append(bullets, "- **Author / Channel**: "+escapeDeclMarkdownBrackets(author))
-			}
-			if pub != "" {
-				bullets = append(bullets, "- **Upload Date**: "+pub)
-			}
-			if dur != "" {
-				bullets = append(bullets, "- **Duration**: "+dur)
-			}
-			var links []string
-			if embedURL != "" {
-				bullets = append(bullets, "- **Embed URL**: "+embedURL)
-				links = append(links, embedURL)
-			}
-			if baseURL != "" {
-				bullets = append(bullets, "- **Source**: "+baseURL)
-			}
-			var sections []string
-			if desc != "" {
-				sections = append(sections, desc)
-			}
-			md := wave3CommRenderBulletsAndSections(name, bullets, sections)
-			return &DeclarativePostFetchResult{
-				ExtractorID:   extractorID,
-				Title:         name,
-				Description:   desc,
-				Author:        author,
-				PublishedTime: pub,
-				Markdown:      md,
-				Links:         links,
-				Records:       []map[string]any{{"name": name, "duration": dur, "uploadDate": pub}},
-			}
-		}
-	}
-
-	title, siteName := wave3CommExtractBestHeadingAndSite(rawHTML)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	if desc == "" {
-		desc = waveCommonExtractMetaBounded(rawHTML, "og:description")
-	}
-	if desc == "" {
-		return nil
-	}
-	bullets := []string{"- **Platform**: PeerTube"}
-	if siteName != "" {
-		bullets = append(bullets, "- **Instance**: "+escapeDeclMarkdownBrackets(siteName))
-	}
-	if baseURL != "" {
-		bullets = append(bullets, "- **Source**: "+baseURL)
-	}
-	md := wave3CommRenderBulletsAndSections(title, bullets, []string{desc})
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md,
-	}
 }
 
 // ── #250 Fediverse Pack JSON & HTML Extractors (Misskey, Kbin / Mbin) ────────────────────────────

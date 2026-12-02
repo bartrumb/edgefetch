@@ -67,6 +67,7 @@ routes:
 htmlRoutes:
   - id: slide-decks
     uses: legacy/slideshare_html
+    justification: "Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture."
     match:
       hosts:
         - slideshare.net
@@ -75,6 +76,7 @@ htmlRoutes:
 
   - id: slide-decks
     uses: legacy/speakerdeck_html
+    justification: "Twin-first Speaker Deck talk slide parser without standalone HTML fixture."
     match:
       hosts:
         - speakerdeck.com

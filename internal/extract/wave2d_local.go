@@ -69,9 +69,6 @@ var (
 		MaxRecords:        wave2dLocalMaxRecords,
 		SanitizeScrapedMD: true,
 	}
-	wave2dLocalRxBBBRating     = newLazyRegexp(`(?i)\bBBB\s+Rating:\s*([A-F][+-]?|NR)(?:\s|$|[|,.;)])`)
-	wave2dLocalRxBBBYears      = newLazyRegexp(`(?i)\bYears\s+in\s+Business:\s*(\d{1,3})\b`)
-	wave2dLocalRxBBBStarted    = newLazyRegexp(`(?i)\bBusiness\s+Started:\s*([0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|[A-Za-z]+\s+\d{4})\b`)
 	wave2dLocalRxDivSMaintOpen = newLazyRegexp(`(?i)<div\b[^>]*\bid\s*=\s*['"]?divSMaint['"]?([^>]*)>`)
 )
 
@@ -178,10 +175,7 @@ func FormatWave2dLocalTextMode(mode string, rawBody string, params map[string]st
 // IsWave2dLocalHTMLMode reports whether mode is handled by Wave 2D Category U HTML extractors (#186-189, #191-192).
 func IsWave2dLocalHTMLMode(mode string) bool {
 	switch mode {
-	case "eventbrite_html",
-		"ticketmaster_html",
-		"meetup_luma_html",
-		"bbb_html",
+	case "ticketmaster_html",
 		"county_assessor_html",
 		"hud_fhfa_html":
 		return true
@@ -219,14 +213,8 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 
 	var out *DeclarativePostFetchResult
 	switch mode {
-	case "eventbrite_html":
-		out = wave2dLocalRunEventHTML(rawHTML, ctx.baseURL, extractorID, "eventbrite")
 	case "ticketmaster_html":
 		out = wave2dLocalRunEventHTML(rawHTML, ctx.baseURL, extractorID, "ticketmaster-discovery")
-	case "meetup_luma_html":
-		out = wave2dLocalRunMeetupLumaHTML(rawHTML, ctx.baseURL, extractorID)
-	case "bbb_html":
-		out = wave2dLocalRunBBBHTML(rawHTML, ctx.baseURL, extractorID)
 	case "county_assessor_html":
 		out = wave2dLocalRunCountyAssessorHTMLWithPlatforms(rawHTML, ctx.baseURL, extractorID, isVision, isIasWorld, isQPublic)
 	case "hud_fhfa_html":
@@ -280,14 +268,8 @@ func RunWave2dLocalHTMLMode(mode string, rawHTML string, baseURL string) (string
 
 func wave2dLocalDefaultExtractorID(mode string) string {
 	switch mode {
-	case "eventbrite_html":
-		return "eventbrite"
 	case "ticketmaster_html":
 		return "ticketmaster-discovery"
-	case "meetup_luma_html":
-		return "meetup-luma"
-	case "bbb_html":
-		return "bbb"
 	case "county_assessor_html":
 		return "county-assessor"
 	case "hud_fhfa_html":
@@ -2383,176 +2365,6 @@ func wave2dLocalRunEventHTML(rawHTML, baseURL, extractorID, defaultID string) *D
 		return wave2dLocalBuildEventResult(ev, baseURL, extractorID)
 	}
 	return nil
-}
-
-func wave2dLocalRunMeetupLumaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if extractorID == "" {
-		extractorID = "meetup-luma"
-	}
-	ldEv := wave2dLocalExtractEventFromJSONLD(rawHTML, baseURL)
-	ndEv := wave2dLocalExtractEventFromNextData(rawHTML, baseURL)
-	if ldEv != nil && ndEv != nil {
-		if ldEv.Description == "" {
-			ldEv.Description = ndEv.Description
-		}
-		if ldEv.StartDate == "" {
-			ldEv.StartDate = ndEv.StartDate
-		}
-		if ldEv.EndDate == "" {
-			ldEv.EndDate = ndEv.EndDate
-		}
-		if ldEv.Venue == "" {
-			ldEv.Venue = ndEv.Venue
-		}
-		if ldEv.Address == "" {
-			ldEv.Address = ndEv.Address
-		}
-		if ldEv.Organizer == "" {
-			ldEv.Organizer = ndEv.Organizer
-		}
-		return wave2dLocalBuildEventResult(ldEv, baseURL, extractorID)
-	}
-	if ldEv != nil {
-		return wave2dLocalBuildEventResult(ldEv, baseURL, extractorID)
-	}
-	if ndEv != nil {
-		return wave2dLocalBuildEventResult(ndEv, baseURL, extractorID)
-	}
-	return nil
-}
-
-// ── #189 BBB HTML Extractor ───────────────────────────────────────────────────────────────────────
-
-func wave2dLocalRunBBBHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if extractorID == "" {
-		extractorID = "bbb"
-	}
-	doc := ParseHTMLDoc(rawHTML, wave2dLocalMaxHTMLBytes)
-
-	var name, phone, address, rating, accredited, yearsInBiz, bizStarted, profURL string
-	for _, obj := range ExtractJSONLDObjects(rawHTML, 10) {
-		types := normalizeSchemaTypesSchemaGo(obj["@type"])
-		isBiz := false
-		for _, t := range types {
-			low := strings.ToLower(stripSchemaOrgURLPrefixSchemaGo(t))
-			if low == "localbusiness" || low == "organization" || strings.HasSuffix(low, "business") {
-				isBiz = true
-				break
-			}
-		}
-		if !isBiz {
-			continue
-		}
-		name = SanitizeSchemaPlainField(obj["name"], 220)
-		phone = SanitizeSchemaPlainField(obj["telephone"], 48)
-		address = formatPostalAddressSchemaGo(obj["address"])
-		profURL = SanitizeSchemaHTTPSURL(jsonScalarToString(obj["url"]), baseURL)
-		break
-	}
-
-	if name == "" {
-		name = wave2dLocalFirstNonEmpty(
-			SanitizeSchemaPlainField(doc.Text("h1"), 220),
-			wave2dLocalFallbackTitle(doc.Text("title"), baseURL),
-		)
-	}
-	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2dLocalNegShellOpts.Title) {
-		return nil
-	}
-
-	bodyText := SanitizeSchemaPlainField(doc.Text("body"), 24000)
-	if rating == "" {
-		rating = SanitizeSchemaPlainField(doc.Text("[data-testid='bbb-rating'], .bbb-rating, span[class*='rating']"), 16)
-	}
-	if rating == "" {
-		if m := wave2dLocalRxBBBRating.FindStringSubmatch(bodyText); len(m) == 2 {
-			rating = strings.ToUpper(m[1])
-		}
-	}
-	if m := wave2dLocalRxBBBYears.FindStringSubmatch(bodyText); len(m) == 2 {
-		yearsInBiz = m[1]
-	}
-	if m := wave2dLocalRxBBBStarted.FindStringSubmatch(bodyText); len(m) == 2 {
-		bizStarted = wave2dLocalFirstNonEmpty(wave2dLocalNormalizeDate(m[1]), SanitizeSchemaPlainField(m[1], 32))
-	}
-	lowBody := strings.ToLower(bodyText)
-	if strings.Contains(lowBody, "bbb accredited business") || strings.Contains(lowBody, "accredited since") {
-		accredited = "Yes"
-	} else if strings.Contains(lowBody, "not bbb accredited") {
-		accredited = "No"
-	}
-	if phone == "" {
-		phone = SanitizeSchemaPlainField(doc.Text("a[href^='tel:']"), 48)
-	}
-	if address == "" {
-		address = SanitizeSchemaPlainField(doc.Text("address, [data-testid='business-address']"), 240)
-	}
-
-	// Must have at least one BBB business signal (JSON-LD business, rating, accreditation, phone, address, or years)
-	if rating == "" && accredited == "" && phone == "" && address == "" && yearsInBiz == "" && bizStarted == "" {
-		return nil
-	}
-
-	rec := map[string]any{
-		"source": "bbb",
-		"name":   name,
-	}
-	if rating != "" {
-		rec["bbbRating"] = rating
-	}
-	if accredited != "" {
-		rec["accredited"] = accredited
-	}
-	if yearsInBiz != "" {
-		rec["yearsInBusiness"] = yearsInBiz
-	}
-	if bizStarted != "" {
-		rec["businessStarted"] = bizStarted
-	}
-	if phone != "" {
-		rec["phone"] = phone
-	}
-	if address != "" {
-		rec["address"] = address
-	}
-	finalURL := wave2dLocalFirstNonEmpty(profURL, baseURL)
-	if finalURL != "" {
-		rec["url"] = finalURL
-	}
-
-	var bullets []string
-	if rating != "" {
-		bullets = append(bullets, "- **BBB Rating**: "+rating)
-	}
-	if accredited != "" {
-		bullets = append(bullets, "- **BBB Accredited**: "+accredited)
-	}
-	if yearsInBiz != "" {
-		bullets = append(bullets, "- **Years in Business**: "+yearsInBiz)
-	}
-	if bizStarted != "" {
-		bullets = append(bullets, "- **Business Started**: "+bizStarted)
-	}
-	if phone != "" {
-		bullets = append(bullets, "- **Phone**: "+phone)
-	}
-	if address != "" {
-		bullets = append(bullets, "- **Address**: "+address)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave2dLocalAddLink(&links, seen, finalURL, baseURL)
-	wave2dLocalAddLink(&links, seen, baseURL, "")
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(name) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dLocalIntPtr(1),
-		Returned:    wave2dLocalIntPtr(1),
-		Truncated:   wave2dLocalBoolPtr(false),
-	}
 }
 
 // ── #191 County Assessor HTML Extractor (Vision, Tyler iasWorld, qPublic/Beacon) ─────────────────

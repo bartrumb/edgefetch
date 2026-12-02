@@ -20,3 +20,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/legacy_cart_html
+    justification: "Multi-platform legacy cart HTML engine (Volusion, 3dcart/Shift4Shop, OpenCart, Zen Cart, osCommerce)."

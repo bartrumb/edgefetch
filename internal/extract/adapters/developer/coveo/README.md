@@ -18,7 +18,7 @@ Opt-in page-key adapter for Coveo /rest/search/v2 endpoints; honors robots.txt A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `coveo` | host: `*.cloud.coveo.com`, equals: `/rest/search/v2` | `legacy/coveo` ([formatCoveoJSON](../../../wave2b_search_reviews_locators.go#L599-L702)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `coveo` | host: `*.cloud.coveo.com`, equals: `/rest/search/v2` | `legacy/coveo` ([formatCoveoJSON](../../../wave2b_search_reviews_locators.go#L597-L700)) | Migrate me: `needs-primitive:currency-format` |
 | `html` | `coveo` | `*` | `legacy/coveo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

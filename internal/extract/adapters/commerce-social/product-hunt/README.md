@@ -18,8 +18,8 @@ Extracts Product Hunt launches, makers, topics, and vote counts via official Gra
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `product-hunt` | hosts: `api.producthunt.com`, equals: `/v2/api/graphql` | `legacy/product_hunt_json` ([wave3SocialFormatProductHuntJSON](../../../wave3_social_creator.go#L2194-L2373)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `product-hunt` | prefix: `/posts/` \| prefix: `/products/` | `legacy/product_hunt_html` ([wave3SocialExtractProductHuntHTML](../../../wave3_social_creator.go#L2375-L2453)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `product-hunt` | hosts: `api.producthunt.com`, equals: `/v2/api/graphql` | `legacy/product_hunt_json` ([wave3SocialFormatProductHuntJSON](../../../wave3_social_creator.go#L1933-L2112)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `product-hunt` | prefix: `/posts/` \| prefix: `/products/` | `legacy/product_hunt_html` ([wave3SocialExtractProductHuntHTML](../../../wave3_social_creator.go#L2114-L2192)) | Migrate me: `needs-primitive:hydration-balanced-json` — Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration. |
 
 ## Fixtures & Testing
 

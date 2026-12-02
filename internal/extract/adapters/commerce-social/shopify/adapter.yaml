@@ -144,3 +144,4 @@ htmlRoutes:
     match:
       pathContainsSegment: products
     uses: legacy/shopify_html
+    justification: "Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis."

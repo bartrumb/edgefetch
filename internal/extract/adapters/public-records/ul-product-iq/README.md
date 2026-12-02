@@ -17,7 +17,7 @@ Extracts UL 2849 / UL 2271 e-bike and battery certification listings from iq.ul.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ul-product-iq` | `*` | `legacy/ul_product_iq_html` ([wave3CyclingExtractULProductIQHTML](../../../wave3_cycling_oems.go#L1706-L1833)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `ul-product-iq` | `*` | `legacy/ul_product_iq_html` ([wave3CyclingExtractULProductIQHTML](../../../wave3_cycling_oems.go#L1335-L1462)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

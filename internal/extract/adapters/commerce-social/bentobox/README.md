@@ -5,7 +5,7 @@ Extracts restaurant menus, sections, items, prices, and FoodEstablishment metada
 
 - **ID:** `bentobox`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `getbento.com`, `www.getbento.com`, `*.getbento.com`, `www.gramercytavern.com`
@@ -19,7 +19,7 @@ Extracts restaurant menus, sections, items, prices, and FoodEstablishment metada
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bentobox` | `*` | `legacy/bentobox_html` ([wave3PRIRExtractBentoBoxHTML](../../../wave3_prop_rest_ir.go#L1177-L1338)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `bentobox` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

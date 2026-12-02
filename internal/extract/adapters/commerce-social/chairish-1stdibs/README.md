@@ -5,7 +5,7 @@ Extracts vintage and luxury furniture/design Product and multi-currency Offer[] 
 
 - **ID:** `chairish-1stdibs`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `chairish.com`, `www.chairish.com`, `1stdibs.com`, `www.1stdibs.com`
 
@@ -18,7 +18,7 @@ Extracts vintage and luxury furniture/design Product and multi-currency Offer[] 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `chairish-1stdibs` | prefix: `/product/` \| prefix: `/furniture/` \| prefix: `/art/` \| prefix: `/jewelry/` \| prefix: `/fashion/` \| prefix: `/creators/` | `legacy/chairish_1stdibs_html` ([wave3ResaleExtractChairish1stDibsHTML](../../../wave3_resale.go#L2484-L2635)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `chairish-1stdibs` | prefix: `/product/` \| prefix: `/furniture/` \| prefix: `/art/` \| prefix: `/jewelry/` \| prefix: `/fashion/` \| prefix: `/creators/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

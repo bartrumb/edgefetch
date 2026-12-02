@@ -22,7 +22,7 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 | `twin` | `used-bikes-shopify#twin-0` | equals: `/products.json` \| `/collections/{col}/products.json` | `legacy/shopify_catalog_page` ([formatCommerceTwinGo[case:shopify_catalog_page]](../../../declarative.go#L6015-L6062)) | Migrate me: `needs-primitive:date-format` |
 | `twin` | `used-bikes-shopify#twin-1` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | `legacy/shopify_product` ([formatCommerceTwinGo[case:shopify_product]](../../../declarative.go#L5911-L6013)) | Migrate me: `needs-primitive:array-dedupe-merge` |
 | `twin` | `used-bikes-shopify#twin-2` | hosts: `theproscloset.com, www.theproscloset.com`, scan: `{handle}` | `legacy/shopify_product_js` ([formatCommerceTwinGo[case:shopify_product_js]](../../../declarative.go#L5911-L6013)) | Migrate me: `needs-primitive:array-dedupe-merge` |
-| `html` | `used-bikes-shopify` | prefix: `/products/` \| prefix: `/collections/` | `legacy/used_bikes_shopify_html` ([wave3ResaleExtractUsedBikesHTML](../../../wave3_resale.go#L1288-L1424)) | `needs-code:cryptographic-or-checksum` |
+| `html` | `used-bikes-shopify` | prefix: `/products/` \| prefix: `/collections/` | `legacy/used_bikes_shopify_html` ([wave3ResaleExtractUsedBikesHTML](../../../wave3_resale.go#L932-L1068)) | `needs-code:cryptographic-or-checksum` — Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs. |
 
 ## Fixtures & Testing
 

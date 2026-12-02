@@ -20,7 +20,7 @@ Extracts OpenCart, nopCommerce, Shift4Shop, and Volusion product JSON-LD, Microd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `legacy-cart` | `*` | `legacy/legacy_cart_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `legacy-cart` | `*` | `legacy/legacy_cart_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:html-select-all` — Multi-platform legacy cart HTML engine (Volusion, 3dcart/Shift4Shop, OpenCart, Zen Cart, osCommerce). |
 
 ## Fixtures & Testing
 

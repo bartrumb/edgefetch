@@ -19,7 +19,7 @@ Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.c
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `rebuy-searchanise` | hosts: `rebuyengine.com, www.rebuyengine.com`, prefix: `/api/v1/` \| hosts: `searchserverapi.com, www.searchserverapi.com`, equals: `/getresults, /getwidgets` | `legacy/rebuy_searchanise_json` ([wave3StoreFormatRebuySearchaniseJSON](../../../wave3_store_addons.go#L1171-L1277)) | Migrate me: `needs-primitive:currency-format` |
-| `html` | `rebuy-searchanise` | `*` | `legacy/rebuy_searchanise_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `html` | `rebuy-searchanise` | `*` | `legacy/rebuy_searchanise_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

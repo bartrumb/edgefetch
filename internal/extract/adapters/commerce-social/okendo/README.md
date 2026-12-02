@@ -18,8 +18,8 @@ Extracts public Okendo product review and review aggregate JSON payloads without
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | `legacy/okendo_reviews` ([formatOkendoReviewsJSON](../../../wave2b_search_reviews_locators.go#L1043-L1134)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `okendo` | `*` | `legacy/okendo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | `legacy/okendo_reviews` ([formatOkendoReviewsJSON](../../../wave2b_search_reviews_locators.go#L1072-L1163)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `okendo` | `*` | `legacy/okendo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

@@ -20,3 +20,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/hardware_farm_specs_html
+    justification: "Extracts Tractor Supply, Grainger, and McMaster-Carr industrial/ag specification tables and SKUs."

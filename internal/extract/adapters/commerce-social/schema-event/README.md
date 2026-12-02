@@ -19,7 +19,7 @@ Universal Schema.org Event JSON-LD extractor for venues, parks departments, club
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-event` | `*` | `legacy/schema_event_html` ([round2RunSchemaEvent](../../../round2_platforms_schema.go#L392-L486)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `schema-event` | `*` | `legacy/schema_event_html` ([round2RunSchemaEvent](../../../round2_platforms_schema.go#L392-L486)) | `needs-code:complex-graph-or-state-machine` — Universal Schema.org Event graph walker handling nested Place/VirtualLocation/Offer arrays. |
 
 ## Fixtures & Testing
 

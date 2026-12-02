@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -54,11 +55,24 @@ func TestWave3CommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("memberclicks positive failed: %+v", mcRes)
 	}
 
-	// 4. #245 runsignup HTML SportsEvent JSON-LD
+	loadCommManifest := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
+	}
+
+	// 4. #245 runsignup HTML SportsEvent JSON-LD (migrated to dsl_v2)
 	rsHTML := `<!doctype html><html><head><title>Bacon &amp; Bubbles 5K</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsEvent","name":"Bacon & Bubbles 5K or 1 Mile","startDate":"2027-06-12T09:00:00-04:00","location":{"@type":"Place","name":"DoubleTree by Hilton","address":{"@type":"PostalAddress","addressLocality":"Port Huron","addressRegion":"MI","postalCode":"48060"}},"description":"Annual 5K run and 1 mile walk fundraiser along the St. Clair River."}</script></head><body><h1>Bacon &amp; Bubbles 5K</h1></body></html>`
-	rsRes := Wave3CommunityRunHTML("runsignup_html", rsHTML, "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile", "")
-	if rsRes == nil || rsRes.ExtractorID != "runsignup" || !strings.Contains(rsRes.Markdown, "2027-06-12") || !strings.Contains(rsRes.Markdown, "Port Huron, MI, 48060") {
-		t.Fatalf("runsignup HTML positive failed: %+v", rsRes)
+	rsRes, okRS := ExtractHTMLOnManifest(loadCommManifest("runsignup"), rsHTML, "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile", "", nil)
+	if !okRS || rsRes == nil || rsRes.ExtractorID != "runsignup" || !strings.Contains(rsRes.Markdown, "2027-06-12") || !strings.Contains(rsRes.Markdown, "Port Huron, MI, 48060") {
+		t.Fatalf("runsignup dsl_v2 HTML positive failed: ok=%v res=%+v", okRS, rsRes)
 	}
 
 	// 5. #246 bikereg-usacycling Sport80 Inertia FindEventsPage & ResultsPage + CF rejection
@@ -77,14 +91,15 @@ func TestWave3CommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("bikereg CF challenge must return nil, got %+v", got)
 	}
 
-	// 6. #247 race-results-pack (active.com Event JSON-LD + strict CSR shell rejection)
+	// 6. #247 race-results-pack (active.com Event JSON-LD + strict CSR shell rejection, migrated to dsl_v2)
+	rrManifest := loadCommManifest("race-results-pack")
 	activeHTML := `<!doctype html><html><head><title>9th Annual Homewood Holiday 5k</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Event","name":"9th Annual Homewood Holiday 5k - Baltimore, MD December 06, 2026","url":"https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026","startDate":"2026-12-06T09:15:00-05:00","location":{"@type":"Place","name":"Johns Hopkins Homewood Field","address":{"@type":"PostalAddress","streetAddress":"111 W. University Parkway","addressLocality":"Baltimore","addressRegion":"MD","postalCode":"21210"}},"description":"Festive holiday 5k race through Baltimore."}</script></head><body><h1>9th Annual Homewood Holiday 5k</h1></body></html>`
-	rrRes := Wave3CommunityRunHTML("race_results_pack_html", activeHTML, "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026", "")
-	if rrRes == nil || rrRes.ExtractorID != "race-results-pack" || !strings.Contains(rrRes.Markdown, "Homewood Holiday 5k") || !strings.Contains(rrRes.Markdown, "2026-12-06") {
-		t.Fatalf("race-results-pack positive failed: %+v", rrRes)
+	rrRes, okRR := ExtractHTMLOnManifest(rrManifest, activeHTML, "https://www.active.com/baltimore-md/running/distance-running-races/9th-annual-homewood-holiday-5k-2026", "", nil)
+	if !okRR || rrRes == nil || rrRes.ExtractorID != "race-results-pack" || !strings.Contains(rrRes.Markdown, "Homewood Holiday 5k") || !strings.Contains(rrRes.Markdown, "2026-12-06") {
+		t.Fatalf("race-results-pack positive failed: ok=%v res=%+v", okRR, rrRes)
 	}
 	athlinksCSR := `<!doctype html><html lang="en"><head><meta name="fragment" content="!"/><title>Athlinks</title><script>isNotPrerender=!1</script></head><body><div id="root"></div></body></html>`
-	if got := Wave3CommunityRunHTML("race_results_pack_html", athlinksCSR, "https://www.athlinks.com/event/382820", ""); got != nil {
+	if got, okNeg := ExtractHTMLOnManifest(rrManifest, athlinksCSR, "https://www.athlinks.com/event/382820", "", nil); okNeg || got != nil {
 		t.Fatalf("race-results-pack must strictly reject Athlinks CSR shell, got %+v", got)
 	}
 
@@ -99,11 +114,11 @@ func TestWave3CommunityHTMLModesPositiveAndNegative(t *testing.T) {
 		t.Fatalf("lemmy_html must not match unrelated blog mentioning lemmy")
 	}
 
-	// 8. #249 peertube HTML fallback
+	// 8. #249 peertube HTML fallback (migrated to dsl_v2)
 	ptHTML := `<!doctype html><html><head><title>Blender Today LIVE #294 - PeerTube</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoObject","name":"PAINT features + Bye 2026 - Blender Today LIVE #294","description":"Weekly Blender community livestream from Amsterdam.","duration":"PT45M12S","uploadDate":"2026-11-25","author":{"@type":"Person","name":"Pablo Vazquez"},"embedUrl":"https://video.blender.org/videos/embed/eb2c8482-d8aa-4e21-893f-868d1df60869"}</script></head><body><h1>Blender Today LIVE #294</h1></body></html>`
-	ptRes := Wave3CommunityRunHTML("peertube_html", ptHTML, "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6", "")
-	if ptRes == nil || ptRes.ExtractorID != "peertube" || !strings.Contains(ptRes.Markdown, "Pablo Vazquez") {
-		t.Fatalf("peertube_html positive failed: %+v", ptRes)
+	ptRes, okPT := ExtractHTMLOnManifest(loadCommManifest("peertube"), ptHTML, "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6", "", nil)
+	if !okPT || ptRes == nil || ptRes.ExtractorID != "peertube" || !strings.Contains(ptRes.Markdown, "Pablo Vazquez") {
+		t.Fatalf("peertube dsl_v2 positive failed: ok=%v res=%+v", okPT, ptRes)
 	}
 
 	// 9. #250 fediverse-pack Mbin/Kbin SSR HTML + Anubis PoW + Misskey CSR rejection
@@ -188,14 +203,10 @@ func TestWave3CommunityJSONModes(t *testing.T) {
 
 func TestWave3CommunityNegativeShellsAndPerfBudget(t *testing.T) {
 	modes := []string{
-		"chambermaster_growthzone_html",
 		"wild_apricot_html",
 		"association_ams_html",
-		"runsignup_html",
 		"bikereg_usacycling_html",
-		"race_results_pack_html",
 		"lemmy_html",
-		"peertube_html",
 		"fediverse_pack_html",
 	}
 	negShells := []struct {

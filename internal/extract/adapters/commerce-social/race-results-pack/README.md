@@ -5,7 +5,7 @@ Extracts endurance race events and results from Athlinks, Race Roster, and ACTIV
 
 - **ID:** `race-results-pack`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `athlinks.com`, `www.athlinks.com`, `results.athlinks.com`, `raceroster.com`, `www.raceroster.com`, `results.raceroster.com`, `active.com`, `www.active.com`, `resultscui.active.com`
 
@@ -17,7 +17,7 @@ Extracts endurance race events and results from Athlinks, Race Roster, and ACTIV
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `race-results-pack` | hosts: `athlinks.com, www.athlinks.com, results.athlinks.com, raceroster.com, www.raceroster.com, results.raceroster.com, active.com, www.active.com, resultscui.active.com` | `legacy/race_results_pack_html` ([wave3CommExtractSportsEventJSONLD](../../../wave3_community.go#L1518-L1596)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `race-results-pack` | hosts: `athlinks.com, www.athlinks.com, results.athlinks.com, raceroster.com, www.raceroster.com, results.raceroster.com, active.com, www.active.com, resultscui.active.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

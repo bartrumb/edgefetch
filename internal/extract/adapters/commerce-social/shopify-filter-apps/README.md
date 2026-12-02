@@ -19,7 +19,7 @@ Page-key adapter for Boost Commerce (mybcapps.com) and Globo Smart Product Filte
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `shopify-filter-apps` | hosts: `services.mybcapps.com`, equals: `/bc-sf-filter/filter, /bc-sf-filter/search` \| hosts: `filter.globo.io`, prefix: `/api/` | `legacy/shopify_filter_apps_json` ([wave3StoreFormatFilterAppsJSON](../../../wave3_store_addons.go#L1020-L1167)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `shopify-filter-apps` | `*` | `legacy/shopify_filter_apps_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `html` | `shopify-filter-apps` | `*` | `legacy/shopify_filter_apps_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

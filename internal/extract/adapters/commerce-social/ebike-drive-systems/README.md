@@ -20,7 +20,7 @@ Extracts motor torque, watt ratings, battery Wh capacity, and technical specs fr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ebike-drive-systems` | `*` | `legacy/ebike_drive_systems_html` ([wave3CycExtractEBikeDriveHTML](../../../wave3_cycling_components.go#L1372-L1467)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `ebike-drive-systems` | `*` | `legacy/ebike_drive_systems_html` ([wave3CycExtractEBikeDriveHTML](../../../wave3_cycling_components.go#L1372-L1467)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Bosch, Shimano STEPS, Brose, Fazua, and Mahle motor torque, Wh, and drive unit matrices. |
 
 ## Fixtures & Testing
 

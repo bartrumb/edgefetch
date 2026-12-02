@@ -20,4 +20,95 @@ htmlRoutes:
   - id: pm-listing-widgets
     match:
       exactSegments: false
-    uses: legacy/pm_listing_widgets_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [managebuilding.com, rentals-filter, resident/public/rentals, propertyware, rentmanager, featured-listing, pw-listing, rm-unit]
+        rejectNegativeShell: true
+        requireVars: [pageTitle]
+      source:
+        kind: html
+        html:
+          selectAll:
+            cards:
+              css: ".featured-listing, .rentals-list-item, .rental-card, .pw-listing, .property-card, .rm-unit, .unit-listing, tr.rental-row"
+              maxItems: 25
+              fields:
+                title: { cssText: [.featured-listing__title, .listing-title, h2, h3, .property-address] }
+                href: { cssAttr: { selector: "a[href*='/Resident/public/rentals/'], a[href]", attr: href } }
+                info: { cssText: [p, ":scope"] }
+      vars:
+        mBuildium: { regexExtract: { pattern: "(managebuilding|rentals-filter|resident/public/rentals)", group: 1 } }
+        isBuildium: { whenVars: [mBuildium], template: Buildium }
+        mPW: { regexExtract: { pattern: "(propertyware|pw-listing)", group: 1 } }
+        isPW: { whenVars: [mPW], template: Propertyware }
+        mRM: { regexExtract: { pattern: "(rentmanager|rm-unit)", group: 1 } }
+        isRM: { whenVars: [mRM], template: RentManager }
+        hostPW:
+          steps: [{ op: when, when: { var: host, op: contains, value: propertyware }, then: Propertyware }]
+        hostBuildium:
+          steps: [{ op: when, when: { var: host, op: contains, value: managebuilding }, then: Buildium }]
+        hostRM:
+          steps: [{ op: when, when: { var: host, op: contains, value: rentmanager }, then: RentManager }]
+        platform: { coalesceVars: [isBuildium, hostBuildium, isPW, hostPW, isRM, hostRM], default: Property Management Portal }
+        rawTitle: { cssText: [h1, title], metaKeys: [og:title], stripRegexSuffix: "\\s*\\|.*$", sliceMax: 220 }
+        pageTitle: { coalesceVars: [rawTitle], fallbackTemplate: "{platform} Rental Listings" }
+        siteName: { metaKeys: [og:site_name], sliceMax: 160 }
+        pageDesc: { metaKeys: [description, og:description], sliceMax: 400 }
+        mgrSuffix:
+          whenVars: [siteName]
+          template: " | **Manager**: {siteName}"
+          markdownFormatted: true
+        platformBullet:
+          template: "{platform}{mgrSuffix}"
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - { label: Platform, template: "{platformBullet}", whenVar: platformBullet }
+        sections:
+          - heading: Available Rentals
+            arrayPath: cards
+            failIfEmptyRows: true
+            itemVars:
+              title: { paths: [title], sliceMax: 200 }
+              url: { paths: [href], steps: [{ op: resolveUrl }], requireHttps: true }
+              rent:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 0 }
+                  - { op: split, sep: "/", index: 0 }
+                  - { op: trim }
+              beds:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 1 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+              baths:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 2 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+              sqft:
+                paths: [info]
+                steps:
+                  - { op: split, sep: "|", index: 3 }
+                  - { op: trim }
+                  - { op: split, sep: " ", index: 0 }
+              sqftPart:
+                whenVars: [sqft]
+                template: " | Sq Ft: {sqft}"
+            requireItemVar: title
+            collectLinkVars: [url]
+            itemBlockTemplate: "### [{title}]({url})\n- Rent: {rent} | Beds: {beds} | Baths: {baths}{sqftPart}"
+            recordFields:
+              baths: "{baths}"
+              beds: "{beds}"
+              platform: "{platform}"
+              rent: "{rent}"
+              sqft: "{sqft}"
+              title: "{title}"
+              url: "{url}"

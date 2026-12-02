@@ -55,3 +55,4 @@ htmlRoutes:
         - last.fm
       exactSegments: false
     uses: legacy/setlist_lastfm_html
+    justification: "Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture."

@@ -23,7 +23,7 @@ Upgrades Vanilla Forums /discussion/{discussionID} URLs to same-origin /api/v2/d
 | `twin` | `vanilla-forums#twin-0` | `/discussion/{discussionID}/{slug...}` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `vanilla-forums#twin-1` | `/api/v2/discussions` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `vanilla-forums#twin-2` | `/api/v2/discussions/{discussionID}` | `legacy/vanilla_forums` ([formatVanillaForumsJSON](../../../wave2b_communities.go#L207-L227)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `vanilla-forums` | `*` | `legacy/vanilla_forums_html` ([runVanillaForumsHTML](../../../wave2b_communities.go#L435-L587)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `vanilla-forums` | `*` | `legacy/vanilla_forums_html` ([runVanillaForumsHTML](../../../wave2b_communities.go#L435-L587)) | Migrate me: `needs-primitive:html-select-all` — Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing. |
 
 ## Fixtures & Testing
 

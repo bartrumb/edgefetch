@@ -133,11 +133,9 @@ func IsWave2dMediaVideoTextMode(mode string) bool {
 func IsWave2dMediaVideoHTMLMode(mode string) bool {
 	switch mode {
 	case "brightspot_html",
-		"gannett_usatoday_html",
 		"wp_vip_newspack_html",
 		"nyt_html",
 		"npr_pbs_html",
-		"ap_news_html",
 		"medium_html",
 		"newsletter_archives_html",
 		"newswire_html",
@@ -265,16 +263,12 @@ func Wave2dMediaVideoRunHTML(mode string, rawHTML string, baseURL string, extrac
 	switch mode {
 	case "brightspot_html":
 		out = wave2dRunBrightspotHTML(rawHTML, trimmedBase, host, extractorID)
-	case "gannett_usatoday_html":
-		out = wave2dRunGannettHTML(rawHTML, trimmedBase, extractorID)
 	case "wp_vip_newspack_html":
 		out = wave2dRunWPVipNewspackHTML(rawHTML, trimmedBase, host, extractorID)
 	case "nyt_html":
 		out = wave2dRunNYTHTML(rawHTML, trimmedBase, extractorID)
 	case "npr_pbs_html":
 		out = wave2dRunNprPbsHTML(rawHTML, trimmedBase, host, extractorID)
-	case "ap_news_html":
-		out = wave2dRunAPNewsHTML(rawHTML, trimmedBase, extractorID)
 	case "medium_html":
 		out = wave2dRunMediumHTML(rawHTML, trimmedBase, host, extractorID)
 	case "newsletter_archives_html":
@@ -309,16 +303,12 @@ func wave2dDefaultExtractorIDForHTMLMode(mode string) string {
 	switch mode {
 	case "brightspot_html":
 		return "brightspot"
-	case "gannett_usatoday_html":
-		return "gannett-usatoday-network"
 	case "wp_vip_newspack_html":
 		return "wordpress-vip-newspack"
 	case "nyt_html":
 		return "nyt-api"
 	case "npr_pbs_html":
 		return "npr-pbs"
-	case "ap_news_html":
-		return "ap-news"
 	case "medium_html":
 		return "medium"
 	case "newsletter_archives_html":
@@ -2489,14 +2479,6 @@ func wave2dRunBrightspotHTML(rawHTML, baseURL, host, extractorID string) *Declar
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".RichTextArticleBody", ".RichTextStoryBody", "article", "main")
 }
 
-func wave2dRunGannettHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	probe := wave2dPrefixProbe(rawHTML, 64*1024)
-	if wave2dContainsASCIIFold(probe, "access restricted") || wave2dContainsASCIIFold(probe, "unable to allow access") {
-		return nil
-	}
-	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".gnt_ar_b", "article", "main")
-}
-
 func wave2dRunWPVipNewspackHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
 	probe := wave2dPrefixProbe(rawHTML, 128*1024)
 	// Never hijack WooCommerce storefronts (avoid matching Jetpack analytics identifiers like jetpack-woocommerce-stats).
@@ -2529,10 +2511,6 @@ func wave2dRunNprPbsHTML(rawHTML, baseURL, host, extractorID string) *Declarativ
 		return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".story-text", ".paragraphs-container", "main", "body")
 	}
 	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".storytext", ".body-text", "article", "main")
-}
-
-func wave2dRunAPNewsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	return wave2dBuildArticleHTMLResult(rawHTML, baseURL, extractorID, ".RichTextStoryBody", "article", "main")
 }
 
 func wave2dRunMediumHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {

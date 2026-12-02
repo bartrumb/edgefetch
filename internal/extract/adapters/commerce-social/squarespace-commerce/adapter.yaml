@@ -15,3 +15,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/squarespace_html
+    justification: "Universal Squarespace Commerce HTML engine parsing Static.SQUARESPACE_CONTEXT product state."

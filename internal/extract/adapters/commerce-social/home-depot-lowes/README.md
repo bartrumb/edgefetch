@@ -18,7 +18,7 @@ Strictly low-rate, robots-enforced JSON-LD Product/ProductGroup extractor for Ho
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `home-depot-lowes` | `*` | `legacy/home_depot_lowes_html` ([wave2dRetailRunHomeDepotLowesHTML](../../../wave2d_retail.go#L2143-L2149)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `html` | `home-depot-lowes` | `*` | `legacy/home_depot_lowes_html` ([wave2dRetailRunHomeDepotLowesHTML](../../../wave2d_retail.go#L2143-L2149)) | Migrate me: `needs-primitive:negative-shell-guard` — Parses Apollo/Redux hydration graphs with typed spec maps and strict GTIN check-digit validation. |
 
 ## Fixtures & Testing
 

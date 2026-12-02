@@ -56,10 +56,7 @@ func TestWave2dLocalModePredicates(t *testing.T) {
 	}
 
 	htmlModes := []string{
-		"eventbrite_html",
 		"ticketmaster_html",
-		"meetup_luma_html",
-		"bbb_html",
 		"county_assessor_html",
 		"hud_fhfa_html",
 	}
@@ -204,7 +201,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 
 	// #190 dining-reservations: upgraded to auth_mode: html (order.toasttab.com unclaimed for B2 #257)
 	dr := parsed["dining-reservations"]
-	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].EffectiveMode() != "dining_reservations_html" {
+	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("dining-reservations.yaml upgraded contract mismatch: %+v", dr)
 	}
 	for _, d := range dr.Domains {
@@ -318,42 +315,43 @@ func TestWave2dLocalJSONAndTextFormatters(t *testing.T) {
 }
 
 func TestWave2dLocalHTMLExtractorsAndNegativeGuards(t *testing.T) {
-	// 1. Eventbrite @type: Festival JSON-LD
+	loadLocalManifest := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
+	}
+
+	// 1. Eventbrite @type: Festival JSON-LD (migrated to dsl_v2)
 	ebHTML := `<!doctype html><html><head><title>Music &amp; Mimosa Festival</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Festival","name":"Music & Mimosa Festival (Fall Edition)","description":"Live DJs and mimosas.","startDate":"2026-11-29T14:00:00-06:00","endDate":"2026-11-29T21:00:00-06:00","location":{"@type":"Place","name":"Crystal Venue","address":{"@type":"PostalAddress","addressLocality":"St. Louis","addressRegion":"MO"}},"organizer":{"@type":"Organization","name":"Liquid Assets Events"},"offers":[{"@type":"AggregateOffer","lowPrice":"25.00","priceCurrency":"USD"}]}</script></head><body><h1>Music &amp; Mimosa Festival</h1></body></html>`
-	rawRes, ok := RunWave2dLocalHTMLMode("eventbrite_html", ebHTML, "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909")
-	if !ok {
-		t.Fatalf("eventbrite_html failed on @type Festival")
-	}
-	res := wave2dLocalDecodeHTMLResult(t, rawRes)
-	if res.Title != "Music & Mimosa Festival (Fall Edition)" || !strings.Contains(res.Markdown, "Crystal Venue") {
-		t.Fatalf("unexpected eventbrite_html result: %+v", res)
+	res, ok := ExtractHTMLOnManifest(loadLocalManifest("eventbrite"), ebHTML, "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909", "", nil)
+	if !ok || res == nil || res.Title != "Music & Mimosa Festival (Fall Edition)" || !strings.Contains(res.Markdown, "Crystal Venue") {
+		t.Fatalf("eventbrite dsl_v2 failed on @type Festival: ok=%v res=%+v", ok, res)
 	}
 
-	// 2. Meetup & Luma __NEXT_DATA__ (Luma without JSON-LD)
+	// 2. Meetup & Luma __NEXT_DATA__ (Luma without JSON-LD, migrated to dsl_v2)
 	lumaNextHTML := `<!doctype html><html><head><title>Climate Potluck</title></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"initialData":{"kind":"event","data":{"calendar":{"name":"Berkeley Community"},"event":{"name":"December Climate Potluck","start_at":"2026-12-11T18:30:00-08:00","end_at":"2026-12-11T22:30:00-08:00","description":"Bring soup or salad.","geo_address_info":{"place_name":"Berkeley, CA","full_address":"Berkeley, CA 94710"}}}}}}}</script></body></html>`
-	rawRes, ok = RunWave2dLocalHTMLMode("meetup_luma_html", lumaNextHTML, "https://luma.com/8jye50v0")
-	if !ok {
-		t.Fatalf("meetup_luma_html failed on Luma __NEXT_DATA__")
-	}
-	res = wave2dLocalDecodeHTMLResult(t, rawRes)
-	if res.Title != "December Climate Potluck" || !strings.Contains(res.Markdown, "Berkeley Community") {
-		t.Fatalf("unexpected meetup_luma_html Luma result: %+v", res)
+	res, ok = ExtractHTMLOnManifest(loadLocalManifest("meetup-luma"), lumaNextHTML, "https://luma.com/8jye50v0", "", nil)
+	if !ok || res == nil || res.Title != "December Climate Potluck" || !strings.Contains(res.Markdown, "Berkeley Community") {
+		t.Fatalf("meetup-luma dsl_v2 failed on Luma __NEXT_DATA__: ok=%v res=%+v", ok, res)
 	}
 
-	// 3. BBB HTML
+	// 3. BBB HTML (migrated to dsl_v2)
 	bbbHTML := `<!doctype html><html><head><title>Acme Plumbing | BBB Business Profile</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"LocalBusiness","name":"Acme Plumbing LLC","telephone":"(555) 234-5678","address":{"@type":"PostalAddress","streetAddress":"100 Main St","addressLocality":"Austin","addressRegion":"TX","postalCode":"78701"}}</script></head><body><h1>Acme Plumbing LLC</h1><p>BBB Rating: A+ | BBB Accredited Business | Years in Business: 18</p></body></html>`
-	rawRes, ok = RunWave2dLocalHTMLMode("bbb_html", bbbHTML, "https://www.bbb.org/us/tx/austin/profile/plumbing/acme-plumbing-0011-10073")
-	if !ok {
-		t.Fatalf("bbb_html failed")
-	}
-	res = wave2dLocalDecodeHTMLResult(t, rawRes)
-	if !strings.Contains(res.Markdown, "A+") || !strings.Contains(res.Markdown, "18") {
-		t.Fatalf("unexpected bbb_html result: %+v", res)
+	res, ok = ExtractHTMLOnManifest(loadLocalManifest("bbb"), bbbHTML, "https://www.bbb.org/us/tx/austin/profile/plumbing/acme-plumbing-0011-10073", "", nil)
+	if !ok || res == nil || !strings.Contains(res.Markdown, "A+") || !strings.Contains(res.Markdown, "18") {
+		t.Fatalf("bbb dsl_v2 failed: ok=%v res=%+v", ok, res)
 	}
 
 	// 4. County Assessor: Vision + Fairfax Tyler iasWorld with hidden divSMaint + UseSearch=no rejection + visible divSMaint rejection
 	vgsiHTML := `<!doctype html><html><head><title>Madison CT Parcel</title></head><body><span id="MainContent_lblLocation">42 RIDGEWOOD AVE</span><span id="MainContent_lblMblu">6/ / 2/ /</span><span id="MainContent_lblAcctNum">00000300</span><span id="MainContent_lblPid">4</span><span id="MainContent_lblOwner">PATEL FAMILY TRUST</span><span id="MainContent_lblGenAssessment">$928,760</span><span id="MainContent_lblGenAppraisal">$1,326,800</span><span id="MainContent_lblZone">R-2</span><span id="MainContent_lblLndSize">0.45 Acres</span></body></html>`
-	rawRes, ok = RunWave2dLocalHTMLMode("county_assessor_html", vgsiHTML, "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4")
+	rawRes, ok := RunWave2dLocalHTMLMode("county_assessor_html", vgsiHTML, "https://gis.vgsi.com/madisonct/Parcel.aspx?pid=4")
 	if !ok {
 		t.Fatalf("county_assessor_html Vision failed")
 	}
@@ -390,14 +388,24 @@ func TestWave2dLocalHTMLExtractorsAndNegativeGuards(t *testing.T) {
 	}
 
 	for _, neg := range []struct {
+		slug string
+		url  string
+		html string
+	}{
+		{"bbb", "https://www.bbb.org/us/md/profile/1", `<html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`},
+		{"eventbrite", "https://www.eventbrite.com/e/not-found", `<html><head><title>404 Page Not Found</title></head><body><h1>404</h1></body></html>`},
+		{"meetup-luma", "https://luma.com/empty", `<!doctype html><html><head><title>Luma</title></head><body><div id="__next"></div></body></html>`},
+	} {
+		if _, ok := ExtractHTMLOnManifest(loadLocalManifest(neg.slug), neg.html, neg.url, "", nil); ok {
+			t.Fatalf("expected dsl_v2 negative shell rejection for %s (%s)", neg.slug, neg.url)
+		}
+	}
+	for _, neg := range []struct {
 		mode string
 		url  string
 		html string
 	}{
-		{"bbb_html", "https://www.bbb.org/us/md/profile/1", `<html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`},
-		{"eventbrite_html", "https://www.eventbrite.com/e/not-found", `<html><head><title>404 Page Not Found</title></head><body><h1>404</h1></body></html>`},
 		{"ticketmaster_html", "https://www.ticketmaster.com/error", `<html><head><title>Ticketmaster</title></head><body><h1>Error</h1></body></html>`},
-		{"meetup_luma_html", "https://luma.com/empty", `<!doctype html><html><head><title>Luma</title></head><body><div id="__next"></div></body></html>`},
 		{"hud_fhfa_html", "https://www.huduser.gov/portal/datasets/fmr.html", `<html><head><title>Challenge</title></head><body><script>x-amzn-waf-action</script></body></html>`},
 	} {
 		if _, ok := RunWave2dLocalHTMLMode(neg.mode, neg.html, neg.url); ok {

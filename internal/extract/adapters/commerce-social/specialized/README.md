@@ -17,7 +17,7 @@ Polite HTML adapter for Specialized product pages extracting technical specifica
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `specialized` | `*` | `legacy/specialized_html` ([runSpecializedHTML](../../../wave2b_cycling.go#L525-L849)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `specialized` | `*` | `legacy/specialized_html` ([runSpecializedHTML](../../../wave2b_cycling.go#L525-L849)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Specialized rider-care geometry matrices, part numbers, and Turbo e-bike specs. |
 
 ## Fixtures & Testing
 

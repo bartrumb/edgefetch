@@ -5,7 +5,7 @@ Extracts public peer-to-peer fashion and secondhand listings from Poshmark, Merc
 
 - **ID:** `peer-resale-fashion`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `mercari.com`, `www.mercari.com`, `poshmark.com`, `www.poshmark.com`, `depop.com`, `www.depop.com`, `grailed.com`, `www.grailed.com`
 
@@ -19,7 +19,7 @@ Extracts public peer-to-peer fashion and secondhand listings from Poshmark, Merc
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `peer-resale-fashion` | prefix: `/listing/` \| prefix: `/category/` \| prefix: `/brand/` \| prefix: `/us/item/` \| prefix: `/us/category/` \| prefix: `/products/` \| prefix: `/listings/` \| prefix: `/shop/` | `legacy/peer_resale_fashion_html` ([wave3ResaleExtractPeerResaleHTML](../../../wave3_resale.go#L1671-L1868)) | `needs-code:streaming-partial-json` |
+| `html` | `peer-resale-fashion` | prefix: `/listing/` \| prefix: `/category/` \| prefix: `/brand/` \| prefix: `/us/item/` \| prefix: `/us/category/` \| prefix: `/products/` \| prefix: `/listings/` \| prefix: `/shop/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

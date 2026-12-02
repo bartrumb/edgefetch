@@ -18,13 +18,14 @@ Public TVmaze REST API adapter for TV shows, embedded episodes, people, and sche
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tvmaze#twin-0` | prefix: `/shows/` \| prefix: `/episodes/` \| prefix: `/people/` \| prefix: `/search/` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1228-L1424)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `tvmaze#twin-1` | `/shows/{showId}` \| `/shows/{showId}/{showSlug}` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1228-L1424)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `tvmaze` | hosts: `www.tvmaze.com, tvmaze.com` | `legacy/tvmaze_html` ([wave3MediaExtractTVmazeHTML](../../../wave3_media_lyrics.go#L1426-L1480)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `tvmaze#twin-0` | prefix: `/shows/` \| prefix: `/episodes/` \| prefix: `/people/` \| prefix: `/search/` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1207-L1403)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `tvmaze#twin-1` | `/shows/{showId}` \| `/shows/{showId}/{showSlug}` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1207-L1403)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `tvmaze` | hosts: `www.tvmaze.com, tvmaze.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html.json`](./fixtures/html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- tvmaze

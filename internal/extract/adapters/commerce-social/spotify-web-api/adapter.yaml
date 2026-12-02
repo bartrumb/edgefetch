@@ -48,3 +48,4 @@ htmlRoutes:
         - open.spotify.com
       exactSegments: false
     uses: legacy/spotify_html
+    justification: "Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration."

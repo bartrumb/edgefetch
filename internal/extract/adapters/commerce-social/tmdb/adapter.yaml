@@ -63,3 +63,4 @@ htmlRoutes:
         - themoviedb.org
       exactSegments: false
     uses: legacy/tmdb_html
+    justification: "Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration."

@@ -21,7 +21,7 @@ Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, J
 |---|---|---|---|---|
 | `twin` | `medusa#twin-0` | `/store/products` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `medusa#twin-1` | `/store/products/{id}` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `medusa` | `*` | `legacy/medusa_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `medusa` | `*` | `legacy/medusa_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal MedusaJS storefront HTML engine parsing Next.js RSC and product JSON-LD state. |
 
 ## Fixtures & Testing
 

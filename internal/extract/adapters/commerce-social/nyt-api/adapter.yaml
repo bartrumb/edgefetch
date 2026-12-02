@@ -87,3 +87,4 @@ htmlRoutes:
         - nytimes.com
       exactSegments: false
     uses: legacy/nyt_html
+    justification: "Key-gated NYT adapter delegating HTML article fallback to Go Readability engine."

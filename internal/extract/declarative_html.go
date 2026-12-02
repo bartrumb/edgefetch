@@ -4617,8 +4617,7 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		return runCompanionNoOpHTML()
 	case "khoros_html", "statuspage_html", "arc_xp_html", "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
-	case "trustpilot_html",
-		"bike_index_html", "specialized_html", "outdoor_retail_specs_html",
+	case "bike_index_html", "specialized_html", "outdoor_retail_specs_html",
 		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
 		"freshdesk_portal_html", "intercom_help_html", "helpscout_docs_html",
 		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",

@@ -22,7 +22,7 @@ Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCite
 | `twin` | `upcitemdb-barcodelookup#twin-0` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` |
 | `twin` | `upcitemdb-barcodelookup#twin-1` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` |
 | `twin` | `upcitemdb-barcodelookup#twin-2` | query: `barcode` \| query: `barcode` | `legacy/barcodelookup_json` ([wave3GTINFormatBarcodeLookupJSON](../../../wave3_gtin_identity.go#L1276-L1408)) | Migrate me: `already-expressible` |
-| `html` | `upcitemdb-barcodelookup` | hosts: `www.upcitemdb.com, upcitemdb.com, www.barcodelookup.com, barcodelookup.com` | `legacy/upcitemdb_barcodelookup_html` ([wave3GTINExtractUPCItemDBBarcodeLookupHTML](../../../wave3_gtin_identity.go#L1410-L1496)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `upcitemdb-barcodelookup` | hosts: `www.upcitemdb.com, upcitemdb.com, www.barcodelookup.com, barcodelookup.com` | `legacy/upcitemdb_barcodelookup_html` ([wave3GTINExtractUPCItemDBBarcodeLookupHTML](../../../wave3_gtin_identity.go#L1410-L1496)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation. |
 
 ## Fixtures & Testing
 

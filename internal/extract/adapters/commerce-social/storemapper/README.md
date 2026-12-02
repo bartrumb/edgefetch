@@ -19,7 +19,7 @@ Extracts public Storemapper store locator JSON feeds and discovers Storemapper w
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `storemapper` | hosts: `www.storemapper.co, storemapper.co`, `/api/users/{userId}/stores.json` | `legacy/storemapper_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `storemapper` | `*` | `legacy/storemapper_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `html` | `storemapper` | `*` | `legacy/storemapper_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

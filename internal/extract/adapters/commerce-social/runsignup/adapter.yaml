@@ -55,9 +55,90 @@ routes:
 htmlRoutes:
   - id: runsignup
     match:
-      hosts:
-        - runsignup.com
-        - www.runsignup.com
+      hosts: [runsignup.com, www.runsignup.com]
       pathPrefix: /Race/
       exactSegments: false
-    uses: legacy/runsignup_html
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            jsonLdType: Event
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [runsignup, loading...]
+              requireVars: [name]
+            source:
+              kind: html
+              html:
+                jsonLdTypes: [SportsEvent, Event]
+            vars:
+              name: { jsonLdPaths: [name], sliceMax: 220 }
+              startDate: { jsonLdPaths: [startDate], steps: [{ op: formatDate, date: { output: isoDate } }] }
+              endDate: { jsonLdPaths: [endDate], steps: [{ op: formatDate, date: { output: isoDate } }] }
+              desc:
+                jsonLdPaths: [description]
+                sliceMax: 1200
+                steps:
+                  - { op: replaceLiteral, from: "\u00a0", to: " " }
+                  - { op: replaceLiteral, from: "  ", to: " " }
+              evUrl: { jsonLdPaths: [url], steps: [{ op: resolveUrl }], requireHttps: true }
+              locPlace: { jsonLdPaths: [location.name], sliceMax: 120 }
+              street: { jsonLdPaths: [location.address.streetAddress], sliceMax: 80 }
+              city: { jsonLdPaths: [location.address.addressLocality], sliceMax: 80 }
+              region: { jsonLdPaths: [location.address.addressRegion], sliceMax: 80 }
+              postal: { jsonLdPaths: [location.address.postalCode], sliceMax: 80 }
+              addrJoined:
+                template: "{street}, {city}, {region}, {postal}"
+                steps:
+                  - { op: replaceLiteral, from: ", , , ", to: ", " }
+                  - { op: replaceLiteral, from: ", , ", to: ", " }
+                  - { op: trimPrefix, prefix: ", " }
+                  - { op: trimSuffix, suffix: ", " }
+                  - { op: trim }
+              locBoth: { template: "{locPlace} ({addrJoined})", whenVars: [locPlace, addrJoined] }
+              location: { coalesceVars: [locBoth, locPlace, addrJoined] }
+              srcUrl: { template: "{requestUrl}" }
+            emit:
+              titleTemplate: "{name}"
+              descriptionVar: desc
+              bullets:
+                - { label: Platform, template: RunSignup }
+                - { label: Start Date, template: "{startDate}", whenVar: startDate }
+                - { label: End Date, template: "{endDate}", whenVar: endDate }
+                - { label: Location, template: "{location}", whenVar: location }
+                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+              sections:
+                - { textVar: desc, whenVar: desc }
+              linksVars: [evUrl]
+              recordFields:
+                name: "{name}"
+                startDate: "{startDate}"
+                location: "{location}"
+                url: "{evUrl}"
+      fallback:
+        guard:
+          requireAnyProbe: [runsignup, race]
+          rejectNegativeShell: true
+          genericTitles: [runsignup, loading...]
+          requireVars: [title]
+          requireBulletsOrVars: [desc, paras]
+        source:
+          kind: html
+        vars:
+          h1Title: { cssText: [h1], sliceMax: 220 }
+          ogTitle: { allMetaKey: "og:title", sliceMax: 220 }
+          tagTitle: { metaKeys: [title], sliceMax: 220 }
+          title: { coalesceVars: [h1Title, ogTitle, tagTitle] }
+          desc: { metaKeys: [description] }
+          paras: { cssAllText: { selector: p, join: "\n\n", limit: 10 } }
+          srcUrl: { template: "{requestUrl}" }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - { label: Platform, template: RunSignup }
+            - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+          sections:
+            - { textVar: desc, whenVar: desc }
+            - { heading: Race Info, textVar: paras, whenVar: paras }

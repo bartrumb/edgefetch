@@ -19,8 +19,8 @@ Bounded Range-streaming TSV sample extractor for datasets.imdbws.com *.tsv.gz ar
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | `legacy/imdb_datasets_tsv` ([FormatWave3MediaLyricsTextDoc](../../../wave3_media_lyrics.go#L414-L426)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L1127-L1224)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | `legacy/imdb_datasets_tsv` ([FormatWave3MediaLyricsTextDoc](../../../wave3_media_lyrics.go#L403-L415)) | Migrate me: `needs-primitive:csv-tsv-table` |
+| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L1106-L1203)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
 
 ## Fixtures & Testing
 

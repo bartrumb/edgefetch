@@ -21,7 +21,7 @@ Extracts Big Cartel /products.json catalogs and /product/{slug}.js product twins
 |---|---|---|---|---|
 | `twin` | `big-cartel#twin-0` | hosts: `shop.bigcartel.com`, equals: `/products.json` \| host: `*.bigcartel.com`, equals: `/products.json` | `legacy/big_cartel_json` ([FormatBigCartelJSON](../../../../catalog/wave2b_commerce.go#L672-L894)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `big-cartel#twin-1` | `/product/{slug}` | `legacy/big_cartel_json` ([FormatBigCartelJSON](../../../../catalog/wave2b_commerce.go#L672-L894)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `big-cartel` | `*` | `legacy/big_cartel_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `big-cartel` | `*` | `legacy/big_cartel_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Big Cartel storefront HTML engine with product option matrix extraction. |
 
 ## Fixtures & Testing
 

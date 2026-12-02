@@ -90,6 +90,7 @@ routes:
 htmlRoutes:
   - id: public-share-links
     uses: legacy/public_share_html
+    justification: "Delegates Notion/Dropbox Paper/Coda/HackMD shared document rendering to Go Readability engine."
     match:
       hosts:
         - docs.google.com

@@ -20,7 +20,7 @@ Extracts structured forum posts, authors, timestamps, and clean quote blocks fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `xenforo-thread` | `*` | `legacy/xenforo_html` ([runXenForoExtractorDeclHTML](../../../m3_html_modes.go#L1328-L1557)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `xenforo-thread` | `*` | `legacy/xenforo_html` ([runXenForoExtractorDeclHTML](../../../m3_html_modes.go#L1328-L1557)) | Migrate me: `needs-primitive:html-select-all` — Universal XenForo thread HTML engine with quote-block stripping and post pagination. |
 
 ## Fixtures & Testing
 

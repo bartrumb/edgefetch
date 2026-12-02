@@ -63,3 +63,4 @@ htmlRoutes:
         - musicbrainz.org
       exactSegments: false
     uses: legacy/musicbrainz_html
+    justification: "Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge."

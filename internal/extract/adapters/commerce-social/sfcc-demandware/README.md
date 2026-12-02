@@ -18,7 +18,7 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `sfcc-demandware` | `*` | `legacy/sfcc_html` ([ExtractSFCCProductHTML](../../../../catalog/sfcc.go#L491-L627)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `sfcc-demandware` | `*` | `legacy/sfcc_html` ([ExtractSFCCProductHTML](../../../../catalog/sfcc.go#L491-L627)) | Migrate me: `needs-primitive:html-table-kv` — Universal Salesforce Commerce Cloud Demandware HTML engine with CQuotient/variation parsing. |
 
 ## Fixtures & Testing
 

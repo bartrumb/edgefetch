@@ -22,3 +22,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/qbp_frame_brands_html
+    justification: "Extracts Surly, Salsa, and All-City frame geometry tables and retired-brand archive notices."

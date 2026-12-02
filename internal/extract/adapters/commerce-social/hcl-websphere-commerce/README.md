@@ -20,7 +20,7 @@ Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/productview REST J
 |---|---|---|---|---|
 | `twin` | `hcl-websphere-commerce#twin-0` | `/wcs/resources/store/{storeId}/productview/byPartNumber/{partNumber}` | `legacy/hcl_wcs_product` ([FormatHCLWCSProductJSON](../../../../catalog/wave2a_commerce.go#L1029-L1200)) | Migrate me: `needs-primitive:currency-format` |
 | `twin` | `hcl-websphere-commerce#twin-1` | `/wcs/resources/store/{storeId}/productview/byId/{productId}` | `legacy/hcl_wcs_product` ([FormatHCLWCSProductJSON](../../../../catalog/wave2a_commerce.go#L1029-L1200)) | Migrate me: `needs-primitive:currency-format` |
-| `html` | `hcl-websphere-commerce` | `*` | `legacy/hcl_wcs_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `hcl-websphere-commerce` | `*` | `legacy/hcl_wcs_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal HCL WebSphere Commerce HTML engine parsing catEntry/entitledItem catalog state. |
 
 ## Fixtures & Testing
 

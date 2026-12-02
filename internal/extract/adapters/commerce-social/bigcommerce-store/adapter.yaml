@@ -31,3 +31,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/bigcommerce_html
+    justification: "Universal BigCommerce Stencil HTML engine with BCData hydration and variant pricing."

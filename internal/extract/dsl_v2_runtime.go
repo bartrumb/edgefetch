@@ -173,7 +173,7 @@ func isKnownGoHTMLModeGo(mode string) bool {
 		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
 		"legacy_cart_html", "headless_commerce_html", "constructor_io_html",
 		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
-		"okendo_html", "judgeme_html", "stamped_loox_junip_html", "trustpilot_html",
+		"okendo_html", "judgeme_html", "stamped_loox_junip_html",
 		"dealer_locator_pack_html", "bike_index_html", "specialized_html",
 		"outdoor_retail_specs_html", "trailforks_mtb_html", "ebike_state_laws_html",
 		"cpsc_ebike_battery_html", "freshdesk_portal_html", "intercom_help_html",

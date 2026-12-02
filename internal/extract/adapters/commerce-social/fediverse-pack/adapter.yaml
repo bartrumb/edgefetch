@@ -71,3 +71,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/fediverse_pack_html
+    justification: "Multi-engine Mbin/Kbin/Pleroma/Akkoma SSR thread parser with Anubis PoW guard; twin-first."

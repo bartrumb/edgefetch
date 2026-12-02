@@ -52,3 +52,4 @@ htmlRoutes:
         - www.ticketmaster.com
       exactSegments: false
     uses: legacy/ticketmaster_html
+    justification: "Key-gated Ticketmaster Discovery adapter lacking a recorded HTML fixture for HTML migration."

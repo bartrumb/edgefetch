@@ -1,0 +1,35 @@
+{
+  "adapterId": "public-booking",
+  "mode": "html",
+  "inputUrl": "https://calendly.com/calendly-sales",
+  "contentType": "text/html",
+  "mockPayload": "<!DOCTYPE html>\n<html lang='en'>\n<head>\n<title>\nCalendly - Placester Sales\n</title>\n<meta charset='utf-8'>\n<meta content='yes' name='apple-mobile-web-app-capable'>\n<meta content='2026-12-02T18:50:54Z' name='page-rendered-at'>\n<meta name=\"description\" content=\"Welcome to my scheduling page. Please follow the instructions to add an event to my calendar.\">\n<link rel=\"canonical\" href=\"https://calendly.com/calendly-sales\">\n<meta name=\"robots\" content=\"noindex\">\n<meta property=\"og:title\" content=\"Placester Sales\">\n<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:url\" content=\"https://calendly.com/calendly-sales\">\n<meta property=\"og:site_name\" content=\"Calendly\">\n<meta property=\"og:description\" content=\"Welcome to my scheduling page. Please follow the instructions to add an event to my calendar.\">\n<meta property=\"og:author\" content=\"Placester Sales\">\n<meta property=\"og:image\" content=\"https://assets.calendly.com/images/booking/ogimage.png?source=opengraph\">\n<meta property=\"og:image:width\" content=\"1200\">\n<meta property=\"og:image:height\" content=\"630\">\n<meta name=\"twitter:title\" content=\"Placester Sales\">\n<meta name=\"twitter:description\" content=\"Welcome to my scheduling page. Please follow the instructions to add an event to my calendar.\">\n<meta name=\"twitter:card\" content=\"summary\">\n<meta name=\"twitter:site\" content=\"@Calendly\">\n<meta name=\"twitter:url\" content=\"https://calendly.com/calendly-sales\">\n<meta name=\"twitter:image\" content=\"https://assets.calendly.com/images/booking/ogimage-twitter.png?source=opengraph\">\n<meta name=\"twitter:image:width\" content=\"600\">\n<meta name=\"twitter:image:height\" content=\"600\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"slack-app-id\" content=\"A01L99LFRD1\">\n<link href='https://calendly.com/favicon.ico' rel='icon' type='image/x-icon'>\n<link href='https://calendly.com/media/favicon/apple-touch-icon.png' rel='apple-touch-icon'>\n\n<script src=\"https://assets.calendly.com/pxwebj3qd.js\" defer=\"defer\"></script>\n\n<meta name=\"csrf-param\" content=\"authenticity_token\" />\n<meta name=\"csrf-token\" content=\"8KlyHFKS9X38CFf_k2OWLcHpV-3XjdbWGVKh1JwbffOr_kr9Idp8AIS7I06AzO1RjUuQN2eoUC8K9sWM9ZTa4A\" />\n<script>\n  window.WEBPACK_PUBLIC_PATH = '//assets.calendly.com/assets/'\n</script>\n\n<link rel=\"stylesheet\" href=\"https://assets.calendly.com/assets/booking/css/booking-ed3b0f48c.css\" media=\"all\" />\n<script src=\"https://assets.calendly.com/assets/booking/js/booking-d02c2f448.js\" defer=\"defer\"></script>\n</head>\n<body>\n<div id='root'>\n\n</div>\n<div id='gdpr-region'></div>\n</body>\n</html>\n",
+  "expectTitleIncludes": "Placester Sales",
+  "expectMarkdownIncludes": [
+    "Placester Sales",
+    "Welcome to my scheduling page"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-login",
+      "status": 200,
+      "finalUrl": "https://calendly.com/login",
+      "payload": "<!doctype html><html><head><title>Sign In</title></head><body><h1>Sign In</h1><form action=\"/login\"><input type=\"password\" name=\"password\"></form></body></html>"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><h1>Down for Scheduled Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-csr-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"__next\"></div></body></html>"
+    }
+  ]
+}

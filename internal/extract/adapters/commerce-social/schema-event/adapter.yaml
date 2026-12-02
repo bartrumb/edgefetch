@@ -33,3 +33,4 @@ htmlRoutes:
         - runsignup.com
         - www.runsignup.com
     uses: legacy/schema_event_html
+    justification: "Universal Schema.org Event graph walker handling nested Place/VirtualLocation/Offer arrays."

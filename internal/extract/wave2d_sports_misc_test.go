@@ -84,13 +84,11 @@ func TestWave2dSportsMiscDispatchModePredicates(t *testing.T) {
 	htmlModes := []string{
 		"mlb_statsapi_html",
 		"nhl_api_html",
-		"strava_segments_html",
 		"slideshare_html",
 		"speakerdeck_html",
 		"public_share_html",
 		"typeform_html",
 		"jotform_html",
-		"booking_html",
 	}
 	for _, m := range htmlModes {
 		if !IsWave2dSportsMiscHTMLMode(m) {
@@ -177,7 +175,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/segments/229781"); ok || m != nil {
 		t.Fatalf("www.strava.com/segments/229781 must fall back to HTML, not API twin")
 	}
-	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, strava, "https://www.strava.com/segments/229781"); !ok || mode != "strava_segments_html" {
+	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, strava, "https://www.strava.com/segments/229781"); !ok || mode != "dsl_v2" {
 		t.Fatalf("strava-segments html route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
@@ -298,8 +296,16 @@ func TestWave2dSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 }
 
 func TestWave2dSportsMiscHTMLExtractorsAndRule3Guards(t *testing.T) {
-	// 1. Strava /register/free redirect shell MUST be rejected
-	if _, ok := RunWave2dSportsMiscHTMLMode("strava_segments_html", `<!doctype html><html><head><title>Sign Up | Strava</title></head><body><h1>Join Strava for Free</h1><p>Explore millions of routes and segments.</p></body></html>`, "https://www.strava.com/register/free"); ok {
+	// 1. Strava /register/free redirect shell MUST be rejected (migrated to dsl_v2)
+	stravaRaw, errStrava := os.ReadFile(resolveManifestPath("strava-segments"))
+	if errStrava != nil {
+		t.Fatalf("read strava-segments.yaml: %v", errStrava)
+	}
+	stravaManifest, errStravaP := ParseDeclarativeYAMLManifest(stravaRaw)
+	if errStravaP != nil {
+		t.Fatalf("parse strava-segments.yaml: %v", errStravaP)
+	}
+	if _, ok := ExtractHTMLOnManifest(stravaManifest, `<!doctype html><html><head><title>Sign Up | Strava</title></head><body><h1>Join Strava for Free</h1><p>Explore millions of routes and segments.</p></body></html>`, "https://www.strava.com/register/free", "", nil); ok {
 		t.Fatalf("Strava /register/free must be rejected")
 	}
 
@@ -470,17 +476,26 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 			if !okMode {
 				t.Fatalf("%s failed HTML route match for %s", slug, fx.InputURL)
 			}
-			var outRaw string
-			var okHTML bool
-			if IsWave2UpgradedHTMLMode(htmlMode) {
-				outRaw, okHTML = RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+				if !okD || gotRes == nil {
+					t.Fatalf("%s dsl_v2 HTML extractor failed", slug)
+				}
+				res = gotRes
 			} else {
-				outRaw, okHTML = RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+				var outRaw string
+				var okHTML bool
+				if IsWave2UpgradedHTMLMode(htmlMode) {
+					outRaw, okHTML = RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+				} else {
+					outRaw, okHTML = RunWave2dSportsMiscHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+				}
+				if !okHTML {
+					t.Fatalf("%s HTML extractor failed", slug)
+				}
+				res = wave2dSportsDecodeHTMLResult(t, outRaw)
 			}
-			if !okHTML {
-				t.Fatalf("%s HTML extractor failed", slug)
-			}
-			res := wave2dSportsDecodeHTMLResult(t, outRaw)
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
 			}
@@ -510,7 +525,10 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 					targetURL = nc.FinalURL
 				}
 				var okNeg bool
-				if IsWave2UpgradedHTMLMode(htmlMode) {
+				if htmlMode == "dsl_v2" {
+					negRes, okD := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil)
+					okNeg = okD && negRes != nil
+				} else if IsWave2UpgradedHTMLMode(htmlMode) {
 					_, okNeg = RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL)
 				} else {
 					_, okNeg = RunWave2dSportsMiscHTMLMode(htmlMode, nc.Payload, targetURL)

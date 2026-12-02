@@ -19,9 +19,9 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L854-L1009)) | `needs-code:cryptographic-or-checksum` |
-| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L854-L1009)) | `needs-code:cryptographic-or-checksum` |
-| `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | `legacy/reverb_search_json` ([wave3ResaleFormatReverbSearchJSON](../../../wave3_resale.go#L1011-L1117)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L665-L820)) | `needs-code:cryptographic-or-checksum` |
+| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L665-L820)) | `needs-code:cryptographic-or-checksum` |
+| `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | `legacy/reverb_search_json` ([wave3ResaleFormatReverbSearchJSON](../../../wave3_resale.go#L822-L928)) | Migrate me: `needs-primitive:array-dedupe-merge` |
 
 ## Fixtures & Testing
 

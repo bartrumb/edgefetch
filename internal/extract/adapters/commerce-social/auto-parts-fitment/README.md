@@ -18,7 +18,7 @@ Extracts auto parts SKUs, part numbers, strict GTINs, and explicit vehicle fitme
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `auto-parts-fitment` | `*` | `legacy/auto_parts_fitment_html` ([wave2dRetailRunAutoPartsFitmentHTML](../../../wave2d_retail.go#L2263-L2471)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `auto-parts-fitment` | `*` | `legacy/auto_parts_fitment_html` ([wave2dRetailRunAutoPartsFitmentHTML](../../../wave2d_retail.go#L2263-L2471)) | Migrate me: `needs-primitive:html-table-kv` — Parses RockAuto/OEM part number tables, interchange matrices, and vehicle fitment compatibility. |
 
 ## Fixtures & Testing
 

@@ -19,13 +19,14 @@ Extracts public Calendly event types via queryless /api/booking/profiles/{profil
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-booking#twin-0` | hosts: `calendly.com, www.calendly.com`, `/{profile}` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2455-L2592)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `public-booking#twin-1` | hosts: `calendly.com, www.calendly.com`, prefix: `/api/booking/profiles/` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2455-L2592)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `public-booking` | hosts: `calendly.com, www.calendly.com, acuityscheduling.com, app.acuityscheduling.com` | `legacy/booking_html` ([wave2dSportsExtractBookingHTML](../../../wave2d_sports_misc.go#L2594-L2659)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `public-booking#twin-0` | hosts: `calendly.com, www.calendly.com`, `/{profile}` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2321-L2458)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `public-booking#twin-1` | hosts: `calendly.com, www.calendly.com`, prefix: `/api/booking/profiles/` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2321-L2458)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `public-booking` | hosts: `calendly.com, www.calendly.com, acuityscheduling.com, app.acuityscheduling.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html.json`](./fixtures/html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- public-booking

@@ -107,3 +107,4 @@ htmlRoutes:
         - barcodelookup.com
       exactSegments: false
     uses: legacy/upcitemdb_barcodelookup_html
+    justification: "Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation."

@@ -79,3 +79,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/sap_occ_html
+    justification: "Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction."

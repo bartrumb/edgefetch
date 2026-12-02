@@ -37,3 +37,4 @@ htmlRoutes:
         - podcasts.apple.com
       exactSegments: false
     uses: legacy/podcasts_apple_html
+    justification: "Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture."

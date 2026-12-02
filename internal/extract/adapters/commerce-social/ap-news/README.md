@@ -5,7 +5,7 @@ Extracts NewsArticle JSON-LD and RichTextStoryBody from AP News HTML pages while
 
 - **ID:** `ap-news`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `apnews.com`, `www.apnews.com`
 
@@ -17,7 +17,7 @@ Extracts NewsArticle JSON-LD and RichTextStoryBody from AP News HTML pages while
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ap-news` | `*` | `legacy/ap_news_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `ap-news` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

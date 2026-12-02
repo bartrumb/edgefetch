@@ -55,3 +55,4 @@ htmlRoutes:
         - www.podcastindex.org
       exactSegments: false
     uses: legacy/podcast_index_html
+    justification: "Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration."

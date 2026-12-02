@@ -19,12 +19,12 @@ Public and optionally keyed Discogs REST API adapter for releases, masters, arti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `discogs#twin-0` | prefix: `/releases/` \| prefix: `/masters/` \| prefix: `/artists/` \| prefix: `/labels/` \| prefix: `/database/search` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1806-L1992)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `discogs#twin-1` | hosts: `www.discogs.com, discogs.com`, `/release/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1806-L1992)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `discogs#twin-2` | hosts: `www.discogs.com, discogs.com`, `/master/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1806-L1992)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `discogs#twin-3` | hosts: `www.discogs.com, discogs.com`, `/artist/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1806-L1992)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `discogs#twin-4` | hosts: `www.discogs.com, discogs.com`, `/label/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1806-L1992)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | `legacy/discogs_html` ([wave3MediaExtractDiscogsHTML](../../../wave3_media_lyrics.go#L1994-L2043)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `discogs#twin-0` | prefix: `/releases/` \| prefix: `/masters/` \| prefix: `/artists/` \| prefix: `/labels/` \| prefix: `/database/search` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1729-L1915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `discogs#twin-1` | hosts: `www.discogs.com, discogs.com`, `/release/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1729-L1915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `discogs#twin-2` | hosts: `www.discogs.com, discogs.com`, `/master/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1729-L1915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `discogs#twin-3` | hosts: `www.discogs.com, discogs.com`, `/artist/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1729-L1915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `discogs#twin-4` | hosts: `www.discogs.com, discogs.com`, `/label/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1729-L1915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | `legacy/discogs_html` ([wave3MediaExtractDiscogsHTML](../../../wave3_media_lyrics.go#L1917-L1966)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge. |
 
 ## Fixtures & Testing
 

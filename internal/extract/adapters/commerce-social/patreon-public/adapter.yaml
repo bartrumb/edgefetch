@@ -42,3 +42,4 @@ htmlRoutes:
               minLen: 1
               maxLen: 120
     uses: legacy/patreon_public_html
+    justification: "Reassembles chunked Next.js __next_f.push RSC flight streams and structured-data creator posts."

@@ -121,3 +121,4 @@ htmlRoutes:
         - discogs.com
       exactSegments: false
     uses: legacy/discogs_html
+    justification: "Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge."

@@ -61,3 +61,4 @@ htmlRoutes:
         - query.wikidata.org
       exactSegments: false
     uses: legacy/open_product_wikidata_html
+    justification: "Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables."

@@ -28,3 +28,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/ebike_drive_systems_html
+    justification: "Extracts Bosch, Shimano STEPS, Brose, Fazua, and Mahle motor torque, Wh, and drive unit matrices."

@@ -5,7 +5,7 @@ Extracts restaurant menu sections, dishes, descriptions, and prices from Popmenu
 
 - **ID:** `popmenu`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `popmenu.com`, `www.popmenu.com`, `*.popmenu.com`
@@ -18,7 +18,7 @@ Extracts restaurant menu sections, dishes, descriptions, and prices from Popmenu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `popmenu` | `*` | `legacy/popmenu_html` ([wave3PRIRExtractPopmenuHTML](../../../wave3_prop_rest_ir.go#L1052-L1173)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `popmenu` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

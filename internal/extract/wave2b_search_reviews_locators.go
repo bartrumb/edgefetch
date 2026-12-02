@@ -110,8 +110,6 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		return nil
 	}
 	switch mode {
-	case "trustpilot_html":
-		return runTrustpilotHTML(ctx, extractorID)
 	case "bike_index_html",
 		"specialized_html",
 		"outdoor_retail_specs_html",
@@ -699,6 +697,37 @@ func formatCoveoJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool
 		return nil, false
 	}
 	return buildSearchResultDocWave2b(docTitle, query, totalCount, recs, rows, links, truncated), true
+}
+
+func extractNextDataJSONDeclHTML(rawHTML string) string {
+	pos := 0
+	limit := len(rawHTML)
+	if limit > 2*1024*1024 {
+		limit = 2 * 1024 * 1024
+	}
+	scan := rawHTML[:limit]
+	for pos < len(scan) {
+		open, ok := findOpenTagLinearDeclHTML(scan, "script", func(attrStr string) bool {
+			idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id")
+			return hasID && strings.TrimSpace(idVal) == "__NEXT_DATA__"
+		}, pos)
+		if !ok {
+			return ""
+		}
+		if open.selfClosing {
+			pos = open.openEnd
+			continue
+		}
+		closeStart, closeEnd, okClose := findCloseTagLinearDeclHTML(scan, "script", open.openEnd)
+		if !okClose {
+			return ""
+		}
+		if closeStart > open.openEnd && closeStart-open.openEnd <= 2*1024*1024 {
+			return strings.TrimSpace(scan[open.openEnd:closeStart])
+		}
+		pos = closeEnd
+	}
+	return ""
 }
 
 // #22 small-search (Searchanise, Doofinder, Findify, Nosto)
@@ -1711,258 +1740,6 @@ func formatJunipDisplaySettingsJSON(obj map[string]any, origURL string) (*Declar
 		outDoc.NextCursor = strconv.Itoa(len(recs))
 	}
 	return outDoc, true
-}
-
-// #29 trustpilot
-func runTrustpilotHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	if ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
-		return nil
-	}
-
-	// 1. Primary: `<script id="__NEXT_DATA__">`
-	if nextJSON := extractNextDataJSONDeclHTML(ctx.rawHTML); nextJSON != "" {
-		if parsed, okP := decodeJSONWithNumbers([]byte(nextJSON)); okP {
-			if root, okM := parsed.(map[string]any); okM {
-				if props, okPr := root["props"].(map[string]any); okPr {
-					if pp, okPP := props["pageProps"].(map[string]any); okPP {
-						if sc, okSC := jsonValueToFloat(pp["statusCode"]); okSC && sc >= 400 {
-							return nil
-						}
-						if nf, okNF := pp["notFound"].(bool); okNF && nf {
-							return nil
-						}
-						if ie, okIE := pp["isError"].(bool); okIE && ie {
-							return nil
-						}
-						if waveCommonIsJSONError(pp, &wave2bJSONErrorOpts) {
-							return nil
-						}
-						if res := formatTrustpilotPageProps(pp, ctx.baseURL, extractorID); res != nil {
-							return res
-						}
-					}
-				}
-			}
-		}
-	}
-
-	// 2. Fallback: JSON-LD (`Organization` / `LocalBusiness` / `AggregateRating` / `Review`)
-	ldObjs := ExtractJSONLDObjects(ctx.rawHTML, 50)
-	var bizName string
-	var bizWebsite string
-	var avgRating string
-	totalCount := 0
-	var reviews []map[string]any
-
-	for _, ld := range ldObjs {
-		t := strings.ToLower(jsonScalarToString(ld["@type"]))
-		if strings.Contains(t, "organization") || strings.Contains(t, "localbusiness") || strings.Contains(t, "store") || strings.Contains(t, "product") {
-			if bizName == "" {
-				bizName = wave2aPlain(ld["name"], 240)
-			}
-			if bizWebsite == "" {
-				bizWebsite = SanitizeSchemaHTTPSURL(ld["sameAs"], ctx.baseURL)
-			}
-			if agg, okA := ld["aggregateRating"].(map[string]any); okA {
-				if avgRating == "" {
-					avgRating = normalizeRating1To5Wave2b(agg["ratingValue"])
-				}
-				if totalCount == 0 {
-					if rc, okRC := jsonValueToFloat(agg["reviewCount"]); okRC && rc >= 0 {
-						totalCount = int(rc)
-					} else if rc2, okRC2 := jsonValueToFloat(agg["ratingCount"]); okRC2 && rc2 >= 0 {
-						totalCount = int(rc2)
-					}
-				}
-			}
-			if revs, okR := ld["review"].([]any); okR {
-				for _, rr := range revs {
-					if len(reviews) >= maxWave2aExtractRecords {
-						break
-					}
-					if rm, okRM := rr.(map[string]any); okRM {
-						if rec := trustpilotReviewFromJSONLD(rm); len(rec) > 0 {
-							reviews = append(reviews, rec)
-						}
-					}
-				}
-			}
-		} else if strings.Contains(t, "review") {
-			if len(reviews) < maxWave2aExtractRecords {
-				if rec := trustpilotReviewFromJSONLD(ld); len(rec) > 0 {
-					reviews = append(reviews, rec)
-				}
-			}
-		}
-	}
-
-	if bizName == "" || (avgRating == "" && totalCount == 0 && len(reviews) == 0) {
-		return nil
-	}
-	if totalCount == 0 {
-		totalCount = len(reviews)
-	}
-	doc := formatReviewsCommon(bizName, avgRating, totalCount, reviews, totalCount > len(reviews))
-	var links []string
-	if bizWebsite != "" {
-		links = append(links, bizWebsite)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       doc.Title,
-		Markdown:    doc.Markdown,
-		Links:       links,
-		Records:     doc.Records,
-		Total:       doc.Total,
-		Returned:    doc.Returned,
-		Truncated:   doc.Truncated,
-		NextCursor:  doc.NextCursor,
-	}
-}
-
-func extractNextDataJSONDeclHTML(rawHTML string) string {
-	pos := 0
-	limit := len(rawHTML)
-	if limit > 2*1024*1024 {
-		limit = 2 * 1024 * 1024
-	}
-	scan := rawHTML[:limit]
-	for pos < len(scan) {
-		open, ok := findOpenTagLinearDeclHTML(scan, "script", func(attrStr string) bool {
-			idVal, hasID := getAttrValueLinearDeclHTML(attrStr, "id")
-			return hasID && strings.TrimSpace(idVal) == "__NEXT_DATA__"
-		}, pos)
-		if !ok {
-			return ""
-		}
-		if open.selfClosing {
-			pos = open.openEnd
-			continue
-		}
-		closeStart, closeEnd, okClose := findCloseTagLinearDeclHTML(scan, "script", open.openEnd)
-		if !okClose {
-			return ""
-		}
-		if closeStart > open.openEnd && closeStart-open.openEnd <= 2*1024*1024 {
-			return strings.TrimSpace(scan[open.openEnd:closeStart])
-		}
-		pos = closeEnd
-	}
-	return ""
-}
-
-func formatTrustpilotPageProps(pp map[string]any, baseURL, extractorID string) *DeclarativePostFetchResult {
-	bu, _ := pp["businessUnit"].(map[string]any)
-	rawRevs, _ := pp["reviews"].([]any)
-	if bu == nil && len(rawRevs) == 0 {
-		return nil
-	}
-	bizName := firstNonEmptyWave2a(
-		wave2aPlain(bu["displayName"], 240),
-		wave2aPlain(bu["identifyingName"], 240),
-	)
-	avgRating := firstNonEmptyWave2a(
-		normalizeRating1To5Wave2b(bu["trustScore"]),
-		normalizeRating1To5Wave2b(bu["stars"]),
-	)
-	totalCount := len(rawRevs)
-	if nr, okNR := bu["numberOfReviews"].(map[string]any); okNR {
-		if tot, okT := jsonValueToFloat(nr["total"]); okT && tot >= 0 {
-			totalCount = int(tot)
-		}
-	} else if rc, okRC := jsonValueToFloat(bu["reviewCount"]); okRC && rc >= 0 {
-		totalCount = int(rc)
-	}
-	bizWebsite := SanitizeSchemaHTTPSURL(bu["websiteUrl"], baseURL)
-
-	var reviews []map[string]any
-	truncated := false
-	for _, rr := range rawRevs {
-		if len(reviews) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		rec := make(map[string]any)
-		if id := wave2aPlain(rm["id"], 80); id != "" {
-			rec["id"] = id
-		}
-		if t := wave2aPlain(rm["title"], 200); t != "" {
-			rec["title"] = t
-		}
-		if txt := wave2aPlain(rm["text"], wave2aCompactRecordChars); txt != "" {
-			rec["text"] = txt
-		}
-		if rat := normalizeRating1To5Wave2b(rm["rating"]); rat != "" {
-			rec["rating"] = rat
-		}
-		cons, _ := rm["consumer"].(map[string]any)
-		if au := wave2aPlain(cons["displayName"], 120); au != "" {
-			rec["author"] = au
-		}
-		datesObj, _ := rm["dates"].(map[string]any)
-		if dt := firstNonEmptyWave2a(
-			normalizeDateWave2b(jsonScalarToString(datesObj["publishedDate"])),
-			normalizeDateWave2b(jsonScalarToString(datesObj["experiencedDate"])),
-		); dt != "" {
-			rec["date"] = dt
-		}
-		if len(rec) > 0 {
-			reviews = append(reviews, rec)
-		}
-	}
-	if bizName == "" && len(reviews) == 0 {
-		return nil
-	}
-	title := firstNonEmptyWave2a(bizName, ExtractSlugTitleFromURL(baseURL))
-	if title == "" {
-		return nil
-	}
-	doc := formatReviewsCommon(title, avgRating, totalCount, reviews, truncated)
-	var links []string
-	if bizWebsite != "" {
-		links = append(links, bizWebsite)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       doc.Title,
-		Markdown:    doc.Markdown,
-		Links:       links,
-		Records:     doc.Records,
-		Total:       doc.Total,
-		Returned:    doc.Returned,
-		Truncated:   doc.Truncated,
-		NextCursor:  doc.NextCursor,
-	}
-}
-
-func trustpilotReviewFromJSONLD(rm map[string]any) map[string]any {
-	rec := make(map[string]any)
-	if t := firstNonEmptyWave2a(wave2aPlain(rm["headline"], 200), wave2aPlain(rm["name"], 200)); t != "" {
-		rec["title"] = t
-	}
-	if txt := wave2aPlain(rm["reviewBody"], wave2aCompactRecordChars); txt != "" {
-		rec["text"] = txt
-	}
-	if rr, okRR := rm["reviewRating"].(map[string]any); okRR {
-		if rat := normalizeRating1To5Wave2b(rr["ratingValue"]); rat != "" {
-			rec["rating"] = rat
-		}
-	}
-	if am, okAM := rm["author"].(map[string]any); okAM {
-		if au := wave2aPlain(am["name"], 120); au != "" {
-			rec["author"] = au
-		}
-	} else if au := wave2aPlain(rm["author"], 120); au != "" {
-		rec["author"] = au
-	}
-	if dt := normalizeDateWave2b(jsonScalarToString(rm["datePublished"])); dt != "" {
-		rec["date"] = dt
-	}
-	return rec
 }
 
 // #34 dealer-locator-pack (Bullseye, Storepoint, MetaLocator, Where2GetIt)

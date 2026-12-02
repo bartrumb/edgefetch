@@ -85,6 +85,7 @@ routes:
 htmlRoutes:
   - id: public-forms
     uses: legacy/typeform_html
+    justification: "Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture."
     match:
       anyOf:
         - hostSubdomain:
@@ -104,6 +105,7 @@ htmlRoutes:
 
   - id: public-forms
     uses: legacy/jotform_html
+    justification: "Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture."
     match:
       anyOf:
         - hosts:

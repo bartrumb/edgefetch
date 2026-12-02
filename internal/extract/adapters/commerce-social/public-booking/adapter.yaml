@@ -73,11 +73,94 @@ routes:
 
 htmlRoutes:
   - id: public-booking
-    uses: legacy/booking_html
     match:
-      hosts:
-        - calendly.com
-        - www.calendly.com
-        - acuityscheduling.com
-        - app.acuityscheduling.com
+      hosts: [calendly.com, www.calendly.com, acuityscheduling.com, app.acuityscheduling.com]
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            cssExists: ".select-item, .appointment-type-name, [data-testid=\"event-type\"]"
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [calendly, acuity scheduling, sign in, log in]
+              requireVars: [title]
+            source:
+              kind: html
+              html:
+                selectAll:
+                  services:
+                    css: ".select-item, .appointment-type-name, [data-testid=\"event-type\"]"
+                    maxItems: 25
+                    fields:
+                      name: { cssText: [":scope"] }
+            vars:
+              metaTitle: { metaKeys: ["og:title", "twitter:title"], sliceMax: 200 }
+              h1Title: { cssText: [h1], sliceMax: 200 }
+              tagTitle: { metaKeys: [title], sliceMax: 200 }
+              title: { coalesceVars: [metaTitle, h1Title, tagTitle] }
+              metaDesc: { metaKeys: ["og:description", description, "twitter:description"] }
+              canonUrl: { template: "{requestUrl}", requireHttps: true }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: metaDesc
+              sections:
+                - { textVar: metaDesc, whenVar: metaDesc }
+                - heading: Available Booking Types
+                  arrayPath: services
+                  filter:
+                    requireField: name
+                  failIfEmptyRows: true
+                  itemVars:
+                    svcName: { paths: [name], sliceMax: 180 }
+                  columns:
+                    - { header: Service, template: "{svcName}" }
+                  recordFields:
+                    source: public-booking
+                    name: "{svcName}"
+              linksVars: [canonUrl]
+              pagination:
+                totalFromCollection: true
+      fallback:
+        guard:
+          requireVars: [validUrl, title, metaDesc]
+        source:
+          kind: html
+        vars:
+          metaTitle: { metaKeys: ["og:title", "twitter:title"], sliceMax: 200 }
+          h1Title: { cssText: [h1], sliceMax: 200 }
+          tagTitle: { metaKeys: [title], sliceMax: 200 }
+          rawTitle: { coalesceVars: [metaTitle, h1Title, tagTitle] }
+          title:
+            coalesceVars: [rawTitle]
+            steps:
+              - op: when
+                when:
+                  op: in
+                  values: [calendly, acuity scheduling, sign in, log in, loading..., 404 page not found, page not found, 503 service unavailable]
+                  ignoreCase: true
+                then: " "
+                else: "{rawTitle}"
+              - { op: trim }
+          metaDesc: { metaKeys: ["og:description", description, "twitter:description"] }
+          canonUrl: { template: "{requestUrl}", requireHttps: true }
+          validUrl:
+            template: "{requestUrl}"
+            steps:
+              - op: when
+                when: { op: contains, value: "/login", ignoreCase: true }
+                then: " "
+                else: "{requestUrl}"
+              - { op: trim }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          sections:
+            - { textVar: metaDesc, whenVar: metaDesc }
+          linksVars: [canonUrl]
+          recordFields:
+            source: public-booking
+            title: "{title}"
+          pagination:
+            totalFromCollection: true

@@ -61,3 +61,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/trailforks_mtb_html
+    justification: "Key-gated Trailforks/MTB Project adapter with custom metric conversions and no HTML fixture."

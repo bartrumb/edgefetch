@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/smartetailing_html
+    justification: "Shared SmartEtailing bike shop catalog HTML engine with spec table and inventory matrix parsing."

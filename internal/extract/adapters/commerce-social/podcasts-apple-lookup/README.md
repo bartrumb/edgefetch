@@ -18,8 +18,8 @@ Extracts iTunes Lookup JSON for podcast metadata and Apple Podcasts HTML schema:
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `podcasts-apple-lookup` | hosts: `itunes.apple.com`, equals: `/lookup`, query: `id` | `legacy/apple_podcast_lookup_json` ([wave2dFormatApplePodcastLookupJSON](../../../wave2d_media_video.go#L1183-L1304)) | Migrate me: `needs-primitive:array-filter` |
-| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L2575-L2759)) | `needs-code:complex-graph-or-state-machine` |
+| `twin` | `podcasts-apple-lookup` | hosts: `itunes.apple.com`, equals: `/lookup`, query: `id` | `legacy/apple_podcast_lookup_json` ([wave2dFormatApplePodcastLookupJSON](../../../wave2d_media_video.go#L1173-L1294)) | Migrate me: `needs-primitive:array-filter` |
+| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L2553-L2737)) | `needs-code:complex-graph-or-state-machine` — Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture. |
 
 ## Fixtures & Testing
 

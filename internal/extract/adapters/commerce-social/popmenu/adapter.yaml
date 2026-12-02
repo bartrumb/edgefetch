@@ -19,4 +19,48 @@ htmlRoutes:
   - id: popmenu
     match:
       exactSegments: false
-    uses: legacy/popmenu_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [popmenu, pop-menu, pm-menu, menuitem]
+        rejectNegativeShell: true
+        requireVars: [pageTitle]
+      source:
+        kind: html
+        html:
+          selectAll:
+            items:
+              css: ".pm-menu-item, .menu-item, [data-menu-item], [class*='MenuItem']"
+              maxItems: 50
+              fields:
+                name: { cssText: [.item-title, .menu-item-title, h3, h4, .name] }
+                price: { cssText: [.item-price, .menu-item-price, .price] }
+                desc: { cssText: [.item-description, .menu-item-description, p] }
+      vars:
+        rawTitle: { cssText: [h1, title], metaKeys: [og:title], stripRegexSuffix: "\\s*\\|.*$", sliceMax: 220 }
+        pageTitle: { coalesceVars: [rawTitle], default: Popmenu Restaurant Menu }
+        siteName: { metaKeys: [og:site_name], sliceMax: 160 }
+        pageDesc: { metaKeys: [description, og:description], sliceMax: 400 }
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - { label: Restaurant, template: "{siteName}", whenVar: siteName }
+        sections:
+          - heading: Menu
+            arrayPath: items
+            failIfEmptyRows: true
+            itemVars:
+              name: { paths: [name], sliceMax: 180 }
+              price: { paths: [price], sliceMax: 40 }
+              desc: { paths: [desc], sliceMax: 300 }
+              pricePart: { whenVars: [price], template: " ({price})" }
+              descPart: { whenVars: [desc], template: " — {desc}" }
+              line: { whenVars: [name], template: "- **{name}**{pricePart}{descPart}", markdownFormatted: true }
+            requireItemVar: name
+            itemBlockTemplate: "{line}"
+            recordFields:
+              description: "{desc}"
+              name: "{name}"
+              price: "{price}"
+              source: popmenu-dom

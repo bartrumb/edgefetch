@@ -19,7 +19,7 @@ Extracts association events and member directories from Novi AMS, MemberClicks /
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `association-ams-pack` | `*` | `legacy/association_ams_html` ([wave3CommExtractAssociationAMSHTML](../../../wave3_community.go#L836-L928)) | Migrate me: `needs-primitive:array-dedupe-merge` |
+| `html` | `association-ams-pack` | `*` | `legacy/association_ams_html` ([wave3CommExtractAssociationAMSHTML](../../../wave3_community.go#L818-L910)) | Migrate me: `needs-primitive:html-table-kv` — Dual-engine Novi AMS and MemberClicks/Personify directory and event calendar HTML parser. |
 
 ## Fixtures & Testing
 

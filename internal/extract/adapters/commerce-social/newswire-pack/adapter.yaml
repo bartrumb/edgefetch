@@ -35,3 +35,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/newswire_html
+    justification: "Delegates PR Newswire, Business Wire, and GlobeNewswire release bodies to Go Readability engine."

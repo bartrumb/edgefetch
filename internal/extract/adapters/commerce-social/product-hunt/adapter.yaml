@@ -42,3 +42,4 @@ htmlRoutes:
         - pathPrefix: /posts/
         - pathPrefix: /products/
     uses: legacy/product_hunt_html
+    justification: "Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration."

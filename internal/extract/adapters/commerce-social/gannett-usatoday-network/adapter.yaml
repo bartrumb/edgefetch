@@ -24,4 +24,55 @@ htmlRoutes:
   - id: gannett-usatoday-network
     match:
       exactSegments: false
-    uses: legacy/gannett_usatoday_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        extraNotFoundSubstrings: [access restricted, unable to allow access]
+        requireVars: [title, body]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [NewsArticle, ReportageNewsArticle, Article]
+      vars:
+        title:
+          jsonLdPaths: [headline, name]
+          cssText: [h1, title]
+          metaKeys: [og:title]
+          sliceMax: 320
+        author:
+          jsonLdPaths: [author.name, author]
+          metaKeys: [author]
+          domObjectScalar: true
+          defaultArrayJoin: ", "
+          sliceMax: 160
+        pubDate:
+          jsonLdPaths: [datePublished]
+          metaKeys: [article:published_time]
+        desc:
+          jsonLdPaths: [description]
+          metaKeys: [og:description, description]
+          sliceMax: 500
+        ldBody:
+          jsonLdPaths: [articleBody]
+          sliceMax: 12000
+        domBody:
+          cssText: [.gnt_ar_b, article, main]
+          sliceMax: 12000
+        body:
+          coalesceVars: [ldBody, domBody, desc]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{pubDate}", whenVar: pubDate }
+        bodyVar: body
+        recordFields:
+          source: gannett-usatoday-network
+          title: "{title}"
+          url: "{requestUrl}"
+        pagination:
+          totalFromCollection: true

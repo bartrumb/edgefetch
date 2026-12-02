@@ -23,11 +23,88 @@ exampleUrls:
 htmlRoutes:
   - id: dining-reservations
     match:
-      hosts:
-        - opentable.com
-        - www.opentable.com
-        - resy.com
-        - www.resy.com
-        - toasttab.com
-        - www.toasttab.com
-    uses: legacy/dining_reservations_html
+      hosts: [opentable.com, www.opentable.com, resy.com, www.resy.com, toasttab.com, www.toasttab.com]
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [opentable, resy, "resy | right this way", toast]
+        extraNotFoundSubstrings: ["{{metadata."]
+        requireVars: [name]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Restaurant, FoodEstablishment, LocalBusiness, Bakery, BarOrPub, CafeOrCoffeeShop]
+      vars:
+        rawName:
+          jsonLdPaths: [name]
+          cssText: [h1]
+          metaKeys: [og:title]
+        name:
+          whenVars: [rawName]
+          template: "{rawName}"
+          steps:
+            - { op: when, when: { op: contains, value: "{{" }, then: " ", else: "{rawName}" }
+            - { op: trim }
+        rawDesc:
+          jsonLdPaths: [description]
+          metaKeys: [description, og:description]
+        desc:
+          whenVars: [rawDesc]
+          template: "{rawDesc}"
+          steps:
+            - { op: when, when: { op: contains, value: "{{" }, then: " ", else: "{rawDesc}" }
+            - { op: trim }
+        cuisine: { jsonLdPaths: [servesCuisine.name, servesCuisine], defaultArrayJoin: ", " }
+        priceRange: { jsonLdPaths: [priceRange] }
+        street: { jsonLdPaths: [address.streetAddress] }
+        locality: { jsonLdPaths: [address.addressLocality] }
+        region: { jsonLdPaths: [address.addressRegion] }
+        postal: { jsonLdPaths: [address.postalCode] }
+        addrParts:
+          whenAnyVars: [street, locality]
+          template: "{street}, {locality}, {region}, {postal}"
+          steps:
+            - { op: replaceLiteral, from: ", , ", to: ", " }
+            - { op: trimPrefix, prefix: ", " }
+            - { op: trimSuffix, suffix: ", " }
+        addrScalar: { jsonLdPaths: [address] }
+        address: { coalesceVars: [addrParts, addrScalar] }
+        phone: { jsonLdPaths: [telephone] }
+        ratingVal:
+          jsonLdPaths: [aggregateRating.ratingValue]
+          steps:
+            - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+        reviewCount:
+          jsonLdPaths: [aggregateRating.reviewCount]
+          steps:
+            - { op: formatNumber, number: { decimals: 0, thousandsSep: "" } }
+        ratingDisplay:
+          whenVars: [ratingVal, reviewCount]
+          template: "{ratingVal} ({reviewCount} reviews)"
+          fallbackVar: ratingVal
+        acceptsRes: { jsonLdPaths: [acceptsReservations] }
+        menuUrl: { jsonLdPaths: [hasMenu], requireHttps: true }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - { label: Cuisine, template: "{cuisine}", whenVar: cuisine }
+          - { label: Price Range, template: "{priceRange}", whenVar: priceRange }
+          - { label: Address, template: "{address}", whenVar: address }
+          - { label: Phone, template: "{phone}", whenVar: phone }
+          - { label: Rating, template: "{ratingDisplay}", whenVar: ratingDisplay }
+          - { label: Accepts Reservations, template: "{acceptsRes}", whenVar: acceptsRes }
+          - { label: Menu, template: "{menuUrl}", whenVar: menuUrl }
+        sections:
+          - { heading: Overview, textVar: desc, whenVar: desc }
+        recordFields:
+          acceptsReservations: "{acceptsRes}"
+          address: "{address}"
+          cuisine: "{cuisine}"
+          name: "{name}"
+          priceRange: "{priceRange}"
+          rating: "{ratingVal}"
+          telephone: "{phone}"
+          url: "{requestUrl}"

@@ -19,10 +19,10 @@ Extracts WP REST v2 posts/pages JSON twins and Newspack/WP-VIP article HTML with
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `wordpress-vip-newspack#twin-0` | `/wp-json/wp/v2/posts` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L629-L782)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `wordpress-vip-newspack#twin-1` | `/wp-json/wp/v2/posts/{postId}` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L629-L782)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `wordpress-vip-newspack#twin-2` | `/wp-json/wp/v2/pages/{pageId}` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L629-L782)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `wordpress-vip-newspack` | `*` | `legacy/wp_vip_newspack_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `wordpress-vip-newspack#twin-0` | `/wp-json/wp/v2/posts` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L619-L772)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `wordpress-vip-newspack#twin-1` | `/wp-json/wp/v2/posts/{postId}` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L619-L772)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `wordpress-vip-newspack#twin-2` | `/wp-json/wp/v2/pages/{pageId}` | `legacy/wp_vip_posts_json` ([wave2dFormatWPVipPostsJSON](../../../wave2d_media_video.go#L619-L772)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `wordpress-vip-newspack` | `*` | `legacy/wp_vip_newspack_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2326-L2458)) | Migrate me: `needs-primitive:html-select-all` — Delegates WordPress VIP/Newspack article body extraction to Go Readability engine. |
 
 ## Fixtures & Testing
 

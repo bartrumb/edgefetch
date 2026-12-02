@@ -44,3 +44,4 @@ htmlRoutes:
         - usacycling.sport80.com
       exactSegments: false
     uses: legacy/bikereg_usacycling_html
+    justification: "Parses escaped Sport80 Inertia FindEventsPage/ResultsPage JSON; bikereg.com returns HTTP 403 WAF."

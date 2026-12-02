@@ -51,3 +51,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/medusa_html
+    justification: "Universal MedusaJS storefront HTML engine parsing Next.js RSC and product JSON-LD state."

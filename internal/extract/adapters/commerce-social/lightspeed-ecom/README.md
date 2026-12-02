@@ -20,7 +20,7 @@ Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `lightspeed-ecom` | hosts: `www.kayasieraden.nl` | `legacy/lightspeed_ecom_json` ([FormatLightspeedEcomJSON](../../../../catalog/wave2a_commerce.go#L1203-L1389)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `lightspeed-ecom` | `*` | `legacy/lightspeed_ecom_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `lightspeed-ecom` | `*` | `legacy/lightspeed_ecom_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Lightspeed eCom HTML engine with multi-region currency and variant extraction. |
 
 ## Fixtures & Testing
 

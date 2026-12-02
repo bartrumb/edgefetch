@@ -83,4 +83,73 @@ htmlRoutes:
   - id: peertube
     match:
       exactSegments: false
-    uses: legacy/peertube_html
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            probeContains: [peertube]
+            jsonLdType: VideoObject
+          extract:
+            guard:
+              requireAnyProbe: [peertube]
+              rejectNegativeShell: true
+              genericTitles: [peertube, loading...]
+              requireVars: [name]
+            source:
+              kind: html
+              html:
+                jsonLdTypes: [VideoObject]
+            vars:
+              name: { jsonLdPaths: [name], sliceMax: 240 }
+              desc: { jsonLdPaths: [description], sliceMax: 1200 }
+              dur: { jsonLdPaths: [duration], sliceMax: 40 }
+              pub: { jsonLdPaths: [uploadDate], steps: [{ op: formatDate, date: { output: isoDate } }] }
+              author: { jsonLdPaths: [author.name, author.0.name, author], sliceMax: 120 }
+              embedUrl: { jsonLdPaths: [embedUrl], steps: [{ op: resolveUrl }], requireHttps: true }
+              srcUrl: { template: "{requestUrl}" }
+            emit:
+              titleTemplate: "{name}"
+              descriptionVar: desc
+              authorVar: author
+              publishedTimeVar: pub
+              bullets:
+                - { label: Platform, template: PeerTube }
+                - { label: Author / Channel, template: "{author}", whenVar: author }
+                - { label: Upload Date, template: "{pub}", whenVar: pub }
+                - { label: Duration, template: "{dur}", whenVar: dur }
+                - { label: Embed URL, template: "{embedUrl}", whenVar: embedUrl }
+                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+              sections:
+                - { textVar: desc, whenVar: desc }
+              linksVars: [embedUrl]
+              recordFields:
+                name: "{name}"
+                duration: "{dur}"
+                uploadDate: "{pub}"
+        - when:
+            probeContains: ["/videos/embed/", "/static/streaming-playlists/", "peertube-", joinpeertube]
+          extract:
+            guard:
+              requireAnyProbe: [peertube]
+              rejectNegativeShell: true
+              genericTitles: [peertube, loading...]
+              requireVars: [title, desc]
+            source:
+              kind: html
+            vars:
+              h1Title: { cssText: [h1], sliceMax: 220 }
+              ogTitle: { allMetaKey: "og:title", sliceMax: 220 }
+              tagTitle: { metaKeys: [title], sliceMax: 220 }
+              title: { coalesceVars: [h1Title, ogTitle, tagTitle] }
+              siteName: { allMetaKey: "og:site_name", sliceMax: 120 }
+              desc: { metaKeys: [description, "og:description"], sliceMax: 1200 }
+              srcUrl: { template: "{requestUrl}" }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: desc
+              bullets:
+                - { label: Platform, template: PeerTube }
+                - { label: Instance, template: "{siteName}", whenVar: siteName }
+                - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+              sections:
+                - { textVar: desc, whenVar: desc }

@@ -21,4 +21,52 @@ htmlRoutes:
   - id: bentobox
     match:
       exactSegments: false
-    uses: legacy/bentobox_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [getbento.com, bentobox, bento-analytics, bento-menu, menu-section__header]
+        rejectNegativeShell: true
+        requireVars: [pageTitle]
+      source:
+        kind: html
+        html:
+          selectAll:
+            sections:
+              css: ".menu-section"
+              maxItems: 30
+              fields:
+                secName: { cssText: [.menu-section__header, h2, h3] }
+                name: { cssText: [.menu-item__heading--name, .menu-item__heading, h3, h4] }
+                desc: { cssText: [.menu-item__details--description, .menu-description] }
+                price: { cssText: [.menu-item__details--price] }
+      vars:
+        rawTitle: { cssText: [h1, title], metaKeys: [og:title], stripRegexSuffix: "\\s*\\|.*$", sliceMax: 220 }
+        pageTitle: { coalesceVars: [rawTitle], default: BentoBox Restaurant Menu }
+        siteName: { metaKeys: [og:site_name], sliceMax: 160 }
+        pageDesc: { metaKeys: [description, og:description], sliceMax: 400 }
+      emit:
+        titleTemplate: "{pageTitle}"
+        descriptionVar: pageDesc
+        bullets:
+          - { label: "Restaurant / Site", template: "{siteName}", whenVar: siteName }
+        sections:
+          - heading: "Menu & Details"
+            arrayPath: sections
+            failIfEmptyRows: true
+            itemVars:
+              secName: { paths: [secName], sliceMax: 160 }
+              name: { paths: [name], sliceMax: 180 }
+              price: { paths: [price], sliceMax: 40 }
+              desc: { paths: [desc], sliceMax: 300 }
+              secLine: { whenVars: [secName], template: "### {secName}", markdownFormatted: true }
+              pricePart: { whenVars: [price], template: " ({price})" }
+              descPart: { whenVars: [desc], template: " — {desc}" }
+              itemLine: { whenVars: [name], template: "- **{name}**{pricePart}{descPart}", markdownFormatted: true }
+            requireItemVar: name
+            itemBlockTemplate: "{secLine}\n{itemLine}"
+            recordFields:
+              description: "{desc}"
+              name: "{name}"
+              price: "{price}"
+              section: "{secName}"
+              source: bentobox

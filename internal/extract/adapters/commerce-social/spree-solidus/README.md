@@ -21,7 +21,7 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 |---|---|---|---|---|
 | `twin` | `spree-solidus#twin-0` | equals: `/api/v2/storefront/products` | `legacy/spree_solidus_json` ([FormatSpreeSolidusJSON](../../../../catalog/wave2b_commerce.go#L897-L1144)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `spree-solidus#twin-1` | `/api/v2/storefront/products/{id}` | `legacy/spree_solidus_json` ([FormatSpreeSolidusJSON](../../../../catalog/wave2b_commerce.go#L897-L1144)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `spree-solidus` | `*` | `legacy/spree_solidus_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `spree-solidus` | `*` | `legacy/spree_solidus_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Spree and Solidus storefront HTML engine with schema and variant option parsing. |
 
 ## Fixtures & Testing
 

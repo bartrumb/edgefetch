@@ -5,7 +5,7 @@ Extracts event title, schedule, venue/location, organizer, and description from 
 
 - **ID:** `meetup-luma`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `meetup.com`, `www.meetup.com`, `lu.ma`, `www.lu.ma`, `luma.com`, `www.luma.com`
 
@@ -18,7 +18,7 @@ Extracts event title, schedule, venue/location, organizer, and description from 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `meetup-luma` | `*` | `legacy/meetup_luma_html` ([wave2dLocalRunMeetupLumaHTML](../../../wave2d_local.go#L2388-L2422)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `meetup-luma` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

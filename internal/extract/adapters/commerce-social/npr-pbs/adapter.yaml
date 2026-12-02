@@ -48,3 +48,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/npr_pbs_html
+    justification: "Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction."

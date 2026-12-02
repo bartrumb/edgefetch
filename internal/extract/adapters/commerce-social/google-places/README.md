@@ -19,8 +19,8 @@ Extracts place details and text/nearby search results from the official Google P
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-places#twin-0` | equals: `/v1/places:searchText, /v1/places:searchNearby` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L890-L1004)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `google-places#twin-1` | hosts: `places.googleapis.com`, prefix: `/v1/places/` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L890-L1004)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `google-places#twin-0` | equals: `/v1/places:searchText, /v1/places:searchNearby` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L872-L986)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `google-places#twin-1` | hosts: `places.googleapis.com`, prefix: `/v1/places/` | `legacy/google_places_json` ([wave2dLocalFormatGooglePlacesJSON](../../../wave2d_local.go#L872-L986)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

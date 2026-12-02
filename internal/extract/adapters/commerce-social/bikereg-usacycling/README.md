@@ -19,8 +19,8 @@ Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com`, `/api/search` | `legacy/bikereg_json` ([wave3CommFormatBikeRegJSON](../../../wave3_community.go#L1127-L1263)) | Migrate me: `needs-primitive:currency-format` |
-| `html` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com, usacycling.org, www.usacycling.org, usacycling.sport80.com` | `legacy/bikereg_usacycling_html` ([wave3CommExtractSportsEventJSONLD](../../../wave3_community.go#L1518-L1596)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com`, `/api/search` | `legacy/bikereg_json` ([wave3CommFormatBikeRegJSON](../../../wave3_community.go#L1076-L1212)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `bikereg-usacycling` | hosts: `bikereg.com, www.bikereg.com, usacycling.org, www.usacycling.org, usacycling.sport80.com` | `legacy/bikereg_usacycling_html` ([wave3CommExtractSportsEventJSONLD](../../../wave3_community.go#L1393-L1471)) | Migrate me: `needs-primitive:date-format` — Parses escaped Sport80 Inertia FindEventsPage/ResultsPage JSON; bikereg.com returns HTTP 403 WAF. |
 
 ## Fixtures & Testing
 

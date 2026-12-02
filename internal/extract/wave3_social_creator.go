@@ -21,7 +21,6 @@ const (
 
 var (
 	wave3SocialRxISODuration   = newLazyRegexp(`^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$`)
-	wave3SocialRxTumblrSuffix  = newLazyRegexp(`(?i)\s*\|\s*Tumblr\s*$`)
 	wave3SocialRxPHSuffix      = newLazyRegexp(`(?i)\s*[-|]\s*Product Hunt\s*$`)
 	wave3SocialRxPatreonSuffix = newLazyRegexp(`(?i)\s*\|\s*Patreon\s*$`)
 	wave3SocialRxJSLink        = newLazyRegexp(`(?i)(?:javascript|vbscript|data|file|blob):`)
@@ -171,11 +170,8 @@ func RegisterWave3SocialCreatorHTMLModes() {
 func registerWave3SocialCreatorHTMLModes() {
 	for _, mode := range []string{
 		"threads_html",
-		"tumblr_html",
 		"farcaster_html",
-		"nostr_njump_html",
 		"product_hunt_html",
-		"substack_notes_html",
 		"patreon_public_html",
 	} {
 		m := mode
@@ -189,11 +185,8 @@ func registerWave3SocialCreatorHTMLModes() {
 func IsWave3SocialCreatorHTMLMode(mode string) bool {
 	switch mode {
 	case "threads_html",
-		"tumblr_html",
 		"farcaster_html",
-		"nostr_njump_html",
 		"product_hunt_html",
-		"substack_notes_html",
 		"patreon_public_html":
 		return true
 	default:
@@ -223,15 +216,15 @@ func wave3SocialDefaultExtractorID(mode string) string {
 		return "youtube-data-api"
 	case "threads_api_json", "threads_html":
 		return "threads-api"
-	case "tumblr_api_json", "tumblr_html":
+	case "tumblr_api_json":
 		return "tumblr"
 	case "farcaster_hub_json", "farcaster_html":
 		return "farcaster-hub"
-	case "nostr_relay_json", "nostr_njump_html":
+	case "nostr_relay_json":
 		return "nostr-relays"
 	case "product_hunt_json", "product_hunt_html":
 		return "product-hunt"
-	case "beehiiv_api_json", "substack_notes_html":
+	case "beehiiv_api_json":
 		return "substack-notes-beehiiv"
 	case "patreon_public_html":
 		return "patreon-public"
@@ -246,7 +239,7 @@ func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 		return nil
 	}
 	maxHTML := wave3SocialStdHTMLMaxBytes
-	if mode == "tumblr_html" || mode == "substack_notes_html" || mode == "patreon_public_html" {
+	if mode == "patreon_public_html" {
 		maxHTML = wave3SocialMaxHTMLBytes
 	}
 	if len(rawHTML) > maxHTML {
@@ -277,16 +270,10 @@ func Wave3SocialCreatorRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 	switch mode {
 	case "threads_html":
 		res = wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID)
-	case "tumblr_html":
-		res = wave3SocialExtractTumblrHTML(rawHTML, baseURL, extractorID)
 	case "farcaster_html":
 		res = wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID)
-	case "nostr_njump_html":
-		res = wave3SocialExtractNjumpHTML(rawHTML, baseURL, extractorID)
 	case "product_hunt_html":
 		res = wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID)
-	case "substack_notes_html":
-		res = wave3SocialExtractSubstackNotesHTML(rawHTML, baseURL, extractorID)
 	case "patreon_public_html":
 		res = wave3SocialExtractPatreonHTML(rawHTML, baseURL, extractorID)
 	}
@@ -377,32 +364,16 @@ func wave3SocialMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(urlLower, "threads.com") ||
 			strings.Contains(probeLower, "threads") ||
 			strings.Contains(probeLower, "og:title")
-	case "tumblr_html":
-		return strings.Contains(urlLower, "tumblr.com") ||
-			strings.Contains(probeLower, "___initial_state___") ||
-			strings.Contains(probeLower, "tumblr")
 	case "farcaster_html":
 		return strings.Contains(urlLower, "farcaster.xyz") ||
 			strings.Contains(probeLower, "farcaster") ||
 			strings.Contains(probeLower, "og:title")
-	case "nostr_njump_html":
-		return strings.Contains(urlLower, "njump.me") ||
-			strings.Contains(probeLower, "njump") ||
-			strings.Contains(probeLower, `itemprop="articlebody"`) ||
-			strings.Contains(probeLower, `itemprop='articlebody'`) ||
-			strings.Contains(probeLower, "nostr")
 	case "product_hunt_html":
 		return strings.Contains(urlLower, "producthunt.com") ||
 			strings.Contains(probeLower, "producthunt") ||
 			strings.Contains(probeLower, "product hunt") ||
 			strings.Contains(probeLower, "__next_data__") ||
 			strings.Contains(probeLower, "application/ld+json")
-	case "substack_notes_html":
-		return strings.Contains(urlLower, "substack.com") ||
-			strings.Contains(probeLower, "preloads-json") ||
-			strings.Contains(probeLower, "window._preloads") ||
-			strings.Contains(probeLower, "substackcdn.com") ||
-			strings.Contains(probeLower, "substack")
 	case "patreon_public_html":
 		return strings.Contains(urlLower, "patreon.com") ||
 			strings.Contains(probeLower, "structured-data") ||
@@ -587,20 +558,6 @@ func wave3SocialExtractBalancedJSON(src string, startIdx int) (string, int, bool
 		}
 	}
 	return "", -1, false
-}
-
-func wave3SocialExtractScriptByID(rawHTML, targetID string) string {
-	if indexFoldASCIIExtract(rawHTML, targetID) < 0 {
-		return ""
-	}
-	found := ""
-	replaceHTMLTagBlocksLinearFullDocGo(rawHTML, "script", func(_, attrStr, inner string) string {
-		if found == "" && strings.EqualFold(parseTagAttrsFullDocGo(attrStr)["id"], targetID) {
-			found = inner
-		}
-		return ""
-	}, maxHTMLScanCharsFullDocGo)
-	return strings.TrimSpace(found)
 }
 
 // ── #393 YouTube Data API v3 (`youtube_data_api_json`) ───────────────────────────────────────────
@@ -1348,160 +1305,6 @@ func wave3SocialExtractTumblrNPFText(post map[string]any) string {
 	return strings.Join(parts, "\n\n")
 }
 
-func wave3SocialExtractTumblrHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	var stateObj map[string]any
-	if idx := strings.Index(rawHTML, "___INITIAL_STATE___"); idx >= 0 {
-		if eqIdx := strings.IndexByte(rawHTML[idx:], '='); eqIdx >= 0 {
-			braceRel := strings.IndexByte(rawHTML[idx+eqIdx:], '{')
-			if braceRel >= 0 {
-				if jsonStr, _, ok := wave3SocialExtractBalancedJSON(rawHTML, idx+eqIdx+braceRel); ok {
-					if parsed, okDec := decodeJSONWithNumbers([]byte(jsonStr)); okDec {
-						stateObj, _ = parsed.(map[string]any)
-					}
-				}
-			}
-		}
-	}
-
-	ogTitle := wave3SocialRxTumblrSuffix.ReplaceAllString(SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240), "")
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	rawTitleTag := wave3SocialRxTumblrSuffix.ReplaceAllString(waveCommonExtractTitleBounded(rawHTML), "")
-
-	var blogTitle, blogName, blogDesc string
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
-		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
-	}
-
-	if stateObj != nil {
-		// Look into PeeprRoute or Blog or queries
-		if peepr, ok := stateObj["PeeprRoute"].(map[string]any); ok {
-			if b, ok := peepr["blog"].(map[string]any); ok {
-				blogTitle = wave3SocialFirstNonEmpty(blogTitle, wave3SocialPlain(b["title"], 200))
-				blogName = wave3SocialFirstNonEmpty(blogName, wave3SocialPlain(b["name"], 80))
-				blogDesc = wave3SocialFirstNonEmpty(blogDesc, wave3SocialPlain(b["description"], 1000))
-			}
-			if post, ok := peepr["post"].(map[string]any); ok {
-				pid := wave3SocialFirstNonEmpty(wave3SocialPlain(post["idString"], 48), wave3SocialPlain(post["id"], 48))
-				pTitle := wave3SocialFirstNonEmpty(wave3SocialPlain(post["title"], 200), wave3SocialPlain(post["summary"], 200), ogTitle)
-				pBody := wave3SocialSanitizeUntrustedContent(wave3SocialFirstNonEmpty(
-					wave3SocialExtractTumblrNPFText(post),
-					jsonScalarToString(post["body"]),
-					ogDesc,
-				), 2000)
-				pDate := wave3SocialPlain(post["date"], 48)
-				if pDate == "" {
-					if ts, okTs := wave3SocialToInt(post["timestamp"]); okTs {
-						pDate = wave3SocialFormatEpochUTC(ts)
-					}
-				}
-				if pTitle != "" || pBody != "" {
-					rec := map[string]any{"title": wave3SocialFirstNonEmpty(pTitle, "Tumblr Post")}
-					if pid != "" {
-						rec["id"] = pid
-					}
-					if pDate != "" {
-						rec["date"] = pDate
-					}
-					if pBody != "" {
-						rec["summary"] = sliceRunesMax(pBody, 300)
-					}
-					recs = append(recs, rec)
-					rows = append(rows, []string{wave3SocialTableCell(wave3SocialFirstNonEmpty(pTitle, pid), 100), wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(pDate), "-")})
-				}
-			}
-			if tl, ok := peepr["timeline"].(map[string]any); ok {
-				if elems, ok := tl["elements"].([]any); ok {
-					for _, rawEl := range elems {
-						if len(recs) >= wave3SocialMaxRecords {
-							break
-						}
-						el, ok := rawEl.(map[string]any)
-						if !ok {
-							continue
-						}
-						pid := wave3SocialFirstNonEmpty(wave3SocialPlain(el["idString"], 48), wave3SocialPlain(el["id"], 48))
-						pSummary := wave3SocialFirstNonEmpty(wave3SocialPlain(el["summary"], 180), wave3SocialPlain(wave3SocialExtractTumblrNPFText(el), 180))
-						pDate := wave3SocialPlain(el["date"], 48)
-						pURL := SanitizeSchemaHTTPSURL(jsonScalarToString(el["postUrl"]), baseURL)
-						if pSummary == "" && pid == "" {
-							continue
-						}
-						rec := map[string]any{"title": wave3SocialFirstNonEmpty(pSummary, "Post "+pid)}
-						if pid != "" {
-							rec["id"] = pid
-						}
-						if pDate != "" {
-							rec["date"] = pDate
-						}
-						if pURL != "" {
-							rec["url"] = pURL
-							wave3SocialAddLink(&links, seenLinks, pURL, baseURL)
-						}
-						recs = append(recs, rec)
-						rows = append(rows, []string{wave3SocialTableCell(wave3SocialFirstNonEmpty(pSummary, pid), 110), wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(pDate), "-")})
-					}
-				}
-			}
-		}
-		if blogMap, ok := stateObj["Blog"].(map[string]any); ok && blogTitle == "" {
-			if blogs, ok := blogMap["blogs"].(map[string]any); ok {
-				for _, bv := range blogs {
-					if bm, ok := bv.(map[string]any); ok {
-						blogTitle = wave3SocialFirstNonEmpty(blogTitle, wave3SocialPlain(bm["title"], 200))
-						blogName = wave3SocialFirstNonEmpty(blogName, wave3SocialPlain(bm["name"], 80))
-						blogDesc = wave3SocialFirstNonEmpty(blogDesc, wave3SocialPlain(bm["description"], 1000))
-						break
-					}
-				}
-			}
-		}
-	}
-
-	title := wave3SocialFirstNonEmpty(blogTitle, ogTitle, rawTitleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-	desc := wave3SocialFirstNonEmpty(blogDesc, ogDesc)
-	if title == "" && len(recs) == 0 {
-		return nil
-	}
-	if title == "" {
-		title = "Tumblr"
-	}
-	if desc == "" && len(recs) == 0 {
-		return nil
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if blogName != "" {
-		blocks = append(blocks, "- **Blog**: "+escapeDeclMarkdownBrackets(blogName))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Posts\n\n"+formatDeclarativeGFMTable([]string{"Post", "Date"}, rows))
-	}
-	if len(recs) == 0 && desc != "" {
-		recs = append(recs, map[string]any{"title": title, "description": desc})
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Author:      wave3SocialFirstNonEmpty(blogName, blogTitle),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-	}
-}
-
 // ── #396 Farcaster Hub & HTML (`farcaster_hub_json` / `farcaster_html`) ──────────────────────────
 
 func wave3SocialFormatFarcasterTS(raw any) string {
@@ -2125,70 +1928,6 @@ func wave3SocialFormatNostrJSON(obj map[string]any, origURL string) (*Declarativ
 	}, true
 }
 
-func wave3SocialExtractNjumpHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3SocialStdHTMLMaxBytes)
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := waveCommonExtractTitleBounded(rawHTML)
-
-	var articleBody, author, pubTime string
-	if doc != nil {
-		articleBody = wave3SocialSanitizeUntrustedContent(doc.Text("article[itemprop='articleBody'], [itemprop='articleBody'], article, main"), 2400)
-		author = SanitizeSchemaPlainField(waveCommonCleanText(stripInvisibleAndNUL(doc.Text("[rel='author'], [itemprop='author'], .author"))), 120)
-		if tNode := doc.First("time[datetime]"); tNode != nil {
-			if dt, okDT := tNode.Attr("datetime"); okDT {
-				pubTime = SanitizeSchemaPlainField(dt, 48)
-			}
-		}
-	}
-
-	title := wave3SocialFirstNonEmpty(ogTitle, titleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-	body := wave3SocialFirstNonEmpty(articleBody, ogDesc)
-	if title == "" || body == "" {
-		return nil
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
-		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
-	}
-	rec := map[string]any{"title": title, "content": sliceRunesMax(body, 600)}
-	if author != "" {
-		rec["author"] = author
-	}
-	if pubTime != "" {
-		rec["publishedTime"] = pubTime
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	var bullets []string
-	if author != "" {
-		bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if pubTime != "" {
-		bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(pubTime))
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(body))
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(body, 260),
-		Author:        author,
-		PublishedTime: pubTime,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}
-
 // ── #398 Product Hunt GraphQL & HTML (`product_hunt_json` / `product_hunt_html`) ─────────────────
 
 func wave3SocialFormatProductHuntJSON(obj map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -2608,249 +2347,6 @@ func wave3SocialFormatBeehiivJSON(obj map[string]any, origURL string) (*Declarat
 		Records:  recs,
 		Total:    totalPtr,
 	}, true
-}
-
-func wave3SocialExtractSubstackPreloads(rawHTML string) map[string]any {
-	if rawJSON := wave3SocialExtractScriptByID(rawHTML, "preloads-json"); rawJSON != "" {
-		if parsed, ok := decodeJSONWithNumbers([]byte(rawJSON)); ok {
-			if m, okMap := parsed.(map[string]any); okMap {
-				return m
-			}
-		}
-	}
-	if idx := strings.Index(rawHTML, "window._preloads"); idx >= 0 {
-		const prefix = `JSON.parse("`
-		if pRel := strings.Index(rawHTML[idx:], prefix); pRel >= 0 {
-			startQuote := idx + pRel + len(prefix) - 1
-			// Scan JSON-escaped string literal
-			escaped := false
-			for i := startQuote + 1; i < len(rawHTML) && i-startQuote < 1024*1024; i++ {
-				c := rawHTML[i]
-				if escaped {
-					escaped = false
-					continue
-				}
-				if c == '\\' {
-					escaped = true
-					continue
-				}
-				if c == '"' {
-					var inner string
-					if err := json.Unmarshal([]byte(rawHTML[startQuote:i+1]), &inner); err == nil {
-						if parsed, ok := decodeJSONWithNumbers([]byte(inner)); ok {
-							if m, okMap := parsed.(map[string]any); okMap {
-								return m
-							}
-						}
-					}
-					break
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func wave3SocialExtractSubstackNotesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	preloads := wave3SocialExtractSubstackPreloads(rawHTML)
-	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
-	titleTag := waveCommonExtractTitleBounded(rawHTML)
-
-	var profileName, profileHandle, profileBio, subCount string
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-	var singleBody, singleDate string
-
-	if ogURL := waveCommonExtractMetaBounded(rawHTML, "og:url"); ogURL != "" {
-		wave3SocialAddLink(&links, seenLinks, ogURL, baseURL)
-	}
-
-	if preloads != nil {
-		for _, pk := range []string{"publicProfile", "profile", "user"} {
-			if pm, ok := preloads[pk].(map[string]any); ok {
-				profileName = wave3SocialFirstNonEmpty(profileName, wave3SocialPlain(pm["name"], 140))
-				profileHandle = wave3SocialFirstNonEmpty(profileHandle, wave3SocialPlain(pm["handle"], 80))
-				profileBio = wave3SocialFirstNonEmpty(profileBio, wave3SocialPlain(pm["bio"], 1000))
-				subCount = wave3SocialFirstNonEmpty(subCount, wave3SocialPlain(pm["subscriberCountString"], 64))
-			}
-		}
-
-		// Single note comment (`initialComment`, `comment`, `note`)
-		var singleComment map[string]any
-		for _, ck := range []string{"initialComment", "comment", "note"} {
-			if cm, ok := preloads[ck].(map[string]any); ok {
-				singleComment = cm
-				break
-			}
-		}
-		if singleComment != nil {
-			cid := wave3SocialPlain(singleComment["id"], 48)
-			cAuthor := wave3SocialFirstNonEmpty(wave3SocialPlain(singleComment["name"], 120), profileName)
-			cHandle := wave3SocialFirstNonEmpty(wave3SocialPlain(singleComment["handle"], 80), profileHandle)
-			cDate := wave3SocialPlain(singleComment["date"], 48)
-			cBody := wave3SocialSanitizeUntrustedContent(wave3SocialFirstNonEmpty(
-				jsonScalarToString(singleComment["body"]),
-				jsonScalarToString(singleComment["body_html"]),
-			), 2400)
-			likes := wave3SocialPlain(singleComment["reaction_count"], 24)
-			if likes == "" {
-				if rMap, ok := singleComment["reactions"].(map[string]any); ok {
-					for _, rv := range rMap {
-						likes = wave3SocialPlain(rv, 24)
-						break
-					}
-				}
-			}
-			restacks := wave3SocialPlain(singleComment["restacks"], 24)
-			if cBody != "" {
-				singleBody = cBody
-				singleDate = cDate
-				profileName = wave3SocialFirstNonEmpty(profileName, cAuthor)
-				profileHandle = wave3SocialFirstNonEmpty(profileHandle, cHandle)
-				rec := map[string]any{"body": sliceRunesMax(cBody, 600)}
-				if cid != "" {
-					rec["id"] = cid
-				}
-				if cAuthor != "" {
-					rec["author"] = cAuthor
-				}
-				if cHandle != "" {
-					rec["handle"] = cHandle
-				}
-				if cDate != "" {
-					rec["date"] = cDate
-				}
-				if likes != "" {
-					rec["reactions"] = likes
-				}
-				if restacks != "" {
-					rec["restacks"] = restacks
-				}
-				recs = append(recs, rec)
-			}
-		}
-
-		// Notes feed array (`notes`, `feedItems`, `items`)
-		if len(recs) == 0 {
-			var feedList []any
-			for _, fk := range []string{"notes", "feedItems", "items"} {
-				if arr, ok := preloads[fk].([]any); ok && len(arr) > 0 {
-					feedList = arr
-					break
-				}
-			}
-			for _, rawItem := range feedList {
-				if len(recs) >= wave3SocialMaxRecords {
-					break
-				}
-				im, ok := rawItem.(map[string]any)
-				if !ok {
-					continue
-				}
-				cm := im
-				if inner, ok := im["comment"].(map[string]any); ok {
-					cm = inner
-				}
-				cid := wave3SocialPlain(cm["id"], 48)
-				cAuthor := wave3SocialFirstNonEmpty(wave3SocialPlain(cm["name"], 120), profileName)
-				cHandle := wave3SocialFirstNonEmpty(wave3SocialPlain(cm["handle"], 80), profileHandle)
-				cDate := wave3SocialPlain(cm["date"], 48)
-				cBody := wave3SocialSanitizeUntrustedContent(wave3SocialFirstNonEmpty(
-					jsonScalarToString(cm["body"]),
-					jsonScalarToString(cm["body_html"]),
-				), 600)
-				if cBody == "" {
-					continue
-				}
-				cURL := SanitizeSchemaHTTPSURL(jsonScalarToString(im["url"]), baseURL)
-				if cURL != "" {
-					wave3SocialAddLink(&links, seenLinks, cURL, baseURL)
-				}
-				rec := map[string]any{"body": cBody}
-				if cid != "" {
-					rec["id"] = cid
-				}
-				if cAuthor != "" {
-					rec["author"] = cAuthor
-				}
-				if cHandle != "" {
-					rec["handle"] = cHandle
-				}
-				if cDate != "" {
-					rec["date"] = cDate
-				}
-				if cURL != "" {
-					rec["url"] = cURL
-				}
-				recs = append(recs, rec)
-				rows = append(rows, []string{
-					wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(cAuthor), escapeDeclMarkdownBrackets(cHandle), "-"),
-					wave3SocialTableCell(cBody, 160),
-					wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(cDate), "-"),
-				})
-			}
-		}
-	}
-
-	title := wave3SocialFirstNonEmpty(profileName, ogTitle, titleTag)
-	if title != "" && (waveCommonIsNegativeTitle(title, &wave3SocialTitleOpts) || waveCommonIsGenericTitle(title, &wave3SocialTitleOpts)) {
-		title = ""
-	}
-	if title == "" && profileHandle != "" {
-		title = "@" + profileHandle + " on Substack"
-	}
-	if title == "" && len(recs) == 0 {
-		return nil
-	}
-	if title == "" {
-		title = "Substack Notes"
-	}
-	if singleBody == "" && len(rows) == 0 && profileBio == "" && ogDesc == "" {
-		return nil
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if profileHandle != "" {
-		bullets = append(bullets, "- **Handle**: @"+escapeDeclMarkdownBrackets(profileHandle))
-	}
-	if subCount != "" {
-		bullets = append(bullets, "- **Subscribers**: "+escapeDeclMarkdownBrackets(subCount))
-	}
-	if singleDate != "" {
-		bullets = append(bullets, "- **Date**: "+escapeDeclMarkdownBrackets(singleDate))
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if profileBio != "" {
-		blocks = append(blocks, "## Bio\n\n"+escapeDeclPlainTextPreservingNewlines(profileBio))
-	}
-	if singleBody != "" {
-		blocks = append(blocks, "## Note\n\n"+escapeDeclPlainTextPreservingNewlines(singleBody))
-	} else if len(rows) > 0 {
-		blocks = append(blocks, "## Notes\n\n"+formatDeclarativeGFMTable([]string{"Author", "Note", "Date"}, rows))
-	} else if ogDesc != "" {
-		blocks = append(blocks, escapeDeclPlainTextPreservingNewlines(ogDesc))
-		if len(recs) == 0 {
-			recs = append(recs, map[string]any{"title": title, "description": ogDesc})
-		}
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(wave3SocialFirstNonEmpty(singleBody, profileBio, ogDesc), 260),
-		Author:        wave3SocialFirstNonEmpty(profileName, profileHandle),
-		PublishedTime: singleDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-	}
 }
 
 // ── #400 Patreon Public Creator & Post Pages (`patreon_public_html`) ─────────────────────────────

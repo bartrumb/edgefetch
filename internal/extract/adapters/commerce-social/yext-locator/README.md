@@ -20,7 +20,7 @@ Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF a
 |---|---|---|---|---|
 | `twin` | `yext-locator#twin-0` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/entities` | `legacy/yext_locator` ([formatYextLocatorJSON](../../../wave2a_extractors.go#L909-L942)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `yext-locator#twin-1` | hosts: `liveapi.yext.com, cdn.yextapis.com`, `/v2/accounts/{accountId}/answers/query` | `legacy/yext_locator` ([formatYextLocatorJSON](../../../wave2a_extractors.go#L909-L942)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `yext-locator` | `*` | `legacy/yext_locator_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `html` | `yext-locator` | `*` | `legacy/yext_locator_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

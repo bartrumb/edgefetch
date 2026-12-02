@@ -78,3 +78,4 @@ htmlRoutes:
         - pathPrefix: /products/
         - pathPrefix: /collections/
     uses: legacy/used_bikes_shopify_html
+    justification: "Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs."

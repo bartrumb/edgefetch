@@ -52,3 +52,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/vtex_html
+    justification: "Universal VTEX IO/Legacy storefront HTML engine decoding __STATE__ Apollo cache graphs."

@@ -19,7 +19,7 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 |---|---|---|---|---|
 | `twin` | `open-product-wikidata-gtin#twin-0` | query: `ean` \| query: `ean` | `legacy/opengtindb_text` ([FormatWave3GTINIdentityTextDoc](../../../wave3_gtin_identity.go#L309-L325)) | `needs-code:custom-markup-parser` |
 | `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | `legacy/wikidata_gtin_sparql_json` ([wave3GTINFormatWikidataSPARQLJSON](../../../wave3_gtin_identity.go#L1603-L1696)) | Migrate me: `already-expressible` |
-| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L1698-L1754)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L1698-L1754)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables. |
 
 ## Fixtures & Testing
 

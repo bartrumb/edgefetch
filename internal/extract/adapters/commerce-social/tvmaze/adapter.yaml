@@ -72,8 +72,38 @@ routes:
 htmlRoutes:
   - id: tvmaze
     match:
-      hosts:
-        - www.tvmaze.com
-        - tvmaze.com
+      hosts: [www.tvmaze.com, tvmaze.com]
       exactSegments: false
-    uses: legacy/tvmaze_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [tvmaze, search, login, sign in]
+        requireVars: [title]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [TVSeries, TVEpisode, Person]
+      vars:
+        ldName: { jsonLdPaths: [name], sliceMax: 240 }
+        h1Title: { cssText: [h1], sliceMax: 240 }
+        metaTitle: { metaKeys: ["og:title", title], sliceMax: 240 }
+        title: { coalesceVars: [ldName, h1Title, metaTitle] }
+        ldDesc: { jsonLdPaths: [description], sliceMax: 1600 }
+        metaDesc: { metaKeys: ["og:description", description], sliceMax: 1600 }
+        domDesc: { cssText: ["#general-info-panel p", ".show-summary"], sliceMax: 1600 }
+        desc: { coalesceVars: [ldDesc, metaDesc, domDesc] }
+        descShort: { coalesceVars: [desc], sliceMax: 260 }
+        datePublished: { jsonLdPaths: [datePublished], sliceMax: 32 }
+        rawInfo: { cssText: ["#general-info-panel"], sliceMax: 600 }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descShort
+        bullets:
+          - { label: Published, template: "{datePublished}", whenVar: datePublished }
+          - { label: Info, template: "{rawInfo}", whenVar: rawInfo, unlessVar: datePublished }
+        sections:
+          - { heading: Summary, textVar: desc, whenVar: desc }
+        recordFields:
+          title: "{title}"

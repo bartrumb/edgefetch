@@ -31,28 +31,110 @@ routes:
 htmlRoutes:
   - id: substack-notes-beehiiv
     match:
-      hosts:
-        - substack.com
-        - www.substack.com
+      hosts: [substack.com, www.substack.com]
       anyOf:
         - exactSegments: true
           pathSegments:
-            - param: handle
-              charset: at_handle
-              minLen: 2
-              maxLen: 80
+            - { param: handle, charset: at_handle, minLen: 2, maxLen: 80 }
         - exactSegments: true
           pathSegments:
-            - param: handle
-              charset: at_handle
-              minLen: 2
-              maxLen: 80
+            - { param: handle, charset: at_handle, minLen: 2, maxLen: 80 }
             - note
-            - param: noteId
-              charset: url_seg
-              minLen: 1
-              maxLen: 80
-        - pathEquals:
-            - /notes
-            - /notes/
-    uses: legacy/substack_notes_html
+            - { param: noteId, charset: url_seg, minLen: 1, maxLen: 80 }
+        - pathEquals: [/notes, /notes/]
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            probeContains: ['"initialcomment"']
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [substack]
+              requireVars: [title, singleBody]
+            source:
+              kind: hydration
+              hydration:
+                scriptId: preloads-json
+            vars:
+              cId: { paths: [initialComment.id], sliceMax: 48 }
+              cAuthor: { paths: [initialComment.name, publicProfile.name], sliceMax: 120 }
+              cHandle: { paths: [initialComment.handle, publicProfile.handle], sliceMax: 80 }
+              cDate: { paths: [initialComment.date], sliceMax: 48 }
+              singleBody: { paths: [initialComment.body, initialComment.body_html], format: strip_tags, sliceMax: 2400 }
+              recBody: { whenVars: [singleBody], template: "{singleBody}", sliceMax: 600 }
+              metaDesc: { whenVars: [singleBody], template: "{singleBody}", sliceMax: 260 }
+              title: { coalesceVars: [cAuthor], default: Substack Notes }
+              atHandle: { whenVars: [cHandle], template: "@{cHandle}" }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: metaDesc
+              authorVar: cAuthor
+              publishedTimeVar: cDate
+              bullets:
+                - { label: Handle, template: "{atHandle}", whenVar: atHandle }
+                - { label: Date, template: "{cDate}", whenVar: cDate }
+              sections:
+                - { heading: Note, textVar: singleBody, whenVar: singleBody }
+              recordFields:
+                author: "{cAuthor}"
+                body: "{recBody}"
+                date: "{cDate}"
+                handle: "{cHandle}"
+                id: "{cId}"
+              pagination:
+                omitFalseTruncated: true
+        - when:
+            probeContains: [preloads-json]
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [substack]
+              requireVars: [title]
+            source:
+              kind: hydration
+              hydration:
+                scriptId: preloads-json
+            vars:
+              profName: { paths: [publicProfile.name, profile.name, user.name], sliceMax: 140 }
+              profHandle: { paths: [publicProfile.handle, profile.handle, user.handle], sliceMax: 80 }
+              profBio: { paths: [publicProfile.bio, profile.bio, user.bio], sliceMax: 1000 }
+              subCount: { paths: [publicProfile.subscriberCountString, profile.subscriberCountString], sliceMax: 64 }
+              title: { coalesceVars: [profName], default: Substack Notes }
+              author: { coalesceVars: [profName, profHandle] }
+              metaDesc: { whenVars: [profBio], template: "{profBio}", sliceMax: 260 }
+              atHandle: { whenVars: [profHandle], template: "@{profHandle}" }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: metaDesc
+              authorVar: author
+              bullets:
+                - { label: Handle, template: "{atHandle}", whenVar: atHandle }
+                - { label: Subscribers, template: "{subCount}", whenVar: subCount }
+              sections:
+                - { heading: Bio, textVar: profBio, whenVar: profBio }
+                - heading: Notes
+                  arrayPath: notes
+                  limit: 25
+                  itemVars:
+                    nId: { paths: [comment.id, id], sliceMax: 48 }
+                    nAuthor: { paths: [comment.name, name], fallbackVar: profName, sliceMax: 120 }
+                    nHandle: { paths: [comment.handle, handle], fallbackVar: profHandle, sliceMax: 80 }
+                    nDate: { paths: [comment.date, date], sliceMax: 48 }
+                    nBody: { paths: [comment.body, body, comment.body_html], format: strip_tags, sliceMax: 600 }
+                    nUrl: { paths: [url], steps: [{ op: resolveUrl }], requireHttps: true }
+                  requireItemVar: nBody
+                  collectLinkVars: [nUrl]
+                  columns:
+                    - { header: Author, template: "{nAuthor}" }
+                    - { header: Note, template: "{nBody}" }
+                    - { header: Date, template: "{nDate}" }
+                  recordFields:
+                    author: "{nAuthor}"
+                    body: "{nBody}"
+                    date: "{nDate}"
+                    handle: "{nHandle}"
+                    id: "{nId}"
+                    url: "{nUrl}"
+              pagination:
+                omitFalseTruncated: true

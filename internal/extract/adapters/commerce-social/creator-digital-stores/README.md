@@ -5,7 +5,7 @@ Extracts digital product pricing, ratings, creator info, and descriptions from G
 
 - **ID:** `creator-digital-stores`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `gumroad.com`, `www.gumroad.com`, `*.gumroad.com`, `lemonsqueezy.com`, `www.lemonsqueezy.com`, `*.lemonsqueezy.com`, `payhip.com`, `www.payhip.com`, `sellfy.com`, `www.sellfy.com`
@@ -18,8 +18,8 @@ Extracts digital product pricing, ratings, creator info, and descriptions from G
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `creator-digital-stores` | prefix: `/l/` \| prefix: `/buy/` \| prefix: `/checkout/buy/` \| prefix: `/b/` \| prefix: `/p/` \| equals: `/discover` \| prefix: `/discover/` | `legacy/creator_digital_stores_html` ([wave3ResaleExtractCreatorStoresHTML](../../../wave3_resale.go#L2327-L2480)) | `needs-code:complex-graph-or-state-machine` |
-| `html` | `creator-digital-stores` | host: `*.sellfy.store`, prefix: `/p/` \| host: `*.sellfy.store`, prefix: `/buy/` | `legacy/creator_digital_stores_html` ([wave3ResaleExtractCreatorStoresHTML](../../../wave3_resale.go#L2327-L2480)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `creator-digital-stores` | prefix: `/l/` \| prefix: `/buy/` \| prefix: `/checkout/buy/` \| prefix: `/b/` \| prefix: `/p/` \| equals: `/discover` \| prefix: `/discover/` | Pure Data (DSL v2) | - |
+| `html` | `creator-digital-stores` | host: `*.sellfy.store`, prefix: `/p/` \| host: `*.sellfy.store`, prefix: `/buy/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

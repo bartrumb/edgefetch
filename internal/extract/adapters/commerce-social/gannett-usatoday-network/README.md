@@ -5,7 +5,7 @@ Extracts NewsArticle JSON-LD and Gannett story content across USA TODAY and Gann
 
 - **ID:** `gannett-usatoday-network`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `www.usatoday.com`, `usatoday.com`, `www.azcentral.com`, `www.freep.com`, `www.indystar.com`, `www.cincinnati.com`, `www.dispatch.com`, `www.detroitnews.com`, `www.jsonline.com`, `www.tennessean.com`, `www.courier-journal.com`
 
@@ -17,7 +17,7 @@ Extracts NewsArticle JSON-LD and Gannett story content across USA TODAY and Gann
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `gannett-usatoday-network` | `*` | `legacy/gannett_usatoday_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `gannett-usatoday-network` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts bicycle classified listings and category search results from Pinkbike B
 
 - **ID:** `pinkbike-buysell`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `pinkbike.com`, `www.pinkbike.com`
 
@@ -18,7 +18,7 @@ Extracts bicycle classified listings and category search results from Pinkbike B
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `pinkbike-buysell` | equals: `/buysell` \| prefix: `/buysell/` | `legacy/pinkbike_buysell_html` ([wave3ResaleExtractPinkbikeHTML](../../../wave3_resale.go#L1121-L1284)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `pinkbike-buysell` | equals: `/buysell` \| prefix: `/buysell/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

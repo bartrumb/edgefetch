@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/geometrygeeks_99spokes_html
+    justification: "Dual-engine bike geometry matrix parser across GeometryGeeks tables and 99Spokes __NEXT_DATA__."

@@ -60,3 +60,4 @@ htmlRoutes:
         - igdb.com
       exactSegments: false
     uses: legacy/igdb_html
+    justification: "Key-gated IGDB adapter lacking a recorded HTML fixture for standalone HTML migration."

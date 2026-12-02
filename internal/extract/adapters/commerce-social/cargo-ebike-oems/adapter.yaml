@@ -25,4 +25,64 @@ htmlRoutes:
   - id: cargo-ebike-oems
     match:
       exactSegments: false
-    uses: legacy/cargo_ebike_oems_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        requireAnyProbe: [yuba, xtracycle, tern, riese, payload, gvwr, application/ld+json, "<table"]
+        rejectNegativeShell: true
+        requireVars: [title]
+        requireBulletsOrVars: [desc, mainP]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Product, ProductGroup]
+          tables:
+            specs:
+              css: table
+              mode: rows
+              maxRows: 25
+      vars:
+        mainH1: { cssText: ["main h1"], sliceMax: 240 }
+        fbTitle: { metaKeys: [og:title], cssText: [h1, title], jsonLdPaths: [name], sliceMax: 240 }
+        title: { coalesceVars: [mainH1, fbTitle], sliceMax: 240 }
+        brand: { jsonLdPaths: [brand.name, brand], sliceMax: 80 }
+        rawPrice: { jsonLdPaths: [offers.price, offers.0.price] }
+        price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
+        priceDisp: { whenVars: [price], template: "{currency} {price}" }
+        desc: { metaKeys: [description, og:description], jsonLdPaths: [description], sliceMax: 800 }
+        mainP: { cssAllText: { selector: "main p", limit: 10, join: "\n\n" }, sliceMax: 1200 }
+        scanText: { template: "{title} {desc} {mainP}" }
+        payload: { regexExtract: { pattern: "(?:GVWR|payload|max(?:imum)?\\s+gross\\s+vehicle\\s+weight)[:\\s]*([0-9]{2,3}\\s*(?:kg|lbs?|lb))", group: 1 } }
+        batNum: { regexExtract: { pattern: "\\b([2-9][0-9]{2}|1[0-9]{3})\\s*Wh\\b", group: 1 } }
+        batteryWh: { whenVars: [batNum], template: "{batNum} Wh" }
+        motor: { regexExtract: { pattern: "((?:Bosch|Shimano|Brose|Bafang|Fazua|Mahle|Specialized|Yamaha)\\s+[A-Za-z0-9 ]{2,36}?(?:Line|Motor|Steps|Drive)(?:\\s+motor)?)", group: 1 }, steps: [{ op: trim }] }
+        trqNum: { regexExtract: { pattern: "\\b([3-9][0-9]|1[0-2][0-9])\\s*Nm\\b", group: 1 } }
+        torque: { whenVars: [trqNum], template: "{trqNum} Nm" }
+        motorDisp: { whenVars: [motor, torque], template: "{motor} ({torque})", fallbackVar: motor }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: Brand, template: "{brand}", whenVar: brand }
+          - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+          - { label: "Payload / GVWR", template: "{payload}", whenVar: payload }
+          - { label: Battery, template: "{batteryWh}", whenVar: batteryWh }
+          - { label: Motor, template: "{motorDisp}", whenVar: motorDisp }
+        sections:
+          - heading: "Cargo & Bike Specifications"
+            arrayPath: specs
+            columns:
+              - { header: Specification, paths: [Specification] }
+              - { header: Value, paths: [Value] }
+          - { heading: Overview, textVar: desc, whenVar: desc }
+          - { textVar: mainP, whenVar: mainP }
+        recordFields:
+          batteryWh: "{batteryWh}"
+          brand: "{brand}"
+          currency: "{currency}"
+          model: "{title}"
+          motor: "{motor}"
+          payload: "{payload}"
+          price: "{price}"
+          torque: "{torque}"

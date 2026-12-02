@@ -114,3 +114,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/lemmy_html
+    justification: "Twin-first Lemmy ActivityPub adapter; probed HTML post URLs returned HTTP 500 upstream."

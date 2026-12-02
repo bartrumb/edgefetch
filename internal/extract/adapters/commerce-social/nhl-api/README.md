@@ -20,8 +20,8 @@ Extracts public NHL standings, schedule, club stats, and gamecenter landing JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nhl-api` | prefix: `/v1/standings` \| prefix: `/v1/schedule` \| prefix: `/v1/club-stats/` \| prefix: `/v1/gamecenter/` \| prefix: `/v1/player/` \| prefix: `/v1/roster/` | `legacy/nhl_api_json` ([wave2dSportsFormatNHLJSON](../../../wave2d_sports_misc.go#L1028-L1371)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `nhl-api` | hosts: `nhl.com, www.nhl.com` | `legacy/nhl_api_html` ([wave2dSportsExtractGenericNewsSportsHTML](../../../wave2d_sports_misc.go#L2663-L2743)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `nhl-api` | prefix: `/v1/standings` \| prefix: `/v1/schedule` \| prefix: `/v1/club-stats/` \| prefix: `/v1/gamecenter/` \| prefix: `/v1/player/` \| prefix: `/v1/roster/` | `legacy/nhl_api_json` ([wave2dSportsFormatNHLJSON](../../../wave2d_sports_misc.go#L1017-L1360)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `nhl-api` | hosts: `nhl.com, www.nhl.com` | `legacy/nhl_api_html` ([wave2dSportsExtractGenericNewsSportsHTML](../../../wave2d_sports_misc.go#L2462-L2542)) | Migrate me: `needs-primitive:date-format` — Twin-first NHL adapter delegating HTML article fallback to Go Readability engine without HTML fixture. |
 
 ## Fixtures & Testing
 

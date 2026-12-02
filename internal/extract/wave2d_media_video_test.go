@@ -61,11 +61,9 @@ func TestWave2dMediaVideoModePredicates(t *testing.T) {
 
 	htmlModes := []string{
 		"brightspot_html",
-		"gannett_usatoday_html",
 		"wp_vip_newspack_html",
 		"nyt_html",
 		"npr_pbs_html",
-		"ap_news_html",
 		"medium_html",
 		"newsletter_archives_html",
 		"newswire_html",
@@ -332,15 +330,28 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 		t.Fatalf("podcasts_apple_html failed: %+v", res)
 	}
 
+	loadMediaManifest := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
+	}
+
 	// #158 wistia_html login wall rejection & #148 Access Restricted rejection & #152 Cloudflare rejection
 	if res := Wave2dMediaVideoRunHTML("wistia_html", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
 		t.Fatalf("wistia_html must reject Wistia login wall")
 	}
-	if res := Wave2dMediaVideoRunHTML("gannett_usatoday_html", `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access.</p></body></html>`, "https://www.usatoday.com/", "gannett-usatoday-network"); res != nil {
-		t.Fatalf("gannett_usatoday_html must reject HTTP 402 Access Restricted page")
+	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access.</p></body></html>`, "https://www.usatoday.com/", "", nil); ok {
+		t.Fatalf("gannett-usatoday-network dsl_v2 must reject HTTP 402 Access Restricted page")
 	}
-	if res := Wave2dMediaVideoRunHTML("ap_news_html", `<html><head><title>Just a moment...</title></head><body><div>Checking your browser</div></body></html>`, "https://apnews.com/", "ap-news"); res != nil {
-		t.Fatalf("ap_news_html must reject Cloudflare challenge")
+	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("ap-news"), `<html><head><title>Just a moment...</title></head><body><div>Checking your browser</div></body></html>`, "https://apnews.com/", "", nil); ok {
+		t.Fatalf("ap-news dsl_v2 must reject Cloudflare challenge")
 	}
 
 	// #159 brightcove_html fallback + #147 brightspot_html + #154 newsletter_archives_html
@@ -363,6 +374,13 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 		t.Fatalf("npr_pbs_html text.npr.org failed: err=%v out=%s", err, string(rawOut))
 	}
 
+	if res, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<!doctype html><html><head><title>USA TODAY</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Transit Report","articleBody":"Winter transit report details."}</script></head><body><h1>Transit Report</h1></body></html>`, "https://www.usatoday.com/", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "Winter transit report details.") {
+		t.Fatalf("gannett-usatoday-network dsl_v2 failed: ok=%v res=%+v", ok, res)
+	}
+	if res, ok := ExtractHTMLOnManifest(loadMediaManifest("ap-news"), `<!doctype html><html><head><title>AP News</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"AP Budget Update","articleBody":"Negotiators met Friday."}</script></head><body><div class="RichTextStoryBody"><p>Negotiators met Friday.</p></div></body></html>`, "https://apnews.com/hub/us-news", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "Negotiators met Friday.") {
+		t.Fatalf("ap-news dsl_v2 failed: ok=%v res=%+v", ok, res)
+	}
+
 	// Remaining HTML modes positive & negative checks
 	htmlChecks := []struct {
 		mode     string
@@ -371,9 +389,7 @@ func TestWave2dMediaVideoRSSAndHTMLModes(t *testing.T) {
 		html     string
 		contains string
 	}{
-		{"gannett_usatoday_html", "https://www.usatoday.com/", "gannett-usatoday-network", `<!doctype html><html><head><title>USA TODAY</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Transit Report","articleBody":"Winter transit report details."}</script></head><body><h1>Transit Report</h1></body></html>`, "Winter transit report details."},
 		{"nyt_html", "https://www.nytimes.com/2026/11/28/us/policy.html", "nyt-api", `<!doctype html><html><head><title>NYT Story</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Energy Grid Plan","articleBody":"Regional transmission plan approved."}</script></head><body><h1>Energy Grid Plan</h1></body></html>`, "Regional transmission plan approved."},
-		{"ap_news_html", "https://apnews.com/hub/us-news", "ap-news", `<!doctype html><html><head><title>AP News</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"AP Budget Update","articleBody":"Negotiators met Friday."}</script></head><body><div class="RichTextStoryBody"><p>Negotiators met Friday.</p></div></body></html>`, "Negotiators met Friday."},
 		{"medium_html", "https://custom.blog.com/post", "medium", `<!doctype html><html><head><title>Custom Medium</title><meta property="al:ios:app_name" content="Medium"><script type="application/ld+json">{"@type":"BlogPosting","headline":"Engineering Post","articleBody":"Scaling systems cleanly."}</script></head><body><article><h1>Engineering Post</h1></article></body></html>`, "Scaling systems cleanly."},
 		{"newsletter_archives_html", "https://buttondown.com/hillelwayne/archive/example/", "newsletter-archives", `<!doctype html><html><head><title>Newsletter Issue</title><meta name="generator" content="Buttondown"></head><body><article><h1>Newsletter Issue</h1><p>Deep dive on formal methods.</p></article></body></html>`, "Deep dive on formal methods."},
 		{"newswire_html", "https://www.prnewswire.com/news-releases/sample.html", "newswire-pack", `<!doctype html><html><head><title>Press Release</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Grid Alliance Expansion","articleBody":"New capacity announced."}</script></head><body><section class="release-body"><p>New capacity announced.</p></section></body></html>`, "New capacity announced."},

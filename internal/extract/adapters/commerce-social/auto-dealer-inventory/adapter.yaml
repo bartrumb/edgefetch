@@ -32,3 +32,4 @@ htmlRoutes:
             - /searchnew.aspx
             - /searchall.aspx
     uses: legacy/auto_dealer_html
+    justification: "Multi-vendor dealer inventory parser (Dealer.com, DealerOn, CDK, DealerInspire) with VIN validation."

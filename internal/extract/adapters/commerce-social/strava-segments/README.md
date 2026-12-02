@@ -18,8 +18,8 @@ Extracts Strava segments via authenticated API v3 (/api/v3/segments/* with STRAV
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | `legacy/strava_segments_json` ([wave2dSportsFormatStravaJSON](../../../wave2d_sports_misc.go#L1385-L1498)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `strava-segments` | hosts: `www.strava.com, strava.com`, prefix: `/segments/` | `legacy/strava_segments_html` ([wave2dSportsExtractStravaHTML](../../../wave2d_sports_misc.go#L1500-L1621)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | `legacy/strava_segments_json` ([wave2dSportsFormatStravaJSON](../../../wave2d_sports_misc.go#L1374-L1487)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `strava-segments` | hosts: `www.strava.com, strava.com`, prefix: `/segments/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

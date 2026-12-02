@@ -21,7 +21,7 @@ Extracts SAP Commerce Cloud OCC v2 /rest/v2 product and search JSON endpoints pl
 | `twin` | `sap-commerce-occ#twin-0` | `/occ/v2/{site}/products/search` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `sap-commerce-occ#twin-1` | `/occ/v2/{site}/products/{code}` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `sap-commerce-occ#twin-2` | `/rest/v2/{site}/products/{code}` | `legacy/sap_occ_product` ([FormatSAPOCCProductJSON](../../../../catalog/wave2a_commerce.go#L540-L746)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `sap-commerce-occ` | `*` | `legacy/sap_occ_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `sap-commerce-occ` | `*` | `legacy/sap_occ_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction. |
 
 ## Fixtures & Testing
 

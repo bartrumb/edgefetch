@@ -66,3 +66,4 @@ htmlRoutes:
         - farcaster.xyz
       exactSegments: false
     uses: legacy/farcaster_html
+    justification: "Key-gated Farcaster Hub adapter lacking a recorded HTML fixture for standalone HTML migration."

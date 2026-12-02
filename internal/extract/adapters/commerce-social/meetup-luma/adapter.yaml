@@ -20,4 +20,98 @@ htmlRoutes:
   - id: meetup-luma
     match:
       exactSegments: false
-    uses: legacy/meetup_luma_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [luma, meetup]
+        requireVars: [name]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Festival, MusicEvent, SocialEvent, EducationEvent, BusinessEvent, SportsEvent, Event]
+          embeddedBalancedKey: initialData
+      vars:
+        name: { jsonLdPaths: [name], embeddedPaths: [data.event.name, data.name], sliceMax: 240 }
+        rawType: { jsonLdPaths: ["@type"], default: Event }
+        eventType:
+          whenVars: [rawType]
+          template: "{rawType}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        startDate: { jsonLdPaths: [startDate], embeddedPaths: [data.event.start_at, data.start_at] }
+        endDate: { jsonLdPaths: [endDate], embeddedPaths: [data.event.end_at, data.end_at] }
+        venue:
+          jsonLdPaths: [location.name]
+          embeddedPaths: [data.event.geo_address_info.place_name, data.event.geo_address_info.full_address]
+          sliceMax: 160
+        street: { jsonLdPaths: [location.address.streetAddress] }
+        locality: { jsonLdPaths: [location.address.addressLocality] }
+        region: { jsonLdPaths: [location.address.addressRegion] }
+        country: { jsonLdPaths: [location.address.addressCountry.name, location.address.addressCountry] }
+        addrParts:
+          whenAnyVars: [street, locality]
+          template: "{street}, {locality}, {region}, {country}"
+          steps:
+            - { op: replaceLiteral, from: ", , ", to: ", " }
+            - { op: trimPrefix, prefix: ", " }
+            - { op: trimSuffix, suffix: ", " }
+        addrFallback:
+          jsonLdPaths: [location.address]
+          embeddedPaths: [data.event.geo_address_info.full_address]
+          sliceMax: 200
+        address: { coalesceVars: [addrParts, addrFallback] }
+        organizer:
+          jsonLdPaths: [organizer.name, organizer]
+          embeddedPaths: [data.calendar.name]
+          sliceMax: 160
+        rawStatus: { jsonLdPaths: [eventStatus] }
+        status:
+          whenVars: [rawStatus]
+          template: "{rawStatus}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        desc:
+          jsonLdPaths: [description]
+          embeddedPaths: [data.event.description, data.description]
+          format: strip_tags
+          sliceMax: 1500
+        metaDesc:
+          whenVars: [desc]
+          template: "{desc}"
+          sliceMax: 280
+        ldUrl:
+          jsonLdPaths: [url]
+          embeddedPaths: [data.event.url]
+          steps: [{ op: resolveUrl }]
+          requireHttps: true
+        evUrl:
+          steps: [{ op: coalesce, values: ["{ldUrl}", "{requestUrl}"] }]
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        authorVar: organizer
+        publishedTimeVar: startDate
+        bullets:
+          - { label: Type, template: "{eventType}", whenVar: eventType }
+          - { label: Start, template: "{startDate}", whenVar: startDate }
+          - { label: End, template: "{endDate}", whenVar: endDate }
+          - { label: Venue, template: "{venue}", whenVar: venue }
+          - { label: Address, template: "{address}", whenVar: address }
+          - { label: Organizer, template: "{organizer}", whenVar: organizer }
+          - { label: Status, template: "{status}", whenVar: status }
+        bodyVar: desc
+        linksVars: [evUrl]
+        linkTemplates: ["{requestUrl}"]
+        recordFields:
+          address: "{address}"
+          endDate: "{endDate}"
+          eventType: "{eventType}"
+          name: "{name}"
+          organizer: "{organizer}"
+          source: meetup-luma
+          startDate: "{startDate}"
+          status: "{status}"
+          url: "{evUrl}"
+          venue: "{venue}"
+        pagination:
+          totalFromCollection: true

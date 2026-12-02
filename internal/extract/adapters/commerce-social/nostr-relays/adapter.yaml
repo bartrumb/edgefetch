@@ -36,7 +36,43 @@ routes:
 htmlRoutes:
   - id: nostr-relays
     match:
-      hosts:
-        - njump.me
+      hosts: [njump.me]
       exactSegments: false
-    uses: legacy/nostr_njump_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [njump, nostr, loading...]
+        requireVars: [title, body]
+      source:
+        kind: html
+      vars:
+        ogTitle: { allMetaKey: "og:title", sliceMax: 240 }
+        tagTitle: { metaKeys: [title], sliceMax: 240 }
+        title: { coalesceVars: [ogTitle, tagTitle] }
+        domBody: { cssText: ["article[itemprop='articleBody']", "[itemprop='articleBody']", article, main], sliceMax: 2400 }
+        ogDesc: { allMetaKey: "og:description", sliceMax: 1600 }
+        body: { coalesceVars: [domBody, ogDesc] }
+        descShort: { coalesceVars: [body], sliceMax: 260 }
+        contentShort: { coalesceVars: [body], sliceMax: 600 }
+        author: { cssText: ["[rel='author']", "[itemprop='author']", ".author"], sliceMax: 120 }
+        pubTime: { cssAttr: { selector: "time[datetime]", attr: datetime }, sliceMax: 48 }
+        ogUrl: { allMetaKey: "og:url", steps: [{ op: resolveUrl }], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descShort
+        authorVar: author
+        publishedTimeVar: pubTime
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{pubTime}", whenVar: pubTime }
+        sections:
+          - { textVar: body, whenVar: body }
+        linksVars: [ogUrl]
+        recordFields:
+          title: "{title}"
+          content: "{contentShort}"
+          author: "{author}"
+          publishedTime: "{pubTime}"
+        pagination:
+          omitFalseTruncated: true

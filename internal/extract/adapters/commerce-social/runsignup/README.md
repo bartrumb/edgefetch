@@ -19,13 +19,14 @@ Extracts RunSignup race listings and single race event details from public /Rest
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `runsignup#twin-0` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/races` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L932-L1090)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `runsignup#twin-1` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/race/{raceId}` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L932-L1090)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `runsignup` | hosts: `runsignup.com, www.runsignup.com`, prefix: `/Race/` | `legacy/runsignup_html` ([wave3CommExtractSportsEventJSONLD](../../../wave3_community.go#L1518-L1596)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `runsignup#twin-0` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/races` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L914-L1072)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `runsignup#twin-1` | hosts: `runsignup.com, www.runsignup.com`, `/Rest/race/{raceId}` | `legacy/runsignup_json` ([wave3CommFormatRunSignupJSON](../../../wave3_community.go#L914-L1072)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `runsignup` | hosts: `runsignup.com, www.runsignup.com`, prefix: `/Race/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html.json`](./fixtures/html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- runsignup

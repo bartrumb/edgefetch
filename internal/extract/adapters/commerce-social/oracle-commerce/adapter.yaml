@@ -57,3 +57,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/oracle_commerce_html
+    justification: "Universal Oracle Commerce ATG/OCC HTML engine parsing clientConfiguration and product JSON-LD."

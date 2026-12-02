@@ -5,7 +5,7 @@ Extracts residential rental listings from AppFolio property management portals w
 
 - **ID:** `appfolio-listings`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `*.appfolio.com`
 
@@ -17,7 +17,7 @@ Extracts residential rental listings from AppFolio property management portals w
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `appfolio-listings` | `*` | `legacy/appfolio_listings_html` ([wave3PRIRExtractAppFolioHTML](../../../wave3_prop_rest_ir.go#L427-L577)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `appfolio-listings` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

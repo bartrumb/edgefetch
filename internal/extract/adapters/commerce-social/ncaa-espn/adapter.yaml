@@ -72,3 +72,4 @@ htmlRoutes:
         - ncaa.com
         - www.ncaa.com
     uses: legacy/ncaa_espn_html
+    justification: "Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state."

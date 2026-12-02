@@ -18,8 +18,8 @@ Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `substack-notes-beehiiv` | hosts: `api.beehiiv.com`, prefix: `/v2/publications/` | `legacy/beehiiv_api_json` ([wave3SocialFormatBeehiivJSON](../../../wave3_social_creator.go#L2457-L2611)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `substack-notes-beehiiv` | `/{handle}` \| `/{handle}/note/{noteId}` \| equals: `/notes, /notes/` | `legacy/substack_notes_html` ([wave3SocialExtractSubstackNotesHTML](../../../wave3_social_creator.go#L2654-L2854)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `substack-notes-beehiiv` | hosts: `api.beehiiv.com`, prefix: `/v2/publications/` | `legacy/beehiiv_api_json` ([wave3SocialFormatBeehiivJSON](../../../wave3_social_creator.go#L2196-L2350)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `substack-notes-beehiiv` | `/{handle}` \| `/{handle}/note/{noteId}` \| equals: `/notes, /notes/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

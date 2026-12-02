@@ -20,7 +20,7 @@ Extracts public Stockist store/dealer locator JSON payloads and discovers Stocki
 |---|---|---|---|---|
 | `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | `legacy/stockist_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | `legacy/stockist_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `stockist` | `*` | `legacy/stockist_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `html` | `stockist` | `*` | `legacy/stockist_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

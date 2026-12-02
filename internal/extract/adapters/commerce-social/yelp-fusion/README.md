@@ -18,7 +18,7 @@ Extracts business search results, single business profiles, and reviews from the
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `yelp-fusion` | equals: `/v3/businesses/search, /v3/businesses/matches` \| prefix: `/v3/businesses/` | `legacy/yelp_fusion_json` ([wave2dLocalFormatYelpFusionJSON](../../../wave2d_local.go#L618-L805)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `yelp-fusion` | equals: `/v3/businesses/search, /v3/businesses/matches` \| prefix: `/v3/businesses/` | `legacy/yelp_fusion_json` ([wave2dLocalFormatYelpFusionJSON](../../../wave2d_local.go#L600-L787)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

@@ -20,7 +20,7 @@ Extracts hub axle spacing (O.L.D.), freehub compatibility, engagement, spoke cou
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wheel-hub-specs` | `*` | `legacy/wheel_hub_specs_html` ([wave3CycExtractComponentSpecHTML](../../../wave3_cycling_components.go#L1781-L1939)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `wheel-hub-specs` | `*` | `legacy/wheel_hub_specs_html` ([wave3CycExtractComponentSpecHTML](../../../wave3_cycling_components.go#L1781-L1939)) | Migrate me: `needs-primitive:html-table-kv` — Extracts DT Swiss, Zipp, ENVE, and Industry Nine freehub, axle, spoke, and ERD wheelset tables. |
 
 ## Fixtures & Testing
 

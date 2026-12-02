@@ -18,10 +18,10 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L786-L892)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L786-L892)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L786-L892)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2326-L2458)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
 
 ## Fixtures & Testing
 

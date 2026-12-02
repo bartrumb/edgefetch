@@ -21,13 +21,13 @@ Extracts Ghost Content API posts, scoped Beehiiv/Ghost/Buttondown RSS feeds, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `newsletter-archives#twin-0` | prefix: `/ghost/api/content/posts` | `legacy/newsletter_ghost_json` ([wave2dFormatNewsletterGhostJSON](../../../wave2d_media_video.go#L1059-L1179)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `newsletter-archives#twin-1` | hosts: `rss.beehiiv.com` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `newsletter-archives#twin-2` | hosts: `buttondown.com`, `/{pub}/rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `newsletter-archives#twin-3` | hosts: `ghost.org`, equals: `/changelog/rss, /changelog/rss/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `newsletter-archives#twin-4` | host: `*.beehiiv.com`, equals: `/feed, /rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `newsletter-archives#twin-5` | host: `*.ghost.io`, equals: `/rss, /rss/, /feed, /feed/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `newsletter-archives` | `*` | `legacy/newsletter_archives_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `newsletter-archives#twin-0` | prefix: `/ghost/api/content/posts` | `legacy/newsletter_ghost_json` ([wave2dFormatNewsletterGhostJSON](../../../wave2d_media_video.go#L1049-L1169)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `newsletter-archives#twin-1` | hosts: `rss.beehiiv.com` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `newsletter-archives#twin-2` | hosts: `buttondown.com`, `/{pub}/rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `newsletter-archives#twin-3` | hosts: `ghost.org`, equals: `/changelog/rss, /changelog/rss/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `newsletter-archives#twin-4` | host: `*.beehiiv.com`, equals: `/feed, /rss` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `newsletter-archives#twin-5` | host: `*.ghost.io`, equals: `/rss, /rss/, /feed, /feed/` | `legacy/newsletter_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `html` | `newsletter-archives` | `*` | `legacy/newsletter_archives_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2326-L2458)) | Migrate me: `needs-primitive:html-select-all` — Delegates Ghost/Beehiiv/Buttondown/Kit archive post bodies to Go Readability engine. |
 
 ## Fixtures & Testing
 

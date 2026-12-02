@@ -43,3 +43,4 @@ htmlRoutes:
         - data.imdb.com
       exactSegments: false
     uses: legacy/imdb_datasets_html
+    justification: "Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture."

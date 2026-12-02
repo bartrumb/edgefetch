@@ -20,12 +20,13 @@ Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelope
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | `legacy/nostr_relay_json` ([wave3SocialFormatNostrJSON](../../../wave3_social_creator.go#L1937-L2126)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `nostr-relays` | hosts: `njump.me` | `legacy/nostr_njump_html` ([wave3SocialExtractNjumpHTML](../../../wave3_social_creator.go#L2128-L2190)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | `legacy/nostr_relay_json` ([wave3SocialFormatNostrJSON](../../../wave3_social_creator.go#L1740-L1929)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `nostr-relays` | hosts: `njump.me` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html.json`](./fixtures/html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nostr-relays

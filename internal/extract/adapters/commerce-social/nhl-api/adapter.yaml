@@ -37,6 +37,7 @@ routes:
 htmlRoutes:
   - id: nhl-api
     uses: legacy/nhl_api_html
+    justification: "Twin-first NHL adapter delegating HTML article fallback to Go Readability engine without HTML fixture."
     match:
       hosts:
         - nhl.com

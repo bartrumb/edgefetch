@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/wix_stores_html
+    justification: "Universal Wix Stores HTML engine decoding warmupData and wix-warmup-data catalog state."

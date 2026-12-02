@@ -37,10 +37,73 @@ routes:
 
 htmlRoutes:
   - id: strava-segments
-    uses: legacy/strava_segments_html
     match:
-      hosts:
-        - www.strava.com
-        - strava.com
+      hosts: [www.strava.com, strava.com]
       pathPrefix: /segments/
       exactSegments: false
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [strava, "sign up | strava", join strava for free]
+        requireVars: [name]
+        requireBulletsOrVars: [metaDesc]
+      source:
+        kind: html
+        html:
+          embeddedBalancedKey: segment
+      vars:
+        segId: { embeddedPaths: [id], sliceMax: 32 }
+        segName: { embeddedPaths: [metadata.name, name], sliceMax: 200 }
+        metaTitle:
+          metaKeys: [title, og:title]
+          cssText: [title, h1]
+          stripRegexSuffix: "\\s*\\|\\s*Strava.*$"
+          sliceMax: 200
+        name: { coalesceVars: [segName, metaTitle] }
+        actType: { embeddedPaths: [metadata.activityType], sliceMax: 40 }
+        location: { embeddedPaths: [startLocation.displayLocation], sliceMax: 180 }
+        distRaw: { embeddedPaths: [distance] }
+        distKm:
+          whenVars: [distRaw]
+          template: "{distRaw}"
+          steps: [{ op: formatNumber, number: { scale: 0.001, decimals: 2, thousandsSep: "" } }]
+        distM:
+          whenVars: [distRaw]
+          template: "{distRaw}"
+          steps: [{ op: formatNumber, number: { decimals: 0, thousandsSep: "" } }]
+        distStr:
+          whenVars: [distKm, distM]
+          template: "{distKm} km ({distM} m)"
+        avgGrade:
+          embeddedPaths: [averageGrade, avgGrade]
+          steps: [{ op: formatNumber, number: { decimals: 1, thousandsSep: "", suffix: "%" } }]
+        elevGain:
+          embeddedPaths: [elevationGain]
+          steps: [{ op: formatNumber, number: { decimals: 1, thousandsSep: "", suffix: " m" } }]
+        hasMetrics:
+          whenAnyVars: [actType, location, distStr, avgGrade, elevGain]
+          literal: "1"
+        metaDesc: { metaKeys: [description, og:description] }
+        desc: { coalesceVars: [location, metaDesc] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - { label: Activity Type, template: "{actType}", whenVar: actType }
+          - { label: Location, template: "{location}", whenVar: location }
+          - { label: Distance, template: "{distStr}", whenVar: distStr }
+          - { label: Average Grade, template: "{avgGrade}", whenVar: avgGrade }
+          - { label: Elevation Gain, template: "{elevGain}", whenVar: elevGain }
+          - { label: Summary, template: "{metaDesc}", whenVar: metaDesc, unlessVar: hasMetrics }
+        linkTemplates: ["{requestUrl}"]
+        recordFields:
+          activityType: "{actType}"
+          averageGrade: "{avgGrade}"
+          distance: "{distStr}"
+          id: "{segId}"
+          location: "{location}"
+          name: "{name}"
+          source: strava-segments
+        pagination:
+          totalFromCollection: true

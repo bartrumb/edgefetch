@@ -20,7 +20,7 @@ Extracts BigCommerce Stencil BCData, JSON-LD, Microdata, cart-form options, prod
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bigcommerce-store` | equals: `/xmlsitemap.php` | `legacy/bigcommerce_sitemap` ([FormatBigCommerceXMLSitemap](../../../../catalog/bigcommerce.go#L739-L851)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `html` | `bigcommerce-store` | `*` | `legacy/bigcommerce_html` ([ExtractBigCommerceHTML](../../../../catalog/bigcommerce.go#L83-L718)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `bigcommerce-store` | `*` | `legacy/bigcommerce_html` ([ExtractBigCommerceHTML](../../../../catalog/bigcommerce.go#L83-L718)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal BigCommerce Stencil HTML engine with BCData hydration and variant pricing. |
 
 ## Fixtures & Testing
 

@@ -20,7 +20,7 @@ Opt-in page-key adapter for Ecwid /api/v3/{storeId}/products JSON twins with cle
 |---|---|---|---|---|
 | `twin` | `ecwid#twin-0` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products` | `legacy/ecwid_v3_json` ([FormatEcwidV3JSON](../../../../catalog/wave2b_commerce.go#L385-L669)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `ecwid#twin-1` | hosts: `app.ecwid.com`, `/api/v3/{storeId}/products/{productId}` | `legacy/ecwid_v3_json` ([FormatEcwidV3JSON](../../../../catalog/wave2b_commerce.go#L385-L669)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `ecwid` | `*` | `legacy/ecwid_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `html` | `ecwid` | `*` | `legacy/ecwid_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Ecwid storefront HTML engine parsing xProductBrowser and SSR microdata. |
 
 ## Fixtures & Testing
 

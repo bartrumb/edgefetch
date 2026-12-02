@@ -65,3 +65,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/rumble_odysee_html
+    justification: "Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture."

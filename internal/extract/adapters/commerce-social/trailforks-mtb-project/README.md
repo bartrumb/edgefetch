@@ -21,7 +21,7 @@ Official Trailforks API v1 key-authenticated twin + HTML fallback for Trailforks
 |---|---|---|---|---|
 | `twin` | `trailforks-mtb-project#twin-0` | hosts: `trailforks.com, www.trailforks.com`, equals: `/api/1/trail, /api/1/trail/, /api/1/trails, /api/1/trails/` | `legacy/trailforks_api_json` ([formatTrailforksAPIJSON](../../../wave2b_cycling.go#L1146-L1256)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `twin` | `trailforks-mtb-project#twin-1` | hosts: `trailforks.com, www.trailforks.com`, `/trails/{slug}` | `legacy/trailforks_api_json` ([formatTrailforksAPIJSON](../../../wave2b_cycling.go#L1146-L1256)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `trailforks-mtb-project` | `*` | `legacy/trailforks_mtb_html` ([runTrailforksMTBHTML](../../../wave2b_cycling.go#L1258-L1365)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `html` | `trailforks-mtb-project` | `*` | `legacy/trailforks_mtb_html` ([runTrailforksMTBHTML](../../../wave2b_cycling.go#L1258-L1365)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Trailforks/MTB Project adapter with custom metric conversions and no HTML fixture. |
 
 ## Fixtures & Testing
 

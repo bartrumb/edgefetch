@@ -31,3 +31,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/saleor_html
+    justification: "Universal Saleor storefront HTML engine parsing Next.js/Apollo SSR product graphs."

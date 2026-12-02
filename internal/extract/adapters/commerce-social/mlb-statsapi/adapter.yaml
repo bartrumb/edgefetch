@@ -36,6 +36,7 @@ routes:
 htmlRoutes:
   - id: mlb-statsapi
     uses: legacy/mlb_statsapi_html
+    justification: "Twin-first MLB adapter delegating HTML article fallback to Go Readability engine without HTML fixture."
     match:
       hosts:
         - mlb.com

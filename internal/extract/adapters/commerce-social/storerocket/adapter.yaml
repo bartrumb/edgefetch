@@ -36,3 +36,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/storerocket_html
+    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."

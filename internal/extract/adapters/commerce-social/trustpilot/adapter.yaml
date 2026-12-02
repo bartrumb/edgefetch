@@ -14,8 +14,94 @@ exampleUrls:
 htmlRoutes:
   - id: trustpilot
     match:
-      hosts:
-        - trustpilot.com
-        - www.trustpilot.com
+      hosts: [trustpilot.com, www.trustpilot.com]
       exactSegments: false
-    uses: legacy/trustpilot_html
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            probeContains: [__next_data__]
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [notFound, isError]
+              requireVars: [bizName]
+            source:
+              kind: hydration
+              hydration:
+                scriptId: __NEXT_DATA__
+                rootPath: props.pageProps
+            vars:
+              bizName: { paths: [businessUnit.displayName, businessUnit.identifyingName], sliceMax: 240 }
+              avgRating: { paths: [businessUnit.trustScore, businessUnit.stars] }
+              totalReviews: { paths: [businessUnit.numberOfReviews.total, businessUnit.reviewCount] }
+              rawWebsite:
+                paths: [businessUnit.websiteUrl]
+                steps: [{ op: resolveUrl }]
+                requireHttps: true
+              slashCount:
+                whenVars: [rawWebsite]
+                template: "{rawWebsite}"
+                steps: [{ op: split, sep: "/" }, { op: count }]
+              websiteUrl:
+                whenVars: [rawWebsite]
+                template: "{rawWebsite}"
+                steps:
+                  - { op: when, when: { var: slashCount, op: equals, value: "3" }, then: "{rawWebsite}/", else: "{rawWebsite}" }
+            emit:
+              titleTemplate: "{bizName}"
+              bullets:
+                - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+                - { label: Total Reviews, template: "{totalReviews}", whenVar: totalReviews }
+              sections:
+                - heading: Reviews
+                  arrayPath: reviews
+                  limit: 50
+                  itemVars:
+                    id: { paths: [id], sliceMax: 80 }
+                    revTitle: { paths: [title], default: Review, sliceMax: 200 }
+                    text: { paths: [text], sliceMax: 500 }
+                    rating: { paths: [rating] }
+                    author: { paths: [consumer.displayName], sliceMax: 120 }
+                    date: { paths: [dates.publishedDate, dates.experiencedDate] }
+                  itemBlockTemplate: "### {revTitle}\n**Author**: {author} | **Rating**: {rating}\n{text}"
+                  recordFields:
+                    author: "{author}"
+                    date: "{date}"
+                    id: "{id}"
+                    rating: "{rating}"
+                    text: "{text}"
+                    title: "{revTitle}"
+              linksVars: [websiteUrl]
+              pagination:
+                totalFromCollection: true
+                totalPath: businessUnit.numberOfReviews.total
+                cursorMode: offset
+        - when:
+            jsonLdType: Organization
+          extract:
+            guard:
+              rejectNegativeShell: true
+              requireVars: [bizName]
+              requireBulletsOrVars: [avgRating, totalReviews]
+            source:
+              kind: html
+              html:
+                jsonLdTypes: [Organization, LocalBusiness, Store, Product]
+            vars:
+              bizName: { jsonLdPaths: [name], sliceMax: 240 }
+              avgRating: { jsonLdPaths: [aggregateRating.ratingValue] }
+              totalReviews: { jsonLdPaths: [aggregateRating.reviewCount, aggregateRating.ratingCount] }
+              websiteUrl:
+                jsonLdPaths: [sameAs]
+                steps: [{ op: resolveUrl }]
+                requireHttps: true
+            emit:
+              titleTemplate: "{bizName}"
+              bullets:
+                - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+                - { label: Total Reviews, template: "{totalReviews}", whenVar: totalReviews }
+              linksVars: [websiteUrl]
+              pagination:
+                totalFromCollection: true

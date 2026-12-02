@@ -40,3 +40,4 @@ htmlRoutes:
         - www.gs1.org
       exactSegments: false
     uses: legacy/gs1_us_html
+    justification: "Key-gated adapter with strict GS1 company-prefix and GTIN check-digit validation in Go."

@@ -23,7 +23,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 | `twin` | `shopify` | scan: `{handle}` | `legacy/shopify_product_js` ([formatCommerceTwinGo[case:shopify_product_js]](../../../declarative.go#L5911-L6013)) | Migrate me: `needs-primitive:array-dedupe-merge` |
 | `twin` | `shopify` | scan: `{handle}` \| hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, scan: `{handle}` | `legacy/shopify_product` ([formatCommerceTwinGo[case:shopify_product]](../../../declarative.go#L5911-L6013)) | Migrate me: `needs-primitive:array-dedupe-merge` |
 | `twin` | `shopify` | hosts: `*.myshopify.com, aventon.com, www.aventon.com, heybike.com, www.heybike.com, ridealso.com, www.ridealso.com, aipasbike.com, www.aipasbike.com`, `/collections/{handle}` | `legacy/shopify_catalog_page` ([formatCommerceTwinGo[case:shopify_catalog_page]](../../../declarative.go#L6015-L6062)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L3137-L3462)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `shopify` | `*` | `legacy/shopify_html` ([extractShopifyProductHTMLDeclHTML](../../../declarative_html.go#L3137-L3462)) | Migrate me: `needs-primitive:hydration-balanced-json` — Shared universal Shopify storefront HTML engine with variant matrix and JSON-LD/meta synthesis. |
 
 ## Fixtures & Testing
 

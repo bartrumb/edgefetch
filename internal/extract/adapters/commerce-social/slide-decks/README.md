@@ -18,10 +18,10 @@ Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `slide-decks#twin-0` | hosts: `speakerdeck.com, www.speakerdeck.com`, `/{user}/{deck}` | `legacy/speakerdeck_oembed_json` ([wave2dSportsFormatSpeakerDeckOEmbedJSON](../../../wave2d_sports_misc.go#L1625-L1697)) | Migrate me: `needs-primitive:string-split-join` |
-| `twin` | `slide-decks#twin-1` | hosts: `speakerdeck.com, www.speakerdeck.com`, equals: `/oembed.json` | `legacy/speakerdeck_oembed_json` ([wave2dSportsFormatSpeakerDeckOEmbedJSON](../../../wave2d_sports_misc.go#L1625-L1697)) | Migrate me: `needs-primitive:string-split-join` |
-| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | `legacy/slideshare_html` ([wave2dSportsExtractSlideShareHTML](../../../wave2d_sports_misc.go#L1699-L1831)) | Migrate me: `needs-primitive:hydration-balanced-json` |
-| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | `legacy/speakerdeck_html` ([wave2dSportsExtractSpeakerDeckHTML](../../../wave2d_sports_misc.go#L1833-L1930)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `slide-decks#twin-0` | hosts: `speakerdeck.com, www.speakerdeck.com`, `/{user}/{deck}` | `legacy/speakerdeck_oembed_json` ([wave2dSportsFormatSpeakerDeckOEmbedJSON](../../../wave2d_sports_misc.go#L1491-L1563)) | Migrate me: `needs-primitive:string-split-join` |
+| `twin` | `slide-decks#twin-1` | hosts: `speakerdeck.com, www.speakerdeck.com`, equals: `/oembed.json` | `legacy/speakerdeck_oembed_json` ([wave2dSportsFormatSpeakerDeckOEmbedJSON](../../../wave2d_sports_misc.go#L1491-L1563)) | Migrate me: `needs-primitive:string-split-join` |
+| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | `legacy/slideshare_html` ([wave2dSportsExtractSlideShareHTML](../../../wave2d_sports_misc.go#L1565-L1697)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture. |
+| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | `legacy/speakerdeck_html` ([wave2dSportsExtractSpeakerDeckHTML](../../../wave2d_sports_misc.go#L1699-L1796)) | Migrate me: `needs-primitive:html-select-all` — Twin-first Speaker Deck talk slide parser without standalone HTML fixture. |
 
 ## Fixtures & Testing
 

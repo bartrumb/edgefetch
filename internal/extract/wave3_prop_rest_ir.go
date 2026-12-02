@@ -16,13 +16,12 @@ const (
 )
 
 var (
-	wave3PRIRRxRent        = newLazyRegexp(`\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?(?:\s*/\s*(?:mo|month))?`)
-	wave3PRIRRxBeds        = newLazyRegexp(`(?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b`)
-	wave3PRIRRxBaths       = newLazyRegexp(`(?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b`)
-	wave3PRIRRxSqft        = newLazyRegexp(`(?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b`)
-	wave3PRIRRxBootstrap   = newLazyRegexp(`__BOOTSTRAP_STATE__\s*=`)
-	wave3PRIRRxApolloState = newLazyRegexp(`__APOLLO_STATE__\s*=`)
-	wave3PRIRRxQ4Date      = newLazyRegexp(`(\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})`)
+	wave3PRIRRxRent      = newLazyRegexp(`\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)(?:\s*(?:-|to|\x{2013})\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]{2})?))?(?:\s*/\s*(?:mo|month))?`)
+	wave3PRIRRxBeds      = newLazyRegexp(`(?i)\b(studio|\d+(?:\.\d+)?)\s*(?:bd|bed|beds|br|bedroom|bedrooms)\b`)
+	wave3PRIRRxBaths     = newLazyRegexp(`(?i)\b(\d+(?:\.\d+)?)\s*(?:ba|bath|baths|bathroom|bathrooms)\b`)
+	wave3PRIRRxSqft      = newLazyRegexp(`(?i)\b([0-9][0-9,]*(?:\s*-\s*[0-9][0-9,]*)?)\s*(?:sq\.?\s*ft\.?|sqft|sf)\b`)
+	wave3PRIRRxBootstrap = newLazyRegexp(`__BOOTSTRAP_STATE__\s*=`)
+	wave3PRIRRxQ4Date    = newLazyRegexp(`(\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})`)
 )
 
 var wave3PRIRTitleOpts = waveNegativeTitleOpts{
@@ -72,12 +71,8 @@ var wave3PRIRFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3PRIRMaxRecords}
 // registerBuiltinHTMLModesWave3PropRestIr registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3PropRestIr() {
 	for _, mode := range []string{
-		"appfolio_listings_html",
-		"pm_listing_widgets_html",
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
-		"popmenu_html",
-		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",
@@ -91,15 +86,11 @@ func registerBuiltinHTMLModesWave3PropRestIr() {
 	}
 }
 
-// IsWave3PropRestIRHTMLMode reports whether mode is handled by Categories F/G/H HTML extractors (#251-#261).
+// IsWave3PropRestIRHTMLMode reports whether mode is handled by Categories F/G/H HTML extractors (#253-#261).
 func IsWave3PropRestIRHTMLMode(mode string) bool {
 	switch mode {
-	case "appfolio_listings_html",
-		"pm_listing_widgets_html",
-		"multifamily_portals_html",
+	case "multifamily_portals_html",
 		"idx_broker_showcase_html",
-		"popmenu_html",
-		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",
@@ -118,18 +109,10 @@ func IsWave3PropRestIRTextMode(mode string) bool {
 
 func wave3PRIRDefaultExtractorID(mode string) string {
 	switch mode {
-	case "appfolio_listings_html":
-		return "appfolio-listings"
-	case "pm_listing_widgets_html":
-		return "pm-listing-widgets"
 	case "multifamily_portals_html":
 		return "multifamily-portals"
 	case "idx_broker_showcase_html":
 		return "idx-broker-showcase"
-	case "popmenu_html":
-		return "popmenu"
-	case "bentobox_html":
-		return "bentobox"
 	case "square_toast_menu_html":
 		return "square-toast-menu"
 	case "schema_menu_html":
@@ -151,19 +134,11 @@ func wave3PRIRMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
 		probe256K = probe256K[:256*1024]
 	}
 	switch mode {
-	case "appfolio_listings_html":
-		return containsAnyFoldASCIIExtract(probe256K, "js-listing-item", "listing-item__", "appfolio", "detail-box__value")
-	case "pm_listing_widgets_html":
-		return containsAnyFoldASCIIExtract(probe256K, "managebuilding.com", "rentals-filter", "resident/public/rentals", "propertyware", "rentmanager", "featured-listing", "pw-listing", "rm-unit")
 	case "multifamily_portals_html":
 		return containsAnyFoldASCIIExtract(probe256K, "floorplan", "lease-term-wrap", "rentcafe", "entrata", "realpage", "activebuilding", "jonah systems", "apartmentcomplex")
 	case "idx_broker_showcase_html":
 		return containsAnyFoldASCIIExtract(baseURL, "idxbroker", "showcaseidx") ||
 			containsAnyFoldASCIIExtract(probe256K, "showcaseidx", "idxbroker", "idx-results", "idx-details", "idx-listing", "idx-main", `id="idx-`, `id='idx-`, "sidx-", "data-mls", ".idx-")
-	case "popmenu_html":
-		return containsAnyFoldASCIIExtract(probe256K, "popmenu", "pop-menu", "pm-menu", "__apollo_state__")
-	case "bentobox_html":
-		return containsAnyFoldASCIIExtract(probe256K, "getbento.com", "bentobox", "bento-analytics", "bento-menu", "menu-section__header")
 	case "square_toast_menu_html":
 		return containsAnyFoldASCIIExtract(baseURL, ".square.site", "order.toasttab.com") ||
 			containsAnyFoldASCIIExtract(probe256K, "__bootstrap_state__", "square-online-featureflags", "toasttab", "toast-menu")
@@ -212,18 +187,10 @@ func Wave3PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *Declara
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "appfolio_listings_html":
-		res = wave3PRIRExtractAppFolioHTML(rawHTML, baseURL, extractorID)
-	case "pm_listing_widgets_html":
-		res = wave3PRIRExtractPMWidgetsHTML(rawHTML, baseURL, extractorID)
 	case "multifamily_portals_html":
 		res = wave3PRIRExtractMultifamilyHTML(rawHTML, baseURL, extractorID)
 	case "idx_broker_showcase_html":
 		res = wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID)
-	case "popmenu_html":
-		res = wave3PRIRExtractPopmenuHTML(rawHTML, baseURL, extractorID)
-	case "bentobox_html":
-		res = wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID)
 	case "square_toast_menu_html":
 		res = wave3PRIRExtractSquareToastMenuHTML(rawHTML, baseURL, extractorID)
 	case "schema_menu_html":
@@ -365,10 +332,6 @@ func wave3PRIRPageMeta(doc *HTMLDoc) (title, siteName, desc string) {
 	return title, siteName, desc
 }
 
-func wave3PRIRSchemaTypes(obj map[string]any) []string {
-	return normalizeSchemaTypesSchemaGo(obj["@type"])
-}
-
 func wave3PRIRNodeAttr(n *HTMLNode, name string) string {
 	if n == nil {
 		return ""
@@ -420,305 +383,6 @@ func wave3PRIRParsePropertySpecs(text string) (rent, beds, baths, sqft string) {
 		sqft = m[1]
 	}
 	return
-}
-
-// ── #251 appfolio-listings ────────────────────────────────────────────────────────────────────────
-
-func wave3PRIRExtractAppFolioHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := wave3PRIRProbeLower(rawHTML, 256*1024)
-	hasMarker := wave3PRIRContainsAny(lower,
-		"js-listing-item",
-		"listing-item__",
-		"images.cdn.appfolio.com",
-		"appfolio.com/listings",
-		"detail-box__value",
-	) || (strings.Contains(lower, "appfolio") && wave3PRIRContainsAny(lower, "/listings/detail/", "rental listings", "listing-item"))
-	if !hasMarker {
-		return nil
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
-	pageTitle, siteName, pageDesc := wave3PRIRPageMeta(doc)
-	if pageTitle == "" {
-		pageTitle = "AppFolio Rental Listings"
-	}
-
-	var records []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-	var itemLines []string
-
-	cards := doc.Select(`.listing-item, .js-listing-item`, 60)
-	for _, card := range cards {
-		if len(records) >= wave3PRIRMaxRecords {
-			break
-		}
-		cardText := waveCommonCleanText(card.Text())
-		if cardText == "" {
-			continue
-		}
-		title := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-			card.Text(`.listing-item__title`),
-			card.Text(`.js-listing-address`),
-			card.Text(`h2, h3`),
-		), 200)
-		detailHref := ""
-		if a := card.First(`a[href*="/listings/detail/"], a.js-link-to-detail, .listing-item__title a`); a != nil {
-			detailHref = wave3PRIRAddLink(&links, seenLinks, wave3PRIRNodeAttr(a, "href"), baseURL)
-			if title == "" {
-				title = SanitizeSchemaPlainField(a.Text(), 200)
-			}
-		}
-		rent, beds, baths, sqft := wave3PRIRParsePropertySpecs(cardText)
-		if title == "" {
-			title = SanitizeSchemaPlainField(cardText, 120)
-		}
-		if title == "" {
-			continue
-		}
-		rec := map[string]any{
-			"title":  title,
-			"source": "appfolio",
-		}
-		if rent != "" {
-			rec["rent"] = rent
-		}
-		if beds != "" {
-			rec["beds"] = beds
-		}
-		if baths != "" {
-			rec["baths"] = baths
-		}
-		if sqft != "" {
-			rec["sqft"] = sqft
-		}
-		if detailHref != "" {
-			rec["url"] = detailHref
-		}
-		records = append(records, rec)
-
-		var parts []string
-		if detailHref != "" {
-			parts = append(parts, fmt.Sprintf("### [%s](%s)", escapeDeclMarkdownBrackets(title), detailHref))
-		} else {
-			parts = append(parts, "### "+escapeDeclMarkdownBrackets(title))
-		}
-		var meta []string
-		if rent != "" {
-			meta = append(meta, "Rent: "+rent)
-		}
-		if beds != "" {
-			meta = append(meta, "Beds: "+beds)
-		}
-		if baths != "" {
-			meta = append(meta, "Baths: "+baths)
-		}
-		if sqft != "" {
-			meta = append(meta, "Sq Ft: "+sqft)
-		}
-		if len(meta) > 0 {
-			parts = append(parts, "- "+strings.Join(meta, " | "))
-		}
-		itemLines = append(itemLines, strings.Join(parts, "\n"))
-	}
-
-	// Single-listing detail page fallback (`/listings/detail/<uuid>`)
-	if len(records) == 0 && wave3PRIRContainsAny(lower, "listing-detail", "detail-box__value", "/listings/detail/") {
-		bodyText := waveCommonCleanText(doc.Text(`main, .listing-detail, body`))
-		rent, beds, baths, sqft := wave3PRIRParsePropertySpecs(bodyText)
-		addr := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-			doc.Text(`.listing-detail__title, h1`),
-			pageTitle,
-		), 200)
-		if addr != "" && (rent != "" || beds != "" || baths != "" || sqft != "") {
-			rec := map[string]any{"title": addr, "source": "appfolio"}
-			if rent != "" {
-				rec["rent"] = rent
-			}
-			if beds != "" {
-				rec["beds"] = beds
-			}
-			if baths != "" {
-				rec["baths"] = baths
-			}
-			if sqft != "" {
-				rec["sqft"] = sqft
-			}
-			if safeURL := wave3PRIRAddLink(&links, seenLinks, baseURL, baseURL); safeURL != "" {
-				rec["url"] = safeURL
-			}
-			records = append(records, rec)
-			itemLines = append(itemLines, fmt.Sprintf("- **Address**: %s\n- **Rent**: %s | **Beds**: %s | **Baths**: %s | **Sq Ft**: %s",
-				escapeDeclMarkdownBlock(addr), wave3PRIRFirstNonEmpty(rent, "-"), wave3PRIRFirstNonEmpty(beds, "-"), wave3PRIRFirstNonEmpty(baths, "-"), wave3PRIRFirstNonEmpty(sqft, "-")))
-		}
-	}
-
-	if len(records) == 0 {
-		return nil
-	}
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBlock(pageTitle))
-	if siteName != "" {
-		md = append(md, "- **Property Manager**: "+escapeDeclMarkdownBlock(siteName))
-	}
-	if pageDesc != "" {
-		md = append(md, escapeDeclMarkdownBlock(pageDesc))
-	}
-	md = append(md, "## Rental Listings\n\n"+strings.Join(itemLines, "\n\n"))
-
-	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Description: pageDesc,
-		Markdown:    strings.Join(md, "\n\n"),
-		Links:       links,
-		Records:     records,
-	})
-}
-
-// ── #252 pm-listing-widgets ───────────────────────────────────────────────────────────────────────
-
-func wave3PRIRExtractPMWidgetsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := wave3PRIRProbeLower(rawHTML, 256*1024)
-	hasMarker := wave3PRIRContainsAny(lower,
-		"managebuilding.com",
-		"rentals-filter",
-		"resident/public/rentals",
-		"propertyware",
-		"rentmanager",
-		"featured-listing",
-		"pw-listing",
-		"rm-unit",
-	)
-	if !hasMarker {
-		return nil
-	}
-
-	baseLower := strings.ToLower(baseURL)
-	platform := "Property Management Portal"
-	switch {
-	case strings.Contains(lower, "managebuilding") || strings.Contains(baseLower, "managebuilding") || strings.Contains(lower, "rentals-filter") || strings.Contains(lower, "resident/public/rentals"):
-		platform = "Buildium"
-	case strings.Contains(lower, "propertyware") || strings.Contains(baseLower, "propertyware") || strings.Contains(lower, "pw-listing"):
-		platform = "Propertyware"
-	case strings.Contains(lower, "rentmanager") || strings.Contains(baseLower, "rentmanager") || strings.Contains(lower, "rm-unit"):
-		platform = "RentManager"
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
-	pageTitle, siteName, pageDesc := wave3PRIRPageMeta(doc)
-	if pageTitle == "" {
-		pageTitle = platform + " Rental Listings"
-	}
-
-	var records []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-	var blocks []string
-
-	cards := doc.Select(`.featured-listing, .rentals-list-item, .rental-card, .pw-listing, .property-card, .rm-unit, .unit-listing, tr.rental-row, a[href*="/Resident/public/rentals/"]`, 60)
-	seenTitle := map[string]bool{}
-	for _, card := range cards {
-		if len(records) >= wave3PRIRMaxRecords {
-			break
-		}
-		cardText := waveCommonCleanText(card.Text())
-		if cardText == "" {
-			continue
-		}
-		href := ""
-		if strings.EqualFold(card.Tag(), "a") {
-			href = wave3PRIRNodeAttr(card, "href")
-		} else if a := card.First(`a[href*="/Resident/public/rentals/"], a[href]`); a != nil {
-			href = wave3PRIRNodeAttr(a, "href")
-		}
-		safeURL := wave3PRIRAddLink(&links, seenLinks, href, baseURL)
-
-		title := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-			card.Text(`.featured-listing__title, .listing-title, h2, h3, .property-address`),
-			card.AttrOrEmpty("title"),
-		), 200)
-		rent, beds, baths, sqft := wave3PRIRParsePropertySpecs(cardText)
-		if title == "" {
-			title = SanitizeSchemaPlainField(cardText, 120)
-		}
-		if title == "" || (rent == "" && beds == "" && baths == "" && safeURL == "") {
-			continue
-		}
-		key := title + "|" + safeURL
-		if seenTitle[key] {
-			continue
-		}
-		seenTitle[key] = true
-
-		rec := map[string]any{
-			"title":    title,
-			"platform": platform,
-		}
-		if rent != "" {
-			rec["rent"] = rent
-		}
-		if beds != "" {
-			rec["beds"] = beds
-		}
-		if baths != "" {
-			rec["baths"] = baths
-		}
-		if sqft != "" {
-			rec["sqft"] = sqft
-		}
-		if safeURL != "" {
-			rec["url"] = safeURL
-		}
-		records = append(records, rec)
-
-		header := "### " + escapeDeclMarkdownBrackets(title)
-		if safeURL != "" {
-			header = fmt.Sprintf("### [%s](%s)", escapeDeclMarkdownBrackets(title), safeURL)
-		}
-		var meta []string
-		if rent != "" {
-			meta = append(meta, "Rent: "+rent)
-		}
-		if beds != "" {
-			meta = append(meta, "Beds: "+beds)
-		}
-		if baths != "" {
-			meta = append(meta, "Baths: "+baths)
-		}
-		if sqft != "" {
-			meta = append(meta, "Sq Ft: "+sqft)
-		}
-		if len(meta) > 0 {
-			blocks = append(blocks, header+"\n- "+strings.Join(meta, " | "))
-		} else {
-			blocks = append(blocks, header)
-		}
-	}
-
-	if len(records) == 0 {
-		return nil
-	}
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBlock(pageTitle))
-	metaLine := "- **Platform**: " + platform
-	if siteName != "" {
-		metaLine += " | **Manager**: " + escapeDeclMarkdownBlock(siteName)
-	}
-	md = append(md, metaLine)
-	if pageDesc != "" {
-		md = append(md, escapeDeclMarkdownBlock(pageDesc))
-	}
-	md = append(md, "## Available Rentals\n\n"+strings.Join(blocks, "\n\n"))
-
-	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Description: pageDesc,
-		Markdown:    strings.Join(md, "\n\n"),
-		Links:       links,
-		Records:     records,
-	})
 }
 
 // ── #253 multifamily-portals ──────────────────────────────────────────────────────────────────────
@@ -1035,296 +699,6 @@ func wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID string) *Decl
 	}
 	if len(blocks) > 0 {
 		md = append(md, "## Property Listings\n\n"+strings.Join(blocks, "\n\n"))
-	}
-
-	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Description: pageDesc,
-		Markdown:    strings.Join(md, "\n\n"),
-		Links:       links,
-		Records:     records,
-	})
-}
-
-// ── #255 popmenu ──────────────────────────────────────────────────────────────────────────────────
-
-func wave3PRIRExtractPopmenuHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := wave3PRIRProbeLower(rawHTML, 256*1024)
-	hasMarker := wave3PRIRContainsAny(lower, "popmenu", "pop-menu", "pm-menu") ||
-		(strings.Contains(lower, "__apollo_state__") && wave3PRIRContainsAny(lower, "menuitem", "menusection"))
-	if !hasMarker {
-		return nil
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
-	pageTitle, siteName, pageDesc := wave3PRIRPageMeta(doc)
-	if pageTitle == "" {
-		pageTitle = "Popmenu Restaurant Menu"
-	}
-
-	var records []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-	var blocks []string
-
-	// Apollo State extraction if present
-	if apollo, ok := wave3PRIRExtractBalancedAfterRegex(rawHTML, wave3PRIRRxApolloState, 512_000); ok {
-		for k, v := range apollo {
-			if len(records) >= wave3PRIRMaxRecords {
-				break
-			}
-			m, okM := v.(map[string]any)
-			if !okM {
-				continue
-			}
-			if !strings.Contains(strings.ToLower(k), "menuitem") && !strings.EqualFold(jsonScalarToString(m["__typename"]), "MenuItem") {
-				continue
-			}
-			name := wave3PRIRPlain(m["name"], 180)
-			if name == "" {
-				continue
-			}
-			price := wave3PRIRPlain(m["price"], 40)
-			desc := wave3PRIRPlain(m["description"], 300)
-			rec := map[string]any{"name": name, "source": "popmenu-apollo"}
-			if price != "" {
-				rec["price"] = price
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			records = append(records, rec)
-			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
-			if price != "" {
-				line += " (" + price + ")"
-			}
-			if desc != "" {
-				line += " — " + escapeDeclMarkdownBlock(desc)
-			}
-			blocks = append(blocks, line)
-		}
-	}
-
-	// Popmenu DOM items
-	if len(records) == 0 {
-		items := doc.Select(`.pm-menu-item, .menu-item, [data-menu-item], [class*="MenuItem"]`, 60)
-		for _, item := range items {
-			if len(records) >= wave3PRIRMaxRecords {
-				break
-			}
-			name := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-				item.Text(`.item-title, .menu-item-title, h3, h4, .name`),
-				item.AttrOrEmpty("data-item-name"),
-			), 180)
-			if name == "" {
-				continue
-			}
-			price := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-				item.Text(`.item-price, .menu-item-price, .price`),
-				wave3PRIRParsePriceSpec(item.Text()),
-			), 40)
-			desc := SanitizeSchemaPlainField(item.Text(`.item-description, .menu-item-description, p`), 300)
-			rec := map[string]any{"name": name, "source": "popmenu-dom"}
-			if price != "" {
-				rec["price"] = price
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			records = append(records, rec)
-			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
-			if price != "" {
-				line += " (" + price + ")"
-			}
-			if desc != "" {
-				line += " — " + escapeDeclMarkdownBlock(desc)
-			}
-			blocks = append(blocks, line)
-		}
-	}
-
-	// JSON-LD Menu / Restaurant fallback on Popmenu pages
-	if len(records) == 0 && hasJSONLDScriptToken(rawHTML) {
-		wave3PRIRCollectMenuJSONLD(rawHTML, baseURL, &records, &links, seenLinks, &blocks)
-	}
-
-	if len(records) == 0 {
-		return nil
-	}
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBlock(pageTitle))
-	if siteName != "" {
-		md = append(md, "- **Restaurant**: "+escapeDeclMarkdownBlock(siteName))
-	}
-	if pageDesc != "" {
-		md = append(md, escapeDeclMarkdownBlock(pageDesc))
-	}
-	md = append(md, "## Menu\n\n"+strings.Join(blocks, "\n"))
-
-	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       pageTitle,
-		Description: pageDesc,
-		Markdown:    strings.Join(md, "\n\n"),
-		Links:       links,
-		Records:     records,
-	})
-}
-
-// ── #256 bentobox ─────────────────────────────────────────────────────────────────────────────────
-
-func wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := wave3PRIRProbeLower(rawHTML, 256*1024)
-	hasMarker := wave3PRIRContainsAny(lower,
-		"getbento.com",
-		"bentobox",
-		"bento-analytics",
-		"bento-menu",
-	) || (strings.Contains(lower, "menu-section__header") && strings.Contains(lower, "menu-item__heading"))
-	if !hasMarker {
-		return nil
-	}
-
-	doc := ParseHTMLDoc(rawHTML, 512*1024)
-	pageTitle, siteName, pageDesc := wave3PRIRPageMeta(doc)
-	if pageTitle == "" {
-		pageTitle = "BentoBox Restaurant Menu"
-	}
-
-	var records []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-	var sectionBlocks []string
-
-	sections := doc.Select(`.menu-section`, 30)
-	for _, sec := range sections {
-		if len(records) >= wave3PRIRMaxRecords {
-			break
-		}
-		secName := SanitizeSchemaPlainField(sec.Text(`.menu-section__header, h2, h3`), 160)
-		var itemLines []string
-		for _, item := range sec.Select(`.menu-item`, 40) {
-			if len(records) >= wave3PRIRMaxRecords {
-				break
-			}
-			name := SanitizeSchemaPlainField(item.Text(`.menu-item__heading--name, .menu-item__heading, h3, h4`), 180)
-			if name == "" {
-				continue
-			}
-			desc := SanitizeSchemaPlainField(item.Text(`.menu-item__details--description, .menu-description`), 300)
-			price := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
-				item.Text(`.menu-item__details--price`),
-				wave3PRIRParsePriceSpec(item.Text()),
-			), 40)
-			rec := map[string]any{"name": name, "source": "bentobox"}
-			if secName != "" {
-				rec["section"] = secName
-			}
-			if price != "" {
-				rec["price"] = price
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			records = append(records, rec)
-			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
-			if price != "" {
-				line += " (" + price + ")"
-			}
-			if desc != "" {
-				line += " — " + escapeDeclMarkdownBlock(desc)
-			}
-			itemLines = append(itemLines, line)
-		}
-		if len(itemLines) > 0 {
-			if secName != "" {
-				sectionBlocks = append(sectionBlocks, "### "+escapeDeclMarkdownBlock(secName)+"\n"+strings.Join(itemLines, "\n"))
-			} else {
-				sectionBlocks = append(sectionBlocks, strings.Join(itemLines, "\n"))
-			}
-		}
-	}
-
-	// Orphan .menu-item fallback (without .menu-section wrapper)
-	if len(records) == 0 {
-		var itemLines []string
-		for _, item := range doc.Select(`.menu-item`, 60) {
-			if len(records) >= wave3PRIRMaxRecords {
-				break
-			}
-			name := SanitizeSchemaPlainField(item.Text(`.menu-item__heading--name, .menu-item__heading`), 180)
-			if name == "" {
-				continue
-			}
-			desc := SanitizeSchemaPlainField(item.Text(`.menu-item__details--description`), 300)
-			price := SanitizeSchemaPlainField(item.Text(`.menu-item__details--price`), 40)
-			rec := map[string]any{"name": name, "source": "bentobox"}
-			if price != "" {
-				rec["price"] = price
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			records = append(records, rec)
-			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
-			if price != "" {
-				line += " (" + price + ")"
-			}
-			if desc != "" {
-				line += " — " + escapeDeclMarkdownBlock(desc)
-			}
-			itemLines = append(itemLines, line)
-		}
-		if len(itemLines) > 0 {
-			sectionBlocks = append(sectionBlocks, strings.Join(itemLines, "\n"))
-		}
-	}
-
-	// JSON-LD FoodEstablishment / Restaurant fallback when on getbento.com marketing or restaurant homepage
-	var venueBullets []string
-	if len(records) == 0 && hasJSONLDScriptToken(rawHTML) {
-		for _, obj := range ExtractJSONLDObjects(rawHTML, 32) {
-			if waveCommonHasJSONLDType(obj, "FoodEstablishment", "Restaurant", "Organization") {
-				vName := wave3PRIRPlain(obj["name"], 180)
-				vType := wave3PRIRFirstNonEmpty(wave3PRIRSchemaTypes(obj)...)
-				if vName != "" {
-					venueBullets = append(venueBullets, "- **Venue**: "+escapeDeclMarkdownBlock(vName))
-					if u := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(obj["url"]), baseURL); u != "" {
-						records = append(records, map[string]any{"name": vName, "type": vType, "url": u, "source": "bentobox"})
-					} else {
-						records = append(records, map[string]any{"name": vName, "type": vType, "source": "bentobox"})
-					}
-				}
-			}
-		}
-	}
-
-	// BentoBox platform homepage / content fallback (e.g. getbento.com)
-	if len(records) == 0 && strings.Contains(lower, "getbento.com") {
-		mainText := waveCommonCleanText(doc.Text(`main, h1, h2`))
-		if len(mainText) >= 40 {
-			records = append(records, map[string]any{"name": pageTitle, "source": "bentobox"})
-			sectionBlocks = append(sectionBlocks, SanitizeSchemaPlainField(mainText, 800))
-		}
-	}
-
-	if len(records) == 0 {
-		return nil
-	}
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBlock(pageTitle))
-	if siteName != "" {
-		md = append(md, "- **Restaurant / Site**: "+escapeDeclMarkdownBlock(siteName))
-	}
-	if len(venueBullets) > 0 {
-		md = append(md, strings.Join(venueBullets, "\n"))
-	}
-	if pageDesc != "" {
-		md = append(md, escapeDeclMarkdownBlock(pageDesc))
-	}
-	if len(sectionBlocks) > 0 {
-		md = append(md, "## Menu & Details\n\n"+strings.Join(sectionBlocks, "\n\n"))
 	}
 
 	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{

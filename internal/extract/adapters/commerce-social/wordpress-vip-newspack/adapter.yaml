@@ -67,3 +67,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/wp_vip_newspack_html
+    justification: "Delegates WordPress VIP/Newspack article body extraction to Go Readability engine."

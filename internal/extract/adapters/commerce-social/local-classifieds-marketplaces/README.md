@@ -5,7 +5,7 @@ Extracts local classifieds listings and search feeds from Craigslist, OfferUp, a
 
 - **ID:** `local-classifieds-marketplaces`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `craigslist.org`, `www.craigslist.org`, `*.craigslist.org`, `offerup.com`, `www.offerup.com`, `facebook.com`, `www.facebook.com`, `m.facebook.com`
 
@@ -20,7 +20,7 @@ Extracts local classifieds listings and search feeds from Craigslist, OfferUp, a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `local-classifieds-marketplaces` | prefix: `/view/d/` \| prefix: `/search/` \| prefix: `/c/` \| prefix: `/explore/` \| prefix: `/item/detail/` \| equals: `/marketplace` \| prefix: `/marketplace/` \| `*` | `legacy/local_classifieds_html` ([wave3ResaleExtractLocalClassifiedsHTML](../../../wave3_resale.go#L1872-L2119)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `local-classifieds-marketplaces` | prefix: `/view/d/` \| prefix: `/search/` \| prefix: `/c/` \| prefix: `/explore/` \| prefix: `/item/detail/` \| equals: `/marketplace` \| prefix: `/marketplace/` \| `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

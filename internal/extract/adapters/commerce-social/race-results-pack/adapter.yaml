@@ -22,15 +22,61 @@ exampleUrls:
 htmlRoutes:
   - id: race-results-pack
     match:
-      hosts:
-        - athlinks.com
-        - www.athlinks.com
-        - results.athlinks.com
-        - raceroster.com
-        - www.raceroster.com
-        - results.raceroster.com
-        - active.com
-        - www.active.com
-        - resultscui.active.com
+      hosts: [athlinks.com, www.athlinks.com, results.athlinks.com, raceroster.com, www.raceroster.com, results.raceroster.com, active.com, www.active.com, resultscui.active.com]
       exactSegments: false
-    uses: legacy/race_results_pack_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [athlinks, race roster, active, active.com]
+        extraNotFoundSubstrings: [isnotprerender=!1, unable to find the page]
+        requireVars: [name]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [SportsEvent, Event]
+      vars:
+        name: { jsonLdPaths: [name], sliceMax: 220 }
+        startDate:
+          jsonLdPaths: [startDate]
+          steps: [{ op: formatDate, date: { output: isoDate, onInvalid: keep } }]
+        endDate:
+          jsonLdPaths: [endDate]
+          steps: [{ op: formatDate, date: { output: isoDate, onInvalid: keep } }]
+        desc: { jsonLdPaths: [description], sliceMax: 1200 }
+        evUrl:
+          jsonLdPaths: [url]
+          steps: [{ op: resolveUrl }]
+          requireHttps: true
+        locName: { jsonLdPaths: [location.name], sliceMax: 120 }
+        street: { jsonLdPaths: [location.address.streetAddress] }
+        locality: { jsonLdPaths: [location.address.addressLocality] }
+        region: { jsonLdPaths: [location.address.addressRegion] }
+        postal: { jsonLdPaths: [location.address.postalCode] }
+        addrStr:
+          whenAnyVars: [street, locality]
+          template: "{street}, {locality}, {region}, {postal}"
+          steps:
+            - { op: replaceLiteral, from: ", , ", to: ", " }
+            - { op: trimPrefix, prefix: ", " }
+            - { op: trimSuffix, suffix: ", " }
+        locWithAddr:
+          whenVars: [locName, addrStr]
+          template: "{locName} ({addrStr})"
+        location: { coalesceVars: [locWithAddr, locName, addrStr] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: desc
+        bullets:
+          - { label: Platform, template: Race Results Pack }
+          - { label: Start Date, template: "{startDate}", whenVar: startDate }
+          - { label: End Date, template: "{endDate}", whenVar: endDate }
+          - { label: Location, template: "{location}", whenVar: location }
+          - { label: Source, template: "{requestUrl}" }
+        bodyVar: desc
+        linksVars: [evUrl]
+        recordFields:
+          location: "{location}"
+          name: "{name}"
+          startDate: "{startDate}"
+          url: "{evUrl}"

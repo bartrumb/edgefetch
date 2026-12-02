@@ -19,9 +19,9 @@ Extracts NPR/PBS RSS XML feeds, text.npr.org stories, and NPR/PBS article HTML.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `npr-pbs#twin-0` | hosts: `feeds.npr.org` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `npr-pbs#twin-1` | hosts: `www.pbs.org, pbs.org`, prefix: `/newshour/feeds/rss/` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `npr-pbs` | `*` | `legacy/npr_pbs_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `npr-pbs#twin-0` | hosts: `feeds.npr.org` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `npr-pbs#twin-1` | hosts: `www.pbs.org, pbs.org`, prefix: `/newshour/feeds/rss/` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L213-L238)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `html` | `npr-pbs` | `*` | `legacy/npr_pbs_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2326-L2458)) | Migrate me: `needs-primitive:html-select-all` — Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction. |
 
 ## Fixtures & Testing
 

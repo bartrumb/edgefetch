@@ -5,7 +5,7 @@ Extracts Class 1/2/3 ratings, battery Wh, motor specs, and model specifications 
 
 - **ID:** `us-ebike-oems`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `gazellebikes.com`, `www.gazellebikes.com`, `electra.trekbikes.com`, `bennobikes.com`, `www.bennobikes.com`, `pedegoelectricbikes.com`, `www.pedegoelectricbikes.com`, `serial1.com`, `www.serial1.com`
 
@@ -20,7 +20,7 @@ Extracts Class 1/2/3 ratings, battery Wh, motor specs, and model specifications 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `us-ebike-oems` | `*` | `legacy/us_ebike_oems_html` ([wave3CyclingExtractUSEbikeOEMHTML](../../../wave3_cycling_oems.go#L904-L1039)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `us-ebike-oems` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

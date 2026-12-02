@@ -18,7 +18,7 @@ Structurally detects Magento 2 (text/x-magento-init swatches and bounded product
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `shopware-magento` | `*` | `legacy/shopware_magento_html` ([ExtractShopwareOrMagentoHTML](../../../../catalog/shopware_magento.go#L843-L855)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `shopware-magento` | `*` | `legacy/shopware_magento_html` ([ExtractShopwareOrMagentoHTML](../../../../catalog/shopware_magento.go#L843-L855)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal Shopware 6 and Magento 2 storefront HTML engine with x-magento-init parsing. |
 
 ## Fixtures & Testing
 

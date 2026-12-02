@@ -68,3 +68,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/big_cartel_html
+    justification: "Universal Big Cartel storefront HTML engine with product option matrix extraction."

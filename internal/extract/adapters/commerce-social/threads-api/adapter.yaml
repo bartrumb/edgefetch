@@ -40,3 +40,4 @@ htmlRoutes:
         - threads.com
       exactSegments: false
     uses: legacy/threads_html
+    justification: "Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration."

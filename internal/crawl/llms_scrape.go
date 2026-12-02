@@ -814,6 +814,7 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		task.SessionID = r.Interact.SessionID
 		task.KeepSession = r.Interact.KeepSession
 		task.CloseSession = r.Interact.CloseSession
+		task.IncludeActionScreenshots = r.Interact.IncludeScreenshots
 		task.Actions = r.Interact.Actions
 	}
 

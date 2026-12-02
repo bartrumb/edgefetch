@@ -1,9 +1,12 @@
 package browser
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"image/jpeg"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +57,18 @@ body { margin: 0; font: 16px sans-serif; }
 <button id="sel" onclick="document.getElementById('res').textContent = 'sel=' + event.isTrusted">Go</button>
 <div id="res"></div>
 </body></html>`))
+		case "/xframe":
+			_, _ = w.Write([]byte(`<!doctype html><html><head><style>body { margin: 20px; font: 16px sans-serif; }</style></head><body>
+<button id="before">Before frame</button>
+<iframe id="xfr" src="https://iframe.example.org/embed" style="width:320px;height:90px;border:0;display:block;margin:16px 0"></iframe>
+<button id="after">After frame</button>
+<div id="xout"></div>
+<script>
+window.addEventListener("message", function(ev) {
+  document.getElementById("xout").textContent = String(ev.data || "");
+});
+</script>
+</body></html>`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -61,10 +76,28 @@ body { margin: 0; font: 16px sans-serif; }
 	defer srv.Close()
 	addr := srv.Listener.Addr().String()
 
+	// Second independent local TLS host for true cross-origin OOPIF verification.
+	xOriginSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/embed" {
+			_, _ = w.Write([]byte(`<!doctype html><html><body style="margin:0;padding:12px">
+<button id="xfbtn" onclick="window.parent.postMessage('oopif-trusted=' + event.isTrusted, '*')">Cross-origin btn</button>
+</body></html>`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer xOriginSrv.Close()
+	xOriginAddr := xOriginSrv.Listener.Addr().String()
+
 	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetchTest/2.8", 1, nil)
 	enableNoSandboxOnRestrictedLinuxHost(r)
 	r.extraFlags = []string{"--ignore-certificate-errors"}
-	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+	r.proxyDial = func(ctx context.Context, network, targetAddr string) (net.Conn, error) {
+		host, _, _ := net.SplitHostPort(targetAddr)
+		if strings.EqualFold(host, "iframe.example.org") {
+			return (&net.Dialer{}).DialContext(ctx, network, xOriginAddr)
+		}
 		return (&net.Dialer{}).DialContext(ctx, network, addr)
 	}
 	defer r.Close()
@@ -156,5 +189,56 @@ body { margin: 0; font: 16px sans-serif; }
 	}
 	if got := evalJS(out, 0); got != "sel=true" || out.ActionResults[0].Dispatch != "trusted" {
 		t.Errorf("CHECK 5 click by selector: res=%q dispatch=%q", got, out.ActionResults[0].Dispatch)
+	}
+
+	// 6. Cross-origin OOPIF (served on a second TLS host) + annotated JPEG observe screenshot (drawn in Go, zero DOM edits).
+	xOut, err := run(Task{
+		URL:                      "https://example.com/xframe",
+		WaitForMs:                300,
+		IncludeActionScreenshots: true,
+		Actions:                  []InteractAction{{Type: "observe"}},
+	})
+	if err != nil {
+		t.Fatalf("CHECK 6 cross-origin observe: %v", err)
+	}
+	xsid := xOut.SessionID
+	defer func() { _, _ = r.Execute(context.Background(), Task{SessionID: xsid, CloseSession: true}) }()
+
+	xElements := xOut.ActionResults[0].Elements
+	t.Logf("cross-origin observe output:\n%s", xElements)
+	wantX := strings.Join([]string{
+		`[1] button "Before frame"`,
+		`[2] button "Cross-origin btn"`,
+		`[3] button "After frame"`,
+	}, "\n")
+	if xElements != wantX {
+		t.Fatalf("CHECK 6 cross-origin observe mismatch:\n got:\n%s\nwant:\n%s", xElements, wantX)
+	}
+	if len(xOut.ActionScreenshots) != 1 {
+		t.Fatalf("CHECK 6 expected 1 annotated observe screenshot, got %d", len(xOut.ActionScreenshots))
+	}
+	jpegBytes, decErr := base64.StdEncoding.DecodeString(xOut.ActionScreenshots[0])
+	if decErr != nil {
+		t.Fatalf("CHECK 6 decode observe screenshot base64: %v", decErr)
+	}
+	annotImg, jErr := jpeg.Decode(bytes.NewReader(jpegBytes))
+	if jErr != nil || annotImg.Bounds().Dx() < 100 {
+		t.Fatalf("CHECK 6 decode annotated JPEG failed: err=%v bounds=%v", jErr, annotImg.Bounds())
+	}
+	// Ensure no badge/overlay markup was injected into the DOM.
+	if strings.Contains(xOut.HTML, "ef-badge") || strings.Contains(xOut.HTML, "[2]") {
+		t.Errorf("CHECK 6 DOM must remain untouched by observe annotation")
+	}
+
+	// Click ref 2 inside the cross-origin iframe and confirm event.isTrusted === true reached parent via postMessage.
+	xClickOut, err := run(Task{SessionID: xsid, Actions: []InteractAction{
+		{Type: "click", Ref: 2, WaitMs: 120},
+		{Type: "executeJavascript", Script: `document.getElementById('xout').textContent`},
+	}})
+	if err != nil {
+		t.Fatalf("CHECK 6 click cross-origin ref: %v", err)
+	}
+	if got := evalJS(xClickOut, 0); got != "oopif-trusted=true" || xClickOut.ActionResults[0].Dispatch != "trusted" {
+		t.Errorf("CHECK 6 cross-origin iframe ref click: xout=%q dispatch=%q", got, xClickOut.ActionResults[0].Dispatch)
 	}
 }

@@ -120,11 +120,19 @@ type observeOverlay struct {
 	fullViewport bool
 }
 
+type oopifSnapshot struct {
+	cdpSessionID string
+	frameID      string
+	snap         *domSnapshot
+	ax           map[int64]axInfo
+}
+
 // observeBuilder walks a DOMSnapshot (main document first, child frames inline at their <iframe>) and collects
 // visible, unoccluded interactive elements in document order.
 type observeBuilder struct {
 	snap     *domSnapshot
 	ax       map[int64]axInfo
+	oopifs   map[int64]*oopifSnapshot
 	mainURL  *url.URL
 	vpW, vpH float64
 	mainEnd  []int
@@ -498,6 +506,37 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 				}
 				b.walk(cd, depth+1, x-child.ScrollOffsetX, y-child.ScrollOffsetY, childAnchor, childPaint, seen)
 			}
+		} else if tag == "iframe" && len(b.oopifs) > 0 && depth+1 < observeMaxFrameDepth && w >= 1 && h >= 1 && b.style(d, li, styVisibility) == "visible" {
+			bid := d.Nodes.BackendNodeID[i]
+			if oopif := b.oopifs[bid]; oopif != nil && oopif.snap != nil && len(oopif.snap.Documents) > 0 {
+				childDoc := &oopif.snap.Documents[0]
+				childAnchor, childPaint := anchor, anchorPaint
+				if isMain {
+					childAnchor, childPaint = i, paint
+				}
+				cb := &observeBuilder{
+					snap:     oopif.snap,
+					ax:       oopif.ax,
+					mainURL:  b.mainURL,
+					vpW:      b.vpW,
+					vpH:      b.vpH,
+					mainEnd:  b.mainEnd,
+					overlays: b.overlays,
+				}
+				cb.walk(0, depth+1, x-childDoc.ScrollOffsetX, y-childDoc.ScrollOffsetY, childAnchor, childPaint, make(map[int]bool, len(oopif.snap.Documents)))
+				b.total += cb.total
+				for _, cel := range cb.out {
+					if len(b.out) >= observeMaxElements {
+						break
+					}
+					cel.ref.cdpSessionID = oopif.cdpSessionID
+					cel.ref.iframeBackendNodeID = bid
+					if cel.ref.frameID == "" {
+						cel.ref.frameID = oopif.frameID
+					}
+					b.out = append(b.out, cel)
+				}
+			}
 		}
 	}
 }
@@ -626,18 +665,35 @@ func indexAXNodes(nodes []axNode, into map[int64]axInfo) {
 // buildObservation turns a DOM snapshot plus AX info into numbered lines and the ref map. It is pure (no CDP) so it
 // can be unit-tested directly.
 func buildObservation(snap *domSnapshot, ax map[int64]axInfo, vpW, vpH float64) (lines string, refs map[int]elementRef, total int) {
-	b := &observeBuilder{snap: snap, ax: ax, vpW: vpW, vpH: vpH}
+	lines, refs, _, total = buildObservationWithOOPIFs(snap, ax, nil, vpW, vpH)
+	return lines, refs, total
+}
+
+func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs map[int64]*oopifSnapshot, vpW, vpH float64) (lines string, refs map[int]elementRef, boxes []observeBadgeBox, total int) {
+	b := &observeBuilder{snap: snap, ax: ax, oopifs: oopifs, vpW: vpW, vpH: vpH}
+	var rootScrollX, rootScrollY float64
 	if len(snap.Documents) > 0 {
+		rootScrollX = snap.Documents[0].ScrollOffsetX
+		rootScrollY = snap.Documents[0].ScrollOffsetY
 		if u, err := url.Parse(b.str(snap.Documents[0].DocumentURL)); err == nil {
 			b.mainURL = u
 		}
 		b.walk(0, 0, 0, 0, 0, -1, make(map[int]bool, len(snap.Documents)))
 	}
 	refs = make(map[int]elementRef, len(b.out))
+	boxes = make([]observeBadgeBox, 0, len(b.out))
 	var sb strings.Builder
 	for k, el := range b.out {
-		refs[k+1] = el.ref
-		sb.WriteString(el.line(k + 1))
+		refNum := k + 1
+		refs[refNum] = el.ref
+		boxes = append(boxes, observeBadgeBox{
+			ref: refNum,
+			x:   el.x - rootScrollX,
+			y:   el.y - rootScrollY,
+			w:   el.w,
+			h:   el.h,
+		})
+		sb.WriteString(el.line(refNum))
 		sb.WriteByte('\n')
 	}
 	if b.total > len(b.out) {
@@ -646,12 +702,96 @@ func buildObservation(snap *domSnapshot, ax map[int64]axInfo, vpW, vpH float64) 
 	if b.total == 0 {
 		sb.WriteString("(no visible interactive elements)\n")
 	}
-	return strings.TrimRight(sb.String(), "\n"), refs, b.total
+	return strings.TrimRight(sb.String(), "\n"), refs, boxes, b.total
 }
 
-// observePage captures the DOM snapshot + accessibility trees, numbers the visible interactive elements, and
-// replaces the session's ref map.
-func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (string, int, error) {
+func captureOOPIFSnapshotsForObserve(ctx context.Context, cdp *cdpConn, sess *retainedSession, mainSnap *domSnapshot) map[int64]*oopifSnapshot {
+	if sess == nil || mainSnap == nil || len(mainSnap.Documents) == 0 {
+		return nil
+	}
+	oopifMap := sess.snapshotOOPIFSessions()
+	if len(oopifMap) == 0 {
+		return nil
+	}
+	byFrameID := make(map[string]*oopifSnapshot, len(oopifMap))
+	var capturedList []*oopifSnapshot
+	count := 0
+	for targetOrFrameID, childSID := range oopifMap {
+		if count >= observeMaxAXFrames || childSID == "" {
+			break
+		}
+		count++
+		var childSnap domSnapshot
+		if err := cdp.call(ctx, childSID, "DOMSnapshot.captureSnapshot", map[string]any{
+			"computedStyles":    observeComputedStyles,
+			"includePaintOrder": true,
+			"includeDOMRects":   true,
+		}, &childSnap); err != nil || len(childSnap.Documents) == 0 {
+			continue
+		}
+		childAX := make(map[int64]axInfo)
+		var tree struct {
+			Nodes []axNode `json:"nodes"`
+		}
+		if err := cdp.call(ctx, childSID, "Accessibility.getFullAXTree", map[string]any{}, &tree); err == nil {
+			indexAXNodes(tree.Nodes, childAX)
+		}
+		fid := targetOrFrameID
+		if childSnap.Documents[0].FrameID >= 0 && childSnap.Documents[0].FrameID < len(childSnap.Strings) {
+			if s := childSnap.Strings[childSnap.Documents[0].FrameID]; s != "" {
+				fid = s
+			}
+		}
+		entry := &oopifSnapshot{cdpSessionID: childSID, frameID: fid, snap: &childSnap, ax: childAX}
+		byFrameID[fid] = entry
+		byFrameID[targetOrFrameID] = entry
+		capturedList = append(capturedList, entry)
+	}
+	if len(capturedList) == 0 {
+		return nil
+	}
+
+	d0 := &mainSnap.Documents[0]
+	contentDoc := rareStringMap(d0.Nodes.ContentDocumentIndex)
+	var iframeBackendIDs []int64
+	for i := 0; i < len(d0.Nodes.NodeName) && i < len(d0.Nodes.BackendNodeID); i++ {
+		ni := d0.Nodes.NodeName[i]
+		if ni < 0 || ni >= len(mainSnap.Strings) || !strings.EqualFold(mainSnap.Strings[ni], "iframe") {
+			continue
+		}
+		if _, sameOrigin := contentDoc[i]; sameOrigin {
+			continue
+		}
+		if bid := d0.Nodes.BackendNodeID[i]; bid > 0 {
+			iframeBackendIDs = append(iframeBackendIDs, bid)
+		}
+	}
+	if len(iframeBackendIDs) == 0 {
+		return nil
+	}
+
+	out := make(map[int64]*oopifSnapshot, len(iframeBackendIDs))
+	for _, bid := range iframeBackendIDs {
+		var desc struct {
+			Node struct {
+				FrameID string `json:"frameId"`
+			} `json:"node"`
+		}
+		if err := cdp.call(ctx, sess.cdpSessionID, "DOM.describeNode", map[string]any{"backendNodeId": bid}, &desc); err == nil && desc.Node.FrameID != "" {
+			if matched := byFrameID[desc.Node.FrameID]; matched != nil {
+				out[bid] = matched
+			}
+		}
+	}
+	if len(out) == 0 && len(iframeBackendIDs) == 1 && len(capturedList) == 1 {
+		out[iframeBackendIDs[0]] = capturedList[0]
+	}
+	return out
+}
+
+// observePage captures the DOM snapshot + accessibility trees (including attached cross-origin OOPIFs), numbers the
+// visible interactive elements, and replaces the session's ref map.
+func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (string, []observeBadgeBox, int, error) {
 	sid := sess.cdpSessionID
 	var snap domSnapshot
 	if err := cdp.call(ctx, sid, "DOMSnapshot.captureSnapshot", map[string]any{
@@ -659,7 +799,7 @@ func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (stri
 		"includePaintOrder": true,
 		"includeDOMRects":   true,
 	}, &snap); err != nil {
-		return "", 0, fmt.Errorf("observe snapshot: %w", err)
+		return "", nil, 0, fmt.Errorf("observe snapshot: %w", err)
 	}
 	ax := make(map[int64]axInfo)
 	frames := 0
@@ -684,12 +824,13 @@ func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (stri
 		frames++
 		if err := cdp.call(ctx, sid, "Accessibility.getFullAXTree", params, &tree); err != nil {
 			if ctx.Err() != nil {
-				return "", 0, ctx.Err()
+				return "", nil, 0, ctx.Err()
 			}
 			continue // degrade to DOM-derived roles and names
 		}
 		indexAXNodes(tree.Nodes, ax)
 	}
+	oopifs := captureOOPIFSnapshotsForObserve(ctx, cdp, sess, &snap)
 	sess.mu.Lock()
 	vpW, vpH := float64(sess.viewportWidth), float64(sess.viewportHeight)
 	sess.mu.Unlock()
@@ -699,7 +840,7 @@ func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (stri
 	if vpH <= 0 {
 		vpH = 900
 	}
-	lines, refs, total := buildObservation(&snap, ax, vpW, vpH)
+	lines, refs, boxes, total := buildObservationWithOOPIFs(&snap, ax, oopifs, vpW, vpH)
 	sess.setElementRefs(refs)
-	return lines, total, nil
+	return lines, boxes, total, nil
 }

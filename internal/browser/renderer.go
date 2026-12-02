@@ -78,6 +78,7 @@ type InteractAction struct {
 	Direction    string `json:"direction,omitempty"`    // "down" (default) or "up" for scroll
 	Script       string `json:"script,omitempty"`       // JS snippet for executeJavascript
 	FullPage     bool   `json:"fullPage,omitempty"`     // Full-page capture for screenshot action
+	Screenshot   bool   `json:"screenshot,omitempty"`   // Capture annotated JPEG screenshot on `observe` action
 	URL          string `json:"url,omitempty"`          // HTTPS target for navigate
 	WaitMs       int    `json:"waitMs,omitempty"`       // Milliseconds to pause after or during "wait"
 	Milliseconds int    `json:"milliseconds,omitempty"` // Firecrawl alias for WaitMs
@@ -124,23 +125,24 @@ type CapturedJSONResponse struct {
 
 // Task describes a browser render or interaction request.
 type Task struct {
-	URL                string
-	UserAgent          string
-	AcceptLanguage     string
-	Headers            map[string]string
-	Mobile             bool
-	ViewportWidth      int
-	ViewportHeight     int
-	WaitForMs          int
-	WaitSelector       string
-	Screenshot         bool
-	ScreenshotFullPage bool
-	ScreenshotQuality  int
-	BlockTrackers      *bool // nil defaults to true when a tracker list is loaded on Renderer; false disables for this Task
-	Actions            []InteractAction
-	SessionID          string // Optional existing session to resume
-	KeepSession        bool   // Retain tab open for follow-up `interact` calls
-	CloseSession       bool   // Close `SessionID` immediately after or without running actions
+	URL                      string
+	UserAgent                string
+	AcceptLanguage           string
+	Headers                  map[string]string
+	Mobile                   bool
+	ViewportWidth            int
+	ViewportHeight           int
+	WaitForMs                int
+	WaitSelector             string
+	Screenshot               bool
+	ScreenshotFullPage       bool
+	ScreenshotQuality        int
+	BlockTrackers            *bool // nil defaults to true when a tracker list is loaded on Renderer; false disables for this Task
+	Actions                  []InteractAction
+	SessionID                string // Optional existing session to resume
+	KeepSession              bool   // Retain tab open for follow-up `interact` calls
+	CloseSession             bool   // Close `SessionID` immediately after or without running actions
+	IncludeActionScreenshots bool   // Capture & forward action screenshots (including ref-annotated JPEG on `observe`)
 }
 
 // Output holds the rendered DOM, HTTP metadata, screenshot, action outputs, and optional session handle.
@@ -225,6 +227,75 @@ type retainedSession struct {
 	lastHeaders                 http.Header
 	elementRefs                 map[int]elementRef // `observe` ref -> backendNodeId (cleared on top-level commit, frame commit/detach, or next observe)
 	elementRefsEpoch            int                // incremented by every `observe`; > 0 means refs were issued at least once
+	oopifSessions               map[string]string  // cross-origin iframe targetId/frameId -> flattened child CDP sessionId (bounded <= 64)
+}
+
+func (s *retainedSession) noteOOPIFAttached(targetID, childSID string) {
+	if s == nil || targetID == "" || childSID == "" {
+		return
+	}
+	s.mu.Lock()
+	if s.oopifSessions == nil {
+		s.oopifSessions = make(map[string]string)
+	}
+	if len(s.oopifSessions) < 64 {
+		s.oopifSessions[targetID] = childSID
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) noteOOPIFDetached(targetID, childSID string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if targetID != "" && s.oopifSessions != nil {
+		if sid := s.oopifSessions[targetID]; sid != "" {
+			s.dropElementRefsForCDPSessionLocked(sid)
+		}
+		delete(s.oopifSessions, targetID)
+		s.dropElementRefsForFrameLocked(targetID)
+	}
+	if childSID != "" {
+		for k, v := range s.oopifSessions {
+			if v == childSID {
+				delete(s.oopifSessions, k)
+				s.dropElementRefsForFrameLocked(k)
+			}
+		}
+		s.dropElementRefsForCDPSessionLocked(childSID)
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) isOOPIFSession(cdpSID string) bool {
+	if s == nil || cdpSID == "" {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, v := range s.oopifSessions {
+		if v == cdpSID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *retainedSession) snapshotOOPIFSessions() map[string]string {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.oopifSessions) == 0 {
+		return nil
+	}
+	cp := make(map[string]string, len(s.oopifSessions))
+	for k, v := range s.oopifSessions {
+		cp[k] = v
+	}
+	return cp
 }
 
 func canonicalURLOrigin(rawURL string) string {
@@ -402,6 +473,41 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 			case <-cdp.closeCh:
 				return
 			case ev := <-obsEvents:
+				if ev.Method == "Target.attachedToTarget" && (ev.SessionID == cdpSID || s.isOOPIFSession(ev.SessionID)) {
+					var att struct {
+						SessionID  string `json:"sessionId"`
+						TargetInfo struct {
+							TargetID string `json:"targetId"`
+							Type     string `json:"type"`
+						} `json:"targetInfo"`
+					}
+					if json.Unmarshal(ev.Params, &att) == nil && att.SessionID != "" && att.TargetInfo.TargetID != "" && att.TargetInfo.Type == "iframe" {
+						s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
+						go func(childSID string) {
+							ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
+							defer ecancel()
+							_ = cdp.call(ectx, childSID, "Page.enable", nil, nil)
+							_ = cdp.call(ectx, childSID, "DOM.enable", nil, nil)
+							_ = cdp.call(ectx, childSID, "Runtime.enable", nil, nil)
+							_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
+								"autoAttach":             true,
+								"waitForDebuggerOnStart": false,
+								"flatten":                true,
+							}, nil)
+						}(att.SessionID)
+					}
+					continue
+				}
+				if ev.Method == "Target.detachedFromTarget" && (ev.SessionID == cdpSID || s.isOOPIFSession(ev.SessionID)) {
+					var det struct {
+						SessionID string `json:"sessionId"`
+						TargetID  string `json:"targetId"`
+					}
+					if json.Unmarshal(ev.Params, &det) == nil {
+						s.noteOOPIFDetached(det.TargetID, det.SessionID)
+					}
+					continue
+				}
 				if ev.SessionID != cdpSID {
 					continue
 				}
@@ -2423,6 +2529,11 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		_ = cdp.call(ctx, sess.cdpSessionID, "Network.enable", nil, nil)
 		_ = cdp.call(ctx, sess.cdpSessionID, "Runtime.enable", nil, nil)
 		sess.startEventObserver(cdp)
+		_ = cdp.call(ctx, sess.cdpSessionID, "Target.setAutoAttach", map[string]any{
+			"autoAttach":             true,
+			"waitForDebuggerOnStart": false,
+			"flatten":                true,
+		}, nil)
 		sess.seedFrameTree(ctx, cdp)
 
 		if task.Mobile || task.ViewportWidth > 0 || task.ViewportHeight > 0 {
@@ -2568,6 +2679,9 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		actionResults = make([]ActionResult, 0, len(task.Actions))
 	}
 	for i, act := range task.Actions {
+		if task.IncludeActionScreenshots && strings.EqualFold(strings.TrimSpace(act.Type), "observe") {
+			act.Screenshot = true
+		}
 		ar, err := r.runActionStep(ctx, cdp, sess, events, i, act, &actionScreenshots, &actionScrapes, &jsReturns, &pdfBase64)
 		if err != nil {
 			stErr, hErr := sess.snapshotResponseMeta()
@@ -3434,17 +3548,17 @@ func (r *Renderer) runActionStep(
 		checkedIdx := 0
 		legacyJS := act.All && act.Ref <= 0
 		if !legacyJS {
-			objID, legacy, rErr := resolveActionObject(ctx, cdp, sess, act)
+			tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
 			switch {
 			case rErr != nil:
 				return ActionResult{}, fmt.Errorf("click %s: %w", targetLabel(act), rErr)
-			case legacy:
+			case tgt.legacy:
 				legacyJS = true
 			default:
-				if act.Ref <= 0 {
-					defer releaseActionObjects(context.WithoutCancel(ctx), cdp, sess.cdpSessionID)
+				if act.Ref <= 0 || tgt.cdpSessionID != sess.cdpSessionID {
+					defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
 				}
-				mode, cErr := pointerOnObject(ctx, cdp, sess, objID, true)
+				mode, cErr := pointerOnObject(ctx, cdp, sess, tgt, true)
 				if cErr != nil {
 					return ActionResult{}, fmt.Errorf("click %s: %w", targetLabel(act), cErr)
 				}
@@ -3491,36 +3605,61 @@ func (r *Renderer) runActionStep(
 		if strings.TrimSpace(act.Selector) == "" && act.Ref <= 0 {
 			return ActionResult{}, errors.New("hover action requires selector or ref")
 		}
-		objID, legacy, rErr := resolveActionObject(ctx, cdp, sess, act)
-		if rErr == nil && legacy {
+		tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
+		if rErr == nil && tgt.legacy {
 			rErr = errors.New("element could not be resolved")
 		}
 		if rErr != nil {
 			return ActionResult{}, fmt.Errorf("hover %s: %w", targetLabel(act), rErr)
 		}
-		if act.Ref <= 0 {
-			defer releaseActionObjects(context.WithoutCancel(ctx), cdp, sess.cdpSessionID)
+		if act.Ref <= 0 || tgt.cdpSessionID != sess.cdpSessionID {
+			defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
 		}
-		mode, hErr := pointerOnObject(ctx, cdp, sess, objID, false)
+		mode, hErr := pointerOnObject(ctx, cdp, sess, tgt, false)
 		if hErr != nil {
 			return ActionResult{}, fmt.Errorf("hover %s: %w", targetLabel(act), hErr)
 		}
 		dispatchMode = mode
 
 	case "observe":
-		lines, total, oErr := observePage(ctx, cdp, sess)
+		lines, boxes, total, oErr := observePage(ctx, cdp, sess)
 		if oErr != nil {
 			return ActionResult{}, oErr
 		}
 		observeLines, observeTotal = lines, total
+		if act.Screenshot && actionScreenshots != nil {
+			rawJPEG, sErr := captureBoundedScreenshot(ctx, cdp, sess, false, 80)
+			if sErr != nil {
+				return ActionResult{}, fmt.Errorf("capture observe screenshot: %w", sErr)
+			}
+			if rawJPEG != "" {
+				sess.mu.Lock()
+				vpW, vpH := float64(sess.viewportWidth), float64(sess.viewportHeight)
+				sess.mu.Unlock()
+				if vpW <= 0 {
+					vpW = 1366
+				}
+				if vpH <= 0 {
+					vpH = 900
+				}
+				annotated, aErr := annotateObserveScreenshotJPEG(rawJPEG, boxes, vpW, vpH)
+				if aErr != nil {
+					return ActionResult{}, aErr
+				}
+				*actionScreenshots = append(*actionScreenshots, annotated)
+			}
+		}
 
 	case "write":
 		if act.Ref > 0 {
-			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
 			if rErr != nil {
 				return ActionResult{}, fmt.Errorf("write %s: %w", targetLabel(act), rErr)
 			}
-			if _, fErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.focus(); return "ok"; }`); fErr != nil {
+			if tgt.cdpSessionID != sess.cdpSessionID {
+				defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
+			}
+			if _, fErr := callObjectFunction(ctx, cdp, tgt.cdpSessionID, tgt.objectID, `function() { this.focus(); return "ok"; }`); fErr != nil {
 				return ActionResult{}, fmt.Errorf("write %s: %w", targetLabel(act), fErr)
 			}
 		}
@@ -3532,11 +3671,14 @@ func (r *Renderer) runActionStep(
 
 	case "fill", "type", "select":
 		if act.Ref > 0 {
-			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
 			if rErr != nil {
 				return ActionResult{}, fmt.Errorf("%s %s: %w", kind, targetLabel(act), rErr)
 			}
-			if _, fErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, fillObjectFn, effectiveVal); fErr != nil {
+			if tgt.cdpSessionID != sess.cdpSessionID {
+				defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
+			}
+			if _, fErr := callObjectFunction(ctx, cdp, tgt.cdpSessionID, tgt.objectID, fillObjectFn, effectiveVal); fErr != nil {
 				return ActionResult{}, fmt.Errorf("%s %s: %w", kind, targetLabel(act), fErr)
 			}
 			break
@@ -3568,11 +3710,14 @@ func (r *Renderer) runActionStep(
 		tracker := newActionNavTracker(sess)
 		checkedIdx := 0
 		if act.Ref > 0 {
-			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
 			if rErr != nil {
 				return ActionResult{}, fmt.Errorf("press %s: %w", targetLabel(act), rErr)
 			}
-			_, _ = callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.focus(); return "ok"; }`)
+			if tgt.cdpSessionID != sess.cdpSessionID {
+				defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
+			}
+			_, _ = callObjectFunction(ctx, cdp, tgt.cdpSessionID, tgt.objectID, `function() { this.focus(); return "ok"; }`)
 		} else if strings.TrimSpace(act.Selector) != "" {
 			_, _ = evalString(ctx, cdp, sess.cdpSessionID, fmt.Sprintf(`(() => { document.querySelector(%s)?.focus(); return "ok"; })()`, string(selJSON)))
 		}
@@ -3674,11 +3819,14 @@ func (r *Renderer) runActionStep(
 			dirSign = -1
 		}
 		if act.Ref > 0 {
-			objID, _, rErr := resolveActionObject(ctx, cdp, sess, act)
+			tgt, rErr := resolveActionTarget(ctx, cdp, sess, act)
 			if rErr != nil {
 				return ActionResult{}, fmt.Errorf("scroll %s: %w", targetLabel(act), rErr)
 			}
-			_, _ = callObjectFunction(ctx, cdp, sess.cdpSessionID, objID, `function() { this.scrollIntoView({ behavior: "instant", block: "center" }); return "ok"; }`)
+			if tgt.cdpSessionID != sess.cdpSessionID {
+				defer releaseActionObjects(context.WithoutCancel(ctx), cdp, tgt.cdpSessionID)
+			}
+			_, _ = callObjectFunction(ctx, cdp, tgt.cdpSessionID, tgt.objectID, `function() { this.scrollIntoView({ behavior: "instant", block: "center" }); return "ok"; }`)
 		} else if strings.TrimSpace(act.Selector) != "" {
 			_, _ = evalString(ctx, cdp, sess.cdpSessionID, fmt.Sprintf(`(() => { document.querySelector(%s)?.scrollIntoView({ behavior: "instant", block: "center" }); return "ok"; })()`, string(selJSON)))
 		} else {

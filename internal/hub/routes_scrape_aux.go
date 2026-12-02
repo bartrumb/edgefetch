@@ -275,6 +275,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 
 	closeReq := boolField(payload["close"]) || boolField(payload["closeSession"])
 	keepReq := boolField(payload["keepSession"])
+	includeShots := boolField(payload["includeScreenshots"])
 	rawURL := strings.TrimSpace(strField(payload["url"]))
 	now := time.Now()
 
@@ -327,10 +328,11 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		URL: scrapeURL, RenderMode: "always", Actions: actions, Target: strField(payload["target"]), Site: pinnedSite,
 		skipRouteSpan: true,
 		interactSpec: &crawl.InteractSpec{
-			SessionID:    backendSID,
-			KeepSession:  keepReq && !closeReq,
-			CloseSession: closeReq,
-			Actions:      actions,
+			SessionID:          backendSID,
+			KeepSession:        keepReq && !closeReq,
+			CloseSession:       closeReq,
+			IncludeScreenshots: includeShots,
+			Actions:            actions,
 		},
 	}, hdr, ownerID)
 	statusOut = st

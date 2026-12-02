@@ -132,11 +132,11 @@ iframe { width: 360px; height: 90px; border: 1px solid #94a3b8; display: block; 
 
 	// PART 1: Annotated JPEG vs DOM getBoundingClientRect() across 3 live pages.
 	type domRect struct {
-		ID         string  `json:"id"`
-		X          float64 `json:"x"`
-		Y          float64 `json:"y"`
-		W          float64 `json:"w"`
-		H          float64 `json:"h"`
+		ID string  `json:"id"`
+		X  float64 `json:"x"`
+		Y  float64 `json:"y"`
+		W  float64 `json:"w"`
+		H  float64 `json:"h"`
 	}
 	pages := []struct {
 		name        string

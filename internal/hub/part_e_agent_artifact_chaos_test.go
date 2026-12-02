@@ -282,7 +282,7 @@ func TestPartE50AgentRunsInjectedErrorsAndTimeoutsZeroSessionLeaks(t *testing.T)
 				return crawl.Result{
 					URL: rq.URL, FinalURL: rq.URL,
 					Status: http.StatusUnprocessableEntity, Outcome: classify.OutcomeError,
-					Problem: "interact action 0 (click): selector #missing not found",
+					Problem:  "interact action 0 (click): selector #missing not found",
 					Rendered: true, SessionID: sidForRun,
 				}
 			}

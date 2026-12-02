@@ -155,19 +155,28 @@ func getCachedLinearRegex(pattern string) *regexp.Regexp {
 	return compiled
 }
 
-func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions) (*stage1Result, bool) {
+func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool) {
 	var hs HTMLSourceSpec
 	if spec != nil {
 		hs = *spec
 	}
 	var host string
-	if u, err := url.Parse(input.URL); err == nil {
+	if vc != nil {
+		if u := vc.getURL(); u != nil {
+			host = strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+		}
+	} else if u, err := url.Parse(input.URL); err == nil {
 		host = strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
+	}
+	var cachedDoc *htmlDoc
+	if vc != nil && vc.hasDoc {
+		cachedDoc = vc.doc
 	}
 	hctx := &htmlReadContext{
 		rawHTML:        input.Body,
 		baseURL:        input.URL,
 		host:           host,
+		doc:            cachedDoc,
 		htmlToMD:       opts.HTMLToMarkdown,
 		currentMD:      input.CurrentMarkdown,
 		getCurrentMD:   input.GetCurrentMarkdown,
@@ -189,7 +198,12 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions) (*st
 	}
 
 	if len(hs.JSONLdTypes) > 0 {
-		ldList := extractJSONLDObjects(input.Body, 100)
+		var ldList []map[string]any
+		if vc != nil {
+			ldList = vc.getJSONLD()
+		} else {
+			ldList = extractJSONLDObjects(input.Body, 100)
+		}
 		lowerTypes := make([]string, len(hs.JSONLdTypes))
 		for i, t := range hs.JSONLdTypes {
 			lowerTypes[i] = strings.ToLower(t)

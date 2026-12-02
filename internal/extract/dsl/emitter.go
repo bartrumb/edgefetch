@@ -18,10 +18,10 @@ import (
 // Execute runs the complete 3-stage bounded `dsl: 2` pipeline (`Stage 1 Readers -> Stage 2 Ops -> Stage 3 Sanitized Emitter`)
 // and returns the unconditionally sanitized `*Document` and `true` when extraction succeeds, or `(nil, false)` otherwise.
 func Execute(spec Spec, input Input, opts ExecuteOptions) (*Document, bool) {
-	return executeWithDepth(spec, input, opts, 0)
+	return executeWithDepth(spec, input, opts, 0, nil)
 }
 
-func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*Document, bool) {
+func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc *variantEvalCache) (*Document, bool) {
 	if depth > 4 {
 		return nil, false
 	}
@@ -39,30 +39,35 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 			}
 		}
 		input.Params = cloned
-	} else if input.Params == nil {
-		input.Params = map[string]string{}
+		vc = &variantEvalCache{input: input}
+	} else {
+		if input.Params == nil {
+			input.Params = map[string]string{}
+		}
+		if vc == nil {
+			vc = &variantEvalCache{input: input}
+		}
 	}
 
 	// 1. Multi-shape dispatch (`variants`, max 8 branches).
 	if len(spec.Variants) > 0 {
-		vc := &variantEvalCache{input: input}
 		capVars := minInt(len(spec.Variants), MaxVariants)
 		for i := 0; i < capVars; i++ {
 			v := spec.Variants[i]
 			if matchesShapePredicate(v.When, vc) {
-				return executeWithDepth(v.Spec, input, opts, depth+1)
+				return executeWithDepth(v.Spec, input, opts, depth+1, vc)
 			}
 		}
 		if spec.Source.Kind == "" {
 			if spec.Fallback != nil {
-				return executeWithDepth(*spec.Fallback, input, opts, depth+1)
+				return executeWithDepth(*spec.Fallback, input, opts, depth+1, vc)
 			}
 			return nil, false
 		}
 	}
 
 	// 2. Pre-parse guards (64 KiB probe + negative HTML shell guard).
-	if !evalPreParseGuard(input, spec.Guard, spec.Source.Kind) {
+	if !evalPreParseGuard(input, spec.Guard, spec.Source.Kind, vc) {
 		return nil, false
 	}
 
@@ -71,9 +76,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 	var tryFallback, ok bool
 	switch spec.Source.Kind {
 	case "json", "":
-		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON)
+		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, vc)
 	case "html":
-		s1, ok = readHTMLSource(input, spec.Source.HTML, opts)
+		s1, ok = readHTMLSource(input, spec.Source.HTML, opts, vc)
+		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc {
+			vc.hasDoc = true
+			vc.doc = s1.htmlCtx.doc
+		}
 	case "hydration":
 		s1, ok = readHydrationSource(input, spec.Source.Hydration)
 	case "xml":
@@ -88,7 +97,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 
 	if !ok || s1 == nil {
 		if tryFallback && spec.Fallback != nil {
-			return executeWithDepth(*spec.Fallback, input, opts, depth+1)
+			return executeWithDepth(*spec.Fallback, input, opts, depth+1, vc)
 		}
 		return nil, false
 	}
@@ -102,7 +111,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 	// 4. Post-parse guards (JSON error envelope, required fields, field equals, array item gate).
 	if !evalPostParseGuard(s1.rootObj, spec.Guard) {
 		if spec.Fallback != nil {
-			return executeWithDepth(*spec.Fallback, input, opts, depth+1)
+			return executeWithDepth(*spec.Fallback, input, opts, depth+1, vc)
 		}
 		return nil, false
 	}
@@ -479,9 +488,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 		sliced := rawArr[:lim]
 
 		secItemVarKeys := sortedMapKeys(sec.ItemVars)
+		secRecordKeys := sortedMapKeys(sec.RecordFields)
 		evalRowMap := func(itemObj map[string]any, idx int) (map[string]string, map[string]bool) {
+			if len(secItemVarKeys) == 0 {
+				return map[string]string{"index1": strconv.Itoa(idx + 1)}, nil
+			}
 			itemMap := make(map[string]string, len(sec.ItemVars)+1)
-			itemComposed := make(map[string]bool, len(sec.ItemVars))
+			var itemComposed map[string]bool
 			itemMap["index1"] = strconv.Itoa(idx + 1)
 			rowVisiting := make(map[string]bool, len(sec.ItemVars))
 			var rowLookup func(string) string
@@ -507,14 +520,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 					delete(rowVisiting, k)
 					itemMap[k] = v
 					if comp {
+						if itemComposed == nil {
+							itemComposed = make(map[string]bool, len(sec.ItemVars))
+						}
 						itemComposed[k] = true
 					}
 					return v
-				}
-				if len(sec.ItemVars) == 0 {
-					if v, hasField := itemObj[k]; hasField {
-						return ScalarToString(v)
-					}
 				}
 				return lookup(k)
 			}
@@ -526,7 +537,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 
 		// Helper to render a slice of rows as a GFM `Columns` table or bullet list (reused by `GroupBy`!).
 		renderTableRows := func(subset []map[string]any) ([][]string, int) {
-			var rows [][]string
+			rows := make([][]string, 0, len(subset))
 			for i, itemObj := range subset {
 				itemMap, itemComposed := evalRowMap(itemObj, i)
 				rowLookup := func(k string) string {
@@ -545,16 +556,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 				}
 				isRowComposed := func(k string) bool {
 					if _, has := itemMap[k]; has {
-						return itemComposed[k]
+						return itemComposed != nil && itemComposed[k]
 					}
 					return isTopComposed(k)
 				}
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(rowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
+				if len(secRecordKeys) > 0 {
+					rec := make(map[string]any, len(secRecordKeys))
+					for _, rk := range secRecordKeys {
 						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
 						if val != "" || sec.KeepEmptyRecordFields {
 							rec[rk] = val

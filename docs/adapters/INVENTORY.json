@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 81,
       "functions": 2939,
-      "loc": 172563,
-      "bytes": 5213945
+      "loc": 172565,
+      "bytes": 5214162
     },
     "catalogPackageStats": {
       "files": 20,

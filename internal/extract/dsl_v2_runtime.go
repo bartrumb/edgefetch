@@ -527,10 +527,12 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		HTMLToMarkdown: htmlToMD,
 		Sanitizer:      hooks,
 	})
-	if !ok || v2Doc == nil {
+	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil, false
 	}
-	return sanitizeDeclarativeFormattedDocGo(&DeclarativeFormattedDoc{
+	// Stage 3 (`dsl.Execute`) already ran `SanitizeScrapedMeta`, `escapeDangerousRawHTMLOutsideFencesDeclGo`,
+	// `enforceStandaloneMetaInvariants` on `Records`, and `isSafePublicHTTPSFeedURL` on `Links`.
+	return &DeclarativeFormattedDoc{
 		Title:         v2Doc.Title,
 		Description:   v2Doc.Description,
 		Author:        v2Doc.Author,
@@ -542,7 +544,7 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		Returned:      v2Doc.Returned,
 		Truncated:     v2Doc.Truncated,
 		NextCursor:    v2Doc.NextCursor,
-	})
+	}, true
 }
 
 func executeDSLV2HTMLRouteGo(

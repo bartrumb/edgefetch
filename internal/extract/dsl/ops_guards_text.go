@@ -320,12 +320,26 @@ func CheckNegativeJSONError(rootObj map[string]any) bool {
 	return true
 }
 
-func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string) bool {
+func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variantEvalCache) bool {
 	if g == nil {
 		return true
 	}
-	if len(g.RequireAnyProbe) > 0 && !CheckRequireAnyProbe(input.Body, g.RequireAnyProbe) {
-		return false
+	if len(g.RequireAnyProbe) > 0 {
+		if vc != nil {
+			low := vc.getLowerProbe64K()
+			matched := false
+			for _, nd := range g.RequireAnyProbe {
+				if nd != "" && strings.Contains(low, asciiLowerString(nd)) {
+					matched = true
+					break
+				}
+			}
+			if !matched {
+				return false
+			}
+		} else if !CheckRequireAnyProbe(input.Body, g.RequireAnyProbe) {
+			return false
+		}
 	}
 	if g.RejectNegativeShell && (sourceKind == "html" || sourceKind == "hydration" || isLikelyHTMLSoft404(input.Body)) {
 		if CheckNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions) {

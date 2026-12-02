@@ -13,6 +13,7 @@ exampleUrls:
   - "https://fred.stlouisfed.org/series/GDP"
   - "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json"
   - "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"
+dsl: 2
 
 routes:
   - match:
@@ -28,7 +29,470 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/fred_json
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: observations
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - error_code
+                - error_message
+            source:
+              kind: json
+            vars:
+              sidFromQuery:
+                queryParams: [ series_id ]
+                sliceMax: 160
+              sid:
+                coalesceVars: [ seriesId ]
+                fallbackVar: sidFromQuery
+              units:
+                paths: [ units ]
+                sliceMax: 64
+                trim: true
+              obsStart:
+                paths: [ observation_start ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              obsEnd:
+                paths: [ observation_end ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              obsStartOrQ:
+                coalesceVars: [ obsStart ]
+                default: "?"
+              obsEndOrQ:
+                coalesceVars: [ obsEnd ]
+                default: "?"
+              window:
+                template: "{obsStartOrQ} to {obsEndOrQ}"
+                whenAnyVars: [ obsStart, obsEnd ]
+              seriesUrl:
+                template: "https://fred.stlouisfed.org/series/{sid}"
+                whenVars: [ sid ]
+            emit:
+              titleTemplate: "FRED Series {sid} Observations"
+              titleWhenVar: sid
+              titleFallbackTemplate: "FRED Economic Observations"
+              publishedTimeVar: obsEnd
+              linksVars: [ seriesUrl ]
+              bullets:
+                - label: Series ID
+                  template: "`{sid}`"
+                  whenVar: sid
+                - label: Units
+                  template: "{units}"
+                  whenVar: units
+                - label: Window
+                  template: "{window}"
+                  whenVar: window
+                - label: Observations
+                  template: "{_returned} returned of {_total}"
+              sections:
+                - heading: Observations
+                  arrayPath: observations
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasObs
+                  itemVars:
+                    dtNorm:
+                      paths: [ date ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    dtRaw:
+                      paths: [ date ]
+                      sliceMax: 32
+                      trim: true
+                    dateVal:
+                      coalesceVars: [ dtNorm, dtRaw ]
+                    val:
+                      paths: [ value ]
+                      sliceMax: 64
+                      trim: true
+                    hasObs:
+                      coalesceVars: [ dateVal, val ]
+                    rtStart:
+                      paths: [ realtime_start ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    rtEnd:
+                      paths: [ realtime_end ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                  columns:
+                    - header: Date
+                      template: "{dateVal}"
+                    - header: Value
+                      template: "{val}"
+                  recordFields:
+                    source: fred
+                    date: "{dateVal}"
+                    value: "{val}"
+                    seriesId: "{sid}"
+                    realtimeStart: "{rtStart}"
+                    realtimeEnd: "{rtEnd}"
+              pagination:
+                totalPath: count
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            hasPath: seriess.1
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - error_code
+                - error_message
+            source:
+              kind: json
+            emit:
+              titleTemplate: "FRED Economic Series"
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} series"
+              sections:
+                - heading: Series
+                  arrayPath: seriess
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasSer
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    itemSid:
+                      paths: [ id ]
+                      sliceMax: 64
+                      trim: true
+                    itemTitle:
+                      paths: [ title ]
+                      sliceMax: 240
+                      trim: true
+                    hasSer:
+                      coalesceVars: [ itemSid, itemTitle ]
+                    itemUrl:
+                      template: "https://fred.stlouisfed.org/series/{itemSid}"
+                      whenVars: [ itemSid ]
+                    freqShort:
+                      paths: [ frequency_short ]
+                      sliceMax: 32
+                      trim: true
+                    freqLong:
+                      paths: [ frequency ]
+                      sliceMax: 48
+                      trim: true
+                    freq:
+                      coalesceVars: [ freqShort, freqLong ]
+                    unitsShort:
+                      paths: [ units_short ]
+                      sliceMax: 48
+                      trim: true
+                    unitsLong:
+                      paths: [ units ]
+                      sliceMax: 80
+                      trim: true
+                    itemUnits:
+                      coalesceVars: [ unitsShort, unitsLong ]
+                    obsStart:
+                      paths: [ observation_start ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    obsEnd:
+                      paths: [ observation_end ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    sa:
+                      paths: [ seasonal_adjustment_short ]
+                      sliceMax: 32
+                      trim: true
+                  columns:
+                    - header: Series ID
+                      template: "{itemSid}"
+                    - header: Title
+                      template: "{itemTitle}"
+                    - header: Frequency
+                      template: "{freq}"
+                    - header: Units
+                      template: "{itemUnits}"
+                    - header: Latest
+                      template: "{obsEnd}"
+                  recordFields:
+                    source: fred
+                    seriesId: "{itemSid}"
+                    url: "{itemUrl}"
+                    title: "{itemTitle}"
+                    frequency: "{freq}"
+                    units: "{itemUnits}"
+                    observationStart: "{obsStart}"
+                    observationEnd: "{obsEnd}"
+                    seasonalAdjustment: "{sa}"
+              pagination:
+                totalPath: count
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: seriess
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - error_code
+                - error_message
+            source:
+              kind: json
+            vars:
+              t0:
+                paths: [ seriess.0.title ]
+                sliceMax: 240
+                trim: true
+              id0:
+                paths: [ seriess.0.id ]
+                sliceMax: 64
+                trim: true
+              titleBoth:
+                template: "{t0} ({id0})"
+                whenVars: [ t0, id0 ]
+                fallbackVar: t0
+              notesSection:
+                paths: [ seriess.0.notes ]
+                sliceMax: 1500
+                trim: true
+            emit:
+              titleTemplate: "{titleBoth}"
+              titleWhenVar: titleBoth
+              titleFallbackTemplate: "FRED Economic Series"
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} series"
+              sections:
+                - heading: Series
+                  arrayPath: seriess
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasSer
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    itemSid:
+                      paths: [ id ]
+                      sliceMax: 64
+                      trim: true
+                    itemTitle:
+                      paths: [ title ]
+                      sliceMax: 240
+                      trim: true
+                    hasSer:
+                      coalesceVars: [ itemSid, itemTitle ]
+                    itemUrl:
+                      template: "https://fred.stlouisfed.org/series/{itemSid}"
+                      whenVars: [ itemSid ]
+                    freqShort:
+                      paths: [ frequency_short ]
+                      sliceMax: 32
+                      trim: true
+                    freqLong:
+                      paths: [ frequency ]
+                      sliceMax: 48
+                      trim: true
+                    freq:
+                      coalesceVars: [ freqShort, freqLong ]
+                    unitsShort:
+                      paths: [ units_short ]
+                      sliceMax: 48
+                      trim: true
+                    unitsLong:
+                      paths: [ units ]
+                      sliceMax: 80
+                      trim: true
+                    itemUnits:
+                      coalesceVars: [ unitsShort, unitsLong ]
+                    obsStart:
+                      paths: [ observation_start ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    obsEnd:
+                      paths: [ observation_end ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    sa:
+                      paths: [ seasonal_adjustment_short ]
+                      sliceMax: 32
+                      trim: true
+                    notesRec:
+                      paths: [ notes ]
+                      sliceMax: 400
+                      trim: true
+                  columns:
+                    - header: Series ID
+                      template: "{itemSid}"
+                    - header: Title
+                      template: "{itemTitle}"
+                    - header: Frequency
+                      template: "{freq}"
+                    - header: Units
+                      template: "{itemUnits}"
+                    - header: Latest
+                      template: "{obsEnd}"
+                  recordFields:
+                    source: fred
+                    seriesId: "{itemSid}"
+                    url: "{itemUrl}"
+                    title: "{itemTitle}"
+                    frequency: "{freq}"
+                    units: "{itemUnits}"
+                    observationStart: "{obsStart}"
+                    observationEnd: "{obsEnd}"
+                    seasonalAdjustment: "{sa}"
+                    notes: "{notesRec}"
+                - heading: Notes
+                  textVar: notesSection
+                  whenVar: notesSection
+              pagination:
+                totalPath: count
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: categories
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error_code, error_message ]
+            source:
+              kind: json
+            emit:
+              titleTemplate: "FRED Categories"
+              sections:
+                - arrayPath: categories
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasItem
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    id:
+                      paths: [ id ]
+                      sliceMax: 64
+                      trim: true
+                    name:
+                      paths: [ name ]
+                      sliceMax: 200
+                      trim: true
+                    hasItem:
+                      coalesceVars: [ id, name ]
+                  columns:
+                    - header: ID
+                      template: "{id}"
+                    - header: Name
+                      template: "{name}"
+                  recordFields:
+                    source: fred
+                    kind: categories
+                    id: "{id}"
+                    name: "{name}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: releases
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error_code, error_message ]
+            source:
+              kind: json
+            emit:
+              titleTemplate: "FRED Releases"
+              sections:
+                - arrayPath: releases
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasItem
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    id:
+                      paths: [ id ]
+                      sliceMax: 64
+                      trim: true
+                    name:
+                      paths: [ name ]
+                      sliceMax: 200
+                      trim: true
+                    hasItem:
+                      coalesceVars: [ id, name ]
+                  columns:
+                    - header: ID
+                      template: "{id}"
+                    - header: Name
+                      template: "{name}"
+                  recordFields:
+                    source: fred
+                    kind: releases
+                    id: "{id}"
+                    name: "{name}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+
+        - when:
+            nonEmptyArray: tags
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error_code, error_message ]
+            source:
+              kind: json
+            emit:
+              titleTemplate: "FRED Tags"
+              sections:
+                - arrayPath: tags
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasItem
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    id:
+                      paths: [ id ]
+                      sliceMax: 64
+                      trim: true
+                    name:
+                      paths: [ name ]
+                      sliceMax: 200
+                      trim: true
+                    hasItem:
+                      coalesceVars: [ id, name ]
+                  columns:
+                    - header: ID
+                      template: "{id}"
+                    - header: Name
+                      template: "{name}"
+                  recordFields:
+                    source: fred
+                    kind: tags
+                    id: "{id}"
+                    name: "{name}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
 
   - match:
       hosts:
@@ -46,7 +510,124 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/fred_json
+    dslV2:
+      variants:
+        - when:
+            nonEmptyArray: observations
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy:
+                - error_code
+                - error_message
+            source:
+              kind: json
+            vars:
+              sidFromQuery:
+                queryParams: [ series_id ]
+                sliceMax: 160
+              sid:
+                coalesceVars: [ seriesId ]
+                fallbackVar: sidFromQuery
+              units:
+                paths: [ units ]
+                sliceMax: 64
+                trim: true
+              obsStart:
+                paths: [ observation_start ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              obsEnd:
+                paths: [ observation_end ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDate
+              obsStartOrQ:
+                coalesceVars: [ obsStart ]
+                default: "?"
+              obsEndOrQ:
+                coalesceVars: [ obsEnd ]
+                default: "?"
+              window:
+                template: "{obsStartOrQ} to {obsEndOrQ}"
+                whenAnyVars: [ obsStart, obsEnd ]
+              seriesUrl:
+                template: "https://fred.stlouisfed.org/series/{sid}"
+                whenVars: [ sid ]
+            emit:
+              titleTemplate: "FRED Series {sid} Observations"
+              titleWhenVar: sid
+              titleFallbackTemplate: "FRED Economic Observations"
+              publishedTimeVar: obsEnd
+              linksVars: [ seriesUrl ]
+              bullets:
+                - label: Series ID
+                  template: "`{sid}`"
+                  whenVar: sid
+                - label: Units
+                  template: "{units}"
+                  whenVar: units
+                - label: Window
+                  template: "{window}"
+                  whenVar: window
+                - label: Observations
+                  template: "{_returned} returned of {_total}"
+              sections:
+                - heading: Observations
+                  arrayPath: observations
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasObs
+                  itemVars:
+                    dtNorm:
+                      paths: [ date ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    dtRaw:
+                      paths: [ date ]
+                      sliceMax: 32
+                      trim: true
+                    dateVal:
+                      coalesceVars: [ dtNorm, dtRaw ]
+                    val:
+                      paths: [ value ]
+                      sliceMax: 64
+                      trim: true
+                    hasObs:
+                      coalesceVars: [ dateVal, val ]
+                    rtStart:
+                      paths: [ realtime_start ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    rtEnd:
+                      paths: [ realtime_end ]
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                  columns:
+                    - header: Date
+                      template: "{dateVal}"
+                    - header: Value
+                      template: "{val}"
+                  recordFields:
+                    source: fred
+                    date: "{dateVal}"
+                    value: "{val}"
+                    seriesId: "{sid}"
+                    realtimeStart: "{rtStart}"
+                    realtimeEnd: "{rtEnd}"
+              pagination:
+                totalPath: count
+                totalFromCollection: true
+                cursorMode: offset
 
 htmlRoutes:
   - id: fred
@@ -61,3 +642,4 @@ htmlRoutes:
           minLen: 1
           maxLen: 64
     uses: legacy/fred_html
+    justification: "Extracts FRED HTML series metadata tables, latest observation values, and St. Louis Fed missing-key/error shell rejections."

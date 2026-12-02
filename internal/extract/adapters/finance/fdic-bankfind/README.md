@@ -19,10 +19,10 @@ Extracts insured institution profiles and failed bank lists directly from api.fd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fdic-bankfind#twin-0` | hosts: `api.fdic.gov`, prefix: `/banks/` | `legacy/fdic_bankfind_json` ([wave2cMoneyFormatFDICBankFindJSON](../../../wave2c_money.go#L1908-L2044)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fdic-bankfind#twin-1` | hosts: `banks.data.fdic.gov`, `/api/{endpoint}` | `legacy/fdic_bankfind_json` ([wave2cMoneyFormatFDICBankFindJSON](../../../wave2c_money.go#L1908-L2044)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fdic-bankfind#twin-2` | hosts: `www.fdic.gov, fdic.gov`, prefix: `/resources/resolutions/bank-failures` | `legacy/fdic_bankfind_json` ([wave2cMoneyFormatFDICBankFindJSON](../../../wave2c_money.go#L1908-L2044)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `fdic-bankfind` | hosts: `banks.data.fdic.gov, www.fdic.gov, fdic.gov` | `legacy/fdic_bankfind_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fdic-bankfind#twin-0` | hosts: `api.fdic.gov`, prefix: `/banks/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fdic-bankfind#twin-1` | hosts: `banks.data.fdic.gov`, `/api/{endpoint}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fdic-bankfind#twin-2` | hosts: `www.fdic.gov, fdic.gov`, prefix: `/resources/resolutions/bank-failures` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `fdic-bankfind` | hosts: `banks.data.fdic.gov, www.fdic.gov, fdic.gov` | `legacy/fdic_bankfind_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Treasury, and CFPB. |
 
 ## Fixtures & Testing
 

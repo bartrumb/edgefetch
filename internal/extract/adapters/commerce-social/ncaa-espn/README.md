@@ -20,11 +20,11 @@ Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sport
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ncaa-espn#twin-0` | hosts: `sports.core.api.espn.com`, prefix: `/v2/sports/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1203-L1383)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ncaa-espn#twin-1` | hosts: `site.web.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1203-L1383)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ncaa-espn#twin-2` | hosts: `site.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1203-L1383)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ncaa-espn#twin-3` | hosts: `data.ncaa.com`, prefix: `/cas/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1203-L1383)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L1007-L1201)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `ncaa-espn#twin-0` | hosts: `sports.core.api.espn.com`, prefix: `/v2/sports/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1197-L1377)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `ncaa-espn#twin-1` | hosts: `site.web.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1197-L1377)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `ncaa-espn#twin-2` | hosts: `site.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1197-L1377)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `ncaa-espn#twin-3` | hosts: `data.ncaa.com`, prefix: `/cas/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1197-L1377)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L1001-L1195)) | Migrate me: `needs-primitive:hydration-balanced-json` |
 
 ## Fixtures & Testing
 

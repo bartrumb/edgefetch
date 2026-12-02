@@ -22,6 +22,7 @@ htmlRoutes:
         - www.replicate.com
       exactSegments: false
     uses: legacy/replicate_html
+    justification: "Merges Next.js __NEXT_DATA__ model/version/hardware props with JSON-LD SoftwareSourceCode and SSR Markdown fallback."
 
   - id: model-hub-pack
     match:
@@ -30,3 +31,4 @@ htmlRoutes:
         - www.civitai.com
       exactSegments: false
     uses: legacy/civitai_html
+    justification: "Traverses tRPC dehydratedState query cache inside Next.js __NEXT_DATA__ to join model metadata with latest modelVersions files."

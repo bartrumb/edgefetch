@@ -26,6 +26,7 @@ routes:
       accept: text/plain
       maxBytes: 2097152
     uses: legacy/fed_h15_csv
+    justification: "Parses multi-row Federal Reserve H.15 metadata header rows (Series Description, Unit, Multiplier, Unique Identifier) before observation rows."
 
 htmlRoutes:
   - id: fed-h15-datadownload
@@ -35,6 +36,7 @@ htmlRoutes:
         - federalreserve.gov
       pathPrefix: /releases/h15
     uses: legacy/fed_h15_html
+    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."
 
   - id: fed-h15-datadownload
     match:
@@ -43,3 +45,4 @@ htmlRoutes:
         - federalreserve.gov
       pathPrefix: /datadownload/Choose.aspx
     uses: legacy/fed_h15_html
+    justification: "Pivots multi-date #h15table release matrices and DataDownload Choose.aspx <select> option catalogs with H.15 WAF/shell guards."

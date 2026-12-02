@@ -13,6 +13,7 @@ exampleUrls:
   - "https://brokercheck.finra.org/individual/summary/810315"
   - "https://brokercheck.finra.org/firm/summary/79"
   - "https://api.brokercheck.finra.org/search/firm/79"
+dsl: 2
 routes:
   - match:
       hosts:
@@ -30,6 +31,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/finra_brokercheck_json
+    justification: "Parses double-encoded BrokerCheck JSON inside hits.hits[0]._source.content and emits typed []string currentEmployments registration records."
   - match:
       hosts:
         - brokercheck.finra.org
@@ -45,7 +47,133 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/finra_brokercheck_json
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireVars: [ hasTotal, firmName ]
+      source:
+        kind: json
+      vars:
+        hasTotal:
+          paths: [ hits.total ]
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              then: "1"
+              else: ""
+        firmName:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.firmName
+          trim: true
+        firmIdParsed:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.firmId
+          trim: true
+        firmId:
+          coalesceVars: [ firmIdParsed, crd ]
+        status:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.firmStatus
+          trim: true
+        bcScope:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.bcScope
+          trim: true
+        iaScope:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.iaScope
+          trim: true
+        bdSEC:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.bdSECNumber
+          trim: true
+        iaSEC:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.iaSECNumber
+          trim: true
+        district:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.districtName
+          trim: true
+        formedState:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: basicInformation.formedState
+          trim: true
+        disclosuresCount:
+          paths: [ hits.hits.0._source.content ]
+          steps:
+            - op: parseJson
+            - op: path
+              path: disclosures
+            - op: count
+      emit:
+        titleTemplate: "{firmName}"
+        bullets:
+          - label: Firm CRD
+            template: "{firmId}"
+            whenVar: firmId
+          - label: Status
+            template: "{status}"
+            whenVar: status
+          - label: BrokerCheck Scope
+            template: "{bcScope}"
+            whenVar: bcScope
+          - label: IA Scope
+            template: "{iaScope}"
+            whenVar: iaScope
+          - label: BD SEC Number
+            template: "{bdSEC}"
+            whenVar: bdSEC
+          - label: IA SEC Number
+            template: "{iaSEC}"
+            whenVar: iaSEC
+          - label: District
+            template: "{district}"
+            whenVar: district
+          - label: Formed State
+            template: "{formedState}"
+            whenVar: formedState
+          - label: Disclosures
+            template: "{disclosuresCount}"
+            whenVar: disclosuresCount
+        recordFields:
+          type: firm
+          firmName: "{firmName}"
+          crd: "{firmId}"
+          bcScope: "{bcScope}"
+          iaScope: "{iaScope}"
+          status: "{status}"
+          url: "{requestUrl}"
+        keepEmptyRecordFields: true
   - match:
       hosts:
         - api.brokercheck.finra.org
@@ -56,9 +184,29 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/finra_brokercheck_json
+    justification: "Dispatches across BrokerCheck individual detail (typed []string currentEmployments), firm detail, and multi-entity search hits."
 htmlRoutes:
   - id: finra-brokercheck
     match:
       hosts:
         - brokercheck.finra.org
-    uses: legacy/finra_brokercheck_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        requireVars: [ h1, body ]
+      source:
+        kind: html
+      vars:
+        h1:
+          cssText: [ h1 ]
+          trim: true
+        body:
+          cssHtmlToMd: [ main ]
+          minLen: 40
+      emit:
+        titleTemplate: "{h1}"
+        bodyVar: body
+        recordFields:
+          title: "{h1}"
+          url: "{requestUrl}"

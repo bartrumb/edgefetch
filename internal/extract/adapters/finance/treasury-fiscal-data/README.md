@@ -18,9 +18,9 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1580-L1698)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1580-L1698)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1571-L1689)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting. |
+| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1571-L1689)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting. |
+| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
 
 ## Fixtures & Testing
 

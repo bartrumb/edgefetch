@@ -239,7 +239,8 @@ func hasEmptyCSRMountShell(head string) bool {
 		strings.Contains(lowBody, `id="app"`) ||
 		strings.Contains(lowBody, `id='app'`) ||
 		strings.Contains(lowBody, `id="__next"`) ||
-		strings.Contains(lowBody, `id="__nuxt"`)
+		strings.Contains(lowBody, `id="__nuxt"`) ||
+		strings.Contains(lowBody, `<app-root`)
 }
 
 // CheckNegativeJSONError detects standard REST/GraphQL JSON error envelopes (`status >= 400`,
@@ -248,7 +249,7 @@ func CheckNegativeJSONError(rootObj map[string]any) bool {
 	if len(rootObj) == 0 {
 		return true
 	}
-	for _, statusKey := range []string{"status", "statusCode", "status_code", "httpStatus", "code"} {
+	for _, statusKey := range []string{"status", "statusCode", "status_code", "httpStatus", "code", "error_code"} {
 		if v, exists := rootObj[statusKey]; exists {
 			if num, ok := ValueToFloat(v); ok && num >= 400 && num < 600 {
 				return true
@@ -263,7 +264,7 @@ func CheckNegativeJSONError(rootObj map[string]any) bool {
 	}
 
 	hasErrorField := false
-	for _, errKey := range []string{"error", "errors", "fault", "exception"} {
+	for _, errKey := range []string{"error", "errors", "fault", "exception", "error_message", "errorMessage", "Error Message"} {
 		v, exists := rootObj[errKey]
 		if !exists || v == nil {
 			continue
@@ -343,6 +344,11 @@ func evalPostParseGuard(rootObj map[string]any, g *GuardSpec) bool {
 	}
 	if g.RejectIfFieldTruthy != "" && IsTruthy(GetByDotPath(rootObj, g.RejectIfFieldTruthy)) {
 		return false
+	}
+	for _, rf := range g.RejectIfAnyFieldTruthy {
+		if rf != "" && IsTruthy(GetByDotPath(rootObj, rf)) {
+			return false
+		}
 	}
 	if g.RequireFieldEquals != nil {
 		if ScalarToString(GetByDotPath(rootObj, g.RequireFieldEquals.Path)) != g.RequireFieldEquals.Value {

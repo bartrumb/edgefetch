@@ -85,6 +85,12 @@ func matchesShapePredicate(pred ShapePredicate, vc *variantEvalCache) bool {
 			return false
 		}
 	}
+	if pred.URLContains != "" {
+		checkedAny = true
+		if !strings.Contains(asciiLowerString(vc.input.URL), asciiLowerString(pred.URLContains)) {
+			return false
+		}
+	}
 	if pred.ParamEquals != nil {
 		checkedAny = true
 		if vc.input.Params[pred.ParamEquals.Path] != pred.ParamEquals.Value {
@@ -131,6 +137,39 @@ func matchesShapePredicate(pred ShapePredicate, vc *variantEvalCache) bool {
 			if arr, isA := v.([]any); !isA || len(arr) == 0 {
 				return false
 			}
+		}
+	}
+	if len(pred.HasAnyPath) > 0 {
+		checkedAny = true
+		j := vc.getJSON()
+		anyHit := false
+		for _, p := range pred.HasAnyPath {
+			v := GetByDotPath(j, p)
+			if IsTruthy(v) {
+				anyHit = true
+				break
+			}
+			if arr, isA := v.([]any); isA && len(arr) > 0 {
+				anyHit = true
+				break
+			}
+		}
+		if !anyHit {
+			return false
+		}
+	}
+	if len(pred.NonEmptyObjectPaths) > 0 {
+		checkedAny = true
+		j := vc.getJSON()
+		anyObj := false
+		for _, p := range pred.NonEmptyObjectPaths {
+			if m, ok := GetByDotPath(j, p).(map[string]any); ok && len(m) > 0 {
+				anyObj = true
+				break
+			}
+		}
+		if !anyObj {
+			return false
 		}
 	}
 	if pred.PathEquals != nil {
@@ -846,30 +885,28 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 	rootObj := make(map[string]any, 8)
 	rootObj["itemCount"] = strconv.Itoa(len(blocks))
 
-	if spec.ChannelTitleFallbackParam != "" {
-		head := clean
-		if len(head) > 4000 {
-			head = head[:4000]
-		}
-		if idx := indexFoldASCII(head, "<"+asciiLowerString(matchedItemTag)); idx >= 0 {
-			head = head[:idx]
-		}
-		ct := extractXMLTagText(head, "title")
-		if ct == "" {
-			ct = input.Params[spec.ChannelTitleFallbackParam]
-		}
+	head := clean
+	if len(head) > 32768 {
+		head = head[:32768]
+	}
+	if idx := indexFoldASCII(head, "<"+asciiLowerString(matchedItemTag)); idx >= 0 {
+		head = head[:idx]
+	} else if len(head) > 4000 {
+		head = head[:4000]
+	}
+	ct := extractXMLTagText(head, "title")
+	if ct == "" && spec.ChannelTitleFallbackParam != "" {
+		ct = input.Params[spec.ChannelTitleFallbackParam]
+	}
+	if ct != "" || spec.ChannelTitleFallbackParam != "" {
 		rootObj["channelTitle"] = ct
-	} else {
-		head := clean
-		if len(head) > 4000 {
-			head = head[:4000]
-		}
-		if idx := indexFoldASCII(head, "<"+asciiLowerString(matchedItemTag)); idx >= 0 {
-			head = head[:idx]
-		}
-		if ct := extractXMLTagText(head, "title"); ct != "" {
-			rootObj["channelTitle"] = ct
-		}
+	}
+	cd := extractXMLTagText(head, "description")
+	if cd == "" {
+		cd = extractXMLTagText(head, "subtitle")
+	}
+	if cd != "" {
+		rootObj["channelDescription"] = cd
 	}
 
 	if len(spec.FirstItemVars) > 0 && len(blocks) > 0 {

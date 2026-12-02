@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"encoding/json"
 	"fmt"
 	stdhtml "html"
 	"math"
@@ -24,7 +25,21 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 	if depth > 4 {
 		return nil, false
 	}
-	if input.Params == nil {
+	if depth == 0 {
+		cloned := make(map[string]string, len(input.Params)+2)
+		for k, v := range input.Params {
+			cloned[k] = v
+		}
+		if cloned["requestUrl"] == "" && input.URL != "" {
+			cloned["requestUrl"] = input.URL
+		}
+		if cloned["host"] == "" && input.URL != "" {
+			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil && u.Hostname() != "" {
+				cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
+			}
+		}
+		input.Params = cloned
+	} else if input.Params == nil {
 		input.Params = map[string]string{}
 	}
 
@@ -249,118 +264,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 		return strings.TrimSpace(expandSafeMarkdownTemplate(tmpl, lookup, isTopComposed))
 	}
 
-	var metaParts []string
-	for _, ml := range emit.MetaLine {
-		if ml.WhenVar != "" && lookup(ml.WhenVar) == "" {
-			continue
-		}
-		if ml.UnlessVar != "" && lookup(ml.UnlessVar) != "" {
-			continue
-		}
-		rendered := expandInline(ml.Template)
-		if rendered != "" {
-			if ml.Label != "" {
-				metaParts = append(metaParts, fmt.Sprintf("**%s**: %s", ml.Label, rendered))
-			} else {
-				metaParts = append(metaParts, rendered)
-			}
-		}
-	}
-
-	var bulletLines []string
-	for _, b := range emit.Bullets {
-		if b.WhenVar != "" && lookup(b.WhenVar) == "" {
-			continue
-		}
-		if b.UnlessVar != "" && lookup(b.UnlessVar) != "" {
-			continue
-		}
-		rendered := expandInline(b.Template)
-		if rendered != "" {
-			if b.Label != "" {
-				bulletLines = append(bulletLines, fmt.Sprintf("- **%s**: %s", b.Label, rendered))
-			} else {
-				bulletLines = append(bulletLines, "- "+rendered)
-			}
-		}
-	}
-	if emit.ObjectLinksPath != "" {
-		if linksObj, okObj := GetByDotPath(rootObj, emit.ObjectLinksPath).(map[string]any); okObj {
-			ordered := orderedKeysFor(emit.ObjectLinksPath)
-			if len(ordered) > 50 {
-				ordered = ordered[:50]
-			}
-			for _, label := range ordered {
-				rawHref, isStr := linksObj[label].(string)
-				href := strings.TrimSpace(rawHref)
-				if isStr && isSafePublicHTTPSURL(href, opts.Sanitizer) {
-					bulletLines = append(bulletLines, fmt.Sprintf("- **%s**: %s", escapeMarkdownBrackets(sanitizeMetaField(label, opts.Sanitizer)), sanitizeLinkURLVal(href)))
-				}
-			}
-		}
-	}
-
-	if spec.Guard != nil && len(spec.Guard.RequireBulletsOrVars) > 0 && len(bulletLines) == 0 {
-		hasAnyVar := false
-		for _, v := range spec.Guard.RequireBulletsOrVars {
-			if strings.TrimSpace(lookup(v)) != "" {
-				hasAnyVar = true
-				break
-			}
-		}
-		if !hasAnyVar {
-			return nil, false
-		}
-	}
-
-	blockquote := ""
-	if emit.BlockquoteTemplate != "" && (emit.BlockquoteWhenVar == "" || lookup(emit.BlockquoteWhenVar) != "") {
-		blockquote = expandInline(emit.BlockquoteTemplate)
-	}
-	metaItalic := ""
-	if emit.MetaItalicTemplate != "" && (emit.MetaItalicWhenVar == "" || lookup(emit.MetaItalicWhenVar) != "") {
-		if mi := strings.ReplaceAll(expandInline(emit.MetaItalicTemplate), "*", `\*`); mi != "" {
-			metaItalic = "*" + mi + "*"
-		}
-	}
-	footerItalic := ""
-	if emit.FooterItalicTemplate != "" && (emit.FooterItalicWhenVar == "" || lookup(emit.FooterItalicWhenVar) != "") {
-		rawFooter := expandInline(emit.FooterItalicTemplate)
-		footerItalic = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`).Replace(rawFooter)
-	}
-
 	isMarkdownFormattedVar := func(topVars, itemVars map[string]VarSpec, varName string) bool {
 		return checkVarMarkdownFormatted(topVars, itemVars, varName, 0)
-	}
-
-	intro := ""
-	if emit.IntroVar != "" {
-		intro = strings.TrimSpace(lookup(emit.IntroVar))
-		if intro != "" && !isTopComposed(emit.IntroVar) && !isMarkdownFormattedVar(spec.Vars, nil, emit.IntroVar) {
-			intro = escapeMarkdownBlock(intro)
-		}
-	}
-
-	bodyText := ""
-	if emit.BodyVar != "" {
-		bodyText = strings.TrimSpace(lookup(emit.BodyVar))
-		if bodyText != "" && !isTopComposed(emit.BodyVar) {
-			if isTopPlainText(emit.BodyVar) {
-				bodyText = escapePlainTextPreservingNewlines(bodyText)
-			}
-		}
-	}
-
-	var kvBlocks []string
-	for _, kvt := range emit.KVTables {
-		if renderedKV := renderKVTableBlock(kvt, rootObj, orderedKeysFor, lookup, opts.Sanitizer); renderedKV != "" {
-			kvBlocks = append(kvBlocks, renderedKV)
-		}
 	}
 
 	var renderedSections []string
 	var collectedRecords []map[string]any
 	totalEmittedRows := 0
+	totalPreLimitRows := 0
 	var lastEmittedRow map[string]any
 
 	for _, sec := range emit.Sections {
@@ -476,10 +387,21 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 
 		// Gather array items for collection-backed section.
 		var rawArr []map[string]any
+		rawSourceLen := 0
 		hasArray := false
 		if sec.ParallelArrays != nil {
 			hasArray = true
 			rawArr = zipParallelArrays(rootObj, sec.ParallelArrays, sec.Limit)
+			rawSourceLen = len(rawArr)
+		} else if sec.ObjectEntries != nil {
+			rawArr, rawSourceLen = extractObjectEntries(rootObj, sec.ObjectEntries)
+			hasArray = rawSourceLen > 0
+		} else if sec.SingleObjectPath != "" {
+			if singleObj, isObj := GetByDotPath(rootObj, sec.SingleObjectPath).(map[string]any); isObj && len(singleObj) > 0 {
+				hasArray = true
+				rawArr = []map[string]any{singleObj}
+				rawSourceLen = 1
+			}
 		} else {
 			arrSource := sec.ArrayPath
 			if arrSource == "" {
@@ -491,6 +413,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 			if arrSource != "" {
 				if got, isA := GetByDotPath(rootObj, arrSource).([]any); isA {
 					hasArray = true
+					rawSourceLen = len(got)
 					capLen := minInt(len(got), MaxCollectionItems)
 					rawArr = make([]map[string]any, 0, capLen)
 					for _, el := range got[:capLen] {
@@ -502,18 +425,27 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 			}
 		}
 		if !hasArray {
+			if sec.FailIfEmptyRows {
+				return nil, false
+			}
 			continue
 		}
 
 		if sec.Filter != nil {
 			rawArr = ApplyFilter(rawArr, sec.Filter, input.Params, lookup)
+			rawSourceLen = len(rawArr)
 		}
 		if sec.DedupeBy != nil {
 			rawArr = ApplyDedupeBy(rawArr, sec.DedupeBy)
+			rawSourceLen = len(rawArr)
 		}
 		if len(sec.Sort) > 0 {
 			rawArr = ApplySort(rawArr, sec.Sort)
 		}
+		if rawSourceLen < len(rawArr) {
+			rawSourceLen = len(rawArr)
+		}
+		totalPreLimitRows += rawSourceLen
 		if sec.MinItems > 0 && len(rawArr) < sec.MinItems {
 			continue
 		}
@@ -624,7 +556,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 					rec := make(map[string]any, len(sec.RecordFields))
 					for _, rk := range sortedMapKeys(sec.RecordFields) {
 						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-						if val != "" {
+						if val != "" || sec.KeepEmptyRecordFields {
 							rec[rk] = val
 						}
 					}
@@ -672,12 +604,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 
 				if len(sec.Columns) > 0 {
 					headers := make([]string, len(sec.Columns))
+					colEmpty := make([]*string, len(sec.Columns))
 					for i, col := range sec.Columns {
 						headers[i] = col.Header
+						colEmpty[i] = col.EmptyValue
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTable(headers, rows)
+						tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
 						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
 					}
 				} else if sec.ItemTemplate != "" {
@@ -721,8 +655,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 
 		if len(sec.Columns) > 0 {
 			headers := make([]string, len(sec.Columns))
+			colEmpty := make([]*string, len(sec.Columns))
 			for i, col := range sec.Columns {
 				headers[i] = col.Header
+				colEmpty[i] = col.EmptyValue
 			}
 			rows, _ := renderTableRows(sliced)
 			if len(rows) == 0 {
@@ -732,7 +668,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTable(headers, rows)
+			tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -800,6 +736,96 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 			continue
 		}
 
+		if sec.ItemBlockTemplate != "" {
+			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr))})
+			partSep := "\n"
+			if strings.Contains(sec.ItemBlockTemplate, "\n\n") {
+				partSep = "\n\n"
+			}
+			rawParts := strings.Split(sec.ItemBlockTemplate, partSep)
+			var itemBlocks []string
+			for i, itemObj := range sliced {
+				itemMap, itemComposed := evalRowMap(itemObj, i)
+				baseRowLookup := func(k string) string {
+					if v, has := itemMap[k]; has {
+						return v
+					}
+					if _, isRowSpec := sec.ItemVars[k]; !isRowSpec {
+						if fv, hasF := itemObj[k]; hasF {
+							return ScalarToString(fv)
+						}
+					}
+					return lookup(k)
+				}
+				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
+					continue
+				}
+				isRowComp := func(k string) bool {
+					if _, has := itemMap[k]; has {
+						return itemComposed[k]
+					}
+					return isTopComposed(k)
+				}
+				for _, lv := range sec.CollectLinkVars {
+					pushLink(baseRowLookup(lv))
+				}
+				if len(sec.RecordFields) > 0 {
+					rec := make(map[string]any, len(sec.RecordFields))
+					for _, rk := range sortedMapKeys(sec.RecordFields) {
+						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
+						if val != "" || sec.KeepEmptyRecordFields {
+							rec[rk] = val
+						}
+					}
+					if len(rec) > 0 {
+						collectedRecords = append(collectedRecords, rec)
+					}
+				}
+				var renderedParts []string
+				for _, seg := range rawParts {
+					trimSeg := strings.TrimSpace(seg)
+					if trimSeg == "" {
+						continue
+					}
+					var expanded string
+					if strings.HasPrefix(trimSeg, "{") && strings.HasSuffix(trimSeg, "}") && strings.Count(trimSeg, "{") == 1 {
+						vn := trimSeg[1 : len(trimSeg)-1]
+						rawVal := strings.TrimSpace(baseRowLookup(vn))
+						if rawVal != "" {
+							if isRowComp(vn) || isMarkdownFormattedVar(spec.Vars, sec.ItemVars, vn) {
+								expanded = rawVal
+							} else {
+								expanded = escapeMarkdownBlock(rawVal)
+							}
+						}
+					} else {
+						expanded = strings.TrimSpace(expandSafeMarkdownTemplate(seg, baseRowLookup, isRowComp))
+					}
+					if expanded != "" {
+						renderedParts = append(renderedParts, expanded)
+					}
+				}
+				if len(renderedParts) > 0 {
+					itemBlocks = append(itemBlocks, strings.Join(renderedParts, partSep))
+					totalEmittedRows++
+					lastEmittedRow = itemObj
+				}
+			}
+			if len(itemBlocks) == 0 {
+				if sec.FailIfEmptyRows {
+					return nil, false
+				}
+				continue
+			}
+			joinedItems := strings.Join(itemBlocks, "\n\n")
+			if h != "" {
+				renderedSections = append(renderedSections, "## "+h+"\n\n"+joinedItems)
+			} else {
+				renderedSections = append(renderedSections, joinedItems)
+			}
+			continue
+		}
+
 		if sec.ItemTemplate != "" {
 			maxInd := sec.MaxIndent
 			if maxInd <= 0 {
@@ -833,7 +859,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 					rec := make(map[string]any, len(sec.RecordFields))
 					for _, rk := range sortedMapKeys(sec.RecordFields) {
 						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" {
+						if val != "" || sec.KeepEmptyRecordFields {
 							rec[rk] = val
 						}
 					}
@@ -873,7 +899,161 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 			}
 			if len(lines) >= minLines {
 				renderedSections = append(renderedSections, strings.Join(lines, "\n"))
+			} else if sec.FailIfEmptyRows {
+				return nil, false
 			}
+		}
+	}
+
+	if len(emit.RecordFields) > 0 && len(collectedRecords) == 0 {
+		rec := make(map[string]any, len(emit.RecordFields))
+		for _, rk := range sortedMapKeys(emit.RecordFields) {
+			val := strings.TrimSpace(expandPlainTemplate(emit.RecordFields[rk], lookup))
+			if val != "" || emit.KeepEmptyRecordFields {
+				rec[rk] = val
+			}
+		}
+		if len(rec) > 0 {
+			collectedRecords = append(collectedRecords, rec)
+		}
+	}
+
+	var pagDoc Document
+	pagDoc.Records = collectedRecords
+	if emit.Pagination != nil {
+		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow)
+		if pagDoc.Returned != nil {
+			resolved["_returned"] = strconv.Itoa(*pagDoc.Returned)
+		}
+		if pagDoc.Total != nil {
+			resolved["_total"] = strconv.Itoa(*pagDoc.Total)
+		}
+	} else {
+		retCount := totalEmittedRows
+		if retCount == 0 && len(collectedRecords) > 0 {
+			retCount = len(collectedRecords)
+		}
+		resolved["_returned"] = strconv.Itoa(retCount)
+		if totalPreLimitRows > 0 {
+			resolved["_total"] = strconv.Itoa(totalPreLimitRows)
+		}
+	}
+	if strings.Contains(title, "{_returned}") || strings.Contains(title, "{_total}") {
+		title = strings.ReplaceAll(title, "{_returned}", resolved["_returned"])
+		title = strings.ReplaceAll(title, "{_total}", resolved["_total"])
+		title = sanitizeMetaField(title, opts.Sanitizer)
+	}
+
+	var metaParts []string
+	for _, ml := range emit.MetaLine {
+		if ml.WhenVar != "" && lookup(ml.WhenVar) == "" {
+			continue
+		}
+		if ml.UnlessVar != "" && lookup(ml.UnlessVar) != "" {
+			continue
+		}
+		rendered := expandInline(ml.Template)
+		if rendered != "" {
+			if ml.Label != "" {
+				if ml.ColonInsideBold {
+					metaParts = append(metaParts, fmt.Sprintf("**%s:** %s", ml.Label, rendered))
+				} else {
+					metaParts = append(metaParts, fmt.Sprintf("**%s**: %s", ml.Label, rendered))
+				}
+			} else {
+				metaParts = append(metaParts, rendered)
+			}
+		}
+	}
+
+	var bulletLines []string
+	for _, b := range emit.Bullets {
+		if b.WhenVar != "" && lookup(b.WhenVar) == "" {
+			continue
+		}
+		if b.UnlessVar != "" && lookup(b.UnlessVar) != "" {
+			continue
+		}
+		rendered := expandInline(b.Template)
+		if rendered != "" {
+			if b.Label != "" {
+				if b.ColonInsideBold {
+					bulletLines = append(bulletLines, fmt.Sprintf("- **%s:** %s", b.Label, rendered))
+				} else {
+					bulletLines = append(bulletLines, fmt.Sprintf("- **%s**: %s", b.Label, rendered))
+				}
+			} else {
+				bulletLines = append(bulletLines, "- "+rendered)
+			}
+		}
+	}
+	if emit.ObjectLinksPath != "" {
+		if linksObj, okObj := GetByDotPath(rootObj, emit.ObjectLinksPath).(map[string]any); okObj {
+			ordered := orderedKeysFor(emit.ObjectLinksPath)
+			if len(ordered) > 50 {
+				ordered = ordered[:50]
+			}
+			for _, label := range ordered {
+				rawHref, isStr := linksObj[label].(string)
+				href := strings.TrimSpace(rawHref)
+				if isStr && isSafePublicHTTPSURL(href, opts.Sanitizer) {
+					bulletLines = append(bulletLines, fmt.Sprintf("- **%s**: %s", escapeMarkdownBrackets(sanitizeMetaField(label, opts.Sanitizer)), sanitizeLinkURLVal(href)))
+				}
+			}
+		}
+	}
+
+	if spec.Guard != nil && len(spec.Guard.RequireBulletsOrVars) > 0 && len(bulletLines) == 0 {
+		hasAnyVar := false
+		for _, v := range spec.Guard.RequireBulletsOrVars {
+			if strings.TrimSpace(lookup(v)) != "" {
+				hasAnyVar = true
+				break
+			}
+		}
+		if !hasAnyVar {
+			return nil, false
+		}
+	}
+
+	blockquote := ""
+	if emit.BlockquoteTemplate != "" && (emit.BlockquoteWhenVar == "" || lookup(emit.BlockquoteWhenVar) != "") {
+		blockquote = expandInline(emit.BlockquoteTemplate)
+	}
+	metaItalic := ""
+	if emit.MetaItalicTemplate != "" && (emit.MetaItalicWhenVar == "" || lookup(emit.MetaItalicWhenVar) != "") {
+		if mi := strings.ReplaceAll(expandInline(emit.MetaItalicTemplate), "*", `\*`); mi != "" {
+			metaItalic = "*" + mi + "*"
+		}
+	}
+	footerItalic := ""
+	if emit.FooterItalicTemplate != "" && (emit.FooterItalicWhenVar == "" || lookup(emit.FooterItalicWhenVar) != "") {
+		rawFooter := expandInline(emit.FooterItalicTemplate)
+		footerItalic = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`).Replace(rawFooter)
+	}
+
+	intro := ""
+	if emit.IntroVar != "" {
+		intro = strings.TrimSpace(lookup(emit.IntroVar))
+		if intro != "" && !isTopComposed(emit.IntroVar) && !isMarkdownFormattedVar(spec.Vars, nil, emit.IntroVar) {
+			intro = escapeMarkdownBlock(intro)
+		}
+	}
+
+	bodyText := ""
+	if emit.BodyVar != "" {
+		bodyText = strings.TrimSpace(lookup(emit.BodyVar))
+		if bodyText != "" && !isTopComposed(emit.BodyVar) {
+			if isTopPlainText(emit.BodyVar) {
+				bodyText = escapePlainTextPreservingNewlines(bodyText)
+			}
+		}
+	}
+
+	var kvBlocks []string
+	for _, kvt := range emit.KVTables {
+		if renderedKV := renderKVTableBlock(kvt, rootObj, orderedKeysFor, lookup, opts.Sanitizer); renderedKV != "" {
+			kvBlocks = append(kvBlocks, renderedKV)
 		}
 	}
 
@@ -994,24 +1174,15 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 		pushLink(expandPlainTemplate(lt, lookup))
 	}
 
-	if len(emit.RecordFields) > 0 && len(collectedRecords) == 0 {
-		rec := make(map[string]any, len(emit.RecordFields))
-		for _, rk := range sortedMapKeys(emit.RecordFields) {
-			val := strings.TrimSpace(expandPlainTemplate(emit.RecordFields[rk], lookup))
-			if val != "" {
-				rec[rk] = val
-			}
-		}
-		if len(rec) > 0 {
-			collectedRecords = append(collectedRecords, rec)
-		}
-	}
-
 	doc := &Document{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  collectedRecords,
+		Title:      title,
+		Markdown:   strings.Join(blocks, "\n\n"),
+		Links:      links,
+		Records:    collectedRecords,
+		Total:      pagDoc.Total,
+		Returned:   pagDoc.Returned,
+		Truncated:  pagDoc.Truncated,
+		NextCursor: pagDoc.NextCursor,
 	}
 	if emit.DescriptionTemplate != "" {
 		doc.Description = expandPlainTemplate(emit.DescriptionTemplate, lookup)
@@ -1025,10 +1196,6 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int) (*
 	}
 	if emit.PublishedTimeVar != "" {
 		doc.PublishedTime = lookup(emit.PublishedTimeVar)
-	}
-
-	if emit.Pagination != nil {
-		applyPaginationMeta(doc, emit.Pagination, rootObj, totalEmittedRows, lastEmittedRow)
 	}
 
 	// 7. Mandatory Stage 3 Sanitizer Gate — sole output exit of Execute!
@@ -1136,14 +1303,39 @@ func renderKVTableBlock(
 	return tbl
 }
 
-func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, lastRow map[string]any) {
+func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any) {
 	ret := returnedCount
+	if ret == 0 && len(doc.Records) > 0 {
+		ret = len(doc.Records)
+	}
 	doc.Returned = &ret
+
+	hasTotal := false
+	tot := 0
+	if pag.TotalFromCollection {
+		tot = preLimitCount
+		if tot < ret {
+			tot = ret
+		}
+		hasTotal = true
+	}
 	if pag.TotalPath != "" {
 		if tf, ok := ValueToFloat(GetByDotPath(rootObj, pag.TotalPath)); ok && tf >= 0 {
-			tot := int(tf)
-			doc.Total = &tot
-			trunc := tot > ret
+			cand := int(tf)
+			if !hasTotal || cand > tot {
+				tot = cand
+				hasTotal = true
+			}
+		}
+	}
+	if !hasTotal && pag.DefaultTotal != nil {
+		tot = *pag.DefaultTotal
+		hasTotal = true
+	}
+	if hasTotal {
+		doc.Total = &tot
+		trunc := tot > ret
+		if trunc || !pag.OmitFalseTruncated {
 			doc.Truncated = &trunc
 		}
 	}
@@ -1161,12 +1353,20 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 	}
 }
 
+func cellEmptyDefault(col TableColumnSpec) string {
+	if col.EmptyValue != nil {
+		return *col.EmptyValue
+	}
+	return "-"
+}
+
 func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup func(string) string, isComposedVar func(string) bool, hooks *SanitizerHooks) string {
+	emptyStr := cellEmptyDefault(col)
 	if col.Template != "" {
 		if col.Code {
 			rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandPlainTemplate(col.Template, lookup)))
 			if rendered == "" {
-				return "-"
+				return emptyStr
 			}
 			return "`" + sanitizeInlineCodeVal(rendered) + "`"
 		}
@@ -1180,19 +1380,19 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 				if isSafePublicHTTPSURL(uTxt, hooks) {
 					cell := "[" + lTxt + "](" + sanitizeLinkURLVal(uTxt) + ")"
 					if cell == "" {
-						return "-"
+						return emptyStr
 					}
 					return cell
 				}
 				if lTxt == "" {
-					return "-"
+					return emptyStr
 				}
 				return lTxt
 			}
 		}
 		rendered := stripInvisibleSmugglingChars(strings.TrimSpace(expandSafeMarkdownTemplate(col.Template, lookup, isComposedVar)))
 		if rendered == "" {
-			return "-"
+			return emptyStr
 		}
 		return rendered
 	}
@@ -1212,7 +1412,7 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 			}
 		}
 		if len(parts) == 0 {
-			return "-"
+			return emptyStr
 		}
 		return strings.Join(parts, " · ")
 	}
@@ -1224,6 +1424,12 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 			continue
 		}
 		switch col.Format {
+		case "raw_scalar":
+			if jn, isJN := raw.(json.Number); isJN {
+				val = strings.TrimSpace(jn.String())
+			} else {
+				val = strings.TrimSpace(ScalarToString(raw))
+			}
 		case "usd_compact":
 			val = formatUSDCompact(raw)
 		case "int_comma":
@@ -1256,7 +1462,7 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 		val = sliceUTF16UnitsMax(val, col.SliceMax)
 	}
 	if val == "" {
-		return "-"
+		return emptyStr
 	}
 	if col.Code {
 		return "`" + sanitizeInlineCodeVal(val) + "`"
@@ -1694,7 +1900,7 @@ func collapseNewlinesWithIndent(s, indent string) string {
 	return out.String()
 }
 
-func escapeGFMCell(val string, maxLen int) string {
+func escapeGFMCellWithEmpty(val string, maxLen int, emptyFallback string) string {
 	if maxLen <= 0 {
 		maxLen = 180
 	}
@@ -1704,7 +1910,7 @@ func escapeGFMCell(val string, maxLen int) string {
 	clean = strings.ReplaceAll(clean, "|", "\\|")
 	clean = strings.Join(strings.Fields(clean), " ")
 	if clean == "" {
-		return "-"
+		return emptyFallback
 	}
 	if utf8.RuneCountInString(clean) > maxLen {
 		return sliceUTF16UnitsMax(clean, maxLen-1) + "…"
@@ -1712,7 +1918,15 @@ func escapeGFMCell(val string, maxLen int) string {
 	return clean
 }
 
+func escapeGFMCell(val string, maxLen int) string {
+	return escapeGFMCellWithEmpty(val, maxLen, "-")
+}
+
 func formatGFMTable(headers []string, rows [][]string) string {
+	return formatGFMTableWithEmpty(headers, rows, nil)
+}
+
+func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -1732,7 +1946,11 @@ func formatGFMTable(headers []string, rows [][]string) string {
 			if i < len(r) {
 				v = r[i]
 			}
-			cells[i] = escapeGFMCell(v, 180)
+			emptyDef := "-"
+			if colEmpty != nil && i < len(colEmpty) && colEmpty[i] != nil {
+				emptyDef = escapeGFMCellWithEmpty(*colEmpty[i], 180, "")
+			}
+			cells[i] = escapeGFMCellWithEmpty(v, 180, emptyDef)
 		}
 		lines = append(lines, "| "+strings.Join(cells, " | ")+" |")
 	}
@@ -1975,6 +2193,13 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	doc.Author = sanitizeMetaField(doc.Author, hooks)
 	doc.PublishedTime = sanitizeMetaField(doc.PublishedTime, hooks)
 	doc.Markdown = sanitizeMarkdownBody(doc.Markdown, hooks)
+	for _, rec := range doc.Records {
+		for k, v := range rec {
+			if sv, ok := v.(string); ok && sv != "" {
+				rec[k] = enforceStandaloneMetaInvariants(sv)
+			}
+		}
+	}
 
 	if len(doc.Links) > 0 {
 		filtered := make([]string, 0, len(doc.Links))

@@ -21,7 +21,7 @@ Extracts enforcement actions, press releases, bulletins, and advisories from CFT
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `financial-regulators-enforcement` | hosts: `www.occ.gov, occ.gov`, equals: `/rss/occ_news.xml` | Pure Data (`DSL v1`, `text` twin) | - |
-| `html` | `financial-regulators-enforcement` | `*` | `legacy/financial_regulators_html` ([wave3K1ExtractFinRegHTML](../../../wave3_regulators.go#L1898-L1998)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `financial-regulators-enforcement` | `*` | `legacy/financial_regulators_html` ([wave3K1ExtractFinRegHTML](../../../wave3_regulators.go#L1898-L1998)) | Migrate me: `needs-primitive:html-select-all` — Normalizes agency-specific CFTC Release, OCC Bulletin, and FinCEN Advisory identifiers, dates, and PDF attachments across 6 domains. |
 
 ## Fixtures & Testing
 

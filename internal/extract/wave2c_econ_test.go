@@ -38,11 +38,22 @@ func wave2cEconDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchR
 	return &res
 }
 
+func wave2cEconLoadManifest(t *testing.T, slug string) *DeclarativeAdapterManifest {
+	t.Helper()
+	raw, err := os.ReadFile(resolveManifestPath(slug))
+	if err != nil {
+		t.Fatalf("read %s manifest: %v", slug, err)
+	}
+	m, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatalf("parse %s manifest: %v", slug, err)
+	}
+	return m
+}
+
 func TestWave2cEconDispatchModePredicates(t *testing.T) {
 	jsonModes := []string{
-		"fred_json",
 		"bls_json",
-		"bea_json",
 		"census_json",
 		"eia_json",
 		"usda_fdc_json",
@@ -80,17 +91,19 @@ func TestWave2cEconDispatchModePredicates(t *testing.T) {
 }
 
 func TestWave2cEconFredJSONAndHTML(t *testing.T) {
+	fredManifest := wave2cEconLoadManifest(t, "fred")
+
 	// 1. Observations array capped at <= 25 with cursor
 	var obs []string
 	for i := 1; i <= 30; i++ {
 		obs = append(obs, fmt.Sprintf(`{"realtime_start":"2026-10-01","realtime_end":"2026-10-01","date":"2024-%02d-01","value":"%d.5"}`, (i%12)+1, 28000+i))
 	}
 	obsPayload := `{"realtime_start":"2026-10-01","observation_start":"2020-01-01","observation_end":"2026-07-01","units":"lin","count":30,"observations":[` + strings.Join(obs, ",") + `]}`
-	rawDoc, ok := FormatWave2cEconJSONMode("fred_json", []byte(obsPayload), map[string]string{"seriesId": "GDP"}, "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json")
-	if !ok {
-		t.Fatalf("fred_json observations failed")
+	obsURL := "https://api.stlouisfed.org/fred/series/observations?series_id=GDP&file_type=json"
+	doc, ok := FormatTwinOnManifest(fredManifest, obsURL, obsPayload, obsURL)
+	if !ok || doc == nil {
+		t.Fatalf("fred dsl:2 observations failed")
 	}
-	doc := wave2cEconDecodeFormattedDoc(t, rawDoc)
 	if len(doc.Records) != 25 || doc.Total == nil || *doc.Total != 30 || doc.Truncated == nil || !*doc.Truncated || doc.NextCursor != "25" {
 		t.Fatalf("unexpected fred pagination: len=%d total=%v trunc=%v cursor=%q", len(doc.Records), doc.Total, doc.Truncated, doc.NextCursor)
 	}
@@ -99,7 +112,8 @@ func TestWave2cEconFredJSONAndHTML(t *testing.T) {
 	}
 
 	// 2. Reject error JSON
-	if _, errOK := FormatWave2cEconJSONMode("fred_json", []byte(`{"error_code":400,"error_message":"Bad Request. Variable api_key is not set."}`), nil, "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"); errOK {
+	errURL := "https://api.stlouisfed.org/fred/series?series_id=GDP&file_type=json"
+	if _, errOK := FormatTwinOnManifest(fredManifest, errURL, `{"error_code":400,"error_message":"Bad Request. Variable api_key is not set."}`, errURL); errOK {
 		t.Fatalf("expected FRED error JSON to be rejected")
 	}
 
@@ -175,21 +189,25 @@ func TestWave2cEconBlsJSONAndHTML(t *testing.T) {
 }
 
 func TestWave2cEconBeaJSONAndHTML(t *testing.T) {
+	beaManifest := wave2cEconLoadManifest(t, "bea")
+
 	// Reject 0 B empty body (observed live when UserID omitted)
-	if _, emptyOK := FormatWave2cEconJSONMode("bea_json", []byte(""), nil, "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON"); emptyOK {
+	emptyURL := "https://apps.bea.gov/api/data?method=GetDataSetList&ResultFormat=JSON"
+	if _, emptyOK := FormatTwinOnManifest(beaManifest, emptyURL, "", emptyURL); emptyOK {
 		t.Fatalf("expected 0 B BEA response to be rejected")
 	}
 	// Reject BEAAPI.Error
-	if _, errOK := FormatWave2cEconJSONMode("bea_json", []byte(`{"BEAAPI":{"Error":{"APIErrorCode":"1","APIErrorDescription":"Invalid UserID"}}}`), nil, "https://apps.bea.gov/api/data"); errOK {
+	errURL := "https://apps.bea.gov/api/data"
+	if _, errOK := FormatTwinOnManifest(beaManifest, errURL, `{"BEAAPI":{"Error":{"APIErrorCode":"1","APIErrorDescription":"Invalid UserID"}}}`, errURL); errOK {
 		t.Fatalf("expected BEAAPI.Error to be rejected")
 	}
 
 	beaData := `{"BEAAPI":{"Results":{"Statistic":"NIPA Table T10101","UTCProductionTime":"2026-10-01T12:00:00","Data":[{"TableName":"T10101","SeriesCode":"A191RL","LineDescription":"Gross domestic product","TimePeriod":"2026Q2","DataValue":"3.1","CL_UNIT":"Percent change"}]}}}`
-	rawDoc, ok := FormatWave2cEconJSONMode("bea_json", []byte(beaData), nil, "https://apps.bea.gov/api/data?method=GetData&DatasetName=NIPA")
-	if !ok {
-		t.Fatalf("bea_json failed")
+	dataURL := "https://apps.bea.gov/api/data?method=GetData&DatasetName=NIPA"
+	doc, ok := FormatTwinOnManifest(beaManifest, dataURL, beaData, dataURL)
+	if !ok || doc == nil {
+		t.Fatalf("bea dsl:2 failed")
 	}
-	doc := wave2cEconDecodeFormattedDoc(t, rawDoc)
 	if !strings.Contains(doc.Markdown, "Gross domestic product") || !strings.Contains(doc.Markdown, "3.1") {
 		t.Fatalf("unexpected bea markdown: %s", doc.Markdown)
 	}
@@ -350,14 +368,18 @@ func TestWave2cEconManifestsParseAndRoutingGuards(t *testing.T) {
 }
 
 func TestWave2cEconAdversarialXSSAndLatency(t *testing.T) {
+	fredManifest := wave2cEconLoadManifest(t, "fred")
 	hostile := `Hostile <script>alert(1)</script> [click](javascript:alert(1))`
 	xssFred := fmt.Sprintf(`{"observations":[{"date":"2026-07-01","value":%q}]}`, hostile)
-	rawDoc, ok := FormatWave2cEconJSONMode("fred_json", []byte(xssFred), nil, "https://api.stlouisfed.org/fred/series/observations?series_id=GDP")
-	if !ok {
-		t.Fatalf("expected fred_json to format sanitized hostile string")
+	xssURL := "https://api.stlouisfed.org/fred/series/observations?series_id=GDP"
+	xssDoc, ok := FormatTwinOnManifest(fredManifest, xssURL, xssFred, xssURL)
+	if !ok || xssDoc == nil {
+		t.Fatalf("expected fred dsl:2 to format sanitized hostile string")
 	}
+	rawBytes, _ := json.Marshal(xssDoc)
+	rawDoc := string(rawBytes)
 	if strings.Contains(strings.ToLower(rawDoc), "javascript:") || strings.Contains(strings.ToLower(rawDoc), "<script>") {
-		t.Fatalf("XSS payload survived in fred_json output: %s", rawDoc)
+		t.Fatalf("XSS payload survived in fred dsl:2 output: %s", rawDoc)
 	}
 
 	unclosed50k := `<p>ok</p>` + strings.Repeat("<x", 50_000)

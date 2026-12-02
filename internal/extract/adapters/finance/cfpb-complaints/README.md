@@ -18,9 +18,9 @@ Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Comp
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cfpb-complaints#twin-0` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, `/data-research/consumer-complaints/search/detail/{complaintId}` | `legacy/cfpb_complaints_json` ([wave2cMoneyFormatCFPBJSON](../../../wave2c_money.go#L2120-L2296)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `cfpb-complaints#twin-1` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/search/api/v1/` | `legacy/cfpb_complaints_json` ([wave2cMoneyFormatCFPBJSON](../../../wave2c_money.go#L2120-L2296)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `cfpb-complaints` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/` | `legacy/cfpb_complaints_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `cfpb-complaints#twin-0` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, `/data-research/consumer-complaints/search/detail/{complaintId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `cfpb-complaints#twin-1` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/search/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `cfpb-complaints` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/` | `legacy/cfpb_complaints_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Treasury, and FDIC. |
 
 ## Fixtures & Testing
 

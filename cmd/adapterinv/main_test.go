@@ -102,7 +102,7 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// Fresh temp copies -> exit 0
 	outBuf.Reset()
 	errBuf.Reset()
-	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1); code != 0 {
+	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1, 0); code != 0 {
 		t.Fatalf("expected exit 0 on fresh temp files, got %d: %s", code, errBuf.String())
 	}
 
@@ -132,7 +132,7 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	}
 	outBuf.Reset()
 	errBuf.Reset()
-	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1); code == 0 {
+	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1, 0); code == 0 {
 		t.Fatal("expected non-zero exit code when INVENTORY.md is stale, got 0")
 	}
 
@@ -143,7 +143,7 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	}
 	outBuf.Reset()
 	errBuf.Reset()
-	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1); code == 0 {
+	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1, 0); code == 0 {
 		t.Fatal("expected non-zero exit code when INVENTORY.md has CRLF line endings, got 0")
 	}
 
@@ -153,8 +153,46 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	}
 	outBuf.Reset()
 	errBuf.Reset()
-	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1); code == 0 {
+	if code := checkInventoryFiles(tmpJSON, tmpMD, json1, md1, &outBuf, &errBuf, rep1, 0); code == 0 {
 		t.Fatal("expected non-zero exit code when INVENTORY.json is missing, got 0")
+	}
+}
+
+func TestMinPureDataPctRatchetGate(t *testing.T) {
+	repoRoot, err := detectRepoRoot(".")
+	if err != nil {
+		t.Fatalf("detectRepoRoot failed: %v", err)
+	}
+	rep, err := BuildInventoryReport(repoRoot)
+	if err != nil {
+		t.Fatalf("BuildInventoryReport failed: %v", err)
+	}
+	actualPct := rep.Summary.CombinedRoutes.PureDataPct
+	if actualPct <= 0 {
+		t.Fatalf("expected positive pureDataPct, got %.2f", actualPct)
+	}
+
+	// 1. Threshold <= actualPct succeeds under --check.
+	var outBuf, errBuf bytes.Buffer
+	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=14.0"}, &outBuf, &errBuf); code != 0 {
+		t.Fatalf("expected --min-pure-data-pct=14.0 to pass (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
+	}
+
+	// 2. Threshold > actualPct fails with clear error message and exit code 1.
+	outBuf.Reset()
+	errBuf.Reset()
+	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=99.9"}, &outBuf, &errBuf); code != 1 {
+		t.Fatalf("expected --min-pure-data-pct=99.9 to fail with exit code 1 (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "is below --min-pure-data-pct=99.90%") {
+		t.Fatalf("expected ratchet error message in stderr, got: %q", errBuf.String())
+	}
+
+	// 3. Out-of-range flag value returns exit code 2.
+	outBuf.Reset()
+	errBuf.Reset()
+	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=-1"}, &outBuf, &errBuf); code != 2 {
+		t.Fatalf("expected invalid negative --min-pure-data-pct to return exit code 2, got %d", code)
 	}
 }
 

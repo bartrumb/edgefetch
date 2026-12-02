@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
@@ -59,14 +58,6 @@ var (
 		CheckStatusFailWords:   true,
 		CheckMessageMaxKeys:    4,
 		ExtraMessageSubstrings: []string{"supply a token", "not provided", "subscription"},
-		CustomCheck: func(obj map[string]any) bool {
-			if _, hasQuote := obj["Global Quote"]; !hasQuote && len(obj) <= 2 {
-				if wave3FinPlain(obj["Information"], 240) != "" || wave3FinPlain(obj["Note"], 240) != "" {
-					return true
-				}
-			}
-			return false
-		},
 	}
 	wave3FinFinalizeOpts   = waveFinalizeOpts{MaxRecords: wave3FinanceMaxRecords}
 	wave3FinRxCUSIP        = newLazyRegexp(`\b([0-9A-Z]{6}[0-9A-Z*@#]{2}[0-9])\b`)
@@ -112,11 +103,10 @@ func IsWave3FinanceHTMLMode(mode string) bool {
 	}
 }
 
-// IsWave3FinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #389, #390, #392).
+// IsWave3FinanceJSONMode reports whether mode is one of the Category S JSON formatters (#388, #390, #392).
 func IsWave3FinanceJSONMode(mode string) bool {
 	switch mode {
 	case "nasdaq_data_link_json",
-		"market_quotes_json",
 		"sec_xbrl_frames_json",
 		"ffiec_cdr_json":
 		return true
@@ -136,8 +126,6 @@ func wave3FinDefaultExtractorID(mode string) string {
 		return "fed-h15-datadownload"
 	case "nasdaq_data_link_json":
 		return "nasdaq-data-link"
-	case "market_quotes_json":
-		return "market-quotes-pack"
 	case "sec_xbrl_frames_json":
 		return "sec-xbrl-frames"
 	case "msrb_emma_html":
@@ -245,8 +233,6 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	switch mode {
 	case "nasdaq_data_link_json":
 		doc, handled = wave3FinFormatNasdaqDataLinkJSON(parsed, origURL)
-	case "market_quotes_json":
-		doc, handled = wave3FinFormatMarketQuotesJSON(parsed, origURL)
 	case "sec_xbrl_frames_json":
 		doc, handled = wave3FinFormatSECXBRLFramesJSON(parsed, origURL)
 	case "ffiec_cdr_json":
@@ -447,22 +433,6 @@ func wave3FinSortedStringKeys(m map[string]any) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func wave3FinEpochMillisToISO(v any) string {
-	f, ok := wave3FinFloatVal(v)
-	if !ok || f <= 0 {
-		return ""
-	}
-	sec := int64(f)
-	if f > 1e11 {
-		sec = int64(f / 1000)
-	}
-	t := time.Unix(sec, 0).UTC()
-	if t.Hour() == 0 && t.Minute() == 0 && t.Second() == 0 {
-		return t.Format("2006-01-02")
-	}
-	return t.Format("2006-01-02T15:04:05Z")
 }
 
 func wave3FinIsValidDateToken(s string) bool {
@@ -1124,445 +1094,6 @@ func wave3FinFormatNasdaqDataLinkJSON(parsed any, origURL string) (*DeclarativeF
 	}
 
 	return nil, false
-}
-
-// ── #389 Market Quotes Pack JSON (Alpha Vantage, Polygon/Massive, Tiingo) ────────────────────────
-
-func wave3FinFormatMarketQuotesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	urlLower := asciiLowerExtractString(origURL)
-
-	// Tiingo daily prices / IEX root array
-	if arr, isArr := parsed.([]any); isArr {
-		return wave3FinFormatTiingoArrayJSON(arr, origURL)
-	}
-
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-
-	// 1. Alpha Vantage Global Quote
-	if gq, ok := obj["Global Quote"].(map[string]any); ok && len(gq) > 0 {
-		sym := wave3FinPlain(gq["01. symbol"], 32)
-		open := wave3FinPlain(gq["02. open"], 32)
-		high := wave3FinPlain(gq["03. high"], 32)
-		low := wave3FinPlain(gq["04. low"], 32)
-		price := wave3FinPlain(gq["05. price"], 32)
-		vol := wave3FinPlain(gq["06. volume"], 32)
-		day := wave3FinPlain(gq["07. latest trading day"], 32)
-		prev := wave3FinPlain(gq["08. previous close"], 32)
-		chg := wave3FinPlain(gq["09. change"], 32)
-		chgPct := wave3FinPlain(gq["10. change percent"], 32)
-		if sym == "" || price == "" {
-			return nil, false
-		}
-		title := fmt.Sprintf("%s Global Quote — Alpha Vantage", sym)
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Symbol:** `%s`\n", sanitizeDeclInlineCodeVal(sym)))
-		md.WriteString(fmt.Sprintf("- **Price:** %s\n", escapeDeclMarkdownBrackets(price)))
-		if day != "" {
-			md.WriteString(fmt.Sprintf("- **Latest Trading Day:** %s\n", escapeDeclMarkdownBrackets(day)))
-		}
-		if chg != "" || chgPct != "" {
-			md.WriteString(fmt.Sprintf("- **Change:** %s (%s)\n", escapeDeclMarkdownBrackets(chg), escapeDeclMarkdownBrackets(chgPct)))
-		}
-		md.WriteString("\n")
-		md.WriteString(waveCommonBuildGFMTable(
-			[]string{"Symbol", "Open", "High", "Low", "Price", "Prev Close", "Volume", "Date"},
-			[][]string{{sym, open, high, low, price, prev, vol, day}},
-		))
-		rec := map[string]any{
-			"provider":         "alphavantage",
-			"symbol":           sym,
-			"price":            price,
-			"open":             open,
-			"high":             high,
-			"low":              low,
-			"previousClose":    prev,
-			"volume":           vol,
-			"latestTradingDay": day,
-			"change":           chg,
-			"changePercent":    chgPct,
-		}
-		return &DeclarativeFormattedDoc{
-			Title:       title,
-			Description: fmt.Sprintf("Alpha Vantage global quote for %s: %s", sym, price),
-			Markdown:    md.String(),
-			Records:     []map[string]any{rec},
-			Total:       wave3FinIntPtr(1),
-			Returned:    wave3FinIntPtr(1),
-		}, true
-	}
-
-	// 2. Alpha Vantage Time Series
-	var tsKey string
-	var tsMap map[string]any
-	for k, v := range obj {
-		if strings.HasPrefix(k, "Time Series") || strings.HasPrefix(k, "Weekly ") || strings.HasPrefix(k, "Monthly ") {
-			if m, ok := v.(map[string]any); ok && len(m) > 0 {
-				tsKey = k
-				tsMap = m
-				break
-			}
-		}
-	}
-	if tsMap != nil {
-		sym := ""
-		info := ""
-		lastRef := ""
-		if meta, ok := obj["Meta Data"].(map[string]any); ok {
-			sym = wave3FinPlain(meta["2. Symbol"], 32)
-			info = wave3FinPlain(meta["1. Information"], 120)
-			lastRef = wave3FinPlain(meta["3. Last Refreshed"], 40)
-		}
-		dates := wave3FinSortedStringKeys(tsMap)
-		// Sort descending so newest bars come first.
-		sort.Sort(sort.Reverse(sort.StringSlice(dates)))
-		total := len(dates)
-		if len(dates) > wave3FinanceMaxRecords {
-			dates = dates[:wave3FinanceMaxRecords]
-		}
-		title := fmt.Sprintf("%s %s — Alpha Vantage", wave3FinFirstNonEmpty(sym, "Market"), tsKey)
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		if info != "" {
-			md.WriteString("- **Series:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(info))
-			md.WriteByte('\n')
-		}
-		if lastRef != "" {
-			md.WriteString("- **Last Refreshed:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(lastRef))
-			md.WriteByte('\n')
-		}
-		md.WriteByte('\n')
-		var tblRows [][]string
-		var records []map[string]any
-		for _, dt := range dates {
-			bar, ok := tsMap[dt].(map[string]any)
-			if !ok {
-				continue
-			}
-			o := wave3FinPlain(bar["1. open"], 24)
-			h := wave3FinPlain(bar["2. high"], 24)
-			l := wave3FinPlain(bar["3. low"], 24)
-			c := wave3FinPlain(bar["4. close"], 24)
-			v := wave3FinPlain(bar["5. volume"], 32)
-			tblRows = append(tblRows, []string{dt, o, h, l, c, v})
-			records = append(records, map[string]any{
-				"provider": "alphavantage",
-				"symbol":   sym,
-				"date":     dt,
-				"open":     o,
-				"high":     h,
-				"low":      l,
-				"close":    c,
-				"volume":   v,
-			})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Volume"}, tblRows))
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md.String(),
-			Records:  records,
-			Total:    wave3FinIntPtr(total),
-			Returned: wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = strconv.Itoa(len(records))
-		}
-		return doc, true
-	}
-
-	// 3. Polygon / Massive ("results" array or object)
-	if resRaw, hasRes := obj["results"]; hasRes && resRaw != nil {
-		provider := "polygon"
-		if strings.Contains(urlLower, "api.massive.com") {
-			provider = "massive"
-		}
-		providerLabel := "Polygon.io"
-		if provider == "massive" {
-			providerLabel = "Massive"
-		}
-
-		// 3a. Single reference ticker object
-		if resObj, isResObj := resRaw.(map[string]any); isResObj && len(resObj) > 0 {
-			tkr := wave3FinPlain(resObj["ticker"], 32)
-			name := wave3FinPlain(resObj["name"], 200)
-			if tkr == "" && name == "" {
-				return nil, false
-			}
-			title := fmt.Sprintf("%s (%s) — %s", wave3FinFirstNonEmpty(name, tkr), tkr, providerLabel)
-			var md strings.Builder
-			md.WriteString("# ")
-			md.WriteString(escapeDeclMarkdownBrackets(title))
-			md.WriteString("\n\n")
-			for _, pair := range [][2]string{
-				{"Ticker", tkr},
-				{"Market", wave3FinPlain(resObj["market"], 40)},
-				{"Primary Exchange", wave3FinPlain(resObj["primary_exchange"], 40)},
-				{"Currency", strings.ToUpper(wave3FinPlain(resObj["currency_name"], 20))},
-				{"Market Cap", wave3FinPlain(resObj["market_cap"], 40)},
-				{"SIC Description", wave3FinPlain(resObj["sic_description"], 120)},
-			} {
-				if pair[1] != "" {
-					md.WriteString("- **")
-					md.WriteString(pair[0])
-					md.WriteString(":** ")
-					md.WriteString(escapeDeclMarkdownBrackets(pair[1]))
-					md.WriteByte('\n')
-				}
-			}
-			if desc := wave3FinPlain(resObj["description"], 400); desc != "" {
-				md.WriteString("\n")
-				md.WriteString(escapeDeclMarkdownBlock(desc))
-				md.WriteByte('\n')
-			}
-			rec := map[string]any{
-				"provider":        provider,
-				"ticker":          tkr,
-				"name":            name,
-				"market":          wave3FinPlain(resObj["market"], 40),
-				"primaryExchange": wave3FinPlain(resObj["primary_exchange"], 40),
-				"currency":        strings.ToUpper(wave3FinPlain(resObj["currency_name"], 20)),
-			}
-			return &DeclarativeFormattedDoc{
-				Title:       title,
-				Description: wave3FinPlain(resObj["description"], 300),
-				Markdown:    strings.TrimSpace(md.String()),
-				Records:     []map[string]any{rec},
-				Total:       wave3FinIntPtr(1),
-				Returned:    wave3FinIntPtr(1),
-			}, true
-		}
-
-		// 3b. Aggregate bars or ticker search array
-		if resArr, isArr := resRaw.([]any); isArr && len(resArr) > 0 {
-			topTicker := wave3FinPlain(obj["ticker"], 32)
-			total := len(resArr)
-			if cnt, ok := wave3FinFloatVal(obj["resultsCount"]); ok && int(cnt) > total {
-				total = int(cnt)
-			}
-			var tblRows [][]string
-			var records []map[string]any
-			isAggs := false
-			for i, item := range resArr {
-				if i >= wave3FinanceMaxRecords {
-					break
-				}
-				m, ok := item.(map[string]any)
-				if !ok {
-					continue
-				}
-				if _, hasClose := m["c"]; hasClose {
-					isAggs = true
-					dt := wave3FinEpochMillisToISO(m["t"])
-					tkr := wave3FinFirstNonEmpty(wave3FinPlain(m["T"], 32), topTicker)
-					o := wave3FinPlain(m["o"], 24)
-					h := wave3FinPlain(m["h"], 24)
-					l := wave3FinPlain(m["l"], 24)
-					c := wave3FinPlain(m["c"], 24)
-					v := wave3FinPlain(m["v"], 32)
-					vw := wave3FinPlain(m["vw"], 24)
-					tblRows = append(tblRows, []string{dt, o, h, l, c, v, vw})
-					records = append(records, map[string]any{
-						"provider": provider,
-						"ticker":   tkr,
-						"date":     dt,
-						"open":     o,
-						"high":     h,
-						"low":      l,
-						"close":    c,
-						"volume":   v,
-						"vwap":     vw,
-					})
-				} else if tkr := wave3FinPlain(m["ticker"], 32); tkr != "" {
-					name := wave3FinPlain(m["name"], 140)
-					mkt := wave3FinPlain(m["market"], 40)
-					ex := wave3FinPlain(m["primary_exchange"], 40)
-					tblRows = append(tblRows, []string{tkr, name, mkt, ex})
-					records = append(records, map[string]any{
-						"provider":        provider,
-						"ticker":          tkr,
-						"name":            name,
-						"market":          mkt,
-						"primaryExchange": ex,
-					})
-				}
-			}
-			if len(records) == 0 {
-				return nil, false
-			}
-			title := fmt.Sprintf("%s Market Results — %s", wave3FinFirstNonEmpty(topTicker, "Reference"), providerLabel)
-			var md strings.Builder
-			md.WriteString("# ")
-			md.WriteString(escapeDeclMarkdownBrackets(title))
-			md.WriteString("\n\n")
-			if topTicker != "" {
-				md.WriteString(fmt.Sprintf("- **Ticker:** `%s`\n", sanitizeDeclInlineCodeVal(topTicker)))
-			}
-			md.WriteString(fmt.Sprintf("- **Results:** %d\n\n", total))
-			if isAggs {
-				md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Volume", "VWAP"}, tblRows))
-			} else {
-				md.WriteString(waveCommonBuildGFMTable([]string{"Ticker", "Name", "Market", "Exchange"}, tblRows))
-			}
-			doc := &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: md.String(),
-				Records:  records,
-				Total:    wave3FinIntPtr(total),
-				Returned: wave3FinIntPtr(len(records)),
-			}
-			if total > len(records) {
-				doc.Truncated = wave3FinBoolPtr(true)
-				doc.NextCursor = strconv.Itoa(len(records))
-			}
-			return doc, true
-		}
-	}
-
-	// 4. Tiingo ticker metadata object
-	if tkr := wave3FinPlain(obj["ticker"], 32); tkr != "" {
-		name := wave3FinPlain(obj["name"], 200)
-		ex := wave3FinPlain(obj["exchangeCode"], 40)
-		start := wave3FinPlain(obj["startDate"], 30)
-		end := wave3FinPlain(obj["endDate"], 30)
-		desc := wave3FinPlain(obj["description"], 400)
-		title := fmt.Sprintf("%s (%s) — Tiingo", wave3FinFirstNonEmpty(name, tkr), strings.ToUpper(tkr))
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		for _, pair := range [][2]string{
-			{"Ticker", strings.ToUpper(tkr)},
-			{"Exchange", ex},
-			{"Start Date", start},
-			{"End Date", end},
-		} {
-			if pair[1] != "" {
-				md.WriteString("- **")
-				md.WriteString(pair[0])
-				md.WriteString(":** ")
-				md.WriteString(escapeDeclMarkdownBrackets(pair[1]))
-				md.WriteByte('\n')
-			}
-		}
-		if desc != "" {
-			md.WriteString("\n")
-			md.WriteString(escapeDeclMarkdownBlock(desc))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:       title,
-			Description: desc,
-			Markdown:    strings.TrimSpace(md.String()),
-			Records: []map[string]any{{
-				"provider":     "tiingo",
-				"ticker":       strings.ToUpper(tkr),
-				"name":         name,
-				"exchangeCode": ex,
-				"startDate":    start,
-				"endDate":      end,
-			}},
-			Total:    wave3FinIntPtr(1),
-			Returned: wave3FinIntPtr(1),
-		}, true
-	}
-
-	return nil, false
-}
-
-func wave3FinFormatTiingoArrayJSON(arr []any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if len(arr) == 0 {
-		return nil, false
-	}
-	inferredTicker := ""
-	if u, err := url.Parse(origURL); err == nil {
-		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-		if len(parts) >= 3 && strings.EqualFold(parts[0], "tiingo") {
-			inferredTicker = strings.ToUpper(parts[2])
-		}
-	}
-
-	total := len(arr)
-	var tblRows [][]string
-	var records []map[string]any
-	for i, item := range arr {
-		if i >= wave3FinanceMaxRecords {
-			break
-		}
-		m, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		dt := wave3FinFirstNonEmpty(wave3FinPlain(m["date"], 32), wave3FinPlain(m["timestamp"], 32))
-		if len(dt) > 10 && strings.HasSuffix(dt, "T00:00:00.000Z") {
-			dt = dt[:10]
-		}
-		tkr := wave3FinFirstNonEmpty(strings.ToUpper(wave3FinPlain(m["ticker"], 32)), inferredTicker)
-		o := wave3FinPlain(m["open"], 24)
-		h := wave3FinPlain(m["high"], 24)
-		l := wave3FinPlain(m["low"], 24)
-		c := wave3FinFirstNonEmpty(wave3FinPlain(m["close"], 24), wave3FinPlain(m["tngoLast"], 24), wave3FinPlain(m["last"], 24))
-		adj := wave3FinPlain(m["adjClose"], 24)
-		v := wave3FinPlain(m["volume"], 32)
-		if dt == "" && c == "" {
-			continue
-		}
-		tblRows = append(tblRows, []string{dt, o, h, l, c, adj, v})
-		rec := map[string]any{
-			"provider": "tiingo",
-			"date":     dt,
-			"open":     o,
-			"high":     h,
-			"low":      l,
-			"close":    c,
-			"volume":   v,
-		}
-		if tkr != "" {
-			rec["ticker"] = tkr
-		}
-		if adj != "" {
-			rec["adjClose"] = adj
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := fmt.Sprintf("%s Market Prices — Tiingo", wave3FinFirstNonEmpty(inferredTicker, "Tiingo"))
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(escapeDeclMarkdownBrackets(title))
-	md.WriteString("\n\n")
-	if inferredTicker != "" {
-		md.WriteString(fmt.Sprintf("- **Ticker:** `%s`\n", sanitizeDeclInlineCodeVal(inferredTicker)))
-	}
-	md.WriteString(fmt.Sprintf("- **Observations:** %d\n\n", total))
-	md.WriteString(waveCommonBuildGFMTable([]string{"Date", "Open", "High", "Low", "Close", "Adj Close", "Volume"}, tblRows))
-
-	doc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md.String(),
-		Records:  records,
-		Total:    wave3FinIntPtr(total),
-		Returned: wave3FinIntPtr(len(records)),
-	}
-	if total > len(records) {
-		doc.Truncated = wave3FinBoolPtr(true)
-		doc.NextCursor = strconv.Itoa(len(records))
-	}
-	return doc, true
 }
 
 // ── #390 SEC EDGAR XBRL Frames / CompanyConcept / CompanyFacts JSON ─────────────────────────────

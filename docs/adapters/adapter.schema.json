@@ -845,7 +845,6 @@
             "aur_json",
             "barcodelookup_json",
             "bazaarvoice_reviews",
-            "bea_json",
             "beehiiv_api_json",
             "bestbuy_json",
             "bgp_asn_ripe_json",
@@ -868,7 +867,6 @@
             "cdc_healthdata_json",
             "census_json",
             "cert_transparency_json",
-            "cfpb_complaints_json",
             "changelog_roadmap_json",
             "chronicling_america_json",
             "cisa_kev_json",
@@ -914,7 +912,6 @@
             "fcc_ecfs_json",
             "fcc_test_report_json",
             "fcc_uls_json",
-            "fdic_bankfind_json",
             "fec_json",
             "fediverse_pack_json",
             "fema_openfema_json",
@@ -926,7 +923,6 @@
             "fmcsa_safer_json",
             "foursquare_places_json",
             "fpds_sam_awards_json",
-            "fred_json",
             "fueleconomy_json",
             "google_places_json",
             "gov_wp_posts_json",
@@ -957,7 +953,6 @@
             "libraries_io_json",
             "loc_gov_json",
             "manatal_jobs_json",
-            "market_quotes_json",
             "mcp_registry_json",
             "medicaid_nadac_json",
             "medium_json",
@@ -973,7 +968,6 @@
             "national_archives_json",
             "ncaa_espn_json",
             "nces_ipeds_json",
-            "ncua_json",
             "neogov_json",
             "newsletter_ghost_json",
             "nhl_api_json",
@@ -1008,7 +1002,6 @@
             "propublica_nonprofit_json",
             "pubdev_json",
             "puppet_forge_json",
-            "q4_ir_json",
             "rdap_bootstrap_json",
             "rdap_json",
             "rebuy_searchanise_json",
@@ -1215,7 +1208,6 @@
             "icimsPortal",
             "ietf_rfc",
             "imdb_datasets_tsv",
-            "ir_portal_rss_xml",
             "javadoc_element_list_text",
             "kml_placemarks",
             "medium_rss_xml",
@@ -1554,7 +1546,6 @@
             "ffiec_cdr_html",
             "finalsite_html",
             "financial_regulators_html",
-            "finra_brokercheck_html",
             "fmcsa_safer_html",
             "fox_ridefox_html",
             "fpds_sam_awards_html",
@@ -1884,6 +1875,7 @@
                 "minimum": 0,
                 "maximum": 2000
               },
+              "objectEntries": {},
               "parallelArrays": {},
               "sort": {}
             }
@@ -1909,7 +1901,7 @@
             "bullets": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BulletSpec"
+                "$ref": "#/$defs/DslV2BulletSpec"
               }
             },
             "codeByPath": {},
@@ -1918,6 +1910,7 @@
             "footerItalicTemplate": {},
             "footerItalicWhenVar": {},
             "introVar": {},
+            "keepEmptyRecordFields": {},
             "kvTables": {
               "type": "array",
               "items": {
@@ -1943,7 +1936,7 @@
             "metaLine": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/BulletSpec"
+                "$ref": "#/$defs/DslV2BulletSpec"
               }
             },
             "metaLineItalic": {},
@@ -1953,8 +1946,11 @@
               "additionalProperties": false,
               "properties": {
                 "cursorMode": {},
+                "defaultTotal": {},
                 "idField": {},
                 "nextCursorPath": {},
+                "omitFalseTruncated": {},
+                "totalFromCollection": {},
                 "totalPath": {}
               }
             },
@@ -1981,6 +1977,7 @@
                   "headingTemplate": {},
                   "indentField": {},
                   "indentOffset": {},
+                  "itemBlockTemplate": {},
                   "itemTemplate": {},
                   "itemVars": {
                     "type": "object",
@@ -1988,6 +1985,7 @@
                       "$ref": "#/$defs/DslV2Var"
                     }
                   },
+                  "keepEmptyRecordFields": {},
                   "kvTable": {},
                   "limit": {
                     "type": "integer",
@@ -1997,9 +1995,11 @@
                   "listArrayPath": {},
                   "maxIndent": {},
                   "minItems": {},
+                  "objectEntries": {},
                   "parallelArrays": {},
                   "recordFields": {},
                   "requireItemVar": {},
+                  "singleObjectPath": {},
                   "sort": {},
                   "subsectionAltHeadingTemplate": {},
                   "subsectionAltWhenVar": {},
@@ -2030,6 +2030,7 @@
             "extraNotFoundSubstrings": {},
             "genericTitles": {},
             "pathExemptions": {},
+            "rejectIfAnyFieldTruthy": {},
             "rejectIfFieldTruthy": {},
             "rejectJsonError": {},
             "rejectNegativeShell": {},
@@ -2178,13 +2179,16 @@
                 "properties": {
                   "checkRootArray": {},
                   "cssExists": {},
+                  "hasAnyPath": {},
                   "hasPath": {},
                   "isArray": {},
                   "jsonLdType": {},
                   "nonEmptyArray": {},
+                  "nonEmptyObjectPaths": {},
                   "paramEquals": {},
                   "pathEquals": {},
                   "probeContains": {},
+                  "urlContains": {},
                   "urlPathPrefix": {}
                 }
               }
@@ -2196,6 +2200,30 @@
           "additionalProperties": {
             "$ref": "#/$defs/DslV2Var"
           }
+        }
+      }
+    },
+    "DslV2BulletSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "template"
+      ],
+      "properties": {
+        "colonInsideBold": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "unlessVar": {
+          "type": "string"
+        },
+        "whenVar": {
+          "type": "string"
         }
       }
     },
@@ -2278,6 +2306,7 @@
         "fallbackVar": {},
         "falseValue": {},
         "findInArrayLang": {},
+        "firstMatchingObjectKey": {},
         "firstNonMatchingKey": {},
         "format": {},
         "hasReplace": {},
@@ -2293,6 +2322,7 @@
         "nestedSubValues": {},
         "paths": {},
         "preferWhere": {},
+        "queryParams": {},
         "regexExtract": {},
         "replaceFrom": {},
         "replaceTo": {},
@@ -2348,6 +2378,7 @@
                   "parseJson",
                   "path",
                   "replaceLiteral",
+                  "resolveUrl",
                   "slugToTitle",
                   "split",
                   "stripFrontmatter",
@@ -2388,6 +2419,7 @@
         "trim": {},
         "trueValue": {},
         "upper": {},
+        "urlPathSegment": {},
         "whenAnyVars": {},
         "whenVars": {}
       }

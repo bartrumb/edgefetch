@@ -6305,9 +6305,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if IsWave3CommunityJSONMode(ext.JSONMode) {
 		return FormatWave3CommunityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3PropRestIRJSONMode(ext.JSONMode) {
-		return FormatWave3PropRestIRJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
 	if IsWave3StoreAddonsJSONMode(ext.JSONMode) {
 		return FormatWave3StoreAddonsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}

@@ -26,3 +26,4 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/nasdaq_data_link_json
+    justification: "Zips runtime column_names[] / datatable.columns[] schemas with positional row arrays into dynamically keyed records and GFM tables."

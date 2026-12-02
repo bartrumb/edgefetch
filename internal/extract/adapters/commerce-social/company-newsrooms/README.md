@@ -21,8 +21,8 @@ Extracts corporate newsrooms and RSS/Atom press release feeds from Prowly, Prezl
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `company-newsrooms` | equals: `/rss, /feed, /rss.xml, /feed.xml` \| `*` \| `*` \| `*` | `legacy/company_newsroom_rss_xml` ([FormatWave3PropRestIRTextDoc](../../../wave3_prop_rest_ir.go#L290-L300)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `company-newsrooms` | `*` | `legacy/company_newsrooms_html` ([wave3PRIRExtractCompanyNewsroomsHTML](../../../wave3_prop_rest_ir.go#L2164-L2368)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `company-newsrooms` | equals: `/rss, /feed, /rss.xml, /feed.xml` \| `*` \| `*` \| `*` | `legacy/company_newsroom_rss_xml` ([FormatWave3PropRestIRTextDoc](../../../wave3_prop_rest_ir.go#L262-L272)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `html` | `company-newsrooms` | `*` | `legacy/company_newsrooms_html` ([wave3PRIRExtractCompanyNewsroomsHTML](../../../wave3_prop_rest_ir.go#L2017-L2221)) | Migrate me: `needs-primitive:hydration-balanced-json` |
 
 ## Fixtures & Testing
 

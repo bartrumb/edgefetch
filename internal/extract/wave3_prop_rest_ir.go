@@ -111,14 +111,9 @@ func IsWave3PropRestIRHTMLMode(mode string) bool {
 	}
 }
 
-// IsWave3PropRestIRJSONMode reports whether mode is handled by Categories F/G/H JSON formatters (#259).
-func IsWave3PropRestIRJSONMode(mode string) bool {
-	return mode == "q4_ir_json"
-}
-
-// IsWave3PropRestIRTextMode reports whether mode is handled by Categories F/G/H text/RSS XML formatters (#260-#261).
+// IsWave3PropRestIRTextMode reports whether mode is handled by Categories F/G/H text/RSS XML formatters (#261).
 func IsWave3PropRestIRTextMode(mode string) bool {
-	return mode == "ir_portal_rss_xml" || mode == "company_newsroom_rss_xml"
+	return mode == "company_newsroom_rss_xml"
 }
 
 func wave3PRIRDefaultExtractorID(mode string) string {
@@ -139,9 +134,9 @@ func wave3PRIRDefaultExtractorID(mode string) string {
 		return "square-toast-menu"
 	case "schema_menu_html":
 		return "schema-menu"
-	case "q4_ir_html", "q4_ir_json":
+	case "q4_ir_html":
 		return "q4-ir"
-	case "ir_portal_pack_html", "ir_portal_rss_xml":
+	case "ir_portal_pack_html":
 		return "ir-portal-pack"
 	case "company_newsrooms_html", "company_newsroom_rss_xml":
 		return "company-newsrooms"
@@ -263,30 +258,7 @@ func RunWave3PropRestIRHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 	return string(encoded), true
 }
 
-// FormatWave3PropRestIRJSONDoc formats a Category H JSON twin payload (`q4_ir_json`) into DeclarativeFormattedDoc.
-func FormatWave3PropRestIRJSONDoc(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch mode {
-	case "q4_ir_json":
-		return waveCommonFormatJSONBytesMode(raw, wave3PRIRMaxJSONBytes, true, origURL, wave3PRIRFormatQ4IRJSON, wave3PRIRFinalizeOpts)
-	default:
-		return nil, false
-	}
-}
-
-// FormatWave3PropRestIRJSONMode formats a Category H JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3PropRestIRJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3PropRestIRJSONDoc(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-// FormatWave3PropRestIRTextDoc formats Category H RSS/Atom XML feeds (`ir_portal_rss_xml`, `company_newsroom_rss_xml`) into DeclarativeFormattedDoc.
+// FormatWave3PropRestIRTextDoc formats Category H RSS/Atom XML feeds (`company_newsroom_rss_xml`) into DeclarativeFormattedDoc.
 func FormatWave3PropRestIRTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3PropRestIRTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3PRIRMaxTextBytes {
 		return nil, false
@@ -1711,125 +1683,6 @@ func wave3PRIRExtractSchemaMenuHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #259 q4-ir ────────────────────────────────────────────────────────────────────────────────────
-
-func wave3PRIRFormatQ4IRJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root, ok := parsed.(map[string]any)
-	if !ok || root == nil {
-		return nil, false
-	}
-
-	var items []any
-	modeKind := ""
-	if arr, okA := root["GetPressReleaseListResult"].([]any); okA {
-		items = arr
-		modeKind = "press-releases"
-	} else if arr, okA := root["GetNewsReleaseListResult"].([]any); okA {
-		items = arr
-		modeKind = "press-releases"
-	} else if arr, okA := root["GetEventListResult"].([]any); okA {
-		items = arr
-		modeKind = "events"
-	} else if det, okD := root["GetPressReleaseDetailResult"].(map[string]any); okD {
-		items = []any{det}
-		modeKind = "press-release-detail"
-	} else if det, okD := root["GetEventDetailResult"].(map[string]any); okD {
-		items = []any{det}
-		modeKind = "event-detail"
-	}
-
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var records []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-	var blocks []string
-
-	for _, rawItem := range items {
-		if len(records) >= wave3PRIRMaxRecords {
-			break
-		}
-		m, okM := rawItem.(map[string]any)
-		if !okM {
-			continue
-		}
-		title := wave3PRIRPlain(wave3PRIRFirstNonEmpty(jsonScalarToString(m["Headline"]), jsonScalarToString(m["Title"])), 240)
-		if title == "" {
-			continue
-		}
-		dateStr := wave3PRIRPlain(wave3PRIRFirstNonEmpty(
-			jsonScalarToString(m["PressReleaseDate"]),
-			jsonScalarToString(m["StartDate"]),
-			jsonScalarToString(m["Date"]),
-		), 64)
-		detailURL := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(m["LinkToDetailPage"]), origURL)
-		webcastURL := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(m["WebcastLink"]), origURL)
-		summary := wave3PRIRPlain(wave3PRIRFirstNonEmpty(
-			waveCommonCleanText(jsonScalarToString(m["ShortBody"])),
-			waveCommonCleanText(jsonScalarToString(m["Body"])),
-		), 360)
-
-		rec := map[string]any{
-			"title":  title,
-			"kind":   modeKind,
-			"source": "q4-ir",
-		}
-		if dateStr != "" {
-			rec["date"] = dateStr
-		}
-		if detailURL != "" {
-			rec["url"] = detailURL
-		}
-		if webcastURL != "" {
-			rec["webcastUrl"] = webcastURL
-		}
-		if summary != "" {
-			rec["summary"] = summary
-		}
-		records = append(records, rec)
-
-		hdr := "### " + escapeDeclMarkdownBrackets(title)
-		if detailURL != "" {
-			hdr = fmt.Sprintf("### [%s](%s)", escapeDeclMarkdownBrackets(title), detailURL)
-		}
-		var meta []string
-		if dateStr != "" {
-			meta = append(meta, "Date: "+dateStr)
-		}
-		if webcastURL != "" {
-			meta = append(meta, "[Webcast]("+webcastURL+")")
-		}
-		var part []string
-		part = append(part, hdr)
-		if len(meta) > 0 {
-			part = append(part, "- "+strings.Join(meta, " | "))
-		}
-		if summary != "" {
-			part = append(part, escapeDeclMarkdownBlock(summary))
-		}
-		blocks = append(blocks, strings.Join(part, "\n"))
-	}
-
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	docTitle := "Investor Relations Press Releases"
-	if modeKind == "events" || modeKind == "event-detail" {
-		docTitle = "Investor Relations Events"
-	}
-	if u, err := url.Parse(origURL); err == nil && u.Hostname() != "" {
-		docTitle = u.Hostname() + " — " + docTitle
-	}
-	md := "# " + escapeDeclMarkdownBlock(docTitle) + "\n\n" + strings.Join(blocks, "\n\n")
-	return &DeclarativeFormattedDoc{
-		Title:    docTitle,
-		Markdown: md,
-		Links:    links,
-		Records:  records,
-	}, true
-}
 
 func wave3PRIRExtractQ4IRHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lower := wave3PRIRProbeLower(rawHTML, 256*1024)

@@ -19,9 +19,9 @@ Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter wit
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fred#twin-0` | hosts: `api.stlouisfed.org`, prefix: `/fred/` | `legacy/fred_json` ([wave2cEconFormatFredJSON](../../../wave2c_econ.go#L357-L618)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fred#twin-1` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | `legacy/fred_json` ([wave2cEconFormatFredJSON](../../../wave2c_econ.go#L357-L618)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `fred` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | `legacy/fred_html` ([wave2cEconExtractFredHTML](../../../wave2c_econ.go#L1963-L2037)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `fred#twin-0` | hosts: `api.stlouisfed.org`, prefix: `/fred/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fred#twin-1` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `fred` | hosts: `fred.stlouisfed.org`, `/series/{seriesId}` | `legacy/fred_html` ([wave2cEconExtractFredHTML](../../../wave2c_econ.go#L1480-L1554)) | Migrate me: `needs-primitive:html-table-kv` — Extracts FRED HTML series metadata tables, latest observation values, and St. Louis Fed missing-key/error shell rejections. |
 
 ## Fixtures & Testing
 

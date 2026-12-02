@@ -288,7 +288,6 @@ export const VALID_HTML_MODES = new Set([
   'dining_reservations_html',
   'target_html',
   'ncaa_espn_html',
-  'finra_brokercheck_html',
   'pacer_case_locator_html',
   'state_court_portals_html',
   // Wave 3 B1 Category A (Local Gov #202-#216, deduplicated with #140)

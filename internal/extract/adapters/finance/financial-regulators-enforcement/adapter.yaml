@@ -75,3 +75,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/financial_regulators_html
+    justification: "Normalizes agency-specific CFTC Release, OCC Bulletin, and FinCEN Advisory identifiers, dates, and PDF attachments across 6 domains."

@@ -9,6 +9,7 @@ domains:
   - www.huggingface.co
 exampleUrls:
   - https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct
+dsl: 2
 
 routes:
   # 1. Dataset & Space cards (/datasets/<org>/<repo> and /spaces/<org>/<repo>[/tree/<rev>])
@@ -40,9 +41,13 @@ routes:
       fetchUrl: https://huggingface.co/{repoType}/{org}/{repo}/raw/{rev}/README.md
       kind: text
       accept: text/markdown
-    uses: legacy/yaml_frontmatter_card
-    params:
-      titleTemplate: "{repoType}/{org}/{repo}"
+    dslV2:
+      source:
+        kind: text
+        text:
+          mode: yaml_frontmatter_card
+      emit:
+        titleTemplate: "{repoType}/{org}/{repo}"
 
   # 2. Model cards (/<org>/<repo>[/tree/<rev>])
   - match:
@@ -71,9 +76,13 @@ routes:
       fetchUrl: https://huggingface.co/{org}/{repo}/raw/{rev}/README.md
       kind: text
       accept: text/markdown
-    uses: legacy/yaml_frontmatter_card
-    params:
-      titleTemplate: "{org}/{repo}"
+    dslV2:
+      source:
+        kind: text
+        text:
+          mode: yaml_frontmatter_card
+      emit:
+        titleTemplate: "{org}/{repo}"
 
   # 3. Dataset & Space file blobs (/datasets|spaces/<org>/<repo>/blob/<rev>/<filePath...>)
   - match:
@@ -97,10 +106,14 @@ routes:
       rawPathParams: [ filePath ]
       kind: text
       accept: text/plain
-    uses: legacy/code_or_markdown_by_path
-    params:
-      pathParam: filePath
-      titleTemplate: "{repoType}/{org}/{repo}/{filePath}"
+    dslV2:
+      source:
+        kind: text
+        text:
+          mode: code_or_markdown_by_path
+          pathParam: filePath
+      emit:
+        titleTemplate: "{repoType}/{org}/{repo}/{filePath}"
 
   # 4. Model file blobs (/<org>/<repo>/blob/<rev>/<filePath...>)
   - match:
@@ -123,7 +136,11 @@ routes:
       rawPathParams: [ filePath ]
       kind: text
       accept: text/plain
-    uses: legacy/code_or_markdown_by_path
-    params:
-      pathParam: filePath
-      titleTemplate: "{org}/{repo}/{filePath}"
+    dslV2:
+      source:
+        kind: text
+        text:
+          mode: code_or_markdown_by_path
+          pathParam: filePath
+      emit:
+        titleTemplate: "{org}/{repo}/{filePath}"

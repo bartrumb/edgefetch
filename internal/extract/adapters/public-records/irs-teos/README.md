@@ -18,9 +18,9 @@ Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1819-L1902)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1819-L1902)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | `legacy/irs_teos_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1810-L1893)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1810-L1893)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | `legacy/irs_teos_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

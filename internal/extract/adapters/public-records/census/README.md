@@ -19,10 +19,10 @@ U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L950-L1187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L950-L1187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L950-L1187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `census` | hosts: `data.census.gov, census.gov, www.census.gov` | `legacy/census_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L2039-L2100)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `census` | hosts: `data.census.gov, census.gov, www.census.gov` | `legacy/census_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

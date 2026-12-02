@@ -19,12 +19,12 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L923-L1115)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L923-L1115)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L923-L1115)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L923-L1115)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L923-L1115)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | `legacy/sam_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2641-L2709)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | `legacy/sam_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

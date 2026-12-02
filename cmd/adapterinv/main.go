@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,11 +21,16 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 
 	checkOnly := fs.Bool("check", false, "verify docs/adapters/INVENTORY.{json,md} match generated output byte-for-byte")
+	minPureDataPct := fs.Float64("min-pure-data-pct", 0, "fail when summary.combinedRoutes.pureDataPct is below this threshold")
 	repoRootFlag := fs.String("repo-root", "", "repository root path (auto-detected when empty)")
 	jsonOutFlag := fs.String("json-out", "", "custom path for INVENTORY.json (defaults to <repo-root>/docs/adapters/INVENTORY.json)")
 	mdOutFlag := fs.String("md-out", "", "custom path for INVENTORY.md (defaults to <repo-root>/docs/adapters/INVENTORY.md)")
 
 	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if math.IsNaN(*minPureDataPct) || math.IsInf(*minPureDataPct, 0) || *minPureDataPct < 0 || *minPureDataPct > 100 {
+		fmt.Fprintf(stderr, "adapterinv: --min-pure-data-pct must be between 0 and 100, got %v\n", *minPureDataPct)
 		return 2
 	}
 
@@ -61,7 +67,20 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	wantMD := RenderInventoryMarkdown(rep)
 
 	if *checkOnly {
-		return checkInventoryFiles(jsonPath, mdPath, wantJSON, wantMD, stdout, stderr, rep)
+		if code := checkInventoryFiles(jsonPath, mdPath, wantJSON, wantMD, stdout, stderr, rep, *minPureDataPct); code != 0 {
+			return code
+		}
+		return 0
+	}
+
+	if *minPureDataPct > 0 && rep.Summary.CombinedRoutes.PureDataPct < *minPureDataPct {
+		fmt.Fprintf(stderr, "adapterinv: pure-data route share %.2f%% (%d/%d) is below --min-pure-data-pct=%.2f%%\n",
+			rep.Summary.CombinedRoutes.PureDataPct,
+			rep.Summary.CombinedRoutes.PureData,
+			rep.Summary.CombinedRoutes.Total,
+			*minPureDataPct,
+		)
+		return 1
 	}
 
 	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
@@ -93,7 +112,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func checkInventoryFiles(jsonPath, mdPath string, wantJSON, wantMD []byte, stdout, stderr io.Writer, rep *InventoryReport) int {
+func checkInventoryFiles(jsonPath, mdPath string, wantJSON, wantMD []byte, stdout, stderr io.Writer, rep *InventoryReport, minPureDataPct float64) int {
 	stale := false
 	if err := verifyFileBytes(jsonPath, wantJSON, "docs/adapters/INVENTORY.json", stderr); err != nil {
 		stale = true
@@ -103,6 +122,15 @@ func checkInventoryFiles(jsonPath, mdPath string, wantJSON, wantMD []byte, stdou
 	}
 	if stale {
 		fmt.Fprintln(stderr, "adapterinv --check FAILED: run `go run ./cmd/adapterinv` to regenerate inventory artifacts.")
+		return 1
+	}
+	if minPureDataPct > 0 && rep.Summary.CombinedRoutes.PureDataPct < minPureDataPct {
+		fmt.Fprintf(stderr, "adapterinv --check FAILED: pure-data route share %.2f%% (%d/%d) is below --min-pure-data-pct=%.2f%%\n",
+			rep.Summary.CombinedRoutes.PureDataPct,
+			rep.Summary.CombinedRoutes.PureData,
+			rep.Summary.CombinedRoutes.Total,
+			minPureDataPct,
+		)
 		return 1
 	}
 	fmt.Fprintf(stdout, "OK: adapter inventory is fresh (%d adapters, %d routes, %d Go entry points).\n",

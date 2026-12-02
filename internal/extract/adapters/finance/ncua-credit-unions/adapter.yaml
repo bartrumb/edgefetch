@@ -13,6 +13,7 @@ strict_robots: true
 exampleUrls:
   - "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
   - "https://mapping.ncua.gov/CreditUnionDetails/60006"
+dsl: 2
 
 routes:
   - match:
@@ -31,7 +32,127 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/ncua_json
+    dslV2:
+      variants:
+        - when:
+            hasAnyPath: [ charterNumber, CharterNumber, charter, creditUnionName, CreditUnionName, name ]
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ hasCu ]
+            source:
+              kind: json
+            vars:
+              charterVal:
+                paths: [ charterNumber, CharterNumber, charter ]
+                sliceMax: 24
+                trim: true
+              cuName:
+                paths: [ creditUnionName, CreditUnionName, name ]
+                sliceMax: 240
+                trim: true
+              hasCu:
+                coalesceVars: [ charterVal, cuName ]
+              city:
+                paths: [ city, City ]
+                sliceMax: 80
+                trim: true
+              state:
+                paths: [ state, State ]
+                sliceMax: 24
+                trim: true
+              cityOrState:
+                coalesceVars: [ city, state ]
+              location:
+                template: "{city}, {state}"
+                whenVars: [ city, state ]
+                fallbackVar: cityOrState
+              assets:
+                paths: [ assets, Assets ]
+                steps:
+                  - op: formatCurrency
+                    currency:
+                      currency: USD
+              titleBoth:
+                template: "{cuName} (Charter #{charterVal}) \u2014 NCUA"
+                whenVars: [ cuName, charterVal ]
+                fallbackVar: cuName
+            emit:
+              titleTemplate: "{titleBoth}"
+              titleWhenVar: titleBoth
+              titleFallbackTemplate: "NCUA Charter #{charterVal}"
+              bullets:
+                - label: Charter Number
+                  template: "`{charterVal}`"
+                  whenVar: charterVal
+                - label: Location
+                  template: "{location}"
+                  whenVar: location
+                - label: Total Assets
+                  template: "{assets}"
+                  whenVar: assets
+              recordFields:
+                source: ncua-credit-unions
+                charterNumber: "{charterVal}"
+                name: "{cuName}"
+                city: "{city}"
+                state: "{state}"
+                assets: "{assets}"
+              pagination:
+                defaultTotal: 1
+
+        - when:
+            hasPath: id
+          extract:
+            guard:
+              rejectJsonError: true
+              requireFields: [ id, title ]
+            source:
+              kind: json
+            vars:
+              id:
+                paths: [ id ]
+                sliceMax: 120
+                trim: true
+              title:
+                paths: [ title ]
+                sliceMax: 256
+                trim: true
+              summary:
+                paths: [ summary ]
+                sliceMax: 1000
+                trim: true
+              desc:
+                paths: [ summary ]
+                sliceMax: 280
+                trim: true
+              updatedAt:
+                paths: [ updatedAt ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDateKeepTime
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: desc
+              publishedTimeVar: updatedAt
+              linksVars: [ requestUrl ]
+              bullets:
+                - label: Record ID
+                  template: "`{id}`"
+                - label: Updated
+                  template: "{updatedAt}"
+                  whenVar: updatedAt
+              bodyVar: summary
+              recordFields:
+                source: ncua-credit-unions
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
   - match:
       hosts:
@@ -43,7 +164,127 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/ncua_json
+    dslV2:
+      variants:
+        - when:
+            hasAnyPath: [ charterNumber, CharterNumber, charter, creditUnionName, CreditUnionName, name ]
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ hasCu ]
+            source:
+              kind: json
+            vars:
+              charterVal:
+                paths: [ charterNumber, CharterNumber, charter ]
+                sliceMax: 24
+                trim: true
+              cuName:
+                paths: [ creditUnionName, CreditUnionName, name ]
+                sliceMax: 240
+                trim: true
+              hasCu:
+                coalesceVars: [ charterVal, cuName ]
+              city:
+                paths: [ city, City ]
+                sliceMax: 80
+                trim: true
+              state:
+                paths: [ state, State ]
+                sliceMax: 24
+                trim: true
+              cityOrState:
+                coalesceVars: [ city, state ]
+              location:
+                template: "{city}, {state}"
+                whenVars: [ city, state ]
+                fallbackVar: cityOrState
+              assets:
+                paths: [ assets, Assets ]
+                steps:
+                  - op: formatCurrency
+                    currency:
+                      currency: USD
+              titleBoth:
+                template: "{cuName} (Charter #{charterVal}) \u2014 NCUA"
+                whenVars: [ cuName, charterVal ]
+                fallbackVar: cuName
+            emit:
+              titleTemplate: "{titleBoth}"
+              titleWhenVar: titleBoth
+              titleFallbackTemplate: "NCUA Charter #{charterVal}"
+              bullets:
+                - label: Charter Number
+                  template: "`{charterVal}`"
+                  whenVar: charterVal
+                - label: Location
+                  template: "{location}"
+                  whenVar: location
+                - label: Total Assets
+                  template: "{assets}"
+                  whenVar: assets
+              recordFields:
+                source: ncua-credit-unions
+                charterNumber: "{charterVal}"
+                name: "{cuName}"
+                city: "{city}"
+                state: "{state}"
+                assets: "{assets}"
+              pagination:
+                defaultTotal: 1
+
+        - when:
+            hasPath: id
+          extract:
+            guard:
+              rejectJsonError: true
+              requireFields: [ id, title ]
+            source:
+              kind: json
+            vars:
+              id:
+                paths: [ id ]
+                sliceMax: 120
+                trim: true
+              title:
+                paths: [ title ]
+                sliceMax: 256
+                trim: true
+              summary:
+                paths: [ summary ]
+                sliceMax: 1000
+                trim: true
+              desc:
+                paths: [ summary ]
+                sliceMax: 280
+                trim: true
+              updatedAt:
+                paths: [ updatedAt ]
+                steps:
+                  - op: formatDate
+                    date:
+                      output: isoDateKeepTime
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: desc
+              publishedTimeVar: updatedAt
+              linksVars: [ requestUrl ]
+              bullets:
+                - label: Record ID
+                  template: "`{id}`"
+                - label: Updated
+                  template: "{updatedAt}"
+                  whenVar: updatedAt
+              bodyVar: summary
+              recordFields:
+                source: ncua-credit-unions
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
 htmlRoutes:
   - id: ncua-credit-unions
@@ -54,3 +295,4 @@ htmlRoutes:
         - mapping.ncua.gov
       exactSegments: false
     uses: legacy/ncua_html
+    justification: "Extracts NCUA Call Report HTML pages while rejecting unhydrated Angular <app-root> CSR shells on mapping.ncua.gov."

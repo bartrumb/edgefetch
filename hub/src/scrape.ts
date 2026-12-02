@@ -1768,6 +1768,8 @@ export interface ScrapeRequestPayload {
   collectionId?: unknown;
   target?: unknown;
   site?: unknown;
+  respectRobots?: unknown;
+  robots?: unknown;
 }
 
 const MAX_MARKDOWN_SANITIZE_CHARS = 8 * 1024 * 1024;
@@ -4348,11 +4350,17 @@ export async function executeScrapeCall(params: {
 
   const rawBase64Explicit = stringFormats.has('rawBase64');
   const rawBase64Requested = rawBase64Explicit || pdfParserOpts.skipPdfParsing;
+  const callerRespectRobots =
+    typeof payload.respectRobots === 'boolean'
+      ? payload.respectRobots
+      : typeof payload.robots === 'boolean'
+        ? payload.robots
+        : true;
   const fetchCall = {
     maxSeconds: Math.max(30, Math.ceil(timeoutMsOpt / 1_000) + 15),
     options: {
       includeBody: true,
-      respectRobots: true,
+      respectRobots: callerRespectRobots,
       maxBytes: 16 * 1024 * 1024,
       maxInlineBodyBytes: rawBase64Requested ? INLINE_HYDRATION_BUDGET_BYTES : MAX_WASM_INPUT_BYTES,
       timeoutMs: timeoutMsOpt,
@@ -4487,9 +4495,10 @@ export async function executeScrapeCall(params: {
     !stringFormats.has('branding') &&
     !attributesSpec &&
     !jsonSchemaSpec;
-  const atsSpec = canUseAtsAdapter
-    ? resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: payload.atsLiteBoard === true })
-    : null;
+  const atsSpec =
+    callerRespectRobots && canUseAtsAdapter
+      ? resolveAtsPreFetchSpec(normalizedUrl, { liteBoard: payload.atsLiteBoard === true })
+      : null;
   if (atsSpec) {
     try {
       const atsRes = await executeHubFetch(
@@ -5100,7 +5109,7 @@ export async function executeScrapeCall(params: {
   // so non-existent boards and closed redirects never double-fetch the JSON endpoint!
   const isGreenhouseErrorRedirect = /\.greenhouse\.io\//i.test(normalizedUrl) && /[?&]error=true(?:&|#|$)/i.test(normalizedUrl);
   const registryTwinCandidate =
-    !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
+    callerRespectRobots && !detectOnlyJsonLdOnly && !atsSpec && !isGreenhouseErrorRedirect
       ? resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins })
       : null;
   const registryTwin =
@@ -5889,7 +5898,7 @@ export async function executeScrapeCall(params: {
 
   // Single-hop companion `.md` fast-path when `/llms.txt` (from an earlier `map` or `scrape`) already proved a `.md` twin exists.
   const cachedCompanionUrl =
-    !detectOnlyJsonLdOnly && discoverLlmsTxt && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always'
+    callerRespectRobots && !detectOnlyJsonLdOnly && discoverLlmsTxt && !needsLiveHtml && !hasCustomContentScoping && renderMode !== 'always'
       ? lookupCompanionMdUrl(normalizedUrl, now)
       : undefined;
   if (cachedCompanionUrl) {

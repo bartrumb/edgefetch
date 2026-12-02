@@ -361,11 +361,59 @@ func renderAdminDashboardHTML(serviceName, mcpSlug, origin, csrf, viewer, role s
 	escViewer := html.EscapeString(viewer + " (" + role + ")")
 	escCmd := html.EscapeString("claude mcp add --transport http " + mcpSlug + " " + origin + "/mcp")
 	csrfJSON, _ := json.Marshal(csrf)
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title></head><body>` +
+	isOwner := role == "owner"
+	settingsCard := ""
+	settingsScript := ""
+	if isOwner {
+		settingsCard = `<section class="card" id="robots-bypass-card">` +
+			`<h2><span>Owned-Host <code>robots.txt</code> Bypass (<code>robots_bypass_hosts</code>)</span> ` +
+			`<span class="badge" id="robots-bypass-count">0 effective</span></h2>` +
+			`<div class="warn-banner"><strong>Warning:</strong> Strictly for domains you own and operate (e.g. staging or docs subdomains whose robots.txt blocks crawlers). External public domains only — never bypasses SSRF or private/LAN network restrictions. Wildcards, IP literals, internal/LAN hosts, and public/shared-hosting suffixes are rejected.</div>` +
+			`<div style="margin-bottom:10px"><div class="muted">Configured via environment / add-on (read-only):</div>` +
+			`<div class="chips" id="robots-bypass-env-chips"><span class="muted">None configured via environment / add-on.</span></div></div>` +
+			`<form id="robots-bypass-form">` +
+			`<label for="robots-bypass-input">Admin Console Owned Hosts (one hostname per line or comma-separated, max 64)</label>` +
+			`<textarea id="robots-bypass-input" rows="4" placeholder="staging.example.com&#10;internal-docs.example.com"></textarea>` +
+			`<div style="display:flex;gap:10px;align-items:center;margin-top:8px">` +
+			`<button type="submit" id="robots-bypass-save-btn">Save Bypass Hosts</button>` +
+			`<span id="robots-bypass-status" class="muted" aria-live="polite"></span></div></form></section>`
+		settingsScript = `const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));` +
+			`function loadRobotsBypass(){fetch('/admin/settings/robots-bypass',{credentials:'same-origin',headers:{'accept':'application/json'}})` +
+			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{if(!ok||!d.ok)return;` +
+			`const envH=Array.isArray(d.envHosts)?d.envHosts:[],admH=Array.isArray(d.adminHosts)?d.adminHosts:[],effH=Array.isArray(d.effectiveHosts)?d.effectiveHosts:[];` +
+			`document.getElementById('robots-bypass-count').textContent=effH.length+' effective';` +
+			`document.getElementById('robots-bypass-env-chips').innerHTML=envH.length?envH.map((h)=>'<span class="chip"><code>'+esc(h)+'</code> <span class="muted">Configured via environment / add-on</span></span>').join(' '):'<span class="muted">None configured via environment / add-on.</span>';` +
+			`document.getElementById('robots-bypass-input').value=admH.join('\n');}).catch(()=>{});}` +
+			`loadRobotsBypass();` +
+			`document.getElementById('robots-bypass-form').addEventListener('submit',(ev)=>{ev.preventDefault();` +
+			`const raw=document.getElementById('robots-bypass-input').value||'';` +
+			`const hosts=raw.split(/[\r\n,]+/).map((s)=>s.trim()).filter(Boolean);` +
+			`fetch('/admin/settings/robots-bypass',{method:'PUT',credentials:'same-origin',headers:{'content-type':'application/json','x-csrf-token':CSRF},body:JSON.stringify({hosts})})` +
+			`.then((r)=>r.json().then((d)=>({ok:r.ok,d}))).then(({ok,d})=>{` +
+			`document.getElementById('robots-bypass-status').textContent=ok&&d.ok?('Saved ('+((d.effectiveHosts||[]).length)+' effective host(s)).'):('Error: '+(d.message||d.error||'validation failed'));` +
+			`if(ok&&d.ok)loadRobotsBypass();}).catch(()=>{});});`
+	}
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8">` + IconLinkTags + `<meta name="csrf-token" content="` + escCSRF + `"><title>` + escService + ` — Control Center</title>` +
+		`<style>:root{color-scheme:dark}body{font:14px/1.5 system-ui,-apple-system,sans-serif;margin:0;background:#0b1120;color:#e2e8f0}` +
+		`header,nav,main{max-width:960px;margin:0 auto;padding:12px 16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}` +
+		`.tabs{display:flex;gap:8px}.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:16px;margin-bottom:16px}` +
+		`.warn-banner{margin:10px 0;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem}` +
+		`.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.chip,.badge{background:#0f172a;border:1px solid #334155;border-radius:6px;padding:3px 8px;font-size:0.8rem}` +
+		`.muted{color:#94a3b8;font-size:0.85rem}textarea{width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font:13px/1.45 monospace}` +
+		`button{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #3b82f6;background:#2563eb;color:#fff;cursor:pointer}` +
+		`pre{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;overflow:auto}</style></head><body>` +
 		`<header><h1>` + escService + `</h1><span>` + escViewer + `</span>` +
 		`<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="` + escCSRF + `"><button type="submit">Sign Out</button></form></header>` +
-		`<main><p><code>` + escCmd + `</code></p><pre id="state-view">Loading /admin/api/state...</pre></main>` +
-		`<script>const CSRF = ` + string(csrfJSON) + `;fetch('/admin/api/state',{credentials:'same-origin'}).then((r)=>r.json()).then((d)=>{document.getElementById('state-view').textContent=JSON.stringify(d,null,2);}).catch(()=>{});</script>` +
+		`<nav aria-label="Control center sections"><div class="tabs" role="tablist">` +
+		`<button type="button" role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true" data-pane="overview">Overview</button>` +
+		`<button type="button" role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" data-pane="settings">Settings</button>` +
+		`</div></nav>` +
+		`<main><div id="pane-overview" role="tabpanel" aria-labelledby="tab-overview"><p><code>` + escCmd + `</code></p><pre id="state-view">Loading /admin/api/state...</pre></div>` +
+		`<div id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>` + settingsCard + `</div></main>` +
+		`<script>const CSRF = ` + string(csrfJSON) + `;` +
+		`document.querySelectorAll('[data-pane]').forEach((b)=>b.addEventListener('click',()=>{const t=b.getAttribute('data-pane');['overview','settings'].forEach((p)=>{document.getElementById('pane-'+p).hidden=(p!==t);document.getElementById('tab-'+p).setAttribute('aria-selected',p===t?'true':'false');});}));` +
+		`fetch('/admin/api/state',{credentials:'same-origin'}).then((r)=>r.json()).then((d)=>{document.getElementById('state-view').textContent=JSON.stringify(d,null,2);}).catch(()=>{});` +
+		settingsScript + `</script>` +
 		`</body></html>`
 }
 

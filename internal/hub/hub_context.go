@@ -5,8 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
 // AuthPrincipal identifies the authenticated caller across `/v1/*`, `/mcp`, `/oauth/*`, and `/admin/*`.
@@ -75,29 +76,10 @@ func PrincipalFromContext(ctx context.Context) AuthPrincipal {
 	return AuthPrincipal{}
 }
 
-// IsRobotBypassedHost reports whether `rawURL`'s host matches `bypassHosts` (exact or subdomain).
+// IsRobotBypassedHost reports whether `rawURL`'s host matches `bypassHosts` (exact or subdomain) and is not a
+// strict_robots adapter host.
 func IsRobotBypassedHost(rawURL string, bypassHosts []string) bool {
-	if len(bypassHosts) == 0 {
-		return false
-	}
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return false
-	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if h == "" {
-		return false
-	}
-	for _, entry := range bypassHosts {
-		b := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(entry)), ".")
-		if b == "" {
-			continue
-		}
-		if h == b || strings.HasSuffix(h, "."+b) {
-			return true
-		}
-	}
-	return false
+	return mcpfed.IsRobotsBypassHostAllowed(rawURL, bypassHosts)
 }
 
 // ReadBoundedBody reads at most `maxBytes` from `r.Body`, returning `(nil, true, nil)` when the payload exceeds `maxBytes`.

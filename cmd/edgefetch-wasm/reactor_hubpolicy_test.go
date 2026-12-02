@@ -73,6 +73,38 @@ func TestAccessPolicyWasmOps(t *testing.T) {
 	}
 }
 
+func TestRobotsBypassWasmOps(t *testing.T) {
+	valOK := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{"Staging.Owned.COM", "münchen.de"}})
+	if valOK["ok"] != true {
+		t.Fatalf("expected robots_bypass_validate ok: %+v", valOK)
+	}
+	for _, bad := range []string{"*", "*.example.com", "com", "github.io", "https://example.com/a", "example.com:8080", "127.0.0.1", "nas.local"} {
+		res := callHubPolicyOp(t, "robots_bypass_validate", map[string]any{"hosts": []string{bad}})
+		if res["ok"] != false {
+			t.Fatalf("expected %q to fail validation, got %+v", bad, res)
+		}
+	}
+	merged := callHubPolicyOp(t, "robots_bypass_merge", map[string]any{
+		"envRaw":     "env.owned.com, *",
+		"storedJson": `{"hosts":["dyn.owned.com"],"updatedAt":99,"updatedBy":"owner"}`,
+	})
+	eff, _ := merged["effectiveHosts"].([]any)
+	if len(eff) != 2 || eff[0] != "env.owned.com" || eff[1] != "dyn.owned.com" {
+		t.Fatalf("unexpected merged view: %+v", merged)
+	}
+	m := callHubPolicyOp(t, "robots_bypass_match", map[string]any{"host": "sub.dyn.owned.com", "allowlist": []string{"dyn.owned.com"}})
+	if m["allowed"] != true {
+		t.Fatalf("expected match allowed, got %+v", m)
+	}
+	chk := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
+		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://sub.dyn.owned.com/x"}]}`,
+		"allowlist": []string{"dyn.owned.com"},
+	})
+	if chk["ok"] != true {
+		t.Fatalf("expected check_call ok, got %+v", chk)
+	}
+}
+
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)

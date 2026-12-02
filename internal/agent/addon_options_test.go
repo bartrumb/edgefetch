@@ -60,7 +60,7 @@ func TestLoadAddonOptionsWorkerAndHubModes(t *testing.T) {
 		"caller_key": "  ef_caller_secret_0123456789abcdef  ",
 		"user_agent": "CustomHAHub/1.0 (ops@example.com)",
 		"allowed_hosts": ["docs.example.com"],
-		"robots_bypass_hosts": ["owned.example.com"],
+		"robots_bypass_hosts": ["owned.example.com", "localhost", "supervisor", "homeassistant", "192.168.1.10", "172.30.32.2", "nas.local", "printer.home.arpa", "[fd00::1]"],
 		"allow_no_sandbox_browser": true
 	}`), 0o600); err != nil {
 		t.Fatal(err)
@@ -74,6 +74,7 @@ func TestLoadAddonOptionsWorkerAndHubModes(t *testing.T) {
 		hubOpts.UserAgent != "CustomHAHub/1.0 (ops@example.com)" ||
 		len(hubOpts.AllowedHosts) != 1 ||
 		len(hubOpts.RobotsBypassHosts) != 1 ||
+		hubOpts.RobotsBypassHosts[0] != "owned.example.com" ||
 		!hubOpts.AllowNoSandboxBrowser {
 		t.Fatalf("unexpected hub AddonOptions: %+v", hubOpts)
 	}

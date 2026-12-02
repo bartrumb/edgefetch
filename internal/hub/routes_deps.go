@@ -164,6 +164,7 @@ type RouteDeps struct {
 	OtelExporter         *otel.Exporter
 	Getenv               func(string) string
 	RobotsBypassHosts    []string
+	GetRobotsBypassHosts func() []string
 	SessionSecret        string
 	PublicOrigin         string
 	VaultMasterKey       string
@@ -306,6 +307,13 @@ func (h *RouteHandler) getenv(key string) string {
 		return h.deps.Getenv(key)
 	}
 	return ""
+}
+
+func (h *RouteHandler) effectiveRobotsBypassHosts() []string {
+	if h.deps.GetRobotsBypassHosts != nil {
+		return h.deps.GetRobotsBypassHosts()
+	}
+	return h.deps.RobotsBypassHosts
 }
 
 func (h *RouteHandler) llmEnvConfig() agentloop.LLMEnvConfig {

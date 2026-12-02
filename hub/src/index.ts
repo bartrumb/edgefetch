@@ -44,6 +44,7 @@ import {
   type HubSettingsStore,
 } from './dev-telemetry';
 import { checkHubUpdateStatus, HUB_VERSION } from './update-check';
+import { getEffectiveRobotsBypassHosts } from './robots-bypass';
 import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,
@@ -944,10 +945,12 @@ export class AgentHubDO extends DurableObject<Env> {
     trace: Record<string, string>,
     preferredSite?: string,
     artifactPolicy?: ArtifactDispatchPolicy,
+    robotsBypassHosts?: string[],
   ): Promise<AgentDispatchResult> {
     return this.engine.dispatchFetch(rawCallBody, trace, {
       preferredSite,
       ...(artifactPolicy ? { artifactPolicy } : {}),
+      ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
     });
   }
 
@@ -1648,6 +1651,7 @@ export default {
       traceMap: Record<string, string>,
       preferredSite?: string,
       policy?: ArtifactDispatchPolicy,
+      robotsBypassHosts?: string[],
     ): Promise<AgentDispatchResult> => {
       let lastRes: AgentDispatchResult | undefined;
       let lastErr: unknown;
@@ -1657,7 +1661,7 @@ export default {
           : shardNames;
       for (const sName of ordered) {
         try {
-          const out = await hubShard(sName).dispatchFetch(rawBody, traceMap, preferredSite, policy);
+          const out = await hubShard(sName).dispatchFetch(rawBody, traceMap, preferredSite, policy, robotsBypassHosts);
           if (out.ok || shardNames.length === 1 || out.error === 'bad_request' || out.error === 'too_large') {
             return out;
           }
@@ -1671,7 +1675,17 @@ export default {
     };
     const ua = env.USER_AGENT?.trim() || DEFAULT_UA;
 
-    const bypassAllowlist = parseHostAllowlist(env.ROBOTS_BYPASS_HOSTS);
+    const resolveEffectiveBypassAllowlist = async (): Promise<string[]> =>
+      getEffectiveRobotsBypassHosts({
+        getHubSetting: async (k) => {
+          if (!env.AGENT_HUB) return null;
+          const stub = hub() as unknown as { getHubSetting?: (key: string) => Promise<string | null> };
+          return typeof stub.getHubSetting === 'function' ? await stub.getHubSetting(k) : null;
+        },
+        ...(env.META ? { metaDb: env.META } : {}),
+        envRaw: env.ROBOTS_BYPASS_HOSTS,
+        ...(env.AGENT_HUB ? { cacheScope: env.AGENT_HUB as unknown as object } : {}),
+      });
 
     const executeHubFetch = async (
       target: FetchTarget,
@@ -1686,6 +1700,7 @@ export default {
       (tracing as unknown as { enterSpan<T>(n: string, fn: (s: { setAttribute(k: string, v: unknown): void }) => T): T }).enterSpan(
         'edgefetch.dispatch',
         async (span) => {
+          const bypassAllowlist = body.includes('false') ? await resolveEffectiveBypassAllowlist() : [];
           const robotsCheck = validateCallRobotsPolicy(body, bypassAllowlist);
           if (!robotsCheck.ok) {
             return {
@@ -1805,7 +1820,14 @@ export default {
                   site,
                   body,
                   trace,
-                  callAgent: (b, t, s) => dispatchAcrossShards(b, t, s, artifactPolicy),
+                  callAgent: (b, t, s) =>
+                    dispatchAcrossShards(
+                      b,
+                      t,
+                      s,
+                      artifactPolicy,
+                      robotsCheck.bypassedHosts.length > 0 ? robotsCheck.bypassedHosts : undefined,
+                    ),
                   callContainer: (b, t) =>
                     cloudflareOverflowFetch(b, ua, url.hostname, {
                       bypassAllowlist,
@@ -2480,6 +2502,7 @@ export default {
           ...(trackedCtx?.waitUntil ? { scheduleBackground: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } : {}),
           allowedTargets: ALLOWED_TARGETS,
           defaultTarget: 'auto',
+          getRobotsBypassAllowlist: resolveEffectiveBypassAllowlist,
           listFleet: async () => {
             const state = await getMergedPortalState(Date.now());
             if (getActiveCallerAuthContext()?.role === 'member') {
@@ -3095,6 +3118,8 @@ export default {
 
       const adminRes = await handleAdminRoute(request, url, {
         ...(env.AGENT_HUB ? { hubSecretsStore: hub() as unknown as HubSecretsStore } : {}),
+        ...(env.AGENT_HUB ? { robotsBypassCacheScope: env.AGENT_HUB as unknown as object } : {}),
+        ...(env.ROBOTS_BYPASS_HOSTS !== undefined ? { envRobotsBypassHosts: env.ROBOTS_BYPASS_HOSTS } : {}),
         secretsEnv: deploymentEnv as unknown as Record<string, unknown>,
         ...(() => {
           const store = accessPolicyStore();

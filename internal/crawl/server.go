@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -200,12 +201,17 @@ func normalizeHostRule(raw string) string {
 
 // ValidateCall checks batch bounds, `Accept` kinds, URL rules, and default `robots.txt` enforcement before network IO.
 func ValidateCall(call FetchCall, allow func(*url.URL) error) (code, msg string, ok bool) {
-	return ValidateCallWithCrawler(nil, call, allow)
+	return ValidateCallWithBypassHosts(nil, call, allow, nil)
 }
 
 // ValidateCallWithCrawler validates `call`, rejecting `respectRobots: false` unless every target host is explicitly
 // allowlisted on `c` via `SetRobotsBypassHosts` (off by default).
 func ValidateCallWithCrawler(c *Crawler, call FetchCall, allow func(*url.URL) error) (code, msg string, ok bool) {
+	return ValidateCallWithBypassHosts(c, call, allow, nil)
+}
+
+// ValidateCallWithBypassHosts validates `call` against `c` and any additional Hub-authorized `extraBypassHosts`.
+func ValidateCallWithBypassHosts(c *Crawler, call FetchCall, allow func(*url.URL) error, extraBypassHosts []string) (code, msg string, ok bool) {
 	if len(call.Requests) == 0 || len(call.Requests) > MaxRequestsPerCall {
 		return "bad_requests", fmt.Sprintf("send 1 to %d requests", MaxRequestsPerCall), false
 	}
@@ -227,8 +233,14 @@ func ValidateCallWithCrawler(c *Crawler, call FetchCall, allow func(*url.URL) er
 			if err != nil {
 				return "bad_url", fmt.Sprintf("request %d: %v", i, err), false
 			}
-			if robotsDisabled && !c.AllowsRobotsBypass(u.Hostname()) {
-				return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, politeness.CanonicalHost(u.Hostname())), false
+			if robotsDisabled {
+				canonHost := politeness.CanonicalHost(u.Hostname())
+				if canonHost != "" && extract.ResolveAdapterPolicyForURL("https://"+canonHost+"/").StrictRobots {
+					return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for strict-robots host %q", i, canonHost), false
+				}
+				if !c.AllowsRobotsBypassWithHosts(u.Hostname(), extraBypassHosts) {
+					return "robots_required", fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, canonHost), false
+				}
 			}
 		}
 		if req.Interact != nil {

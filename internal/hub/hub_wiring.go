@@ -20,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
@@ -97,6 +98,24 @@ func (s *Server) initSubsystems() {
 		}
 	}
 
+	rawStartupBypass := s.cfg.RobotsBypassHosts
+	if len(rawStartupBypass) == 0 {
+		rawStartupBypass = splitCSV(firstNonEmpty(getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), getenv("ROBOTS_BYPASS_HOSTS"), getenv("CRAWLER_ROBOTS_BYPASS_HOSTS")))
+	}
+	var storedBypassRec mcpfed.StoredRobotsBypassRecord
+	if s.store != nil {
+		if rawSetting, ok := s.store.GetSetting(mcpfed.RobotsBypassSettingKey); ok {
+			storedBypassRec = mcpfed.ParseStoredRobotsBypassRecord(rawSetting, false)
+		}
+	}
+	initialBypassView := mcpfed.BuildRobotsBypassView(rawStartupBypass, storedBypassRec)
+	s.startupBypassHosts = initialBypassView.EnvHosts
+	s.adminBypassRec = storedBypassRec
+	s.effectiveBypass = initialBypassView.EffectiveHosts
+	if s.cfg.FallbackCrawler != nil {
+		s.cfg.FallbackCrawler.SetRobotsBypassHosts(initialBypassView.EffectiveHosts)
+	}
+
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
 		DataDir:             dataDir,
 		ServiceName:         "EdgeFetch Hub",
@@ -138,21 +157,23 @@ func (s *Server) initSubsystems() {
 					s.cfg.OtelExporter.SetRuntimeDevTelemetry(enabled)
 				}
 			},
+			GetRobotsBypass: func(context.Context) (mcpfed.RobotsBypassView, error) {
+				return s.currentRobotsBypassView(), nil
+			},
+			SetRobotsBypass: func(_ context.Context, rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
+				return s.updateAdminRobotsBypassHosts(rawHosts, actor)
+			},
 		},
 	})
 	if aErr == nil {
 		s.authMgr = authMgr
 	}
 
-	bypass := s.cfg.RobotsBypassHosts
-	if len(bypass) == 0 {
-		bypass = splitCSV(firstNonEmpty(getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), getenv("ROBOTS_BYPASS_HOSTS")))
-	}
-
 	deps := NewServerRouteDeps(s)
 	deps.OperatorClient = opClient
 	deps.Getenv = getenv
-	deps.RobotsBypassHosts = bypass
+	deps.RobotsBypassHosts = initialBypassView.EffectiveHosts
+	deps.GetRobotsBypassHosts = s.effectiveRobotsBypassHosts
 	deps.SessionSecret = firstNonEmpty(sessSec, s.cfg.CallerToken)
 	deps.PublicOrigin = pubOrig
 	deps.VaultMasterKey = vaultKey
@@ -472,11 +493,103 @@ func (s *Server) buildAdminState(_ context.Context) (hubauth.AdminHubState, erro
 	}, nil
 }
 
+func (s *Server) effectiveRobotsBypassHosts() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.effectiveBypass...)
+}
+
+func (s *Server) currentRobotsBypassView() mcpfed.RobotsBypassView {
+	s.mu.Lock()
+	startup := append([]string(nil), s.startupBypassHosts...)
+	rec := s.adminBypassRec
+	rec.Hosts = append([]string(nil), s.adminBypassRec.Hosts...)
+	s.mu.Unlock()
+	return mcpfed.BuildRobotsBypassView(startup, rec)
+}
+
+func (s *Server) updateAdminRobotsBypassHosts(rawHosts []string, actor string) (mcpfed.RobotsBypassView, *mcpfed.RobotsBypassError, error) {
+	actorID := firstNonEmpty(actor, "owner")
+	cleanHosts, rErr := mcpfed.ValidateAdminRobotsBypassHosts(rawHosts, false)
+	if rErr != nil {
+		if s.store != nil {
+			s.store.AppendEvent(map[string]any{
+				"level":    "warn",
+				"category": "admin",
+				"event":    "robots_bypass_rejected",
+				"summary":  "Rejected invalid robots_bypass_hosts update (" + rErr.Error + ")",
+				"details":  map[string]any{"actor": actorID, "error": rErr.Error},
+			})
+		}
+		return mcpfed.RobotsBypassView{}, rErr, nil
+	}
+	rec := mcpfed.StoredRobotsBypassRecord{
+		Hosts:     cleanHosts,
+		UpdatedAt: time.Now().UnixMilli(),
+		UpdatedBy: actorID,
+	}
+	if s.store != nil {
+		rawJSON, err := json.Marshal(rec)
+		if err != nil {
+			return mcpfed.RobotsBypassView{}, nil, err
+		}
+		s.store.SetSetting(mcpfed.RobotsBypassSettingKey, string(rawJSON))
+	}
+	s.mu.Lock()
+	startup := append([]string(nil), s.startupBypassHosts...)
+	s.adminBypassRec = rec
+	view := mcpfed.BuildRobotsBypassView(startup, rec)
+	s.effectiveBypass = append([]string(nil), view.EffectiveHosts...)
+	s.mu.Unlock()
+
+	if s.cfg.FallbackCrawler != nil {
+		s.cfg.FallbackCrawler.SetRobotsBypassHosts(view.EffectiveHosts)
+	}
+	if s.store != nil {
+		summary := fmt.Sprintf("Updated dynamic robots_bypass_hosts (%d admin hosts, %d effective)", len(view.AdminHosts), len(view.EffectiveHosts))
+		s.store.AppendEvent(map[string]any{
+			"level":    "warn",
+			"category": "admin",
+			"event":    "robots_bypass_updated",
+			"summary":  summary,
+			"details": map[string]any{
+				"actor":          actorID,
+				"adminCount":     len(view.AdminHosts),
+				"effectiveCount": len(view.EffectiveHosts),
+				"hosts":          strings.Join(view.AdminHosts, ","),
+			},
+		})
+	}
+	s.log.Info("admin_robots_bypass_updated", "actor", actorID, "admin_hosts", len(view.AdminHosts), "effective_hosts", len(view.EffectiveHosts))
+	return view, nil, nil
+}
+
+func (s *Server) authorizedJobBypassHosts(reqs []crawl.Request) []string {
+	eff := s.effectiveRobotsBypassHosts()
+	if len(eff) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(reqs))
+	seen := make(map[string]bool, len(reqs))
+	for _, rq := range reqs {
+		h := hostOfURL(rq.URL)
+		if h == "" || seen[h] {
+			continue
+		}
+		if IsRobotBypassedHost(rq.URL, eff) {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
 func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRequest) (int, string, []byte, error) {
 	kind := classify.Kind(strings.TrimSpace(req.Kind))
 	if kind == "" {
 		kind = classify.KindScrape
 	}
+	effBypass := s.effectiveRobotsBypassHosts()
 	call := crawl.FetchCall{
 		MaxSeconds: 45,
 		Options: crawl.Options{
@@ -484,13 +597,24 @@ func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRe
 			PauseMs:       req.PauseMs,
 			PauseJitterMs: req.PauseJitterMs,
 			IncludeBody:   req.IncludeBody,
-			RespectRobots: crawl.Bool(req.RespectRobots || !IsRobotBypassedHost(req.URL, s.routes.deps.RobotsBypassHosts)),
+			RespectRobots: crawl.Bool(req.RespectRobots),
 		},
 		Requests: []crawl.Request{{ID: "admin-1", URL: strings.TrimSpace(req.URL), Kind: kind}},
 	}
-	if code, msg, ok := crawl.ValidateCall(call, s.allow); !ok {
+	if code, msg, ok := crawl.ValidateCallWithBypassHosts(s.cfg.FallbackCrawler, call, s.allow, effBypass); !ok {
 		b, _ := json.Marshal(map[string]string{"error": code, "message": msg})
 		return http.StatusBadRequest, "hub", b, nil
+	}
+	if !req.RespectRobots && s.store != nil {
+		if bypassed := s.authorizedJobBypassHosts(call.Requests); len(bypassed) > 0 {
+			s.store.AppendEvent(map[string]any{
+				"level":    "warn",
+				"category": "crawl",
+				"event":    "robots_bypass_used",
+				"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.Join(bypassed, ", "),
+				"details":  map[string]any{"hosts": strings.Join(bypassed, ","), "source": "admin"},
+			})
+		}
 	}
 	rep, via, st, err := s.DispatchOrFallback(ctx, call, req.Target, req.Site, nil)
 	if err != nil {

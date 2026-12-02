@@ -1435,7 +1435,12 @@ export class AgentHubEngine {
   async dispatchFetch(
     rawCallBody: string,
     trace: Record<string, string> = {},
-    opts: { preferredSite?: string; timeoutMs?: number; artifactPolicy?: ArtifactDispatchPolicy } = {},
+    opts: {
+      preferredSite?: string;
+      timeoutMs?: number;
+      artifactPolicy?: ArtifactDispatchPolicy;
+      robotsBypassHosts?: string[];
+    } = {},
   ): Promise<AgentDispatchResult> {
     if (utf8Encoder.encode(rawCallBody).byteLength > MAX_CALL_UTF8_BYTES) {
       return {
@@ -1670,6 +1675,7 @@ export class AgentHubEngine {
                 remainingTimeoutMs,
                 reqIds,
                 effectiveArtifactPolicy,
+                opts.robotsBypassHosts,
               );
               return jobPromise;
             };
@@ -2017,6 +2023,7 @@ export class AgentHubEngine {
     timeoutMs: number,
     requestIds: Set<string> = new Set(),
     artifactPolicy?: ArtifactDispatchPolicy,
+    robotsBypassHosts?: string[],
   ): Promise<{ bodyText: string; authorizedBlobs: Set<string> }> {
     const frameText = JSON.stringify({
       type: 'dispatch',
@@ -2024,6 +2031,7 @@ export class AgentHubEngine {
       jobNonce,
       trace,
       ...(artifactPolicy ? { artifacts: artifactPolicy } : {}),
+      ...(robotsBypassHosts && robotsBypassHosts.length > 0 ? { robotsBypassHosts } : {}),
       call,
     });
     const frameBytes = utf8Encoder.encode(frameText).byteLength;

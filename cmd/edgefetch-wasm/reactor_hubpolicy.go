@@ -178,6 +178,61 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return map[string]any{"ok": true, "ownerUserId": res.OwnerUserID, "slug": res.Slug, "ref": res.Ref}, true, nil
 
+	case "robots_bypass_validate":
+		var p struct {
+			Hosts        []string `json:"hosts"`
+			AllowPrivate bool     `json:"allowPrivate"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return map[string]any{"ok": false, "status": 400, "error": "invalid_hosts", "message": "hosts must be a JSON array of hostname strings."}, true, nil
+		}
+		if p.Hosts == nil {
+			return map[string]any{"ok": false, "status": 400, "error": "invalid_hosts", "message": "hosts must be a JSON array of hostname strings."}, true, nil
+		}
+		hosts, hErr := mcpfed.ValidateAdminRobotsBypassHosts(p.Hosts, p.AllowPrivate)
+		if hErr != nil {
+			return map[string]any{"ok": false, "status": hErr.Status, "error": hErr.Error, "message": hErr.Message}, true, nil
+		}
+		return map[string]any{"ok": true, "hosts": hosts}, true, nil
+
+	case "robots_bypass_merge":
+		var p struct {
+			EnvRaw       string   `json:"envRaw"`
+			EnvHosts     []string `json:"envHosts"`
+			StoredJSON   string   `json:"storedJson"`
+			AllowPrivate bool     `json:"allowPrivate"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		envInputs := make([]string, 0, len(p.EnvHosts)+1)
+		if p.EnvRaw != "" {
+			envInputs = append(envInputs, p.EnvRaw)
+		}
+		envInputs = append(envInputs, p.EnvHosts...)
+		rec := mcpfed.ParseStoredRobotsBypassRecord(p.StoredJSON, p.AllowPrivate)
+		return mcpfed.BuildRobotsBypassView(envInputs, rec), true, nil
+
+	case "robots_bypass_match":
+		var p struct {
+			Host      string   `json:"host"`
+			Allowlist []string `json:"allowlist"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"allowed": mcpfed.IsRobotsBypassHostAllowed(p.Host, p.Allowlist)}, true, nil
+
+	case "robots_bypass_check_call":
+		var p struct {
+			RawBody   string   `json:"rawBody"`
+			Allowlist []string `json:"allowlist"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return mcpfed.CheckCallRobotsBypassPolicy(p.RawBody, p.Allowlist), true, nil
+
 	default:
 		return handleFleetRPC(op, payload)
 	}

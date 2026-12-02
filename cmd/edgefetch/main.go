@@ -36,6 +36,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
@@ -944,7 +945,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			slog.String("go", runtime.Version()))
 		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)
 		defer func() { _ = crawler.Close() }()
-		crawler.SetRobotsBypassHosts(cfg.RobotsBypassHosts)
+		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
 		if _, err := configureCrawlerBotAuth(crawler, cfg.HubURLs, deps.getenv, siteLog); err != nil {
@@ -1049,12 +1050,12 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		crawler = crawl.NewCrawler(crawlTr, allow, ua, log)
 		defer func() { _ = crawler.Close() }()
 	}
-	bypassHosts := splitCSV(firstNonEmpty(deps.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), deps.getenv("ROBOTS_BYPASS_HOSTS"), deps.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS")))
+	bypassHosts := mcpfed.NormalizeRobotsBypassHosts(splitCSV(firstNonEmpty(deps.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), deps.getenv("ROBOTS_BYPASS_HOSTS"), deps.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS"))))
 	if len(bypassHosts) == 0 && len(agentCfg.RobotsBypassHosts) > 0 {
-		bypassHosts = agentCfg.RobotsBypassHosts
+		bypassHosts = mcpfed.NormalizeRobotsBypassHosts(agentCfg.RobotsBypassHosts)
 	}
 	if len(bypassHosts) == 0 && isHAHub && len(haAddon.RobotsBypassHosts) > 0 {
-		bypassHosts = haAddon.RobotsBypassHosts
+		bypassHosts = mcpfed.NormalizeRobotsBypassHosts(haAddon.RobotsBypassHosts)
 	}
 	otelExp := otel.NewExporterFromEnv(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
 	if modes.hub && otelExp == nil && !otel.IsDoNotTrack(deps.getenv("DO_NOT_TRACK")) {

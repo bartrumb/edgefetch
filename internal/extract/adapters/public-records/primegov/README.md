@@ -18,9 +18,9 @@ Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `primegov#twin-0` | prefix: `/api/v2/PublicPortal/` | `legacy/primegov_json` ([wave3GovFormatPrimeGovJSON](../../../wave3_gov.go#L1349-L1441)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `primegov#twin-1` | equals: `/public/portal, /public/portal/` | `legacy/primegov_json` ([wave3GovFormatPrimeGovJSON](../../../wave3_gov.go#L1349-L1441)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `primegov` | `*` | `legacy/primegov_html` ([wave3GovExtractPrimeGovHTML](../../../wave3_gov.go#L1443-L1481)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `primegov#twin-0` | prefix: `/api/v2/PublicPortal/` | `legacy/primegov_json` ([wave3GovFormatPrimeGovJSON](../../../wave3_gov.go#L1349-L1441)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Blocked by robots.txt Disallow on /api/v2/PublicPortal/ListUpcomingMeetings; secondary route lacks a committed twin fixture. |
+| `twin` | `primegov#twin-1` | equals: `/public/portal, /public/portal/` | `legacy/primegov_json` ([wave3GovFormatPrimeGovJSON](../../../wave3_gov.go#L1349-L1441)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Blocked by robots.txt Disallow on /api/v2/PublicPortal/ListUpcomingMeetings; secondary route lacks a committed twin fixture. |
+| `html` | `primegov` | `*` | `legacy/primegov_html` ([wave3GovExtractPrimeGovHTML](../../../wave3_gov.go#L1443-L1481)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests PrimeGov PublicPortal API twin); HTML meeting fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

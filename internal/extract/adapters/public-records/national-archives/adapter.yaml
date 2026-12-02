@@ -24,6 +24,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/national_archives_json
+    justification: "Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture."
 
   - match:
       hosts:
@@ -42,6 +43,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/national_archives_json
+    justification: "Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture."
 
 htmlRoutes:
   - id: national-archives
@@ -50,3 +52,4 @@ htmlRoutes:
         - catalog.archives.gov
       exactSegments: false
     uses: legacy/national_archives_html
+    justification: Twin-primary adapter (default.json tests NARA Catalog API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

@@ -27,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/dkan_metastore_json
+    justification: "Emits typed nested distribution/keyword arrays on DCAT metastore items; secondary /dataset/{uuid} route lacks a committed fixture."
 
   - match:
       excludeHosts:
@@ -49,6 +50,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/dkan_datastore_json
+    justification: "Discovers arbitrary DKAN datastore SQL query columns dynamically and humanizes snake_case headers with acronym uppercasing."
 
   - match:
       hosts:
@@ -66,3 +68,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/dkan_metastore_json
+    justification: "Emits typed nested distribution/keyword arrays on DCAT metastore items; secondary /dataset/{uuid} route lacks a committed fixture."

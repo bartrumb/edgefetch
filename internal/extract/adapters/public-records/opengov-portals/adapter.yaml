@@ -24,9 +24,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/opengov_json
+    justification: "Coalesces 5 dynamic OpenGov array envelopes and emits compact GFM table separators (|---|---|) in wave3GovFormatOpenGovJSON."
 
 htmlRoutes:
   - id: opengov-portals
     match:
       exactSegments: false
     uses: legacy/opengov_html
+    justification: Probes multiple JS globals (window.gon skipping empty stubs, window.__data, __OG_ZEUS_GLOBAL_VARS) with title-less host fallback.

@@ -28,6 +28,7 @@ routes:
       maxBytes: 2097152
       auth_mode: pub
     uses: legacy/bls_json
+    justification: "Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads."
 
   - match:
       hosts:
@@ -41,6 +42,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/bls_json
+    justification: "Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads."
 
 htmlRoutes:
   - id: bls
@@ -51,3 +53,4 @@ htmlRoutes:
         - data.bls.gov
       exactSegments: false
     uses: legacy/bls_html
+    justification: Twin-primary adapter (default.json tests BLS API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper.

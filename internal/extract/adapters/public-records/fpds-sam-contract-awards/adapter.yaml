@@ -29,6 +29,7 @@ routes:
       auth_mode: pub
       maxBytes: 4194304
     uses: legacy/fpds_atom_xml
+    justification: "Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds."
 
   - match:
       hosts:
@@ -49,6 +50,7 @@ routes:
       auth_mode: pub
       maxBytes: 4194304
     uses: legacy/fpds_atom_xml
+    justification: "Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds."
 
   - match:
       hosts:
@@ -69,6 +71,7 @@ routes:
       auth_mode: pub
       maxBytes: 4194304
     uses: legacy/fpds_atom_xml
+    justification: "Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds."
 
   - match:
       hosts:
@@ -81,6 +84,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fpds_sam_awards_json
+    justification: "Requires api.sam.gov API key for /contract-awards/v1/search; route has no committed twin fixture."
 
 htmlRoutes:
   - id: fpds-sam-contract-awards
@@ -90,3 +94,4 @@ htmlRoutes:
         - www.fpds.gov
       exactSegments: false
     uses: legacy/fpds_sam_awards_html
+    justification: Twin-primary adapter (default.json tests SAM Contract Awards API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback.

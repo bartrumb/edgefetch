@@ -46,6 +46,7 @@ routes:
       requestBody: '{"repoName":"{repo}","entryId":{id}}'
       maxBytes: 2097152
     uses: legacy/laserfiche_doc_json
+    justification: "Emits typed integer pageCount and string-slice fields[] metadata from POST GetBasicDocumentInfo; route lacks committed fixture."
 
   - match:
       exactSegments: true
@@ -75,9 +76,11 @@ routes:
       requestBody: '{"repoName":"{repo}","folderId":{id},"getNewListing":true,"start":0,"end":50,"sortColumn":"","sortAscending":true}'
       maxBytes: 4194304
     uses: legacy/laserfiche_folder_json
+    justification: "Maps dynamic colTypes[] column definitions to positional row data[] indices from POST GetFolderListing2."
 
 htmlRoutes:
   - id: laserfiche-weblink
     match:
       exactSegments: false
     uses: legacy/laserfiche_missing_repo_html
+    justification: Twin-primary adapter (default.json tests Laserfiche WebLink API twin); missing-repo CookieCheck HTML helper lacks HTML fixture.

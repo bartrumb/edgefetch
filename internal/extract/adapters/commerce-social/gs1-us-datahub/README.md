@@ -19,8 +19,8 @@ Extracts Verified by GS1 / GS1 US Data Hub GTIN brand-owner, GLN, company prefix
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gs1-us-datahub` | hosts: `api.gs1us.org` | `legacy/gs1_us_json` ([wave3GTINFormatGS1USJSON](../../../wave3_gtin_identity.go#L590-L750)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | `legacy/gs1_us_html` ([wave3GTINExtractGS1USHTML](../../../wave3_gtin_identity.go#L752-L859)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `gs1-us-datahub` | hosts: `api.gs1us.org` | `legacy/gs1_us_json` ([wave3GTINFormatGS1USJSON](../../../wave3_gtin_identity.go#L587-L747)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | `legacy/gs1_us_html` ([wave3GTINExtractGS1USHTML](../../../wave3_gtin_identity.go#L749-L856)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing
 

@@ -30,3 +30,4 @@ htmlRoutes:
         - pathEquals:
             - /CivicAlerts.aspx
     uses: legacy/civicplus_agenda_html
+    justification: Stateful multi-category AgendaCenter tr.catAgendaRow + td.downloads link classifier with DocumentCenter/CivicAlerts fallback.

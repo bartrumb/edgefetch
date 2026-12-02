@@ -27,6 +27,7 @@ routes:
       maxBytes: 4194304
       auth_mode: key
     uses: legacy/eia_json
+    justification: "Dynamically selects and sorts up to 6 arbitrary observation column keys from response.data[0] in wave2cEconFormatEiaJSON."
 
 htmlRoutes:
   - id: eia
@@ -36,3 +37,4 @@ htmlRoutes:
         - www.eia.gov
       exactSegments: false
     uses: legacy/eia_html
+    justification: Twin-primary adapter (default.json tests EIA v2 API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper.

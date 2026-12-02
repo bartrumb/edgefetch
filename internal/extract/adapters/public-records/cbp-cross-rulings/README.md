@@ -18,8 +18,8 @@ Extracts U.S. Customs and Border Protection CROSS ruling search and ruling detai
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov`, prefix: `/api/` | `legacy/cbp_cross_json` ([wave3TradeFormatCBPCrossJSON](../../../wave3_trade.go#L835-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov` | `legacy/cbp_cross_html` ([wave3TradeExtractCBPCrossHTML](../../../wave3_trade.go#L1055-L1088)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov`, prefix: `/api/` | `legacy/cbp_cross_json` ([wave3TradeFormatCBPCrossJSON](../../../wave3_trade.go#L827-L938)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed string-slice tariffs[] and multi-shape ruling search vs single-ruling metadata in wave3TradeFormatCBPCrossJSON. |
+| `html` | `cbp-cross-rulings` | hosts: `rulings.cbp.gov` | `legacy/cbp_cross_html` ([wave3TradeExtractCBPCrossHTML](../../../wave3_trade.go#L1047-L1080)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CBP CROSS JSON twin); HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -18,8 +18,8 @@ Municode API JSON and municipal code library HTML adapter for city and county or
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `municode` | hosts: `api.municode.com`, prefix: `/` | `legacy/municode_json` ([wave2cLawFormatMunicodeJSON](../../../wave2c_law.go#L2587-L2723)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `municode` | hosts: `library.municode.com` | `legacy/municode_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3297-L3384)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `municode` | hosts: `api.municode.com`, prefix: `/` | `legacy/municode_json` ([wave2cLawFormatMunicodeJSON](../../../wave2c_law.go#L2587-L2723)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits combined parent + child TOC node records ([parentRec, ...childRecs]) from Municode CodesContent JSON. |
+| `html` | `municode` | hosts: `library.municode.com` | `legacy/municode_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3297-L3384)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests Municode API twin); shares wave2cLawExtractMunicipalCodeHTML fallback helper. |
 
 ## Fixtures & Testing
 

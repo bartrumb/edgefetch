@@ -19,14 +19,15 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L877-L989)) | Migrate me: `already-expressible` |
-| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | `legacy/everycrs_json` ([wave3K2FormatEveryCRSJSON](../../../wave3_regulators_health.go#L877-L989)) | Migrate me: `already-expressible` |
-| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L991-L1077)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L1079-L1102)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L853-L939)) | Migrate me: `needs-primitive:csv-tsv-table` — Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total. |
+| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L941-L964)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests EveryCRSReport JSON/CSV twin); HTML report fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-0-report-json.json`](./fixtures/route-0-report-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- everycrsreport

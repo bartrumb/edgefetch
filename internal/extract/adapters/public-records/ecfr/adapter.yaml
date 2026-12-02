@@ -31,6 +31,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/ecfr_api_json
+    justification: "Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON."
 
   # Web /current/title-<N> URL -> safe allowed Search API twin
   - match:
@@ -48,3 +49,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/ecfr_api_json
+    justification: "Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON."

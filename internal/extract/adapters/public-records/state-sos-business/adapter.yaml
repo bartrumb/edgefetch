@@ -36,6 +36,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/state_sos_json
+    justification: "Iterates dynamic map-keyed entity rows (rows.{id}) with array title unwrapping; secondary route lacks committed fixture."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/state_sos_json
+    justification: "Iterates dynamic map-keyed entity rows (rows.{id}) with array title unwrapping; secondary route lacks committed fixture."
 
 htmlRoutes:
   - id: state-sos-business
@@ -60,3 +62,4 @@ htmlRoutes:
         - comptroller.texas.gov
       exactSegments: false
     uses: legacy/state_sos_html
+    justification: Twin-primary adapter (default.json tests State SOS JSON twin); multi-state SOS HTML table fallback lacks dedicated HTML fixture.

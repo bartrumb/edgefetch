@@ -29,6 +29,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_patentsview_json
+    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
 
   - match:
       hosts:
@@ -41,6 +42,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_patentsview_json
+    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
 
   - match:
       hosts:
@@ -62,6 +64,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_patentsview_json
+    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
 
   - match:
       hosts:
@@ -83,6 +86,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_patentsview_json
+    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
 
 htmlRoutes:
   - id: uspto-patentsview
@@ -94,3 +98,4 @@ htmlRoutes:
         - data.uspto.gov
       exactSegments: false
     uses: legacy/uspto_patentsview_html
+    justification: Twin-primary adapter (default.json tests PatentsView API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

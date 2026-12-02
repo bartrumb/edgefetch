@@ -202,7 +202,6 @@ export const VALID_HTML_MODES = new Set([
   'cdc_wonder_html',
   'hrsa_samhsa_html',
   'fmcsa_safer_html',
-  'faa_registry_html',
   'bts_transtats_html',
   'transitland_html',
   'auto_dealer_html',

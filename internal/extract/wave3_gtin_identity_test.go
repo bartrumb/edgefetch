@@ -149,7 +149,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #372 energy-star
 	es := byID["energy-star"]
-	if tmES1, okES1 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"); !okES1 || tmES1.ExtractMode() != "energy_star_json" {
+	if tmES1, okES1 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"); !okES1 || tmES1.route.DSLV2 == nil {
 		t.Fatalf("energy-star resource route failed: ok=%v tm=%+v", okES1, tmES1)
 	}
 	if tmES2, okES2 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/d/7p2p-wkbf"); !okES2 || tmES2.FetchURL != "https://data.energystar.gov/api/views/7p2p-wkbf.json" {
@@ -282,11 +282,20 @@ func TestWave3GTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatal("opengtindb_text must reject error=1")
 	}
 
-	// #372 ENERGY STAR /api/views/*.json + /api/catalog/v1 + unhydrated SPA rejection
-	esViewJSON := []byte(`{"id":"7p2p-wkbf","name":"ENERGY STAR Certified Commercial Refrigerators","attribution":"US EPA","category":"Products","description":"Certified commercial refrigerators.","columns":[{"fieldName":":@computed_region","name":"Region","dataTypeName":"number"},{"fieldName":"pd_id","name":"PD ID","dataTypeName":"text"},{"fieldName":"brand_name","name":"Brand","dataTypeName":"text"}]}`)
-	esViewDoc, okESV := FormatWave3GTINIdentityJSONDoc("energy_star_json", esViewJSON, nil, "https://data.energystar.gov/api/views/7p2p-wkbf.json")
+	// #372 ENERGY STAR /api/views/*.json (dsl: 2) + unhydrated SPA rejection
+	esRawMan, errESM := os.ReadFile(resolveManifestPath("energy-star"))
+	if errESM != nil {
+		t.Fatalf("read energy-star manifest: %v", errESM)
+	}
+	esMan, errESP := ParseDeclarativeYAMLManifest(esRawMan)
+	if errESP != nil {
+		t.Fatalf("parse energy-star manifest: %v", errESP)
+	}
+	esViewURL := "https://data.energystar.gov/api/views/7p2p-wkbf.json"
+	esViewJSON := `{"id":"7p2p-wkbf","name":"ENERGY STAR Certified Commercial Refrigerators","attribution":"US EPA","category":"Products","description":"Certified commercial refrigerators.","columns":[{"fieldName":":@computed_region","name":"Region","dataTypeName":"number"},{"fieldName":"pd_id","name":"PD ID","dataTypeName":"text"},{"fieldName":"brand_name","name":"Brand","dataTypeName":"text"}]}`
+	esViewDoc, okESV := FormatTwinOnManifest(esMan, esViewURL, esViewJSON, esViewURL)
 	if !okESV || esViewDoc == nil || !strings.Contains(esViewDoc.Markdown, "pd_id") || strings.Contains(esViewDoc.Markdown, ":@computed_region") {
-		t.Fatalf("energy_star_json view failed: ok=%v doc=%+v", okESV, esViewDoc)
+		t.Fatalf("energy-star dsl:2 view failed: ok=%v doc=%+v", okESV, esViewDoc)
 	}
 	esUnhydrated := `<!doctype html><html><head><title>ENERGY STAR Product Finder</title></head><body><div id="main" data-basepath="/productfinder/productfinder/api" data-environment="PRODUCTION"></div></body></html>`
 	if resESNeg := Wave3GTINIdentityRunHTML("energy_star_html", esUnhydrated, "https://www.energystar.gov/productfinder/product/certified-residential-refrigerators/details/2406498", "energy-star"); resESNeg != nil {
@@ -379,7 +388,9 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 			}
 			var doc *DeclarativeFormattedDoc
 			var okDoc bool
-			if tm.ExtractMode() != "" {
+			if tm.route.DSLV2 != nil {
+				doc, okDoc = FormatTwinOnManifest(m, fx.InputURL, fx.MockPayload, fx.InputURL)
+			} else if tm.ExtractMode() != "" {
 				doc, okDoc = FormatWave3GTINIdentityJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 			} else if tm.RouteExtractTextMode() != "" {
 				doc, okDoc = FormatWave3GTINIdentityTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
@@ -422,7 +433,11 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 				ncURL = nc.FinalURL
 			}
 			if tm, ok := wave3GTINResolveManifest(t, m, ncURL); ok && tm != nil {
-				if tm.ExtractMode() != "" {
+				if tm.route.DSLV2 != nil {
+					if _, negOK := FormatTwinOnManifest(m, ncURL, nc.Payload, ncURL); negOK {
+						t.Fatalf("%s negativeCase %q must NOT succeed in dsl:2 formatter", id, nc.Name)
+					}
+				} else if tm.ExtractMode() != "" {
 					if _, negOK := FormatWave3GTINIdentityJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL); negOK {
 						t.Fatalf("%s negativeCase %q must NOT succeed in JSON formatter", id, nc.Name)
 					}

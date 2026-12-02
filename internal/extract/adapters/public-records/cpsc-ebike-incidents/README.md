@@ -18,9 +18,9 @@ Bounded SaferProducts.gov ProductType/ProductDescription JSON and PublicSearch H
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cpsc-ebike-incidents#twin-0` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductType` | `legacy/cpsc_ebike_incidents_json` ([wave3CyclingFormatCPSCIncidentsJSON](../../../wave3_cycling_oems.go#L2079-L2180)) | Migrate me: `needs-primitive:array-dedupe-merge` |
-| `twin` | `cpsc-ebike-incidents#twin-1` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductDescription` | `legacy/cpsc_ebike_incidents_json` ([wave3CyclingFormatCPSCIncidentsJSON](../../../wave3_cycling_oems.go#L2079-L2180)) | Migrate me: `needs-primitive:array-dedupe-merge` |
-| `html` | `cpsc-ebike-incidents` | equals: `/PublicSearch, /PublicSearch/` \| prefix: `/PublicSearch/` | `legacy/cpsc_ebike_incidents_html` ([wave3CyclingExtractCPSCPublicSearchHTML](../../../wave3_cycling_oems.go#L2182-L2249)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `cpsc-ebike-incidents#twin-0` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductType` | `legacy/cpsc_ebike_incidents_json` ([wave3CyclingFormatCPSCIncidentsJSON](../../../wave3_cycling_oems.go#L2079-L2180)) | Migrate me: `needs-primitive:array-dedupe-merge` — Discovers arbitrary Socrata NEISS/incident schema columns dynamically; secondary /d/{viewId} route lacks a committed fixture. |
+| `twin` | `cpsc-ebike-incidents#twin-1` | hosts: `www.saferproducts.gov, saferproducts.gov`, equals: `/RestWebServices/Recall, /RestWebServices/Recall/`, query: `ProductDescription` | `legacy/cpsc_ebike_incidents_json` ([wave3CyclingFormatCPSCIncidentsJSON](../../../wave3_cycling_oems.go#L2079-L2180)) | Migrate me: `needs-primitive:array-dedupe-merge` — Discovers arbitrary Socrata NEISS/incident schema columns dynamically; secondary /d/{viewId} route lacks a committed fixture. |
+| `html` | `cpsc-ebike-incidents` | equals: `/PublicSearch, /PublicSearch/` \| prefix: `/PublicSearch/` | `legacy/cpsc_ebike_incidents_html` ([wave3CyclingExtractCPSCPublicSearchHTML](../../../wave3_cycling_oems.go#L2182-L2249)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests SaferProducts REST JSON twin); PublicSearch HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

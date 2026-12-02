@@ -19,10 +19,10 @@ Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2463-L2633)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2463-L2633)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2463-L2633)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `medicaid-nadac` | `*` | `legacy/medicaid_nadac_html` ([wave3K2ExtractMedicaidHTML](../../../wave3_regulators_health.go#L2635-L2657)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2094-L2264)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2094-L2264)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2094-L2264)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `medicaid-nadac` | `*` | `legacy/medicaid_nadac_html` ([wave3K2ExtractMedicaidHTML](../../../wave3_regulators_health.go#L2266-L2288)) | Migrate me: `needs-primitive:negative-shell-guard` |
 
 ## Fixtures & Testing
 

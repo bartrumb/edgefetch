@@ -23,9 +23,11 @@ routes:
       accept: application/rss+xml
       maxBytes: 1048576
     uses: legacy/cbo_rss_xml
+    justification: "Shares wave3K2FormatRSSXML with gao-reports for regex publication/report ID extraction and non-trimmed 240-rune summary slicing."
 
 htmlRoutes:
   - id: cbo
     match:
       exactSegments: false
     uses: legacy/cbo_html
+    justification: Twin-primary adapter (default.json tests CBO RSS XML twin); HTML publication fallback lacks dedicated HTML fixture.

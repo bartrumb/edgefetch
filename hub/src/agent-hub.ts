@@ -26,6 +26,19 @@ import { sameBytes, SITE_ID_PATTERN } from './auth';
 import { validatePublicHttpsTargetUrl } from './overflow';
 import { RELAY_TIMEOUT_MS, type RelayReplyBody, type RelayRequestBody } from './node-relay';
 import { compareSemver, normalizeSemverVersion } from './update-check';
+import { callCoreWasm } from './wasm-bridge';
+
+export interface FleetPlanResult {
+  order?: string[];
+  mergedStats?: Record<string, SiteStatsRecord>;
+  foldedStats?: SiteStatsRecord;
+  nextStamp?: number;
+  shardOrder?: string[];
+}
+
+export function runFleetPlan(req: Record<string, unknown>): FleetPlanResult {
+  return callCoreWasm<FleetPlanResult>('fleet_plan', req);
+}
 
 export const DEFAULT_429_COOLDOWN_MS = 5 * 60_000; // 5m per-site/IP 429 cooldown when Retry-After is shorter/absent
 export const DEFAULT_429_NO_HEADER_WAIT_MS = 15_000; // 15s shared host wait before failover when 429 lacks Retry-After
@@ -286,22 +299,14 @@ export function createMemorySiteStatsStore(): SiteStatsStore {
   const map = new Map<string, SiteStatsRecord>();
   return {
     getStats(siteId) {
-      const k = siteId.trim().toLowerCase();
-      const hit = map.get(k);
+      const hit = map.get(siteId.trim().toLowerCase());
       return hit ? { ...hit } : null;
     },
     setStats(record) {
       const k = record.siteId.trim().toLowerCase();
       if (!k) return;
-      const prev = map.get(k);
-      const merged: SiteStatsRecord = {
-        siteId: k,
-        lastJobAt: Math.max(prev?.lastJobAt ?? 0, Math.max(0, Math.floor(record.lastJobAt || 0))),
-        jobsOk: Math.max(prev?.jobsOk ?? 0, Math.max(0, Math.floor(record.jobsOk || 0))),
-        jobsErr: Math.max(prev?.jobsErr ?? 0, Math.max(0, Math.floor(record.jobsErr || 0))),
-      };
       map.delete(k);
-      map.set(k, merged);
+      map.set(k, { siteId: k, lastJobAt: record.lastJobAt, jobsOk: record.jobsOk, jobsErr: record.jobsErr });
       while (map.size > MAX_TRACKED_HOSTS) {
         const oldest = map.keys().next().value;
         if (oldest === undefined) break;
@@ -716,40 +721,24 @@ export class AgentHubEngine {
         : (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   }
 
-  private nextJobStamp(floor = 0): number {
-    const next = Math.max(this.now(), this.lastIssuedJobStamp + 1, floor);
-    this.lastIssuedJobStamp = next;
-    return next;
-  }
-
-  private mergeDurableSiteStats(att: AgentAttachment): AgentAttachment {
-    const stored = this.siteStats.getStats(att.siteId);
-    if (!stored) {
-      if (att.lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = att.lastJobAt;
-      return att;
-    }
-    const lastJobAt = Math.max(att.lastJobAt, stored.lastJobAt);
-    const jobsOk = Math.max(att.jobsOk, stored.jobsOk);
-    const jobsErr = Math.max(att.jobsErr, stored.jobsErr);
-    if (lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = lastJobAt;
-    if (lastJobAt === att.lastJobAt && jobsOk === att.jobsOk && jobsErr === att.jobsErr) {
-      return att;
-    }
-    return { ...att, lastJobAt, jobsOk, jobsErr };
-  }
-
-  private mutateSocketAttachment(ws: HubSocketLike, fallback: AgentAttachment, mutate: (att: AgentAttachment) => void): AgentAttachment {
+  private recordSocketJob(ws: HubSocketLike, fallback: AgentAttachment, kind: 'start' | 'ok' | 'err', floor = 0): AgentAttachment {
     const raw = ws.deserializeAttachment();
     const base: AgentAttachment = isAttachment(raw) ? { ...raw } : { ...fallback };
-    const fresh = this.mergeDurableSiteStats(base);
-    mutate(fresh);
-    if (fresh.lastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = fresh.lastJobAt;
-    this.siteStats.setStats({
-      siteId: fresh.siteId,
-      lastJobAt: fresh.lastJobAt,
-      jobsOk: fresh.jobsOk,
-      jobsErr: fresh.jobsErr,
+    const stored = this.siteStats.getStats(base.siteId);
+    const plan = runFleetPlan({
+      statsList: stored ? [base, stored] : [base],
+      ...(kind !== 'err' ? { now: this.now(), lastStamp: this.lastIssuedJobStamp, floor } : {}),
     });
+    const folded = plan.foldedStats ?? base;
+    const nextStamp = plan.nextStamp ?? folded.lastJobAt;
+    if (nextStamp > this.lastIssuedJobStamp) this.lastIssuedJobStamp = nextStamp;
+    const fresh: AgentAttachment = {
+      ...base,
+      lastJobAt: kind === 'err' ? folded.lastJobAt : nextStamp,
+      jobsOk: folded.jobsOk + (kind === 'ok' ? 1 : 0),
+      jobsErr: folded.jobsErr + (kind === 'err' ? 1 : 0),
+    };
+    this.siteStats.setStats({ siteId: fresh.siteId, lastJobAt: fresh.lastJobAt, jobsOk: fresh.jobsOk, jobsErr: fresh.jobsErr });
     ws.serializeAttachment(fresh);
     return fresh;
   }
@@ -1088,35 +1077,20 @@ export class AgentHubEngine {
       eligible = eligible.filter((c) => this.siteLoad(c.att.siteId) === minLoad);
     }
 
-    const effectiveStamp = (att: AgentAttachment) => Math.max(att.lastJobAt, virtualLastJobAt.get(att.siteId) ?? 0);
-
-    // Group candidates by verified publicIp so multi-VM hosts sharing one WAN router split 1 share, not N shares!
-    const groups = new Map<
-      string,
-      { groupLastUsed: number; groupConnectedAt: number; members: Array<{ ws: HubSocketLike; att: AgentAttachment }> }
-    >();
-    for (const c of eligible) {
-      const key = c.att.publicIp ? `ip:${c.att.publicIp}` : `site:${c.att.siteId}`;
-      const stamp = effectiveStamp(c.att);
-      let g = groups.get(key);
-      if (!g) {
-        g = { groupLastUsed: stamp, groupConnectedAt: c.att.connectedAt, members: [] };
-        groups.set(key, g);
-      } else {
-        g.groupLastUsed = Math.max(g.groupLastUsed, stamp);
-        g.groupConnectedAt = Math.min(g.groupConnectedAt, c.att.connectedAt);
+    let chosen = eligible[0]!;
+    if (eligible.length > 1) {
+      const stats: Record<string, Array<{ lastJobAt: number }>> = {};
+      for (const { att } of eligible) {
+        const v = virtualLastJobAt.get(att.siteId) ?? 0;
+        const s = this.siteStats.getStats(att.siteId);
+        if (v > 0 || s) stats[att.siteId] = [...(v > 0 ? [{ lastJobAt: v }] : []), ...(s ? [s] : [])];
       }
-      g.members.push(c);
+      const winId = runFleetPlan({
+        candidates: eligible.map(({ att }) => ({ siteId: att.siteId, publicIp: att.publicIp, lastJobAt: att.lastJobAt, connectedAt: att.connectedAt })),
+        stats,
+      }).order?.[0];
+      if (winId) chosen = eligible.find((c) => c.att.siteId === winId) ?? chosen;
     }
-
-    const orderedGroups = [...groups.values()].sort(
-      (a, b) => a.groupLastUsed - b.groupLastUsed || a.groupConnectedAt - b.groupConnectedAt,
-    );
-    const winningGroup = orderedGroups[0]!;
-    winningGroup.members.sort(
-      (a, b) => effectiveStamp(a.att) - effectiveStamp(b.att) || a.att.connectedAt - b.att.connectedAt,
-    );
-    const chosen = winningGroup.members[0]!;
 
     if (!wantSite && host && !pinnedBusy) {
       this.setStickyHost(host, chosen.att.siteId, now);
@@ -1139,30 +1113,20 @@ export class AgentHubEngine {
     },
   ): AgentAttachment {
     const normalized = siteId.trim().toLowerCase();
-    const stored = this.siteStats.getStats(normalized);
-    let prevLastJobAt = stored?.lastJobAt ?? 0;
-    let prevJobsOk = stored?.jobsOk ?? 0;
-    let prevJobsErr = stored?.jobsErr ?? 0;
+    let prev = this.siteStats.getStats(normalized);
+    const oldNonZero: SiteStatsRecord[] = [];
     for (const old of this.getSockets(`site:${normalized}`)) {
       if (old === ws) continue;
-      const oldRaw = old.deserializeAttachment();
-      if (oldRaw && typeof oldRaw === 'object') {
-        const oldAtt = oldRaw as Partial<AgentAttachment>;
-        if (typeof oldAtt.lastJobAt === 'number' && oldAtt.lastJobAt > prevLastJobAt) prevLastJobAt = oldAtt.lastJobAt;
-        if (typeof oldAtt.jobsOk === 'number' && oldAtt.jobsOk > prevJobsOk) prevJobsOk = oldAtt.jobsOk;
-        if (typeof oldAtt.jobsErr === 'number' && oldAtt.jobsErr > prevJobsErr) prevJobsErr = oldAtt.jobsErr;
+      const oldRaw = old.deserializeAttachment() as Partial<AgentAttachment> | null;
+      if (oldRaw && ((oldRaw.lastJobAt ?? 0) > 0 || (oldRaw.jobsOk ?? 0) > 0 || (oldRaw.jobsErr ?? 0) > 0)) {
+        oldNonZero.push({ siteId: normalized, lastJobAt: oldRaw.lastJobAt ?? 0, jobsOk: oldRaw.jobsOk ?? 0, jobsErr: oldRaw.jobsErr ?? 0 });
       }
       this.abortJobsForSocket(old, `site ${normalized} reconnected`);
       retireSocket(old, 'replaced');
     }
-    if (prevLastJobAt > 0 || prevJobsOk > 0 || prevJobsErr > 0) {
-      if (prevLastJobAt > this.lastIssuedJobStamp) this.lastIssuedJobStamp = prevLastJobAt;
-      this.siteStats.setStats({
-        siteId: normalized,
-        lastJobAt: prevLastJobAt,
-        jobsOk: prevJobsOk,
-        jobsErr: prevJobsErr,
-      });
+    if (oldNonZero.length > 0) {
+      prev = runFleetPlan({ statsList: [...(prev ? [prev] : []), ...oldNonZero] }).foldedStats ?? prev;
+      if (prev) this.siteStats.setStats({ ...prev, siteId: normalized });
     }
     const version = sanitizeVersion(meta?.version);
     const goVersion = sanitizeGoVersion(meta?.goVersion);
@@ -1180,9 +1144,9 @@ export class AgentHubEngine {
       ...(publicIp ? { publicIp } : {}),
       ...(capabilities ? { capabilities } : {}),
       connectedAt: this.now(),
-      lastJobAt: prevLastJobAt,
-      jobsOk: prevJobsOk,
-      jobsErr: prevJobsErr,
+      lastJobAt: prev?.lastJobAt ?? 0,
+      jobsOk: prev?.jobsOk ?? 0,
+      jobsErr: prev?.jobsErr ?? 0,
     };
     ws.serializeAttachment(att);
     return att;
@@ -1316,110 +1280,63 @@ export class AgentHubEngine {
       if (!isOpenSocket(ws)) continue;
       const raw = ws.deserializeAttachment();
       if (!isAttachment(raw)) continue;
-      const merged = this.mergeDurableSiteStats({ ...raw });
-      const prev = bySite.get(merged.siteId);
+      const stored = !raw.lastJobAt && !raw.jobsOk && !raw.jobsErr ? this.siteStats.getStats(raw.siteId) : null;
+      const att: AgentAttachment = stored
+        ? { ...raw, lastJobAt: stored.lastJobAt, jobsOk: stored.jobsOk, jobsErr: stored.jobsErr }
+        : { ...raw };
+      const prev = bySite.get(raw.siteId);
       if (!prev) {
-        bySite.set(merged.siteId, { ws, att: merged });
-      } else if (merged.connectedAt >= prev.att.connectedAt) {
-        const carry: AgentAttachment = {
-          ...merged,
-          lastJobAt: Math.max(merged.lastJobAt, prev.att.lastJobAt),
-          jobsOk: Math.max(merged.jobsOk, prev.att.jobsOk),
-          jobsErr: Math.max(merged.jobsErr, prev.att.jobsErr),
-        };
-        this.abortJobsForSocket(prev.ws, `site ${merged.siteId} superseded`);
+        bySite.set(raw.siteId, { ws, att });
+      } else if (raw.connectedAt >= prev.att.connectedAt) {
+        this.abortJobsForSocket(prev.ws, `site ${raw.siteId} superseded`);
         retireSocket(prev.ws, 'replaced');
-        bySite.set(merged.siteId, { ws, att: carry });
+        bySite.set(raw.siteId, { ws, att });
       } else {
-        this.abortJobsForSocket(ws, `site ${merged.siteId} superseded`);
+        this.abortJobsForSocket(ws, `site ${raw.siteId} superseded`);
         retireSocket(ws, 'replaced');
       }
     }
     return [...bySite.values()];
   }
 
-  private orderCandidatesByPublicIpLru(
-    subset: Array<{ ws: HubSocketLike; att: AgentAttachment }>,
-  ): Array<{ ws: HubSocketLike; att: AgentAttachment }> {
-    if (subset.length <= 1) return subset;
-    const groups = new Map<
-      string,
-      { key: string; groupLastUsed: number; groupConnectedAt: number; members: Array<{ ws: HubSocketLike; att: AgentAttachment }> }
-    >();
-    for (const c of subset) {
-      const key = c.att.publicIp ? `ip:${c.att.publicIp}` : `site:${c.att.siteId}`;
-      let g = groups.get(key);
-      if (!g) {
-        g = { key, groupLastUsed: c.att.lastJobAt, groupConnectedAt: c.att.connectedAt, members: [] };
-        groups.set(key, g);
-      } else {
-        g.groupLastUsed = Math.max(g.groupLastUsed, c.att.lastJobAt);
-        g.groupConnectedAt = Math.min(g.groupConnectedAt, c.att.connectedAt);
-      }
-      g.members.push(c);
-    }
-    const orderedGroups = [...groups.values()].sort(
-      (a, b) =>
-        a.groupLastUsed - b.groupLastUsed ||
-        a.groupConnectedAt - b.groupConnectedAt ||
-        a.key.localeCompare(b.key),
-    );
-    for (const g of orderedGroups) {
-      g.members.sort(
-        (a, b) =>
-          a.att.lastJobAt - b.att.lastJobAt ||
-          a.att.connectedAt - b.att.connectedAt ||
-          a.att.siteId.localeCompare(b.att.siteId),
-      );
-    }
-    // Interleave across distinct public-IP groups first so failover / sequential tries rotate WAN IPs cleanly.
-    const interleaved: Array<{ ws: HubSocketLike; att: AgentAttachment }> = [];
-    const maxLen = Math.max(...orderedGroups.map((g) => g.members.length));
-    for (let depth = 0; depth < maxLen; depth++) {
-      for (const g of orderedGroups) {
-        if (depth < g.members.length) interleaved.push(g.members[depth]!);
-      }
-    }
-    return interleaved;
-  }
-
   /**
    * Node processing (NODE_PROCESSING=on): sends one whole hub API request to a connected node, which answers it with
    * the Go hub built into every node since v2.8.37 (`internal/agent/relay.go`), and waits for the reply the node posts
    * to `/agent/relay-reply`. Returns null when no node can take it, so the caller can process on the hub instead.
-   * Orders candidates by public-IP-grouped LRU (`lastJobAt`) persisted in SQLite so DO hibernation wakeups and
-   * WebSocket reconnects distribute load evenly across all connected nodes and record Fleet job counters.
+   * Delegates candidate ordering to Go `internal/fleet` (`fleet_plan` WASM op) and records Fleet job counters.
    */
   async relayToNode(envelope: RelayRequestBody, opts: { timeoutMs?: number } = {}): Promise<NodeRelayResult | null> {
     const eligible = this.activeSocketsBySite().filter(({ att }) => !att.replaced && nodeSupportsRelay(att.version));
     if (eligible.length === 0) return null;
+    const bySite = new Map(eligible.map((e) => [e.att.siteId, e]));
+    const busy = new Set<string>();
+    for (const p of this.pendingRelays.values()) busy.add(p.siteId);
+    for (const { att } of eligible) if (this.isSiteBusy(att.siteId)) busy.add(att.siteId);
+    const stats: Record<string, SiteStatsRecord[]> = {};
+    for (const { att } of eligible) {
+      const s = this.siteStats.getStats(att.siteId);
+      if (s) stats[att.siteId] = [s];
+    }
+    const order =
+      eligible.length === 1
+        ? [eligible[0]!.att.siteId]
+        : (runFleetPlan({
+            candidates: eligible.map(({ att }) => ({ siteId: att.siteId, publicIp: att.publicIp, lastJobAt: att.lastJobAt, connectedAt: att.connectedAt })),
+            busy: [...busy],
+            stats,
+          }).order ?? eligible.map((e) => e.att.siteId));
 
-    const busyRelaySites = new Set<string>();
-    for (const pending of this.pendingRelays.values()) busyRelaySites.add(pending.siteId);
-    const idleSubset = eligible.filter(({ att }) => !this.isSiteBusy(att.siteId) && !busyRelaySites.has(att.siteId));
-    const busySubset = eligible.filter(({ att }) => this.isSiteBusy(att.siteId) || busyRelaySites.has(att.siteId));
-    const candidates = [
-      ...this.orderCandidatesByPublicIpLru(idleSubset),
-      ...this.orderCandidatesByPublicIpLru(busySubset),
-    ];
-
-    for (let attempt = 0; attempt < candidates.length; attempt++) {
-      const { ws, att } = candidates[attempt]!;
+    for (let attempt = 0; attempt < order.length; attempt++) {
+      const { ws, att } = bySite.get(order[attempt]!)!;
       const reply = await this.sendRelay(ws, att.siteId, envelope, opts.timeoutMs ?? NODE_RELAY_TIMEOUT_MS);
       const errCode = relayReplyError(reply);
-      if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < candidates.length) continue;
+      if (reply.status === 503 && errCode === 'relay_node_busy' && attempt + 1 < order.length) continue;
       if (errCode === 'relay_node_unreachable' || errCode === 'relay_timeout') {
-        this.mutateSocketAttachment(ws, att, (cur) => {
-          cur.jobsErr++;
-        });
-        if (errCode === 'relay_node_unreachable' && attempt + 1 < candidates.length) continue;
+        this.recordSocketJob(ws, att, 'err');
+        if (errCode === 'relay_node_unreachable' && attempt + 1 < order.length) continue;
         return { siteId: att.siteId, reply };
       }
-      const finishStamp = this.nextJobStamp();
-      this.mutateSocketAttachment(ws, att, (cur) => {
-        cur.jobsOk++;
-        cur.lastJobAt = finishStamp;
-      });
+      this.recordSocketJob(ws, att, 'ok');
       return { siteId: att.siteId, reply };
     }
     return null;
@@ -1625,7 +1542,14 @@ export class AgentHubEngine {
         const bySiteBatch = new Map<string, { candidate: { ws: HubSocketLike; att: AgentAttachment }; reqIndices: number[] }>();
         const chosenByHost = new Map<string, { ws: HubSocketLike; att: AgentAttachment }>();
         const virtualLastJobAt = new Map<string, number>();
-        const virtualBase = activeCandidates.reduce((mx, c) => Math.max(mx, c.att.lastJobAt), roundLookupNow);
+        const virtualBase =
+          pendingIndices.length > 1
+            ? (runFleetPlan({
+                statsList: activeCandidates.map((c) => ({ lastJobAt: c.att.lastJobAt })),
+                now: roundLookupNow,
+                lastStamp: this.lastIssuedJobStamp,
+              }).nextStamp ?? roundLookupNow)
+            : roundLookupNow;
         let virtualTick = 0;
 
         for (const reqIdx of pendingIndices) {
@@ -1711,11 +1635,7 @@ export class AgentHubEngine {
 
             const startJob = () => {
               const sendNow = this.now();
-              const startStamp = this.nextJobStamp(sendNow + sitesUsed.length);
-              let currentAtt!: AgentAttachment;
-              currentAtt = this.mutateSocketAttachment(ws, att, (cur) => {
-                cur.lastJobAt = startStamp;
-              });
+              const currentAtt = this.recordSocketJob(ws, att, 'start', sendNow + sitesUsed.length);
 
               const remainingBudgetMs = Math.max(1_000, budgetDeadlineAt - sendNow);
               const remainingSecs = Math.max(1, Math.min(maxSeconds, Math.ceil(remainingBudgetMs / 1_000)));
@@ -1831,11 +1751,7 @@ export class AgentHubEngine {
               if (jobResult === null) return; // this host's pause / Retry-After window outlasts the call budget
 
               const { bodyText, authorizedBlobs } = jobResult;
-              const finishStamp = this.nextJobStamp();
-              this.mutateSocketAttachment(ws, att, (cur) => {
-                cur.jobsOk++;
-                cur.lastJobAt = finishStamp;
-              });
+              this.recordSocketJob(ws, att, 'ok');
               sitesUsed.push(att.siteId);
 
               let parsed: CrawlReplyShape;
@@ -1990,9 +1906,7 @@ export class AgentHubEngine {
               }
               if (hubLockError !== undefined && e === hubLockError) return;
               lastError = e instanceof Error ? e.message : String(e);
-              this.mutateSocketAttachment(ws, att, (cur) => {
-                cur.jobsErr++;
-              });
+              this.recordSocketJob(ws, att, 'err');
               for (const idx of reqIndices) {
                 const h = extractPrimaryHost(call.requests![idx]?.url);
                 if (h && this.affinities.getStickySite(h, this.now()) === att.siteId) {

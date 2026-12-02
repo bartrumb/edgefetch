@@ -41,27 +41,40 @@ type listLinkGo struct {
 }
 
 type listRecordWalkGo struct {
-	full     strings.Builder // all visible record text, for cross-element patterns ("<b>12</b> comments")
-	segs     []listSegGo
-	links    []*listLinkGo
-	headings []*strings.Builder
-	hints    []*listHintGo
-	blocks   []*strings.Builder
-	image    string
-	children []int32
+	full         strings.Builder // all visible record text, for cross-element patterns ("<b>12</b> comments")
+	segs         []listSegGo
+	links        []*listLinkGo
+	headings     []*strings.Builder
+	hints        []*listHintGo
+	blocks       []*strings.Builder
+	image        string
+	children     []int32
+	hasColorCue  bool
+	swatchTitles []string
 }
 
 func listClassWordsGo(el *domNodeDOM) []string {
 	if el.attribs == nil {
 		return nil
 	}
-	v := el.attribs["class"]
-	if v == "" || len(v) > 512 {
-		return nil
+	splitWords := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		})
 	}
-	return strings.FieldsFunc(strings.ToLower(v), func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
-	})
+	var out []string
+	if v := el.attribs["class"]; v != "" && len(v) <= 512 {
+		out = append(out, splitWords(v)...)
+	}
+	if el.name != "a" {
+		for _, k := range el.attrOrder {
+			lk := strings.ToLower(k)
+			if strings.HasPrefix(lk, "data-") && !strings.HasPrefix(lk, "data-analytics") && len(lk) <= 40 {
+				out = append(out, splitWords(lk[5:])...)
+			}
+		}
+	}
+	return out
 }
 
 func classifyListHintGo(el *domNodeDOM) (string, bool) {
@@ -136,8 +149,12 @@ func classifyListHintGo(el *domNodeDOM) (string, bool) {
 		return "address", true
 	case has("phone", "tel", "telephone"):
 		return "phone", true
-	case has("location", "locality", "city"):
+	case has("location", "locality", "city", "region", "workplace"):
 		return "field:location", true
+	case has("color", "colour", "colorway"):
+		return "field:color", true
+	case has("variant"):
+		return "field:variant", true
 	case has("company", "employer", "organization", "org"):
 		return "field:company", true
 	case has("salary", "compensation", "wage"):
@@ -148,12 +165,16 @@ func classifyListHintGo(el *domNodeDOM) (string, bool) {
 		return "field:availability", true
 	case has("seller", "merchant", "vendor"):
 		return "field:seller", true
-	case has("category", "department", "team"):
+	case has("department", "dept", "team"):
+		return "field:department", true
+	case has("category"):
 		return "field:category", true
 	case has("tags", "tag", "labels"):
 		return "field:tags", true
 	case has("source", "domain", "sitebit", "sitestr"):
 		return "field:source", true
+	case has("metadata", "meta"):
+		return "meta", true
 	case has("title", "headline", "name", "heading", "titleline"):
 		return "title", true
 	case has("snippet", "desc", "description", "summary", "excerpt", "body", "abstract", "teaser", "blurb", "comment", "commtext", "message", "md"):
@@ -281,7 +302,26 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 			}
 		}
 		if !root {
+			if el.attribs != nil {
+				for _, k := range [2]string{"name", "class"} {
+					low := strings.ToLower(el.attribs[k])
+					if strings.Contains(low, "swatch") || strings.Contains(low, "colorway") {
+						w.hasColorCue = true
+					}
+				}
+				if (el.name == "label" || el.name == "button") && len(w.swatchTitles) < 24 {
+					if st := cleanListValueGo(el.attribs["title"], 80); st != "" {
+						w.swatchTitles = append(w.swatchTitles, st)
+					}
+				}
+			}
 			kind, isHint := classifyListHintGo(el)
+			if kind == "field:color" {
+				w.hasColorCue = true
+			}
+			if kind == "meta" && hnt >= 0 && strings.HasPrefix(w.hints[hnt].kind, "field:") {
+				isHint = false // preserve a specific enclosing field hint (e.g. department-path wrapping body--metadata)
+			}
 			if g.table >= 0 && (el.name == "td" || el.name == "th") && s.infos[idx].parent == item {
 				kind, isHint = "cell", true
 			}
@@ -562,7 +602,131 @@ func (s *listScan) buildGroupRecords(g *listGroup) []ListRecord {
 	if len(out) < minListGroupItems {
 		return nil
 	}
+	s.splitConsistentJobMetaLinesGo(out, g)
 	return out
+}
+
+func hasJobKeywordTokenGo(s string) bool {
+	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	})
+	for _, w := range words {
+		switch w {
+		case "job", "jobs", "role", "roles", "position", "positions", "opening", "openings", "career", "careers", "vacancy", "vacancies":
+			return true
+		}
+	}
+	return false
+}
+
+func (s *listScan) isJobItemContextGo(item int32, links []*listLinkGo) bool {
+	if hasJobKeywordTokenGo(s.baseURL) {
+		return true
+	}
+	for _, l := range links {
+		if hasJobKeywordTokenGo(l.href) {
+			return true
+		}
+	}
+	for cur := item; cur >= 0; cur = s.infos[cur].parent {
+		nd := s.infos[cur].node
+		if nd != nil && nd.attribs != nil {
+			if hasJobKeywordTokenGo(nd.attribs["class"]) || hasJobKeywordTokenGo(nd.attribs["id"]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func looksLikeLocationOrWorkplaceGo(v string) bool {
+	low := strings.ToLower(v)
+	for _, kw := range []string{"remote", "hybrid", "onsite", "on-site", "in-office", "office", "anywhere", "worldwide"} {
+		if strings.Contains(low, kw) {
+			return true
+		}
+	}
+	if comma := strings.IndexByte(v, ','); comma > 1 && comma+2 < len(v) && utf8.RuneCountInString(v) <= 60 {
+		return true
+	}
+	return false
+}
+
+func containsMetaSeparatorGo(s string) bool {
+	if strings.ContainsRune(s, '•') {
+		return true
+	}
+	for _, sep := range [3]string{" · ", " | ", " — "} {
+		if strings.Contains(s, sep) {
+			return true
+		}
+	}
+	return false
+}
+
+// splitConsistentJobMetaLinesGo splits job-board meta lines such as "Account Management • Hybrid - Be close to an office"
+// into fields.department and fields.location when the same 2-part separator pattern holds across every record in the group.
+func (s *listScan) splitConsistentJobMetaLinesGo(recs []ListRecord, g *listGroup) {
+	if len(recs) < minListGroupItems {
+		return
+	}
+	jobCtx := hasJobKeywordTokenGo(s.baseURL)
+	if !jobCtx && len(g.items) > 0 {
+		jobCtx = s.isJobItemContextGo(g.items[0], nil)
+	}
+	if !jobCtx {
+		urlHits := 0
+		for _, r := range recs {
+			if hasJobKeywordTokenGo(r.URL) {
+				urlHits++
+			}
+		}
+		jobCtx = 2*urlHits >= len(recs)
+	}
+	for _, sep := range [5]string{" • ", "•", " · ", " | ", " / "} {
+		parts := make([][2]string, len(recs))
+		allMatch := true
+		locLike := 0
+		for i, r := range recs {
+			if !strings.Contains(r.Text, sep) {
+				allMatch = false
+				break
+			}
+			sp := strings.Split(r.Text, sep)
+			if len(sp) != 2 {
+				allMatch = false
+				break
+			}
+			left := cleanListValueGo(sp[0], maxListRecordFieldRunes)
+			right := cleanListValueGo(sp[1], maxListRecordFieldRunes)
+			ln, rn := utf8.RuneCountInString(left), utf8.RuneCountInString(right)
+			if ln < 2 || ln > 80 || rn < 2 || rn > 120 || !hasLetterListGo(left) || !hasLetterListGo(right) || strings.HasSuffix(right, ".") {
+				allMatch = false
+				break
+			}
+			if looksLikeLocationOrWorkplaceGo(right) {
+				locLike++
+			}
+			parts[i] = [2]string{left, right}
+		}
+		if !allMatch || (!jobCtx && 2*locLike < len(recs)) {
+			continue
+		}
+		for i := range recs {
+			if recs[i].Fields == nil {
+				recs[i].Fields = make(map[string]string, 2)
+			}
+			if recs[i].Fields["department"] == "" && len(recs[i].Fields) < maxListRecordFields {
+				recs[i].Fields["department"] = parts[i][0]
+				s.outBytes += len("department") + len(parts[i][0])
+			}
+			if recs[i].Fields["location"] == "" && len(recs[i].Fields) < maxListRecordFields {
+				recs[i].Fields["location"] = parts[i][1]
+				s.outBytes += len("location") + len(parts[i][1])
+			}
+		}
+		return
+	}
 }
 
 func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions []int32) (ListRecord, bool) {
@@ -647,8 +811,10 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions
 	if g.table >= 0 {
 		header = s.tableHead[g.table]
 	}
+	isJobItem := s.isJobItemContextGo(item, w.links)
 	var pendingDT string
 	var snippetHint string
+	var metaHint string
 	for _, h := range w.hints {
 		txt := hintText(h)
 		take := func(dst *string, ok bool) {
@@ -695,6 +861,15 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions
 			full := cleanListValueGo(h.text.String(), maxListRecordTextRunes)
 			if utf8.RuneCountInString(full) > utf8.RuneCountInString(snippetHint) {
 				snippetHint = full
+			}
+		case "meta":
+			if txt != "" {
+				if isJobItem && !containsMetaSeparatorGo(txt) {
+					h.used = true
+					addFieldValue("location", txt)
+				} else if utf8.RuneCountInString(txt) > utf8.RuneCountInString(metaHint) {
+					metaHint = txt
+				}
 			}
 		case "cell":
 			if h.col < len(header) && header[h.col] != "" && txt != "" {
@@ -918,15 +1093,55 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions
 			pendingLabel = strings.TrimSuffix(t, ":")
 			continue
 		}
-		if c := strings.Index(t, ": "); c > 0 && isListLabelGo(t[:c]) {
+		if c := strings.Index(t, ": "); c > 0 && isListLabelGo(t[:c]) && !containsMetaSeparatorGo(collapseAndTrimWhitespaceDOM(leftoverOuter[sg.outer].String())) {
 			if v := strings.TrimSpace(t[c+2:]); v != "" && utf8.RuneCountInString(v) <= 120 {
 				setField(t[:c], v)
 			}
 		}
 	}
 
+	// Short colourway / swatch value slot under the title on product cards (e.g. "<p>Natural Black</p>" paired with
+	// swatch labels or a data-product-colorway slot).
+	if fields["color"] == "" && (w.hasColorCue || len(w.swatchTitles) > 0) {
+		matchesSwatch := func(val string) bool {
+			vl := strings.ToLower(val)
+			for _, st := range w.swatchTitles {
+				sl := strings.ToLower(st)
+				if sl == vl || strings.HasPrefix(sl, vl+" ") || strings.HasPrefix(sl, vl+" (") {
+					return true
+				}
+			}
+			return false
+		}
+		inTitleLinkBlock := func(blk int32) bool {
+			if titleLink < 0 || !w.links[titleLink].multiBlock || blk <= w.links[titleLink].firstBlock {
+				return false
+			}
+			for _, sg := range w.segs {
+				if sg.block == blk && sg.link == titleLink {
+					return true
+				}
+			}
+			return false
+		}
+		for b := range leftover {
+			val := cleanListValueGo(leftover[b].String(), 80)
+			rn := utf8.RuneCountInString(val)
+			if rn < 2 || rn > 60 || val == rec.Title || val == rec.Price || !hasLetterListGo(val) || findListPriceGo(val) != "" {
+				continue
+			}
+			if matchesSwatch(val) || (w.hasColorCue && inTitleLinkBlock(int32(b))) {
+				setField("color", val)
+				break
+			}
+		}
+	}
+
 	// Snippet: hinted snippet, else the longest block of leftover (non-title, non-field) text.
 	primary := map[string]bool{rec.Title: true, rec.Price: true, rec.Date: true, rec.Author: true, rec.Rating: true, rec.Score: true}
+	if cVal := fields["color"]; cVal != "" {
+		primary[cVal] = true
+	}
 	if snippetHint != "" && !primary[snippetHint] && utf8.RuneCountInString(snippetHint) >= 15 {
 		rec.Text = snippetHint
 	} else {
@@ -945,6 +1160,9 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions
 		// not when it drops a sibling span such as "Department • Location".
 		if 5*utf8.RuneCountInString(best) < 4*utf8.RuneCountInString(merged) {
 			best = merged
+		}
+		if best == "" && metaHint != "" && !primary[metaHint] {
+			best = metaHint
 		}
 		rec.Text = limitRunesListGo(best, maxListRecordTextRunes)
 	}

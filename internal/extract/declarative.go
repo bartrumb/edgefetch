@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
@@ -596,9 +597,13 @@ type DeclarativeExtractSpec struct {
 
 // DeclarativeRouteSpec pairs a URL match specification with its twin fetch and extraction contract.
 type DeclarativeRouteSpec struct {
-	Match   DeclarativeMatchSpec   `json:"match"`
-	Twin    DeclarativeTwinSpec    `json:"twin"`
-	Extract DeclarativeExtractSpec `json:"extract"`
+	Match         DeclarativeMatchSpec   `json:"match"`
+	Twin          DeclarativeTwinSpec    `json:"twin"`
+	Extract       DeclarativeExtractSpec `json:"extract,omitempty"`
+	DSLV2         *dsl.Spec              `json:"dslV2,omitempty"`
+	Uses          string                 `json:"uses,omitempty"`
+	Params        map[string]string      `json:"params,omitempty"`
+	Justification string                 `json:"justification,omitempty"`
 }
 
 // DeclarativeHTMLVarSpec defines a post-fetch DOM/JSON-LD/Meta extraction variable in `htmlRoutes`.
@@ -648,7 +653,10 @@ type DeclarativeHTMLVarSpec struct {
 type DeclarativeHTMLRouteSpec struct {
 	ID                    string                            `json:"id,omitempty"`
 	Match                 DeclarativeMatchSpec              `json:"match"`
-	Mode                  string                            `json:"mode"`
+	Mode                  string                            `json:"mode,omitempty"`
+	Uses                  string                            `json:"uses,omitempty"`
+	Params                map[string]string                 `json:"params,omitempty"`
+	Justification         string                            `json:"justification,omitempty"`
 	JSONLdTypes           []string                          `json:"jsonLdTypes,omitempty"`
 	EmbeddedBalancedKey   string                            `json:"embeddedBalancedKey,omitempty"`
 	Vars                  map[string]DeclarativeHTMLVarSpec `json:"vars,omitempty"`
@@ -683,6 +691,7 @@ type DeclarativeHTMLRouteSpec struct {
 	Extract                  *DeclarativeExtractSpec `json:"extract,omitempty"`
 	XML                      *DeclarativeXMLSpec     `json:"xml,omitempty"`
 	CleanPreset              string                  `json:"cleanPreset,omitempty"`
+	DSLV2                    *dsl.Spec               `json:"dslV2,omitempty"`
 }
 
 // DeclarativeCatalogConfig defines polite full-store catalog pagination (`shopify`, `woocommerce`).
@@ -718,6 +727,11 @@ type DeclarativeAdapterManifest struct {
 	MaxConcurrent        int                        `json:"max_concurrent,omitempty"`
 	StrictRobots         bool                       `json:"strict_robots,omitempty"`
 	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
+	DSL                  int                        `json:"dsl,omitempty"`
+	DSLV2                *dsl.Spec                  `json:"dslV2,omitempty"`
+	Uses                 string                     `json:"uses,omitempty"`
+	Params               map[string]string          `json:"params,omitempty"`
+	Justification        string                     `json:"justification,omitempty"`
 	Match                *DeclarativeMatchSpec      `json:"match,omitempty"`
 	Twin                 *DeclarativeTwinSpec       `json:"twin,omitempty"`
 	Extract              *DeclarativeExtractSpec    `json:"extract,omitempty"`
@@ -820,7 +834,15 @@ func (m *DeclarativeTwinMatch) CommerceMode() string {
 	if m == nil {
 		return ""
 	}
-	return m.route.Extract.CommerceMode
+	if m.route.Extract.CommerceMode != "" {
+		return m.route.Extract.CommerceMode
+	}
+	if m.route.Uses != "" {
+		if ext, ok, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind); err == nil && ok {
+			return ext.CommerceMode
+		}
+	}
+	return ""
 }
 
 // RawAccept returns the raw un-normalized Accept string declared on the matched twin route.
@@ -1448,7 +1470,11 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		}
 	}
 
-	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil
+	if m.DSL != 0 && m.DSL != 1 && m.DSL != dsl.Version2 {
+		return fmt.Errorf("manifest %q has unsupported dsl version %d (expected 1 or 2)", m.ID, m.DSL)
+	}
+
+	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || m.DSLV2 != nil || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
 	if m.Twin != nil {
 		if !isValidAuthModeGo(m.Twin.AuthMode) {
 			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
@@ -1460,15 +1486,44 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			return fmt.Errorf("manifest %q twin.maxBytes (%d) must be between 16384 and %d", m.ID, m.Twin.MaxBytes, 4<<20)
 		}
 	}
-	if hasSingle && (m.Match == nil || m.Twin == nil || m.Extract == nil) {
-		return fmt.Errorf("manifest %q single-route shorthand requires match, twin, and extract", m.ID)
-	}
-	if len(m.Routes) == 0 && hasSingle {
-		m.Routes = []DeclarativeRouteSpec{{
-			Match:   *m.Match,
-			Twin:    *m.Twin,
-			Extract: *m.Extract,
-		}}
+	if hasSingle {
+		if m.Match == nil || m.Twin == nil {
+			return fmt.Errorf("manifest %q single-route shorthand requires match, twin, and exactly one of extract, dslV2, or uses", m.ID)
+		}
+		singleChoices := 0
+		if m.Extract != nil {
+			singleChoices++
+		}
+		if m.DSLV2 != nil {
+			singleChoices++
+		}
+		if m.Uses != "" {
+			singleChoices++
+		}
+		if singleChoices != 1 {
+			return fmt.Errorf("manifest %q single-route shorthand must set exactly one of extract, dslV2, or uses (mutual exclusion)", m.ID)
+		}
+		if m.DSLV2 != nil && m.DSL != dsl.Version2 {
+			return fmt.Errorf("manifest %q top-level dslV2 requires dsl: 2", m.ID)
+		}
+		if m.Uses == "" && (len(m.Params) > 0 || m.Justification != "") {
+			return fmt.Errorf("manifest %q params/justification require uses", m.ID)
+		}
+		if len(m.Routes) == 0 {
+			var extVal DeclarativeExtractSpec
+			if m.Extract != nil {
+				extVal = *m.Extract
+			}
+			m.Routes = []DeclarativeRouteSpec{{
+				Match:         *m.Match,
+				Twin:          *m.Twin,
+				Extract:       extVal,
+				DSLV2:         m.DSLV2,
+				Uses:          m.Uses,
+				Params:        m.Params,
+				Justification: m.Justification,
+			}}
+		}
 	}
 	if len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 && m.Catalog == nil && m.DetectOnly == nil {
 		return fmt.Errorf("manifest %q must define routes, match/twin/extract, htmlRoutes, catalog, or detect_only", m.ID)
@@ -1559,6 +1614,56 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 	for i, hr := range m.HTMLRoutes {
 		if hr.ID != "" && !isValidAdapterIDGo(hr.ID) {
 			return fmt.Errorf("manifest %q htmlRoute %d has invalid id %q", m.ID, i, hr.ID)
+		}
+		if (hr.Mode != "") == (hr.Uses != "") {
+			return fmt.Errorf("manifest %q htmlRoute %d must set exactly one of mode or uses (never both)", m.ID, i)
+		}
+		if hr.Uses != "" {
+			if hr.DSLV2 != nil || hr.Extract != nil || hr.XML != nil || len(hr.Vars) > 0 || hr.CleanPreset != "" {
+				return fmt.Errorf("manifest %q htmlRoute %d cannot combine uses with pure-data mode/dslV2/vars/extract/xml fields", m.ID, i)
+			}
+			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q htmlRoute %d", m.ID, i), hr.Uses, hr.Params, hr.Justification, true, ""); err != nil {
+				return err
+			}
+		} else {
+			if len(hr.Params) > 0 || hr.Justification != "" {
+				return fmt.Errorf("manifest %q htmlRoute %d params/justification require uses", m.ID, i)
+			}
+			if hr.Mode == "dsl_v2" {
+				if hr.DSLV2 == nil {
+					return fmt.Errorf("manifest %q htmlRoute %d mode \"dsl_v2\" requires dslV2", m.ID, i)
+				}
+				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *hr.DSLV2, 0); err != nil {
+					return err
+				}
+			} else if hr.DSLV2 != nil {
+				return fmt.Errorf("manifest %q htmlRoute %d sets dslV2 without mode: \"dsl_v2\"", m.ID, i)
+			}
+		}
+	}
+	for i, r := range m.Routes {
+		hasExtract := !isZeroDeclarativeExtractSpec(r.Extract)
+		hasDSLV2 := r.DSLV2 != nil
+		hasUses := r.Uses != ""
+		if hasUses {
+			if hasExtract || hasDSLV2 {
+				return fmt.Errorf("manifest %q route %d cannot combine uses with extract or dslV2 (mutual exclusion)", m.ID, i)
+			}
+			if err := validateRouteUsesFieldsGo(fmt.Sprintf("manifest %q route %d", m.ID, i), r.Uses, r.Params, r.Justification, false, r.Twin.Kind); err != nil {
+				return err
+			}
+		} else {
+			if len(r.Params) > 0 || r.Justification != "" {
+				return fmt.Errorf("manifest %q route %d params/justification require uses", m.ID, i)
+			}
+			if hasDSLV2 && hasExtract {
+				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
+			}
+			if hasDSLV2 {
+				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *r.DSLV2, 0); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil
@@ -1867,15 +1972,27 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	}
 	seenIDs[m.ID] = true
 
-	if len(m.Routes) == 0 && m.Match != nil && m.Twin != nil && m.Extract != nil {
+	if len(m.Routes) == 0 && m.Match != nil && m.Twin != nil && (m.Extract != nil || m.DSLV2 != nil || m.Uses != "") {
+		var extVal DeclarativeExtractSpec
+		if m.Extract != nil {
+			extVal = *m.Extract
+		}
 		m.Routes = []DeclarativeRouteSpec{{
-			Match:   *m.Match,
-			Twin:    *m.Twin,
-			Extract: *m.Extract,
+			Match:         *m.Match,
+			Twin:          *m.Twin,
+			Extract:       extVal,
+			DSLV2:         m.DSLV2,
+			Uses:          m.Uses,
+			Params:        m.Params,
+			Justification: m.Justification,
 		}}
 		m.Match = nil
 		m.Twin = nil
 		m.Extract = nil
+		m.DSLV2 = nil
+		m.Uses = ""
+		m.Params = nil
+		m.Justification = ""
 	}
 
 	for _, r := range m.Routes {
@@ -4650,11 +4767,21 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 		return nil, false
 	}
 	body := strings.TrimPrefix(rawBody, "\ufeff")
+	if m.route.DSLV2 != nil {
+		return formatDSLV2TwinRouteGo(*m.route.DSLV2, body, m.origURL, m.params)
+	}
 	ext := m.route.Extract
+	if m.route.Uses != "" {
+		resolvedExt, okLeg, err := resolveTwinUsesToExtractGo(m.route.Uses, m.route.Twin.Kind)
+		if err != nil || !okLeg {
+			return nil, false
+		}
+		ext = resolvedExt
+	}
 	var doc *DeclarativeFormattedDoc
 	var ok bool
 	if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
-		doc, ok = m.formatTextTwin(body)
+		doc, ok = m.formatTextTwinWithExt(body, ext)
 	} else {
 		doc, ok = m.formatJSONTwin(body, ext)
 	}
@@ -5233,7 +5360,10 @@ func extractInertiaDataPageBytesGo(rawHTML string) ([]byte, bool) {
 }
 
 func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeFormattedDoc, bool) {
-	ext := m.route.Extract
+	return m.formatTextTwinWithExt(rawBody, m.route.Extract)
+}
+
+func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
 	if ext.IcimsPortal {
 		res := parseIcimsPortalHTMLDeclHTML(rawBody, m.origURL, func(frag, base string) (string, []string) {
 			doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{

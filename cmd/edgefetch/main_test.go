@@ -489,3 +489,50 @@ func TestStandaloneScrapeUsesSiteAdapterTwin(t *testing.T) {
 		t.Fatalf("stdio MCP fetched the page instead of the registry (page=%d)", pageHits)
 	}
 }
+
+func TestCLIAdapterWhere(t *testing.T) {
+	t.Parallel()
+
+	if !isOneShotCLI([]string{"adapter-where", "rubygems"}) {
+		t.Fatal("expected adapter-where recognized as one-shot CLI")
+	}
+
+	repoRoot := filepath.Join("..", "..")
+	var out, errBuf bytes.Buffer
+	code := runOneShotCLI(
+		context.Background(),
+		[]string{"adapter-where", "--repo-root=" + repoRoot, "https://rubygems.org/gems/rails"},
+		&out,
+		&errBuf,
+		cliDeps{},
+	)
+	if code != 0 {
+		t.Fatalf("adapter-where URL failed: code=%d stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "https://rubygems.org/api/v1/gems/rails.json") || !strings.Contains(out.String(), "Pure Data") {
+		t.Fatalf("unexpected adapter-where text output:\n%s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	codeJSON := runOneShotCLI(
+		context.Background(),
+		[]string{"adapter-where", "--json", "--repo-root=" + repoRoot, "congress_gov_json"},
+		&out,
+		&errBuf,
+		cliDeps{},
+	)
+	if codeJSON != 0 {
+		t.Fatalf("adapter-where --json failed: code=%d stderr=%s", codeJSON, errBuf.String())
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(out.Bytes(), &parsed); err != nil || parsed["queryKind"] != "formatter" {
+		t.Fatalf("unexpected adapter-where JSON: %s (%v)", out.String(), err)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if bad := runOneShotCLI(context.Background(), []string{"adapter-where"}, &out, &errBuf, cliDeps{}); bad == 0 {
+		t.Fatal("expected adapter-where with no target to return non-zero")
+	}
+}

@@ -776,7 +776,11 @@ export interface DeclarativeExtractSpec {
 export interface DeclarativeRouteSpec {
   match: DeclarativeMatchSpec;
   twin: DeclarativeTwinSpec;
-  extract: DeclarativeExtractSpec;
+  extract?: DeclarativeExtractSpec;
+  dslV2?: Record<string, unknown>;
+  uses?: string;
+  params?: Record<string, string>;
+  justification?: string;
 }
 
 export interface DeclarativeHtmlVarSpec {
@@ -803,6 +807,7 @@ export interface DeclarativeHtmlVarSpec {
 }
 
 export type DeclarativeHtmlMode =
+  | 'dsl_v2'
   | 'dom'
   | 'embedded_json'
   | 'xml_items_table'
@@ -1206,7 +1211,10 @@ export interface DeclarativeHtmlRouteSpec {
   id?: string;
   match?: DeclarativeMatchSpec;
   requireHtmlSubstrings?: string[];
-  mode: DeclarativeHtmlMode;
+  mode?: DeclarativeHtmlMode;
+  uses?: string;
+  params?: Record<string, string>;
+  justification?: string;
   cleanPreset?: 'ietf_rfc' | 'mediawiki' | 'jsr_Tabs';
   scriptId?: string;
   dataAttr?: string;
@@ -1228,6 +1236,7 @@ export interface DeclarativeHtmlRouteSpec {
   itemHeadingTemplate?: string;
   itemBodyVar?: string;
   linkVar?: string;
+  dslV2?: Record<string, unknown>;
 }
 
 export interface DeclarativeAdapterManifest {
@@ -1237,6 +1246,7 @@ export interface DeclarativeAdapterManifest {
   description: string;
   domains: string[];
   universalEngine?: boolean;
+  hashRoutes?: boolean;
   exampleUrls: string[];
   auth_mode?: AdapterAuthMode;
   requires_page_key_opt_in?: boolean;
@@ -1246,6 +1256,11 @@ export interface DeclarativeAdapterManifest {
   max_concurrent?: number;
   strict_robots?: boolean;
   detect_only?: DeclarativeDetectOnlySpec;
+  dsl?: 1 | 2;
+  dslV2?: Record<string, unknown>;
+  uses?: string;
+  params?: Record<string, string>;
+  justification?: string;
   match?: DeclarativeMatchSpec;
   twin?: DeclarativeTwinSpec;
   extract?: DeclarativeExtractSpec;
@@ -1532,7 +1547,8 @@ export function resolveBuiltInDeclarativeTwinFast(reqUrl: string, allowPageKeyTw
 
 function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterManifest, isBuiltIn: boolean): SiteAdapter {
   const hasRoutes = Boolean(
-    (manifest.routes && manifest.routes.length > 0) || (manifest.match && manifest.twin && manifest.extract),
+    (manifest.routes && manifest.routes.length > 0) ||
+      (manifest.match && manifest.twin && (manifest.extract || manifest.dslV2 || manifest.uses)),
   );
   const hasHtmlRoutes = Boolean(manifest.htmlRoutes && manifest.htmlRoutes.length > 0);
   const catalogSpec = manifest.catalog ? buildDeclarativeCatalogSpec(manifest.catalog) : undefined;

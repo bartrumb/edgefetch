@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -246,14 +246,38 @@ test('ADAPTER-1: Registry catalog integrity, unique IDs, categories & SSRF https
   assert.equal(jsrDoc.markdown.includes('Cross-platform file path manipulation utilities'), true);
 });
 
-test('ADAPTER-2: Auto-discovered contributor JSON fixtures in test/fixtures/adapters/*.json', () => {
+test('ADAPTER-2: Auto-discovered contributor JSON fixtures across adapters/<cat>/<id>/fixtures/*.json and test/fixtures/adapters/*.json', () => {
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const repoRoot = resolve(hubRoot, '..');
+  const adaptersDir = join(repoRoot, 'internal', 'extract', 'adapters');
   const fixturesDir = join(hubRoot, 'test', 'fixtures', 'adapters');
-  const files = readdirSync(fixturesDir).filter((f) => f.endsWith('.json'));
-  assert.ok(files.length >= 5, `expected >= 5 JSON adapter fixtures, found ${files.length}`);
+  const fixtureEntries: Array<{ file: string; fullPath: string }> = [];
+  if (existsSync(adaptersDir)) {
+    for (const cat of readdirSync(adaptersDir, { withFileTypes: true })) {
+      if (!cat.isDirectory() || cat.name === 'all') continue;
+      const catPath = join(adaptersDir, cat.name);
+      for (const idEnt of readdirSync(catPath, { withFileTypes: true })) {
+        if (!idEnt.isDirectory()) continue;
+        const fxSub = join(catPath, idEnt.name, 'fixtures');
+        if (!existsSync(fxSub)) continue;
+        for (const f of readdirSync(fxSub).filter((n) => n.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+          fixtureEntries.push({
+            file: `adapters/${cat.name}/${idEnt.name}/fixtures/${f}`,
+            fullPath: join(fxSub, f),
+          });
+        }
+      }
+    }
+  }
+  if (existsSync(fixturesDir)) {
+    for (const f of readdirSync(fixturesDir).filter((n) => n.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+      fixtureEntries.push({ file: f, fullPath: join(fixturesDir, f) });
+    }
+  }
+  assert.ok(fixtureEntries.length >= 5, `expected >= 5 JSON adapter fixtures, found ${fixtureEntries.length}`);
 
-  for (const file of files) {
-    const fx = JSON.parse(readFileSync(join(fixturesDir, file), 'utf8')) as {
+  for (const { file, fullPath } of fixtureEntries) {
+    const fx = JSON.parse(readFileSync(fullPath, 'utf8')) as {
       adapterId: string;
       mode: 'twin' | 'html';
       allowPageKeyTwins?: boolean;

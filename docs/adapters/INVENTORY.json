@@ -38,10 +38,10 @@
     },
     "uniqueGoExtractorFunctions": 619,
     "extractPackageStats": {
-      "files": 79,
-      "functions": 2919,
-      "loc": 172002,
-      "bytes": 5184927
+      "files": 81,
+      "functions": 2952,
+      "loc": 174053,
+      "bytes": 5259723
     },
     "catalogPackageStats": {
       "files": 20,
@@ -1409,7 +1409,7 @@
       "routeCount": 4,
       "removableFunctions": 0,
       "removableLoc": 0,
-      "differencesSummary": "Entry point textMode:html_document ((DeclarativeTwinMatch).formatTextTwin[case:html_document], 29 LOC) already serves 3 adapters across 4 routes",
+      "differencesSummary": "Entry point textMode:html_document ((DeclarativeTwinMatch).formatTextTwinWithExt[case:html_document], 29 LOC) already serves 3 adapters across 4 routes",
       "proposedSharedFormatter": {
         "name": "dsl_preset_html_document",
         "params": [
@@ -5540,8 +5540,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5837,
-      "endLine": 5884,
+      "startLine": 5967,
+      "endLine": 6014,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5631,8 +5631,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5733,
-      "endLine": 5835,
+      "startLine": 5863,
+      "endLine": 5965,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5753,8 +5753,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5733,
-      "endLine": 5835,
+      "startLine": 5863,
+      "endLine": 5965,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6338,8 +6338,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5886,
-      "endLine": 5913,
+      "startLine": 6016,
+      "endLine": 6043,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6417,8 +6417,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5915,
-      "endLine": 6032,
+      "startLine": 6045,
+      "endLine": 6162,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -108540,6 +108540,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3DevInfraTextDoc",
         "formatWave3DevInfraText"
       ],
@@ -108645,6 +108646,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3GovTextDoc"
       ],
       "file": "internal/extract/wave3_gov.go",
@@ -108768,6 +108770,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
@@ -108908,6 +108911,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dDevTextDoc"
       ],
       "file": "internal/extract/wave2d_dev.go",
@@ -109017,6 +109021,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -109134,6 +109139,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -109236,6 +109242,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
@@ -109326,6 +109333,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
@@ -109386,13 +109394,16 @@
     {
       "id": "textMode:code_or_markdown_by_path",
       "mode": "code_or_markdown_by_path",
-      "function": "(DeclarativeTwinMatch).formatTextTwin[case:code_or_markdown_by_path]",
-      "name": "code_or_markdown_by_path ((DeclarativeTwinMatch).formatTextTwin[case:code_or_markdown_by_path])",
+      "function": "(DeclarativeTwinMatch).formatTextTwinWithExt[case:code_or_markdown_by_path]",
+      "name": "code_or_markdown_by_path ((DeclarativeTwinMatch).formatTextTwinWithExt[case:code_or_markdown_by_path])",
       "kind": "textMode",
+      "dispatcherChain": [
+        "(DeclarativeTwinMatch).formatTextTwin"
+      ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5369,
-      "endLine": 5379,
+      "startLine": 5499,
+      "endLine": 5509,
       "loc": 11,
       "reachableLoc": 53,
       "modeHelpers": [
@@ -109450,7 +109461,7 @@
         "inputKind": "text"
       },
       "fixtures": [],
-      "astNormalizedHash": "ddd679143c2851d235e1f8fac1ebb622673079335cc2492a18cff19203749b3e",
+      "astNormalizedHash": "da7e9fea6845b12cf253acb7b12cd5f04d4c2e50c0fb5c37350c8862989a482f",
       "behavioralSignature": "textMode:text->title",
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [
@@ -109464,7 +109475,8 @@
       "name": "company_newsroom_rss_xml (FormatWave3PropRestIRTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_prop_rest_ir.go",
       "startLine": 290,
@@ -109597,6 +109609,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
@@ -109696,6 +109709,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3ScholarlyTextDoc"
       ],
       "file": "internal/extract/wave3_scholarly.go",
@@ -109794,6 +109808,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dDevTextDoc"
       ],
       "file": "internal/extract/wave2d_dev.go",
@@ -110004,6 +110019,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
@@ -110089,6 +110105,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -110170,6 +110187,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -110277,7 +110295,8 @@
       "name": "fed_h15_csv (FormatWave3FinanceTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_finance.go",
       "startLine": 275,
@@ -110400,7 +110419,8 @@
       "name": "fhfa_hpi_csv (FormatWave2dLocalTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_local.go",
       "startLine": 154,
@@ -110529,7 +110549,8 @@
       "name": "fpds_atom_xml (FormatWave2cMoneyTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2c_money.go",
       "startLine": 126,
@@ -110650,6 +110671,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
@@ -110781,6 +110803,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3DevInfraTextDoc",
         "formatWave3DevInfraText"
       ],
@@ -110916,6 +110939,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dRetailTextDoc"
       ],
       "file": "internal/extract/wave2d_retail.go",
@@ -111080,16 +111104,17 @@
     {
       "id": "textMode:html_document",
       "mode": "html_document",
-      "function": "(DeclarativeTwinMatch).formatTextTwin[case:html_document]",
-      "name": "html_document ((DeclarativeTwinMatch).formatTextTwin[case:html_document])",
+      "function": "(DeclarativeTwinMatch).formatTextTwinWithExt[case:html_document]",
+      "name": "html_document ((DeclarativeTwinMatch).formatTextTwinWithExt[case:html_document])",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5327,
-      "endLine": 5355,
+      "startLine": 5457,
+      "endLine": 5485,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [
@@ -111372,7 +111397,7 @@
           "url": "https://www.govinfo.gov/app/details/CFR-2023-title16-vol2/CFR-2023-title16-vol2-part1500"
         }
       ],
-      "astNormalizedHash": "ac44fde916f09a490b80d5472c2c160e5d20de5c35fdc253b358512c72f22f71",
+      "astNormalizedHash": "b8575190ebd69493821d5e1af3be386e23a6a25d07cb2861477a680c6282d67c",
       "behavioralSignature": "textMode:html->title+meta+links",
       "expressibility": "needs-code:complex-graph-or-state-machine",
       "missingPrimitives": []
@@ -111384,7 +111409,8 @@
       "name": "icimsPortal (parseIcimsPortalHTMLDeclHTML)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/declarative_html.go",
       "startLine": 1929,
@@ -111585,7 +111611,8 @@
       "name": "imdb_datasets_tsv (FormatWave3MediaLyricsTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
       "startLine": 414,
@@ -111697,7 +111724,8 @@
       "name": "ir_portal_rss_xml (FormatWave3PropRestIRTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_prop_rest_ir.go",
       "startLine": 290,
@@ -111830,6 +111858,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dDevTextDoc"
       ],
       "file": "internal/extract/wave2d_dev.go",
@@ -111915,7 +111944,8 @@
       "name": "kml_placemarks (formatKMLPlacemarksGo)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
       "startLine": 2161,
@@ -112050,7 +112080,8 @@
       "name": "medium_rss_xml (FormatWave2dMediaVideoTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
       "startLine": 215,
@@ -112191,6 +112222,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dMediaVideoTextDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
@@ -112354,6 +112386,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
@@ -112462,6 +112495,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -112578,7 +112612,8 @@
       "name": "newsletter_rss_xml (FormatWave2dMediaVideoTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
       "startLine": 215,
@@ -112731,7 +112766,8 @@
       "name": "newswire_rss_xml (FormatWave2dMediaVideoTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
       "startLine": 215,
@@ -112880,7 +112916,8 @@
       "name": "npr_pbs_rss_xml (FormatWave2dMediaVideoTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
       "startLine": 215,
@@ -113031,6 +113068,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3TradeTextDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
@@ -113156,7 +113194,8 @@
       "name": "opengtindb_text (FormatWave3GTINIdentityTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
       "startLine": 309,
@@ -113277,6 +113316,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dRetailTextDoc"
       ],
       "file": "internal/extract/wave2d_retail.go",
@@ -113446,6 +113486,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave2dSportsMiscTextDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
@@ -113544,6 +113585,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "formatWave3SecurityIntelText",
         "FormatWave3SecurityIntelTextDoc"
       ],
@@ -113648,7 +113690,8 @@
       "name": "usgs_water_rdb (FormatWave2cScienceTextDoc)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2c_science.go",
       "startLine": 131,
@@ -113756,6 +113799,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3TradeTextDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
@@ -113867,6 +113911,7 @@
       "kind": "textMode",
       "dispatcherChain": [
         "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt",
         "FormatWave3DevInfraTextDoc",
         "formatWave3DevInfraText"
       ],
@@ -113973,11 +114018,12 @@
       "name": "yaml_frontmatter_card (formatDeclarativeYAMLFrontmatterCard)",
       "kind": "textMode",
       "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin"
+        "(DeclarativeTwinMatch).formatTextTwin",
+        "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/declarative.go",
-      "startLine": 8475,
-      "endLine": 8622,
+      "startLine": 8605,
+      "endLine": 8752,
       "loc": 148,
       "reachableLoc": 193,
       "modeHelpers": [

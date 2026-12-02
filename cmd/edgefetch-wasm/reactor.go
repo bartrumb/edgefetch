@@ -2654,6 +2654,34 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return map[string]any{"segments": extract.SplitMarkdownByCodeFences(p.MD)}, nil
 
+	case "adapter_where":
+		var p struct {
+			Target            string            `json:"target"`
+			AllowPageKeyTwins *bool             `json:"allowPageKeyTwins"`
+			InventoryJSON     string            `json:"inventoryJson"`
+			ManifestPaths     map[string]string `json:"manifestPaths"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		var invBytes []byte
+		if p.InventoryJSON != "" {
+			invBytes = []byte(p.InventoryJSON)
+		}
+		rep, err := extract.WhereAdapter(p.Target, extract.AdapterWhereOptions{
+			AllowPageKeyTwins: p.AllowPageKeyTwins,
+			InventoryJSON:     invBytes,
+			ManifestPaths:     p.ManifestPaths,
+		})
+		if err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
+		return map[string]any{
+			"ok":     true,
+			"report": rep,
+			"text":   extract.FormatAdapterWhereText(rep),
+		}, nil
+
 	case "official_api_helper":
 		var p struct {
 			Kind          string                            `json:"kind"`

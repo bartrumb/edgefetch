@@ -1,0 +1,606 @@
+package extract
+
+import (
+	"fmt"
+	"reflect"
+	"regexp"
+	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
+)
+
+func isValidRouteUsesGo(uses string) (prefix, name string, ok bool) {
+	slash := strings.IndexByte(uses, '/')
+	if slash <= 0 || slash == len(uses)-1 {
+		return "", "", false
+	}
+	prefix = uses[:slash]
+	switch prefix {
+	case "shared", "engines", "self", "legacy":
+	default:
+		return "", "", false
+	}
+	name = uses[slash+1:]
+	if len(name) == 0 || len(name) > 96 {
+		return "", "", false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		isLowerNum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+		isUpper := c >= 'A' && c <= 'Z'
+		if i == 0 && !isLowerNum {
+			return "", "", false
+		}
+		// Allow `:` + uppercase only in optional legacy kind disambiguator (`jsonMode:`, `textMode:`, `commerceMode:`, `htmlMode:`).
+		if !isLowerNum && !isUpper && c != '_' && c != '.' && c != '-' && c != ':' {
+			return "", "", false
+		}
+		if isUpper && prefix != "legacy" {
+			return "", "", false
+		}
+	}
+	if prefix != "legacy" && strings.IndexByte(name, ':') >= 0 {
+		return "", "", false
+	}
+	return prefix, name, true
+}
+
+func isPrintableASCIIRangeGo(s string, minLen, maxLen int) bool {
+	if len(s) < minLen || len(s) > maxLen {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+func isZeroDeclarativeExtractSpec(e DeclarativeExtractSpec) bool {
+	return reflect.ValueOf(e).IsZero()
+}
+
+func isKnownUniversalEngineNameGo(name string) bool {
+	switch name {
+	case "universalEngine",
+		"universal_delimited_csv_tsv",
+		"universal_gatsby_pagedata_twin",
+		"universal_git_patch",
+		"universal_hackernews_html",
+		"universal_icalendar",
+		"universal_inertia_page_props",
+		"universal_jupyter_notebook",
+		"universal_llms_txt",
+		"universal_microdata_product",
+		"universal_nextjs_rsc_flight",
+		"universal_openapi_spec",
+		"universal_pdf_text",
+		"universal_platform_companion_twin",
+		"universal_rss_atom_feed_xml",
+		"universal_schema_org_jsonld",
+		"universal_source_code",
+		"universal_ssr_hydration",
+		"universal_substack_preload_html",
+		"universal_vcard",
+		"universal_wordpress_rest_twin",
+		"universal_youtube_watch_html",
+		"schema-org", "shopify", "woocommerce", "mediawiki":
+		return true
+	default:
+		return false
+	}
+}
+
+func isKnownCommerceModeGo(mode string) bool {
+	switch mode {
+	case "shopify_product", "shopify_product_js", "shopify_catalog_page",
+		"woocommerce_catalog_page", "woocommerce_product", "squarespace_json",
+		"bigcommerce_sitemap", "sfcc_variation", "magento2_render_info",
+		"vtex_product", "sap_occ_product", "oracle_commerce_product",
+		"hcl_wcs_product", "lightspeed_ecom_json", "ecwid_v3_json",
+		"big_cartel_json", "spree_solidus_json", "medusa_product",
+		"saleor_graphql", "prestashop_quickview":
+		return true
+	default:
+		return getExternalCommerceMode(mode) != nil
+	}
+}
+
+func isKnownJSONModeGo(mode string) bool {
+	if mode == "" {
+		return false
+	}
+	switch mode {
+	case "nuget_registration", "paylocity_feed":
+		return true
+	}
+	return isWave2aOr2bJSONMode(mode) || IsWave2cLawJSONMode(mode) || IsWave2cMoneyJSONMode(mode) ||
+		IsWave2cEconJSONMode(mode) || IsWave2cHealthTransportJSONMode(mode) || IsWave2cScienceJSONMode(mode) ||
+		IsWave2cIpArchivesJSONMode(mode) || IsWave2dRetailJSONMode(mode) || IsWave2dMediaVideoJSONMode(mode) ||
+		IsWave2dJobsJSONMode(mode) || IsWave2dDevJSONMode(mode) || IsWave2dLocalJSONMode(mode) ||
+		IsWave2dSportsMiscJSONMode(mode) || IsRound2JSONMode(mode) || IsBoschEbikeErrorCodeJSONMode(mode) ||
+		IsWave2UpgradedJSONMode(mode) || IsWave3GovJSONMode(mode) || IsWave3EduJSONMode(mode) ||
+		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) || IsWave3PropRestIRJSONMode(mode) ||
+		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
+		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
+		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) || IsWave3CyclingOEMsJSONMode(mode) ||
+		IsWave3ResaleJSONMode(mode) || IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
+		IsWave3FinanceJSONMode(mode) || IsWave3SocialCreatorJSONMode(mode)
+}
+
+func isKnownTextModeGo(mode string) bool {
+	if mode == "" {
+		return false
+	}
+	switch mode {
+	case "icimsPortal", "html_document", "kml_placemarks", "yaml_frontmatter_card",
+		"frontmatter_card", "code_or_markdown_by_path", "git_patch":
+		return true
+	}
+	return IsWave2cMoneyTextMode(mode) || IsWave2cHealthTransportTextMode(mode) || IsWave2cScienceTextMode(mode) ||
+		IsWave2dRetailTextMode(mode) || IsWave2dMediaVideoTextMode(mode) || IsWave2dDevTextMode(mode) ||
+		IsWave2dLocalTextMode(mode) || IsWave2dSportsMiscTextMode(mode) || IsWave3GovTextMode(mode) ||
+		IsWave3PropRestIRTextMode(mode) || IsWave3TradeTextMode(mode) || IsWave3RegulatorsHealthTextMode(mode) ||
+		IsWave3ScholarlyTextMode(mode) || isWave3SecurityIntelTextMode(mode) || IsWave3DevInfraTextMode(mode) ||
+		IsWave3GTINIdentityTextMode(mode) || IsWave3MediaLyricsTextMode(mode) || IsWave3FinanceTextMode(mode)
+}
+
+func isPureDataHTMLModeGo(mode string) bool {
+	switch mode {
+	case "dom", "embedded_json", "xml_items_table", "markdown_clean", "dsl_v2":
+		return true
+	default:
+		return false
+	}
+}
+
+func isKnownGoHTMLModeGo(mode string) bool {
+	if mode == "" || isPureDataHTMLModeGo(mode) {
+		return false
+	}
+	switch mode {
+	case "shopify_html", "woocommerce_html", "icims_portal", "gist_files", "stackexchange_html",
+		"reddit_shreddit", "xenforo_html", "squarespace_html", "bigcommerce_html",
+		"sfcc_html", "shopware_magento_html", "sram_docs_html", "bosch_help_html",
+		"ukg_pro_html", "paylocity_html", "dover_html", "sitecore_jss_html",
+		"giant_liv_html", "vtex_html", "sap_occ_html", "oracle_commerce_html",
+		"hcl_wcs_html", "lightspeed_ecom_html", "algolia_html", "searchspring_html",
+		"bazaarvoice_html", "powerreviews_html", "yotpo_html", "stockist_html",
+		"storemapper_html", "storerocket_html", "yext_locator_html", "smartetailing_html",
+		"khoros_html", "statuspage_html", "aem_html", "arc_xp_html", "townnews_blox_html",
+		"ecwid_html", "big_cartel_html", "wix_stores_html", "square_online_html",
+		"spree_solidus_html", "medusa_html", "saleor_html", "prestashop_html",
+		"legacy_cart_html", "headless_commerce_html", "constructor_io_html",
+		"bloomreach_discovery_html", "klevu_html", "coveo_html", "small_search_html",
+		"okendo_html", "judgeme_html", "stamped_loox_junip_html", "trustpilot_html",
+		"dealer_locator_pack_html", "bike_index_html", "specialized_html",
+		"outdoor_retail_specs_html", "trailforks_mtb_html", "ebike_state_laws_html",
+		"cpsc_ebike_battery_html", "freshdesk_portal_html", "intercom_help_html",
+		"helpscout_docs_html", "kb_platform_pack_html", "servicenow_kb_html",
+		"salesforce_knowledge_html", "confluence_public_html", "notion_public_site_html",
+		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
+		"status_page_pack_html", "changelog_roadmap_html", "headless_cms_html", "hubspot_cms_html":
+		return true
+	}
+	return IsWave2cLawHTMLMode(mode) || IsWave2cMoneyHTMLMode(mode) || IsWave2cEconHTMLMode(mode) ||
+		IsWave2cHealthTransportHTMLMode(mode) || IsWave2cScienceHTMLMode(mode) || IsWave2cIpArchivesHTMLMode(mode) ||
+		IsWave2dRetailHTMLMode(mode) || IsWave2dMediaVideoHTMLMode(mode) || IsWave2dJobsHTMLMode(mode) ||
+		IsWave2dDevHTMLMode(mode) || IsWave2dLocalHTMLMode(mode) || IsWave2dSportsMiscHTMLMode(mode) ||
+		IsRound2HTMLMode(mode) || getExternalHTMLModeLazy(mode) != nil
+}
+
+// resolveTwinUsesToExtractGo maps a route-level `uses:` reference (`legacy/<mode>` or `legacy/<kind>:<mode>`)
+// to its equivalent DeclarativeExtractSpec for Go twin dispatch.
+func resolveTwinUsesToExtractGo(uses, twinKind string) (ext DeclarativeExtractSpec, isLegacy bool, err error) {
+	prefix, name, ok := isValidRouteUsesGo(uses)
+	if !ok {
+		return DeclarativeExtractSpec{}, false, fmt.Errorf("invalid uses %q: must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", uses)
+	}
+	if prefix != "legacy" {
+		return DeclarativeExtractSpec{}, false, nil
+	}
+	if colon := strings.IndexByte(name, ':'); colon > 0 {
+		kindPart := name[:colon]
+		modePart := name[colon+1:]
+		switch kindPart {
+		case "commerceMode":
+			if !isKnownCommerceModeGo(modePart) {
+				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy commerceMode %q in uses %q", modePart, uses)
+			}
+			return DeclarativeExtractSpec{CommerceMode: modePart}, true, nil
+		case "jsonMode":
+			if !isKnownJSONModeGo(modePart) {
+				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy jsonMode %q in uses %q", modePart, uses)
+			}
+			return DeclarativeExtractSpec{JSONMode: modePart}, true, nil
+		case "textMode":
+			if modePart == "icimsPortal" {
+				return DeclarativeExtractSpec{IcimsPortal: true}, true, nil
+			}
+			if !isKnownTextModeGo(modePart) {
+				return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy textMode %q in uses %q", modePart, uses)
+			}
+			return DeclarativeExtractSpec{TextMode: modePart}, true, nil
+		default:
+			return DeclarativeExtractSpec{}, false, fmt.Errorf("unsupported legacy kind %q in uses %q (expected jsonMode, textMode, or commerceMode)", kindPart, uses)
+		}
+	}
+
+	if name == "web_compat_json" {
+		if twinKind == "text" {
+			return DeclarativeExtractSpec{TextMode: "web_compat_json"}, true, nil
+		}
+		return DeclarativeExtractSpec{JSONMode: "web_compat_json"}, true, nil
+	}
+	if isKnownCommerceModeGo(name) {
+		return DeclarativeExtractSpec{CommerceMode: name}, true, nil
+	}
+	if name == "icimsPortal" {
+		return DeclarativeExtractSpec{IcimsPortal: true}, true, nil
+	}
+	if isKnownTextModeGo(name) {
+		return DeclarativeExtractSpec{TextMode: name}, true, nil
+	}
+	if isKnownJSONModeGo(name) {
+		return DeclarativeExtractSpec{JSONMode: name}, true, nil
+	}
+	return DeclarativeExtractSpec{}, false, fmt.Errorf("unknown legacy twin formatter mode %q in uses %q", name, uses)
+}
+
+func resolveHTMLUsesToLegacyModeGo(uses string) (mode string, isLegacy bool, err error) {
+	prefix, name, ok := isValidRouteUsesGo(uses)
+	if !ok {
+		return "", false, fmt.Errorf("invalid uses %q: must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", uses)
+	}
+	if prefix != "legacy" {
+		return "", false, nil
+	}
+	modeCand := name
+	if strings.HasPrefix(name, "htmlMode:") {
+		modeCand = strings.TrimPrefix(name, "htmlMode:")
+	} else if strings.IndexByte(name, ':') >= 0 {
+		return "", false, fmt.Errorf("unsupported legacy kind in htmlRoute uses %q (expected htmlMode:<mode> or legacy/<mode>)", uses)
+	}
+	if isPureDataHTMLModeGo(modeCand) {
+		return "", false, fmt.Errorf("pure-data HTML mode %q must be set via mode: %q rather than uses: %q", modeCand, modeCand, uses)
+	}
+	if !isKnownGoHTMLModeGo(modeCand) && !isKnownUniversalEngineNameGo(modeCand) {
+		return "", false, fmt.Errorf("unknown legacy HTML formatter mode %q in uses %q", modeCand, uses)
+	}
+	return modeCand, true, nil
+}
+
+// ResolveRouteUsesKindAndMode resolves a route's `uses:` identifier to its canonical `(kind, mode)` pair
+// (e.g. `("jsonMode", "congress_gov_json")`, `("htmlMode", "congress_gov_html")`, or `("uses", "shared/foo")`).
+func ResolveRouteUsesKindAndMode(uses string, isHTML bool, twinKind string) (kind, mode string) {
+	if isHTML {
+		if m, ok, err := resolveHTMLUsesToLegacyModeGo(uses); err == nil && ok {
+			return "htmlMode", m
+		}
+		return "uses", uses
+	}
+	if ext, ok, err := resolveTwinUsesToExtractGo(uses, twinKind); err == nil && ok {
+		switch {
+		case ext.CommerceMode != "":
+			return "commerceMode", ext.CommerceMode
+		case ext.JSONMode != "":
+			return "jsonMode", ext.JSONMode
+		case ext.TextMode != "":
+			return "textMode", ext.TextMode
+		case ext.IcimsPortal:
+			return "textMode", "icimsPortal"
+		}
+	}
+	return "uses", uses
+}
+
+func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, justification string, isHTML bool, twinKind string) error {
+	prefix, _, ok := isValidRouteUsesGo(uses)
+	if !ok {
+		return fmt.Errorf("%s.uses %q must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$", scope, uses)
+	}
+	if len(params) > 16 {
+		return fmt.Errorf("%s.params exceeds 16 entries", scope)
+	}
+	for pk, pv := range params {
+		if !isPrintableASCIIRangeGo(pk, 1, 64) || !isPrintableASCIIRangeGo(pv, 0, 512) {
+			return fmt.Errorf("%s.params[%q] must be printable ASCII (key <= 64, val <= 512)", scope, pk)
+		}
+	}
+	if justification != "" && !isPrintableASCIIRangeGo(justification, 1, 512) {
+		return fmt.Errorf("%s.justification must be printable ASCII <= 512 chars", scope)
+	}
+	if prefix == "legacy" {
+		if isHTML {
+			_, _, err := resolveHTMLUsesToLegacyModeGo(uses)
+			return err
+		}
+		_, _, err := resolveTwinUsesToExtractGo(uses, twinKind)
+		return err
+	}
+	if strings.TrimSpace(justification) == "" {
+		return fmt.Errorf("%s.uses %q requires a non-empty justification", scope, uses)
+	}
+	return nil
+}
+
+func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
+	if len(v.Steps) > dsl.MaxPipelineSteps {
+		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, dsl.MaxPipelineSteps)
+	}
+	if v.RegexExtract != nil {
+		if v.RegexExtract.Pattern == "" || len(v.RegexExtract.Pattern) > 512 {
+			return fmt.Errorf("%s.regexExtract.pattern must be 1..512 chars", scope)
+		}
+		if _, err := regexp.Compile("(?i)" + v.RegexExtract.Pattern); err != nil {
+			return fmt.Errorf("%s.regexExtract.pattern invalid RE2: %w", scope, err)
+		}
+	}
+	for si, st := range v.Steps {
+		switch st.Op {
+		case "parseJson", "path",
+			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
+			"truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+			"coalesce", "lookup", "when", "boolMap",
+			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
+			"count", "sum":
+		default:
+			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
+		}
+		if st.MaxBytes < 0 || st.MaxBytes > dsl.MaxParseJSONBytes {
+			return fmt.Errorf("%s.steps[%d].maxBytes (%d) out of range 0..%d", scope, si, st.MaxBytes, dsl.MaxParseJSONBytes)
+		}
+		if st.MaxDepth < 0 || st.MaxDepth > dsl.MaxParseJSONDepth {
+			return fmt.Errorf("%s.steps[%d].maxDepth (%d) out of range 0..%d", scope, si, st.MaxDepth, dsl.MaxParseJSONDepth)
+		}
+		if len(st.Map) > dsl.MaxLookupEntries {
+			return fmt.Errorf("%s.steps[%d].map exceeds MaxLookupEntries (%d)", scope, si, dsl.MaxLookupEntries)
+		}
+	}
+	return nil
+}
+
+func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
+	if depth > 4 {
+		return fmt.Errorf("%s: dslV2 variant/fallback nesting exceeds depth 4", scope)
+	}
+	if spec.DSL != 0 && spec.DSL != dsl.Version2 {
+		return fmt.Errorf("%s.dsl (%d) must be 2 when set", scope, spec.DSL)
+	}
+	if len(spec.Variants) > dsl.MaxVariants {
+		return fmt.Errorf("%s.variants (%d) exceeds MaxVariants (%d)", scope, len(spec.Variants), dsl.MaxVariants)
+	}
+	for i, vr := range spec.Variants {
+		if err := validateDSLV2SpecGo(fmt.Sprintf("%s.variants[%d].extract", scope, i), vr.Spec, depth+1); err != nil {
+			return err
+		}
+	}
+	if spec.Fallback != nil {
+		if err := validateDSLV2SpecGo(scope+".fallback", *spec.Fallback, depth+1); err != nil {
+			return err
+		}
+	}
+	if len(spec.Variants) == 0 || spec.Source.Kind != "" {
+		switch spec.Source.Kind {
+		case "json", "html", "hydration", "xml", "delimited", "text":
+		default:
+			return fmt.Errorf("%s.source.kind %q must be one of json, html, hydration, xml, delimited, text", scope, spec.Source.Kind)
+		}
+	}
+	if js := spec.Source.JSON; js != nil {
+		switch js.EmbeddedFrom {
+		case "", "inertia_data_page", "script_id", "data_attr":
+		default:
+			return fmt.Errorf("%s.source.json.embeddedFrom %q is invalid", scope, js.EmbeddedFrom)
+		}
+		if js.ParallelArrays != nil && (js.ParallelArrays.MaxItems < 0 || js.ParallelArrays.MaxItems > dsl.MaxCollectionItems) {
+			return fmt.Errorf("%s.source.json.parallelArrays.maxItems (%d) out of range 0..%d", scope, js.ParallelArrays.MaxItems, dsl.MaxCollectionItems)
+		}
+	}
+	if hs := spec.Source.HTML; hs != nil {
+		switch hs.CleanPreset {
+		case "", "ietf_rfc", "jsr_io", "mediawiki":
+		default:
+			return fmt.Errorf("%s.source.html.cleanPreset %q is invalid", scope, hs.CleanPreset)
+		}
+		for k, sa := range hs.SelectAll {
+			if strings.TrimSpace(sa.CSS) == "" {
+				return fmt.Errorf("%s.source.html.selectAll.%s.css is required", scope, k)
+			}
+			if sa.MaxItems < 0 || sa.MaxItems > dsl.MaxSelectAllItems {
+				return fmt.Errorf("%s.source.html.selectAll.%s.maxItems (%d) out of range 0..%d", scope, k, sa.MaxItems, dsl.MaxSelectAllItems)
+			}
+		}
+		for k, tb := range hs.Tables {
+			if tb.Mode != "" && tb.Mode != "rows" && tb.Mode != "kv" {
+				return fmt.Errorf("%s.source.html.tables.%s.mode %q must be rows or kv", scope, k, tb.Mode)
+			}
+			if tb.MaxRows < 0 || tb.MaxRows > dsl.MaxTableRows {
+				return fmt.Errorf("%s.source.html.tables.%s.maxRows (%d) out of range 0..%d", scope, k, tb.MaxRows, dsl.MaxTableRows)
+			}
+			if tb.MaxCols < 0 || tb.MaxCols > dsl.MaxTableCols {
+				return fmt.Errorf("%s.source.html.tables.%s.maxCols (%d) out of range 0..%d", scope, k, tb.MaxCols, dsl.MaxTableCols)
+			}
+		}
+	}
+	if hy := spec.Source.Hydration; hy != nil {
+		if hy.MaxBytes < 0 || hy.MaxBytes > dsl.MaxHydrationBytes {
+			return fmt.Errorf("%s.source.hydration.maxBytes (%d) out of range 0..%d", scope, hy.MaxBytes, dsl.MaxHydrationBytes)
+		}
+		if hy.MaxDepth < 0 || hy.MaxDepth > dsl.MaxHydrationDepth {
+			return fmt.Errorf("%s.source.hydration.maxDepth (%d) out of range 0..%d", scope, hy.MaxDepth, dsl.MaxHydrationDepth)
+		}
+	}
+	if xm := spec.Source.XML; xm != nil {
+		switch xm.Mode {
+		case "", "items", "items_table", "jats_article":
+		default:
+			return fmt.Errorf("%s.source.xml.mode %q is invalid", scope, xm.Mode)
+		}
+		if xm.MaxItems < 0 || xm.MaxItems > dsl.MaxXMLItems {
+			return fmt.Errorf("%s.source.xml.maxItems (%d) out of range 0..%d", scope, xm.MaxItems, dsl.MaxXMLItems)
+		}
+	}
+	if dl := spec.Source.Delimited; dl != nil {
+		switch dl.Sep {
+		case "", ",", "\t", ";", "|":
+		default:
+			return fmt.Errorf("%s.source.delimited.sep %q is invalid", scope, dl.Sep)
+		}
+		if dl.MaxRows < 0 || dl.MaxRows > dsl.MaxDelimitedRows {
+			return fmt.Errorf("%s.source.delimited.maxRows (%d) out of range 0..%d", scope, dl.MaxRows, dsl.MaxDelimitedRows)
+		}
+		if dl.MaxBytes < 0 || dl.MaxBytes > dsl.MaxDelimitedBytes {
+			return fmt.Errorf("%s.source.delimited.maxBytes (%d) out of range 0..%d", scope, dl.MaxBytes, dsl.MaxDelimitedBytes)
+		}
+	}
+	if tx := spec.Source.Text; tx != nil {
+		switch tx.Mode {
+		case "", "plain", "yaml_frontmatter_card", "code_or_markdown_by_path":
+		default:
+			return fmt.Errorf("%s.source.text.mode %q is invalid", scope, tx.Mode)
+		}
+	}
+	for ck, col := range spec.Collections {
+		if col.Limit < 0 || col.Limit > dsl.MaxCollectionItems {
+			return fmt.Errorf("%s.collections.%s.limit (%d) out of range 0..%d", scope, ck, col.Limit, dsl.MaxCollectionItems)
+		}
+	}
+	for vk, vs := range spec.Vars {
+		if err := validateDSLV2VarGo(scope+".vars."+vk, vs); err != nil {
+			return err
+		}
+	}
+	for i, ml := range spec.Emit.MetaLine {
+		if strings.ContainsAny(ml.Label, "{}") {
+			return fmt.Errorf("%s.emit.metaLine[%d].label: template variables ({...}) are forbidden in labels", scope, i)
+		}
+	}
+	for i, b := range spec.Emit.Bullets {
+		if strings.ContainsAny(b.Label, "{}") {
+			return fmt.Errorf("%s.emit.bullets[%d].label: template variables ({...}) are forbidden in labels", scope, i)
+		}
+	}
+	for i, sec := range spec.Emit.Sections {
+		if sec.Limit < 0 || sec.Limit > dsl.MaxCollectionItems {
+			return fmt.Errorf("%s.emit.sections[%d].limit (%d) out of range 0..%d", scope, i, sec.Limit, dsl.MaxCollectionItems)
+		}
+		if sec.GroupBy != nil && (sec.GroupBy.MaxGroups < 0 || sec.GroupBy.MaxGroups > dsl.MaxGroups) {
+			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
+		}
+		for ivk, ivs := range sec.ItemVars {
+			if err := validateDSLV2VarGo(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	htmlToMD := func(frag, base string) (string, []string) {
+		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
+			BaseURL:         base,
+			OnlyMainContent: false,
+			IncludeImages:   true,
+			IsFragment:      true,
+		})
+		return doc.Markdown, doc.Links
+	}
+	usesFullMarkdownSanitizer := spec.Source.Kind == "xml" && (spec.Source.XML == nil || spec.Source.XML.Mode != "jats_article")
+	hooks := &dsl.SanitizerHooks{
+		SanitizeMeta: SanitizeScrapedMeta,
+		SanitizeMarkdown: func(md string) string {
+			if usesFullMarkdownSanitizer {
+				return escapeDangerousRawHTMLOutsideFencesDeclGo(SanitizeScrapedMarkdown(md))
+			}
+			return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
+		},
+		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+	}
+	v2Doc, ok := dsl.Execute(spec, dsl.Input{
+		Body:   rawBody,
+		URL:    origURL,
+		Params: params,
+	}, dsl.ExecuteOptions{
+		HTMLToMarkdown: htmlToMD,
+		Sanitizer:      hooks,
+	})
+	if !ok || v2Doc == nil {
+		return nil, false
+	}
+	return sanitizeDeclarativeFormattedDocGo(&DeclarativeFormattedDoc{
+		Title:         v2Doc.Title,
+		Description:   v2Doc.Description,
+		Author:        v2Doc.Author,
+		PublishedTime: v2Doc.PublishedTime,
+		Markdown:      v2Doc.Markdown,
+		Links:         v2Doc.Links,
+		Records:       v2Doc.Records,
+		Total:         v2Doc.Total,
+		Returned:      v2Doc.Returned,
+		Truncated:     v2Doc.Truncated,
+		NextCursor:    v2Doc.NextCursor,
+	})
+}
+
+func executeDSLV2HTMLRouteGo(
+	hr DeclarativeHTMLRouteSpec,
+	ctx *htmlExtractContextDeclHTML,
+	params map[string]string,
+	extractorID string,
+	sanitizeMarkdown bool,
+) *DeclarativePostFetchResult {
+	if hr.DSLV2 == nil {
+		return nil
+	}
+	htmlToMD := ctx.htmlToMD
+	if htmlToMD == nil {
+		isFragment := hr.DSLV2.Source.Kind == "json" && hr.DSLV2.Source.JSON != nil && hr.DSLV2.Source.JSON.EmbeddedFrom != ""
+		htmlToMD = func(frag, base string) (string, []string) {
+			ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
+				BaseURL:         base,
+				OnlyMainContent: false,
+				IncludeImages:   true,
+				IsFragment:      isFragment,
+			})
+			return ext.Markdown, ext.Links
+		}
+	}
+	hooks := &dsl.SanitizerHooks{
+		SanitizeMeta:         SanitizeScrapedMeta,
+		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+	}
+	if sanitizeMarkdown {
+		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
+	}
+	v2Doc, ok := dsl.Execute(*hr.DSLV2, dsl.Input{
+		Body:               ctx.rawHTML,
+		URL:                ctx.baseURL,
+		Params:             params,
+		CurrentMarkdown:    ctx.currentMD,
+		GetCurrentMarkdown: ctx.getMD,
+	}, dsl.ExecuteOptions{
+		HTMLToMarkdown: htmlToMD,
+		Sanitizer:      hooks,
+	})
+	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
+		return nil
+	}
+	return sanitizePostFetchResultDeclHTMLWithOpts(&DeclarativePostFetchResult{
+		ExtractorID:   extractorID,
+		Title:         v2Doc.Title,
+		Description:   v2Doc.Description,
+		Author:        v2Doc.Author,
+		PublishedTime: v2Doc.PublishedTime,
+		Markdown:      v2Doc.Markdown,
+		Links:         v2Doc.Links,
+		ReplaceLinks:  v2Doc.ReplaceLinks,
+		Records:       v2Doc.Records,
+		Total:         v2Doc.Total,
+		Returned:      v2Doc.Returned,
+		Truncated:     v2Doc.Truncated,
+		NextCursor:    v2Doc.NextCursor,
+	}, false)
+}

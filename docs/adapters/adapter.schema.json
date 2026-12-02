@@ -1,0 +1,2396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://edgefetch.dev/schemas/adapter.schema.json",
+  "title": "EdgeFetch Declarative Site Adapter Manifest",
+  "description": "Schema for EdgeFetch declarative site adapter manifests (`internal/extract/adapters/<category>/<id>/adapter.yaml` and `internal/extract/manifests/*.yaml`). Supports DSL v1, bounded 3-stage DSL v2 (`dsl: 2`), and explicit route-level Go formatter `uses:` references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "category",
+    "description",
+    "domains",
+    "exampleUrls"
+  ],
+  "properties": {
+    "auth_mode": {
+      "type": "string",
+      "enum": [
+        "detect-only",
+        "html",
+        "key",
+        "page-key",
+        "pub"
+      ]
+    },
+    "catalog": {
+      "$ref": "#/$defs/CatalogSpec"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "commerce-social",
+        "developer",
+        "finance",
+        "genai",
+        "jobs",
+        "public-records",
+        "research-health"
+      ],
+      "description": "Adapter category directory."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Concise summary of what structured data this adapter extracts."
+    },
+    "detect_only": {
+      "$ref": "#/$defs/DetectOnlySpec"
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Exact public hostnames or allowlisted platform wildcards claimed by this adapter."
+    },
+    "dsl": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "description": "Adapter DSL version (`1` legacy default, `2` bounded 3-stage DSL v2)."
+    },
+    "dslV2": {
+      "$ref": "#/$defs/DslV2Spec"
+    },
+    "exampleUrls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^https://"
+      },
+      "description": "Representative public https:// URLs exercised by adapter:test."
+    },
+    "extract": {
+      "$ref": "#/$defs/ExtractSpecV1"
+    },
+    "hashRoutes": {
+      "type": "boolean"
+    },
+    "htmlRoutes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HtmlRouteSpec"
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "description": "Unique lowercase kebab-case adapter identifier."
+    },
+    "justification": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Required justification for non-legacy Go formatters (`self/...`, `shared/...`, `engines/...`)."
+    },
+    "match": {
+      "$ref": "#/$defs/MatchSpec"
+    },
+    "max_cache_ttl_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 604800000
+    },
+    "max_concurrent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "min_interval_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 604800000
+    },
+    "name": {
+      "type": "string",
+      "minLength": 2,
+      "description": "Human-readable site or platform title."
+    },
+    "params": {
+      "$ref": "#/$defs/RouteUsesParams"
+    },
+    "requires_page_key_opt_in": {
+      "type": "boolean"
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RouteSpec"
+      }
+    },
+    "strict_robots": {
+      "type": "boolean"
+    },
+    "twin": {
+      "$ref": "#/$defs/TwinSpec"
+    },
+    "universalEngine": {
+      "type": "boolean"
+    },
+    "user_agent_profile": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "uses": {
+      "$ref": "#/$defs/RouteUsesRef"
+    }
+  },
+  "$defs": {
+    "RouteUsesRef": {
+      "type": "string",
+      "pattern": "^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$",
+      "description": "Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`."
+    },
+    "RouteUsesParams": {
+      "type": "object",
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "Charset": {
+      "type": "string",
+      "enum": [
+        "alnum",
+        "alnum_dash",
+        "arxiv_id",
+        "at_handle",
+        "brew_id",
+        "cpsc_query_term",
+        "cpsc_recall_num",
+        "cve_id",
+        "digits",
+        "doi_rest",
+        "hex",
+        "leading_digits_slug",
+        "model_slug",
+        "nct_id",
+        "npm_pkg",
+        "npm_scope",
+        "openalex_work",
+        "pkg",
+        "pmc_id",
+        "safe_subpath",
+        "slug",
+        "socrata_4x4",
+        "url_seg"
+      ]
+    },
+    "ParamTransform": {
+      "type": "string",
+      "enum": [
+        "leading_digits",
+        "lower",
+        "pad10_zero",
+        "strip_dashes",
+        "strip_leading_zeros",
+        "upper"
+      ]
+    },
+    "DetectOnlySpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow_json_ld_fallback": {
+          "type": "boolean"
+        },
+        "guidance": {
+          "type": "string"
+        },
+        "handoff_adapter": {
+          "type": "string"
+        },
+        "official_api": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "recommended_mcp": {
+          "type": "string"
+        }
+      }
+    },
+    "CatalogSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform"
+      ],
+      "properties": {
+        "collectionPageTemplate": {
+          "type": "string"
+        },
+        "firstPageTemplate": {
+          "type": "string"
+        },
+        "maxImagesPerProduct": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxVariantsPerProduct": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pageCap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pauseMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "perPage": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "shopify",
+            "woocommerce"
+          ]
+        }
+      }
+    },
+    "MatchSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allSegmentsCharset": {
+          "$ref": "#/$defs/Charset"
+        },
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MatchSpec"
+          }
+        },
+        "arcgisRestLayer": {
+          "type": "boolean"
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "derivedParams": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fromParam",
+              "transform"
+            ],
+            "properties": {
+              "fromParam": {
+                "type": "string"
+              },
+              "transform": {
+                "$ref": "#/$defs/ParamTransform"
+              }
+            }
+          }
+        },
+        "exactSegments": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "excludeHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludeSegmentSuffixes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hostMap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "param"
+          ],
+          "properties": {
+            "exact": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "param": {
+              "type": "string"
+            },
+            "stripWww": {
+              "type": "boolean"
+            },
+            "suffixSubdomain": {
+              "type": "string"
+            }
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hostSubdomain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "suffix",
+            "param"
+          ],
+          "properties": {
+            "param": {
+              "type": "string"
+            },
+            "reserved": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "stripOptional2LetterRegion": {
+              "type": "boolean"
+            },
+            "suffix": {
+              "type": "string"
+            }
+          }
+        },
+        "maxSegments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minSegments": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "optionalLeadingLocale": {
+          "type": "boolean"
+        },
+        "pathContainsSegment": {
+          "type": "string"
+        },
+        "pathEquals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pathPrefix": {
+          "type": "string"
+        },
+        "pathSegments": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "param"
+                ],
+                "properties": {
+                  "allowValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "charset": {
+                    "$ref": "#/$defs/Charset"
+                  },
+                  "greedy": {
+                    "type": "boolean"
+                  },
+                  "maxLen": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minLen": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "optional": {
+                    "type": "boolean"
+                  },
+                  "param": {
+                    "type": "string"
+                  },
+                  "reserved": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "stripPrefix": {
+                    "type": "string"
+                  },
+                  "stripSuffix": {
+                    "type": "string"
+                  },
+                  "transform": {
+                    "$ref": "#/$defs/ParamTransform"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "pathSuffix": {
+          "type": "string"
+        },
+        "queryParams": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "param"
+            ],
+            "properties": {
+              "allowValues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "charset": {
+                "$ref": "#/$defs/Charset"
+              },
+              "default": {
+                "type": "string"
+              },
+              "maxLen": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minLen": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "name": {
+                "type": "string"
+              },
+              "names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "optional": {
+                "type": "boolean"
+              },
+              "param": {
+                "type": "string"
+              },
+              "transform": {
+                "$ref": "#/$defs/ParamTransform"
+              }
+            }
+          }
+        },
+        "reservedFirstSegment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scanSegment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "param"
+          ],
+          "properties": {
+            "afterLiteral": {
+              "type": "string"
+            },
+            "charset": {
+              "$ref": "#/$defs/Charset"
+            },
+            "lastOrBeforeLiteral": {
+              "type": "string"
+            },
+            "maxLen": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "minLen": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "param": {
+              "type": "string"
+            },
+            "scanLast": {
+              "type": "boolean"
+            },
+            "stripPrefix": {
+              "type": "string"
+            },
+            "stripSuffix": {
+              "type": "string"
+            },
+            "transform": {
+              "$ref": "#/$defs/ParamTransform"
+            }
+          }
+        },
+        "socrataHost": {
+          "type": "boolean"
+        },
+        "splitOnSegment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "delimiter",
+            "leftParam"
+          ],
+          "properties": {
+            "afterLiteral": {
+              "type": "string"
+            },
+            "delimiter": {
+              "type": "string"
+            },
+            "leftMinSegs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "leftParam": {
+              "type": "string"
+            },
+            "rightParam": {
+              "type": "string"
+            },
+            "tailParam": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "TwinSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fetchUrl",
+        "kind",
+        "accept"
+      ],
+      "properties": {
+        "accept": {
+          "type": "string",
+          "minLength": 1
+        },
+        "auth_mode": {
+          "type": "string",
+          "enum": [
+            "detect-only",
+            "html",
+            "key",
+            "page-key",
+            "pub"
+          ]
+        },
+        "companion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fetchUrl",
+            "intoField"
+          ],
+          "properties": {
+            "accept": {
+              "type": "string"
+            },
+            "fetchUrl": {
+              "type": "string"
+            },
+            "intoField": {
+              "type": "string"
+            },
+            "maxBytes": {
+              "type": "integer",
+              "minimum": 4096,
+              "maximum": 1048576
+            }
+          }
+        },
+        "contentType": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "defaultQueryParams": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "fallbackFetchUrl": {
+          "type": "string"
+        },
+        "fetchUrl": {
+          "type": "string",
+          "minLength": 1
+        },
+        "headers": {
+          "type": "object",
+          "maxProperties": 8,
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "json",
+            "text"
+          ]
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 16384,
+          "maximum": 4194304
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "overridePathIf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "matchPaths",
+            "newPath"
+          ],
+          "properties": {
+            "matchPaths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "newPath": {
+              "type": "string"
+            }
+          }
+        },
+        "rawPathParams": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requestBody": {
+          "type": "string",
+          "maxLength": 16384
+        },
+        "requires_page_key_opt_in": {
+          "type": "boolean"
+        },
+        "setQueryParams": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "RouteSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match",
+        "twin"
+      ],
+      "properties": {
+        "dslV2": {
+          "$ref": "#/$defs/DslV2Spec"
+        },
+        "extract": {
+          "$ref": "#/$defs/ExtractSpecV1"
+        },
+        "justification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "match": {
+          "$ref": "#/$defs/MatchSpec"
+        },
+        "params": {
+          "$ref": "#/$defs/RouteUsesParams"
+        },
+        "twin": {
+          "$ref": "#/$defs/TwinSpec"
+        },
+        "uses": {
+          "$ref": "#/$defs/RouteUsesRef"
+        }
+      }
+    },
+    "ExtractSpecV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "authorTemplate": {},
+        "authorVar": {},
+        "blockquoteTemplate": {},
+        "blockquoteWhenVar": {},
+        "bodyVar": {},
+        "bullets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BulletSpec"
+          }
+        },
+        "codeByPath": {},
+        "commerceMode": {
+          "type": "string",
+          "enum": [
+            "big_cartel_json",
+            "bigcommerce_sitemap",
+            "ecwid_v3_json",
+            "hcl_wcs_product",
+            "lightspeed_ecom_json",
+            "magento2_render_info",
+            "medusa_product",
+            "oracle_commerce_product",
+            "prestashop_quickview",
+            "saleor_graphql",
+            "sap_occ_product",
+            "sfcc_variation",
+            "shopify_catalog_page",
+            "shopify_product",
+            "shopify_product_js",
+            "spree_solidus_json",
+            "squarespace_json",
+            "vtex_product",
+            "woocommerce_catalog_page",
+            "woocommerce_product"
+          ]
+        },
+        "descriptionTemplate": {},
+        "descriptionVar": {},
+        "fallbackExtract": {
+          "$ref": "#/$defs/ExtractSpecV1"
+        },
+        "findInArray": {},
+        "footerItalicTemplate": {},
+        "footerItalicWhenVar": {},
+        "icimsPortal": {
+          "type": "boolean"
+        },
+        "introVar": {},
+        "jsonMode": {
+          "type": "string",
+          "enum": [
+            "adp_wfn_json",
+            "aem_model",
+            "airnow_json",
+            "algolia_search",
+            "amo_addon_json",
+            "anaconda_json",
+            "ansible_galaxy_json",
+            "apis_guru_json",
+            "apple_podcast_lookup_json",
+            "arc_xp_ans",
+            "arcgis_hub_json",
+            "artifact_hub_json",
+            "aur_json",
+            "barcodelookup_json",
+            "bazaarvoice_reviews",
+            "bea_json",
+            "beehiiv_api_json",
+            "bestbuy_json",
+            "bgp_asn_ripe_json",
+            "bike_index_json",
+            "bikereg_json",
+            "biorxiv_medrxiv_json",
+            "bitbucket_json",
+            "bloomreach_discovery",
+            "bls_json",
+            "bosch_ebike_error_code_json",
+            "brightcove_playback_json",
+            "bts_transtats_json",
+            "bugzilla_json",
+            "bullhorn_joborder_json",
+            "bundlephobia_json",
+            "calendly_booking_json",
+            "canvas_course_json",
+            "carrier_tracking_json",
+            "cbp_cross_json",
+            "cdc_healthdata_json",
+            "census_json",
+            "cert_transparency_json",
+            "cfpb_complaints_json",
+            "changelog_roadmap_json",
+            "chronicling_america_json",
+            "cisa_kev_json",
+            "civicclerk_json",
+            "cms_data_json",
+            "cms_mrf_json",
+            "college_scorecard_json",
+            "confluence_public",
+            "congress_gov_json",
+            "constructor_io",
+            "copyright_office_json",
+            "core_ac_json",
+            "coursedog_json",
+            "courtlistener_v4_json",
+            "coveo",
+            "coverart_archive_json",
+            "cpsc_ebike_incidents_json",
+            "cve_org_json",
+            "dailymed_list_json",
+            "datacite_json",
+            "dblp_json",
+            "dealer_locator_pack",
+            "deps_dev_json",
+            "discogs_json",
+            "dkan_datastore_json",
+            "dkan_metastore_json",
+            "doe_osti_json",
+            "dol_enforcement_json",
+            "dpla_json",
+            "ebay_json",
+            "ecfr_api_json",
+            "edx_course_json",
+            "eia_json",
+            "eightfold_board_json",
+            "eightfold_job_json",
+            "endoflife_json",
+            "energy_star_json",
+            "epa_envirofacts_json",
+            "etsy_json",
+            "eventbrite_json",
+            "everycrs_json",
+            "farcaster_hub_json",
+            "fcc_ecfs_json",
+            "fcc_test_report_json",
+            "fcc_uls_json",
+            "fdic_bankfind_json",
+            "fec_json",
+            "fediverse_pack_json",
+            "fema_openfema_json",
+            "ffiec_cdr_json",
+            "fhfa_hpi_json",
+            "finra_brokercheck_json",
+            "first_epss_json",
+            "flathub_json",
+            "fmcsa_safer_json",
+            "foursquare_places_json",
+            "fpds_sam_awards_json",
+            "fred_json",
+            "fueleconomy_json",
+            "google_places_json",
+            "gov_wp_posts_json",
+            "grants_gov_json",
+            "gs1_us_json",
+            "gsa_site_scanning_json",
+            "hathitrust_json",
+            "headless_cms_doc",
+            "healthcare_marketplace_json",
+            "hubspot_hubdb_json",
+            "hud_user_json",
+            "ifixit_json",
+            "igdb_json",
+            "irs_teos_json",
+            "jira_public_json",
+            "judgeme_reviews",
+            "junar_tyler_json",
+            "jwplayer_json",
+            "kaggle_json",
+            "khoros_message",
+            "klevu",
+            "kroger_json",
+            "laserfiche_doc_json",
+            "laserfiche_folder_json",
+            "lastfm_json",
+            "launchpad_json",
+            "lemmy_json",
+            "libraries_io_json",
+            "loc_gov_json",
+            "manatal_jobs_json",
+            "market_quotes_json",
+            "mcp_registry_json",
+            "medicaid_nadac_json",
+            "medium_json",
+            "medlineplus_connect_json",
+            "mitre_attack_index_json",
+            "mitre_cwe_json",
+            "mlb_statsapi_json",
+            "municode_json",
+            "musicbrainz_json",
+            "nasa_ads_json",
+            "nasa_apis_json",
+            "nasdaq_data_link_json",
+            "national_archives_json",
+            "ncaa_espn_json",
+            "nces_ipeds_json",
+            "ncua_json",
+            "neogov_json",
+            "newsletter_ghost_json",
+            "nhl_api_json",
+            "nih_reporter_json",
+            "noaa_ncei_cdo_json",
+            "noaa_tides_json",
+            "nostr_relay_json",
+            "notion_public_site",
+            "nppes_npi_json",
+            "nps_json",
+            "nsf_awards_json",
+            "nuget_registration",
+            "nyt_api_json",
+            "okendo_reviews",
+            "open_icecat_json",
+            "open_vsx_json",
+            "openapi_postman_json",
+            "opencorporates_json",
+            "opendatasoft_dataset_json",
+            "opendatasoft_records_json",
+            "opengov_json",
+            "openstreetmap_json",
+            "orcid_json",
+            "packagephobia_json",
+            "paycom_json",
+            "paylocity_feed",
+            "peertube_json",
+            "podcast_index_json",
+            "powerreviews_reviews",
+            "primegov_json",
+            "product_hunt_json",
+            "propublica_nonprofit_json",
+            "pubdev_json",
+            "puppet_forge_json",
+            "q4_ir_json",
+            "rdap_bootstrap_json",
+            "rdap_json",
+            "rebuy_searchanise_json",
+            "regulations_gov_json",
+            "repology_json",
+            "research_repo_pack_json",
+            "reverb_listing_json",
+            "reverb_search_json",
+            "ridb_json",
+            "ror_json",
+            "rumble_odysee_json",
+            "runsignup_json",
+            "rxnorm_json",
+            "sam_gov_json",
+            "samhsa_locator_json",
+            "sba_dkan_json",
+            "searchspring_search",
+            "sec_xbrl_frames_json",
+            "semantic_scholar_json",
+            "senate_lda_json",
+            "setlist_fm_json",
+            "shopify_filter_apps_json",
+            "shopify_storefront_graphql_json",
+            "small_search",
+            "smb_ats_json",
+            "smithery_registry_json",
+            "smithsonian_open_access_json",
+            "snapcraft_json",
+            "sourceforge_json",
+            "speakerdeck_oembed_json",
+            "spotify_api_json",
+            "spotify_oembed_json",
+            "staffing_ats_json",
+            "stamped_loox_junip_reviews",
+            "state_legislatures_json",
+            "state_sos_json",
+            "status_page_pack",
+            "statuspage_v2",
+            "steam_store_json",
+            "stockist_locations",
+            "storemapper_locations",
+            "storerocket_locations",
+            "strava_segments_json",
+            "taleo_searchjobs_json",
+            "threads_api_json",
+            "ticketmaster_json",
+            "tmdb_json",
+            "townnews_blox_json",
+            "trade_gov_csl_json",
+            "trailforks_api_json",
+            "transitland_json",
+            "treasury_fiscal_json",
+            "tumblr_api_json",
+            "tvmaze_json",
+            "twitch_kick_json",
+            "tyler_energov_json",
+            "typeform_json",
+            "unpaywall_json",
+            "upcitemdb_json",
+            "usajobs_json",
+            "usda_fdc_json",
+            "usda_nass_json",
+            "usfs_blm_trails_json",
+            "usgs_earthquakes_json",
+            "usgs_water_json",
+            "usitc_hts_json",
+            "usps_addresses_json",
+            "uspto_patentsview_json",
+            "uspto_tsdr_json",
+            "va_facilities_json",
+            "vanilla_forums",
+            "vendor_csaf_json",
+            "vimeo_oembed_json",
+            "walmart_json",
+            "weather_gov_json",
+            "web_compat_json",
+            "wikidata_gtin_sparql_json",
+            "winget_json",
+            "wistia_media_json",
+            "wordpress_plugin_json",
+            "wp_vip_posts_json",
+            "yelp_fusion_json",
+            "yext_locator",
+            "yotpo_reviews",
+            "youtube_data_api_json"
+          ]
+        },
+        "jsonSource": {},
+        "linksVars": {},
+        "linkTemplates": {},
+        "metaLine": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BulletSpec"
+          }
+        },
+        "metaLineItalic": {},
+        "objectLinksPath": {},
+        "pathParam": {},
+        "publishedTimeVar": {},
+        "recordFields": {},
+        "rejectIfFieldTruthy": {},
+        "requireAnyFields": {},
+        "requireArrayItemField": {},
+        "requireFieldEquals": {},
+        "requireFields": {},
+        "requireVars": {},
+        "rootPath": {},
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "arrayPath": {},
+              "collectLinkVars": {},
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {},
+                    "defaultOutcomes": {},
+                    "fallbackVar": {},
+                    "format": {},
+                    "header": {},
+                    "outcomesField": {},
+                    "paths": {},
+                    "pricesField": {},
+                    "sliceMax": {},
+                    "stripPrefix": {},
+                    "template": {}
+                  }
+                }
+              },
+              "dedupeBy": {},
+              "emptyText": {},
+              "filter": {},
+              "heading": {},
+              "headingTemplate": {},
+              "indentField": {},
+              "indentOffset": {},
+              "itemTemplate": {},
+              "itemVars": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/VarSpecV1"
+                }
+              },
+              "limit": {},
+              "linkScanLimit": {},
+              "listArrayPath": {},
+              "maxIndent": {},
+              "minItems": {},
+              "paginationMeta": {},
+              "parallelArrays": {},
+              "recordFields": {},
+              "requireItemVar": {},
+              "sortBy": {},
+              "subsectionAltHeadingTemplate": {},
+              "subsectionAltWhenVar": {},
+              "subsectionBodyVar": {},
+              "subsectionHeadingTemplate": {},
+              "subsectionsArrayPath": {},
+              "subsectionSubkeys": {},
+              "textVar": {},
+              "treeComments": {},
+              "unlessVar": {},
+              "whenVar": {}
+            }
+          }
+        },
+        "textMode": {
+          "type": "string",
+          "enum": [
+            "apis_guru_list_bounded",
+            "boarddocs_text",
+            "cbo_rss_xml",
+            "chocolatey_xml",
+            "cisa_advisories_rss",
+            "cisa_kev_csv",
+            "cms_hpt_txt",
+            "cms_mrf_csv",
+            "code_by_path",
+            "code_or_markdown_by_path",
+            "company_newsroom_rss_xml",
+            "dailymed_spl_xml",
+            "dblp_xml",
+            "edge_cloud_changelog_xml",
+            "everycrs_csv",
+            "exploit_db_csv",
+            "exploit_db_rss",
+            "fed_h15_csv",
+            "fhfa_hpi_csv",
+            "fpds_atom_xml",
+            "frontmatter_card",
+            "fueleconomy_xml",
+            "gao_rss_xml",
+            "gerrit_json",
+            "git_patch",
+            "google_shopping_feed_xml",
+            "html_document",
+            "icimsPortal",
+            "ietf_rfc",
+            "imdb_datasets_tsv",
+            "ir_portal_rss_xml",
+            "javadoc_element_list_text",
+            "kml_placemarks",
+            "medium_rss_xml",
+            "medium_xssi_json",
+            "medlineplus_xml",
+            "mitre_attack_stix_bundle",
+            "newsletter_rss_xml",
+            "newswire_rss_xml",
+            "npr_pbs_rss_xml",
+            "ofac_sdn_xml",
+            "opengtindb_text",
+            "plain_markdown",
+            "product_feed_discovery_xml",
+            "public_share_csv",
+            "security_txt_text",
+            "usgs_water_rdb",
+            "ustr_301_rss_xml",
+            "web_compat_bounded",
+            "web_compat_json",
+            "yaml_frontmatter_card"
+          ]
+        },
+        "titleFallbackTemplate": {},
+        "titleTemplate": {},
+        "titleWhenVar": {},
+        "unwrapFirstArrayElement": {},
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/VarSpecV1"
+          }
+        },
+        "wrapRootArrayAs": {},
+        "xml": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "channelTitleFallbackParam": {},
+            "collectLinkVar": {},
+            "columns": {},
+            "emitTotals": {},
+            "emptyText": {},
+            "firstItemVars": {},
+            "itemTag": {},
+            "itemVars": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "default": {},
+                  "sliceMax": {},
+                  "splitColonPart": {},
+                  "tags": {}
+                }
+              }
+            },
+            "limit": {},
+            "mode": {},
+            "recordFields": {},
+            "requireAnyTags": {},
+            "requireItemVar": {},
+            "titleTemplate": {}
+          }
+        }
+      }
+    },
+    "VarSpecV1": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {},
+        "dynamicKeyPath": {},
+        "equalsVar": {},
+        "excludeEquals": {},
+        "fallbackTemplate": {},
+        "fallbackVar": {},
+        "falseValue": {},
+        "findInArrayLang": {},
+        "firstNonMatchingKey": {},
+        "format": {
+          "type": "string",
+          "enum": [
+            "array_len",
+            "array_len_comma",
+            "bool_map",
+            "bytes_human",
+            "date_parts",
+            "epoch_ms_date",
+            "epoch_sec_date",
+            "fiscal_mmdd",
+            "gitlab_blob_html",
+            "html_to_md",
+            "int_comma",
+            "inverted_abstract",
+            "jats_abstract",
+            "nested_sub_values",
+            "object_keys",
+            "pubchem_toc",
+            "se_markdown",
+            "strip_leading_h1",
+            "strip_tags",
+            "trim",
+            "usd_compact",
+            "usd_per_million_tokens"
+          ]
+        },
+        "itemWrap": {},
+        "join": {},
+        "limit": {},
+        "lower": {},
+        "nestedSubValues": {},
+        "paths": {},
+        "preferWhere": {},
+        "replaceAll": {},
+        "requireHttpPrefix": {},
+        "requireHttps": {},
+        "sliceMax": {},
+        "stripFrontmatter": {},
+        "stripPrefix": {},
+        "stripSuffix": {},
+        "subField": {},
+        "subFieldsJoin": {},
+        "template": {},
+        "tocHeading": {},
+        "trim": {},
+        "trueValue": {},
+        "upper": {},
+        "whenAnyVars": {},
+        "whenVars": {}
+      }
+    },
+    "BulletSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "template"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        },
+        "unlessVar": {
+          "type": "string"
+        },
+        "whenVar": {
+          "type": "string"
+        }
+      }
+    },
+    "HtmlRouteSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "appendCurrentMdDelta": {},
+        "authorVar": {},
+        "blockquoteTemplate": {},
+        "blockquoteWhenVar": {},
+        "bodyFallbackHeading": {},
+        "bodyVar": {},
+        "bullets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BulletSpec"
+          }
+        },
+        "cleanPreset": {},
+        "dataAttr": {},
+        "descriptionVar": {},
+        "dslV2": {
+          "$ref": "#/$defs/DslV2Spec"
+        },
+        "embeddedBalancedKey": {},
+        "extract": {
+          "$ref": "#/$defs/ExtractSpecV1"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "introVar": {},
+        "jsonLdTypes": {},
+        "justification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "linkTemplates": {},
+        "match": {
+          "$ref": "#/$defs/MatchSpec"
+        },
+        "metaItalicTemplate": {},
+        "metaItalicWhenVar": {},
+        "mode": {
+          "type": "string",
+          "enum": [
+            "acalog_html",
+            "accela_html",
+            "aem_html",
+            "aftership_tracking_html",
+            "agenda_portal_html",
+            "airnow_html",
+            "algolia_html",
+            "amlegal_html",
+            "ap_news_html",
+            "api_docs_portal_html",
+            "apis_guru_html",
+            "appfolio_listings_html",
+            "arc_xp_html",
+            "arcgis_hub_html",
+            "artifact_hub_html",
+            "association_ams_html",
+            "auto_dealer_html",
+            "auto_parts_fitment_html",
+            "back_market_swappa_html",
+            "bandcamp_html",
+            "bazaarvoice_html",
+            "bbb_html",
+            "bea_html",
+            "bentobox_html",
+            "bgp_he_html",
+            "bicycle_blue_book_html",
+            "bicycle_brake_docs_html",
+            "bicycle_tire_specs_html",
+            "big_cartel_html",
+            "bigcommerce_html",
+            "bike_index_html",
+            "bikereg_usacycling_html",
+            "biorxiv_medrxiv_html",
+            "bis_entity_list_html",
+            "bitbucket_html",
+            "blackboard_wcm_html",
+            "bloomreach_discovery_html",
+            "bls_html",
+            "boarddocs_html",
+            "booking_html",
+            "bosch_help_html",
+            "branded_tracking_pack_html",
+            "brightcove_html",
+            "brightspot_html",
+            "bts_transtats_html",
+            "bugzilla_html",
+            "bullhorn_portal_html",
+            "bundle_packagephobia_html",
+            "caniuse_html",
+            "canvas_public_html",
+            "cargo_ebike_oems_html",
+            "cbo_html",
+            "cbp_cross_html",
+            "cdc_wonder_html",
+            "census_foreign_trade_html",
+            "census_html",
+            "cert_transparency_html",
+            "cfpb_complaints_html",
+            "chairish_1stdibs_html",
+            "chambermaster_html",
+            "changelog_roadmap_html",
+            "chocolatey_html",
+            "chrome_web_store_html",
+            "chronicling_america_html",
+            "cisa_advisories_html",
+            "cisa_kev_html",
+            "civicclerk_html",
+            "civicplus_agenda_html",
+            "civitai_html",
+            "classic_forum_pack_html",
+            "cms_data_html",
+            "cms_price_transparency_html",
+            "cocoapods_html",
+            "college_scorecard_html",
+            "company_newsrooms_html",
+            "confluence_public_html",
+            "congress_gov_html",
+            "constructor_io_html",
+            "copyright_office_html",
+            "core_ac_html",
+            "costco_sams_club_html",
+            "county_assessor_html",
+            "coursedog_html",
+            "courseleaf_courses_html",
+            "courtlistener_html",
+            "coveo_html",
+            "cpsc_ebike_battery_html",
+            "cpsc_ebike_incidents_html",
+            "cran_html",
+            "creator_digital_stores_html",
+            "cve_org_html",
+            "dailymed_html",
+            "datacite_html",
+            "dblp_html",
+            "dealer_locator_pack_html",
+            "deps_dev_html",
+            "dining_reservations_html",
+            "discogs_html",
+            "docs_rs_html",
+            "doe_osti_html",
+            "dol_enforcement_html",
+            "dom",
+            "dover_html",
+            "dpla_html",
+            "dsl_v2",
+            "e_bike_state_laws_html",
+            "ebike_drive_systems_html",
+            "ebike_state_laws_html",
+            "ecode360_html",
+            "ecwid_html",
+            "edge_cloud_changelog_html",
+            "edlio_thrillshare_html",
+            "edu_job_boards_html",
+            "edx_coursera_html",
+            "eeoc_litigation_html",
+            "eia_html",
+            "electronics_retail_specs_html",
+            "embedded_json",
+            "endoflife_html",
+            "energy_star_html",
+            "enterprise_ats_full_html",
+            "epa_echo_html",
+            "eventbrite_html",
+            "everycrs_html",
+            "exploit_db_html",
+            "faa_registry_html",
+            "farcaster_html",
+            "fcc_ecfs_html",
+            "fcc_id_html",
+            "fcc_test_report_html",
+            "fcc_uls_html",
+            "fdic_bankfind_html",
+            "fec_html",
+            "fed_h15_html",
+            "fediverse_pack_html",
+            "ferc_nrc_dockets_html",
+            "ffiec_cdr_html",
+            "finalsite_html",
+            "financial_regulators_html",
+            "finra_brokercheck_html",
+            "fmcsa_safer_html",
+            "fox_ridefox_html",
+            "fpds_sam_awards_html",
+            "fred_html",
+            "freshdesk_portal_html",
+            "ftc_cases_html",
+            "gannett_usatoday_html",
+            "gao_reports_html",
+            "genius_lyrics_html",
+            "geometrygeeks_99spokes_html",
+            "giant_liv_html",
+            "gist_files",
+            "gorgias_reamaze_html",
+            "gov_wp_newsroom_html",
+            "govdelivery_html",
+            "grants_gov_html",
+            "gs1_us_html",
+            "gsa_site_scanning_html",
+            "hardware_farm_specs_html",
+            "hcl_wcs_html",
+            "headless_cms_html",
+            "headless_commerce_html",
+            "healthcare_careers_html",
+            "healthcare_gov_html",
+            "helpscout_docs_html",
+            "home_depot_lowes_html",
+            "home_goods_jsonld_html",
+            "hourly_smb_ats_html",
+            "hrsa_samhsa_html",
+            "hubspot_cms_html",
+            "hud_fhfa_html",
+            "icims_portal",
+            "idx_broker_showcase_html",
+            "ifixit_html",
+            "igdb_html",
+            "imdb_datasets_html",
+            "import_alerts_fda_aphis_html",
+            "intercom_help_html",
+            "ir_portal_pack_html",
+            "irs_teos_html",
+            "javadoc_dokka_html",
+            "jira_public_html",
+            "job_boards_jsonld_html",
+            "jotform_html",
+            "judgeme_html",
+            "junar_tyler_html",
+            "jwplayer_html",
+            "kaggle_html",
+            "kb_platform_pack_html",
+            "khoros_html",
+            "klaviyo_attentive_forms_html",
+            "klevu_html",
+            "laserfiche_missing_repo_html",
+            "legacy_cart_html",
+            "lemmy_html",
+            "lightspeed_ecom_html",
+            "loc_gov_html",
+            "local_classifieds_html",
+            "markdown_clean",
+            "mcp_directory_html",
+            "medicaid_nadac_html",
+            "medium_html",
+            "medlineplus_html",
+            "medusa_html",
+            "meetup_luma_html",
+            "midmarket_career_html",
+            "mitre_attack_html",
+            "mitre_cwe_capec_html",
+            "mlb_statsapi_html",
+            "modern_community_pack_html",
+            "msrb_emma_html",
+            "mtb_geometry_brands_html",
+            "multifamily_portals_html",
+            "municipal_cms_html",
+            "municode_html",
+            "musicbrainz_html",
+            "nasa_ads_html",
+            "national_archives_html",
+            "ncaa_espn_html",
+            "nces_ipeds_html",
+            "ncua_html",
+            "neogov_html",
+            "newsletter_archives_html",
+            "newswire_html",
+            "nhl_api_html",
+            "nih_reporter_html",
+            "nlrb_cases_html",
+            "noaa_ncei_html",
+            "noaa_tides_html",
+            "nostr_njump_html",
+            "notion_public_site_html",
+            "nppes_npi_html",
+            "npr_pbs_html",
+            "nps_html",
+            "nsf_awards_html",
+            "nyt_html",
+            "ofac_html",
+            "okendo_html",
+            "open_icecat_html",
+            "open_product_wikidata_html",
+            "opencorporates_html",
+            "opengov_html",
+            "openstreetmap_html",
+            "oracle_commerce_html",
+            "orcid_html",
+            "osha_establishment_html",
+            "outdoor_retail_specs_html",
+            "oversight_gov_html",
+            "pacer_case_locator_html",
+            "paradox_olivia_html",
+            "park_tool_html",
+            "patreon_public_html",
+            "paylocity_html",
+            "peer_resale_fashion_html",
+            "peertube_html",
+            "pinkbike_buysell_html",
+            "pm_listing_widgets_html",
+            "podcast_index_html",
+            "podcasts_apple_html",
+            "popmenu_html",
+            "powerreviews_html",
+            "prestashop_html",
+            "primegov_html",
+            "product_hunt_html",
+            "prop65_warnings_html",
+            "propublica_nonprofit_html",
+            "public_bid_html",
+            "public_share_html",
+            "puppet_forge_html",
+            "q4_ir_html",
+            "qbp_frame_brands_html",
+            "race_results_pack_html",
+            "readthedocs_sphinx_html",
+            "rebuy_searchanise_html",
+            "recharge_bold_subscriptions_html",
+            "recreation_gov_html",
+            "reddit_shreddit",
+            "regulations_gov_html",
+            "replicate_html",
+            "repology_html",
+            "research_repo_pack_html",
+            "ror_html",
+            "rumble_odysee_html",
+            "runsignup_html",
+            "saleor_html",
+            "salesforce_knowledge_html",
+            "sam_gov_html",
+            "sap_occ_html",
+            "sba_dsbs_loans_html",
+            "schema_course_html",
+            "schema_dataset_html",
+            "schema_event_html",
+            "schema_faq_howto_html",
+            "schema_localbusiness_html",
+            "schema_medical_html",
+            "schema_menu_html",
+            "schema_recipe_html",
+            "schema_software_app_html",
+            "schema_vehicle_html",
+            "searchspring_html",
+            "semantic_scholar_html",
+            "senate_lda_html",
+            "servicenow_kb_html",
+            "setlist_lastfm_html",
+            "sfcc_html",
+            "sheldon_brown_html",
+            "shopify_filter_apps_html",
+            "shopify_html",
+            "shopify_hydrogen_html",
+            "shopware_magento_html",
+            "sitecore_jss_html",
+            "slideshare_html",
+            "small_search_html",
+            "smartetailing_html",
+            "smb_ats_full_html",
+            "smithsonian_open_access_html",
+            "snapcraft_html",
+            "sourceforge_launchpad_html",
+            "speakerdeck_html",
+            "specialized_html",
+            "specialized_turbo_support_html",
+            "spotify_html",
+            "spree_solidus_html",
+            "square_online_html",
+            "square_toast_menu_html",
+            "squarespace_html",
+            "sram_docs_html",
+            "ssrn_nber_html",
+            "stackexchange_html",
+            "staffing_ats_pack_html",
+            "stamped_loox_junip_html",
+            "state_court_portals_html",
+            "state_legislatures_html",
+            "state_sos_html",
+            "state_workforce_boards_html",
+            "status_page_pack_html",
+            "statuspage_html",
+            "steam_store_html",
+            "stockist_html",
+            "storemapper_html",
+            "storerocket_html",
+            "strava_segments_html",
+            "substack_notes_html",
+            "supremecourt_html",
+            "suspension_cockpit_compat_html",
+            "taleo_full_html",
+            "target_html",
+            "tech_job_boards_jsonld_html",
+            "threads_html",
+            "ticketmaster_html",
+            "tmdb_html",
+            "townnews_blox_html",
+            "trade_gov_csl_html",
+            "trailforks_mtb_html",
+            "transitland_html",
+            "treasury_fiscal_html",
+            "trustpilot_html",
+            "tumblr_html",
+            "tvmaze_html",
+            "twitch_kick_html",
+            "tyler_energov_html",
+            "typeform_html",
+            "ukg_pro_html",
+            "ul_product_iq_html",
+            "unpaywall_html",
+            "upcitemdb_barcodelookup_html",
+            "us_ebike_oems_html",
+            "usajobs_html",
+            "uscode_house_html",
+            "usda_fdc_html",
+            "used_bikes_shopify_html",
+            "usitc_hts_html",
+            "usps_docs_html",
+            "uspto_patentsview_html",
+            "uspto_ppubs_html",
+            "uspto_tsdr_html",
+            "ustr_301_html",
+            "va_facilities_html",
+            "vanilla_forums_html",
+            "vimeo_html",
+            "vscode_marketplace_html",
+            "vtex_html",
+            "weather_gov_html",
+            "wheel_hub_specs_html",
+            "wild_apricot_html",
+            "wistia_html",
+            "wix_stores_html",
+            "woocommerce_html",
+            "wordpress_plugin_html",
+            "wp_vip_newspack_html",
+            "xenforo_html",
+            "xml_items_table",
+            "yext_locator_html",
+            "yotpo_html"
+          ]
+        },
+        "params": {
+          "$ref": "#/$defs/RouteUsesParams"
+        },
+        "preserveBodyLinksFromVar": {},
+        "publishedTimeVar": {},
+        "requireBulletsOrVars": {},
+        "requireVars": {},
+        "scriptId": {},
+        "sections": {},
+        "titleFallbackTemplate": {},
+        "titleTemplate": {},
+        "titleWhenVar": {},
+        "uses": {
+          "$ref": "#/$defs/RouteUsesRef"
+        },
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "allMetaKey": {},
+              "cssAllText": {},
+              "cssAttr": {},
+              "cssHtmlToMd": {},
+              "cssText": {},
+              "currencyVar": {},
+              "default": {},
+              "embeddedPaths": {},
+              "fallbackTemplate": {},
+              "fallbackVar": {},
+              "format": {},
+              "join": {},
+              "jsonLdPaths": {},
+              "limit": {},
+              "metaKeys": {},
+              "minLen": {},
+              "regexExtract": {},
+              "replaceAll": {},
+              "sliceMax": {},
+              "stripPrefix": {},
+              "stripRegexSuffix": {},
+              "stripSuffix": {},
+              "template": {},
+              "trim": {},
+              "whenAnyVars": {},
+              "whenVars": {}
+            }
+          }
+        },
+        "xml": {}
+      }
+    },
+    "DslV2Spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "collections": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "arrayPath": {},
+              "dedupeBy": {},
+              "filter": {
+                "$ref": "#/$defs/DslV2Filter"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "parallelArrays": {},
+              "sort": {}
+            }
+          }
+        },
+        "dsl": {
+          "type": "integer",
+          "const": 2
+        },
+        "emit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowEmptyTitle": {},
+            "appendCurrentMdDelta": {},
+            "authorTemplate": {},
+            "authorVar": {},
+            "blockOrder": {},
+            "blockquoteTemplate": {},
+            "blockquoteWhenVar": {},
+            "bodyFallbackHeading": {},
+            "bodyVar": {},
+            "bullets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/BulletSpec"
+              }
+            },
+            "codeByPath": {},
+            "descriptionTemplate": {},
+            "descriptionVar": {},
+            "footerItalicTemplate": {},
+            "footerItalicWhenVar": {},
+            "introVar": {},
+            "kvTables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "allowKeys": {},
+                  "boldKeys": {},
+                  "heading": {},
+                  "includeRest": {},
+                  "keyHeader": {},
+                  "labels": {},
+                  "path": {},
+                  "valueHeader": {},
+                  "whenVar": {}
+                }
+              }
+            },
+            "linksVars": {},
+            "linkTemplates": {},
+            "metaItalicTemplate": {},
+            "metaItalicWhenVar": {},
+            "metaLine": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/BulletSpec"
+              }
+            },
+            "metaLineItalic": {},
+            "objectLinksPath": {},
+            "pagination": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cursorMode": {},
+                "idField": {},
+                "nextCursorPath": {},
+                "totalPath": {}
+              }
+            },
+            "preserveBodyLinksFromVar": {},
+            "publishedTimeVar": {},
+            "recordFields": {},
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "arrayPath": {},
+                  "collectLinkVars": {},
+                  "columns": {},
+                  "dedupeBy": {},
+                  "emptyText": {},
+                  "failIfEmptyRows": {},
+                  "filter": {
+                    "$ref": "#/$defs/DslV2Filter"
+                  },
+                  "groupBy": {},
+                  "heading": {},
+                  "headingTemplate": {},
+                  "indentField": {},
+                  "indentOffset": {},
+                  "itemTemplate": {},
+                  "itemVars": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/$defs/DslV2Var"
+                    }
+                  },
+                  "kvTable": {},
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "listArrayPath": {},
+                  "maxIndent": {},
+                  "minItems": {},
+                  "parallelArrays": {},
+                  "recordFields": {},
+                  "requireItemVar": {},
+                  "sort": {},
+                  "subsectionAltHeadingTemplate": {},
+                  "subsectionAltWhenVar": {},
+                  "subsectionBodyVar": {},
+                  "subsectionHeadingTemplate": {},
+                  "subsectionsArrayPath": {},
+                  "subsectionSubkeys": {},
+                  "textVar": {},
+                  "treeComments": {},
+                  "unlessVar": {},
+                  "whenVar": {}
+                }
+              }
+            },
+            "templateMode": {},
+            "titleFallbackTemplate": {},
+            "titleTemplate": {},
+            "titleWhenVar": {}
+          }
+        },
+        "fallback": {
+          "$ref": "#/$defs/DslV2Spec"
+        },
+        "guard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "extraNotFoundSubstrings": {},
+            "genericTitles": {},
+            "pathExemptions": {},
+            "rejectIfFieldTruthy": {},
+            "rejectJsonError": {},
+            "rejectNegativeShell": {},
+            "requireAnyFields": {},
+            "requireAnyProbe": {},
+            "requireArrayItemField": {},
+            "requireBulletsOrVars": {},
+            "requireFieldEquals": {},
+            "requireFields": {},
+            "requireVars": {}
+          }
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "delimited": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "columns": {},
+                "header": {},
+                "intoField": {},
+                "maxBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2097152
+                },
+                "maxRows": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "sep": {}
+              }
+            },
+            "html": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cleanPreset": {},
+                "dlKv": {},
+                "embeddedBalancedKey": {},
+                "jsonLdTypes": {},
+                "selectAll": {},
+                "tables": {}
+              }
+            },
+            "hydration": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "assignPrefixes": {},
+                "balancedKey": {},
+                "maxBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 524288
+                },
+                "maxDepth": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 24
+                },
+                "rootPath": {},
+                "scriptId": {},
+                "wrapRootArrayAs": {}
+              }
+            },
+            "json": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dataAttr": {},
+                "embeddedFrom": {},
+                "findInArray": {},
+                "intoField": {},
+                "parallelArrays": {},
+                "rootPath": {},
+                "scriptId": {},
+                "unwrapFirstArrayElement": {},
+                "wrapRootArrayAs": {}
+              }
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "delimited",
+                "html",
+                "hydration",
+                "json",
+                "text",
+                "xml"
+              ]
+            },
+            "text": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "mode": {},
+                "pathParam": {},
+                "rejectHtmlSoft404": {}
+              }
+            },
+            "xml": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "channelTitleFallbackParam": {},
+                "fields": {},
+                "firstItemVars": {},
+                "intoField": {},
+                "itemTags": {},
+                "maxItems": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "mode": {},
+                "namespaces": {},
+                "requireAnyTags": {}
+              }
+            }
+          }
+        },
+        "variants": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "when",
+              "extract"
+            ],
+            "properties": {
+              "extract": {
+                "$ref": "#/$defs/DslV2Spec"
+              },
+              "when": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "checkRootArray": {},
+                  "cssExists": {},
+                  "hasPath": {},
+                  "isArray": {},
+                  "jsonLdType": {},
+                  "nonEmptyArray": {},
+                  "paramEquals": {},
+                  "pathEquals": {},
+                  "probeContains": {},
+                  "urlPathPrefix": {}
+                }
+              }
+            }
+          }
+        },
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/DslV2Var"
+          }
+        }
+      }
+    },
+    "DslV2Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "field": {},
+        "ignoreCase": {},
+        "num": {},
+        "op": {
+          "type": "string",
+          "enum": [
+            "contains",
+            "equals",
+            "exists",
+            "gt",
+            "gte",
+            "in",
+            "lt",
+            "lte",
+            "notEquals",
+            "notIn",
+            "notPrefix",
+            "notSuffix",
+            "prefix",
+            "suffix",
+            "truthy"
+          ]
+        },
+        "value": {},
+        "values": {},
+        "var": {}
+      }
+    },
+    "DslV2Filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
+        "any": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
+        "excludeFieldPrefix": {},
+        "excludeFieldSuffixes": {},
+        "requireField": {},
+        "tagFilterParam": {}
+      }
+    },
+    "DslV2Var": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allMetaKey": {},
+        "coalesceVars": {},
+        "cssAllText": {},
+        "cssAttr": {},
+        "cssHtmlToMd": {},
+        "cssText": {},
+        "currencyVar": {},
+        "default": {},
+        "defaultArrayJoin": {},
+        "domObjectScalar": {},
+        "dynamicKeyPath": {},
+        "embeddedPaths": {},
+        "equalsVar": {},
+        "excludeEquals": {},
+        "fallbackTemplate": {},
+        "fallbackVar": {},
+        "falseValue": {},
+        "findInArrayLang": {},
+        "firstNonMatchingKey": {},
+        "format": {},
+        "hasReplace": {},
+        "itemWrap": {},
+        "join": {},
+        "jsonLdPaths": {},
+        "limit": {},
+        "literal": {},
+        "lower": {},
+        "markdownFormatted": {},
+        "metaKeys": {},
+        "minLen": {},
+        "nestedSubValues": {},
+        "paths": {},
+        "preferWhere": {},
+        "regexExtract": {},
+        "replaceFrom": {},
+        "replaceTo": {},
+        "requireHttpPrefix": {},
+        "requireHttps": {},
+        "safeMarkdownTpl": {},
+        "sliceMax": {},
+        "steps": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op"
+            ],
+            "properties": {
+              "bytes": {},
+              "case": {},
+              "currency": {},
+              "date": {},
+              "default": {},
+              "duration": {},
+              "ellipsis": {},
+              "else": {},
+              "falseValue": {},
+              "from": {},
+              "ignoreCase": {},
+              "index": {},
+              "limit": {},
+              "map": {},
+              "maxBytes": {},
+              "maxChars": {},
+              "maxDepth": {},
+              "number": {},
+              "op": {
+                "type": "string",
+                "enum": [
+                  "boolMap",
+                  "case",
+                  "coalesce",
+                  "count",
+                  "demoteH1",
+                  "formatBytes",
+                  "formatCurrency",
+                  "formatDate",
+                  "formatDuration",
+                  "formatNumber",
+                  "formatUnit",
+                  "htmlToMd",
+                  "join",
+                  "lookup",
+                  "parseJson",
+                  "path",
+                  "replaceLiteral",
+                  "slugToTitle",
+                  "split",
+                  "stripFrontmatter",
+                  "stripLeadingH1",
+                  "stripTags",
+                  "sum",
+                  "trim",
+                  "trimPrefix",
+                  "trimSuffix",
+                  "truncate",
+                  "when"
+                ]
+              },
+              "path": {},
+              "prefix": {},
+              "sep": {},
+              "suffix": {},
+              "then": {},
+              "to": {},
+              "trueValue": {},
+              "unit": {},
+              "values": {},
+              "when": {
+                "$ref": "#/$defs/DslV2Condition"
+              }
+            }
+          }
+        },
+        "stripFrontmatter": {},
+        "stripIgnoreCase": {},
+        "stripPrefix": {},
+        "stripRegexSuffix": {},
+        "stripSuffix": {},
+        "subField": {},
+        "subFieldsJoin": {},
+        "template": {},
+        "tocHeading": {},
+        "trim": {},
+        "trueValue": {},
+        "upper": {},
+        "whenAnyVars": {},
+        "whenVars": {}
+      }
+    }
+  }
+}

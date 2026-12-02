@@ -275,3 +275,141 @@ func TestWasip1DepsExcludeStdlibCrypto(t *testing.T) {
 		t.Fatalf("GOOS=wasip1 GOARCH=wasm ./cmd/edgefetch-wasm must NOT import stdlib crypto/ (pulls in 32 MiB fips140/drbg.memory BSS): %v", forbidden)
 	}
 }
+
+func TestWasmDSLV2ManifestTwinAndHTMLBridge(t *testing.T) {
+	yamlManifest := `
+id: wasm-dslv2-e2e
+name: WASM DSL v2 E2E
+category: developer
+dsl: 2
+description: Verifies dsl:2 twin and htmlRoutes execution through cmd/edgefetch-wasm RPCs.
+domains:
+  - wasm-v2.example.com
+exampleUrls:
+  - https://wasm-v2.example.com/item/42
+  - https://wasm-v2.example.com/doc/guide
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - item
+        - param: id
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      id: wasm-dslv2-twin
+      fetchUrl: https://wasm-v2.example.com/api/items/{id}.json
+      kind: json
+      accept: application/json
+    dslV2:
+      source:
+        kind: json
+      vars:
+        title:
+          paths: [title]
+          trim: true
+        status:
+          paths: [state]
+          steps:
+            - op: lookup
+              map:
+                open: Active
+                closed: Archived
+              default: Unknown
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - label: Status
+            template: "{status}"
+            whenVar: status
+htmlRoutes:
+  - id: wasm-dslv2-html
+    match:
+      exactSegments: true
+      pathSegments: [doc, guide]
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+        html:
+          dlKv:
+            meta:
+              css: "dl.meta"
+      vars:
+        heading:
+          cssText: ["h1"]
+          trim: true
+      emit:
+        titleTemplate: "{heading}"
+        kvTables:
+          - heading: Metadata
+            path: meta
+`
+	valPayload, _ := json.Marshal(map[string]any{
+		"op": "validate_manifest",
+		"payload": map[string]any{
+			"raw":    yamlManifest,
+			"isJson": false,
+		},
+	})
+	valResp, err := dispatchWasmRPC(valPayload)
+	if err != nil {
+		t.Fatalf("dispatchWasmRPC(validate_manifest): %v", err)
+	}
+	valMap, _ := valResp.(map[string]any)
+	if valMap["ok"] != true || valMap["manifest"] == nil {
+		t.Fatalf("validate_manifest failed: %#v", valResp)
+	}
+	manifestObj := valMap["manifest"]
+
+	resPayload, _ := json.Marshal(map[string]any{
+		"op": "manifest_resolve_twin",
+		"payload": map[string]any{
+			"manifest": manifestObj,
+			"url":      "https://wasm-v2.example.com/item/42",
+		},
+	})
+	resOut, err := dispatchWasmRPC(resPayload)
+	if err != nil {
+		t.Fatalf("dispatchWasmRPC(manifest_resolve_twin): %v", err)
+	}
+	resMap, _ := resOut.(map[string]any)
+	if resMap["matched"] != true || resMap["fetchUrl"] != "https://wasm-v2.example.com/api/items/42.json" {
+		t.Fatalf("unexpected manifest_resolve_twin output: %#v", resOut)
+	}
+
+	fmtMeta, _ := json.Marshal(map[string]any{
+		"op": "manifest_format_twin",
+		"meta": map[string]any{
+			"manifest": manifestObj,
+			"url":      "https://wasm-v2.example.com/item/42",
+			"origUrl":  "https://wasm-v2.example.com/item/42",
+		},
+	})
+	fmtOut, err := dispatchWasmRawRPC(fmtMeta, `{"title":"Item 42","state":"open"}`)
+	if err != nil {
+		t.Fatalf("dispatchWasmRawRPC(manifest_format_twin): %v", err)
+	}
+	fmtOutJSON, _ := json.Marshal(fmtOut)
+	if !strings.Contains(string(fmtOutJSON), "**Status**: Active") {
+		t.Fatalf("unexpected manifest_format_twin output: %s", string(fmtOutJSON))
+	}
+
+	htmlMeta, _ := json.Marshal(map[string]any{
+		"op": "manifest_extract_html",
+		"meta": map[string]any{
+			"manifest": manifestObj,
+			"baseUrl":  "https://wasm-v2.example.com/doc/guide",
+		},
+	})
+	htmlRaw := `<!doctype html><html><body><h1>WASM Guide</h1><dl class="meta"><dt>Author</dt><dd>EdgeFetch</dd><dt>Edition</dt><dd>2026</dd></dl></body></html>`
+	htmlOut, err := dispatchWasmRawRPC(htmlMeta, htmlRaw)
+	if err != nil {
+		t.Fatalf("dispatchWasmRawRPC(manifest_extract_html): %v", err)
+	}
+	htmlOutJSON, _ := json.Marshal(htmlOut)
+	if !strings.Contains(string(htmlOutJSON), "| author | EdgeFetch |") {
+		t.Fatalf("unexpected manifest_extract_html output: %s", string(htmlOutJSON))
+	}
+}

@@ -24,6 +24,7 @@ import { parseDocument as parseHtmlDom } from 'htmlparser2';
 import { parseDocument as parseYamlDoc, stringify as stringifyYaml } from 'yaml';
 import {
   checkAstSafety,
+  discoverManifestFiles,
   getRegistrableDomain,
   hasPrivateSharedHostingSuffix,
   isPublicOrPrivateSuffix,
@@ -546,36 +547,33 @@ function loadClaimedAdapterHostIndex() {
     }
   };
 
-  if (existsSync(manifestsDir)) {
-    const files = readdirSync(manifestsDir).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'));
-    for (const file of files) {
-      try {
-        const raw = readFileSync(join(manifestsDir, file), 'utf8');
-        const doc = parseYamlDoc(raw, { maxAliasCount: 0, merge: false, uniqueKeys: true, schema: 'core' });
-        if (doc.errors.length > 0) continue;
-        const m = doc.toJS({ maxAliasCount: 0 });
-        if (!m || typeof m !== 'object') continue;
-        const ownerId = typeof m.id === 'string' && m.id ? m.id : file;
-        for (const rawDom of m.domains ?? []) {
-          const dom = String(rawDom ?? '').trim().toLowerCase().replace(/\.+$/, '');
-          if (!dom) continue;
-          if (dom.includes('*')) {
-            wildcards.push({ pattern: dom, owner: ownerId });
-          } else if (!exactDomains.has(dom)) {
-            exactDomains.set(dom, ownerId);
-          }
+  for (const item of discoverManifestFiles(repoRoot)) {
+    try {
+      const raw = readFileSync(item.fullPath, 'utf8');
+      const doc = parseYamlDoc(raw, { maxAliasCount: 0, merge: false, uniqueKeys: true, schema: 'core' });
+      if (doc.errors.length > 0) continue;
+      const m = doc.toJS({ maxAliasCount: 0 });
+      if (!m || typeof m !== 'object') continue;
+      const ownerId = typeof m.id === 'string' && m.id ? m.id : item.label;
+      for (const rawDom of m.domains ?? []) {
+        const dom = String(rawDom ?? '').trim().toLowerCase().replace(/\.+$/, '');
+        if (!dom) continue;
+        if (dom.includes('*')) {
+          wildcards.push({ pattern: dom, owner: ownerId });
+        } else if (!exactDomains.has(dom)) {
+          exactDomains.set(dom, ownerId);
         }
-        if (m.twin?.fetchUrl) recordTwinFetchUrl(m.twin.fetchUrl, ownerId);
-        for (const r of m.routes ?? []) {
-          if (r?.twin?.fetchUrl) recordTwinFetchUrl(r.twin.fetchUrl, ownerId);
-          for (const mh of r?.match?.hosts ?? []) {
-            const normMh = String(mh ?? '').trim().toLowerCase().replace(/\.+$/, '');
-            if (normMh && !normMh.includes('*') && !exactDomains.has(normMh)) exactDomains.set(normMh, ownerId);
-          }
-        }
-      } catch {
-        // ignore unreadable manifest
       }
+      if (m.twin?.fetchUrl) recordTwinFetchUrl(m.twin.fetchUrl, ownerId);
+      for (const r of m.routes ?? []) {
+        if (r?.twin?.fetchUrl) recordTwinFetchUrl(r.twin.fetchUrl, ownerId);
+        for (const mh of r?.match?.hosts ?? []) {
+          const normMh = String(mh ?? '').trim().toLowerCase().replace(/\.+$/, '');
+          if (normMh && !normMh.includes('*') && !exactDomains.has(normMh)) exactDomains.set(normMh, ownerId);
+        }
+      }
+    } catch {
+      // ignore unreadable manifest
     }
   }
 
@@ -966,6 +964,7 @@ export function analyzeHtmlForManifestProposal({ html, urlStr, requestedUrlStr, 
     .filter((s) => s.length > 2);
 
   const headerComment = [
+    '# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json',
     `# Proposed Declarative YAML Site Adapter for ${safeHostComment}`,
     `# Signals: jsonLd=[${safeLdComment}], frameworks=[${safeFwComment}]${safeWpComment ? `, wpRest=${safeWpComment}` : ''}`,
     ...(safeFeedComments.length > 0 ? [`# Alternate links: ${safeFeedComments.join(' | ')}`] : []),
@@ -1127,26 +1126,28 @@ async function runCli() {
     return;
   }
 
-  mkdirSync(manifestsDir, { recursive: true });
-  mkdirSync(fixturesDir, { recursive: true });
-  const manifestPath = resolve(manifestsDir, `${proposal.id}.yaml`);
-  const fixturePath = resolve(fixturesDir, `${proposal.id}.json`);
-  if (!manifestPath.startsWith(manifestsDir + sep) || !fixturePath.startsWith(fixturesDir + sep)) {
+  const adaptersRoot = resolve(repoRoot, 'internal', 'extract', 'adapters');
+  const adapterDir = resolve(adaptersRoot, proposal.category, proposal.id);
+  const colocatedFixturesDir = resolve(adapterDir, 'fixtures');
+  const manifestPath = resolve(adapterDir, 'adapter.yaml');
+  const fixturePath = resolve(colocatedFixturesDir, 'default.json');
+  const legacyManifestPath = resolve(manifestsDir, `${proposal.id}.yaml`);
+  if (!manifestPath.startsWith(adaptersRoot + sep) || !fixturePath.startsWith(adaptersRoot + sep)) {
     console.error('Refusing unsafe output path.');
     process.exit(1);
   }
-  if (existsSync(manifestPath) || existsSync(fixturePath)) {
-    console.error(`Refusing to overwrite existing manifest or fixture: ${manifestPath} / ${fixturePath}`);
+  if (existsSync(manifestPath) || existsSync(fixturePath) || existsSync(legacyManifestPath)) {
+    console.error(`Refusing to overwrite existing manifest or fixture: ${manifestPath}`);
     process.exit(1);
   }
 
+  mkdirSync(colocatedFixturesDir, { recursive: true });
   writeFileSync(manifestPath, proposal.yaml, 'utf8');
   writeFileSync(fixturePath, `${JSON.stringify(proposal.fixture, null, 2)}\n`, 'utf8');
   try {
     execFileSync(process.execPath, [join(scriptsDir, 'compile-manifests.mjs')], { stdio: 'inherit' });
   } catch (err) {
-    rmSync(manifestPath, { force: true });
-    rmSync(fixturePath, { force: true });
+    rmSync(adapterDir, { recursive: true, force: true });
     throw err;
   }
   console.log(`\nWrote and compiled ${manifestPath}\nWrote fixture ${fixturePath}`);

@@ -123,6 +123,7 @@ const suiteSpecs = [
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
+  ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
 ];
 
 try {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
@@ -90,6 +90,24 @@ function createMemoryR2Bucket() {
 
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
+function loadWave2dDevFixture(slug: string): AdapterFixture {
+  const legacyPath = resolve('test', 'fixtures', 'adapters', `${slug}.json`);
+  if (existsSync(legacyPath)) {
+    return JSON.parse(readFileSync(legacyPath, 'utf8')) as AdapterFixture;
+  }
+  const adaptersRoot = resolve('..', 'internal', 'extract', 'adapters');
+  if (existsSync(adaptersRoot)) {
+    for (const cat of readdirSync(adaptersRoot, { withFileTypes: true })) {
+      if (!cat.isDirectory() || cat.name === 'all') continue;
+      const colocated = join(adaptersRoot, cat.name, slug, 'fixtures', 'default.json');
+      if (existsSync(colocated)) {
+        return JSON.parse(readFileSync(colocated, 'utf8')) as AdapterFixture;
+      }
+    }
+  }
+  throw new Error(`Missing adapter fixture for ${slug}`);
+}
+
 test('Wave 2D Group A: All 14 Developer Ecosystem adapter IDs registered in manifests and telemetry allowlists', () => {
   const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
   for (const id of WAVE2D_DEV_IDS) {
@@ -172,7 +190,7 @@ test('Wave 2D Group A: Routing rules, Snapcraft header, AUR pacing, docs.rs/glam
 
 test('Wave 2D Group A: All 14 adapter fixtures pass positive & >=4 negative cases', () => {
   for (const slug of WAVE2D_DEV_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as AdapterFixture;
+    const fx = loadWave2dDevFixture(slug);
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -264,7 +282,7 @@ test('Wave 2D Group A: #170 libraries-io & #180 kaggle zero-leak API key injecti
     apiKey: libSecret,
     vaultMasterKey: masterKey,
   });
-  const libFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'libraries-io.json'), 'utf8')) as AdapterFixture;
+  const libFx = loadWave2dDevFixture('libraries-io');
   let seenLibQueryKey = '';
   const libTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   let libRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
@@ -303,7 +321,7 @@ test('Wave 2D Group A: #170 libraries-io & #180 kaggle zero-leak API key injecti
     apiKey: kagSecret,
     vaultMasterKey: masterKey,
   });
-  const kagFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'kaggle.json'), 'utf8')) as AdapterFixture;
+  const kagFx = loadWave2dDevFixture('kaggle');
   let seenKagAuth = '';
   const kagTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/extract'));
   let kagRes!: Awaited<ReturnType<typeof executeExtractCall>>;
@@ -632,7 +650,7 @@ test('Wave 2D Group A: RequestTracer emits edgefetch.adapter_id & negativeCases 
   const KEYED_DEV = new Set(['libraries-io', 'kaggle']);
 
   for (const slug of WAVE2D_DEV_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as AdapterFixture;
+    const fx = loadWave2dDevFixture(slug);
     const fetchUrl = fx.expectedFetchUrl || fx.inputUrl;
     const ctype = fx.mode === 'html' ? 'text/html' : fx.mockPayload.trimStart().startsWith('<') ? 'application/xml' : 'application/json';
 

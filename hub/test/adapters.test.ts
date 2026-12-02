@@ -4935,11 +4935,31 @@ test('R19: live-test adapter repairs (HTML for DOM adapters, moved paths, custom
 
   // 6. Labels are never interpolated, so no manifest may put a {var} in a label (osv-ghsa printed "{severityType}").
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
-  const manifestsDir = join(hubRoot, '..', 'internal', 'extract', 'manifests');
+  const repoRoot = join(hubRoot, '..');
+  const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
+  const adaptersRoot = join(repoRoot, 'internal', 'extract', 'adapters');
+  const yamlEntries: Array<{ label: string; fullPath: string }> = [];
+  if (existsSync(manifestsDir)) {
+    for (const f of readdirSync(manifestsDir).filter((x) => x.endsWith('.yaml'))) {
+      yamlEntries.push({ label: f, fullPath: join(manifestsDir, f) });
+    }
+  }
+  if (existsSync(adaptersRoot)) {
+    for (const cat of readdirSync(adaptersRoot, { withFileTypes: true })) {
+      if (!cat.isDirectory() || cat.name === 'all') continue;
+      for (const idEnt of readdirSync(join(adaptersRoot, cat.name), { withFileTypes: true })) {
+        if (!idEnt.isDirectory()) continue;
+        const cand = join(adaptersRoot, cat.name, idEnt.name, 'adapter.yaml');
+        if (existsSync(cand)) {
+          yamlEntries.push({ label: `adapters/${cat.name}/${idEnt.name}/adapter.yaml`, fullPath: cand });
+        }
+      }
+    }
+  }
   const offenders: string[] = [];
-  for (const f of readdirSync(manifestsDir).filter((x) => x.endsWith('.yaml'))) {
-    for (const line of readFileSync(join(manifestsDir, f), 'utf8').split('\n')) {
-      if (/^\s*-?\s*label:\s*.*\{[A-Za-z_][A-Za-z0-9_]*\}/.test(line)) offenders.push(`${f}: ${line.trim()}`);
+  for (const { label, fullPath } of yamlEntries) {
+    for (const line of readFileSync(fullPath, 'utf8').split('\n')) {
+      if (/^\s*-?\s*label:\s*.*\{[A-Za-z_][A-Za-z0-9_]*\}/.test(line)) offenders.push(`${label}: ${line.trim()}`);
     }
   }
   assert.deepEqual(offenders, [], `labels with uninterpolated {vars}: ${offenders.join('; ')}`);

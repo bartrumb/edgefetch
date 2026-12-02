@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Hugging Face Hub
 id: huggingface
 name: Hugging Face Models, Datasets & Spaces
@@ -16,7 +17,7 @@ routes:
         - exactSegments: true
           pathSegments:
             - param: repoType
-              allowValues: [datasets, spaces]
+              allowValues: [ datasets, spaces ]
             - param: org
               charset: pkg
             - param: repo
@@ -26,7 +27,7 @@ routes:
         - exactSegments: true
           pathSegments:
             - param: repoType
-              allowValues: [datasets, spaces]
+              allowValues: [ datasets, spaces ]
             - param: org
               charset: pkg
             - param: repo
@@ -39,8 +40,8 @@ routes:
       fetchUrl: https://huggingface.co/{repoType}/{org}/{repo}/raw/{rev}/README.md
       kind: text
       accept: text/markdown
-    extract:
-      textMode: yaml_frontmatter_card
+    uses: legacy/yaml_frontmatter_card
+    params:
       titleTemplate: "{repoType}/{org}/{repo}"
 
   # 2. Model cards (/<org>/<repo>[/tree/<rev>])
@@ -50,7 +51,7 @@ routes:
           pathSegments:
             - param: org
               charset: pkg
-              reserved: [models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing]
+              reserved: [ models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing ]
             - param: repo
               charset: pkg
           defaults:
@@ -59,7 +60,7 @@ routes:
           pathSegments:
             - param: org
               charset: pkg
-              reserved: [models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing]
+              reserved: [ models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing ]
             - param: repo
               charset: pkg
             - tree
@@ -70,15 +71,15 @@ routes:
       fetchUrl: https://huggingface.co/{org}/{repo}/raw/{rev}/README.md
       kind: text
       accept: text/markdown
-    extract:
-      textMode: yaml_frontmatter_card
+    uses: legacy/yaml_frontmatter_card
+    params:
       titleTemplate: "{org}/{repo}"
 
   # 3. Dataset & Space file blobs (/datasets|spaces/<org>/<repo>/blob/<rev>/<filePath...>)
   - match:
       pathSegments:
         - param: repoType
-          allowValues: [datasets, spaces]
+          allowValues: [ datasets, spaces ]
         - param: org
           charset: pkg
         - param: repo
@@ -93,11 +94,11 @@ routes:
     twin:
       id: huggingface-blob
       fetchUrl: https://huggingface.co/{repoType}/{org}/{repo}/raw/{rev}/{filePath}
-      rawPathParams: [filePath]
+      rawPathParams: [ filePath ]
       kind: text
       accept: text/plain
-    extract:
-      textMode: code_or_markdown_by_path
+    uses: legacy/code_or_markdown_by_path
+    params:
       pathParam: filePath
       titleTemplate: "{repoType}/{org}/{repo}/{filePath}"
 
@@ -106,7 +107,7 @@ routes:
       pathSegments:
         - param: org
           charset: pkg
-          reserved: [models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing]
+          reserved: [ models, datasets, spaces, docs, blog, papers, posts, tasks, organizations, settings, login, join, pricing ]
         - param: repo
           charset: pkg
         - blob
@@ -119,10 +120,10 @@ routes:
     twin:
       id: huggingface-blob
       fetchUrl: https://huggingface.co/{org}/{repo}/raw/{rev}/{filePath}
-      rawPathParams: [filePath]
+      rawPathParams: [ filePath ]
       kind: text
       accept: text/plain
-    extract:
-      textMode: code_or_markdown_by_path
+    uses: legacy/code_or_markdown_by_path
+    params:
       pathParam: filePath
       titleTemplate: "{org}/{repo}/{filePath}"

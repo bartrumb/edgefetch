@@ -21,7 +21,14 @@ func isPureDataTwinExtract(e DeclarativeExtractSpec) bool {
 	return e.CommerceMode == "" && e.JSONMode == "" && e.TextMode == "" && !e.IcimsPortal
 }
 
+func isPureDataTwinRoute(r DeclarativeRouteSpec) bool {
+	return r.Uses == "" && r.DSLV2 == nil && isPureDataTwinExtract(r.Extract)
+}
+
 func isPureDataHTMLRoute(hr DeclarativeHTMLRouteSpec) bool {
+	if hr.Uses != "" {
+		return false
+	}
 	switch hr.Mode {
 	case "dom", "embedded_json", "xml_items_table", "markdown_clean":
 		if hr.Extract != nil && !isPureDataTwinExtract(*hr.Extract) {
@@ -799,9 +806,51 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 		byID[m.ID] = m
 	}
 
+	type fixtureFileEntry struct {
+		label string
+		path  string
+	}
+	var fixtureFiles []fixtureFileEntry
+	if catEntries, err := os.ReadDir("adapters"); err == nil {
+		for _, ce := range catEntries {
+			if !ce.IsDir() || ce.Name() == "all" {
+				continue
+			}
+			idEntries, rErr := os.ReadDir(filepath.Join("adapters", ce.Name()))
+			if rErr != nil {
+				continue
+			}
+			for _, ie := range idEntries {
+				if !ie.IsDir() {
+					continue
+				}
+				fxSub := filepath.Join("adapters", ce.Name(), ie.Name(), "fixtures")
+				subEntries, sErr := os.ReadDir(fxSub)
+				if sErr != nil {
+					continue
+				}
+				for _, se := range subEntries {
+					if !se.IsDir() && strings.HasSuffix(se.Name(), ".json") {
+						fixtureFiles = append(fixtureFiles, fixtureFileEntry{
+							label: filepath.ToSlash(filepath.Join("adapters", ce.Name(), ie.Name(), "fixtures", se.Name())),
+							path:  filepath.Join(fxSub, se.Name()),
+						})
+					}
+				}
+			}
+		}
+	}
 	fixturesDir := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters")
-	entries, err := os.ReadDir(fixturesDir)
-	if err != nil {
+	if entries, err := os.ReadDir(fixturesDir); err == nil {
+		for _, de := range entries {
+			if !de.IsDir() && strings.HasSuffix(de.Name(), ".json") {
+				fixtureFiles = append(fixtureFiles, fixtureFileEntry{
+					label: de.Name(),
+					path:  filepath.Join(fixturesDir, de.Name()),
+				})
+			}
+		}
+	} else if len(fixtureFiles) == 0 {
 		t.Fatalf("ReadDir(%s): %v", fixturesDir, err)
 	}
 
@@ -824,17 +873,14 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 	positiveProven := 0
 	negativeProven := 0
 
-	for _, de := range entries {
-		if de.IsDir() || !strings.HasSuffix(de.Name(), ".json") {
-			continue
-		}
-		rawFx, err := os.ReadFile(filepath.Join(fixturesDir, de.Name()))
+	for _, fe := range fixtureFiles {
+		rawFx, err := os.ReadFile(fe.path)
 		if err != nil {
-			t.Fatalf("ReadFile(%s): %v", de.Name(), err)
+			t.Fatalf("ReadFile(%s): %v", fe.label, err)
 		}
 		var fx adapterFixture
 		if err := json.Unmarshal(rawFx, &fx); err != nil {
-			t.Fatalf("Unmarshal(%s): %v", de.Name(), err)
+			t.Fatalf("Unmarshal(%s): %v", fe.label, err)
 		}
 		m := byID[fx.AdapterID]
 		if m == nil {
@@ -844,12 +890,12 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 		if fx.Mode == "twin" {
 			opts := DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins}
 			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, opts)
-			if !ok || tm == nil || !isPureDataTwinExtract(tm.route.Extract) {
+			if !ok || tm == nil || !isPureDataTwinRoute(tm.route) {
 				continue
 			}
-			fired := runSingleTwinRouteBothVersions(t, "fixture:"+de.Name()+":positive", tm.route, tm.params, fx.InputURL, fx.MockPayload)
+			fired := runSingleTwinRouteBothVersions(t, "fixture:"+fe.label+":positive", tm.route, tm.params, fx.InputURL, fx.MockPayload)
 			if !fired {
-				t.Fatalf("fixture %s: expected positive pure-data twin to fire", de.Name())
+				t.Fatalf("fixture %s: expected positive pure-data twin to fire", fe.label)
 			}
 			positiveProven++
 
@@ -862,10 +908,10 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 					continue // redirect-target transport test rather than body formatter test
 				}
 				ncTM, okNC := ResolveDeclarativeTwinWithOptions(ncURL, opts)
-				if !okNC || ncTM == nil || !isPureDataTwinExtract(ncTM.route.Extract) {
+				if !okNC || ncTM == nil || !isPureDataTwinRoute(ncTM.route) {
 					continue
 				}
-				runSingleTwinRouteBothVersions(t, "fixture:"+de.Name()+":neg:"+nc.Name, ncTM.route, ncTM.params, ncURL, nc.Payload)
+				runSingleTwinRouteBothVersions(t, "fixture:"+fe.label+":neg:"+nc.Name, ncTM.route, ncTM.params, ncURL, nc.Payload)
 				negativeProven++
 			}
 		} else if fx.Mode == "html" {
@@ -895,9 +941,9 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 				IncludeImages:           true,
 				SkipUniversalExtractors: true,
 			})
-			_, fired := runSingleHTMLRouteBothVersions(t, "fixture:"+de.Name()+":positive", m, *matchedPureRoute, fx.InputURL, fx.MockPayload, baseDoc.Markdown)
+			_, fired := runSingleHTMLRouteBothVersions(t, "fixture:"+fe.label+":positive", m, *matchedPureRoute, fx.InputURL, fx.MockPayload, baseDoc.Markdown)
 			if !fired {
-				t.Fatalf("fixture %s: expected positive pure-data HTML route to fire", de.Name())
+				t.Fatalf("fixture %s: expected positive pure-data HTML route to fire", fe.label)
 			}
 			positiveProven++
 
@@ -909,7 +955,7 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 				if ncFinal == "" {
 					ncFinal = fx.InputURL
 				}
-				runSingleHTMLRouteBothVersions(t, "fixture:"+de.Name()+":neg:"+nc.Name, m, *matchedPureRoute, ncFinal, nc.Payload, "")
+				runSingleHTMLRouteBothVersions(t, "fixture:"+fe.label+":neg:"+nc.Name, m, *matchedPureRoute, ncFinal, nc.Payload, "")
 				negativeProven++
 			}
 		}
@@ -1782,7 +1828,7 @@ func TestAll136PureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 		routes = append(routes, m.Routes...)
 
 		for rIdx, r := range routes {
-			if !isPureDataTwinExtract(r.Extract) {
+			if !isPureDataTwinRoute(r) {
 				continue
 			}
 			twinCount++

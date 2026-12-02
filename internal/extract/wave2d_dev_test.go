@@ -105,6 +105,11 @@ func TestWave2dDevManifestsAndRoutingGuards(t *testing.T) {
 	for _, slug := range slugs {
 		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
 		if err != nil {
+			if matches, _ := filepath.Glob(filepath.Join("adapters", "*", slug, "adapter.yaml")); len(matches) == 1 {
+				raw, err = os.ReadFile(matches[0])
+			}
+		}
+		if err != nil {
 			t.Fatalf("read %s.yaml: %v", slug, err)
 		}
 		m, err := ParseDeclarativeYAMLManifest(raw)

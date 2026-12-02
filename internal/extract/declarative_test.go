@@ -28,31 +28,54 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		t.Fatalf("expected at least 56 embedded declarative YAML adapters, got %d", len(catalog))
 	}
 
-	// Verify 100% of raw manifests/*.yaml also parse cleanly via pure-Go ParseDeclarativeYAMLManifest!
-	yamlEntries, err := os.ReadDir("manifests")
-	if err != nil {
+	// Verify 100% of raw manifests/*.yaml and adapters/*/*/adapter.yaml also parse cleanly via pure-Go ParseDeclarativeYAMLManifest!
+	var yamlPaths []string
+	if yamlEntries, err := os.ReadDir("manifests"); err == nil {
+		for _, de := range yamlEntries {
+			if !de.IsDir() && strings.HasSuffix(de.Name(), ".yaml") {
+				yamlPaths = append(yamlPaths, filepath.Join("manifests", de.Name()))
+			}
+		}
+	} else {
 		t.Fatalf("ReadDir(manifests): %v", err)
 	}
-	yamlCount := 0
-	for _, de := range yamlEntries {
-		if de.IsDir() || !strings.HasSuffix(de.Name(), ".yaml") {
-			continue
+	if catEntries, err := os.ReadDir("adapters"); err == nil {
+		for _, ce := range catEntries {
+			if !ce.IsDir() || ce.Name() == "all" {
+				continue
+			}
+			idEntries, rErr := os.ReadDir(filepath.Join("adapters", ce.Name()))
+			if rErr != nil {
+				continue
+			}
+			for _, ie := range idEntries {
+				if !ie.IsDir() {
+					continue
+				}
+				cand := filepath.Join("adapters", ce.Name(), ie.Name(), "adapter.yaml")
+				if _, stErr := os.Stat(cand); stErr == nil {
+					yamlPaths = append(yamlPaths, cand)
+				}
+			}
 		}
+	}
+	yamlCount := 0
+	for _, yPath := range yamlPaths {
 		yamlCount++
-		rawBytes, rErr := os.ReadFile(filepath.Join("manifests", de.Name()))
+		rawBytes, rErr := os.ReadFile(yPath)
 		if rErr != nil {
-			t.Fatalf("ReadFile(%s): %v", de.Name(), rErr)
+			t.Fatalf("ReadFile(%s): %v", yPath, rErr)
 		}
 		parsed, pErr := ParseDeclarativeYAMLManifest(rawBytes)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s) failed: %v", de.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s) failed: %v", yPath, pErr)
 		}
 		if parsed.ID == "" {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s) produced empty ID", de.Name())
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s) produced empty ID", yPath)
 		}
 	}
 	if yamlCount < 56 {
-		t.Fatalf("expected at least 56 .yaml files in manifests/, got %d", yamlCount)
+		t.Fatalf("expected at least 56 .yaml files across manifests/ and adapters/, got %d", yamlCount)
 	}
 
 	htmlExampleOnlyWithTwinRoutes := map[string]bool{

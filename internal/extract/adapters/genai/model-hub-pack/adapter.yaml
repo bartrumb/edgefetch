@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Model Hub Pack (#181)
 id: model-hub-pack
 name: Model Hub Pack (Replicate & Civitai)
@@ -20,7 +21,7 @@ htmlRoutes:
         - replicate.com
         - www.replicate.com
       exactSegments: false
-    mode: replicate_html
+    uses: legacy/replicate_html
 
   - id: model-hub-pack
     match:
@@ -28,4 +29,4 @@ htmlRoutes:
         - civitai.com
         - www.civitai.com
       exactSegments: false
-    mode: civitai_html
+    uses: legacy/civitai_html

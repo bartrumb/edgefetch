@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 81,
       "functions": 2952,
-      "loc": 174053,
-      "bytes": 5259723
+      "loc": 174061,
+      "bytes": 5260000
     },
     "catalogPackageStats": {
       "files": 20,
@@ -5540,8 +5540,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5967,
-      "endLine": 6014,
+      "startLine": 5975,
+      "endLine": 6022,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5631,8 +5631,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5863,
-      "endLine": 5965,
+      "startLine": 5871,
+      "endLine": 5973,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5753,8 +5753,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5863,
-      "endLine": 5965,
+      "startLine": 5871,
+      "endLine": 5973,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6338,8 +6338,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6016,
-      "endLine": 6043,
+      "startLine": 6024,
+      "endLine": 6051,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6417,8 +6417,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6045,
-      "endLine": 6162,
+      "startLine": 6053,
+      "endLine": 6170,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -55242,7 +55242,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/model-hub-pack.json",
+          "file": "internal/extract/adapters/genai/model-hub-pack/fixtures/default.json",
           "adapterId": "model-hub-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109402,8 +109402,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5499,
-      "endLine": 5509,
+      "startLine": 5507,
+      "endLine": 5517,
       "loc": 11,
       "reachableLoc": 53,
       "modeHelpers": [
@@ -111113,8 +111113,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5457,
-      "endLine": 5485,
+      "startLine": 5465,
+      "endLine": 5493,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [
@@ -114022,8 +114022,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/declarative.go",
-      "startLine": 8605,
-      "endLine": 8752,
+      "startLine": 8613,
+      "endLine": 8760,
       "loc": 148,
       "reachableLoc": 193,
       "modeHelpers": [

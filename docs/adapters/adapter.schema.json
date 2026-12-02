@@ -155,7 +155,7 @@
   "$defs": {
     "RouteUsesRef": {
       "type": "string",
-      "pattern": "^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$",
+      "pattern": "^(shared|engines|self|legacy)/[a-z0-9][a-zA-Z0-9_.:-]{0,95}$",
       "description": "Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`."
     },
     "RouteUsesParams": {

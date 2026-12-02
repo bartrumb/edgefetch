@@ -9281,14 +9281,15 @@ export async function executeScrapeCall(params: {
     ? computeMarkdownChanges(prevMarkdownForChanges, rawCleanMarkdown)
     : undefined;
 
+  const boundedInlineScreenshots = capActionScreenshots(item.actionScreenshots);
   const actionOutputsObj =
     inlineActions.length > 0 ||
-    Array.isArray(item.actionScreenshots) ||
+    boundedInlineScreenshots.length > 0 ||
     Array.isArray(item.actionScrapes) ||
     Array.isArray(item.javascriptReturns) ||
     typeof item.pdfBase64 === 'string'
       ? {
-          ...(Array.isArray(item.actionScreenshots) ? { screenshots: item.actionScreenshots } : {}),
+          ...(boundedInlineScreenshots.length > 0 ? { screenshots: boundedInlineScreenshots } : {}),
           ...(Array.isArray(item.actionScrapes) ? { scrapes: item.actionScrapes } : {}),
           ...(Array.isArray(item.javascriptReturns) ? { javascriptReturns: item.javascriptReturns } : {}),
           ...(typeof item.pdfBase64 === 'string' && item.pdfBase64 ? { pdfs: [item.pdfBase64] } : {}),
@@ -9921,6 +9922,28 @@ async function storeScreenshotArtifactIfEnabled(params: {
   }
 }
 
+const MAX_ACTION_SCREENSHOTS = 16;
+const MAX_SINGLE_ACTION_SCREENSHOT_CHARS = 4 * 1024 * 1024;
+const MAX_TOTAL_ACTION_SCREENSHOTS_CHARS = 8 * 1024 * 1024;
+
+function capActionScreenshots(raw: unknown): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const out: string[] = [];
+  let totalChars = 0;
+  for (const entry of raw) {
+    if (out.length >= MAX_ACTION_SCREENSHOTS) break;
+    if (typeof entry !== 'string' || entry.length === 0 || entry.length > MAX_SINGLE_ACTION_SCREENSHOT_CHARS) {
+      continue;
+    }
+    if (totalChars + entry.length > MAX_TOTAL_ACTION_SCREENSHOTS_CHARS) {
+      continue;
+    }
+    out.push(entry);
+    totalChars += entry.length;
+  }
+  return out;
+}
+
 async function computeInteractSessionMacHex(
   secret: string,
   userId: string,
@@ -10504,11 +10527,10 @@ export async function executeInteractCall(params: {
           }
         : {}),
       ...(includeScreenshots && Array.isArray(item.actionScreenshots)
-        ? {
-            actionScreenshots: (item.actionScreenshots as unknown[]).filter(
-              (s): s is string => typeof s === 'string' && s.length > 0,
-            ),
-          }
+        ? (() => {
+            const capped = capActionScreenshots(item.actionScreenshots);
+            return capped.length > 0 ? { actionScreenshots: capped } : {};
+          })()
         : {}),
       metadata: {
         title: sanitizeScrapedMetadataField(

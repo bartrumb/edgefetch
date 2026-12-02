@@ -53,7 +53,52 @@ const (
 	maxScreenshotWidth         = 8192
 	maxScreenshotHeight        = 16384
 	maxScreenshotArea          = 16_777_216 // 4096 * 4096 device pixels ceiling for full-page & viewport captures
+
+	// MaxActionScreenshots bounds the number of per-action screenshots retained in a single Task/Interact response.
+	MaxActionScreenshots = 16
+	// MaxSingleActionScreenshotChars bounds a single base64-encoded action screenshot (4 MiB chars, ~3 MiB raw image).
+	MaxSingleActionScreenshotChars = 4 << 20
+	// MaxTotalActionScreenshotsChars bounds cumulative base64-encoded action screenshots across a single Task/Interact response (8 MiB chars).
+	MaxTotalActionScreenshotsChars = 8 << 20
 )
+
+// CapActionScreenshots filters and bounds base64 action screenshots to at most MaxActionScreenshots items,
+// dropping empty or >MaxSingleActionScreenshotChars entries and stopping once cumulative length would exceed MaxTotalActionScreenshotsChars.
+func CapActionScreenshots(shots []string) []string {
+	if len(shots) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(shots))
+	totalChars := 0
+	for _, s := range shots {
+		if len(out) >= MaxActionScreenshots {
+			break
+		}
+		if s == "" || len(s) > MaxSingleActionScreenshotChars {
+			continue
+		}
+		if totalChars+len(s) > MaxTotalActionScreenshotsChars {
+			continue
+		}
+		out = append(out, s)
+		totalChars += len(s)
+	}
+	return out
+}
+
+func appendBoundedActionScreenshot(dst *[]string, shot string) {
+	if dst == nil || shot == "" || len(shot) > MaxSingleActionScreenshotChars || len(*dst) >= MaxActionScreenshots {
+		return
+	}
+	totalChars := 0
+	for _, existing := range *dst {
+		totalChars += len(existing)
+	}
+	if totalChars+len(shot) > MaxTotalActionScreenshotsChars {
+		return
+	}
+	*dst = append(*dst, shot)
+}
 
 var (
 	idleReaperInterval       = 30 * time.Second
@@ -3646,7 +3691,7 @@ func (r *Renderer) runActionStep(
 				if aErr != nil {
 					return ActionResult{}, aErr
 				}
-				*actionScreenshots = append(*actionScreenshots, annotated)
+				appendBoundedActionScreenshot(actionScreenshots, annotated)
 			}
 		}
 
@@ -3839,7 +3884,7 @@ func (r *Renderer) runActionStep(
 			return ActionResult{}, fmt.Errorf("capture screenshot: %w", err)
 		}
 		if shotData != "" && actionScreenshots != nil {
-			*actionScreenshots = append(*actionScreenshots, shotData)
+			appendBoundedActionScreenshot(actionScreenshots, shotData)
 		}
 
 	case "scrape":

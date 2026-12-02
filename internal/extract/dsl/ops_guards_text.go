@@ -450,15 +450,33 @@ func ParseEmbeddedJSON(raw string, maxBytes, maxDepth int) any {
 
 // ── Stage 2.3: Zero-Regex Scalar Text Ops (`maxOutputBytes <= 64 KiB`, max 16 steps) ────────────
 
+func trimIncompleteTrailingUTF8(s string) string {
+	n := len(s)
+	if n == 0 || s[n-1] < 0x80 {
+		return s
+	}
+	if utf8.ValidString(s) {
+		return s
+	}
+	start := n - 1
+	for start > 0 && n-start < 4 && (s[start]&0xC0) == 0x80 {
+		start--
+	}
+	if !utf8.ValidString(s[start:]) {
+		return s[:start]
+	}
+	return s
+}
+
 func capScalarOutput(s string) string {
 	if len(s) <= MaxScalarOutputBytes {
-		return s
+		return trimIncompleteTrailingUTF8(s)
 	}
 	cut := MaxScalarOutputBytes
 	for cut > 0 && (s[cut]&0xC0) == 0x80 {
 		cut--
 	}
-	return s[:cut]
+	return trimIncompleteTrailingUTF8(s[:cut])
 }
 
 // SplitLinear splits `s` by `sep` in O(n) with zero regular expressions, capped at `limit` parts (`<= 2000`).
@@ -532,33 +550,57 @@ func ReplaceLiteralBounded(s, from, to string) string {
 	return capScalarOutput(sb.String())
 }
 
-// TrimPrefixOp strips `prefix` (optionally case-insensitively) in O(len(prefix)).
+// TrimPrefixOp strips `prefix` (optionally case-insensitively) on UTF-8 rune boundaries.
 func TrimPrefixOp(s, prefix string, ignoreCase bool) string {
-	if prefix == "" || len(s) < len(prefix) {
+	if prefix == "" {
 		return s
 	}
-	if ignoreCase {
-		if strings.EqualFold(s[:len(prefix)], prefix) {
-			return s[len(prefix):]
+	if !ignoreCase {
+		return strings.TrimPrefix(s, prefix)
+	}
+	if !utf8.ValidString(s) || !utf8.ValidString(prefix) {
+		return s
+	}
+	pos := 0
+	for _, pr := range prefix {
+		if pos >= len(s) {
+			return s
 		}
-		return s
+		sr, w := utf8.DecodeRuneInString(s[pos:])
+		if !strings.EqualFold(string(sr), string(pr)) {
+			return s
+		}
+		pos += w
 	}
-	return strings.TrimPrefix(s, prefix)
+	return s[pos:]
 }
 
-// TrimSuffixOp strips `suffix` (optionally case-insensitively) in O(len(suffix)).
+// TrimSuffixOp strips `suffix` (optionally case-insensitively) on UTF-8 rune boundaries.
 func TrimSuffixOp(s, suffix string, ignoreCase bool) string {
-	if suffix == "" || len(s) < len(suffix) {
+	if suffix == "" {
 		return s
 	}
-	if ignoreCase {
-		tailStart := len(s) - len(suffix)
-		if strings.EqualFold(s[tailStart:], suffix) {
-			return s[:tailStart]
+	if !ignoreCase {
+		return strings.TrimSuffix(s, suffix)
+	}
+	if !utf8.ValidString(s) || !utf8.ValidString(suffix) {
+		return s
+	}
+	sPos := len(s)
+	suPos := len(suffix)
+	for suPos > 0 {
+		if sPos <= 0 {
+			return s
 		}
-		return s
+		pr, pw := utf8.DecodeLastRuneInString(suffix[:suPos])
+		sr, sw := utf8.DecodeLastRuneInString(s[:sPos])
+		if !strings.EqualFold(string(sr), string(pr)) {
+			return s
+		}
+		suPos -= pw
+		sPos -= sw
 	}
-	return strings.TrimSuffix(s, suffix)
+	return s[:sPos]
 }
 
 // TruncateRunesUTF8 truncates `s` to at most `maxChars` UTF-8 runes, appending `ellipsis` when truncated.

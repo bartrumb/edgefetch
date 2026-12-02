@@ -158,19 +158,46 @@ func ParseNormalizedDate(raw any, inputLayouts []string, epochUnit string) (time
 	return time.Time{}, false
 }
 
+const maxSafeEpochMillis = 253402300799999 // 9999-12-31T23:59:59.999Z
+const maxSafeEpochSecs = 253402300799      // 9999-12-31T23:59:59Z
+const maxSafeFormattedInt64 = 9007199254740991.0
+
+func safeRoundInt64(f float64) (int64, bool) {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	r := math.Round(f)
+	if r < -maxSafeFormattedInt64 || r > maxSafeFormattedInt64 {
+		return 0, false
+	}
+	return int64(r), true
+}
+
 func epochFloatToUTC(f float64, unit string) (time.Time, bool) {
 	if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
 		return time.Time{}, false
 	}
 	switch unit {
 	case "ms":
+		if f > float64(maxSafeEpochMillis) {
+			return time.Time{}, false
+		}
 		return time.UnixMilli(int64(f)).UTC(), true
 	case "s":
+		if f > float64(maxSafeEpochSecs) {
+			return time.Time{}, false
+		}
 		sec, frac := math.Modf(f)
 		return time.Unix(int64(sec), int64(frac*1e9)).UTC(), true
 	default:
 		if f >= 1e11 {
+			if f > float64(maxSafeEpochMillis) {
+				return time.Time{}, false
+			}
 			return time.UnixMilli(int64(f)).UTC(), true
+		}
+		if f > float64(maxSafeEpochSecs) {
+			return time.Time{}, false
 		}
 		sec, frac := math.Modf(f)
 		return time.Unix(int64(sec), int64(frac*1e9)).UTC(), true
@@ -368,6 +395,12 @@ func FormatCurrencyValue(raw any, spec *CurrencyFormatSpec, activeObj map[string
 	if cs.Scale != 0 {
 		amount *= cs.Scale
 	}
+	if math.IsNaN(amount) || math.IsInf(amount, 0) {
+		if cs.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
 
 	cur := strings.TrimSpace(cs.Currency)
 	if cur == "" && cs.CurrencyPath != "" && activeObj != nil {
@@ -494,6 +527,12 @@ func FormatNumberValue(raw any, spec *NumberFormatSpec) string {
 	if ns.Scale != 0 {
 		f *= ns.Scale
 	}
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		if ns.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
 	neg := f < 0
 	absVal := math.Abs(f)
 	compactSuffix := ""
@@ -609,7 +648,7 @@ func FormatDurationValue(raw any, spec *DurationFormatSpec) string {
 		ds = *spec
 	}
 	totalSec, ok := parseDurationSeconds(raw, ds.InputUnit)
-	if !ok || totalSec < 0 {
+	if !ok || totalSec < 0 || math.IsNaN(totalSec) || math.IsInf(totalSec, 0) || totalSec > 1e13 {
 		if ds.OnInvalid == "keep" {
 			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
 		}
@@ -811,7 +850,11 @@ func formatUSDPerMillionTokens(v any) string {
 	if num == 0 {
 		return "$0.00 / 1M tokens"
 	}
-	return fmt.Sprintf("$%.2f / 1M tokens", num*1_000_000.0)
+	scaled := num * 1_000_000.0
+	if math.IsNaN(scaled) || math.IsInf(scaled, 0) {
+		return ""
+	}
+	return fmt.Sprintf("$%.2f / 1M tokens", scaled)
 }
 
 func reconstructInvertedAbstract(raw any) string {
@@ -1364,6 +1407,9 @@ func EvalSum(raw any, fieldPath string) (float64, bool) {
 	default:
 		return 0, false
 	}
+	if count == 0 || math.IsNaN(sum) || math.IsInf(sum, 0) {
+		return 0, false
+	}
 	return sum, true
 }
 
@@ -1430,7 +1476,7 @@ func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) strin
 func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
 	var rawArr []map[string]any
 	if cp.ParallelArrays != nil {
-		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, cp.Limit)
+		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" {
@@ -1492,13 +1538,28 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 
 		case "join":
 			if arr, isA := cur.([]any); isA {
-				strs := make([]string, 0, minInt(len(arr), MaxCollectionItems))
+				var sb strings.Builder
+				first := true
 				for _, el := range arr[:minInt(len(arr), MaxCollectionItems)] {
-					if s := strings.TrimSpace(ScalarToString(el)); s != "" {
-						strs = append(strs, s)
+					s := strings.TrimSpace(ScalarToString(el))
+					if s == "" {
+						continue
 					}
+					if !first && st.Sep != "" {
+						if sb.Len()+len(st.Sep) >= MaxScalarOutputBytes {
+							sb.WriteString(st.Sep[:MaxScalarOutputBytes-sb.Len()])
+							break
+						}
+						sb.WriteString(st.Sep)
+					}
+					first = false
+					if sb.Len()+len(s) >= MaxScalarOutputBytes {
+						sb.WriteString(s[:MaxScalarOutputBytes-sb.Len()])
+						break
+					}
+					sb.WriteString(s)
 				}
-				cur = capScalarOutput(strings.Join(strs, st.Sep))
+				cur = capScalarOutput(sb.String())
 			} else {
 				cur = capScalarOutput(ScalarToString(cur))
 			}
@@ -1669,7 +1730,11 @@ func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOpt
 		return ScalarToString(raw)
 	case "int_comma":
 		if f, ok := ValueToFloat(raw); ok {
-			return formatIntComma(int64(math.Round(f)))
+			if n, okI := safeRoundInt64(f); okI {
+				return formatIntComma(n)
+			}
+			zeroDec := 0
+			return FormatNumberValue(f, &NumberFormatSpec{Decimals: &zeroDec, ThousandsSep: ","})
 		}
 		return ""
 	case "usd_compact":
@@ -1742,12 +1807,16 @@ func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOpt
 		return strings.Join(keys, sep)
 	case "epoch_sec_date":
 		if f, ok := ValueToFloat(raw); ok && f > 0 {
-			return time.Unix(int64(f), 0).UTC().Format("2006-01-02")
+			if t, okT := epochFloatToUTC(f, "s"); okT {
+				return t.Format("2006-01-02")
+			}
 		}
 		return ""
 	case "epoch_ms_date":
 		if f, ok := ValueToFloat(raw); ok && f > 0 {
-			return time.UnixMilli(int64(f)).UTC().Format("2006-01-02")
+			if t, okT := epochFloatToUTC(f, "ms"); okT {
+				return t.Format("2006-01-02")
+			}
 		}
 		return ""
 	case "bytes_human":

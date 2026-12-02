@@ -18,8 +18,8 @@ Official keyed Trade.gov Consolidated Screening List (CSL) API adapter (TRADE_GO
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `trade-gov-csl` | hosts: `data.trade.gov, api.trade.gov`, prefix: `/consolidated_screening_list/` | `legacy/trade_gov_csl_json` ([wave3TradeFormatTradeGovCSLJSON](../../../wave3_trade.go#L1302-L1458)) | Migrate me: `needs-primitive:array-dedupe-merge` |
-| `html` | `trade-gov-csl` | hosts: `www.trade.gov, trade.gov` | `legacy/trade_gov_csl_html` ([wave3TradeExtractScreeningPortalHTML](../../../wave3_trade.go#L72-L146)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `trade-gov-csl` | hosts: `data.trade.gov, api.trade.gov`, prefix: `/consolidated_screening_list/` | `legacy/trade_gov_csl_json` ([wave3TradeFormatTradeGovCSLJSON](../../../wave3_trade.go#L1201-L1357)) | Migrate me: `needs-primitive:array-dedupe-merge` — Emits typed string-slice programs[], addresses[], and alt_names[] on Consolidated Screening List entries. |
+| `html` | `trade-gov-csl` | hosts: `www.trade.gov, trade.gov` | `legacy/trade_gov_csl_html` ([wave3TradeExtractScreeningPortalHTML](../../../wave3_trade.go#L72-L146)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Trade.gov CSL JSON twin); shares wave3TradeExtractScreeningPortalHTML fallback helper. |
 
 ## Fixtures & Testing
 

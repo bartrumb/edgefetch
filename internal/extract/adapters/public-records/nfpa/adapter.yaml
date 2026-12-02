@@ -21,3 +21,4 @@ htmlRoutes:
         - en
         - data
         - standard_items
+    justification: "Recursively walks Sitecore JSS #__NEXT_DATA__ placeholders component trees with case-insensitive field normalization."

@@ -14,10 +14,57 @@ exampleUrls:
 htmlRoutes:
   - id: faa-registry
     match:
-      hosts:
-        - registry.faa.gov
+      hosts: [ registry.faa.gov ]
       pathPrefix: /aircraftinquiry/search/
-      excludeSegmentSuffixes:
-        - .asp
+      excludeSegmentSuffixes: [ .asp ]
       exactSegments: false
-    uses: legacy/faa_registry_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        extraNotFoundSubstrings: [ "no aircraft found" ]
+        requireVars: [ aircraftTitle ]
+      source:
+        kind: html
+      vars:
+        rawN: { queryParams: [ NNumberTxt ], upper: true, stripPrefix: N, trim: true }
+        nNumber: { template: "N{rawN}", whenVars: [ rawN ] }
+        serial: { cssText: [ 'td[data-label="Serial Number"]' ] }
+        status: { cssText: [ 'td[data-label="Status"]' ] }
+        mfr: { cssText: [ 'td[data-label="Manufacturer Name"]' ] }
+        model: { cssText: [ 'td[data-label="Model"]' ] }
+        mfrYear: { cssText: [ 'td[data-label="Mfr Year"]' ] }
+        aircraftType: { cssText: [ 'td[data-label="Aircraft Type"]' ] }
+        engineType: { cssText: [ 'td[data-label="Engine Type"]' ] }
+        regName: { cssText: [ 'td[data-label="Name"]' ] }
+        modeS: { cssText: [ 'td[data-label="Mode S Code (Base 16 / Hex)"]' ] }
+        mfrModel: { template: "{mfr} {model}", whenVars: [ mfr, model ] }
+        aircraftTitle: { coalesceVars: [ mfrModel, mfr, model, serial ] }
+        title: { template: "{nNumber} — {aircraftTitle}", whenVars: [ nNumber, aircraftTitle ], fallbackVar: aircraftTitle }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: N-Number, template: "`{nNumber}`", whenVar: nNumber }
+          - { label: Serial Number, template: "{serial}", whenVar: serial }
+          - { label: Status, template: "{status}", whenVar: status }
+          - { label: Manufacturer Name, template: "{mfr}", whenVar: mfr }
+          - { label: Model, template: "{model}", whenVar: model }
+          - { label: Mfr Year, template: "{mfrYear}", whenVar: mfrYear }
+          - { label: Aircraft Type, template: "{aircraftType}", whenVar: aircraftType }
+          - { label: Engine Type, template: "{engineType}", whenVar: engineType }
+          - { label: Name, template: "{regName}", whenVar: regName }
+          - { label: "Mode S Code (Base 16 / Hex)", template: "{modeS}", whenVar: modeS }
+        linkTemplates: [ "{requestUrl}" ]
+        recordFields:
+          source: faa-registry
+          url: "{requestUrl}"
+          nNumber: "{nNumber}"
+          serialNumber: "{serial}"
+          status: "{status}"
+          manufacturer: "{mfr}"
+          model: "{model}"
+          aircraftType: "{aircraftType}"
+          engineType: "{engineType}"
+          registrantName: "{regName}"
+          modeSHex: "{modeS}"
+        pagination: { defaultTotal: 1 }

@@ -20,7 +20,7 @@ Universal extractor for CivicPlus CivicEngage /AgendaCenter, /DocumentCenter, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `civicplus` | prefix: `/AgendaCenter` \| prefix: `/DocumentCenter` \| equals: `/CivicAlerts.aspx` | `legacy/civicplus_agenda_html` ([round2RunCivicPlusAgenda](../../../round2_platforms_html.go#L101-L220)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `civicplus` | prefix: `/AgendaCenter` \| prefix: `/DocumentCenter` \| equals: `/CivicAlerts.aspx` | `legacy/civicplus_agenda_html` ([round2RunCivicPlusAgenda](../../../round2_platforms_html.go#L101-L220)) | Migrate me: `needs-primitive:html-table-kv` — Stateful multi-category AgendaCenter tr.catAgendaRow + td.downloads link classifier with DocumentCenter/CivicAlerts fallback. |
 
 ## Fixtures & Testing
 

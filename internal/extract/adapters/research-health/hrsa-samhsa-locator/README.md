@@ -18,7 +18,7 @@ SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hrsa-samhsa-locator` | hosts: `findtreatment.gov, www.findtreatment.gov`, prefix: `/locator/exportsAsJson/` | `legacy/samhsa_locator_json` ([wave2cHTFormatSAMHSALocatorJSON](../../../wave2c_health_transport.go#L1884-L1997)) | Migrate me: `needs-primitive:number-format` |
+| `twin` | `hrsa-samhsa-locator` | hosts: `findtreatment.gov, www.findtreatment.gov`, prefix: `/locator/exportsAsJson/` | `legacy/samhsa_locator_json` ([wave2cHTFormatSAMHSALocatorJSON](../../../wave2c_health_transport.go#L1878-L1991)) | Migrate me: `needs-primitive:number-format` |
 | `html` | `hrsa-samhsa-locator` | hosts: `data.hrsa.gov, findahealthcenter.hrsa.gov, findtreatment.gov, www.findtreatment.gov` | `legacy/hrsa_samhsa_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing

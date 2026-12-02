@@ -25,3 +25,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/fema_openfema_json
+    justification: "Dynamically resolves metadata.entityname to index arbitrary top-level OpenFEMA dataset array keys in wave2cScienceFormatFemaOpenFemaJSON."

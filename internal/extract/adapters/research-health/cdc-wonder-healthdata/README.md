@@ -20,8 +20,8 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1710-L1880)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1710-L1880)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1704-L1874)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1704-L1874)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `cdc-wonder-healthdata` | hosts: `wonder.cdc.gov, healthdata.gov, www.healthdata.gov` | `legacy/cdc_wonder_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` |
 
 ## Fixtures & Testing

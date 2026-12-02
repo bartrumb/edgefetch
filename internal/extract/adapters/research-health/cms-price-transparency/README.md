@@ -21,12 +21,12 @@ Universal engine for hospital /cms-hpt.txt discovery files, bounded Range-stream
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cms-price-transparency#twin-0` | equals: `/cms-hpt.txt` | `legacy/cms_hpt_txt` ([wave3K2FormatCMSHPTTxt](../../../wave3_regulators_health.go#L1767-L1910)) | `needs-code:custom-markup-parser` |
-| `twin` | `cms-price-transparency#twin-1` | `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L270-L323)) | `needs-code:streaming-partial-json` |
-| `twin` | `cms-price-transparency#twin-2` | `*` | `legacy/cms_mrf_csv` ([wave3K2FormatCMSArchiveDoc](../../../wave3_regulators_health.go#L1744-L1765)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `twin` | `cms-price-transparency#twin-3` | hosts: `transparency-in-coverage.uhc.com`, prefix: `/api/v1/uhc/blobs` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L270-L323)) | `needs-code:streaming-partial-json` |
-| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L270-L323)) | `needs-code:streaming-partial-json` |
-| `html` | `cms-price-transparency` | `*` | `legacy/cms_price_transparency_html` ([wave3K2ExtractCMSPriceHTML](../../../wave3_regulators_health.go#L2434-L2459)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `cms-price-transparency#twin-0` | equals: `/cms-hpt.txt` | `legacy/cms_hpt_txt` ([wave3K2FormatCMSHPTTxt](../../../wave3_regulators_health.go#L1398-L1541)) | `needs-code:custom-markup-parser` |
+| `twin` | `cms-price-transparency#twin-1` | `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L267-L314)) | `needs-code:streaming-partial-json` |
+| `twin` | `cms-price-transparency#twin-2` | `*` | `legacy/cms_mrf_csv` ([wave3K2FormatCMSArchiveDoc](../../../wave3_regulators_health.go#L1375-L1396)) | Migrate me: `needs-primitive:csv-tsv-table` |
+| `twin` | `cms-price-transparency#twin-3` | hosts: `transparency-in-coverage.uhc.com`, prefix: `/api/v1/uhc/blobs` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L267-L314)) | `needs-code:streaming-partial-json` |
+| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L267-L314)) | `needs-code:streaming-partial-json` |
+| `html` | `cms-price-transparency` | `*` | `legacy/cms_price_transparency_html` ([wave3K2ExtractCMSPriceHTML](../../../wave3_regulators_health.go#L2065-L2090)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

@@ -30,6 +30,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/civicclerk_json
+    justification: "Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON."
 
   - match:
       hostSubdomain:
@@ -54,6 +55,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/civicclerk_json
+    justification: "Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON."
 
   - match:
       hostSubdomain:
@@ -74,9 +76,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/civicclerk_json
+    justification: "Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON."
 
 htmlRoutes:
   - id: civicclerk
     match:
       exactSegments: false
     uses: legacy/civicclerk_html
+    justification: Twin-primary adapter (default.json tests CivicClerk OData twin); HTML portal guard lacks dedicated HTML fixture.

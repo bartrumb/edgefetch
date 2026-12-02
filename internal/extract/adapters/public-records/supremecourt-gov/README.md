@@ -19,7 +19,7 @@ Robots-enforced HTML adapter for Supreme Court slip opinions, public docket file
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `supremecourt-gov` | prefix: `/opinions/` \| prefix: `/docket/` \| prefix: `/orders/` | `legacy/supremecourt_html` ([wave2cLawRunSupremecourtHTML](../../../wave2c_law.go#L2804-L2826)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `supremecourt-gov` | prefix: `/opinions/` \| prefix: `/docket/` \| prefix: `/orders/` | `legacy/supremecourt_html` ([wave2cLawRunSupremecourtHTML](../../../wave2c_law.go#L2804-L2826)) | Migrate me: `needs-primitive:html-table-kv` — 3-mode dispatcher across docket #proceedings multi-anchor cells, slip-opinion data-bs-content summaries, and .column2 order lists. |
 
 ## Fixtures & Testing
 

@@ -20,7 +20,7 @@ Extracts electric-bicycle state legislation and statutory definitions from NCSL 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `e-bike-state-laws` | `*` | `legacy/e_bike_state_laws_html` ([wave3CyclingExtractEBikeStateLawsHTML](../../../wave3_cycling_oems.go#L1944-L2051)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `e-bike-state-laws` | `*` | `legacy/e_bike_state_laws_html` ([wave3CyclingExtractEBikeStateLawsHTML](../../../wave3_cycling_oems.go#L1944-L2051)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

@@ -28,6 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/dol_enforcement_json
+    justification: "Emits typed numeric float64/int penalty and violation counts (backWagesUsd, currentPenaltyUsd, flsaViolations) in records[]."
 
 htmlRoutes:
   - id: dol-enforcement
@@ -39,3 +40,4 @@ htmlRoutes:
         - dol.gov
       exactSegments: false
     uses: legacy/dol_enforcement_html
+    justification: Twin-primary adapter (default.json tests DOL Enforcement JSON twin); HTML agency fallback lacks dedicated HTML fixture.

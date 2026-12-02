@@ -18,7 +18,7 @@ Unpacks Sitecore JSS __NEXT_DATA__ storefront-main placeholders (PageTitle, Cont
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `nfpa` | `*` | `legacy/sitecore_jss_html` ([runSitecoreJSSHTMLExtractorDeclHTML](../../../m4_extractors.go#L1973-L2174)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `nfpa` | `*` | `legacy/sitecore_jss_html` ([runSitecoreJSSHTMLExtractorDeclHTML](../../../m4_extractors.go#L1973-L2174)) | `needs-code:complex-graph-or-state-machine` — Recursively walks Sitecore JSS #__NEXT_DATA__ placeholders component trees with case-insensitive field normalization. |
 
 ## Fixtures & Testing
 

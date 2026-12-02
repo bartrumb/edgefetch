@@ -30,6 +30,7 @@ routes:
       auth_mode: key
       maxBytes: 1048576
     uses: legacy/usps_addresses_json
+    justification: "Requires USPS OAuth bearer token and preserves exact multi-part street/secondary spacing in USPS v3 address titles."
 
 htmlRoutes:
   - id: usps-addresses
@@ -38,3 +39,4 @@ htmlRoutes:
         - developers.usps.com
       exactSegments: false
     uses: legacy/usps_docs_html
+    justification: Twin-primary adapter (default.json tests USPS v3 API twin); shares wave3K2ExtractPortalDocsHTML fallback helper.

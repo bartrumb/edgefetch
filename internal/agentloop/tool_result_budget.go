@@ -41,9 +41,9 @@ const (
 
 // ToolResultBudget configures the per-result and per-step caps. Zero fields take the package defaults.
 type ToolResultBudget struct {
-	MaxChars     int
-	MaxLines     int
-	MaxStepChars int
+	MaxChars     int `json:"maxChars,omitempty"`
+	MaxLines     int `json:"maxLines,omitempty"`
+	MaxStepChars int `json:"maxStepChars,omitempty"`
 }
 
 func (b ToolResultBudget) normalized() ToolResultBudget {
@@ -74,14 +74,14 @@ func ToolResultKindFor(toolName string, ok bool) ToolResultKind {
 
 // ToolResultInput is one tool result destined for an LLM `tool` message.
 type ToolResultInput struct {
-	ToolName string
-	OK       bool
+	ToolName string `json:"toolName"`
+	OK       bool   `json:"ok"`
 	// Kind overrides ToolResultKindFor when non-empty.
-	Kind ToolResultKind
+	Kind ToolResultKind `json:"kind,omitempty"`
 	// Content is the raw SummaryForLLM text.
-	Content string
+	Content string `json:"content"`
 	// ArtifactID, when set, is the stored full output the model can page with read_artifact.
-	ArtifactID string
+	ArtifactID string `json:"artifactId,omitempty"`
 }
 
 func (in ToolResultInput) kind() ToolResultKind {

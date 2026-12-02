@@ -147,6 +147,7 @@ export const UNTRUSTED_REMOTE_PARAM_PREFIX = '[UNTRUSTED_REMOTE_PARAM] ';
 
 const MAX_IN_MEMORY_AGENT_RUNS = 256;
 const AGENT_RUN_TTL_MS = 24 * 60 * 60_000;
+const AGENT_INTERACT_SESSION_TTL_MS = 3 * 60_000;
 const inMemoryAgentRuns = new Map<string, AgentRunRecord>();
 const cancelledAgentIds = new Set<string>();
 const activeAgentRunsByUser = new Map<string, number>();
@@ -913,6 +914,27 @@ export async function startOrExecuteAgentCall(params: {
 
       const isCancelled = () => cancelledAgentIds.has(record.id) || record.status === 'cancelled';
 
+      let activeInteractSession: { sessionId: string; url: string; expiresAt: number } | null = null;
+      const closeActiveInteractSession = async () => {
+        const current = activeInteractSession;
+        activeInteractSession = null;
+        if (!current) return;
+        await executeInteractCall({
+          payload: {
+            sessionId: current.sessionId,
+            closeSession: true,
+            ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
+          },
+          env: zeroDataRetention ? {} : env,
+          executeHubFetch,
+          selfHost,
+          principal,
+          userId,
+          ...(sessionSigningSecret ? { sessionSigningSecret } : {}),
+          source: `agent:${principal}:interact`,
+        }).catch(() => undefined);
+      };
+
       const executeSingleTool = async (
         toolName: string,
         args: Record<string, unknown>,
@@ -1124,9 +1146,18 @@ export async function startOrExecuteAgentCall(params: {
         }
 
         if (toolName === 'interact_browser') {
-          const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
-          if (!isUrlAllowedByConstraint(targetUrl, seedUrls, strictConstrainToURLs)) {
+          const rawTargetUrl = typeof args.url === 'string' ? args.url.trim() : '';
+          if (activeInteractSession && Date.now() >= activeInteractSession.expiresAt) {
+            await closeActiveInteractSession();
+          }
+          if (rawTargetUrl && !isUrlAllowedByConstraint(rawTargetUrl, seedUrls, strictConstrainToURLs)) {
             return { ok: false, summaryForLlm: JSON.stringify({ error: 'url_outside_strict_constraint', allowedUrls: seedUrls }) };
+          }
+          if (!rawTargetUrl && !activeInteractSession) {
+            return {
+              ok: false,
+              summaryForLlm: JSON.stringify({ error: 'missing_url', message: 'url is required on the first interact_browser call.' }),
+            };
           }
           if (record.pagesRead >= record.maxPages) {
             return { ok: false, budgetExhausted: true, summaryForLlm: JSON.stringify({ error: 'maxPages budget reached' }) };
@@ -1134,12 +1165,18 @@ export async function startOrExecuteAgentCall(params: {
           const filteredActions = Array.isArray(args.actions)
             ? callCoreWasm<{ actions: Array<Record<string, unknown>> }>('agent_filter_browser_actions', { actions: args.actions }).actions
             : [];
+          const hasActiveSession = activeInteractSession !== null;
+          const sendUrl =
+            hasActiveSession && (!rawTargetUrl || rawTargetUrl === activeInteractSession!.url) ? '' : rawTargetUrl;
+          const effectiveUrl = rawTargetUrl || activeInteractSession?.url || '';
           record.pagesRead++;
           return withToolSpan(async (toolSpan) => {
             const iTracer = getLoopTracer();
             const iOut = await executeInteractCall({
               payload: {
-                url: targetUrl,
+                ...(sendUrl ? { url: sendUrl } : {}),
+                ...(hasActiveSession ? { sessionId: activeInteractSession!.sessionId } : {}),
+                keepSession: true,
                 actions: filteredActions,
                 formats: ['markdown'],
                 ...(zeroDataRetention || record.visibility === 'private' ? { visibility: 'private' as const } : {}),
@@ -1155,12 +1192,24 @@ export async function startOrExecuteAgentCall(params: {
             });
             const md = typeof iOut.body.markdown === 'string' ? iOut.body.markdown : '';
             const title = (iOut.body.metadata as { title?: string } | undefined)?.title;
-            toolSpan?.setAttribute('url.full', sanitizeUrlForSpan(targetUrl));
+            const finalUrl = typeof iOut.body.finalUrl === 'string' && iOut.body.finalUrl ? iOut.body.finalUrl : effectiveUrl;
+            const returnedSid = typeof iOut.body.sessionId === 'string' && iOut.body.sessionId ? iOut.body.sessionId : undefined;
+            if (iOut.status === 200 && returnedSid) {
+              activeInteractSession = {
+                sessionId: returnedSid,
+                url: finalUrl,
+                expiresAt: Date.now() + AGENT_INTERACT_SESSION_TTL_MS,
+              };
+            }
+            const actionResults = Array.isArray(iOut.body.actions)
+              ? (iOut.body.actions as Array<Record<string, unknown>>)
+              : [];
+            toolSpan?.setAttribute('url.full', sanitizeUrlForSpan(finalUrl));
             toolSpan?.setAttribute('http.response.status_code', iOut.status);
             if (iOut.status !== 200) toolSpan?.setStatus(false, `interact_http_${iOut.status}`);
-            if (iOut.status === 200 && md) {
-              addSource(targetUrl, title, iOut.via);
-              gatheredEvidence.push({ url: targetUrl, ...(title ? { title } : {}), markdown: md.slice(0, 12_000) });
+            if (iOut.status === 200 && md && finalUrl) {
+              addSource(finalUrl, title, iOut.via);
+              gatheredEvidence.push({ url: finalUrl, ...(title ? { title } : {}), markdown: md.slice(0, 12_000) });
             }
             pushSpan({
               kind: 'tool_call',
@@ -1168,10 +1217,20 @@ export async function startOrExecuteAgentCall(params: {
               status: iOut.status === 200 ? 'ok' : 'error',
               startedAt: t0,
               durationMs: Date.now() - t0,
-              input: { url: targetUrl },
+              input: {
+                ...(rawTargetUrl ? { url: rawTargetUrl } : {}),
+                resumed: hasActiveSession,
+              },
               outputPreview: { status: iOut.status, chars: md.length },
             });
-            return { ok: iOut.status === 200, summaryForLlm: iOut.status === 200 ? md.slice(0, 6_000) : JSON.stringify(iOut.body) };
+            if (iOut.status !== 200) {
+              return { ok: false, summaryForLlm: JSON.stringify(iOut.body) };
+            }
+            const { summary } = callCoreWasm<{ summary: string }>('agent_format_interact_summary', {
+              markdown: md,
+              actionResults,
+            });
+            return { ok: true, summaryForLlm: summary };
           });
         }
 
@@ -1622,8 +1681,17 @@ export async function startOrExecuteAgentCall(params: {
                 return stepTracer ? stepTracer.run(runTool) : runTool();
               }),
             );
-            for (const { tc, out } of toolOutputs) {
-              messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content: out.summaryForLlm });
+            const { capped } = callCoreWasm<{ capped: string[] }>('agent_cap_tool_results', {
+              results: toolOutputs.map(({ tc, out }) => ({
+                toolName: tc.name,
+                ok: out.ok,
+                content: out.summaryForLlm,
+              })),
+              budget: {},
+            });
+            for (let idx = 0; idx < toolOutputs.length; idx++) {
+              const { tc, out } = toolOutputs[idx]!;
+              messages.push({ role: 'tool', toolCallId: tc.id, name: tc.name, content: capped[idx] ?? out.summaryForLlm });
               if (out.budgetExhausted) hitBudget = true;
             }
             await persistAgentRun(record, env.META);
@@ -1880,6 +1948,8 @@ export async function startOrExecuteAgentCall(params: {
           durationMs: 0,
           outputPreview: { error: record.error },
         });
+      } finally {
+        await closeActiveInteractSession();
       }
 
       record.finishedAt = Date.now();

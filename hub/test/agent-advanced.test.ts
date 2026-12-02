@@ -7147,3 +7147,182 @@ test('search health: stable error codes, a trace in every response, an open circ
   assert.ok((cheap.body.trace as Array<{ step: string; code?: string }>).some((t) => t.step === 'brave' && t.code === 'budget_exceeded'));
   assert.equal(typeof cheap.body.costUsd, 'number');
 });
+
+test('B2: /v1/agent interact_browser keeps one browser session across steps, shows observe refs, clicks by ref, and closes session', async () => {
+  const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
+  const llmRequests: Array<{ tools?: Array<Record<string, unknown>>; messages?: Array<Record<string, unknown>> }> = [];
+  let llmStep = 0;
+
+  const res = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'Open https://app.example.com/pricing, click annual billing, and state the annual price.',
+      urls: ['https://app.example.com/pricing'],
+      maxSteps: 5,
+    },
+    env: {
+      EDGEFETCH_LLM_PROVIDER: 'openai',
+      EDGEFETCH_LLM_API_KEY: 'sk-test-b2-key',
+      EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
+    },
+    llmFetchFn: async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+        tools?: Array<Record<string, unknown>>;
+        messages?: Array<Record<string, unknown>>;
+      };
+      llmRequests.push(parsed);
+      llmStep++;
+      if (llmStep === 1) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                tool_calls: [
+                  {
+                    id: 'call_b2_1',
+                    type: 'function',
+                    function: {
+                      name: 'interact_browser',
+                      arguments: JSON.stringify({
+                        url: 'https://app.example.com/pricing',
+                        actions: [{ type: 'observe' }],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      if (llmStep === 2) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                tool_calls: [
+                  {
+                    id: 'call_b2_2',
+                    type: 'function',
+                    function: {
+                      name: 'interact_browser',
+                      arguments: JSON.stringify({
+                        actions: [{ type: 'click', ref: 2 }],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return Response.json({
+        choices: [{ message: { role: 'assistant', content: 'Annual billing is $240/year.' } }],
+      });
+    },
+    executeHubFetch: async (_target, body, site) => {
+      const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
+      const req = call.requests?.[0] ?? {};
+      hubDispatches.push({ ...(site ? { site } : {}), req });
+      const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
+      if (interact.closeSession === true) {
+        return {
+          status: 200,
+          via: 'agent:site-x86',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id ?? 'interact-1', status: 200, outcome: 'ok', sessionId: interact.sessionId }],
+          }),
+        };
+      }
+      if (hubDispatches.length === 1) {
+        const longTail = Array.from({ length: 230 }, (_, i) => `<p>Row ${i + 1}</p>`).join('\n');
+        return {
+          status: 200,
+          via: 'agent:site-x86',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: req.id ?? 'interact-1',
+                url: 'https://app.example.com/pricing',
+                finalUrl: 'https://app.example.com/pricing',
+                status: 200,
+                outcome: 'ok',
+                rendered: true,
+                sessionId: 'efsess_worker_b2',
+                body: `<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>Monthly: $29/mo</p>${longTail}</main></body></html>`,
+                actionResults: [
+                  {
+                    index: 0,
+                    type: 'observe',
+                    elementCount: 2,
+                    elements: '[1] link "Home" -> /\n[2] button "Show annual billing"',
+                  },
+                ],
+              },
+            ],
+          }),
+        };
+      }
+      return {
+        status: 200,
+        via: 'agent:site-x86',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: req.id ?? 'interact-1',
+              url: 'https://app.example.com/pricing',
+              finalUrl: 'https://app.example.com/pricing',
+              status: 200,
+              outcome: 'ok',
+              rendered: true,
+              sessionId: 'efsess_worker_b2',
+              body: '<html><head><title>Pricing</title></head><body><main><h1>Pricing</h1><p>Annual: $240/year</p></main></body></html>',
+              actionResults: [{ index: 0, type: 'click', ref: 2, dispatch: 'trusted', domChanged: true }],
+            },
+          ],
+        }),
+      };
+    },
+  });
+
+  assert.equal(res.status, 200);
+  assert.match(String(res.body.markdown ?? ''), /\$240\/year/);
+
+  // Verify interact_browser schema exposes observe and ref.
+  const interactTool = (llmRequests[0]?.tools ?? []).find(
+    (t) => ((t.function as Record<string, unknown> | undefined)?.name ?? t.name) === 'interact_browser',
+  );
+  assert.ok(interactTool, 'interact_browser tool must be present');
+  const toolStr = JSON.stringify(interactTool);
+  assert.match(toolStr, /"observe"/);
+  assert.match(toolStr, /"ref"/);
+
+  // Verify step 2 LLM received the observe element list budgeted by tool_result_budget.go.
+  const step2ToolMsg = (llmRequests[1]?.messages ?? []).find((m) => m.role === 'tool');
+  assert.ok(step2ToolMsg, 'step 2 must receive tool result');
+  assert.match(String(step2ToolMsg.content ?? ''), /Interactive elements \(observe\):/);
+  assert.match(String(step2ToolMsg.content ?? ''), /\[2\] button "Show annual billing"/);
+  assert.match(String(step2ToolMsg.content ?? ''), /\[truncated:/);
+
+  // Verify 3 dispatches: step 1 observe (keepSession=true), step 2 click ref=2 on same session (url=''), step 3 closeSession=true.
+  assert.equal(hubDispatches.length, 3);
+  const d1 = hubDispatches[0]!.req.interact as Record<string, unknown>;
+  assert.equal(hubDispatches[0]!.req.url, 'https://app.example.com/pricing');
+  assert.equal(d1.keepSession, true);
+  assert.equal(d1.sessionId, undefined);
+
+  const d2 = hubDispatches[1]!.req.interact as Record<string, unknown>;
+  assert.equal(hubDispatches[1]!.site, 'site-x86');
+  assert.equal(hubDispatches[1]!.req.url, '');
+  assert.equal(d2.sessionId, 'efsess_worker_b2');
+  assert.equal(d2.keepSession, true);
+  assert.equal((d2.actions as Array<Record<string, unknown>>)[0]?.type, 'click');
+  assert.equal((d2.actions as Array<Record<string, unknown>>)[0]?.ref, 2);
+
+  const d3 = hubDispatches[2]!.req.interact as Record<string, unknown>;
+  assert.equal(hubDispatches[2]!.site, 'site-x86');
+  assert.equal(d3.sessionId, 'efsess_worker_b2');
+  assert.equal(d3.closeSession, true);
+});

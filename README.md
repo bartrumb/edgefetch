@@ -173,7 +173,7 @@ On Linux, Chromium namespace sandboxing is probed at startup and **fails closed*
 
 ### Option B: Home Assistant OS Add-on (`addon/`)
 
-Install from the Home Assistant Add-on Store button above (`slug: "edgefetch"`, images `ghcr.io/bartrumb/edgefetch-addon-{arch}` for `amd64` and `aarch64`), set `hub_url`, `agent_token`, and `site_id`, and start the add-on. **Home Assistant Protection Mode stays ON** (`hassio_api: false`, `homeassistant_api: false`, `host_network: false`); heavy headless browser rendering is delegated cleanly to sandboxed Docker (`edgefetch-agent:2.7.7` with `chromium-sandbox.json`) or native desktop/VM worker nodes in your fleet.
+Install from the Home Assistant Add-on Store button above (`slug: "edgefetch"`, images `ghcr.io/bartrumb/edgefetch-addon-{arch}` for `amd64` and `aarch64`). Choose `mode: worker` (default outbound-only worker node for `https://hub.example.com`, zero inbound ports) or `mode: hub` (self-hosted local Go Hub stored in `/data/hub` with automatic Supervisor discovery). **Home Assistant Protection Mode stays ON** (`host_network: false`, AppArmor confined, irreversible `65532:65532` drop for worker fetches). See **[Home Assistant](#home-assistant)** below and the **[Home Assistant Guide](https://edgefetch.dev/guides/home-assistant/)**.
 
 > **Upgrading from pre-`v2.7.2` (`EdgeFetch Fat`):** In `v2.7.2`, the Home Assistant add-on slug changed from `edgefetch_fat` to `edgefetch`. Because Home Assistant Supervisor keys installed add-ons by slug, existing pre-`v2.7.2` users should open **Settings → Add-ons → Add-on Store**, click **⋮ → Check for updates**, install **EdgeFetch**, copy over `hub_url`, `agent_token`, and `site_id`, start **EdgeFetch**, and uninstall the retired *EdgeFetch Fat* entry.
 
@@ -193,6 +193,20 @@ edgefetch keygen-bot-auth
 EDGEFETCH_CALLER_TOKEN="<32-char-secret>" EDGEFETCH_AGENT_TOKEN="<32-char-secret>" \
   edgefetch --mode=hub --addr=0.0.0.0:8080
 ```
+
+---
+
+## Home Assistant
+
+EdgeFetch integrates with Home Assistant as both a thin custom integration and an AppArmor-confined Home Assistant OS add-on — complementing Home Assistant's built-in CSS Scrape integration with **491 declarative site adapters**, strict `robots.txt` / `Content-Signal` enforcement, and untrusted-content boundaries for LLM agents:
+
+- **Home Assistant Custom Integration (Marketplace):** Connects Home Assistant to any EdgeFetch Hub (`https://hub.example.com` or the local add-on via one-click Supervisor discovery), exposing:
+  - **AI-assistant LLM tools** (`web_search`, `read_web_page`, `extract_passages`) selectable on any Assist conversation agent (OpenAI, Anthropic, Google, Ollama), wrapped with untrusted-web-content boundaries;
+  - **Data-returning actions** (`edgefetch.search`, `edgefetch.scrape`, `edgefetch.extract`, `edgefetch.catalog`) for automations and scripts;
+  - **Watched-page subentry sensors** tracking structured adapter fields, `records[0].price`, or `jsonFilter` paths on a polite `>= 15m` interval, plus hub connectivity and optional `admin-read` connected-nodes diagnostics.
+- **Home Assistant OS Add-on (`addon/`):** Supports both `mode: worker` (default — outbound-only residential worker node dialing `wss://hub.example.com/agent/ws` with zero inbound ports) and `mode: hub` (self-hosted local Go Hub persisted in `/data/hub` on internal Supervisor port `8080` with one-click Supervisor discovery).
+
+Full setup, configuration options, and automation examples: **[https://edgefetch.dev/guides/home-assistant/](https://edgefetch.dev/guides/home-assistant/)**.
 
 ---
 
@@ -230,6 +244,7 @@ Full extraction benchmark tables: **[bench/RESULTS.md](bench/RESULTS.md)**.
 - **Extraction & Token-Efficiency Benchmarks:** **[bench/RESULTS.md](bench/RESULTS.md)**
 - **Declarative YAML Site Adapter Guide (`486` manifests):** **[docs/ADAPTERS.md](docs/ADAPTERS.md)**
 - **Operations, OTLP Tracing, HA Mesh & MCP Reference:** **[docs/USAGE.md](docs/USAGE.md)**
+- **Home Assistant Integration & OS Add-on Guide:** **[https://edgefetch.dev/guides/home-assistant/](https://edgefetch.dev/guides/home-assistant/)**
 - **Hub ↔ Go Worker Wire Protocol:** **[docs/PROTOCOL.md](docs/PROTOCOL.md)**
 - **Go Concurrency & Internals:** **[docs/INTERNALS.md](docs/INTERNALS.md)**
 - **Bot, WAF & MCP Registry Guide:** **[docs/REGISTRATION.md](docs/REGISTRATION.md)**

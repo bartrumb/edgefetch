@@ -171,6 +171,8 @@ jobs:
           test -n "$cfg_ver" && test "$cfg_ver" = "$agent_ver" && test "$cfg_ver" = "$hub_ver" && test "$mcp_ver" = "$cfg_ver" && test "$mcp_pkg" = "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}"
       - run: npm run adapter:check
       - run: npm run psl:check
+      - name: Check WASM startup linear memory budget (warn > 11.75 MiB, fail > 12.00 MiB)
+        run: npm run wasm:check-budget
       - run: npm run adapter:test
       - name: Prebuild the Go packages the Hub suite shells out to
         # Round 8/9 Go/TS parity tests run `go test ./internal/extract` mid-suite. On a build-cache miss (any change under

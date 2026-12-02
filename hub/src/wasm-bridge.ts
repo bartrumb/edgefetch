@@ -46,6 +46,53 @@ export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_IO_BYTES = WASM_EVICT_IN_BYTES;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
+export const WASM_STARTUP_WARN_BYTES = Math.round(11.75 * 1024 * 1024); // 12,320,768 B (11.75 MiB)
+export const WASM_STARTUP_HARD_LIMIT_BYTES = 12 * 1024 * 1024; // 12,582_912 B (12.00 MiB)
+
+export interface WasmStartupMemoryCheck {
+  status: 'ok' | 'warn' | 'fail';
+  initialMemoryBytes: number;
+  mib: string;
+  headroomKiB: string;
+  message: string;
+  githubActionsAnnotation: string | null;
+}
+
+export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): WasmStartupMemoryCheck {
+  const mib = (initialMemoryBytes / (1024 * 1024)).toFixed(2);
+  const headroomKiB = ((WASM_STARTUP_HARD_LIMIT_BYTES - initialMemoryBytes) / 1024).toFixed(1);
+  if (initialMemoryBytes > WASM_STARTUP_HARD_LIMIT_BYTES) {
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.`;
+    return {
+      status: 'fail',
+      initialMemoryBytes,
+      mib,
+      headroomKiB,
+      message: msg,
+      githubActionsAnnotation: `::error title=WASM Startup Memory Budget Exceeded::${msg}`,
+    };
+  }
+  if (initialMemoryBytes > WASM_STARTUP_WARN_BYTES) {
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 11.75 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 12.00 MiB ceiling).`;
+    return {
+      status: 'warn',
+      initialMemoryBytes,
+      mib,
+      headroomKiB,
+      message: msg,
+      githubActionsAnnotation: `::warning title=WASM Startup Memory Headroom Low::${msg}`,
+    };
+  }
+  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), ${headroomKiB} KiB headroom below 12.00 MiB ceiling (warn > 11.75 MiB).`;
+  return {
+    status: 'ok',
+    initialMemoryBytes,
+    mib,
+    headroomKiB,
+    message: msg,
+    githubActionsAnnotation: null,
+  };
+}
 const EXACT_UTF8_ENCODE_THRESHOLD_CHARS = 524_288;
 
 export class WasmInputBudgetExceededError extends Error {

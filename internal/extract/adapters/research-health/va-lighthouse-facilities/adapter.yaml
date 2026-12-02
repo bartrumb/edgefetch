@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: VA Lighthouse Facilities API (#294)
+id: va-lighthouse-facilities
+name: "VA Lighthouse Facilities API"
+category: research-health
+description: "U.S. Department of Veterans Affairs Lighthouse Facilities API (VA_LIGHTHOUSE_API_KEY) with www.va.gov / developer.va.gov HTML fallback."
+domains:
+  - api.va.gov
+  - sandbox-api.va.gov
+  - www.va.gov
+  - developer.va.gov
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.va.gov/services/va_facilities/v1/facilities?state=TX&per_page=5"
+  - "https://www.va.gov/boston-health-care/locations/brockton-va-medical-center"
+
+routes:
+  - match:
+      hosts:
+        - api.va.gov
+        - sandbox-api.va.gov
+      pathPrefix: /services/va_facilities/v1/facilities
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/va_facilities_json
+
+htmlRoutes:
+  - id: va-lighthouse-facilities
+    match:
+      hosts:
+        - www.va.gov
+        - developer.va.gov
+      exactSegments: false
+    uses: legacy/va_facilities_html

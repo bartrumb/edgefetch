@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: CDC WONDER & HealthData.gov (#100)
+id: cdc-wonder-healthdata
+name: CDC WONDER & HealthData.gov
+category: research-health
+description: "HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coexisting cleanly with socrata.yaml) plus CDC WONDER HTML."
+domains:
+  - healthdata.gov
+  - www.healthdata.gov
+  - wonder.cdc.gov
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://healthdata.gov/api/views/j8mb-icvb.json"
+  - "https://data.cdc.gov/api/views/9bhg-hcku.json"
+  - "https://wonder.cdc.gov/ucd-icd10.html"
+
+routes:
+  - match:
+      hosts:
+        - healthdata.gov
+        - www.healthdata.gov
+        - data.cdc.gov
+      anyOf:
+        - pathPrefix: /api/views/
+          pathSuffix: .json
+        - pathPrefix: /resource/
+          pathSuffix: .json
+        - pathEquals:
+            - /api/catalog/v1
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/cdc_healthdata_json
+
+  - match:
+      hosts:
+        - healthdata.gov
+        - www.healthdata.gov
+      minSegments: 2
+      anyOf:
+        - exactSegments: false
+          pathSegments:
+            - d
+            - param: viewId
+              charset: socrata_4x4
+              transform: lower
+        - scanSegment:
+            lastOrBeforeLiteral: about_data
+            param: viewId
+            charset: socrata_4x4
+            transform: lower
+    twin:
+      fetchUrl: "https://{host}/api/views/{viewId}.json"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/cdc_healthdata_json
+
+htmlRoutes:
+  - id: cdc-wonder-healthdata
+    match:
+      hosts:
+        - wonder.cdc.gov
+        - healthdata.gov
+        - www.healthdata.gov
+      exactSegments: false
+    uses: legacy/cdc_wonder_html

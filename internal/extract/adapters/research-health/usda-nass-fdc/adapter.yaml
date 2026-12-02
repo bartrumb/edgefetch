@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: USDA FoodData Central & NASS QuickStats (#92)
+id: usda-nass-fdc
+name: USDA FoodData Central & NASS QuickStats
+category: research-health
+description: "USDA FoodData Central REST API v1 (/fdc/v1/...) and NASS QuickStats (/api/api_GET/) adapter with Angular SPA shell guard."
+domains:
+  - quickstats.nass.usda.gov
+  - fdc.nal.usda.gov
+  - api.nal.usda.gov
+auth_mode: key
+strict_robots: true
+exampleUrls:
+  - "https://api.nal.usda.gov/fdc/v1/food/171705"
+  - "https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=3"
+  - "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA"
+
+routes:
+  - match:
+      hosts:
+        - api.nal.usda.gov
+      exactSegments: true
+      pathSegments:
+        - fdc
+        - v1
+        - food
+        - param: fdcId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "https://api.nal.usda.gov/fdc/v1/food/{fdcId}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/usda_fdc_json
+
+  - match:
+      hosts:
+        - api.nal.usda.gov
+      exactSegments: false
+      pathPrefix: /fdc/v1/foods
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/usda_fdc_json
+
+  - match:
+      hosts:
+        - quickstats.nass.usda.gov
+      exactSegments: false
+      pathEquals:
+        - /api/api_GET
+        - /api/api_GET/
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        format: JSON
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+      auth_mode: key
+    uses: legacy/usda_nass_json
+
+htmlRoutes:
+  - id: usda-nass-fdc
+    match:
+      hosts:
+        - fdc.nal.usda.gov
+      exactSegments: false
+    uses: legacy/usda_fdc_html

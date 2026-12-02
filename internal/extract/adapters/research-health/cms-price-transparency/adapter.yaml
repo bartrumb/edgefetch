@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: CMS Price Transparency (#296)
+id: cms-price-transparency
+name: "CMS Hospital & Payer Price Transparency (HPT & MRF)"
+category: research-health
+description: "Universal engine for hospital /cms-hpt.txt discovery files, bounded Range-streaming MRF JSON/CSV charge files, ZIP/gzip archive detection, and payer TiC index feeds."
+domains:
+  - stanfordhealthcare.org
+  - www.mountsinai.org
+  - nyulangone.org
+  - www.ucsfhealth.org
+  - transparency-in-coverage.uhc.com
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://stanfordhealthcare.org/cms-hpt.txt"
+  - "https://nyulangone.org/cms-hpt.txt"
+  - "https://stanfordhealthcare.org/content/dam/SHC/patientsandvisitors/pricingtransparency/946174066_stanford-health-care_standardcharges.json"
+  - "https://transparency-in-coverage.uhc.com/api/v1/uhc/blobs/"
+
+routes:
+  - match:
+      pathEquals:
+        - /cms-hpt.txt
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 524288
+    uses: legacy/cms_hpt_txt
+
+  - match:
+      pathSuffix: standardcharges.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      headers:
+        Range: "bytes=0-2097151"
+      maxBytes: 2097152
+    uses: legacy/cms_mrf_json
+
+  - match:
+      pathSuffix: standardcharges.csv
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      headers:
+        Range: "bytes=0-2097151"
+      maxBytes: 2097152
+    uses: legacy/cms_mrf_csv
+
+  - match:
+      hosts:
+        - transparency-in-coverage.uhc.com
+      pathPrefix: /api/v1/uhc/blobs
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/cms_mrf_json
+
+  - match:
+      anyOf:
+        - pathSuffix: table-of-contents.json
+        - pathSuffix: _index.json
+        - pathSuffix: -index.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      headers:
+        Range: "bytes=0-2097151"
+      maxBytes: 2097152
+    uses: legacy/cms_mrf_json
+
+htmlRoutes:
+  - id: cms-price-transparency
+    match:
+      exactSegments: false
+    uses: legacy/cms_price_transparency_html

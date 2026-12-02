@@ -18,10 +18,10 @@ Extracts scholarly papers, citation counts, authors, open-access PDFs, and autho
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `semantic-scholar#twin-0` | hosts: `api.semanticscholar.org`, prefix: `/graph/v1/` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L777-L1066)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `semantic-scholar#twin-1` | `/paper/{slug}/{paperId}` \| `/paper/{paperId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L777-L1066)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `semantic-scholar#twin-2` | `/author/{slug}/{authorId}` \| `/author/{authorId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L777-L1066)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `semantic-scholar` | hosts: `www.semanticscholar.org, semanticscholar.org` | `legacy/semantic_scholar_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L3348-L3493)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `semantic-scholar#twin-0` | hosts: `api.semanticscholar.org`, prefix: `/graph/v1/` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
+| `twin` | `semantic-scholar#twin-1` | `/paper/{slug}/{paperId}` \| `/paper/{paperId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
+| `twin` | `semantic-scholar#twin-2` | `/author/{slug}/{authorId}` \| `/author/{authorId}` | `legacy/semantic_scholar_json` ([wave3ScholarlyFormatSemanticScholarJSON](../../../wave3_scholarly.go#L756-L1045)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
+| `html` | `semantic-scholar` | hosts: `www.semanticscholar.org, semanticscholar.org` | `legacy/semantic_scholar_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Held on Go: api.semanticscholar.org rate-limits keyless recording (HTTP 429) on secondary paper/citation routes. |
 
 ## Fixtures & Testing
 

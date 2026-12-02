@@ -1,0 +1,34 @@
+{
+  "adapterId": "medicaid-nadac",
+  "mode": "twin",
+  "inputUrl": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+  "expectedFetchUrl": "https://data.medicaid.gov/api/1/metastore/schemas/dataset/items/fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+  "mockPayload": "{\"@type\":\"dcat:Dataset\",\"title\":\"NADAC (National Average Drug Acquisition Cost) 2026\",\"identifier\":\"fbb83258-11c7-47f5-8b18-5f8e79f7e704\",\"description\":\"National Average Drug Acquisition Cost (NADAC) weekly reference data for the calendar year.\",\"accessLevel\":\"public\",\"modified\":\"2026-11-30T18:07:00+00:00\",\"license\":\"https:\\/\\/www.usa.gov\\/publicdomain\\/label\\/1.0\\/\",\"publisher\":{\"@type\":\"org:Organization\",\"name\":\"data.medicaid.gov\"},\"contactPoint\":{\"fn\":\"Medicaid.gov\",\"hasEmail\":\"mailto:Medicaid.gov@cms.hhs.gov\"},\"theme\":[\"Drug Pricing and Payment\"],\"keyword\":[\"National Average Drug Acquisition Cost (NADAC)\"],\"distribution\":[{\"@type\":\"dcat:Distribution\",\"format\":\"csv\",\"downloadURL\":\"https:\\/\\/download.medicaid.gov\\/data\\/nadac-national-average-drug-acquisition-cost-12-02-2026.csv\",\"describedBy\":\"https:\\/\\/data.medicaid.gov\\/api\\/1\\/metastore\\/schemas\\/data-dictionary\\/items\\/de58d5ec-4515-494e-ae3f-620200f72989\",\"describedByType\":\"application\\/vnd.tableschema+json\"}],\"bureauCode\":[\"009:38\"],\"programCode\":[\"009:076\"]}",
+  "expectTitleIncludes": "NADAC (National Average Drug A",
+  "expectMarkdownIncludes": [
+    "NADAC (National Average Drug Acquisition Cost) 2026"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json-object",
+      "status": 200,
+      "payload": "{}"
+    },
+    {
+      "name": "api-error-envelope",
+      "status": 200,
+      "payload": "{\"error\":\"Not found\",\"status\":404}"
+    },
+    {
+      "name": "soft-404-html",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-login",
+      "status": 200,
+      "finalUrl": "https://evil-redirect.example.org/login",
+      "payload": "<html><title>Sign In</title><body>Login</body></html>"
+    }
+  ]
+}

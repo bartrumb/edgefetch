@@ -18,7 +18,7 @@ Extracts bicycle technical reference articles, gear/ISO tire crib tables, and gl
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `sheldon-brown` | `*` | `legacy/sheldon_brown_html` ([wave3CyclingExtractSheldonBrownHTML](../../../wave3_cycling_oems.go#L1619-L1702)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `sheldon-brown` | `*` | `legacy/sheldon_brown_html` ([wave3CyclingExtractSheldonBrownHTML](../../../wave3_cycling_oems.go#L1619-L1702)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke vintage HTML glossary/table extractor on sheldonbrown.com. |
 
 ## Fixtures & Testing
 

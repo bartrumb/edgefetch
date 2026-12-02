@@ -1,9 +1,8 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
-# Shared Go + TypeScript Declarative Site Adapter: AirNow Air Quality (#109)
 id: airnow
 name: AirNow Air Quality API
 category: research-health
-description: "US EPA AirNow air quality observation and forecast JSON API (API_KEY query parameter) with airnow.gov HTML fallback."
+description: US EPA AirNow air quality observation and forecast JSON API (API_KEY query parameter) with airnow.gov HTML fallback.
 domains:
   - www.airnowapi.org
   - airnowapi.org
@@ -12,9 +11,8 @@ domains:
   - docs.airnowapi.org
 auth_mode: key
 exampleUrls:
-  - "https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25"
-  - "https://www.airnow.gov/?city=Washington&state=DC&country=USA"
-
+  - https://www.airnowapi.org/aq/observation/zipCode/current/?format=application/json&zipCode=20002&distance=25
+  - https://www.airnow.gov/?city=Washington&state=DC&country=USA
 routes:
   - match:
       hosts:
@@ -30,7 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/airnow_json
-
+    justification: "Held on Go: keyed AirNow API (AIRNOW_API_KEY) and unfixtured secondary/HTML routes."
 htmlRoutes:
   - id: airnow
     match:
@@ -40,3 +38,4 @@ htmlRoutes:
         - docs.airnowapi.org
       exactSegments: false
     uses: legacy/airnow_html
+    justification: "Held on Go: keyed AirNow API (AIRNOW_API_KEY) and unfixtured secondary/HTML routes."

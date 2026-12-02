@@ -131,8 +131,7 @@ func IsWave3RegulatorsHealthHTMLMode(mode string) bool {
 // IsWave3RegulatorsHealthJSONMode reports whether mode is one of the Category K Part 2 JSON formatters (#291-#300).
 func IsWave3RegulatorsHealthJSONMode(mode string) bool {
 	switch mode {
-	case "va_facilities_json",
-		"healthcare_marketplace_json",
+	case "healthcare_marketplace_json",
 		"cms_mrf_json",
 		"medicaid_nadac_json",
 		"usps_addresses_json",
@@ -170,7 +169,7 @@ func wave3K2DefaultExtractorID(mode string) string {
 		return "gov-wordpress-newsrooms"
 	case "gsa_site_scanning_html":
 		return "gsa-site-scanning"
-	case "va_facilities_html", "va_facilities_json":
+	case "va_facilities_html":
 		return "va-lighthouse-facilities"
 	case "healthcare_gov_html", "healthcare_marketplace_json":
 		return "healthcare-gov-marketplace"
@@ -294,8 +293,6 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "va_facilities_json":
-		doc, handled = wave3K2FormatVAFacilitiesJSON(parsed, origURL)
 	case "healthcare_marketplace_json":
 		doc, handled = wave3K2FormatHealthcareMarketplaceJSON(parsed, origURL)
 	case "medicaid_nadac_json":
@@ -1029,110 +1026,6 @@ func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *
 }
 
 // ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
-
-func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	var rawFacilities []map[string]any
-	switch d := obj["data"].(type) {
-	case []any:
-		for _, el := range d {
-			if m := waveCommonAsMap(el); m != nil {
-				rawFacilities = append(rawFacilities, m)
-			}
-		}
-	case map[string]any:
-		rawFacilities = []map[string]any{d}
-	}
-	if len(rawFacilities) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, fac := range rawFacilities {
-		if len(records) >= wave3K2MaxRecords {
-			break
-		}
-		facID := wave3K2Plain(fac["id"], 64)
-		attrs := waveCommonAsMap(fac["attributes"])
-		if attrs == nil {
-			attrs = fac
-		}
-		name := wave3K2Plain(attrs["name"], 200)
-		if name == "" && facID == "" {
-			continue
-		}
-		facType := wave3K2Plain(attrs["facilityType"], 80)
-		classification := wave3K2Plain(attrs["classification"], 120)
-		website := SanitizeSchemaHTTPSURL(attrs["website"], origURL)
-		if website != "" {
-			wave3K2AddLink(&links, seen, website, origURL)
-		}
-		phone := ""
-		if ph := waveCommonAsMap(attrs["phone"]); ph != nil {
-			phone = wave3K2Plain(ph["main"], 48)
-		}
-		addrStr := ""
-		if addr := waveCommonAsMap(attrs["address"]); addr != nil {
-			if phys := waveCommonAsMap(addr["physical"]); phys != nil {
-				addrStr = strings.TrimSpace(strings.Join([]string{
-					wave3K2Plain(phys["address1"], 120),
-					wave3K2Plain(phys["city"], 64),
-					wave3K2Plain(phys["state"], 16),
-					wave3K2Plain(phys["zip"], 20),
-				}, ", "))
-				addrStr = strings.Trim(addrStr, ", ")
-			}
-		}
-		opStatus := ""
-		if osMap := waveCommonAsMap(attrs["operatingStatus"]); osMap != nil {
-			opStatus = wave3K2Plain(osMap["code"], 40)
-		}
-
-		records = append(records, map[string]any{
-			"id":             facID,
-			"name":           name,
-			"facilityType":   facType,
-			"classification": classification,
-			"address":        addrStr,
-			"phone":          phone,
-			"status":         opStatus,
-			"website":        website,
-		})
-		nameCell := escapeDeclMarkdownBrackets(name)
-		if website != "" {
-			nameCell = "[" + nameCell + "](" + website + ")"
-		}
-		rows = append(rows, []string{"`" + sanitizeDeclInlineCodeVal(facID) + "`", nameCell, wave3K2FirstNonEmpty(classification, facType), addrStr, phone, opStatus})
-	}
-
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "VA Facilities Directory"
-	if len(records) == 1 {
-		if n, ok := records[0]["name"].(string); ok && n != "" {
-			title = n
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"ID", "Facility", "Type", "Address", "Phone", "Status"}, rows),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(len(rawFacilities)),
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(len(rawFacilities) > len(records)),
-	}, true
-}
 
 func wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	// Reject unhydrated VA React locator shells when there is no rendered heading/content.

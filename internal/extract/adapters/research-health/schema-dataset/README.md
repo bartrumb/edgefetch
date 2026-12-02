@@ -18,7 +18,7 @@ Universal Schema.org extractor for Dataset and DataCatalog JSON-LD including Dat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-dataset` | `*` | `legacy/schema_dataset_html` ([wave3SchemaExtractDataset](../../../wave3_schema.go#L1143-L1291)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `schema-dataset` | `*` | `legacy/schema_dataset_html` ([wave3SchemaExtractDataset](../../../wave3_schema.go#L1143-L1291)) | Migrate me: `needs-primitive:hydration-balanced-json` — Held on Go: universal Schema.org Dataset engine resolving nested distribution[], creator, and license graphs. |
 
 ## Fixtures & Testing
 

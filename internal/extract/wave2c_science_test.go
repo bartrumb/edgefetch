@@ -44,7 +44,6 @@ func TestWave2cScienceDispatchModePredicates(t *testing.T) {
 		"noaa_ncei_cdo_json",
 		"noaa_tides_json",
 		"usgs_water_json",
-		"usgs_earthquakes_json",
 		"nasa_apis_json",
 		"epa_envirofacts_json",
 		"airnow_json",
@@ -157,13 +156,17 @@ func TestWave2cScienceUsgsNasaEpaAirNowFormatters(t *testing.T) {
 		t.Fatalf("expected CloudFront 403 HTML to be rejected by usgs_water_rdb")
 	}
 
-	// 2. USGS Earthquakes (reject out-of-range mag/coords & metadata.status>=400)
+	// 2. USGS Earthquakes (DSL v2: reject out-of-range mag/coords & metadata.status>=400)
 	eqJSON := `{"type":"FeatureCollection","metadata":{"title":"USGS 4.5+","status":200,"count":1},"features":[{"id":"us6000ue1k","properties":{"mag":4.6,"place":"26 km NNW of Cuya, Chile","time":1764301200000,"url":"https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue1k","magType":"mb","status":"reviewed"},"geometry":{"type":"Point","coordinates":[-70.2869,-18.945,78.8]}}]}`
-	eqRaw, eqOK := FormatWave2cScienceJSONMode("usgs_earthquakes_json", []byte(eqJSON), nil, "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson")
-	if !eqOK || !strings.Contains(eqRaw, "us6000ue1k") || !strings.Contains(eqRaw, "2025-11-28") && !strings.Contains(eqRaw, "4.6") {
-		t.Fatalf("usgs_earthquakes_json failed: ok=%v raw=%s", eqOK, eqRaw)
+	eqMatch, eqMatched := ResolveDeclarativeTwin("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson")
+	if !eqMatched || eqMatch == nil {
+		t.Fatalf("expected usgs-earthquakes twin match")
 	}
-	if _, eqErr := FormatWave2cScienceJSONMode("usgs_earthquakes_json", []byte(`{"metadata":{"status":404},"features":[]}`), nil, "https://earthquake.usgs.gov/fdsnws/event/1/query"); eqErr {
+	eqDoc, eqOK := eqMatch.Format(eqJSON)
+	if !eqOK || eqDoc == nil || !strings.Contains(eqDoc.Markdown, "us6000ue1k") {
+		t.Fatalf("usgs-earthquakes DSL v2 failed: ok=%v doc=%+v", eqOK, eqDoc)
+	}
+	if _, eqErr := eqMatch.Format(`{"metadata":{"status":404},"features":[]}`); eqErr {
 		t.Fatalf("expected metadata.status=404 to be rejected")
 	}
 
@@ -358,12 +361,16 @@ func TestWave2cScienceManifestsParseAndRoutingGuards(t *testing.T) {
 func TestWave2cScienceAdversarialXSSAndLatency(t *testing.T) {
 	hostile := `Hostile <script>alert(1)</script> [click](javascript:alert(1))`
 	xssEq := fmt.Sprintf(`{"type":"FeatureCollection","metadata":{"title":"Eq","status":200,"count":1},"features":[{"id":"us1","properties":{"mag":4.5,"place":%q,"time":1764301200000},"geometry":{"type":"Point","coordinates":[-70.0,-18.0,10.0]}}]}`, hostile)
-	rawDoc, ok := FormatWave2cScienceJSONMode("usgs_earthquakes_json", []byte(xssEq), nil, "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson")
-	if !ok {
-		t.Fatalf("expected usgs_earthquakes_json to format sanitized hostile string")
+	eqXSSMatch, okXSSMatch := ResolveDeclarativeTwin("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson")
+	if !okXSSMatch || eqXSSMatch == nil {
+		t.Fatalf("expected usgs-earthquakes twin match")
 	}
-	if strings.Contains(strings.ToLower(rawDoc), "javascript:") || strings.Contains(strings.ToLower(rawDoc), "<script>") {
-		t.Fatalf("XSS payload survived in usgs_earthquakes_json output: %s", rawDoc)
+	xssDoc, ok := eqXSSMatch.Format(xssEq)
+	if !ok || xssDoc == nil {
+		t.Fatalf("expected usgs-earthquakes DSL v2 to format sanitized hostile string")
+	}
+	if strings.Contains(strings.ToLower(xssDoc.Markdown), "javascript:") || strings.Contains(strings.ToLower(xssDoc.Markdown), "<script>") {
+		t.Fatalf("XSS payload survived in usgs-earthquakes output: %s", xssDoc.Markdown)
 	}
 
 	unclosed50k := `<p>ok</p>` + strings.Repeat("<x", 50_000)

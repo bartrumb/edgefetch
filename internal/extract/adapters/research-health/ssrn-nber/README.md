@@ -5,7 +5,7 @@ Extracts NBER working paper bibliographic metadata and abstracts (citation_* met
 
 - **ID:** `ssrn-nber`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `www.nber.org`, `nber.org`, `papers.ssrn.com`
 
@@ -18,7 +18,7 @@ Extracts NBER working paper bibliographic metadata and abstracts (citation_* met
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ssrn-nber` | hosts: `www.nber.org, nber.org, papers.ssrn.com` | `legacy/ssrn_nber_html` ([wave3ScholarlyExtractSSRNNBERHTML](../../../wave3_scholarly.go#L3911-L4042)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `ssrn-nber` | `*` \| `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

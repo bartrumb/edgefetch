@@ -208,6 +208,7 @@ interface SearchPlan {
   unhonored?: string[];
   skipped?: CallRecord[];
   breakers?: Record<string, BreakerState>;
+  budgetUsd?: number;
   timeoutMs?: number;
 }
 
@@ -1068,12 +1069,17 @@ export async function executeSearchCall(params: {
 
   // Optional cross-encoder rerank of the fused head (Go builds the request and blends the reply; this only sends it).
   // Any failure keeps the fused order and is reported in `rerank.fallback`.
+  const spentUsd = callRecords.reduce((acc, c) => acc + (typeof c.costUsd === 'number' && Number.isFinite(c.costUsd) ? c.costUsd : 0), 0);
+  const budgetBlocksRerank = typeof plan.budgetUsd === 'number' && plan.budgetUsd > 0 && spentUsd + 0.0005 > plan.budgetUsd + 1e-12;
   const requestedRerank = resolveSearchRerankModel(payload.rerank, env);
-  const rerankChoice = env.OPENROUTER_API_KEY?.trim() ? requestedRerank : null;
+  const rerankChoice = env.OPENROUTER_API_KEY?.trim() && !budgetBlocksRerank ? requestedRerank : null;
   let rerankInfo: { model: string; applied: boolean; candidates: number; latencyMs: number; fallback?: string } | undefined;
   let rerankOrder: number[] | undefined;
   let rerankScores: number[] | undefined;
   if (requestedRerank?.explicit && !rerankChoice) unhonoredOptions.push('rerank');
+  if (requestedRerank?.explicit && budgetBlocksRerank) {
+    rerankInfo = { model: requestedRerank.model, applied: false, candidates: 0, latencyMs: 0, fallback: 'budget_exhausted' };
+  }
   if (rerankChoice && pool.length >= 2) {
     const rerankStarted = Date.now();
     let fallback: string | undefined;

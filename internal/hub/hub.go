@@ -91,6 +91,7 @@ type Config struct {
 	PublicOrigin       string
 	TrustProxy         bool
 	TrustFly           bool
+	DisableOAuth       bool
 	DisableUpdateCheck bool
 	RobotsBypassHosts  []string
 	RedirectAllowlist  []string
@@ -198,6 +199,7 @@ type Server struct {
 	callSem          chan struct{}
 	closed           atomic.Bool
 	configuredOrigin string
+	hubID            string
 
 	store      *hubstore.Store
 	colIndex   *hubstore.CollectionIndex
@@ -520,7 +522,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		n := len(s.agents)
 		s.mu.Unlock()
 		packSt := extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), s.log, nil)
-		healthBody := map[string]any{"ok": true, "mode": "hub", "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
+		healthBody := map[string]any{"ok": true, "mode": "hub", "hubId": s.hubID, "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
 		if packSt.PackExpired {
 			healthBody["packExpired"] = true
 			httpSpan.SetAttribute("edgefetch.pack_expired", true)
@@ -539,7 +541,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			st = http.StatusServiceUnavailable
 		}
 		packSt := extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), s.log, nil)
-		readyBody := map[string]any{"ok": ready, "ready": ready, "mode": "hub", "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
+		readyBody := map[string]any{"ok": ready, "ready": ready, "mode": "hub", "hubId": s.hubID, "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
 		if packSt.PackExpired {
 			readyBody["packExpired"] = true
 		}
@@ -577,7 +579,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.authMgr != nil {
-		if s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
+		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
 			return
 		}
 		if s.authMgr.HandleAdmin(w, r, origin) {

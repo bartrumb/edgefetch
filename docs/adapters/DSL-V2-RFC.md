@@ -1,0 +1,115 @@
+# RFC: Cross-Compatible Bounded Adapter DSL v2 (`DSL-V2-RFC`)
+
+- **Status:** Draft — **Awaiting User Approval (Decision Gate 2.1 — Do Not Implement Before Approval)**
+- **Data Source:** Grounded in `docs/adapters/INVENTORY.json` (`cmd/adapterinv`, PR #244; 20-sample manual classifier audit accuracy `19/20 = 95.0%`).
+
+---
+
+## 1. Empirical Ceiling & Why Unifying the DSL Unlocks 95.36% of Routes
+
+Today, EdgeFetch's `compiled.json` (`491` adapters, `1,120` combined routes) has **`136` pure-data routes (`12.14%`)** and **`984` Go-backed routes (`87.86%`)** across `734` Go entry points.
+
+Inspection of the `734` Go entry points (`INVENTORY.json`) shows why authors repeatedly dropped into Go:
+1. **Three Diverged v1 Mini-DSLs:** `varSpec` (JSON twin), `htmlVar` (HTML DOM / JSON-LD / embedded JSON), and `xmlItemVar` (XML/RSS/JATS) do not share transforms, array operators, or guards. An HTML or XML route that needed `preferWhere`, `lookup`, `dedupeBy`, `currency`, or `date` formatting had to write a custom `wave3_*.go` function.
+2. **Missing Composable Primitives:** Out of `734` Go entry points:
+   - **`52` entry points (`69` routes)** are **`already-expressible`** in `dsl: 1` right now (lifting pure-data share from `12.14%` -> **`18.30%`** with zero new engine code).
+   - **`627` entry points (`864` routes)** are **`needs-primitive:*`** — pure bounded data transformations with no network paging, crypto, or custom stateful parsers.
+   - Only **`55` entry points (`51` routes = `4.55%` of all `1,120` routes)** are **`needs-code:*`** (`33` complex graph/state-machine universal engines, `12` custom wiki/markup parsers, `6` streaming multi-MB SEC/JSON scanners, `3` checksum/crypto validators, `1` binary/PDF).
+
+### Measured Top 20 Primitives Unlock Curve (`INVENTORY.json`)
+
+| Rank | Primitive ID | Formatters Requiring | Routes Requiring | Cumulative Formatters Unlocked (of 734) | Cumulative Pure-Data Routes (of 1,120) |
+|---:|---|---:|---:|---:|---:|
+| 0 | *(Baseline `dsl: 1` + `already-expressible`)* | — | — | `52` (`7.08%`) | `205` (`18.30%`) |
+| 1 | `multi-shape-dispatch` | 241 | 419 | `98` (`13.35%`) | `293` (`26.16%`) |
+| 2 | `date-format` | 239 | 393 | `163` (`22.21%`) | `427` (`38.13%`) |
+| 3 | `negative-shell-guard` | 315 | 321 | `225` (`30.65%`) | `489` (`43.66%`) |
+| 4 | `html-select-all` | 187 | 194 | `251` (`34.20%`) | `515` (`45.98%`) |
+| 5 | `currency-format` | 105 | 147 | `299` (`40.74%`) | `592` (`52.86%`) |
+| 6 | `html-table-kv` | 128 | 130 | `341` (`46.46%`) | `634` (`56.61%`) |
+| 7 | `array-dedupe-merge` | 109 | 124 | `386` (`52.59%`) | `684` (`61.07%`) |
+| 8 | `string-split-join` | 102 | 122 | `423` (`57.63%`) | `728` (`65.00%`) |
+| 9 | `slug-case-format` | 64 | 98 | `458` (`62.40%`) | `778` (`69.46%`) |
+| 10 | `lookup-switch` | 54 | 76 | `474` (`64.58%`) | **`799` (`71.34%`)** *(crosses 70% target)* |
+| 11 | `number-format` | 51 | 70 | `516` (`70.30%`) | `857` (`76.52%`) |
+| 12 | `hydration-balanced-json` | 59 | 59 | `563` (`76.70%`) | `904` (`80.71%`) |
+| 13 | `array-filter` | 42 | 56 | `593` (`80.79%`) | `945` (`84.38%`) |
+| 14 | `kv-object-table` | 29 | 37 | `618` (`84.20%`) | `978` (`87.32%`) |
+| 15 | `xml-feed-namespaces` | 22 | 35 | `638` (`86.92%`) | `1,011` (`90.27%`) |
+| 16 | `unit-bytes-duration` | 13 | 16 | `651` (`88.69%`) | `1,027` (`91.70%`) |
+| 17 | `parse-json-in-string` | 7 | 15 | `658` (`89.65%`) | `1,042` (`93.04%`) |
+| 18 | `csv-tsv-table` | 11 | 12 | `669` (`91.14%`) | `1,054` (`94.11%`) |
+| 19 | `array-sort` | 6 | 11 | `675` (`91.96%`) | `1,065` (`95.09%`) |
+| 20 | `array-group-by` | 3 | 3 | **`678` (`92.37%`)** | **`1,068` (`95.36%`)** |
+
+---
+
+## 2. Core Architecture: Versioned 3-Stage Cross-Compatible Pipeline (`internal/extract/dsl/`)
+
+1. **`dsl: 1` Stays Frozen & Unchanged:** Existing manifests without `dsl: 2` continue executing through `declarative.go` and `declarative_html.go` with zero code edits to v1 semantics.
+2. **`dsl: 2` Unifies Twin, HTML, Hydration, XML, and CSV Routes:** Every `dsl: 2` route executes through a single 3-stage Go package (`internal/extract/dsl/`, zero `crypto/*` imports, `O(n)` bounded execution):
+
+```text
+Stage 1: Bounded Source Readers  ──►  Stage 2: Shared Value & Array Ops  ──►  Stage 3: Sanitized Document & Record Emitter
+(JSON, HTML DOM/Tables, JSON-LD,      (Guards, parseJson, Text, Format,       (GFM Markdown, Records[], Links[],
+ Hydration JSON, XML/NS, CSV/TSV)      Switch/Coalesce, Array Ops, Shapes)     UNCONDITIONAL Markdown/Link Sanitizer)
+```
+
+Because **Stage 2** operates on normalized bounded values (`null | bool | number | string | []Value | map[string]Value`), **every transform, formatter, condition, and array operator works identically regardless of whether Stage 1 read JSON, HTML DOM, JSON-LD, `__NEXT_DATA__`, XML, or CSV.**
+
+---
+
+## 3. Specification of the Primitives (Mapped 1-to-1 to the Top 20 Data)
+
+### 3.1 Stage 1 — Source Readers & Shape Dispatch
+| Primitive | YAML Key(s) | Hard Bounds & Behavior |
+|---|---|---|
+| **Multi-shape dispatch** (`#1`, 419 routes) | `variants: [{ when: ..., extract: ... }]` | Evaluates ordered shape predicates (`hasPath`, `isArray`, `jsonLdType`, `cssExists`, `urlMatches`) so a single adapter route handles detail-vs-list payloads (e.g., single item object vs search results array) without Go `switch` wrappers. Max `8` variants. |
+| **HTML bounded `selectAll`** (`#4`, 194 routes) | `selectAll: { css, maxItems, fields }` | Linear HTML scanner returning `[]map[string]Value` (`maxItems <= 500`) where each item extracts child `cssText`, `cssAttr`, or `cssHtmlToMd`. |
+| **HTML `<table>` & `<dl>` KV/rows** (`#6`, 130 routes) | `htmlTable: { css, mode: rows\|kv }` / `htmlDlKv: { css }` | Parses spec `<dl>/<dt>/<dd>` pairs and 2-column KV or headered data `<table>` elements into structured objects/arrays (`maxRows <= 500`, `maxCols <= 32`) using linear tag scanning (zero `<tr.*?>` regexes). |
+| **Balanced SSR hydration JSON** (`#12`, 59 routes) | `hydrationJson: { scriptId?, assignPrefix?, maxBytes }` | Extracts `#__NEXT_DATA__`, `__NUXT_DATA__`, or `window.__INITIAL_STATE__ = {...}` via linear brace-balanced JSON slicing (`maxBytes <= 512 KiB`, `maxDepth <= 24`). |
+| **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
+| **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
+
+### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
+| Group | Primitives | Hard Bounds & Behavior |
+|---|---|---|
+| **Prefilter & Negative-Shell Guard** (`#3`, 321 routes) | `guard: { requireAnyProbe, rejectNegativeShell, genericTitles, rejectJsonError }` | Runs 64 KiB ASCII-lowercase probe substring check first, then shared `CheckNegativeHTMLShell` (404/403/410/429/WAF/maintenance + adapter-local `genericTitles: [...]` — never global brand names) or JSON `{ error, errors }` envelope check. |
+| **Embedded JSON in String** (`#17`, 15 routes) | `parseJson: { maxBytes: 262144, maxDepth: 16 }` | Decodes JSON stored inside a string scalar or HTML `data-*` attribute (e.g., Kalkhoff's `vue` price blob) with strict byte (`<= 256 KiB`), depth (`<= 16`), and key-count (`<= 4096`) caps; yields `null` on invalid JSON. |
+| **Zero-Regex Text Ops** (`#8`, `#9`, 220 routes) | `split`, `join`, `replaceLiteral`, `trimPrefix`, `trimSuffix`, `truncate`, `case` (`lower`\|`upper`\|`title`), `slugToTitle` | Pure linear-time `strings` operations with no regular expressions (`maxOutputBytes <= 64 KiB` per scalar, max `16` chained steps per pipeline). |
+| **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
+| **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
+| **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool`), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
+
+### 3.3 Stage 3 — Shared Document & Record Emitter (Mandatory Sanitization)
+- **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, bullet lists, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.
+- **Non-Negotiable Sanitizer Gate:** Stage 3 is the **sole output exit** of `internal/extract/dsl/`. Every emitted document unconditionally passes through:
+  1. `SanitizeScrapedMeta` on `Title`, `Description`, `Author`, and `PublishedTime`;
+  2. GFM table-cell pipe/newline/control-character escaping on every table header and cell;
+  3. `escapeDangerousRawHTMLOutsideFences` and dangerous URL scheme stripping (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`) on all Markdown and `Links[]`.
+  No adapter or primitive can opt out of Stage 3 sanitization.
+
+---
+
+## 4. Verification, Equivalence & Rollout Plan
+
+1. **Small Grouped Primitive PRs (Phase 2.2):**
+   - Batch A: Core `internal/extract/dsl/` pipeline + Stage 3 sanitized emitter + **mandatory `dsl: 1` <-> `dsl: 2` shared-primitive equivalence test suite** (translates all `136` existing pure-data routes across every shared primitive and runs both `dsl: 1` and `dsl: 2` against their recorded fixtures, asserting **100% byte-identical output**).
+   - Batch B: Guards (`negative-shell-guard`), `multi-shape-dispatch`, zero-regex text ops, and `lookup-switch` / `coalesce`.
+   - Batch C: Typed formatters (`date-format`, `currency-format`, `number-format`, `unit-bytes-duration`) + `parseJson`.
+   - Batch D: Collection ops (`filter`, `dedupeBy`, `sort`, `groupBy`, `count`, `sum`) + `kvTable` + nested sections.
+   - Batch E: Stage 1 HTML/XML/CSV readers (`selectAll`, `htmlTable` / `htmlDlKv`, `hydrationJson`, `xmlFeed`, `delimited`) + JSON Schema & compiler Levenshtein key-suggestion errors.
+2. **Adversarial Input & Budget Tests on Every Batch:**
+   - `2 MiB` adversarial payloads (10,000-element arrays, 100-deep nested JSON strings in `parseJson`, unclosed `<div>`/`<table>` tags, pathological UTF-8) asserting `< 50 ms` bulkhead execution and `<= 12.00 MiB` WASM startup memory.
+3. **Byte-Identical Migration Batches (Phase 2.3, 10–25 Formatters/PR):**
+   - Migrate the `52` `already-expressible` entry points first, then category batches as primitives land.
+   - Every migrated formatter must produce **byte-identical output** on all recorded fixtures before its Go function is deleted; any unavoidable whitespace/formatting improvement is listed explicitly for user approval rather than changed silently.
+   - CI enforces a ratcheting `--min-pure-data-pct` floor via `cmd/adapterinv --check`.
+
+---
+
+## 5. Decisions Requested from User (Approve or Adjust Before Phase 2.2 Execution)
+
+1. **3-Stage `dsl: 2` Architecture & Top-20 Primitive Set (Sections 2 & 3):** Approve building `internal/extract/dsl/` (`dsl: 2`) with the 20 ranked cross-compatible primitives above while keeping `dsl: 1` untouched and tested for shared-primitive equivalence?
+2. **Implementation Batching (Section 4.1):** Approve the 5 small primitive PR batches (Batches A–E) followed by 10–25 formatter/PR category migrations targeting **`>= 70%` pure-data routes** (with an empirical ceiling up to `95.36%`)?
+3. **New Go Formatter Policy:** Approve requiring a 1-line `justification:` field in `adapter.yaml` whenever any new Go formatter (`uses: self/...` or `uses: shared/...`) is introduced once `dsl: 2` lands?

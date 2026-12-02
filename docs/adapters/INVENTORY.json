@@ -39,9 +39,9 @@
     "uniqueGoExtractorFunctions": 654,
     "extractPackageStats": {
       "files": 78,
-      "functions": 3160,
-      "loc": 176742,
-      "bytes": 5334255
+      "functions": 3165,
+      "loc": 176960,
+      "bytes": 5340971
     },
     "catalogPackageStats": {
       "files": 20,

@@ -14,7 +14,7 @@
 | **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **136 pure-data (12.14%) · 984 Go-backed (87.86%)** |
 | Distinct Go Entry Points | 734 | `htmlMode`: 389 · `jsonMode`: 263 · `textMode`: 44 · `commerceMode`: 17 · `universalEngine`: 21 |
 | Unique Go Extractor/Formatter Functions | 654 | Deduplicated across multi-mode entry points |
-| `internal/extract` Non-Test Go Footprint | 176742 LOC | 78 files · 3160 functions · 5,334,255 bytes |
+| `internal/extract` Non-Test Go Footprint | 176960 LOC | 78 files · 3165 functions · 5,340,971 bytes |
 | `internal/catalog` Non-Test Go Footprint | 13854 LOC | 20 files · 244 functions · 422,773 bytes |
 | `internal/extract/wave*.go` Footprint | 109280 LOC | 39 files · 1961 functions · 3,367,894 bytes |
 | `internal/extract/round2_*.go` Footprint | 2685 LOC | 5 files · 63 functions · 87,776 bytes |

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: WordPress.org Plugins (#332)
+id: wordpress-org-plugins
+name: WordPress.org Plugin Directory
+category: developer
+description: "Extracts WordPress plugin versions, compatibility, ratings, and descriptions from wordpress.org/plugins/ SoftwareApplication JSON-LD/HTML without cross-upgrading to api.wordpress.org."
+domains:
+  - wordpress.org
+  - www.wordpress.org
+  - api.wordpress.org
+auth_mode: pub
+exampleUrls:
+  - "https://wordpress.org/plugins/akismet/"
+  - "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=akismet"
+
+routes:
+  - match:
+      hosts:
+        - api.wordpress.org
+      pathPrefix: /plugins/info/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/wordpress_plugin_json
+
+htmlRoutes:
+  - id: wordpress-org-plugins
+    match:
+      hosts:
+        - wordpress.org
+        - www.wordpress.org
+      pathPrefix: /plugins/
+    uses: legacy/wordpress_plugin_html

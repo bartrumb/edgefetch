@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Salesforce Knowledge
+id: salesforce-knowledge
+name: Salesforce Knowledge (Experience Cloud)
+category: developer
+description: "Extracts public Salesforce Knowledge and Experience Cloud articles when SSR/hydrated DOM or TechArticle JSON-LD is present; rejects unhydrated Aura error shells and login redirects."
+domains:
+  - help.salesforce.com
+  - help.mulesoft.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://help.salesforce.com/s/articleView?language=en_US&id=000391748&type=1"
+
+htmlRoutes:
+  - id: salesforce-knowledge
+    match:
+      exactSegments: false
+    uses: legacy/salesforce_knowledge_html

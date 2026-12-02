@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Kaggle (#180)
+id: kaggle
+name: Kaggle Datasets, Models & Competitions
+category: developer
+description: "Extracts Kaggle dataset, model, and competition metadata via Kaggle REST API v1 (KAGGLE_API_KEY) with public HTML fallback."
+domains:
+  - www.kaggle.com
+  - kaggle.com
+auth_mode: key
+exampleUrls:
+  - "https://www.kaggle.com/api/v1/datasets/view/heptapod/titanic"
+  - "https://www.kaggle.com/datasets/heptapod/titanic"
+
+routes:
+  - match:
+      hosts:
+        - www.kaggle.com
+        - kaggle.com
+      pathPrefix: /api/v1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/kaggle_json
+
+  - match:
+      hosts:
+        - www.kaggle.com
+        - kaggle.com
+      exactSegments: false
+      pathSegments:
+        - datasets
+        - param: owner
+          charset: pkg
+          minLen: 1
+          maxLen: 100
+        - param: slug
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+    twin:
+      fetchUrl: "https://www.kaggle.com/api/v1/datasets/view/{owner}/{slug}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/kaggle_json
+
+htmlRoutes:
+  - id: kaggle
+    match:
+      hosts:
+        - www.kaggle.com
+        - kaggle.com
+      exactSegments: false
+    uses: legacy/kaggle_html

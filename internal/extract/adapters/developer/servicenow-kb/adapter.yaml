@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: ServiceNow Knowledge Base
+id: servicenow-kb
+name: ServiceNow Knowledge Base
+category: developer
+description: "Extracts public ServiceNow Knowledge Base articles from TechArticle JSON-LD and Service Portal KB DOM while rejecting soft-404 shells."
+domains:
+  - support.servicenow.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB0963589"
+
+htmlRoutes:
+  - id: servicenow-kb
+    match:
+      exactSegments: false
+    uses: legacy/servicenow_kb_html

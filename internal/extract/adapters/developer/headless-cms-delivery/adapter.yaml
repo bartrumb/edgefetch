@@ -1,0 +1,211 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Headless CMS Delivery
+id: headless-cms-delivery
+name: Headless CMS Delivery
+category: developer
+description: "Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful, Builder.io, and Strapi (gated by allowPageKeyTwins; falls back to HTML/JSON-LD when OFF)."
+domains:
+  - 3do82whm.apicdn.sanity.io
+  - www.sanity.io
+  - api.storyblok.com
+  - www.storyblok.com
+  - nextjs-starter-prismic-blog.cdn.prismic.io
+  - prismic.io
+  - cdn.contentful.com
+  - cdn.builder.io
+  - www.builder.io
+  - strapi.io
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D"
+  - "https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D"
+  - "https://cdn.builder.io/api/v3/content/docs/9f6f5d07-9c2e-4b44-983a-3f065151247f?apiKey=YJIGb4i01jvw0SRdL5Bt"
+  - "https://www.sanity.io/docs/content-lake"
+
+routes:
+  - match:
+      hosts:
+        - cdn.contentful.com
+      exactSegments: true
+      pathSegments:
+        - spaces
+        - param: spaceId
+          charset: url_seg
+          minLen: 1
+          maxLen: 64
+        - environments
+        - param: envId
+          charset: url_seg
+          minLen: 1
+          maxLen: 64
+        - entries
+        - param: entryId
+          charset: url_seg
+          minLen: 1
+          maxLen: 128
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+  - match:
+      hosts:
+        - api.storyblok.com
+        - api-us.storyblok.com
+      exactSegments: false
+      pathSegments:
+        - v2
+        - cdn
+        - stories
+        - param: slug
+          charset: safe_subpath
+          minLen: 1
+          maxLen: 200
+          greedy: true
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+  - match:
+      hosts:
+        - cdn.builder.io
+      exactSegments: true
+      pathSegments:
+        - api
+        - v3
+        - content
+        - param: model
+          charset: url_seg
+          minLen: 1
+          maxLen: 80
+        - param: entryId
+          charset: url_seg
+          minLen: 1
+          maxLen: 128
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+  - match:
+      hostSubdomain:
+        suffix: .apicdn.sanity.io
+        param: projectId
+      exactSegments: true
+      pathSegments:
+        - param: version
+          charset: url_seg
+          minLen: 4
+          maxLen: 24
+        - data
+        - query
+        - param: dataset
+          charset: url_seg
+          minLen: 1
+          maxLen: 64
+      queryParams:
+        - name: query
+          param: groqQuery
+          charset: sanity_single_doc_query
+          minLen: 5
+          maxLen: 400
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+  - match:
+      hostSubdomain:
+        suffix: .cdn.prismic.io
+        param: repo
+      exactSegments: true
+      pathSegments:
+        - api
+        - v2
+        - documents
+        - search
+      queryParams:
+        - name: q
+          param: prismicQ
+          charset: prismic_single_doc_query
+          minLen: 5
+          maxLen: 300
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+  - match:
+      exactSegments: true
+      excludeSegmentSuffixes:
+        - .json
+        - .xml
+        - .csv
+      pathSegments:
+        - api
+        - param: contentType
+          charset: strapi_content_type
+          minLen: 1
+          maxLen: 80
+          reserved:
+            - auth
+            - users
+            - upload
+            - graphql
+            - all
+            - list
+            - search
+            - export
+            - v0
+            - v1
+            - v2
+            - v3
+            - v4
+            - v5
+            - v6
+            - v7
+            - v8
+            - v9
+        - param: docId
+          charset: strapi_doc_id
+          minLen: 1
+          maxLen: 128
+          reserved:
+            - all
+            - list
+            - search
+            - export
+            - graphql
+            - graphql.json
+            - users
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/headless_cms_doc
+
+htmlRoutes:
+  - id: headless-cms-delivery
+    match:
+      exactSegments: false
+    uses: legacy/headless_cms_html

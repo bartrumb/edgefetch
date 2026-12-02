@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Universal Schema.org SoftwareApplication (#240)
+id: schema-software-app
+name: "Schema.org SoftwareApplication"
+category: developer
+description: "Universal Schema.org extractor for SoftwareApplication, WebApplication, and MobileApplication JSON-LD (version, OS, category, offers, rating, and downloadUrl)."
+domains:
+  - code.visualstudio.com
+  - www.mozilla.org
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://code.visualstudio.com/"
+  - "https://www.mozilla.org/en-US/firefox/new/"
+
+htmlRoutes:
+  - id: schema-software-app
+    match:
+      exactSegments: false
+    uses: legacy/schema_software_app_html

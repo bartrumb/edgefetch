@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Certificate Transparency (#324)
+id: certificate-transparency
+name: Certificate Transparency (Cert Spotter & crt.sh)
+category: developer
+description: "Extracts Certificate Transparency log issuances from api.certspotter.com and crt.sh JSON/HTML endpoints with bounded records and negative shell guards."
+domains:
+  - api.certspotter.com
+  - crt.sh
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.certspotter.com/v1/issuances?domain=example.com"
+
+routes:
+  - match:
+      hosts:
+        - api.certspotter.com
+      exactSegments: false
+      pathPrefix: /v1/issuances
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/cert_transparency_json
+
+  - match:
+      hosts:
+        - crt.sh
+      exactSegments: false
+      queryParams:
+        - name: output
+          param: out
+          allowValues:
+            - json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/cert_transparency_json
+
+htmlRoutes:
+  - id: certificate-transparency
+    match:
+      hosts:
+        - crt.sh
+      exactSegments: false
+    uses: legacy/cert_transparency_html

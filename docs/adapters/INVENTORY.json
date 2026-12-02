@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 84,
       "functions": 3001,
-      "loc": 174170,
-      "bytes": 5267417
+      "loc": 174189,
+      "bytes": 5267892
     },
     "catalogPackageStats": {
       "files": 20,
@@ -5528,8 +5528,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6035,
-      "endLine": 6082,
+      "startLine": 6054,
+      "endLine": 6101,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5619,8 +5619,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5931,
-      "endLine": 6033,
+      "startLine": 5950,
+      "endLine": 6052,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5741,8 +5741,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5931,
-      "endLine": 6033,
+      "startLine": 5950,
+      "endLine": 6052,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6326,8 +6326,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6084,
-      "endLine": 6111,
+      "startLine": 6103,
+      "endLine": 6130,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6405,8 +6405,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6113,
-      "endLine": 6230,
+      "startLine": 6132,
+      "endLine": 6249,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -108676,8 +108676,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5525,
-      "endLine": 5553,
+      "startLine": 5544,
+      "endLine": 5572,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [

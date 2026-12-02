@@ -2,6 +2,7 @@ package extract
 
 import (
 	"bytes"
+	"compress/gzip"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -25,7 +26,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
-//go:embed manifests/compiled.json manifests/public_suffix_list.dat
+//go:embed manifests/compiled.json.gz manifests/public_suffix_list.dat
 var embeddedManifestFS embed.FS
 
 // DeclarativeParamSegment defines a strictly validated URL path segment capture.
@@ -2093,7 +2094,17 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 
 // EmbeddedCompiledManifestJSON returns a fresh copy of the binary's embedded manifests/compiled.json baseline bytes.
 func EmbeddedCompiledManifestJSON() ([]byte, error) {
-	return embeddedManifestFS.ReadFile("manifests/compiled.json")
+	f, err := embeddedManifestFS.Open("manifests/compiled.json.gz")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	defer gz.Close()
+	return io.ReadAll(io.LimitReader(gz, 32<<20))
 }
 
 func loadBaselineRegistry() *declarativeRegistry {
@@ -2104,20 +2115,28 @@ func loadBaselineRegistry() *declarativeRegistry {
 		seenIDs := make(map[string]bool)
 		twinOwners := make(map[string]string)
 
-		// Load canonical pre-compiled bundle (`manifests/compiled.json`) produced by `npm run adapter:compile`.
+		// Load canonical pre-compiled bundle (`manifests/compiled.json.gz`) produced by `npm run adapter:compile`.
 		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
 		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
-		f, rErr := embeddedManifestFS.Open("manifests/compiled.json")
+		f, rErr := embeddedManifestFS.Open("manifests/compiled.json.gz")
 		if rErr != nil {
-			regInitErr = fmt.Errorf("read embedded manifests/compiled.json: %w", rErr)
+			regInitErr = fmt.Errorf("read embedded manifests/compiled.json.gz: %w", rErr)
 			defaultReg = reg
 			activeRegPtr.CompareAndSwap(nil, reg)
 			return
 		}
 		defer f.Close()
+		gz, gzErr := gzip.NewReader(f)
+		if gzErr != nil {
+			regInitErr = fmt.Errorf("gunzip embedded manifests/compiled.json.gz: %w", gzErr)
+			defaultReg = reg
+			activeRegPtr.CompareAndSwap(nil, reg)
+			return
+		}
+		defer gz.Close()
 
 		var bundle compiledManifestBundle
-		dec := json.NewDecoder(f)
+		dec := json.NewDecoder(io.LimitReader(gz, 32<<20))
 		dec.DisallowUnknownFields()
 		if dErr := dec.Decode(&bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)

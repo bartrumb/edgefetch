@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -311,6 +312,224 @@ func DecompressPackGzipBounded(gzBytes []byte, maxBytes int) ([]byte, string, er
 }
 
 // DecodePackEnvelope strictly decodes a `.sig.json` PackEnvelope (`<= 16 KiB`, `DisallowUnknownFields`, no trailing data).
+const maxSafeJSInteger = uint64(9007199254740991) // 2^53 - 1
+
+var (
+	allowedEnvelopeKeysGo = map[string]bool{
+		"schemaVersion":            true,
+		"packVersion":              true,
+		"packSeq":                  true,
+		"gitTag":                   true,
+		"issuedAt":                 true,
+		"expiresAt":                true,
+		"minEngineVersion":         true,
+		"maxDslVersion":            true,
+		"requiredFormatters":       true,
+		"approvedHostMatchChanges": true,
+		"payloadSha256":            true,
+		"payloadBytes":             true,
+		"signatures":               true,
+	}
+	allowedHostChangeKeysGo = map[string]bool{
+		"host":         true,
+		"oldAdapterId": true,
+		"newAdapterId": true,
+	}
+	allowedSignatureKeysGo = map[string]bool{
+		"kid": true,
+		"alg": true,
+		"sig": true,
+	}
+)
+
+func isStrictBase64URLNoPad(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func parseCanonicalSafeUint(v any) (uint64, bool) {
+	num, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	s := string(num)
+	if len(s) == 0 || (len(s) > 1 && s[0] == '0') {
+		return 0, false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+	}
+	u, err := strconv.ParseUint(s, 10, 64)
+	if err != nil || u > maxSafeJSInteger {
+		return 0, false
+	}
+	return u, true
+}
+
+func validateStrictJSONNoDuplicateKeys(raw []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	type frame struct {
+		isObj      bool
+		expectKey  bool
+		seenFields map[string]bool
+	}
+	var stack []frame
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if len(stack) > 0 {
+			top := &stack[len(stack)-1]
+			if top.isObj && top.expectKey {
+				if d, isDelim := tok.(json.Delim); isDelim && d == '}' {
+					stack = stack[:len(stack)-1]
+					if len(stack) > 0 && stack[len(stack)-1].isObj {
+						stack[len(stack)-1].expectKey = true
+					}
+					continue
+				}
+				key, ok := tok.(string)
+				if !ok {
+					return fmt.Errorf("expected object key")
+				}
+				if top.seenFields[key] {
+					return fmt.Errorf("duplicate JSON key %q", key)
+				}
+				top.seenFields[key] = true
+				top.expectKey = false
+				continue
+			}
+		}
+		if d, isDelim := tok.(json.Delim); isDelim {
+			switch d {
+			case '{':
+				stack = append(stack, frame{isObj: true, expectKey: true, seenFields: make(map[string]bool)})
+			case '[':
+				stack = append(stack, frame{isObj: false})
+			case ']', '}':
+				if len(stack) == 0 {
+					return fmt.Errorf("unexpected closing delimiter")
+				}
+				stack = stack[:len(stack)-1]
+				if len(stack) > 0 && stack[len(stack)-1].isObj {
+					stack[len(stack)-1].expectKey = true
+				}
+			}
+			continue
+		}
+		if len(stack) > 0 && stack[len(stack)-1].isObj {
+			stack[len(stack)-1].expectKey = true
+		}
+	}
+	return nil
+}
+
+func validateStrictEnvelopeMap(raw []byte) error {
+	if err := validateStrictJSONNoDuplicateKeys(raw); err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var root map[string]any
+	if err := dec.Decode(&root); err != nil || root == nil {
+		return fmt.Errorf("envelope root must be an object")
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return fmt.Errorf("trailing tokens in pack signature envelope")
+	}
+	for k := range root {
+		if !allowedEnvelopeKeysGo[k] {
+			return fmt.Errorf("unknown or case-mismatched envelope key %q", k)
+		}
+	}
+	for _, intKey := range []string{"schemaVersion", "packSeq", "maxDslVersion", "payloadBytes"} {
+		v, exists := root[intKey]
+		if !exists {
+			return fmt.Errorf("missing required integer field %q", intKey)
+		}
+		if _, ok := parseCanonicalSafeUint(v); !ok {
+			return fmt.Errorf("field %q must be a canonical non-negative safe integer", intKey)
+		}
+	}
+	for _, strKey := range []string{"packVersion", "gitTag", "issuedAt", "expiresAt", "minEngineVersion", "payloadSha256"} {
+		if _, ok := root[strKey].(string); !ok {
+			return fmt.Errorf("field %q must be a string", strKey)
+		}
+	}
+	if rfRaw, hasRF := root["requiredFormatters"]; hasRF && rfRaw != nil {
+		arr, ok := rfRaw.([]any)
+		if !ok {
+			return fmt.Errorf("requiredFormatters must be an array")
+		}
+		for _, item := range arr {
+			s, ok := item.(string)
+			if !ok || strings.TrimSpace(s) != s || !isSingleLinePrintableASCII(s, 1, 128) {
+				return fmt.Errorf("invalid requiredFormatters entry")
+			}
+		}
+	}
+	if hcRaw, hasHC := root["approvedHostMatchChanges"]; hasHC && hcRaw != nil {
+		arr, ok := hcRaw.([]any)
+		if !ok {
+			return fmt.Errorf("approvedHostMatchChanges must be an array")
+		}
+		for _, item := range arr {
+			m, ok := item.(map[string]any)
+			if !ok {
+				return fmt.Errorf("approvedHostMatchChanges item must be an object")
+			}
+			for k := range m {
+				if !allowedHostChangeKeysGo[k] {
+					return fmt.Errorf("unknown key %q in approvedHostMatchChanges", k)
+				}
+			}
+			for reqK := range allowedHostChangeKeysGo {
+				if _, ok := m[reqK].(string); !ok {
+					return fmt.Errorf("missing string %q in approvedHostMatchChanges", reqK)
+				}
+			}
+		}
+	}
+	sigsRaw, ok := root["signatures"].([]any)
+	if !ok || len(sigsRaw) == 0 || len(sigsRaw) > 8 {
+		return fmt.Errorf("pack envelope must carry 1..8 signatures")
+	}
+	for _, item := range sigsRaw {
+		m, ok := item.(map[string]any)
+		if !ok {
+			return fmt.Errorf("signature item must be an object")
+		}
+		for k := range m {
+			if !allowedSignatureKeysGo[k] {
+				return fmt.Errorf("unknown key %q in signature", k)
+			}
+		}
+		kid, okKid := m["kid"].(string)
+		alg, okAlg := m["alg"].(string)
+		sig, okSig := m["sig"].(string)
+		if !okKid || !okAlg || !okSig || kid == "" || alg == "" || !isStrictBase64URLNoPad(sig) {
+			return fmt.Errorf("invalid signature entry fields")
+		}
+	}
+	return nil
+}
+
 func DecodePackEnvelope(rawSigJSON []byte) (extract.PackEnvelope, string, error) {
 	if len(rawSigJSON) == 0 {
 		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("empty pack signature envelope")
@@ -318,16 +537,18 @@ func DecodePackEnvelope(rawSigJSON []byte) (extract.PackEnvelope, string, error)
 	if len(rawSigJSON) > extract.MaxAdapterPackEnvelopeBytes {
 		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("pack signature envelope (%d bytes) exceeds %d byte cap", len(rawSigJSON), extract.MaxAdapterPackEnvelopeBytes)
 	}
+	if bytes.HasPrefix(rawSigJSON, []byte{0xef, 0xbb, 0xbf}) {
+		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("UTF-8 BOM is forbidden in pack signature envelope")
+	}
 	trimmed := bytes.TrimSpace(rawSigJSON)
+	if err := validateStrictEnvelopeMap(trimmed); err != nil {
+		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("invalid pack signature envelope: %w", err)
+	}
 	var env extract.PackEnvelope
 	dec := json.NewDecoder(bytes.NewReader(trimmed))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&env); err != nil {
 		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("decode pack signature envelope: %w", err)
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
-		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("trailing tokens in pack signature envelope")
 	}
 	if env.SchemaVersion != 1 {
 		return extract.PackEnvelope{}, "rejected_invalid_envelope", fmt.Errorf("unsupported schemaVersion %d", env.SchemaVersion)
@@ -359,7 +580,10 @@ func VerifyPackEnvelopeSignatures(env extract.PackEnvelope) (matchedKid string, 
 			continue
 		}
 		sawKnownEligibleKey = true
-		sigRaw, sErr := base64.RawURLEncoding.DecodeString(strings.TrimRight(strings.TrimSpace(sigEntry.Sig), "="))
+		if !isStrictBase64URLNoPad(sigEntry.Sig) {
+			continue
+		}
+		sigRaw, sErr := base64.RawURLEncoding.DecodeString(sigEntry.Sig)
 		if sErr != nil || len(sigRaw) != ed25519.SignatureSize {
 			continue
 		}
@@ -387,10 +611,13 @@ func VerifyPackGzipCryptographic(gzPayload, rawSigJSON []byte) ([]byte, extract.
 	if _, sigStatus, sigErr := VerifyPackEnvelopeSignatures(env); sigErr != nil {
 		return nil, env, sigStatus, sigErr
 	}
+	if env.PayloadBytes == 0 {
+		return nil, env, "rejected_invalid_envelope", fmt.Errorf("envelope payloadBytes must be > 0")
+	}
 	if env.PayloadBytes > extract.MaxAdapterPackPayloadBytes {
 		return nil, env, "rejected_oversized", fmt.Errorf("envelope payloadBytes (%d) exceeds %d byte cap", env.PayloadBytes, extract.MaxAdapterPackPayloadBytes)
 	}
-	rawJSON, gzStatus, gzErr := DecompressPackGzipBounded(gzPayload, extract.MaxAdapterPackPayloadBytes)
+	rawJSON, gzStatus, gzErr := DecompressPackGzipBounded(gzPayload, int(env.PayloadBytes))
 	if gzErr != nil {
 		return nil, env, gzStatus, gzErr
 	}
@@ -556,10 +783,24 @@ type RemotePackPointer struct {
 	SignatureURL  string `json:"signatureUrl"`
 }
 
+func isBlockedPackFetchHost(host string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if h == "" || h == "localhost" || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".home.arpa") || !strings.Contains(h, ".") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+	}
+	return false
+}
+
 func fetchBoundedHTTPSBytes(ctx context.Context, client *http.Client, rawURL string, maxBytes int64) ([]byte, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return nil, fmt.Errorf("remote pack URL must be credential-free https://")
+	}
+	if client == nil && isBlockedPackFetchHost(u.Hostname()) {
+		return nil, fmt.Errorf("remote pack URL host %q is blocked", u.Hostname())
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, DefaultRemotePackFetchTimeout)
 	defer cancel()
@@ -568,9 +809,21 @@ func fetchBoundedHTTPSBytes(ctx context.Context, client *http.Client, rawURL str
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Accept-Encoding", "identity")
 	hc := client
 	if hc == nil {
-		hc = &http.Client{Timeout: DefaultRemotePackFetchTimeout}
+		hc = &http.Client{
+			Timeout: DefaultRemotePackFetchTimeout,
+			CheckRedirect: func(r *http.Request, via []*http.Request) error {
+				if len(via) >= 5 {
+					return fmt.Errorf("too many remote pack redirects")
+				}
+				if r.URL == nil || r.URL.Scheme != "https" || r.URL.Host == "" || r.URL.User != nil || isBlockedPackFetchHost(r.URL.Hostname()) {
+					return fmt.Errorf("disallowed remote pack redirect target")
+				}
+				return nil
+			},
+		}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
@@ -626,7 +879,7 @@ func SyncRemoteAdapterPack(ctx context.Context, pointerURL string, client *http.
 		}
 	}
 	var ptr RemotePackPointer
-	dec := json.NewDecoder(bytes.NewReader(ptrBytes))
+	dec := json.NewDecoder(bytes.NewReader(bytes.TrimSpace(ptrBytes)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&ptr); err != nil {
 		return extract.PackLoadResult{
@@ -634,6 +887,23 @@ func SyncRemoteAdapterPack(ctx context.Context, pointerURL string, client *http.
 			Status:        "rejected_invalid_envelope",
 			ActivePackSeq: extract.ActiveAdapterPackSeq(),
 			Reason:        err.Error(),
+		}
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); err != io.EOF {
+		return extract.PackLoadResult{
+			OK:            false,
+			Status:        "rejected_invalid_envelope",
+			ActivePackSeq: extract.ActiveAdapterPackSeq(),
+			Reason:        "trailing tokens in remote pack pointer JSON",
+		}
+	}
+	if !isLowerHex64(ptr.PayloadSHA256) {
+		return extract.PackLoadResult{
+			OK:            false,
+			Status:        "rejected_invalid_envelope",
+			ActivePackSeq: extract.ActiveAdapterPackSeq(),
+			Reason:        "invalid payloadSha256 in remote pack pointer JSON",
 		}
 	}
 	if ptr.PackSeq <= extract.ActiveAdapterPackSeq() {
@@ -652,6 +922,25 @@ func SyncRemoteAdapterPack(ctx context.Context, pointerURL string, client *http.
 			PackSeq:       ptr.PackSeq,
 			ActivePackSeq: extract.ActiveAdapterPackSeq(),
 			Reason:        err.Error(),
+		}
+	}
+	envCheck, envSt, envErr := DecodePackEnvelope(sigBytes)
+	if envErr != nil {
+		return extract.PackLoadResult{
+			OK:            false,
+			Status:        envSt,
+			PackSeq:       ptr.PackSeq,
+			ActivePackSeq: extract.ActiveAdapterPackSeq(),
+			Reason:        envErr.Error(),
+		}
+	}
+	if subtle.ConstantTimeCompare([]byte(ptr.PayloadSHA256), []byte(envCheck.PayloadSHA256)) != 1 || envCheck.PackSeq != ptr.PackSeq {
+		return extract.PackLoadResult{
+			OK:            false,
+			Status:        "rejected_tampered",
+			PackSeq:       ptr.PackSeq,
+			ActivePackSeq: extract.ActiveAdapterPackSeq(),
+			Reason:        "remote pack pointer payloadSha256/packSeq does not match signed envelope",
 		}
 	}
 	gzBytes, err := fetchBoundedHTTPSBytes(ctx, client, ptr.PayloadURL, extract.MaxAdapterPackPayloadBytes)

@@ -327,47 +327,82 @@ func ActiveAdapterPackStatusWithHooks(now time.Time, log *slog.Logger, onExpired
 	return st
 }
 
-// ParseStrictSemver3 parses an `X.Y.Z` (or `vX.Y.Z` with optional `-prerelease` stripped for major.minor.patch comparison) semver string.
-func ParseStrictSemver3(raw string) ([3]int, bool) {
+type parsedSemver struct {
+	core       [3]int
+	prerelease string
+}
+
+func parseSemverDetailed(raw string) (parsedSemver, bool) {
 	s := strings.TrimSpace(raw)
 	s = strings.TrimPrefix(s, "v")
 	if plus := strings.IndexByte(s, '+'); plus >= 0 {
 		s = s[:plus]
 	}
+	var prerelease string
 	if dash := strings.IndexByte(s, '-'); dash >= 0 {
+		prerelease = s[dash+1:]
+		if prerelease == "" || !isPrintableASCIIRangeGo(prerelease, 1, 64) {
+			return parsedSemver{}, false
+		}
+		for i := 0; i < len(prerelease); i++ {
+			c := prerelease[i]
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '.') {
+				return parsedSemver{}, false
+			}
+		}
 		s = s[:dash]
 	}
 	parts := strings.Split(s, ".")
 	if len(parts) != 3 {
-		return [3]int{}, false
+		return parsedSemver{}, false
 	}
 	var out [3]int
 	for i, p := range parts {
-		if p == "" || len(p) > 6 {
-			return [3]int{}, false
+		if p == "" || len(p) > 6 || (len(p) > 1 && p[0] == '0') {
+			return parsedSemver{}, false
 		}
 		for j := 0; j < len(p); j++ {
 			if p[j] < '0' || p[j] > '9' {
-				return [3]int{}, false
+				return parsedSemver{}, false
 			}
 		}
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 {
-			return [3]int{}, false
+			return parsedSemver{}, false
 		}
 		out[i] = n
 	}
-	return out, true
+	return parsedSemver{core: out, prerelease: prerelease}, true
 }
 
-func compareSemver3(a, b [3]int) int {
+// ParseStrictSemver3 parses a SemVer `X.Y.Z` (or `vX.Y.Z` with optional valid `-prerelease` / `+build`) string,
+// rejecting leading zeros in numeric identifiers.
+func ParseStrictSemver3(raw string) ([3]int, bool) {
+	sv, ok := parseSemverDetailed(raw)
+	return sv.core, ok
+}
+
+func compareSemverDetailed(a, b parsedSemver) int {
 	for i := 0; i < 3; i++ {
-		if a[i] < b[i] {
+		if a.core[i] < b.core[i] {
 			return -1
 		}
-		if a[i] > b[i] {
+		if a.core[i] > b.core[i] {
 			return 1
 		}
+	}
+	// SemVer 2.0.0 §11: a prerelease version (`2.9.0-rc.1`) has lower precedence than normal release (`2.9.0`).
+	if a.prerelease != "" && b.prerelease == "" {
+		return -1
+	}
+	if a.prerelease == "" && b.prerelease != "" {
+		return 1
+	}
+	if a.prerelease < b.prerelease {
+		return -1
+	}
+	if a.prerelease > b.prerelease {
+		return 1
 	}
 	return 0
 }
@@ -426,7 +461,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 	if errIssued != nil || errExpires != nil || !expiresAt.After(issuedAt) {
 		return reject("rejected_invalid_envelope", "issuedAt/expiresAt must be valid RFC3339 timestamps with expiresAt > issuedAt")
 	}
-	minVer, okMinVer := ParseStrictSemver3(env.MinEngineVersion)
+	minVer, okMinVer := parseSemverDetailed(env.MinEngineVersion)
 	if !okMinVer {
 		return reject("rejected_invalid_envelope", fmt.Sprintf("invalid minEngineVersion %q", env.MinEngineVersion))
 	}
@@ -451,8 +486,8 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 
 	// 5. Engine & DSL Version Gates (`skipped_engine_too_old` / `skipped_dsl_too_new`).
 	curVerStr := CurrentEngineVersion()
-	curVer, okCurVer := ParseStrictSemver3(curVerStr)
-	if !okCurVer || compareSemver3(curVer, minVer) < 0 {
+	curVer, okCurVer := parseSemverDetailed(curVerStr)
+	if !okCurVer || compareSemverDetailed(curVer, minVer) < 0 {
 		return reject("skipped_engine_too_old", fmt.Sprintf("engine version %q is older than pack minEngineVersion %q", curVerStr, env.MinEngineVersion))
 	}
 	if env.MaxDSLVersion > MaxSupportedPackDSLVersion {
@@ -1026,7 +1061,47 @@ func effectiveManifestRoutes(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 	return nil
 }
 
-func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest) error {
+func manifestDomainPatternMatchesHost(pattern, candDom string) bool {
+	p := strings.ToLower(strings.TrimSpace(pattern))
+	h := strings.ToLower(strings.TrimSpace(candDom))
+	if p == "" || h == "" {
+		return false
+	}
+	if p == h {
+		return true
+	}
+	if strings.Contains(h, "*") {
+		h = probeHostForManifestDomain(h)
+	}
+	if strings.HasPrefix(p, "*.") && !strings.Contains(p[2:], "*") {
+		suf := p[1:] // ".corp.example"
+		return strings.HasSuffix(h, suf) && len(h) > len(suf)
+	}
+	if strings.HasSuffix(p, ".*") && !strings.Contains(p[:len(p)-2], "*") {
+		pref := p[:len(p)-1] // "example."
+		return strings.HasPrefix(h, pref) && len(h) > len(pref)
+	}
+	return false
+}
+
+func manifestHasPolicyConstraint(m *DeclarativeAdapterManifest) bool {
+	if m == nil {
+		return false
+	}
+	bRank, _ := authModeStrictnessRank(m.AuthMode)
+	if m.MinIntervalMs > 0 || m.MaxConcurrent > 0 || m.StrictRobots || bRank > 1 || m.RequiresPageKeyOptIn {
+		return true
+	}
+	for _, br := range effectiveManifestRoutes(m) {
+		rRank, _ := authModeStrictnessRank(strings.TrimSpace(br.Twin.AuthMode))
+		if rRank > 1 || br.Twin.RequiresPageKeyOptIn {
+			return true
+		}
+	}
+	return false
+}
+
+func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest, sameManifestID bool) error {
 	// 1. min_interval_ms: pack.min_interval_ms >= baseline.min_interval_ms
 	if cand.MinIntervalMs < base.MinIntervalMs {
 		return fmt.Errorf("%s loosens min_interval_ms (%d < baseline %d)", scope, cand.MinIntervalMs, base.MinIntervalMs)
@@ -1050,16 +1125,33 @@ func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest) err
 		return fmt.Errorf("%s loosens requires_page_key_opt_in (true -> false)", scope)
 	}
 
-	// Route-level twin auth_mode & requires_page_key_opt_in checks so a route cannot bypass top-level policy.
-	baseRoutesByID := make(map[string]DeclarativeRouteSpec)
-	for idx, br := range effectiveManifestRoutes(base) {
+	// Route-level twin auth_mode & requires_page_key_opt_in checks so a route cannot bypass top-level policy
+	// (including via twin.id rename, positional index shift, or route deletion).
+	baseRoutes := effectiveManifestRoutes(base)
+	candRoutes := effectiveManifestRoutes(cand)
+	baseRoutesByID := make(map[string]DeclarativeRouteSpec, len(baseRoutes))
+	maxBaseRouteRank := baseRank
+	anyBaseRouteOptIn := base.RequiresPageKeyOptIn
+	for idx, br := range baseRoutes {
 		tid := br.Twin.ID
 		if tid == "" {
 			tid = fmt.Sprintf("%s#%d", base.ID, idx)
 		}
 		baseRoutesByID[tid] = br
+		effBaseAuth := strings.TrimSpace(br.Twin.AuthMode)
+		if effBaseAuth == "" {
+			effBaseAuth = base.AuthMode
+		}
+		if rRank, okR := authModeStrictnessRank(effBaseAuth); okR && rRank > maxBaseRouteRank {
+			maxBaseRouteRank = rRank
+		}
+		if br.Twin.RequiresPageKeyOptIn {
+			anyBaseRouteOptIn = true
+		}
 	}
-	for idx, cr := range effectiveManifestRoutes(cand) {
+
+	candRoutesByID := make(map[string]DeclarativeRouteSpec, len(candRoutes))
+	for idx, cr := range candRoutes {
 		effCandAuth := strings.TrimSpace(cr.Twin.AuthMode)
 		if effCandAuth == "" {
 			effCandAuth = cand.AuthMode
@@ -1072,6 +1164,7 @@ func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest) err
 		if tid == "" {
 			tid = fmt.Sprintf("%s#%d", cand.ID, idx)
 		}
+		candRoutesByID[tid] = cr
 		if br, exists := baseRoutesByID[tid]; exists {
 			effBaseAuth := strings.TrimSpace(br.Twin.AuthMode)
 			if effBaseAuth == "" {
@@ -1087,11 +1180,42 @@ func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest) err
 				return fmt.Errorf("%s route %d (%s) loosens twin requires_page_key_opt_in (true -> false)", scope, idx, tid)
 			}
 		} else {
-			if candRouteRank < baseRank {
-				return fmt.Errorf("%s new route %d loosens manifest auth_mode (%q -> %q)", scope, idx, base.AuthMode, effCandAuth)
+			reqRank := baseRank
+			reqOptIn := base.RequiresPageKeyOptIn
+			if !sameManifestID {
+				reqRank = maxBaseRouteRank
+				reqOptIn = anyBaseRouteOptIn
 			}
-			if base.RequiresPageKeyOptIn && !(cr.Twin.RequiresPageKeyOptIn || (strings.TrimSpace(cr.Twin.AuthMode) == "" && cand.RequiresPageKeyOptIn)) {
-				return fmt.Errorf("%s new route %d drops manifest requires_page_key_opt_in", scope, idx)
+			if candRouteRank < reqRank {
+				return fmt.Errorf("%s new route %d loosens baseline auth_mode", scope, idx)
+			}
+			if reqOptIn && !(cr.Twin.RequiresPageKeyOptIn || (strings.TrimSpace(cr.Twin.AuthMode) == "" && cand.RequiresPageKeyOptIn)) {
+				return fmt.Errorf("%s new route %d drops baseline requires_page_key_opt_in", scope, idx)
+			}
+		}
+	}
+
+	// Ensure no stricter baseline route was renamed or dropped unless the candidate manifest's top-level policy already enforces it.
+	if sameManifestID {
+		for idx, br := range baseRoutes {
+			tid := br.Twin.ID
+			if tid == "" {
+				tid = fmt.Sprintf("%s#%d", base.ID, idx)
+			}
+			if _, exists := candRoutesByID[tid]; exists {
+				continue
+			}
+			effBaseAuth := strings.TrimSpace(br.Twin.AuthMode)
+			if effBaseAuth == "" {
+				effBaseAuth = base.AuthMode
+			}
+			baseRouteRank, _ := authModeStrictnessRank(effBaseAuth)
+			if candRank < baseRouteRank {
+				return fmt.Errorf("%s drops or renames stricter baseline route %q (auth_mode %q)", scope, tid, effBaseAuth)
+			}
+			baseReqOptIn := br.Twin.RequiresPageKeyOptIn || (strings.TrimSpace(br.Twin.AuthMode) == "" && base.RequiresPageKeyOptIn)
+			if baseReqOptIn && !cand.RequiresPageKeyOptIn {
+				return fmt.Errorf("%s drops or renames requires_page_key_opt_in baseline route %q", scope, tid)
 			}
 		}
 	}
@@ -1100,17 +1224,28 @@ func comparePolicyPair(scope string, base, cand *DeclarativeAdapterManifest) err
 
 // VerifyPackDoesNotWidenBaseline enforces `PACKS-RFC` §2.2: relative to the embedded baseline manifests,
 // a candidate pack may only keep or tighten `min_interval_ms`, `max_concurrent`, `strict_robots`, `auth_mode`,
-// and `requires_page_key_opt_in` (and may never drop a policy-constrained baseline manifest without an equally strict replacement).
+// and `requires_page_key_opt_in` (including wildcard-to-exact host overrides, route-level twin policies, and dropped domains).
 func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterManifest) error {
 	baseByID := make(map[string]*DeclarativeAdapterManifest, len(baseline))
 	baseByDomain := make(map[string][]*DeclarativeAdapterManifest, len(baseline)*2)
+	var baseWildcards []struct {
+		pattern string
+		man     *DeclarativeAdapterManifest
+	}
 	for i := range baseline {
 		bm := &baseline[i]
 		baseByID[bm.ID] = bm
 		for _, rawDom := range bm.Domains {
 			d := strings.ToLower(strings.TrimSpace(rawDom))
-			if d != "" {
-				baseByDomain[d] = append(baseByDomain[d], bm)
+			if d == "" {
+				continue
+			}
+			baseByDomain[d] = append(baseByDomain[d], bm)
+			if strings.Contains(d, "*") {
+				baseWildcards = append(baseWildcards, struct {
+					pattern string
+					man     *DeclarativeAdapterManifest
+				}{pattern: d, man: bm})
 			}
 		}
 	}
@@ -1127,7 +1262,7 @@ func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterMani
 			}
 		}
 		if bm, ok := baseByID[cm.ID]; ok {
-			if err := comparePolicyPair(fmt.Sprintf("manifest %q", cm.ID), bm, cm); err != nil {
+			if err := comparePolicyPair(fmt.Sprintf("manifest %q", cm.ID), bm, cm, true); err != nil {
 				return err
 			}
 		}
@@ -1140,39 +1275,48 @@ func VerifyPackDoesNotWidenBaseline(baseline, candidate []DeclarativeAdapterMani
 				if isExemptPathDisjointExactClaimGo(bmDom.ID, cm.ID, d) {
 					continue
 				}
-				if err := comparePolicyPair(fmt.Sprintf("manifest %q (claiming baseline domain %q of %q)", cm.ID, d, bmDom.ID), bmDom, cm); err != nil {
+				if err := comparePolicyPair(fmt.Sprintf("manifest %q (claiming baseline domain %q of %q)", cm.ID, d, bmDom.ID), bmDom, cm, false); err != nil {
 					return err
+				}
+			}
+			for _, wc := range baseWildcards {
+				if wc.man.ID == cm.ID {
+					continue
+				}
+				if manifestDomainPatternMatchesHost(wc.pattern, d) {
+					if err := comparePolicyPair(fmt.Sprintf("manifest %q (claiming host %q under baseline wildcard %q of %q)", cm.ID, d, wc.pattern, wc.man.ID), wc.man, cm, false); err != nil {
+						return err
+					}
 				}
 			}
 		}
 	}
 
-	// Ensure no baseline manifest carrying active security/politeness constraints was deleted without a compliant domain replacement.
+	// Ensure no baseline manifest carrying active security/politeness constraints (manifest-level or route-level)
+	// was deleted OR had any of its domains dropped without an equally strict replacement covering that domain.
 	for i := range baseline {
 		bm := &baseline[i]
-		if _, ok := candByID[bm.ID]; ok {
-			continue
-		}
-		bRank, _ := authModeStrictnessRank(bm.AuthMode)
-		hasPolicyConstraint := bm.MinIntervalMs > 0 || bm.MaxConcurrent > 0 || bm.StrictRobots || bRank > 1 || bm.RequiresPageKeyOptIn
-		if !hasPolicyConstraint {
+		if !manifestHasPolicyConstraint(bm) {
 			continue
 		}
 		for _, rawDom := range bm.Domains {
 			d := strings.ToLower(strings.TrimSpace(rawDom))
+			if d == "" {
+				continue
+			}
 			replacements := candByDomain[d]
 			if len(replacements) == 0 {
-				return fmt.Errorf("pack removes policy-constrained baseline manifest %q (domain %q)", bm.ID, d)
+				return fmt.Errorf("pack removes policy-constrained baseline domain %q (manifest %q)", d, bm.ID)
 			}
 			covered := false
 			for _, rep := range replacements {
-				if comparePolicyPair(fmt.Sprintf("replacement %q for %q", rep.ID, bm.ID), bm, rep) == nil {
+				if comparePolicyPair(fmt.Sprintf("replacement %q for %q", rep.ID, bm.ID), bm, rep, rep.ID == bm.ID) == nil {
 					covered = true
 					break
 				}
 			}
 			if !covered {
-				return fmt.Errorf("pack removes baseline manifest %q without an equally strict replacement on domain %q", bm.ID, d)
+				return fmt.Errorf("pack removes baseline manifest %q policy on domain %q without an equally strict replacement", bm.ID, d)
 			}
 		}
 	}
@@ -1313,8 +1457,53 @@ func isTemplatePlaceholderNameGo(name string) bool {
 }
 
 type packTemplateScanner struct {
-	manifestID   string
-	totalLitByte int
+	manifestID     string
+	totalLitByte   int
+	pureStaticVars map[string]string
+	allVarStrings  map[string][]string
+	seenStaticRefs map[string]int
+}
+
+func (sc *packTemplateScanner) pushVarScope() (prevPure map[string]string, prevAll map[string][]string) {
+	prevPure = sc.pureStaticVars
+	prevAll = sc.allVarStrings
+	nextPure := make(map[string]string, len(prevPure)+8)
+	for k, v := range prevPure {
+		nextPure[k] = v
+	}
+	nextAll := make(map[string][]string, len(prevAll)+8)
+	for k, v := range prevAll {
+		nextAll[k] = v
+	}
+	sc.pureStaticVars = nextPure
+	sc.allVarStrings = nextAll
+	return prevPure, prevAll
+}
+
+func (sc *packTemplateScanner) popVarScope(prevPure map[string]string, prevAll map[string][]string) {
+	sc.pureStaticVars = prevPure
+	sc.allVarStrings = prevAll
+}
+
+func (sc *packTemplateScanner) registerVarStatic(name string, pureStatic string, candidates ...string) {
+	if sc.pureStaticVars == nil {
+		sc.pureStaticVars = make(map[string]string)
+	}
+	if sc.allVarStrings == nil {
+		sc.allVarStrings = make(map[string][]string)
+	}
+	if pureStatic != "" {
+		sc.pureStaticVars[name] = pureStatic
+	}
+	var nonEmpty []string
+	for _, c := range candidates {
+		if c != "" {
+			nonEmpty = append(nonEmpty, c)
+		}
+	}
+	if len(nonEmpty) > 0 {
+		sc.allVarStrings[name] = nonEmpty
+	}
 }
 
 func (sc *packTemplateScanner) addSegment(scope, seg string) error {
@@ -1338,29 +1527,102 @@ func (sc *packTemplateScanner) scanLiteral(scope, val string) error {
 	return sc.addSegment(scope, val)
 }
 
-func (sc *packTemplateScanner) scanTemplate(scope, tpl string) error {
-	if tpl == "" {
-		return nil
+func (sc *packTemplateScanner) expandTemplateStatic(tpl string, depth int) string {
+	if tpl == "" || depth > 4 || len(sc.allVarStrings) == 0 {
+		return tpl
 	}
-	if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), tpl); err != nil {
-		return err
+	var sb strings.Builder
+	i := 0
+	n := len(tpl)
+	for i < n && sb.Len() < 8192 {
+		if tpl[i] == '{' {
+			closeRel := strings.IndexByte(tpl[i+1:], '}')
+			if closeRel > 0 {
+				varName := tpl[i+1 : i+1+closeRel]
+				if isTemplatePlaceholderNameGo(varName) {
+					if cands := sc.allVarStrings[varName]; len(cands) > 0 {
+						expanded := sc.expandTemplateStatic(cands[0], depth+1)
+						sb.WriteString(expanded)
+					}
+					i = i + 1 + closeRel + 1
+					continue
+				}
+			}
+		}
+		sb.WriteByte(tpl[i])
+		i++
 	}
-	// Walk `{var}` placeholders in linear O(len(tpl)) time and measure every non-variable literal segment.
-	segStart := 0
+	return sb.String()
+}
+
+func stripTemplatePlaceholdersForScan(tpl string) string {
+	var sb strings.Builder
 	i := 0
 	n := len(tpl)
 	for i < n {
 		if tpl[i] == '{' {
 			closeRel := strings.IndexByte(tpl[i+1:], '}')
 			if closeRel > 0 && isTemplatePlaceholderNameGo(tpl[i+1:i+1+closeRel]) {
-				if i > segStart {
-					if err := sc.addSegment(scope, tpl[segStart:i]); err != nil {
-						return err
-					}
-				}
 				i = i + 1 + closeRel + 1
-				segStart = i
 				continue
+			}
+		}
+		sb.WriteByte(tpl[i])
+		i++
+	}
+	return sb.String()
+}
+
+func (sc *packTemplateScanner) scanTemplate(scope, tpl string) error {
+	if tpl == "" {
+		return nil
+	}
+	fullScope := fmt.Sprintf("manifest %q %s", sc.manifestID, scope)
+	if err := checkPackPromptInjectionTextOnly(fullScope, tpl); err != nil {
+		return err
+	}
+	if stripped := stripTemplatePlaceholdersForScan(tpl); stripped != tpl && stripped != "" {
+		if err := checkPackPromptInjectionTextOnly(fullScope+" (stripped)", stripped); err != nil {
+			return err
+		}
+	}
+	if expanded := sc.expandTemplateStatic(tpl, 0); expanded != tpl && expanded != "" {
+		if err := checkPackPromptInjectionTextOnly(fullScope+" (expanded)", expanded); err != nil {
+			return err
+		}
+	}
+	// Walk `{var}` placeholders in linear O(len(tpl)) time and measure every non-variable literal segment
+	// plus repeated expansion of pure-static `{var}` literals.
+	segStart := 0
+	i := 0
+	n := len(tpl)
+	for i < n {
+		if tpl[i] == '{' {
+			closeRel := strings.IndexByte(tpl[i+1:], '}')
+			if closeRel > 0 {
+				varName := tpl[i+1 : i+1+closeRel]
+				if isTemplatePlaceholderNameGo(varName) {
+					if i > segStart {
+						if err := sc.addSegment(scope, tpl[segStart:i]); err != nil {
+							return err
+						}
+					}
+					if pureVal := sc.pureStaticVars[varName]; pureVal != "" {
+						if sc.seenStaticRefs == nil {
+							sc.seenStaticRefs = make(map[string]int)
+						}
+						sc.seenStaticRefs[varName]++
+						if sc.seenStaticRefs[varName] > 1 {
+							sc.totalLitByte += len(pureVal)
+							if sc.totalLitByte > MaxPackManifestLiteralBytes {
+								return fmt.Errorf("manifest %q %s expanded static {var} literal bytes (%d) exceed %d byte cap", sc.manifestID, scope, sc.totalLitByte, MaxPackManifestLiteralBytes)
+							}
+						}
+					}
+					i = i + 1 + closeRel + 1
+					segStart = i
+					continue
+				}
 			}
 		}
 		i++
@@ -1445,9 +1707,44 @@ func (sc *packTemplateScanner) scanDSL1XML(scope string, x *DeclarativeXMLSpec) 
 	return nil
 }
 
+func collectDSL1VarStatic(v DeclarativeVarSpec) (pure string, cands []string) {
+	if len(v.Paths) == 0 && v.Template != "" {
+		pure = v.Template
+	}
+	return pure, []string{v.Template, v.FallbackTemplate, v.Default, v.TrueValue, v.FalseValue}
+}
+
+func collectDSLV2VarStatic(v dsl.VarSpec) (pure string, cands []string) {
+	if v.Literal != "" {
+		pure = v.Literal
+	} else if len(v.Paths) == 0 && len(v.CSSText) == 0 && v.CSSAttr == nil && v.CSSAllText == nil && len(v.CSSHTMLToMd) == 0 && v.Template != "" {
+		pure = v.Template
+	}
+	cands = []string{v.Literal, v.Template, v.FallbackTemplate, v.Default, v.TrueValue, v.FalseValue}
+	for _, st := range v.Steps {
+		cands = append(cands, st.Then, st.Else, st.Default, st.TrueValue, st.FalseValue)
+		cands = append(cands, st.Values...)
+		for _, mk := range sortedMapKeys(st.Map) {
+			cands = append(cands, st.Map[mk])
+		}
+	}
+	return pure, cands
+}
+
 func (sc *packTemplateScanner) scanDSL1Extract(scope string, ext *DeclarativeExtractSpec, depth int) error {
 	if ext == nil || depth > 4 {
 		return nil
+	}
+	prevPure, prevAll := sc.pushVarScope()
+	defer sc.popVarScope(prevPure, prevAll)
+	for _, vk := range sortedMapKeys(ext.Vars) {
+		pure, cands := collectDSL1VarStatic(ext.Vars[vk])
+		sc.registerVarStatic(vk, pure, cands...)
+	}
+	for _, vk := range sortedMapKeys(ext.Vars) {
+		if err := sc.scanDSL1Var(scope+".vars."+vk, ext.Vars[vk]); err != nil {
+			return err
+		}
 	}
 	for _, pair := range []struct {
 		name string
@@ -1482,60 +1779,73 @@ func (sc *packTemplateScanner) scanDSL1Extract(scope string, ext *DeclarativeExt
 			return err
 		}
 	}
-	for _, vk := range sortedMapKeys(ext.Vars) {
-		if err := sc.scanDSL1Var(scope+".vars."+vk, ext.Vars[vk]); err != nil {
-			return err
-		}
-	}
 	for si, sec := range ext.Sections {
 		sScope := fmt.Sprintf("%s.sections[%d]", scope, si)
+		sPrevPure, sPrevAll := sc.pushVarScope()
+		for _, ivk := range sortedMapKeys(sec.ItemVars) {
+			pure, cands := collectDSL1VarStatic(sec.ItemVars[ivk])
+			sc.registerVarStatic(ivk, pure, cands...)
+		}
+		for _, ivk := range sortedMapKeys(sec.ItemVars) {
+			if err := sc.scanDSL1Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
+				return err
+			}
+		}
 		if err := sc.scanLiteral(sScope+".heading", sec.Heading); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".headingTemplate", sec.HeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanLiteral(sScope+".emptyText", sec.EmptyText); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".subsectionHeadingTemplate", sec.SubsectionHeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".subsectionAltHeadingTemplate", sec.SubsectionAltHeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".itemTemplate", sec.ItemTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if sec.DedupeBy != nil {
 			if err := sc.scanLiteral(sScope+".dedupeBy.mergeSep", sec.DedupeBy.MergeSep); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
 		for ci, col := range sec.Columns {
 			cScope := fmt.Sprintf("%s.columns[%d]", sScope, ci)
 			if err := sc.scanLiteral(cScope+".header", col.Header); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 			if err := sc.scanTemplate(cScope+".template", col.Template); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 			for oi, outc := range col.DefaultOutcomes {
 				if err := sc.scanLiteral(fmt.Sprintf("%s.defaultOutcomes[%d]", cScope, oi), outc); err != nil {
+					sc.popVarScope(sPrevPure, sPrevAll)
 					return err
 				}
 			}
 		}
-		for _, ivk := range sortedMapKeys(sec.ItemVars) {
-			if err := sc.scanDSL1Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
-				return err
-			}
-		}
 		for _, rk := range sortedMapKeys(sec.RecordFields) {
 			if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
+		sc.popVarScope(sPrevPure, sPrevAll)
 	}
 	for li, lt := range ext.LinkTemplates {
 		if err := sc.scanTemplate(fmt.Sprintf("%s.linkTemplates[%d]", scope, li), lt); err != nil {
@@ -1755,6 +2065,12 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 	if depth > 5 {
 		return nil
 	}
+	prevPure, prevAll := sc.pushVarScope()
+	defer sc.popVarScope(prevPure, prevAll)
+	for _, vk := range sortedMapKeys(spec.Vars) {
+		pure, cands := collectDSLV2VarStatic(spec.Vars[vk])
+		sc.registerVarStatic(vk, pure, cands...)
+	}
 	for vi, vr := range spec.Variants {
 		if err := sc.scanDSLV2Spec(fmt.Sprintf("%s.variants[%d].extract", scope, vi), vr.Spec, depth+1); err != nil {
 			return err
@@ -1829,66 +2145,87 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 	}
 	for si, sec := range em.Sections {
 		sScope := fmt.Sprintf("%s.emit.sections[%d]", scope, si)
+		sPrevPure, sPrevAll := sc.pushVarScope()
+		for _, ivk := range sortedMapKeys(sec.ItemVars) {
+			pure, cands := collectDSLV2VarStatic(sec.ItemVars[ivk])
+			sc.registerVarStatic(ivk, pure, cands...)
+		}
+		for _, ivk := range sortedMapKeys(sec.ItemVars) {
+			if err := sc.scanDSLV2Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
+				return err
+			}
+		}
 		if err := sc.scanLiteral(sScope+".heading", sec.Heading); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".headingTemplate", sec.HeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanLiteral(sScope+".emptyText", sec.EmptyText); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".itemTemplate", sec.ItemTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".subsectionHeadingTemplate", sec.SubsectionHeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if err := sc.scanTemplate(sScope+".subsectionAltHeadingTemplate", sec.SubsectionAltHeadingTemplate); err != nil {
+			sc.popVarScope(sPrevPure, sPrevAll)
 			return err
 		}
 		if sec.KVTable != nil {
 			if err := sc.scanDSLV2KVTable(sScope+".kvTable", *sec.KVTable); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
 		if sec.GroupBy != nil {
 			if err := sc.scanLiteral(sScope+".groupBy.defaultGroup", sec.GroupBy.DefaultGroup); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 			if err := sc.scanTemplate(sScope+".groupBy.headingTemplate", sec.GroupBy.HeadingTemplate); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
 		if sec.DedupeBy != nil {
 			if err := sc.scanLiteral(sScope+".dedupeBy.mergeSep", sec.DedupeBy.MergeSep); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
 		for ci, col := range sec.Columns {
 			cScope := fmt.Sprintf("%s.columns[%d]", sScope, ci)
 			if err := sc.scanLiteral(cScope+".header", col.Header); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 			if err := sc.scanTemplate(cScope+".template", col.Template); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 			for oi, outc := range col.DefaultOutcomes {
 				if err := sc.scanLiteral(fmt.Sprintf("%s.defaultOutcomes[%d]", cScope, oi), outc); err != nil {
+					sc.popVarScope(sPrevPure, sPrevAll)
 					return err
 				}
 			}
 		}
-		for _, ivk := range sortedMapKeys(sec.ItemVars) {
-			if err := sc.scanDSLV2Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
-				return err
-			}
-		}
 		for _, rk := range sortedMapKeys(sec.RecordFields) {
 			if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
+				sc.popVarScope(sPrevPure, sPrevAll)
 				return err
 			}
 		}
+		sc.popVarScope(sPrevPure, sPrevAll)
 	}
 	for li, lt := range em.LinkTemplates {
 		if err := sc.scanTemplate(fmt.Sprintf("%s.emit.linkTemplates[%d]", scope, li), lt); err != nil {
@@ -1937,6 +2274,11 @@ func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 		}
 
 		sc := &packTemplateScanner{manifestID: m.ID}
+		for _, pk := range sortedMapKeys(m.Params) {
+			if err := sc.scanLiteral(fmt.Sprintf("params[%s]", pk), m.Params[pk]); err != nil {
+				return err
+			}
+		}
 		if m.Extract != nil && len(m.Routes) == 0 {
 			if err := sc.scanDSL1Extract("extract", m.Extract, 0); err != nil {
 				return err
@@ -1960,7 +2302,7 @@ func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 				}
 			}
 			for _, pk := range sortedMapKeys(r.Params) {
-				if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q %s.params[%s]", m.ID, rScope, pk), r.Params[pk]); err != nil {
+				if err := sc.scanLiteral(fmt.Sprintf("%s.params[%s]", rScope, pk), r.Params[pk]); err != nil {
 					return err
 				}
 			}
@@ -1970,7 +2312,7 @@ func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 				return err
 			}
 			for _, pk := range sortedMapKeys(hr.Params) {
-				if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q htmlRoutes[%d].params[%s]", m.ID, hi, pk), hr.Params[pk]); err != nil {
+				if err := sc.scanLiteral(fmt.Sprintf("htmlRoutes[%d].params[%s]", hi, pk), hr.Params[pk]); err != nil {
 					return err
 				}
 			}
@@ -2157,6 +2499,34 @@ func diffRegistriesHostMatches(baseReg, candReg *declarativeRegistry) []Approved
 		}
 		for _, exURL := range bm.ExampleURLs {
 			hostOld, winOld := resolveWinningAdapterForExampleURL(baseReg, exURL)
+			_, winNew := resolveWinningAdapterForExampleURL(candReg, exURL)
+			record(hostOld, winOld, winNew)
+		}
+	}
+
+	// Also probe all candidate domains & exampleUrls against baseReg so exact-host overrides of baseline
+	// wildcard domains (e.g., `acme.corp.example` overriding `*.corp.example`) are always surfaced (`oldOwner != ""`).
+	for _, cm := range candReg.manifests {
+		if cm == nil {
+			continue
+		}
+		for _, rawDom := range cm.Domains {
+			probeHost := probeHostForManifestDomain(rawDom)
+			if probeHost == "" {
+				continue
+			}
+			oldOwner := resolveWinningHostOwnerInRegistry(baseReg, probeHost)
+			if oldOwner == "" {
+				continue
+			}
+			newOwner := resolveWinningHostOwnerInRegistry(candReg, probeHost)
+			record(probeHost, oldOwner, newOwner)
+		}
+		for _, exURL := range cm.ExampleURLs {
+			hostOld, winOld := resolveWinningAdapterForExampleURL(baseReg, exURL)
+			if winOld == "" || resolveWinningHostOwnerInRegistry(baseReg, hostOld) == "" {
+				continue
+			}
 			_, winNew := resolveWinningAdapterForExampleURL(candReg, exURL)
 			record(hostOld, winOld, winNew)
 		}

@@ -286,6 +286,8 @@ func runVerifyCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	restoreEnv := extract.SetPackEnvLookupForTests(func(string) string { return "" })
+	defer restoreEnv()
 	extract.ResetAdapterPackStateForTests()
 	defer extract.ResetAdapterPackStateForTests()
 	if *highestSeq > 0 {

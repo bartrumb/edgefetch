@@ -2291,12 +2291,12 @@ func enforceStandaloneMetaInvariants(s string) string {
 	if s == "" {
 		return ""
 	}
-	if strings.IndexByte(s, '<') < 0 && strings.IndexByte(s, 0x1b) < 0 &&
-		strings.IndexByte(s, '\r') < 0 && strings.IndexByte(s, '\n') < 0 &&
-		strings.IndexByte(s, 0) < 0 && !strings.Contains(s, "](") {
-		return s
-	}
 	clean := stripInvisibleSmugglingChars(s)
+	if strings.IndexByte(clean, '<') < 0 &&
+		strings.IndexByte(clean, '\r') < 0 && strings.IndexByte(clean, '\n') < 0 &&
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") {
+		return clean
+	}
 	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")

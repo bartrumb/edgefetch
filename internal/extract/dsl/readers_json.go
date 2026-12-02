@@ -182,36 +182,45 @@ func extractInertiaDataPageBytes(rawHTML string) ([]byte, bool) {
 	return []byte(unesc), true
 }
 
-func readJSONSource(input Input, spec *JSONSourceSpec) (*stage1Result, bool, bool) {
+func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*stage1Result, bool, bool) {
 	var js JSONSourceSpec
 	if spec != nil {
 		js = *spec
 	}
 	var rawBytes []byte
+	var parsed any
+	var ok bool
 	switch js.EmbeddedFrom {
 	case "inertia_data_page":
-		jb, ok := extractInertiaDataPageBytes(input.Body)
-		if !ok {
+		jb, okE := extractInertiaDataPageBytes(input.Body)
+		if !okE {
 			return nil, false, false
 		}
 		rawBytes = jb
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
 	case "script_id":
 		if js.ScriptID == "" {
 			return nil, false, false
 		}
-		inner, ok := findElementInnerLinear(input.Body, "script", func(a string) bool {
+		inner, okS := findElementInnerLinear(input.Body, "script", func(a string) bool {
 			id, _ := getAttrValueLinear(a, "id")
 			return id == js.ScriptID
 		}, 0)
-		if !ok || strings.TrimSpace(inner) == "" {
+		if !okS || strings.TrimSpace(inner) == "" {
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(inner), "\ufeff"))
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
 	case "data_attr":
 		if js.DataAttr == "" || indexFoldASCII(input.Body, strings.ToLower(js.DataAttr)) < 0 {
 			return nil, false, false
 		}
-		doc := parseHTMLDoc(input.Body, MaxHTMLBytes)
+		var doc *htmlDoc
+		if vc != nil {
+			doc = vc.getDoc()
+		} else {
+			doc = parseHTMLDoc(input.Body, MaxHTMLBytes)
+		}
 		el := doc.first("[" + js.DataAttr + "]")
 		if el == nil {
 			return nil, false, false
@@ -221,13 +230,25 @@ func readJSONSource(input Input, spec *JSONSourceSpec) (*stage1Result, bool, boo
 			return nil, false, false
 		}
 		rawBytes = []byte(strings.TrimPrefix(strings.TrimSpace(html.UnescapeString(rawAttr)), "\ufeff"))
+		parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
 	case "xssi":
-		rawBytes = []byte(stripXSSIPrefix(input.Body))
+		if vc != nil && (strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), "])}while(1);") || strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(input.Body, "\ufeff")), ")]}'")) {
+			parsed, rawBytes = vc.getJSONWithRaw()
+			ok = parsed != nil
+		} else {
+			rawBytes = []byte(stripXSSIPrefix(input.Body))
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		}
 	default:
-		rawBytes = []byte(strings.TrimPrefix(input.Body, "\ufeff"))
+		if vc != nil {
+			parsed, rawBytes = vc.getJSONWithRaw()
+			ok = parsed != nil
+		} else {
+			rawBytes = []byte(strings.TrimPrefix(input.Body, "\ufeff"))
+			parsed, ok = decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
+		}
 	}
 
-	parsed, ok := decodeBoundedJSON(rawBytes, MaxJSONBytes, MaxJSONDepth, 0)
 	if !ok || parsed == nil {
 		return nil, false, false
 	}

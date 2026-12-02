@@ -16,6 +16,7 @@ type variantEvalCache struct {
 	input         Input
 	hasParsedJSON bool
 	parsedJSON    any
+	rawJSONBytes  []byte
 	hasDoc        bool
 	doc           *htmlDoc
 	hasLD         bool
@@ -27,16 +28,23 @@ type variantEvalCache struct {
 }
 
 func (vc *variantEvalCache) getJSON() any {
+	val, _ := vc.getJSONWithRaw()
+	return val
+}
+
+func (vc *variantEvalCache) getJSONWithRaw() (any, []byte) {
 	if !vc.hasParsedJSON {
 		vc.hasParsedJSON = true
 		raw := strings.TrimSpace(strings.TrimPrefix(vc.input.Body, "\ufeff"))
 		if len(raw) > 0 && (raw[0] == '{' || raw[0] == '[') {
-			vc.parsedJSON, _ = decodeBoundedJSON([]byte(raw), MaxJSONBytes, MaxJSONDepth, 0)
+			vc.rawJSONBytes = []byte(raw)
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
 		} else if strings.HasPrefix(raw, "])}while(1);") || strings.HasPrefix(raw, ")]}'") {
-			vc.parsedJSON, _ = decodeBoundedJSON([]byte(stripXSSIPrefix(raw)), MaxJSONBytes, MaxJSONDepth, 0)
+			vc.rawJSONBytes = []byte(stripXSSIPrefix(raw))
+			vc.parsedJSON, _ = decodeBoundedJSON(vc.rawJSONBytes, MaxJSONBytes, MaxJSONDepth, 0)
 		}
 	}
-	return vc.parsedJSON
+	return vc.parsedJSON, vc.rawJSONBytes
 }
 
 func (vc *variantEvalCache) getDoc() *htmlDoc {

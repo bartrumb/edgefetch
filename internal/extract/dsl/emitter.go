@@ -2207,7 +2207,12 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	for _, rec := range doc.Records {
 		for k, v := range rec {
 			if sv, ok := v.(string); ok && sv != "" {
-				rec[k] = enforceStandaloneMetaInvariants(sv)
+				cleaned := enforceStandaloneRecordStringInvariants(sv)
+				if cleaned == "" {
+					delete(rec, k)
+				} else {
+					rec[k] = cleaned
+				}
 			}
 		}
 	}
@@ -2298,14 +2303,90 @@ func sanitizeMetaStandalone(s string) string {
 	return strings.Join(strings.Fields(res), " ")
 }
 
+func truncateUTF8BytesSafe(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && (s[cut]&0xC0) == 0x80 {
+		cut--
+	}
+	return s[:cut]
+}
+
+func hasExecutableURISchemePrefix(s string) bool {
+	probe := strings.TrimSpace(s)
+	if probe == "" {
+		return false
+	}
+	if len(probe) > 4096 {
+		probe = probe[:4096]
+	}
+	if strings.IndexByte(probe, '&') >= 0 {
+		probe = stdhtml.UnescapeString(probe)
+	}
+	if strings.IndexByte(probe, '%') >= 0 {
+		if unesc, err := url.PathUnescape(probe); err == nil {
+			probe = unesc
+		}
+	}
+	var compact [48]byte
+	cLen := 0
+	for i := 0; i < len(probe) && cLen < len(compact); i++ {
+		b := probe[i]
+		if b <= 0x20 || b == 0x7f || b == '\\' {
+			continue
+		}
+		if b >= 'A' && b <= 'Z' {
+			b += 32
+		}
+		compact[cLen] = b
+		cLen++
+	}
+	norm := string(compact[:cLen])
+	return strings.HasPrefix(norm, "javascript:") ||
+		strings.HasPrefix(norm, "vbscript:") ||
+		strings.HasPrefix(norm, "data:text/html") ||
+		strings.HasPrefix(norm, "data:application/xhtml")
+}
+
 func enforceStandaloneMetaInvariants(s string) string {
 	if s == "" {
 		return ""
 	}
+	s = truncateUTF8BytesSafe(s, 4096)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
 	clean := stripInvisibleSmugglingChars(s)
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
 	if strings.IndexByte(clean, '<') < 0 &&
 		strings.IndexByte(clean, '\r') < 0 && strings.IndexByte(clean, '\n') < 0 &&
-		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") {
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
+		return clean
+	}
+	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
+	return strings.Join(strings.Fields(clean), " ")
+}
+
+func enforceStandaloneRecordStringInvariants(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = truncateUTF8BytesSafe(s, MaxScalarOutputBytes)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
+	clean := stripInvisibleSmugglingChars(s)
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
+	if strings.IndexByte(clean, '<') < 0 &&
+		strings.IndexByte(clean, '\r') < 0 && strings.IndexByte(clean, '\n') < 0 &&
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
 	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)

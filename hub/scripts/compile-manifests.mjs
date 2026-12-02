@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
 import {
   buildYamlAstLocationIndex,
@@ -54,7 +55,16 @@ const hubRoot = process.env.EDGEFETCH_HUB_ROOT
 const repoRoot = resolve(hubRoot, '..');
 const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
 const outPath = join(manifestsDir, 'compiled.json');
+const outGzipPath = join(manifestsDir, 'compiled.json.gz');
 const schemaOutPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
+
+function deterministicGzip(utf8Str) {
+  const gz = Buffer.from(gzipSync(Buffer.from(utf8Str, 'utf8'), { level: 9, mtime: 0 }));
+  if (gz.length >= 10) {
+    gz[9] = 255; // RFC 1952 OS=255 (unknown) for byte-identical cross-OS output
+  }
+  return gz;
+}
 // Hub-local copy the Worker imports (gitignored). A hub-only checkout (the Deploy to Cloudflare button clones just
 // hub/) has no internal/, so scripts/prepare-deploy.mjs fetches this file from the signed release instead.
 const hubGeneratedPath = join(hubRoot, 'src', 'generated', 'compiled.json');
@@ -1812,6 +1822,7 @@ if (isMainModule) {
   }
   const manifests = parsedEntries.map((e) => e.obj);
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
+  const canonicalGzip = deterministicGzip(canonicalJson);
   const canonicalSchemaJson = getCanonicalAdapterSchemaJson();
   const invIndex = loadInventoryIndex(repoRoot);
 
@@ -1819,6 +1830,10 @@ if (isMainModule) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       console.error('internal/extract/manifests/compiled.json is out of date. Run: npm run adapter:compile');
+      process.exit(1);
+    }
+    if (!existsSync(outGzipPath) || !readFileSync(outGzipPath).equals(canonicalGzip)) {
+      console.error('internal/extract/manifests/compiled.json.gz is out of date. Run: npm run adapter:compile');
       process.exit(1);
     }
     const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';
@@ -1844,6 +1859,9 @@ if (isMainModule) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       writeFileSync(outPath, canonicalJson, 'utf8');
+    }
+    if (!existsSync(outGzipPath) || !readFileSync(outGzipPath).equals(canonicalGzip)) {
+      writeFileSync(outGzipPath, canonicalGzip);
     }
     mkdirSync(dirname(schemaOutPath), { recursive: true });
     const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';

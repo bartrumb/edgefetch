@@ -792,7 +792,7 @@ func runSingleHTMLRouteBothVersions(
 // TestDSLV1ToV2RecordedFixturesByteIdentical runs BOTH `dsl: 1` and `dsl: 2` across all recorded
 // pure-data fixtures (positive + negative cases) in `hub/test/fixtures/adapters/*.json`.
 func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
-	rawCompiled, err := embeddedManifestFS.ReadFile("manifests/compiled.json")
+	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
 	}
@@ -1801,7 +1801,7 @@ func sampleTokenForCharset(charset string, minLen int) string {
 // in `compiled.json` (`106` twin + `30` html) to `dsl: 2`, synthesizes a valid matching URL and payload
 // for each route, executes BOTH `dsl: 1` and `dsl: 2`, and asserts 100% non-empty byte-identical output!
 func TestAll136PureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
-	rawCompiled, err := embeddedManifestFS.ReadFile("manifests/compiled.json")
+	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
 	}
@@ -1877,7 +1877,7 @@ func TestAll136PureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 // TestCuratedRealWorldPayloadsV1ToV2ByteIdentical verifies additional real captured HTML & JSON payloads
 // (`testdata/*.html`, M2 adapters, and live-sweep regressions) produce 100% byte-identical output.
 func TestCuratedRealWorldPayloadsV1ToV2ByteIdentical(t *testing.T) {
-	rawCompiled, err := embeddedManifestFS.ReadFile("manifests/compiled.json")
+	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
 	}

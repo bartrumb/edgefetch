@@ -285,6 +285,35 @@ func NewServer(cfg Config) *Server {
 	return srv
 }
 
+const maxTrackedSiteStats = 512
+
+func (s *Server) storeSiteStatsLocked(siteID string, next fleet.Stats) {
+	id := strings.ToLower(strings.TrimSpace(siteID))
+	if id == "" {
+		return
+	}
+	merged := fleet.MergeStats(s.siteStats[id], next)
+	merged.SiteID = id
+	s.siteStats[id] = merged
+	for len(s.siteStats) > maxTrackedSiteStats {
+		victim := ""
+		var victimStamp int64
+		for k, st := range s.siteStats {
+			if k == id || s.agents[k] != nil {
+				continue
+			}
+			if victim == "" || st.LastJobAt < victimStamp || (st.LastJobAt == victimStamp && k < victim) {
+				victim = k
+				victimStamp = st.LastJobAt
+			}
+		}
+		if victim == "" {
+			break
+		}
+		delete(s.siteStats, victim)
+	}
+}
+
 // Close disconnects any active agent WebSockets cleanly during server shutdown.
 func (s *Server) Close() error {
 	s.closed.Store(true)
@@ -490,7 +519,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		n := len(s.agents)
 		s.mu.Unlock()
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": "hub", "version": agent.Version, "connectedAgents": n})
+		packSt := extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), s.log, nil)
+		healthBody := map[string]any{"ok": true, "mode": "hub", "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
+		if packSt.PackExpired {
+			healthBody["packExpired"] = true
+			httpSpan.SetAttribute("edgefetch.pack_expired", true)
+			httpSpan.SetAttribute("edgefetch.alert", extract.AdapterPackExpiredAlertEvent)
+		}
+		writeJSON(w, http.StatusOK, healthBody)
 		return
 
 	case r.URL.Path == "/readyz" && (r.Method == http.MethodGet || r.Method == http.MethodHead):
@@ -502,7 +538,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ready {
 			st = http.StatusServiceUnavailable
 		}
-		writeJSON(w, st, map[string]any{"ok": ready, "ready": ready, "mode": "hub", "version": agent.Version, "connectedAgents": n})
+		packSt := extract.ActiveAdapterPackStatusWithHooks(time.Now().UTC(), s.log, nil)
+		readyBody := map[string]any{"ok": ready, "ready": ready, "mode": "hub", "version": agent.Version, "connectedAgents": n, "packSeq": packSt.PackSeq}
+		if packSt.PackExpired {
+			readyBody["packExpired"] = true
+		}
+		writeJSON(w, st, readyBody)
 		return
 
 	case r.URL.Path == "/openapi.json":
@@ -811,7 +852,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		old.mu.Unlock()
 	}
 	applyFleetStatsToSession(sess, prevStats)
-	s.siteStats[siteID] = prevStats
+	s.storeSiteStatsLocked(siteID, prevStats)
 	s.agents[siteID] = sess
 	s.mu.Unlock()
 
@@ -827,11 +868,12 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		s.mu.Lock()
 		sess.mu.Lock()
-		s.siteStats[siteID] = fleet.MergeStats(s.siteStats[siteID], sessionFleetStats(sess))
+		snapStats := sessionFleetStats(sess)
 		sess.mu.Unlock()
 		if s.agents[siteID] == sess {
 			delete(s.agents, siteID)
 		}
+		s.storeSiteStatsLocked(siteID, snapStats)
 		for jid, pj := range s.pending {
 			if pj.session == sess {
 				delete(s.pending, jid)
@@ -1120,8 +1162,9 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 		} else {
 			pj.session.jobsOK++
 		}
-		s.siteStats[pj.siteID] = fleet.MergeStats(s.siteStats[pj.siteID], sessionFleetStats(pj.session))
+		snapStats := sessionFleetStats(pj.session)
 		pj.session.mu.Unlock()
+		s.storeSiteStatsLocked(pj.siteID, snapStats)
 		s.mu.Unlock()
 	}
 
@@ -1238,8 +1281,23 @@ func (s *Server) DispatchOrFallback(
 	}
 	dispCtx, dispSpan, dispTC := otel.StartChildSpan(ctx, s.cfg.OtelExporter, "edgefetch.dispatch", 3, dispAttrs)
 	defer func() {
+		hubPackSeq := extract.ActiveAdapterPackSeq()
+		effectivePackSeq := reply.PackSeq
+		if effectivePackSeq == 0 {
+			effectivePackSeq = hubPackSeq
+		}
 		if err == nil && status >= 200 && status < 400 {
+			reply.PackSeq = effectivePackSeq
 			s.ensureBypassTraceOnReply(call, &reply)
+			if effectivePackSeq > 0 {
+				for i := range reply.Results {
+					reply.Results[i].Trace = crawl.AppendAdapterPackTraceStep(reply.Results[i].Trace, effectivePackSeq)
+				}
+				reply.Trace = crawl.CollectBatchTrace(reply.Results)
+				if len(reply.Trace) == 0 {
+					reply.Trace = []crawl.TraceStep{{Step: "adapter_pack", PackSeq: effectivePackSeq}}
+				}
+			}
 			if bypassHost := crawl.BatchRobotsBypassHostFromResults(reply.Results); bypassHost != "" {
 				dispSpan.SetAttribute("edgefetch.robots.bypassed", true)
 				dispSpan.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
@@ -1254,6 +1312,7 @@ func (s *Server) DispatchOrFallback(
 				}
 			}
 		}
+		dispSpan.SetAttribute("edgefetch.pack_seq", int64(effectivePackSeq))
 		dispSpan.SetAttribute("crawler.via", via)
 		dispSpan.SetAttribute("http.response.status_code", status)
 		errMsg := ""

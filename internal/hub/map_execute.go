@@ -122,6 +122,15 @@ func (h *RouteHandler) ExecuteMap(ctx context.Context, payload map[string]any, h
 	statusOut := http.StatusOK
 	defer func() { span.End(statusOut < 400, "") }()
 	body, via, st := h.executeMap(ctx, payload, hdr)
+	activePackSeq := extract.ActiveAdapterPackSeq()
+	span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
+	if st == http.StatusOK && body != nil {
+		body["packSeq"] = activePackSeq
+		if activePackSeq > 0 {
+			curTrace, _ := body["trace"].([]crawl.TraceStep)
+			body["trace"] = crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq)
+		}
+	}
 	if mapTrace, ok := body["trace"].([]crawl.TraceStep); ok && len(mapTrace) > 0 {
 		if bypassHost := crawl.RobotsBypassHostFromTrace(mapTrace); bypassHost != "" {
 			span.SetAttribute("edgefetch.robots.bypassed", true)

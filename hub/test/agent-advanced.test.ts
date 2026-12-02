@@ -7191,6 +7191,59 @@ test('B4: executeInteractCall forwards actionScreenshots only when includeScreen
   assert.equal(withFlag.status, 200);
   assert.deepEqual(withFlag.body.actionScreenshots, ['/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==']);
   assert.equal((seenCalls[1]?.interact as Record<string, unknown> | undefined)?.includeScreenshots, true);
+
+  // B4-CAP: count (<= 16), per-item (<= 4 MiB), and cumulative (<= 8 MiB) caps enforced on worker actionScreenshots.
+  const twentyRes = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
+    env: {},
+    executeHubFetch: async () => ({
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [{
+          id: 'interact-1',
+          url: 'https://app.example.com/',
+          finalUrl: 'https://app.example.com/',
+          status: 200,
+          outcome: 'ok',
+          rendered: true,
+          body: '<html><body><main>OK</main></body></html>',
+          actionScreenshots: Array.from({ length: 20 }, (_, i) => `SHOT_${i}`),
+        }],
+      }),
+    }),
+  });
+  assert.equal((twentyRes.body.actionScreenshots as string[] | undefined)?.length, 16);
+
+  const byteCapRes = await executeInteractCall({
+    payload: { url: 'https://app.example.com/', includeScreenshots: true, actions: [{ type: 'screenshot' }] },
+    env: {},
+    executeHubFetch: async () => ({
+      status: 200,
+      via: 'agent:site-x86',
+      bodyText: JSON.stringify({
+        results: [{
+          id: 'interact-1',
+          url: 'https://app.example.com/',
+          finalUrl: 'https://app.example.com/',
+          status: 200,
+          outcome: 'ok',
+          rendered: true,
+          body: '<html><body><main>OK</main></body></html>',
+          actionScreenshots: [
+            'X'.repeat(5 * 1024 * 1024),
+            'A'.repeat(3 * 1024 * 1024),
+            'B'.repeat(3 * 1024 * 1024),
+            'C'.repeat(3 * 1024 * 1024),
+          ],
+        }],
+      }),
+    }),
+  });
+  const keptShots = byteCapRes.body.actionScreenshots as string[] | undefined;
+  assert.equal(keptShots?.length, 2);
+  assert.equal(keptShots?.[0]?.[0], 'A');
+  assert.equal(keptShots?.[1]?.[0], 'B');
 });
 
 test('B1: /v1/agent truncation marker points to stored artifactId and read_artifact(offset=15000) returns the next slice', async () => {
@@ -7509,4 +7562,94 @@ test('B2: /v1/agent interact_browser keeps one browser session across steps, sho
   assert.equal(hubDispatches[2]!.site, 'site-x86');
   assert.equal(d3.sessionId, 'efsess_worker_b2');
   assert.equal(d3.closeSession, true);
+});
+
+test('AGENT-B2-LEAK: /v1/agent closes minted interact_browser session even when step 1 returns non-200 action error', async () => {
+  const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
+  let llmStep = 0;
+
+  const res = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'Try clicking missing button on https://app.example.com/flaky',
+      urls: ['https://app.example.com/flaky'],
+      maxSteps: 3,
+    },
+    env: {
+      EDGEFETCH_LLM_PROVIDER: 'openai',
+      EDGEFETCH_LLM_API_KEY: 'sk-test-b2-leak',
+      EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
+    },
+    llmFetchFn: async () => {
+      llmStep++;
+      if (llmStep === 1) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                tool_calls: [
+                  {
+                    id: 'call_flaky_1',
+                    type: 'function',
+                    function: {
+                      name: 'interact_browser',
+                      arguments: JSON.stringify({
+                        url: 'https://app.example.com/flaky',
+                        actions: [{ type: 'click', selector: '#missing' }],
+                      }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      return Response.json({
+        choices: [{ message: { role: 'assistant', content: 'Element #missing was not present.' } }],
+      });
+    },
+    executeHubFetch: async (_target, body, site) => {
+      const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
+      const req = call.requests?.[0] ?? {};
+      hubDispatches.push({ ...(site ? { site } : {}), req });
+      const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
+      if (interact.closeSession === true) {
+        return {
+          status: 200,
+          via: 'agent:site-x86',
+          bodyText: JSON.stringify({
+            results: [{ id: req.id ?? 'close-1', status: 200, outcome: 'ok', sessionId: interact.sessionId }],
+          }),
+        };
+      }
+      // Step 1 fails action (outcome !== 'ok' -> HTTP 422) AFTER worker minted efsess_flaky_leak!
+      return {
+        status: 200,
+        via: 'agent:site-x86',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: req.id ?? 'interact-err-1',
+              url: 'https://app.example.com/flaky',
+              finalUrl: 'https://app.example.com/flaky',
+              status: 200,
+              outcome: 'error',
+              problem: 'interact action 0 (click): selector #missing not found',
+              rendered: true,
+              sessionId: 'efsess_flaky_leak',
+              body: '<html><body><p>Partial page</p></body></html>',
+            },
+          ],
+        }),
+      };
+    },
+  });
+
+  assert.equal(res.status, 200);
+  assert.equal(hubDispatches.length, 2, 'expected initial interact + closeSession cleanup dispatch');
+  const closeInteract = hubDispatches[1]!.req.interact as Record<string, unknown>;
+  assert.equal(hubDispatches[1]!.site, 'site-x86');
+  assert.equal(closeInteract.sessionId, 'efsess_flaky_leak');
+  assert.equal(closeInteract.closeSession, true);
 });

@@ -1206,10 +1206,13 @@ export async function startOrExecuteAgentCall(params: {
             const title = (iOut.body.metadata as { title?: string } | undefined)?.title;
             const finalUrl = typeof iOut.body.finalUrl === 'string' && iOut.body.finalUrl ? iOut.body.finalUrl : effectiveUrl;
             const returnedSid = typeof iOut.body.sessionId === 'string' && iOut.body.sessionId ? iOut.body.sessionId : undefined;
-            if (iOut.status === 200 && returnedSid) {
+            if (returnedSid) {
+              if (activeInteractSession && activeInteractSession.sessionId !== returnedSid) {
+                await closeActiveInteractSession();
+              }
               activeInteractSession = {
                 sessionId: returnedSid,
-                url: finalUrl,
+                url: finalUrl || activeInteractSession?.url || '',
                 expiresAt: Date.now() + AGENT_INTERACT_SESSION_TTL_MS,
               };
             }

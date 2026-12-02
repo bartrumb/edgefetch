@@ -1,0 +1,7 @@
+go test fuzz v1
+string("0")
+string("ι")
+string("0")
+string("0")
+int(-92)
+float64(0.01)

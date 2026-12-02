@@ -28,9 +28,11 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/coursedog_json
+    justification: "Live app.coursedog.com API returns HTTP 401 without institution session credentials so no public twin fixture can be recorded."
 
 htmlRoutes:
   - id: coursedog
     match:
       exactSegments: false
     uses: legacy/coursedog_html
+    justification: Dereferences Nuxt 3 flat index-pointer array (#__NUXT_DATA__) via wave3EduScanNuxtDataForCoursedog alongside DOM course cards.

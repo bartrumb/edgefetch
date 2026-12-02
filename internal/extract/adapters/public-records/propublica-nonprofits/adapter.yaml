@@ -30,6 +30,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/propublica_nonprofit_json
+    justification: "Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables."
 
   - match:
       hosts:
@@ -42,6 +43,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/propublica_nonprofit_json
+    justification: "Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables."
 
 htmlRoutes:
   - id: propublica-nonprofits
@@ -51,3 +53,4 @@ htmlRoutes:
       pathPrefix: /nonprofits/
       exactSegments: false
     uses: legacy/propublica_nonprofit_html
+    justification: Twin-primary adapter (default.json tests ProPublica Nonprofit Explorer API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback.

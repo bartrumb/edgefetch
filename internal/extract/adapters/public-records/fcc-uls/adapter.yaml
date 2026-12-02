@@ -27,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/fcc_uls_json
+    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
   - match:
       hosts:
@@ -39,6 +40,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/fcc_uls_json
+    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
   - match:
       hosts:
@@ -50,6 +52,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/fcc_uls_json
+    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
   - match:
       hosts:
@@ -61,6 +64,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/fcc_uls_json
+    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
 htmlRoutes:
   - id: fcc-uls
@@ -71,3 +75,4 @@ htmlRoutes:
         - data.fcc.gov
       exactSegments: false
     uses: legacy/fcc_uls_html
+    justification: Twin-primary adapter (default.json tests FCC ULS JSON twin); HTML license table fallback lacks dedicated HTML fixture.

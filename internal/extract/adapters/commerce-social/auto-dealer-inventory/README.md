@@ -19,7 +19,7 @@ Universal automotive dealer SRP/VDP HTML and Schema.org Vehicle/Car JSON-LD extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `auto-dealer-inventory` | prefix: `/used-inventory/` \| prefix: `/new-inventory/` \| prefix: `/all-inventory/` \| prefix: `/certified-inventory/` \| prefix: `/inventory/` \| prefix: `/used/` \| prefix: `/new/` \| prefix: `/vehicles/` \| prefix: `/vehicle/` \| prefix: `/vdp/` \| prefix: `/srp/` \| equals: `/searchused.aspx, /searchnew.aspx, /searchall.aspx` | `legacy/auto_dealer_html` ([wave2cHTExtractAutoDealerHTML](../../../wave2c_health_transport.go#L2758-L3057)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `auto-dealer-inventory` | prefix: `/used-inventory/` \| prefix: `/new-inventory/` \| prefix: `/all-inventory/` \| prefix: `/certified-inventory/` \| prefix: `/inventory/` \| prefix: `/used/` \| prefix: `/new/` \| prefix: `/vehicles/` \| prefix: `/vehicle/` \| prefix: `/vdp/` \| prefix: `/srp/` \| equals: `/searchused.aspx, /searchnew.aspx, /searchall.aspx` | `legacy/auto_dealer_html` ([wave2cHTExtractAutoDealerHTML](../../../wave2c_health_transport.go#L2638-L2937)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

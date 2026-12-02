@@ -5,43 +5,43 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 136,
-      "pureDataPct": 19.57,
-      "goBacked": 559,
-      "goBackedPct": 80.43
+      "pureData": 149,
+      "pureDataPct": 21.44,
+      "goBacked": 546,
+      "goBackedPct": 78.56
     },
     "htmlRoutes": {
       "total": 425,
-      "pureData": 32,
-      "pureDataPct": 7.53,
-      "goBacked": 393,
-      "goBackedPct": 92.47
+      "pureData": 33,
+      "pureDataPct": 7.76,
+      "goBacked": 392,
+      "goBackedPct": 92.24
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 168,
-      "pureDataPct": 15,
-      "goBacked": 952,
-      "goBackedPct": 85
+      "pureData": 182,
+      "pureDataPct": 16.25,
+      "goBacked": 938,
+      "goBackedPct": 83.75
     },
-    "adaptersPureDataOnly": 71,
-    "adaptersPureDataOnlyPct": 14.46,
-    "adaptersWithGoCode": 420,
-    "adaptersWithGoCodePct": 85.54,
+    "adaptersPureDataOnly": 72,
+    "adaptersPureDataOnlyPct": 14.66,
+    "adaptersWithGoCode": 419,
+    "adaptersWithGoCodePct": 85.34,
     "distinctEntryPoints": {
-      "total": 716,
-      "htmlMode": 387,
-      "jsonMode": 250,
-      "textMode": 41,
+      "total": 706,
+      "htmlMode": 386,
+      "jsonMode": 242,
+      "textMode": 40,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 602,
+    "uniqueGoExtractorFunctions": 592,
     "extractPackageStats": {
       "files": 82,
-      "functions": 2944,
-      "loc": 172244,
-      "bytes": 5204505
+      "functions": 2928,
+      "loc": 170828,
+      "bytes": 5162108
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1695,
-      "extractWaveLoc": 101820,
-      "extractWaveBytes": 3135422,
+      "extractWaveFunctions": 1679,
+      "extractWaveLoc": 100404,
+      "extractWaveBytes": 3093025,
       "extractRound2Files": 5,
       "extractRound2Functions": 62,
       "extractRound2Loc": 2677,
@@ -149,21 +149,21 @@
         },
         {
           "file": "internal/extract/wave2c_econ.go",
-          "functions": 35,
-          "loc": 1686,
-          "bytes": 49851
+          "functions": 29,
+          "loc": 1369,
+          "bytes": 40505
         },
         {
           "file": "internal/extract/wave2c_health_transport.go",
-          "functions": 43,
-          "loc": 3057,
-          "bytes": 89461
+          "functions": 42,
+          "loc": 2937,
+          "bytes": 86322
         },
         {
           "file": "internal/extract/wave2c_ip_archives.go",
-          "functions": 38,
-          "loc": 2590,
-          "bytes": 75173
+          "functions": 36,
+          "loc": 2400,
+          "bytes": 69711
         },
         {
           "file": "internal/extract/wave2c_law.go",
@@ -245,9 +245,9 @@
         },
         {
           "file": "internal/extract/wave3_edu.go",
-          "functions": 40,
-          "loc": 2135,
-          "bytes": 68104
+          "functions": 39,
+          "loc": 2034,
+          "bytes": 65113
         },
         {
           "file": "internal/extract/wave3_finance.go",
@@ -263,9 +263,9 @@
         },
         {
           "file": "internal/extract/wave3_gtin_identity.go",
-          "functions": 43,
-          "loc": 2501,
-          "bytes": 78166
+          "functions": 42,
+          "loc": 2283,
+          "bytes": 70813
         },
         {
           "file": "internal/extract/wave3_jobs_public.go",
@@ -293,9 +293,9 @@
         },
         {
           "file": "internal/extract/wave3_regulators_health.go",
-          "functions": 49,
-          "loc": 2906,
-          "bytes": 95110
+          "functions": 45,
+          "loc": 2537,
+          "bytes": 83901
         },
         {
           "file": "internal/extract/wave3_resale.go",
@@ -335,9 +335,9 @@
         },
         {
           "file": "internal/extract/wave3_trade.go",
-          "functions": 41,
-          "loc": 1950,
-          "bytes": 59750
+          "functions": 40,
+          "loc": 1849,
+          "bytes": 56853
         },
         {
           "file": "internal/extract/wave_common_guards.go",
@@ -362,84 +362,84 @@
     "formatterRemovableFunctions": 0,
     "formatterRemovableLoc": 0,
     "expressibility": {
-      "alreadyExpressibleEntryPoints": 50,
-      "alreadyExpressibleRoutes": 65,
-      "needsPrimitiveEntryPoints": 614,
-      "needsPrimitiveRoutes": 839,
+      "alreadyExpressibleEntryPoints": 48,
+      "alreadyExpressibleRoutes": 62,
+      "needsPrimitiveEntryPoints": 606,
+      "needsPrimitiveRoutes": 828,
       "needsCodeEntryPoints": 52,
       "needsCodeRoutes": 48,
       "byClassEntryPoints": {
-        "already-expressible": 50,
+        "already-expressible": 48,
         "needs-code:binary-or-pdf": 1,
         "needs-code:complex-graph-or-state-machine": 30,
         "needs-code:cryptographic-or-checksum": 3,
         "needs-code:custom-markup-parser": 12,
         "needs-code:streaming-partial-json": 6,
-        "needs-primitive:array-dedupe-merge": 12,
+        "needs-primitive:array-dedupe-merge": 10,
         "needs-primitive:array-filter": 5,
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 11,
         "needs-primitive:currency-format": 24,
-        "needs-primitive:date-format": 67,
-        "needs-primitive:html-select-all": 73,
+        "needs-primitive:date-format": 66,
+        "needs-primitive:html-select-all": 72,
         "needs-primitive:html-table-kv": 111,
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 162,
+        "needs-primitive:multi-shape-dispatch": 159,
         "needs-primitive:negative-shell-guard": 43,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 7,
         "needs-primitive:slug-case-format": 2,
         "needs-primitive:string-split-join": 6,
         "needs-primitive:unit-bytes-duration": 7,
-        "needs-primitive:xml-feed-namespaces": 20
+        "needs-primitive:xml-feed-namespaces": 19
       },
       "byClassRoutes": {
-        "already-expressible": 65,
+        "already-expressible": 62,
         "needs-code:binary-or-pdf": 0,
         "needs-code:complex-graph-or-state-machine": 32,
         "needs-code:cryptographic-or-checksum": 4,
         "needs-code:custom-markup-parser": 4,
         "needs-code:streaming-partial-json": 8,
-        "needs-primitive:array-dedupe-merge": 15,
+        "needs-primitive:array-dedupe-merge": 13,
         "needs-primitive:array-filter": 8,
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 12,
         "needs-primitive:currency-format": 25,
-        "needs-primitive:date-format": 97,
-        "needs-primitive:html-select-all": 75,
+        "needs-primitive:date-format": 95,
+        "needs-primitive:html-select-all": 74,
         "needs-primitive:html-table-kv": 112,
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 318,
+        "needs-primitive:multi-shape-dispatch": 313,
         "needs-primitive:negative-shell-guard": 43,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
         "needs-primitive:slug-case-format": 2,
         "needs-primitive:string-split-join": 7,
         "needs-primitive:unit-bytes-duration": 9,
-        "needs-primitive:xml-feed-namespaces": 33
+        "needs-primitive:xml-feed-namespaces": 32
       }
     },
-    "fixturesTotalFiles": 461,
-    "fixturesVerifiedCases": 467
+    "fixturesTotalFiles": 466,
+    "fixturesVerifiedCases": 472
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 231,
-      "routesRequiring": 398,
-      "soloUnlockFormatters": 41,
-      "soloUnlockRoutes": 79,
+      "formattersRequiring": 228,
+      "routesRequiring": 393,
+      "soloUnlockFormatters": 39,
+      "soloUnlockRoutes": 75,
       "cumulativeStep": 1,
-      "cumulativeUnlockedFormatters": 91,
-      "cumulativeUnlockedFormatterPct": 12.71,
-      "cumulativeUnlockedRoutes": 312,
-      "cumulativeUnlockedRoutePct": 27.86,
+      "cumulativeUnlockedFormatters": 87,
+      "cumulativeUnlockedFormatterPct": 12.32,
+      "cumulativeUnlockedRoutes": 319,
+      "cumulativeUnlockedRoutePct": 28.48,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -451,15 +451,15 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 236,
-      "routesRequiring": 385,
-      "soloUnlockFormatters": 33,
-      "soloUnlockRoutes": 58,
+      "formattersRequiring": 232,
+      "routesRequiring": 380,
+      "soloUnlockFormatters": 32,
+      "soloUnlockRoutes": 56,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 155,
-      "cumulativeUnlockedFormatterPct": 21.65,
-      "cumulativeUnlockedRoutes": 445,
-      "cumulativeUnlockedRoutePct": 39.73,
+      "cumulativeUnlockedFormatters": 149,
+      "cumulativeUnlockedFormatterPct": 21.1,
+      "cumulativeUnlockedRoutes": 449,
+      "cumulativeUnlockedRoutePct": 40.09,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -471,15 +471,15 @@
       "rank": 3,
       "primitive": "negative-shell-guard",
       "description": "Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules",
-      "formattersRequiring": 316,
-      "routesRequiring": 322,
+      "formattersRequiring": 315,
+      "routesRequiring": 321,
       "soloUnlockFormatters": 43,
       "soloUnlockRoutes": 43,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 218,
-      "cumulativeUnlockedFormatterPct": 30.45,
-      "cumulativeUnlockedRoutes": 508,
-      "cumulativeUnlockedRoutePct": 45.36,
+      "cumulativeUnlockedFormatters": 212,
+      "cumulativeUnlockedFormatterPct": 30.03,
+      "cumulativeUnlockedRoutes": 512,
+      "cumulativeUnlockedRoutePct": 45.71,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -491,15 +491,15 @@
       "rank": 4,
       "primitive": "html-select-all",
       "description": "Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records",
-      "formattersRequiring": 186,
-      "routesRequiring": 193,
+      "formattersRequiring": 185,
+      "routesRequiring": 192,
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 245,
-      "cumulativeUnlockedFormatterPct": 34.22,
-      "cumulativeUnlockedRoutes": 535,
-      "cumulativeUnlockedRoutePct": 47.77,
+      "cumulativeUnlockedFormatters": 239,
+      "cumulativeUnlockedFormatterPct": 33.85,
+      "cumulativeUnlockedRoutes": 539,
+      "cumulativeUnlockedRoutePct": 48.13,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -516,10 +516,10 @@
       "soloUnlockFormatters": 8,
       "soloUnlockRoutes": 9,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 287,
-      "cumulativeUnlockedFormatterPct": 40.08,
-      "cumulativeUnlockedRoutes": 599,
-      "cumulativeUnlockedRoutePct": 53.48,
+      "cumulativeUnlockedFormatters": 281,
+      "cumulativeUnlockedFormatterPct": 39.8,
+      "cumulativeUnlockedRoutes": 603,
+      "cumulativeUnlockedRoutePct": 53.84,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -536,10 +536,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 328,
-      "cumulativeUnlockedFormatterPct": 45.81,
-      "cumulativeUnlockedRoutes": 641,
-      "cumulativeUnlockedRoutePct": 57.23,
+      "cumulativeUnlockedFormatters": 322,
+      "cumulativeUnlockedFormatterPct": 45.61,
+      "cumulativeUnlockedRoutes": 645,
+      "cumulativeUnlockedRoutePct": 57.59,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -551,15 +551,15 @@
       "rank": 7,
       "primitive": "array-dedupe-merge",
       "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
-      "formattersRequiring": 107,
-      "routesRequiring": 122,
+      "formattersRequiring": 104,
+      "routesRequiring": 119,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 377,
-      "cumulativeUnlockedFormatterPct": 52.65,
-      "cumulativeUnlockedRoutes": 696,
-      "cumulativeUnlockedRoutePct": 62.14,
+      "cumulativeUnlockedFormatters": 371,
+      "cumulativeUnlockedFormatterPct": 52.55,
+      "cumulativeUnlockedRoutes": 700,
+      "cumulativeUnlockedRoutePct": 62.5,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -576,10 +576,10 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 412,
-      "cumulativeUnlockedFormatterPct": 57.54,
-      "cumulativeUnlockedRoutes": 746,
-      "cumulativeUnlockedRoutePct": 66.61,
+      "cumulativeUnlockedFormatters": 406,
+      "cumulativeUnlockedFormatterPct": 57.51,
+      "cumulativeUnlockedRoutes": 750,
+      "cumulativeUnlockedRoutePct": 66.96,
       "exampleEntryPoints": [
         "htmlMode:ap_news_html",
         "htmlMode:brightcove_html",
@@ -596,10 +596,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 446,
-      "cumulativeUnlockedFormatterPct": 62.29,
-      "cumulativeUnlockedRoutes": 784,
-      "cumulativeUnlockedRoutePct": 70,
+      "cumulativeUnlockedFormatters": 440,
+      "cumulativeUnlockedFormatterPct": 62.32,
+      "cumulativeUnlockedRoutes": 788,
+      "cumulativeUnlockedRoutePct": 70.36,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -611,15 +611,15 @@
       "rank": 10,
       "primitive": "lookup-switch",
       "description": "Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map",
-      "formattersRequiring": 58,
-      "routesRequiring": 84,
+      "formattersRequiring": 57,
+      "routesRequiring": 83,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 463,
-      "cumulativeUnlockedFormatterPct": 64.66,
-      "cumulativeUnlockedRoutes": 806,
-      "cumulativeUnlockedRoutePct": 71.96,
+      "cumulativeUnlockedFormatters": 457,
+      "cumulativeUnlockedFormatterPct": 64.73,
+      "cumulativeUnlockedRoutes": 810,
+      "cumulativeUnlockedRoutePct": 72.32,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -631,15 +631,15 @@
       "rank": 11,
       "primitive": "number-format",
       "description": "Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting",
-      "formattersRequiring": 51,
-      "routesRequiring": 70,
+      "formattersRequiring": 48,
+      "routesRequiring": 67,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 506,
-      "cumulativeUnlockedFormatterPct": 70.67,
-      "cumulativeUnlockedRoutes": 867,
-      "cumulativeUnlockedRoutePct": 77.41,
+      "cumulativeUnlockedFormatters": 497,
+      "cumulativeUnlockedFormatterPct": 70.4,
+      "cumulativeUnlockedRoutes": 868,
+      "cumulativeUnlockedRoutePct": 77.5,
       "exampleEntryPoints": [
         "commerceMode:medusa_product",
         "htmlMode:auto_dealer_html",
@@ -656,10 +656,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 553,
-      "cumulativeUnlockedFormatterPct": 77.23,
-      "cumulativeUnlockedRoutes": 914,
-      "cumulativeUnlockedRoutePct": 81.61,
+      "cumulativeUnlockedFormatters": 544,
+      "cumulativeUnlockedFormatterPct": 77.05,
+      "cumulativeUnlockedRoutes": 915,
+      "cumulativeUnlockedRoutePct": 81.7,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -676,10 +676,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 578,
-      "cumulativeUnlockedFormatterPct": 80.73,
-      "cumulativeUnlockedRoutes": 950,
-      "cumulativeUnlockedRoutePct": 84.82,
+      "cumulativeUnlockedFormatters": 569,
+      "cumulativeUnlockedFormatterPct": 80.59,
+      "cumulativeUnlockedRoutes": 951,
+      "cumulativeUnlockedRoutePct": 84.91,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:auto_parts_fitment_html",
@@ -696,10 +696,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 602,
-      "cumulativeUnlockedFormatterPct": 84.08,
-      "cumulativeUnlockedRoutes": 980,
-      "cumulativeUnlockedRoutePct": 87.5,
+      "cumulativeUnlockedFormatters": 593,
+      "cumulativeUnlockedFormatterPct": 83.99,
+      "cumulativeUnlockedRoutes": 981,
+      "cumulativeUnlockedRoutePct": 87.59,
       "exampleEntryPoints": [
         "htmlMode:bicycle_brake_docs_html",
         "htmlMode:cargo_ebike_oems_html",
@@ -711,13 +711,13 @@
       "rank": 15,
       "primitive": "xml-feed-namespaces",
       "description": "Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table",
-      "formattersRequiring": 21,
-      "routesRequiring": 34,
+      "formattersRequiring": 20,
+      "routesRequiring": 33,
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 621,
-      "cumulativeUnlockedFormatterPct": 86.73,
+      "cumulativeUnlockedFormatters": 611,
+      "cumulativeUnlockedFormatterPct": 86.54,
       "cumulativeUnlockedRoutes": 1012,
       "cumulativeUnlockedRoutePct": 90.36,
       "exampleEntryPoints": [
@@ -736,8 +736,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 634,
-      "cumulativeUnlockedFormatterPct": 88.55,
+      "cumulativeUnlockedFormatters": 624,
+      "cumulativeUnlockedFormatterPct": 88.39,
       "cumulativeUnlockedRoutes": 1028,
       "cumulativeUnlockedRoutePct": 91.79,
       "exampleEntryPoints": [
@@ -756,8 +756,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 641,
-      "cumulativeUnlockedFormatterPct": 89.53,
+      "cumulativeUnlockedFormatters": 631,
+      "cumulativeUnlockedFormatterPct": 89.38,
       "cumulativeUnlockedRoutes": 1043,
       "cumulativeUnlockedRoutePct": 93.13,
       "exampleEntryPoints": [
@@ -776,8 +776,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 652,
-      "cumulativeUnlockedFormatterPct": 91.06,
+      "cumulativeUnlockedFormatters": 642,
+      "cumulativeUnlockedFormatterPct": 90.93,
       "cumulativeUnlockedRoutes": 1055,
       "cumulativeUnlockedRoutePct": 94.2,
       "exampleEntryPoints": [
@@ -796,8 +796,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 658,
-      "cumulativeUnlockedFormatterPct": 91.9,
+      "cumulativeUnlockedFormatters": 648,
+      "cumulativeUnlockedFormatterPct": 91.78,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.18,
       "exampleEntryPoints": [
@@ -816,8 +816,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 663,
-      "cumulativeUnlockedFormatterPct": 92.6,
+      "cumulativeUnlockedFormatters": 653,
+      "cumulativeUnlockedFormatterPct": 92.49,
       "cumulativeUnlockedRoutes": 1071,
       "cumulativeUnlockedRoutePct": 95.63,
       "exampleEntryPoints": [
@@ -1537,7 +1537,7 @@
         "internal/extract/wave3_dev_infra.go:2590-2715 (wave3DevStreamPuppetForgeModuleFromNextData, 126 LOC)",
         "internal/extract/wave3_prop_rest_ir.go:1499-1640 (wave3PRIRCollectMenuJSONLD, 142 LOC)",
         "internal/extract/wave3_resale.go:535-547 (wave3ResaleExtractJSONLDProduct, 13 LOC)",
-        "internal/extract/wave3_trade.go:550-556 (wave3TradeExtractMetaDesc, 7 LOC)"
+        "internal/extract/wave3_trade.go:542-548 (wave3TradeExtractMetaDesc, 7 LOC)"
       ],
       "removableFunctions": 7,
       "removableLoc": 535,
@@ -1589,15 +1589,12 @@
         "jsonMode:cms_data_json",
         "jsonMode:cms_mrf_json",
         "jsonMode:congress_gov_json",
-        "jsonMode:copyright_office_json",
         "jsonMode:core_ac_json",
         "jsonMode:courtlistener_v4_json",
         "jsonMode:cve_org_json",
         "jsonMode:discogs_json",
         "jsonMode:doe_osti_json",
         "jsonMode:dpla_json",
-        "jsonMode:energy_star_json",
-        "jsonMode:everycrs_json",
         "jsonMode:fec_json",
         "jsonMode:hathitrust_json",
         "jsonMode:igdb_json",
@@ -1645,11 +1642,11 @@
         "jsonMode:wistia_media_json",
         "jsonMode:youtube_data_api_json"
       ],
-      "adapterCount": 66,
-      "routeCount": 144,
-      "removableFunctions": 66,
-      "removableLoc": 11787,
-      "differencesSummary": "66 entry points (144 routes, 11787 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 63,
+      "routeCount": 138,
+      "removableFunctions": 63,
+      "removableLoc": 11279,
+      "differencesSummary": "63 entry points (138 routes, 11279 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records",
         "params": [
@@ -1781,60 +1778,6 @@
       "clusterId": "behavioral-family-04",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:algolia_search",
-        "jsonMode:bikereg_json",
-        "jsonMode:bloomreach_discovery",
-        "jsonMode:cbp_cross_json",
-        "jsonMode:census_json",
-        "jsonMode:college_scorecard_json",
-        "jsonMode:constructor_io",
-        "jsonMode:coveo",
-        "jsonMode:dailymed_list_json",
-        "jsonMode:dealer_locator_pack",
-        "jsonMode:fmcsa_safer_json",
-        "jsonMode:google_places_json",
-        "jsonMode:klevu",
-        "jsonMode:municode_json",
-        "jsonMode:nces_ipeds_json",
-        "jsonMode:noaa_tides_json",
-        "jsonMode:nps_json",
-        "jsonMode:propublica_nonprofit_json",
-        "jsonMode:ridb_json",
-        "jsonMode:runsignup_json",
-        "jsonMode:sam_gov_json",
-        "jsonMode:searchspring_search",
-        "jsonMode:shopify_filter_apps_json",
-        "jsonMode:small_search",
-        "jsonMode:smithsonian_open_access_json",
-        "jsonMode:stockist_locations",
-        "jsonMode:storemapper_locations",
-        "jsonMode:storerocket_locations",
-        "jsonMode:trade_gov_csl_json",
-        "jsonMode:typeform_json",
-        "jsonMode:yext_locator"
-      ],
-      "adapterCount": 31,
-      "routeCount": 53,
-      "removableFunctions": 31,
-      "removableLoc": 4019,
-      "differencesSummary": "31 entry points (53 routes, 4019 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-05",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:airnow_html",
         "htmlMode:bea_html",
         "htmlMode:bls_html",
@@ -1876,6 +1819,58 @@
           "titleTemplate",
           "selectors",
           "negativeShellGuard",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-05",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:algolia_search",
+        "jsonMode:bikereg_json",
+        "jsonMode:bloomreach_discovery",
+        "jsonMode:cbp_cross_json",
+        "jsonMode:census_json",
+        "jsonMode:constructor_io",
+        "jsonMode:coveo",
+        "jsonMode:dailymed_list_json",
+        "jsonMode:dealer_locator_pack",
+        "jsonMode:fmcsa_safer_json",
+        "jsonMode:google_places_json",
+        "jsonMode:klevu",
+        "jsonMode:municode_json",
+        "jsonMode:noaa_tides_json",
+        "jsonMode:nps_json",
+        "jsonMode:propublica_nonprofit_json",
+        "jsonMode:ridb_json",
+        "jsonMode:runsignup_json",
+        "jsonMode:sam_gov_json",
+        "jsonMode:searchspring_search",
+        "jsonMode:shopify_filter_apps_json",
+        "jsonMode:small_search",
+        "jsonMode:smithsonian_open_access_json",
+        "jsonMode:stockist_locations",
+        "jsonMode:storemapper_locations",
+        "jsonMode:storerocket_locations",
+        "jsonMode:trade_gov_csl_json",
+        "jsonMode:typeform_json",
+        "jsonMode:yext_locator"
+      ],
+      "adapterCount": 29,
+      "routeCount": 51,
+      "removableFunctions": 29,
+      "removableLoc": 3778,
+      "differencesSummary": "29 entry points (51 routes, 3778 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
+          "arrayOrRowSelector",
+          "columns",
           "recordFields"
         ]
       }
@@ -2034,7 +2029,6 @@
         "jsonMode:eventbrite_json",
         "jsonMode:fcc_ecfs_json",
         "jsonMode:fcc_uls_json",
-        "jsonMode:gov_wp_posts_json",
         "jsonMode:kaggle_json",
         "jsonMode:khoros_message",
         "jsonMode:libraries_io_json",
@@ -2047,11 +2041,11 @@
         "jsonMode:walmart_json",
         "jsonMode:wp_vip_posts_json"
       ],
-      "adapterCount": 22,
-      "routeCount": 44,
-      "removableFunctions": 22,
-      "removableLoc": 3195,
-      "differencesSummary": "22 entry points (44 routes, 3195 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 21,
+      "routeCount": 42,
+      "removableFunctions": 21,
+      "removableLoc": 3052,
+      "differencesSummary": "21 entry points (42 routes, 3052 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records",
         "params": [
@@ -2154,48 +2148,6 @@
       "clusterId": "behavioral-family-12",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:adp_wfn_json",
-        "jsonMode:arcgis_hub_json",
-        "jsonMode:civicclerk_json",
-        "jsonMode:cpsc_ebike_incidents_json",
-        "jsonMode:eightfold_board_json",
-        "jsonMode:farcaster_hub_json",
-        "jsonMode:fcc_test_report_json",
-        "jsonMode:fhfa_hpi_json",
-        "jsonMode:gsa_site_scanning_json",
-        "jsonMode:junar_tyler_json",
-        "jsonMode:mcp_registry_json",
-        "jsonMode:mitre_attack_index_json",
-        "jsonMode:nyt_api_json",
-        "jsonMode:paycom_json",
-        "jsonMode:paylocity_feed",
-        "jsonMode:primegov_json",
-        "jsonMode:rebuy_searchanise_json",
-        "jsonMode:smithery_registry_json",
-        "jsonMode:usajobs_json",
-        "jsonMode:wikidata_gtin_sparql_json"
-      ],
-      "adapterCount": 20,
-      "routeCount": 35,
-      "removableFunctions": 20,
-      "removableLoc": 2225,
-      "differencesSummary": "20 entry points (35 routes, 2225 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-13",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:association_ams_html",
         "htmlMode:bentobox_html",
         "htmlMode:blackboard_wcm_html",
@@ -2229,6 +2181,47 @@
           "selectors",
           "negativeShellGuard",
           "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-13",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:adp_wfn_json",
+        "jsonMode:arcgis_hub_json",
+        "jsonMode:civicclerk_json",
+        "jsonMode:cpsc_ebike_incidents_json",
+        "jsonMode:eightfold_board_json",
+        "jsonMode:farcaster_hub_json",
+        "jsonMode:fcc_test_report_json",
+        "jsonMode:fhfa_hpi_json",
+        "jsonMode:junar_tyler_json",
+        "jsonMode:mcp_registry_json",
+        "jsonMode:mitre_attack_index_json",
+        "jsonMode:nyt_api_json",
+        "jsonMode:paycom_json",
+        "jsonMode:paylocity_feed",
+        "jsonMode:primegov_json",
+        "jsonMode:rebuy_searchanise_json",
+        "jsonMode:smithery_registry_json",
+        "jsonMode:usajobs_json",
+        "jsonMode:wikidata_gtin_sparql_json"
+      ],
+      "adapterCount": 19,
+      "routeCount": 34,
+      "removableFunctions": 19,
+      "removableLoc": 2141,
+      "differencesSummary": "19 entry points (34 routes, 2141 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "arrayOrRowSelector",
+          "columns",
           "recordFields"
         ]
       }
@@ -2478,35 +2471,6 @@
       "clusterId": "behavioral-family-21",
       "clusterKind": "behavioral-family",
       "members": [
-        "htmlMode:boarddocs_html",
-        "htmlMode:county_assessor_html",
-        "htmlMode:dailymed_html",
-        "htmlMode:dblp_html",
-        "htmlMode:faa_registry_html",
-        "htmlMode:fmcsa_safer_html",
-        "htmlMode:opencorporates_html",
-        "htmlMode:state_sos_html"
-      ],
-      "adapterCount": 8,
-      "routeCount": 8,
-      "removableFunctions": 8,
-      "removableLoc": 733,
-      "differencesSummary": "8 entry points (8 routes, 733 LOC) share behavioral signature \"htmlMode:html[dom]->title+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_htmlMode_html_dom_to_title_bullets_links_records",
-        "params": [
-          "titleTemplate",
-          "selectors",
-          "negativeShellGuard",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-22",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:arcgis_hub_html",
         "htmlMode:chrome_web_store_html",
         "htmlMode:dining_reservations_html",
@@ -2526,6 +2490,34 @@
         "params": [
           "titleTemplate",
           "jsonLdTypes",
+          "selectors",
+          "negativeShellGuard",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-22",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "htmlMode:boarddocs_html",
+        "htmlMode:county_assessor_html",
+        "htmlMode:dailymed_html",
+        "htmlMode:dblp_html",
+        "htmlMode:fmcsa_safer_html",
+        "htmlMode:opencorporates_html",
+        "htmlMode:state_sos_html"
+      ],
+      "adapterCount": 7,
+      "routeCount": 7,
+      "removableFunctions": 7,
+      "removableLoc": 620,
+      "differencesSummary": "7 entry points (7 routes, 620 LOC) share behavioral signature \"htmlMode:html[dom]->title+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_htmlMode_html_dom_to_title_bullets_links_records",
+        "params": [
+          "titleTemplate",
           "selectors",
           "negativeShellGuard",
           "bullets",
@@ -2593,33 +2585,6 @@
       "clusterId": "behavioral-family-25",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:bazaarvoice_reviews",
-        "jsonMode:canvas_course_json",
-        "jsonMode:judgeme_reviews",
-        "jsonMode:okendo_reviews",
-        "jsonMode:powerreviews_reviews",
-        "jsonMode:yotpo_reviews"
-      ],
-      "adapterCount": 6,
-      "routeCount": 6,
-      "removableFunctions": 6,
-      "removableLoc": 552,
-      "differencesSummary": "6 entry points (6 routes, 552 LOC) share behavioral signature \"jsonMode:json->title+bullets+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_bullets_sections_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-26",
-      "clusterKind": "behavioral-family",
-      "members": [
         "textMode:dblp_xml",
         "textMode:edge_cloud_changelog_xml",
         "textMode:medium_rss_xml",
@@ -2643,7 +2608,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-27",
+      "clusterId": "behavioral-family-26",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:agenda_portal_html",
@@ -2671,7 +2636,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-28",
+      "clusterId": "behavioral-family-27",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:musicbrainz_html",
@@ -2694,6 +2659,32 @@
           "bullets",
           "arrayOrRowSelector",
           "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-28",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:bazaarvoice_reviews",
+        "jsonMode:judgeme_reviews",
+        "jsonMode:okendo_reviews",
+        "jsonMode:powerreviews_reviews",
+        "jsonMode:yotpo_reviews"
+      ],
+      "adapterCount": 5,
+      "routeCount": 5,
+      "removableFunctions": 5,
+      "removableLoc": 459,
+      "differencesSummary": "5 entry points (5 routes, 459 LOC) share behavioral signature \"jsonMode:json->title+bullets+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_bullets_sections_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
           "recordFields"
         ]
       }
@@ -3336,7 +3327,7 @@
         "function": "wave3GTINExtractFCCTestReportHTML",
         "kind": "htmlMode",
         "file": "internal/extract/wave3_gtin_identity.go",
-        "lines": "2153-2231",
+        "lines": "1935-2013",
         "emittedLabel": "needs-primitive:html-table-kv",
         "missingPrimitives": [
           "html-table-kv",
@@ -3353,7 +3344,7 @@
         "function": "wave3GTINExtractProp65WarningsHTML",
         "kind": "htmlMode",
         "file": "internal/extract/wave3_gtin_identity.go",
-        "lines": "2338-2501",
+        "lines": "2120-2283",
         "emittedLabel": "needs-primitive:html-table-kv",
         "missingPrimitives": [
           "html-select-all",
@@ -3489,7 +3480,7 @@
         "function": "wave2cHTFormatTransitlandJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2c_health_transport.go",
-        "lines": "2054-2152",
+        "lines": "2048-2146",
         "emittedLabel": "needs-primitive:multi-shape-dispatch",
         "missingPrimitives": [
           "multi-shape-dispatch"
@@ -6514,8 +6505,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1132,
-      "endLine": 1221,
+      "startLine": 1125,
+      "endLine": 1214,
       "loc": 90,
       "reachableLoc": 154,
       "modeHelpers": [
@@ -8853,13 +8844,14 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2758,
-      "endLine": 3057,
+      "startLine": 2638,
+      "endLine": 2937,
       "loc": 300,
-      "reachableLoc": 313,
+      "reachableLoc": 324,
       "modeHelpers": [
         "wave2cHTHead",
-        "wave2cHTValidateVIN"
+        "wave2cHTValidateVIN",
+        "wave2cHTValidateYear"
       ],
       "docComment": "",
       "hasDocComment": false,
@@ -9829,8 +9821,8 @@
         "wave2cEconRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -12064,8 +12056,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1716,
-      "endLine": 1794,
+      "startLine": 1615,
+      "endLine": 1693,
       "loc": 79,
       "reachableLoc": 105,
       "modeHelpers": [
@@ -12531,8 +12523,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 879,
-      "endLine": 1005,
+      "startLine": 872,
+      "endLine": 998,
       "loc": 127,
       "reachableLoc": 127,
       "docComment": "",
@@ -12733,8 +12725,8 @@
         "wave2cEconRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -14715,8 +14707,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1613,
-      "endLine": 1681,
+      "startLine": 1512,
+      "endLine": 1580,
       "loc": 69,
       "reachableLoc": 133,
       "modeHelpers": [
@@ -15015,8 +15007,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 803,
-      "endLine": 870,
+      "startLine": 779,
+      "endLine": 846,
       "loc": 68,
       "reachableLoc": 68,
       "docComment": "",
@@ -15235,8 +15227,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1055,
-      "endLine": 1088,
+      "startLine": 1047,
+      "endLine": 1080,
       "loc": 34,
       "reachableLoc": 34,
       "docComment": "",
@@ -15486,8 +15478,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1092,
-      "endLine": 1129,
+      "startLine": 1084,
+      "endLine": 1121,
       "loc": 38,
       "reachableLoc": 38,
       "docComment": "",
@@ -15617,8 +15609,8 @@
         "wave2cEconExtractCensusHTML"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -16803,8 +16795,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -18460,8 +18452,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2327,
-      "endLine": 2352,
+      "startLine": 1958,
+      "endLine": 1983,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "",
@@ -18793,8 +18785,8 @@
         "wave2cEconExtractSpaGuardedHTML"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -19656,8 +19648,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -20334,8 +20326,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1378,
-      "endLine": 1466,
+      "startLine": 1371,
+      "endLine": 1459,
       "loc": 89,
       "reachableLoc": 165,
       "modeHelpers": [
@@ -21890,8 +21882,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2372,
-      "endLine": 2431,
+      "startLine": 2366,
+      "endLine": 2425,
       "loc": 60,
       "reachableLoc": 60,
       "docComment": "",
@@ -23393,8 +23385,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -24738,8 +24730,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1009,
-      "endLine": 1128,
+      "startLine": 1002,
+      "endLine": 1121,
       "loc": 120,
       "reachableLoc": 120,
       "docComment": "",
@@ -25140,8 +25132,8 @@
         "wave3EduExtractEdxCourseraHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1893,
-      "endLine": 2105,
+      "startLine": 1792,
+      "endLine": 2004,
       "loc": 213,
       "reachableLoc": 306,
       "modeHelpers": [
@@ -25542,8 +25534,8 @@
         "wave2cEconRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -26064,8 +26056,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1973,
-      "endLine": 2037,
+      "startLine": 1755,
+      "endLine": 1819,
       "loc": 65,
       "reachableLoc": 65,
       "docComment": "",
@@ -26774,8 +26766,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1076,
-      "endLine": 1099,
+      "startLine": 938,
+      "endLine": 961,
       "loc": 24,
       "reachableLoc": 24,
       "docComment": "",
@@ -27292,154 +27284,6 @@
       ]
     },
     {
-      "id": "htmlMode:faa_registry_html",
-      "mode": "faa_registry_html",
-      "function": "wave2cHTExtractFAARegistryHTML",
-      "name": "faa_registry_html (wave2cHTExtractFAARegistryHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult"
-      ],
-      "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2610,
-      "endLine": 2722,
-      "loc": 113,
-      "reachableLoc": 113,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "faa-registry",
-          "category": "public-records",
-          "routeIds": [
-            "faa-registry"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).Attr",
-        "(HTMLNode).AttrOrEmpty",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "hasMatchingAncestorDOM",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cHTBoolPtr",
-        "wave2cHTExtractQueryParam",
-        "wave2cHTIntPtr",
-        "wave2cHTNormalizeDate",
-        "wave2cHTParseFloat",
-        "wave2cHTValidateYear",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonParseCompactYMD",
-        "waveCommonParseUSSlashDate"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "Model",
-          "aircraftType",
-          "engineType",
-          "expirationDate",
-          "issueDate",
-          "manufacturer",
-          "mfrYear",
-          "modeSHex",
-          "model",
-          "nNumber",
-          "registrantName",
-          "serialNumber",
-          "status"
-        ],
-        "cssSelectorsOrTags": [
-          "Manufacturer Name",
-          "Serial Number",
-          "data-label"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "html"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/faa-registry/fixtures/default.json",
-          "adapterId": "faa-registry",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "html",
-          "url": "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
-        }
-      ],
-      "astNormalizedHash": "ba20df57d5b6a7ef0b2d6144c2d121e02c6ae0bae45c200ea2a2f3405e234574",
-      "behavioralSignature": "htmlMode:html[dom]->title+bullets+links+records",
-      "expressibility": "needs-primitive:html-select-all",
-      "missingPrimitives": [
-        "date-format",
-        "html-select-all",
-        "lookup-switch",
-        "negative-shell-guard",
-        "number-format"
-      ]
-    },
-    {
       "id": "htmlMode:farcaster_html",
       "mode": "farcaster_html",
       "function": "wave3SocialExtractFarcasterHTML",
@@ -27796,8 +27640,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 2233,
-      "endLine": 2334,
+      "startLine": 2015,
+      "endLine": 2116,
       "loc": 102,
       "reachableLoc": 118,
       "modeHelpers": [
@@ -27957,8 +27801,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 2153,
-      "endLine": 2231,
+      "startLine": 1935,
+      "endLine": 2013,
       "loc": 79,
       "reachableLoc": 95,
       "modeHelpers": [
@@ -29406,8 +29250,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 674,
-      "endLine": 875,
+      "startLine": 667,
+      "endLine": 868,
       "loc": 202,
       "reachableLoc": 202,
       "docComment": "",
@@ -29789,8 +29633,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2498,
-      "endLine": 2608,
+      "startLine": 2492,
+      "endLine": 2602,
       "loc": 111,
       "reachableLoc": 117,
       "modeHelpers": [
@@ -30232,8 +30076,8 @@
         "wave2cEconRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1480,
-      "endLine": 1554,
+      "startLine": 1163,
+      "endLine": 1237,
       "loc": 75,
       "reachableLoc": 75,
       "docComment": "",
@@ -31040,8 +30884,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 735,
-      "endLine": 801,
+      "startLine": 711,
+      "endLine": 777,
       "loc": 67,
       "reachableLoc": 67,
       "docComment": "",
@@ -32243,8 +32087,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1265,
-      "endLine": 1308,
+      "startLine": 983,
+      "endLine": 1026,
       "loc": 44,
       "reachableLoc": 61,
       "modeHelpers": [
@@ -32913,8 +32757,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 752,
-      "endLine": 859,
+      "startLine": 749,
+      "endLine": 856,
       "loc": 108,
       "reachableLoc": 108,
       "docComment": "",
@@ -34507,8 +34351,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1602,
-      "endLine": 1619,
+      "startLine": 1233,
+      "endLine": 1250,
       "loc": 18,
       "reachableLoc": 18,
       "docComment": "",
@@ -37011,8 +36855,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1811,
-      "endLine": 1950,
+      "startLine": 1710,
+      "endLine": 1849,
       "loc": 140,
       "reachableLoc": 140,
       "docComment": "",
@@ -40535,8 +40379,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -41043,8 +40887,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2528,
-      "endLine": 2550,
+      "startLine": 2159,
+      "endLine": 2181,
       "loc": 23,
       "reachableLoc": 23,
       "docComment": "",
@@ -41388,8 +41232,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2433,
-      "endLine": 2489,
+      "startLine": 2427,
+      "endLine": 2483,
       "loc": 57,
       "reachableLoc": 57,
       "docComment": "",
@@ -44660,8 +44504,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -45079,8 +44923,8 @@
         "wave2cEconExtractNcesIpedsHTML"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -48057,8 +47901,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1023,
-      "endLine": 1115,
+      "startLine": 1020,
+      "endLine": 1112,
       "loc": 93,
       "reachableLoc": 93,
       "docComment": "",
@@ -48201,8 +48045,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1698,
-      "endLine": 1754,
+      "startLine": 1695,
+      "endLine": 1751,
       "loc": 57,
       "reachableLoc": 57,
       "docComment": "",
@@ -52603,8 +52447,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 2338,
-      "endLine": 2501,
+      "startLine": 2120,
+      "endLine": 2283,
       "loc": 164,
       "reachableLoc": 164,
       "docComment": "",
@@ -56625,8 +56469,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2552,
-      "endLine": 2574,
+      "startLine": 2183,
+      "endLine": 2205,
       "loc": 23,
       "reachableLoc": 23,
       "docComment": "",
@@ -56826,8 +56670,8 @@
         "wave3EduExtractSchemaCourseHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1893,
-      "endLine": 2105,
+      "startLine": 1792,
+      "endLine": 2004,
       "loc": 213,
       "reachableLoc": 306,
       "modeHelpers": [
@@ -60878,8 +60722,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -68808,8 +68652,8 @@
         "Wave3GTINIdentityRunHTML"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1410,
-      "endLine": 1496,
+      "startLine": 1407,
+      "endLine": 1493,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -69635,8 +69479,8 @@
         "wave2cEconExtractSpaGuardedHTML"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1556,
-      "endLine": 1617,
+      "startLine": 1239,
+      "endLine": 1300,
       "loc": 62,
       "reachableLoc": 62,
       "docComment": "",
@@ -69947,8 +69791,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 794,
-      "endLine": 831,
+      "startLine": 786,
+      "endLine": 823,
       "loc": 38,
       "reachableLoc": 38,
       "docComment": "",
@@ -70266,8 +70110,8 @@
         "wave2cIpArchivesRunHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -70428,8 +70272,8 @@
         "wave2cIpExtractPpubsHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -70599,8 +70443,8 @@
         "wave2cIpExtractTsdrHTML"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2481,
-      "endLine": 2590,
+      "startLine": 2291,
+      "endLine": 2400,
       "loc": 110,
       "reachableLoc": 110,
       "docComment": "",
@@ -70760,8 +70604,8 @@
         "Wave3TradeRunHTML"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1133,
-      "endLine": 1205,
+      "startLine": 1125,
+      "endLine": 1197,
       "loc": 73,
       "reachableLoc": 87,
       "modeHelpers": [
@@ -71009,8 +70853,8 @@
         "Wave3RegulatorsHealthRunHTML"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1399,
-      "endLine": 1422,
+      "startLine": 1030,
+      "endLine": 1053,
       "loc": 24,
       "reachableLoc": 24,
       "docComment": "",
@@ -75282,8 +75126,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1276,
-      "endLine": 1408,
+      "startLine": 1273,
+      "endLine": 1405,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -76442,8 +76286,8 @@
         "wave2cEconFormatJSONDoc"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 351,
-      "endLine": 463,
+      "startLine": 281,
+      "endLine": 393,
       "loc": 113,
       "reachableLoc": 113,
       "docComment": "",
@@ -76821,8 +76665,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1707,
-      "endLine": 1877,
+      "startLine": 1701,
+      "endLine": 1871,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -77507,113 +77351,6 @@
       ]
     },
     {
-      "id": "jsonMode:canvas_course_json",
-      "mode": "canvas_course_json",
-      "function": "wave3EduFormatCanvasCourseJSON",
-      "name": "canvas_course_json (wave3EduFormatCanvasCourseJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3EduJSONDoc"
-      ],
-      "file": "internal/extract/wave3_edu.go",
-      "startLine": 1519,
-      "endLine": 1611,
-      "loc": 93,
-      "reachableLoc": 93,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "canvas-public-courses",
-          "category": "public-records",
-          "routeIds": [
-            "canvas-public-courses#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3EduFirstNonEmpty",
-        "wave3EduPlain",
-        "wave3EduRenderBulletsAndSections",
-        "wave3EduValidateISODate",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "courseCode",
-          "courseId",
-          "course_code",
-          "endAt",
-          "end_at",
-          "errors",
-          "id",
-          "name",
-          "startAt",
-          "start_at",
-          "status",
-          "syllabus_body",
-          "term",
-          "workflowState",
-          "workflow_state"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": false,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/canvas-public-courses/fixtures/default.json",
-          "adapterId": "canvas-public-courses",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://ocw.instructure.com/api/v1/courses/44012"
-        }
-      ],
-      "astNormalizedHash": "adfda87d0afccfe0c15f55b299e2a03f91ff1132f70804f4d96cc2f3779b7853",
-      "behavioralSignature": "jsonMode:json->title+bullets+sections+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "date-format",
-        "multi-shape-dispatch"
-      ]
-    },
-    {
       "id": "jsonMode:carrier_tracking_json",
       "mode": "carrier_tracking_json",
       "function": "wave3K2FormatCarrierTrackingJSON",
@@ -77624,8 +77361,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2651,
-      "endLine": 2906,
+      "startLine": 2282,
+      "endLine": 2537,
       "loc": 256,
       "reachableLoc": 256,
       "docComment": "",
@@ -77768,8 +77505,8 @@
         "FormatWave3TradeJSONDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 835,
-      "endLine": 946,
+      "startLine": 827,
+      "endLine": 938,
       "loc": 112,
       "reachableLoc": 249,
       "modeHelpers": [
@@ -77894,8 +77631,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1707,
-      "endLine": 1877,
+      "startLine": 1701,
+      "endLine": 1871,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -78032,8 +77769,8 @@
         "wave2cEconFormatJSONDoc"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 467,
-      "endLine": 704,
+      "startLine": 397,
+      "endLine": 634,
       "loc": 238,
       "reachableLoc": 262,
       "modeHelpers": [
@@ -78390,8 +78127,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 1166,
-      "endLine": 1486,
+      "startLine": 976,
+      "endLine": 1296,
       "loc": 321,
       "reachableLoc": 567,
       "modeHelpers": [
@@ -78807,8 +78544,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 665,
-      "endLine": 768,
+      "startLine": 659,
+      "endLine": 762,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "",
@@ -78941,10 +78678,10 @@
         "(DeclarativeTwinMatch).formatJSONBytesTwin"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 269,
-      "endLine": 320,
-      "loc": 52,
-      "reachableLoc": 460,
+      "startLine": 266,
+      "endLine": 311,
+      "loc": 46,
+      "reachableLoc": 451,
       "modeHelpers": [
         "IsWave3RegulatorsHealthJSONMode",
         "wave3K2DetectArchiveFormat",
@@ -78967,7 +78704,6 @@
         }
       ],
       "calls": [
-        "ExtractHTMLDocumentFull",
         "IsWave3RegulatorsHealthJSONMode",
         "PercentEncodeUnsafeRecordURLChars",
         "SanitizeMarkdownWithOptions",
@@ -79018,26 +78754,18 @@
         "wave3K2FormatCMSArchiveDoc",
         "wave3K2FormatCMSMRFJSON",
         "wave3K2FormatCarrierTrackingJSON",
-        "wave3K2FormatEveryCRSJSON",
-        "wave3K2FormatGSASiteScanningJSON",
-        "wave3K2FormatGovWPPostsJSON",
         "wave3K2FormatHealthcareMarketplaceJSON",
         "wave3K2FormatMedicaidDKANJSON",
         "wave3K2FormatUSPSAddressesJSON",
-        "wave3K2FragToMD",
-        "wave3K2GovAgencyName",
         "wave3K2IntPtr",
         "wave3K2JoinBullets",
         "wave3K2Plain",
         "wave3K2Slice",
         "wave3K2StringVal",
         "waveCommonAsMap",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
         "waveCommonFinalizeDoc",
         "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonStripHTMLTags"
+        "waveCommonIsNegativeTitle"
       ],
       "inputsRead": {
         "jsonPathsOrKeys": [
@@ -79075,141 +78803,10 @@
         "inputKind": "json"
       },
       "fixtures": [],
-      "astNormalizedHash": "0ec682448d7a46ae63c2a37e08037c771eb618c98c495fa27c4e76cd24728977",
+      "astNormalizedHash": "b35bac4c9b25e514d1ad21cc2fc9ab043d08de6179ce94e96ee61df35046daa4",
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
       "expressibility": "needs-code:streaming-partial-json",
       "missingPrimitives": []
-    },
-    {
-      "id": "jsonMode:college_scorecard_json",
-      "mode": "college_scorecard_json",
-      "function": "wave2cEconFormatCollegeScorecardJSON",
-      "name": "college_scorecard_json (wave2cEconFormatCollegeScorecardJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "wave2cEconFormatJSONDoc"
-      ],
-      "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1159,
-      "endLine": 1295,
-      "loc": 137,
-      "reachableLoc": 197,
-      "modeHelpers": [
-        "wave2cEconCommaInt",
-        "wave2cEconFormatPct",
-        "wave2cEconFormatUSD",
-        "wave2cEconLookupFlatOrNested"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "college-scorecard",
-          "category": "public-records",
-          "routeIds": [
-            "college-scorecard#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2cEconBoolPtr",
-        "wave2cEconCommaInt",
-        "wave2cEconFirstNonEmpty",
-        "wave2cEconFormatInt",
-        "wave2cEconFormatPct",
-        "wave2cEconFormatUSD",
-        "wave2cEconIntPtr",
-        "wave2cEconLookupFlatOrNested",
-        "wave2cEconParseFloat",
-        "wave2cEconPlain",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "admissionRate",
-          "city",
-          "id",
-          "medianEarnings10Yr",
-          "metadata",
-          "name",
-          "results",
-          "state",
-          "studentSize",
-          "total",
-          "tuitionInState",
-          "tuitionOutOfState",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/college-scorecard/fixtures/default.json",
-          "adapterId": "college-scorecard",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027"
-        }
-      ],
-      "astNormalizedHash": "fb37cfc8a01765ae3f6c732f01162ed0243902713cf7650d41c81f6c503ea818",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:array-dedupe-merge",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "number-format"
-      ]
     },
     {
       "id": "jsonMode:confluence_public",
@@ -79716,153 +79313,6 @@
       ]
     },
     {
-      "id": "jsonMode:copyright_office_json",
-      "mode": "copyright_office_json",
-      "function": "wave2cIpFormatCopyrightOfficeJSON",
-      "name": "copyright_office_json (wave2cIpFormatCopyrightOfficeJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2cIpArchivesJSONDoc"
-      ],
-      "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 897,
-      "endLine": 1071,
-      "loc": 175,
-      "reachableLoc": 189,
-      "modeHelpers": [
-        "wave2cIpValidateCopyrightNum",
-        "wave2cIpValidateISBN"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "copyright-office",
-          "category": "public-records",
-          "routeIds": [
-            "copyright-office#twin-0",
-            "copyright-office#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2cIpBoolPtr",
-        "wave2cIpFirstNonEmpty",
-        "wave2cIpIntPtr",
-        "wave2cIpMonthNameToInt",
-        "wave2cIpNormalizeDate",
-        "wave2cIpParseInt",
-        "wave2cIpPlain",
-        "wave2cIpValidateCopyrightNum",
-        "wave2cIpValidateISBN",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonParseCompactYMD",
-        "waveCommonParseUSSlashDate"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "author",
-          "author_full_name",
-          "author_statement_list",
-          "claimant",
-          "claimant_full_name",
-          "claimants_list",
-          "copyright_number_for_display",
-          "data",
-          "firstPublishedDate",
-          "first_published_date",
-          "hit",
-          "hit_count",
-          "isbn",
-          "isbn_list",
-          "metadata",
-          "primary_titles_list",
-          "publicRecordsId",
-          "public_records_id",
-          "record_schema_type",
-          "recordation_number",
-          "registrationClass",
-          "registrationDate",
-          "registrationNumber",
-          "registration_class",
-          "registration_date",
-          "registration_number",
-          "representative_date",
-          "title",
-          "title_concatenated",
-          "title_primary_title_title_proper",
-          "type_of_record",
-          "type_of_work_to_english",
-          "url",
-          "workType"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/copyright-office/fixtures/default.json",
-          "adapterId": "copyright-office",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"
-        }
-      ],
-      "astNormalizedHash": "0a933842f07c7d04ce3baf55db1db3ba8012df97ab97b91aeeb9772ed25395a9",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:date-format",
-      "missingPrimitives": [
-        "date-format"
-      ]
-    },
-    {
       "id": "jsonMode:core_ac_json",
       "mode": "core_ac_json",
       "function": "wave3ScholarlyFormatCoreACJSON",
@@ -80003,8 +79453,8 @@
         "FormatWave3EduJSONDoc"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1290,
-      "endLine": 1376,
+      "startLine": 1283,
+      "endLine": 1369,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -80765,8 +80215,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 865,
-      "endLine": 959,
+      "startLine": 859,
+      "endLine": 953,
       "loc": 95,
       "reachableLoc": 95,
       "docComment": "",
@@ -81775,8 +81225,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 1844,
-      "endLine": 1988,
+      "startLine": 1654,
+      "endLine": 1798,
       "loc": 145,
       "reachableLoc": 145,
       "docComment": "",
@@ -82216,8 +81666,8 @@
         "FormatWave3EduJSONDoc"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1685,
-      "endLine": 1788,
+      "startLine": 1584,
+      "endLine": 1687,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "",
@@ -82317,10 +81767,13 @@
         "wave2cEconFormatJSONDoc"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 708,
-      "endLine": 880,
+      "startLine": 638,
+      "endLine": 810,
       "loc": 173,
-      "reachableLoc": 173,
+      "reachableLoc": 191,
+      "modeHelpers": [
+        "wave2cEconParseFloat"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -82887,150 +82340,6 @@
       ]
     },
     {
-      "id": "jsonMode:energy_star_json",
-      "mode": "energy_star_json",
-      "function": "wave3GTINFormatEnergyStarJSON",
-      "name": "energy_star_json (wave3GTINFormatEnergyStarJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3GTINIdentityJSONDoc"
-      ],
-      "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1758,
-      "endLine": 1971,
-      "loc": 214,
-      "reachableLoc": 214,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "energy-star",
-          "category": "public-records",
-          "routeIds": [
-            "energy-star#twin-0",
-            "energy-star#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "NormalizeStrictGTIN",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBlock",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "sanitizeDeclInlineCodeVal",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3GTINAddLink",
-        "wave3GTINFirstNonEmpty",
-        "wave3GTINNestedMap",
-        "wave3GTINPlain",
-        "wave3GTINStringVal",
-        "wave3GTINValidStrictFormatted",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "annualEnergyUse",
-          "annual_energy_use_kwh_yr",
-          "attribution",
-          "brand",
-          "brand_name",
-          "category",
-          "columns",
-          "dataTypeName",
-          "dateCertified",
-          "date_certified",
-          "description",
-          "energy_consumption",
-          "energy_star_partner",
-          "fieldName",
-          "gtin",
-          "id",
-          "modelName",
-          "modelNumber",
-          "model_name",
-          "model_number",
-          "name",
-          "partner",
-          "partner_name",
-          "pdId",
-          "pd_id",
-          "permalink",
-          "product_type",
-          "resource",
-          "results",
-          "upc",
-          "updatedAt",
-          "viewId"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/energy-star/fixtures/default.json",
-          "adapterId": "energy-star",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"
-        }
-      ],
-      "astNormalizedHash": "ba0c840db2d938d86da160ad22beb85e196d0eb3a81e525f42278bf19ee77700",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch"
-      ]
-    },
-    {
       "id": "jsonMode:epa_envirofacts_json",
       "mode": "epa_envirofacts_json",
       "function": "wave2cScienceFormatEpaEnvirofactsJSON",
@@ -83453,129 +82762,6 @@
       ]
     },
     {
-      "id": "jsonMode:everycrs_json",
-      "mode": "everycrs_json",
-      "function": "wave3K2FormatEveryCRSJSON",
-      "name": "everycrs_json (wave3K2FormatEveryCRSJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3RegulatorsHealthJSONDoc"
-      ],
-      "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 874,
-      "endLine": 986,
-      "loc": 113,
-      "reachableLoc": 113,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "everycrsreport",
-          "category": "public-records",
-          "routeIds": [
-            "everycrsreport#twin-0",
-            "everycrsreport#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBlock",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "sanitizeDeclInlineCodeVal",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3K2AddLink",
-        "wave3K2BoolPtr",
-        "wave3K2FirstNonEmpty",
-        "wave3K2IntPtr",
-        "wave3K2JoinBullets",
-        "wave3K2Plain",
-        "wave3K2Slice",
-        "wave3K2StringVal",
-        "waveCommonAsMap",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "active",
-          "date",
-          "format",
-          "formats",
-          "number",
-          "source",
-          "sourceLink",
-          "summary",
-          "title",
-          "type",
-          "url",
-          "versions"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/everycrsreport/fixtures/default.json",
-          "adapterId": "everycrsreport",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://www.everycrsreport.com/reports/IN11532.html"
-        }
-      ],
-      "astNormalizedHash": "a457359d9ca6a003d6ce28cb441fe666fa864652fa860e7c2b0a9c6bda011358",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": []
-    },
-    {
       "id": "jsonMode:farcaster_hub_json",
       "mode": "farcaster_hub_json",
       "function": "wave3SocialFormatFarcasterJSON",
@@ -83850,8 +83036,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 2041,
-      "endLine": 2134,
+      "startLine": 1823,
+      "endLine": 1916,
       "loc": 94,
       "reachableLoc": 94,
       "docComment": "",
@@ -85221,8 +84407,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1881,
-      "endLine": 2050,
+      "startLine": 1875,
+      "endLine": 2044,
       "loc": 170,
       "reachableLoc": 170,
       "docComment": "",
@@ -85599,10 +84785,13 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2156,
-      "endLine": 2282,
+      "startLine": 2150,
+      "endLine": 2276,
       "loc": 127,
-      "reachableLoc": 127,
+      "reachableLoc": 138,
+      "modeHelpers": [
+        "wave2cHTValidateYear"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -85851,227 +85040,6 @@
       ]
     },
     {
-      "id": "jsonMode:gov_wp_posts_json",
-      "mode": "gov_wp_posts_json",
-      "function": "wave3K2FormatGovWPPostsJSON",
-      "name": "gov_wp_posts_json (wave3K2FormatGovWPPostsJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3RegulatorsHealthJSONDoc"
-      ],
-      "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1121,
-      "endLine": 1263,
-      "loc": 143,
-      "reachableLoc": 174,
-      "modeHelpers": [
-        "wave3K2FragToMD",
-        "wave3K2GovAgencyName"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "gov-wordpress-newsrooms",
-          "category": "public-records",
-          "routeIds": [
-            "gov-wordpress-newsrooms#twin-0",
-            "gov-wordpress-newsrooms#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).ReplaceAllString",
-        "DecodeHTMLEntities",
-        "ExtractHTMLDocumentFull",
-        "ExtractLargestURLFromSrcset",
-        "ExtractYouTubeWatchMetadataFromHTML",
-        "FormatInertiaPagePropsToMarkdown",
-        "IsDomainSpecificExtractorID",
-        "IsObviousUnhydratedCSRShell",
-        "MakeSafeCodeFence",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeMarkdownWithOptions",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "SanitizeScrapedMetadataField",
-        "SanitizeScrapedTimestampField",
-        "SplitMarkdownByCodeFences",
-        "StripInvisibleSchemaChars",
-        "applyDeclarativeHTMLExtractorLazy",
-        "applyIncludeAndExcludeTagSelectorsFullDocGo",
-        "asciiLowerExtractString",
-        "buildTagFirstByteMaskFullDocGo",
-        "caseInsensitiveFieldM4",
-        "cleanArxivAbstractMarkdownFullDocGo",
-        "cleanAuthorMetaStringFullDocGo",
-        "cleanGitHubIssueOrPRMarkdownFullDocGo",
-        "cleanHeadingPermalinksFullDocGo",
-        "cleanInlineHTMLFullDocGo",
-        "cleanInlineHTMLMarkdownProseFullDocGo",
-        "cleanMediaWikiMarkdownFullDocGo",
-        "cleanPlainHTMLTextFullDocGo",
-        "collapseExcessBlankLinesGo",
-        "collapseHorizontalSpaceRunFullDocGo",
-        "collapseTagBoundaryPunctuationFullDocGo",
-        "collapseWhitespaceSchemaGo",
-        "countTextWordsFullDocGo",
-        "countTextWordsUpToFullDocGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeMarkdownProseEntitiesPreservingLinksAndLtGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "escapeMarkdownLinkLabelGo",
-        "escapeUnsafeTextOpenersGo",
-        "extractBalancedRoleMainHTMLFullDocGo",
-        "extractHackerNewsMarkdownFullDocGo",
-        "extractIETFRfcFastFullDocGo",
-        "extractIETFRfcFullDocGo",
-        "extractInertiaDataPageBytesGo",
-        "extractPreOnlyDocumentFastFullDocGo",
-        "extractPreOnlyDocumentFastPartsFullDocGo",
-        "extractSchemaMetadataAndBodyFullDocGo",
-        "extractStackExchangeHTMLFullDocGo",
-        "extractStyleSignals",
-        "extractSubstackPreloadDataFullDocGo",
-        "faviconRelRankFullDocGo",
-        "findNextValidCloseTagFoldGo",
-        "firstNonEmptyFullDocGo",
-        "flattenJsonLdEntitiesFullDocGo",
-        "formatAnchorMarkdownWithBadgeImagesFullDocGo",
-        "formatDeclarativeGFMTable",
-        "formatInlineCodeSpanGo",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasClassTokenFullDocGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "hasInlineEventHandlerAttrGo",
-        "hasListBlockMarkerQuickFullDocGo",
-        "hasPrefixFoldASCIIFullDoc",
-        "hasSuffixFoldASCIIFullDoc",
-        "indexFoldASCIIExtract",
-        "inferCodeFenceLangFullDocGo",
-        "insertSpaceBeforeAnchorLinearFullDocGo",
-        "insertSpaceBetweenAdjacentCloseOpenTagFullDocGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isBgpHeNetBaseURLGo",
-        "isDecorativeOrTinyImageFullDocGo",
-        "isLazyPlaceholderImageURLFullDocGo",
-        "isPlaceholderMetaValueFullDocGo",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "minInt",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "normalizeLatexSourceFullDocGo",
-        "parseTagAttrsFullDocGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "pruneHighLinkDensityBlocksFullDocGo",
-        "redactPIIMarkdownSafeFullDocGo",
-        "replaceHTMLOpenTagsLinearFullDocGo",
-        "replaceHTMLTagBlocksLinearFullDocGo",
-        "replaceHTMLTagsQuoteAwareLinearFullDocGo",
-        "replaceMdnLangHeadersLinearFullDocGo",
-        "replacePairedHTMLElementsLinearFullDocGo",
-        "replaceSentinelPrefixFullDocGo",
-        "resolveFaviconHrefFullDocGo",
-        "resolveHTTPSHrefFullDocGo",
-        "sanitizeAndResolveMarkdownProseLinksLinearGo",
-        "sanitizeDeclInlineCodeVal",
-        "sanitizeHTMLLangAttrFullDocGo",
-        "sanitizeMarkdownImageAltGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanHTMLTagsFilteredSkippingRawTextFullDocGo",
-        "scanHTMLTagsLinearFullDocGo",
-        "scanHTMLTagsSkippingRawTextLinearFullDocGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceMarkdownWithOffsetAndMaxCharsFullDocGo",
-        "sliceRunesMax",
-        "standardizeElementsInHTMLFullDocGo",
-        "stripHTMLCommentsLinearFullDocGo",
-        "stripHTMLTagsLinearFullDocGo",
-        "stripHTMLTagsQuoteAwareLinearFullDocGo",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripHiddenAndChromeSubtreesFullDocGo",
-        "stripInvisibleSmugglingCharsGo",
-        "stripMarkdownImagesLinearFullDocGo",
-        "trimBgpHeNetTruncatedHTMLGo",
-        "truncateUTF8SafeFullDocGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3K2AddLink",
-        "wave3K2BoolPtr",
-        "wave3K2FirstNonEmpty",
-        "wave3K2FragToMD",
-        "wave3K2GovAgencyName",
-        "wave3K2IntPtr",
-        "wave3K2JoinBullets",
-        "wave3K2Plain",
-        "wave3K2StringVal",
-        "waveCommonAsMap",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "content",
-          "date",
-          "date_gmt",
-          "excerpt",
-          "id",
-          "link",
-          "rendered",
-          "slug",
-          "title"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/gov-wordpress-newsrooms/fixtures/default.json",
-          "adapterId": "gov-wordpress-newsrooms",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"
-        }
-      ],
-      "astNormalizedHash": "688183d285a9963c52d8558f52af1ec22a5a42d992b686cb5a9e53424c1c1771",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch"
-      ]
-    },
-    {
       "id": "jsonMode:grants_gov_json",
       "mode": "grants_gov_json",
       "function": "wave2cMoneyFormatGrantsGovJSON",
@@ -86215,8 +85183,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 590,
-      "endLine": 750,
+      "startLine": 587,
+      "endLine": 747,
       "loc": 161,
       "reachableLoc": 161,
       "docComment": "",
@@ -86343,128 +85311,6 @@
       ]
     },
     {
-      "id": "jsonMode:gsa_site_scanning_json",
-      "mode": "gsa_site_scanning_json",
-      "function": "wave3K2FormatGSASiteScanningJSON",
-      "name": "gsa_site_scanning_json (wave3K2FormatGSASiteScanningJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3RegulatorsHealthJSONDoc"
-      ],
-      "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1312,
-      "endLine": 1395,
-      "loc": 84,
-      "reachableLoc": 84,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "gsa-site-scanning",
-          "category": "public-records",
-          "routeIds": [
-            "gsa-site-scanning#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "firstNonNilSchemaGo",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "sanitizeDeclInlineCodeVal",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3K2AddLink",
-        "wave3K2BoolPtr",
-        "wave3K2FirstNonEmpty",
-        "wave3K2IntPtr",
-        "wave3K2Plain",
-        "wave3K2Slice",
-        "wave3K2StringVal",
-        "waveCommonAsMap",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "agency",
-          "bureau",
-          "dap_detected",
-          "domain",
-          "final_url",
-          "final_url_domain",
-          "final_url_status_code",
-          "initial_base_domain",
-          "items",
-          "primary_scan_status",
-          "scan_date",
-          "target_url_domain",
-          "uswds_semantic_version"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/gsa-site-scanning/fixtures/default.json",
-          "adapterId": "gsa-site-scanning",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.gsa.gov/technology/site-scanning/v1/websites?limit=5"
-        }
-      ],
-      "astNormalizedHash": "180913ac9ed6d15d2b5622b9132bff216d291b1795455f68a6d2f9d1ced8f17a",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": []
-    },
-    {
       "id": "jsonMode:hathitrust_json",
       "mode": "hathitrust_json",
       "function": "wave2cIpFormatHathiTrustJSON",
@@ -86475,8 +85321,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 2149,
-      "endLine": 2363,
+      "startLine": 1959,
+      "endLine": 2173,
       "loc": 215,
       "reachableLoc": 240,
       "modeHelpers": [
@@ -86760,8 +85606,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1426,
-      "endLine": 1600,
+      "startLine": 1057,
+      "endLine": 1231,
       "loc": 175,
       "reachableLoc": 175,
       "docComment": "",
@@ -89403,8 +88249,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 1166,
-      "endLine": 1486,
+      "startLine": 976,
+      "endLine": 1296,
       "loc": 321,
       "reachableLoc": 567,
       "modeHelpers": [
@@ -89904,8 +88750,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2356,
-      "endLine": 2526,
+      "startLine": 1987,
+      "endLine": 2157,
       "loc": 171,
       "reachableLoc": 202,
       "modeHelpers": [
@@ -90055,8 +88901,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1416,
-      "endLine": 1513,
+      "startLine": 1410,
+      "endLine": 1507,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -91266,8 +90112,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 1701,
-      "endLine": 1840,
+      "startLine": 1511,
+      "endLine": 1650,
       "loc": 140,
       "reachableLoc": 140,
       "docComment": "",
@@ -91465,126 +90311,6 @@
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [
         "multi-shape-dispatch"
-      ]
-    },
-    {
-      "id": "jsonMode:nces_ipeds_json",
-      "mode": "nces_ipeds_json",
-      "function": "wave2cEconFormatNcesIpedsJSON",
-      "name": "nces_ipeds_json (wave2cEconFormatNcesIpedsJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "wave2cEconFormatJSONDoc"
-      ],
-      "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1299,
-      "endLine": 1402,
-      "loc": 104,
-      "reachableLoc": 104,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "nces-ipeds",
-          "category": "public-records",
-          "routeIds": [
-            "nces-ipeds#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2cEconBoolPtr",
-        "wave2cEconFormatInt",
-        "wave2cEconIntPtr",
-        "wave2cEconParseFloat",
-        "wave2cEconPlain",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "city",
-          "count",
-          "detail",
-          "instName",
-          "inst_name",
-          "opeid",
-          "results",
-          "state",
-          "state_abbr",
-          "unitid",
-          "url",
-          "url_school",
-          "year"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/nces-ipeds/fixtures/default.json",
-          "adapterId": "nces-ipeds",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027"
-        }
-      ],
-      "astNormalizedHash": "fc25aaca48ef0ffee442b88178e43edd8a4ed5bd12a647af6f3739bdbf5f70fd",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:array-dedupe-merge",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "number-format"
       ]
     },
     {
@@ -92724,8 +91450,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 423,
-      "endLine": 661,
+      "startLine": 417,
+      "endLine": 655,
       "loc": 239,
       "reachableLoc": 246,
       "modeHelpers": [
@@ -93521,8 +92247,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 863,
-      "endLine": 1021,
+      "startLine": 860,
+      "endLine": 1018,
       "loc": 159,
       "reachableLoc": 182,
       "modeHelpers": [
@@ -97500,8 +96226,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1184,
-      "endLine": 1412,
+      "startLine": 1178,
+      "endLine": 1406,
       "loc": 229,
       "reachableLoc": 229,
       "docComment": "",
@@ -97759,8 +96485,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2356,
-      "endLine": 2526,
+      "startLine": 1987,
+      "endLine": 2157,
       "loc": 171,
       "reachableLoc": 202,
       "modeHelpers": [
@@ -99116,8 +97842,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 1992,
-      "endLine": 2134,
+      "startLine": 1802,
+      "endLine": 1944,
       "loc": 143,
       "reachableLoc": 153,
       "modeHelpers": [
@@ -101879,8 +100605,8 @@
         "FormatWave3TradeJSONDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1302,
-      "endLine": 1458,
+      "startLine": 1201,
+      "endLine": 1357,
       "loc": 157,
       "reachableLoc": 188,
       "modeHelpers": [
@@ -102146,8 +100872,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2054,
-      "endLine": 2152,
+      "startLine": 2048,
+      "endLine": 2146,
       "loc": 99,
       "reachableLoc": 99,
       "docComment": "",
@@ -103133,8 +101859,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1119,
-      "endLine": 1274,
+      "startLine": 1116,
+      "endLine": 1271,
       "loc": 156,
       "reachableLoc": 179,
       "modeHelpers": [
@@ -103407,14 +102133,16 @@
         "wave2cEconFormatJSONDoc"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 884,
-      "endLine": 1009,
+      "startLine": 814,
+      "endLine": 939,
       "loc": 126,
-      "reachableLoc": 237,
+      "reachableLoc": 262,
       "modeHelpers": [
         "wave2cEconExtractQueryParam",
+        "wave2cEconFormatInt",
         "wave2cEconFormatUsdaFdcList",
-        "wave2cEconNormalizeDate"
+        "wave2cEconNormalizeDate",
+        "wave2cEconParseFloat"
       ],
       "docComment": "",
       "hasDocComment": false,
@@ -103541,8 +102269,8 @@
         "wave2cEconFormatJSONDoc"
       ],
       "file": "internal/extract/wave2c_econ.go",
-      "startLine": 1086,
-      "endLine": 1155,
+      "startLine": 1016,
+      "endLine": 1085,
       "loc": 70,
       "reachableLoc": 83,
       "modeHelpers": [
@@ -103923,8 +102651,8 @@
         "FormatWave3TradeJSONDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 626,
-      "endLine": 792,
+      "startLine": 618,
+      "endLine": 784,
       "loc": 167,
       "reachableLoc": 167,
       "docComment": "",
@@ -104038,8 +102766,8 @@
         "FormatWave3RegulatorsHealthJSONDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 2578,
-      "endLine": 2649,
+      "startLine": 2209,
+      "endLine": 2280,
       "loc": 72,
       "reachableLoc": 72,
       "docComment": "",
@@ -104147,8 +102875,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 497,
-      "endLine": 749,
+      "startLine": 485,
+      "endLine": 737,
       "loc": 253,
       "reachableLoc": 260,
       "modeHelpers": [
@@ -104306,8 +103034,8 @@
         "FormatWave2cIpArchivesJSONDoc"
       ],
       "file": "internal/extract/wave2c_ip_archives.go",
-      "startLine": 753,
-      "endLine": 893,
+      "startLine": 741,
+      "endLine": 881,
       "loc": 141,
       "reachableLoc": 155,
       "modeHelpers": [
@@ -105290,8 +104018,8 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 1603,
-      "endLine": 1696,
+      "startLine": 1600,
+      "endLine": 1693,
       "loc": 94,
       "reachableLoc": 94,
       "docComment": "",
@@ -106817,8 +105545,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 615,
-      "endLine": 733,
+      "startLine": 591,
+      "endLine": 709,
       "loc": 119,
       "reachableLoc": 119,
       "docComment": "",
@@ -107289,8 +106017,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1660,
-      "endLine": 1803,
+      "startLine": 1291,
+      "endLine": 1434,
       "loc": 144,
       "reachableLoc": 144,
       "docComment": "",
@@ -107380,8 +106108,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 1637,
-      "endLine": 1658,
+      "startLine": 1268,
+      "endLine": 1289,
       "loc": 22,
       "reachableLoc": 22,
       "docComment": "",
@@ -107579,8 +106307,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 961,
-      "endLine": 1180,
+      "startLine": 955,
+      "endLine": 1174,
       "loc": 220,
       "reachableLoc": 220,
       "docComment": "",
@@ -107989,8 +106717,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 988,
-      "endLine": 1074,
+      "startLine": 850,
+      "endLine": 936,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -108641,8 +107369,8 @@
         "FormatWave3RegulatorsHealthTextDoc"
       ],
       "file": "internal/extract/wave3_regulators_health.go",
-      "startLine": 615,
-      "endLine": 733,
+      "startLine": 591,
+      "endLine": 709,
       "loc": 119,
       "reachableLoc": 119,
       "docComment": "",
@@ -110223,8 +108951,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1515,
-      "endLine": 1703,
+      "startLine": 1509,
+      "endLine": 1697,
       "loc": 189,
       "reachableLoc": 189,
       "docComment": "",
@@ -110905,8 +109633,8 @@
         "FormatWave3TradeTextDoc"
       ],
       "file": "internal/extract/wave3_trade.go",
-      "startLine": 1522,
-      "endLine": 1712,
+      "startLine": 1421,
+      "endLine": 1611,
       "loc": 191,
       "reachableLoc": 249,
       "modeHelpers": [
@@ -111031,8 +109759,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
-      "startLine": 309,
-      "endLine": 325,
+      "startLine": 306,
+      "endLine": 322,
       "loc": 17,
       "reachableLoc": 122,
       "modeHelpers": [
@@ -111622,118 +110350,6 @@
       "missingPrimitives": [
         "csv-tsv-table",
         "string-split-join"
-      ]
-    },
-    {
-      "id": "textMode:ustr_301_rss_xml",
-      "mode": "ustr_301_rss_xml",
-      "function": "wave3TradeFormatUSTR301RSS",
-      "name": "ustr_301_rss_xml (wave3TradeFormatUSTR301RSS)",
-      "kind": "textMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatTextTwin",
-        "(DeclarativeTwinMatch).formatTextTwinWithExt",
-        "FormatWave3TradeTextDoc"
-      ],
-      "file": "internal/extract/wave3_trade.go",
-      "startLine": 1207,
-      "endLine": 1298,
-      "loc": 92,
-      "reachableLoc": 92,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "ustr-301",
-          "category": "public-records",
-          "routeIds": [
-            "ustr-301#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractXMLTagTextGo",
-        "findAllLinearElementInnersGo",
-        "findLinearElementInnerGo",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "indexFoldASCIIExtract",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripTagsInlineImplGo",
-        "stripTagsInlineLinear",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3TradeBoolPtr",
-        "wave3TradeFirstNonEmpty",
-        "wave3TradeIntPtr",
-        "wave3TradeNormalizeDate",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonParseUSSlashDate",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "description",
-          "publishedAt",
-          "url"
-        ],
-        "cssSelectorsOrTags": [
-          "<entry",
-          "<feed",
-          "<html",
-          "<item",
-          "<rss"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": false,
-        "inputKind": "xml"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "cb16820e8f781f35097a172e2752c7dde24724eb6ff85f8e2460c2ee69ca0d6e",
-      "behavioralSignature": "textMode:xml->title+table+sections+links+records",
-      "expressibility": "needs-primitive:xml-feed-namespaces",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "date-format",
-        "xml-feed-namespaces"
       ]
     },
     {
@@ -114507,6 +113123,16 @@
       "modes": [
         "dom",
         "json_dsl"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "faa-registry",
+      "category": "public-records",
+      "twinRoutes": 0,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },

@@ -37,6 +37,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/usfs_blm_trails_json
+    justification: "Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture."
 
   - match:
       anyOf:
@@ -56,3 +57,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/usfs_blm_trails_json
+    justification: "Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture."

@@ -24,6 +24,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/courtlistener_v4_json
+    justification: "Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts."
 
   # Web opinion URL -> API v4 cluster twin
   - match:
@@ -41,6 +42,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/courtlistener_v4_json
+    justification: "Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts."
 
   # Web docket URL -> API v4 docket twin
   - match:
@@ -58,9 +60,11 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/courtlistener_v4_json
+    justification: "Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts."
 
 htmlRoutes:
   - id: courtlistener
     match:
       exactSegments: false
     uses: legacy/courtlistener_html
+    justification: Twin-primary adapter (default.json tests CourtListener REST v4 twin); HTML opinion fallback lacks dedicated HTML fixture.

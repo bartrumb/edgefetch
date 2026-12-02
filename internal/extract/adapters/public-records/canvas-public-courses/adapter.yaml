@@ -2,9 +2,9 @@
 # Shared Go + TypeScript Declarative Site Adapter: Canvas LMS Public Courses (#223)
 # NOTE: Avoid https://canvas.instructure.com/ root (503 maintenance); classify SAML SSO redirects as login_wall.
 id: canvas-public-courses
-name: "Canvas LMS Public Courses"
+name: Canvas LMS Public Courses
 category: public-records
-description: "Extracts public Instructure Canvas LMS courses via /api/v1/courses JSON and public syllabus HTML while classifying SAML SSO redirects as login_wall and 503 maintenance shells as non-active."
+description: Extracts public Instructure Canvas LMS courses via /api/v1/courses JSON and public syllabus HTML while classifying SAML SSO redirects as login_wall and 503 maintenance shells as non-active.
 domains:
   - "*.instructure.com"
 universalEngine: true
@@ -12,9 +12,9 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://mit.instructure.com/search/all_courses"
-  - "https://mit.instructure.com/api/v1/courses/694"
-
+  - https://mit.instructure.com/search/all_courses
+  - https://mit.instructure.com/api/v1/courses/694
+dsl: 2
 routes:
   - match:
       pathPrefix: /api/v1/courses
@@ -23,10 +23,150 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/canvas_course_json
+    dslV2:
+      guard: { rejectIfFieldTruthy: errors }
+      source: { kind: json, json: { wrapRootArrayAs: courses } }
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: courses } }
+            vars:
+              courseCount: { paths: [ courses ], format: array_len }
+              firstName: { paths: [ courses.0.name ], sliceMax: 200, trim: true }
+              multiCount:
+                coalesceVars: [ courseCount ]
+                steps:
+                  - { op: when, when: { op: notEquals, value: "1" } }
+            emit:
+              titleTemplate: Canvas Public Courses ({multiCount})
+              titleWhenVar: multiCount
+              titleFallbackTemplate: "{firstName}"
+              bullets:
+                - { label: Platform, template: Canvas LMS }
+                - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+              sections:
+                - arrayPath: courses
+                  limit: 30
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    name: { paths: [ name ], sliceMax: 200, trim: true }
+                    code: { paths: [ course_code ], sliceMax: 60, trim: true }
+                    id: { paths: [ id ], sliceMax: 40, trim: true }
+                    startAt:
+                      paths: [ start_at ]
+                      sliceMax: 64
+                      steps:
+                        - { op: formatDate, date: { output: isoDate } }
+                    endAt:
+                      paths: [ end_at ]
+                      sliceMax: 64
+                      steps:
+                        - { op: formatDate, date: { output: isoDate } }
+                    wf: { paths: [ workflow_state ], sliceMax: 40, trim: true }
+                    termName: { paths: [ term.name ], sliceMax: 120, trim: true }
+                    sylClean:
+                      paths: [ syllabus_body ]
+                      steps:
+                        - { op: stripTags }
+                        - { op: truncate, maxChars: 4000 }
+                    headName: { coalesceVars: [ name, code ] }
+                    bHead: { template: "### {headName}\n", whenVars: [ multiCount, headName ], markdownFormatted: true }
+                    bCode: { template: "- **Course Code**: `{code}`", whenVars: [ code ], safeMarkdownTpl: true, markdownFormatted: true }
+                    bTerm: { template: "- **Term**: {termName}", whenVars: [ termName ], markdownFormatted: true }
+                    bWf: { template: "- **State**: {wf}", whenVars: [ wf ], markdownFormatted: true }
+                    bSyl: { template: "\n## Syllabus\n\n{sylClean}", whenVars: [ sylClean ], markdownFormatted: true }
+                    metaBlock:
+                      template: |-
+                        {bCode}
+                        {bTerm}
+                        {bWf}
+                      markdownFormatted: true
+                      steps:
+                        - { op: replaceLiteral, from: "\n\n", to: "\n" }
+                        - { op: replaceLiteral, from: "\n\n", to: "\n" }
+                        - { op: trim }
+                    fullBlock:
+                      template: |-
+                        {bHead}
+                        {metaBlock}
+                        {bSyl}
+                      markdownFormatted: true
+                      steps:
+                        - { op: trim }
+                    hasRow: { coalesceVars: [ name, code ] }
+                  itemBlockTemplate: "{fullBlock}"
+                  recordFields:
+                    name: "{name}"
+                    courseCode: "{code}"
+                    courseId: "{id}"
+                    startAt: "{startAt}"
+                    endAt: "{endAt}"
+                    workflowState: "{wf}"
+        - when: { hasAnyPath: [ name, course_code ] }
+          extract:
+            guard: { rejectIfFieldTruthy: errors, requireVars: [ okStatus, hasRow ] }
+            source: { kind: json }
+            vars:
+              statusLow: { paths: [ status ], sliceMax: 40, lower: true, trim: true }
+              okStatus:
+                coalesceVars: [ statusLow ]
+                default: ok
+                steps:
+                  - { op: when, when: { op: notEquals, value: unauthorized } }
+              name: { paths: [ name ], sliceMax: 200, trim: true }
+              code: { paths: [ course_code ], sliceMax: 60, trim: true }
+              id: { paths: [ id ], sliceMax: 40, trim: true }
+              startAt:
+                paths: [ start_at ]
+                sliceMax: 64
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              endAt:
+                paths: [ end_at ]
+                sliceMax: 64
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              wf: { paths: [ workflow_state ], sliceMax: 40, trim: true }
+              termName: { paths: [ term.name ], sliceMax: 120, trim: true }
+              sylClean:
+                paths: [ syllabus_body ]
+                steps:
+                  - { op: stripTags }
+                  - { op: truncate, maxChars: 4000 }
+              bCode: { template: "- **Course Code**: `{code}`", whenVars: [ code ], safeMarkdownTpl: true, markdownFormatted: true }
+              bTerm: { template: "- **Term**: {termName}", whenVars: [ termName ], markdownFormatted: true }
+              bWf: { template: "- **State**: {wf}", whenVars: [ wf ], markdownFormatted: true }
+              metaBlock:
+                template: |-
+                  {bCode}
+                  {bTerm}
+                  {bWf}
+                markdownFormatted: true
+                steps:
+                  - { op: replaceLiteral, from: "\n\n", to: "\n" }
+                  - { op: replaceLiteral, from: "\n\n", to: "\n" }
+                  - { op: trim }
+              hasRow: { coalesceVars: [ name, code ] }
+            emit:
+              titleTemplate: "{name}"
+              bullets:
+                - { label: Platform, template: Canvas LMS }
+                - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+              bodyVar: metaBlock
+              sections:
+                - { heading: Syllabus, textVar: sylClean, whenVar: sylClean }
+              recordFields:
+                name: "{name}"
+                courseCode: "{code}"
+                courseId: "{id}"
+                startAt: "{startAt}"
+                endAt: "{endAt}"
+                workflowState: "{wf}"
 
 htmlRoutes:
   - id: canvas-public-courses
     match:
       exactSegments: false
     uses: legacy/canvas_public_html
+    justification: Twin-primary adapter (default.json tests Canvas REST API twin); SAML/syllabus HTML fallback lacks dedicated HTML fixture.

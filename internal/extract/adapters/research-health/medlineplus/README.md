@@ -18,9 +18,9 @@ MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and med
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | `legacy/medlineplus_xml` ([wave2cHTFormatMedlinePlusXML](../../../wave2c_health_transport.go#L1515-L1703)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
-| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | `legacy/medlineplus_connect_json` ([wave2cHTFormatMedlinePlusConnectJSON](../../../wave2c_health_transport.go#L1416-L1513)) | Migrate me: `needs-primitive:date-format` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
-| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L2433-L2489)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
+| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | `legacy/medlineplus_xml` ([wave2cHTFormatMedlinePlusXML](../../../wave2c_health_transport.go#L1509-L1697)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
+| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | `legacy/medlineplus_connect_json` ([wave2cHTFormatMedlinePlusConnectJSON](../../../wave2c_health_transport.go#L1410-L1507)) | Migrate me: `needs-primitive:date-format` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
+| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L2427-L2483)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
 
 ## Fixtures & Testing
 

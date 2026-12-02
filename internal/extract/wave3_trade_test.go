@@ -116,7 +116,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #274 ustr-301 RSS route
 	ustr := byID["ustr-301"]
-	if tm, ok := wave3TradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.RouteExtractTextMode() != "ustr_301_rss_xml" {
+	if tm, ok := wave3TradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("ustr-301 rss route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -255,11 +255,20 @@ func TestWave3TradeJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("expected %d records from 2 MiB OFAC XML, got %d", wave3TradeMaxOFACRecords, len(twoMiBDoc.Records))
 	}
 
-	// 5. #274 ustr_301_rss_xml
+	// 5. #274 ustr-301 RSS (dsl: 2)
+	ustrRaw, errU := os.ReadFile(resolveManifestPath("ustr-301"))
+	if errU != nil {
+		t.Fatalf("read ustr-301 manifest: %v", errU)
+	}
+	ustrMan, errUP := ParseDeclarativeYAMLManifest(ustrRaw)
+	if errUP != nil {
+		t.Fatalf("parse ustr-301 manifest: %v", errUP)
+	}
+	rssURL := "https://ustr.gov/rss.xml"
 	rss := `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>United States Trade Representative</title><item><title>Section 301 Exclusion Notice</title><link>https://ustr.gov/about-us/policy-offices/press-office/press-releases/section-301</link><pubDate>2026-11-20</pubDate><description>&lt;p&gt;USTR announces Section 301 tariff exclusion updates.&lt;/p&gt;</description></item></channel></rss>`
-	rssRaw, ok := FormatWave3TradeTextMode("ustr_301_rss_xml", rss, nil, "https://ustr.gov/rss.xml")
-	if !ok || !strings.Contains(rssRaw, "Section 301 Exclusion Notice") || strings.Contains(rssRaw, "<p>") {
-		t.Fatalf("ustr_301_rss_xml failed: ok=%v raw=%s", ok, rssRaw)
+	rssDoc, ok := FormatTwinOnManifest(ustrMan, rssURL, rss, rssURL)
+	if !ok || rssDoc == nil || !strings.Contains(rssDoc.Markdown, "Section 301 Exclusion Notice") || strings.Contains(rssDoc.Markdown, "<p>") {
+		t.Fatalf("ustr-301 dsl:2 failed: ok=%v doc=%+v", ok, rssDoc)
 	}
 }
 

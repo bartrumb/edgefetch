@@ -193,15 +193,9 @@ func IsWave3TradeJSONMode(mode string) bool {
 	}
 }
 
-// IsWave3TradeTextMode reports whether mode is handled by Category J XML/text formatters (#274, #276).
+// IsWave3TradeTextMode reports whether mode is handled by Category J XML/text formatters (#276).
 func IsWave3TradeTextMode(mode string) bool {
-	switch mode {
-	case "ofac_sdn_xml",
-		"ustr_301_rss_xml":
-		return true
-	default:
-		return false
-	}
+	return mode == "ofac_sdn_xml"
 }
 
 func wave3TradeDefaultExtractorID(mode string) string {
@@ -212,7 +206,7 @@ func wave3TradeDefaultExtractorID(mode string) string {
 		return "cbp-cross-rulings"
 	case "census_foreign_trade_html":
 		return "census-foreign-trade"
-	case "ustr_301_html", "ustr_301_rss_xml":
+	case "ustr_301_html":
 		return "ustr-301"
 	case "trade_gov_csl_html", "trade_gov_csl_json":
 		return "trade-gov-csl"
@@ -340,7 +334,7 @@ func FormatWave3TradeJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
-// FormatWave3TradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`, `ustr_301_rss_xml`).
+// FormatWave3TradeTextDoc formats a Category J XML/text twin payload (`ofac_sdn_xml`).
 func FormatWave3TradeTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave3TradeTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
@@ -354,8 +348,6 @@ func FormatWave3TradeTextDoc(mode, rawBody string, params map[string]string, ori
 	switch mode {
 	case "ofac_sdn_xml":
 		doc, handled = wave3TradeFormatOFACSDNXML(rawBody, origURL)
-	case "ustr_301_rss_xml":
-		doc, handled = wave3TradeFormatUSTR301RSS(rawBody, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1202,99 +1194,6 @@ func wave3TradeExtractUSTR301HTML(rawHTML, baseURL, extractorID string) *Declara
 		Returned:  wave3TradeIntPtr(1),
 		Truncated: wave3TradeBoolPtr(false),
 	}
-}
-
-func wave3TradeFormatUSTR301RSS(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	lower := asciiLowerExtractString(rawBody)
-	if strings.Contains(lower, "<html") && !strings.Contains(lower, "<rss") && !strings.Contains(lower, "<feed") {
-		return nil, false
-	}
-	itemTag := "item"
-	if !strings.Contains(lower, "<item") && strings.Contains(lower, "<entry") {
-		itemTag = "entry"
-	}
-	items := findAllLinearElementInnersGo(rawBody, itemTag, 60)
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	channelTitle := "United States Trade Representative"
-	if idx := indexFoldASCIIExtract(rawBody, "<"+itemTag); idx > 0 {
-		head := rawBody[:idx]
-		if ct := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(head, "title")), 200); ct != "" {
-			channelTitle = ct
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-	for _, it := range items {
-		if len(recs) >= wave3TradeMaxRecords {
-			break
-		}
-		iTitle := SanitizeSchemaPlainField(waveCommonCleanText(extractXMLTagTextGo(it, "title")), 240)
-		iLink := SanitizeSchemaHTTPSURL(waveCommonCleanText(extractXMLTagTextGo(it, "link")), origURL)
-		iDate := wave3TradeNormalizeDate(waveCommonCleanText(wave3TradeFirstNonEmpty(
-			extractXMLTagTextGo(it, "pubDate"),
-			extractXMLTagTextGo(it, "updated"),
-			extractXMLTagTextGo(it, "dc:date"),
-		)))
-		iDesc := SanitizeSchemaPlainField(waveCommonCleanText(wave3TradeFirstNonEmpty(
-			extractXMLTagTextGo(it, "description"),
-			extractXMLTagTextGo(it, "summary"),
-		)), 240)
-		if iTitle == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "ustr-301",
-			"title":  iTitle,
-		}
-		if iLink != "" {
-			rec["url"] = iLink
-			if !seen[iLink] {
-				seen[iLink] = true
-				links = append(links, iLink)
-			}
-		}
-		if iDate != "" {
-			rec["publishedAt"] = iDate
-		}
-		if iDesc != "" {
-			rec["description"] = iDesc
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3TradeFirstNonEmpty(iDate, "-"),
-			iTitle,
-			wave3TradeFirstNonEmpty(iDesc, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := fmt.Sprintf("%s (%d items)", channelTitle, len(items))
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		"## Feed Items\n\n" + formatDeclarativeGFMTable([]string{"Date", "Title", "Summary"}, rows),
-	}
-	truncated := len(items) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave3TradeIntPtr(len(items)),
-		Returned:  wave3TradeIntPtr(len(recs)),
-		Truncated: wave3TradeBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #275 Trade.gov Consolidated Screening List JSON & HTML ───────────────────────────────────────

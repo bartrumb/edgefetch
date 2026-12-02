@@ -18,8 +18,8 @@ GSA Technology Transformation Services Site Scanning API (DATA_GOV_API_KEY) and 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gsa-site-scanning` | hosts: `api.gsa.gov`, prefix: `/technology/site-scanning/v1/websites` | `legacy/gsa_site_scanning_json` ([wave3K2FormatGSASiteScanningJSON](../../../wave3_regulators_health.go#L1312-L1395)) | Migrate me: `already-expressible` |
-| `html` | `gsa-site-scanning` | hosts: `open.gsa.gov` | `legacy/gsa_site_scanning_html` ([wave3K2ExtractPortalDocsHTML](../../../wave3_regulators_health.go#L68-L87)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `gsa-site-scanning` | hosts: `api.gsa.gov`, prefix: `/technology/site-scanning/v1/websites` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `gsa-site-scanning` | hosts: `open.gsa.gov` | `legacy/gsa_site_scanning_html` ([wave3K2ExtractPortalDocsHTML](../../../wave3_regulators_health.go#L68-L87)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests GSA Site Scanning API twin); shares wave3K2ExtractPortalDocsHTML fallback helper. |
 
 ## Fixtures & Testing
 

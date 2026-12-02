@@ -35,6 +35,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/grants_gov_json
+    justification: "Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture."
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/grants_gov_json
+    justification: "Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture."
 
 htmlRoutes:
   - id: grants-gov
@@ -56,3 +58,4 @@ htmlRoutes:
         - www.grants.gov
       exactSegments: false
     uses: legacy/grants_gov_html
+    justification: Twin-primary adapter (default.json tests Grants.gov API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper.

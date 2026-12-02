@@ -19,13 +19,14 @@ Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gov-wordpress-newsrooms#twin-0` | `/wp-json/wp/v2/posts` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1121-L1263)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `gov-wordpress-newsrooms#twin-1` | `/wp-json/wp/v2/posts/{postId}` | `legacy/gov_wp_posts_json` ([wave3K2FormatGovWPPostsJSON](../../../wave3_regulators_health.go#L1121-L1263)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `gov-wordpress-newsrooms` | `*` | `legacy/gov_wp_newsroom_html` ([wave3K2ExtractGovWPHTML](../../../wave3_regulators_health.go#L1265-L1308)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `gov-wordpress-newsrooms#twin-0` | `/wp-json/wp/v2/posts` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `gov-wordpress-newsrooms#twin-1` | `/wp-json/wp/v2/posts/{postId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `gov-wordpress-newsrooms` | `*` | `legacy/gov_wp_newsroom_html` ([wave3K2ExtractGovWPHTML](../../../wave3_regulators_health.go#L983-L1026)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests WP REST v2 JSON twin); WordPress HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-1-single-post.json`](./fixtures/route-1-single-post.json)
 
 ```bash
 npm --prefix hub run adapter:test -- gov-wordpress-newsrooms

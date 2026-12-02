@@ -25,6 +25,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/fcc_ecfs_json
+    justification: "Computes max date_disseminated across filings, collects nested documents[].src links, and emits compact GFM table separators."
 
 htmlRoutes:
   - id: fcc-ecfs
@@ -34,3 +35,4 @@ htmlRoutes:
         - fcc.gov
       pathPrefix: /ecfs
     uses: legacy/fcc_ecfs_html
+    justification: Twin-primary adapter (default.json tests FCC ECFS JSON twin); HTML filing table fallback lacks dedicated HTML fixture.

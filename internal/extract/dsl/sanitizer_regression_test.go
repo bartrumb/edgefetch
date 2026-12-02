@@ -66,3 +66,48 @@ func TestStage3SanitizerStripsZeroWidthAndBidiFromRecordsAndMeta(t *testing.T) {
 		})
 	}
 }
+
+func TestStage3LinkSanitizerNeutralizesEntityPaddedAndPercentPaddedSchemes(t *testing.T) {
+	spec := Spec{
+		DSL:    Version2,
+		Source: SourceSpec{Kind: "json"},
+		Vars: map[string]VarSpec{
+			"title": {Paths: []string{"title"}},
+			"body":  {Paths: []string{"body"}, SafeMarkdownTpl: true},
+		},
+		Emit: EmitSpec{
+			TitleTemplate: "{title}",
+			BodyVar:       "body",
+		},
+	}
+
+	tabEntities20 := strings.Repeat("&#x09;", 20) + "javascript:alert(1)"           // 139 bytes (> 96)
+	longZeroHexEntity := "&#x" + strings.Repeat("0", 100) + "6a;avascript:alert(1)" // 122 bytes (> 96), decodes to javascript:alert(1)
+	pctTabs35 := strings.Repeat("%09", 35) + "javascript:alert(1)"                  // 124 bytes (> 96)
+	schemeNoSlashes := "https:javascript:alert(1)"
+	over4kEntityTabs := strings.Repeat("&#x09;", 900) + "javascript:alert(1)" // 5,419 bytes (> 4096 scan window)
+
+	maliciousBody := strings.Join([]string{
+		"[entity-tabs](" + tabEntities20 + ")",
+		"[long-hex](" + longZeroHexEntity + ")",
+		"[pct-tabs](" + pctTabs35 + ")",
+		"[no-slashes](" + schemeNoSlashes + ")",
+		"[over-4k](" + over4kEntityTabs + ")",
+		"[ref-padded]: " + tabEntities20,
+	}, "\n\n")
+
+	payload := `{"title":"Link Padding Audit","body":` + jsonQuoteForTest(maliciousBody) + `}`
+	doc, ok := Execute(spec, Input{Body: payload, URL: "https://example.com/post"}, ExecuteOptions{})
+	if !ok || doc == nil {
+		t.Fatal("expected Execute to succeed")
+	}
+
+	if strings.Contains(strings.ToLower(doc.Markdown), "javascript:") || strings.Contains(strings.ToLower(doc.Markdown), "avascript:") {
+		t.Fatalf("Stage 3 standalone Markdown sanitizer failed to neutralize padded javascript: link:\n%s", doc.Markdown)
+	}
+}
+
+func jsonQuoteForTest(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`, "\t", `\t`)
+	return `"` + r.Replace(s) + `"`
+}

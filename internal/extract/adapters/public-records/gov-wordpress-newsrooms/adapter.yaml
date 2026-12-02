@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Federal .gov WordPress Newsrooms (#292)
 id: gov-wordpress-newsrooms
-name: "Federal .gov WordPress Newsrooms"
+name: Federal .gov WordPress Newsrooms
 category: public-records
-description: "Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov 403 /wp-json/) and briefing/newsroom HTML pages."
+description: Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov 403 /wp-json/) and briefing/newsroom HTML pages.
 domains:
   - www.whitehouse.gov
   - whitehouse.gov
@@ -13,10 +13,10 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"
-  - "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
-  - "https://www.whitehouse.gov/presidential-actions/"
-
+  - https://news.va.gov/wp-json/wp/v2/posts?per_page=1
+  - https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/
+  - https://www.whitehouse.gov/presidential-actions/
+dsl: 2
 routes:
   - match:
       excludeHosts:
@@ -33,8 +33,212 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/gov_wp_posts_json
-
+    dslV2:
+      variants:
+        - when: { checkRootArray: true, hasPath: "1" }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: posts } }
+            vars:
+              agency:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
+                    then: The White House
+                    else: "{agencySub1}"
+              agencySub1:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: va.gov, ignoreCase: true }
+                    then: U.S. Department of Veterans Affairs (VA News)
+                    else: "{agencySub2}"
+              agencySub2:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
+                    then: NASA
+                    else: Federal .gov Newsroom
+            emit:
+              titleTemplate: "{agency} — Newsroom Posts"
+              authorVar: agency
+              sections:
+                - arrayPath: posts
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: titleClean
+                  keepEmptyRecordFields: true
+                  collectLinkVars: [ link ]
+                  itemVars:
+                    idStr: { paths: [ id ], sliceMax: 32, trim: true }
+                    titleClean:
+                      paths: [ title.rendered, title ]
+                      steps:
+                        - { op: stripTags }
+                        - { op: trim }
+                    date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+                    link:
+                      paths: [ link ]
+                      steps:
+                        - { op: resolveUrl }
+                  columns:
+                    - { header: Title, template: "[{titleClean}]({link})", strictHttpsLink: true }
+                    - { header: Published, template: "{date}", emptyValue: "" }
+                  recordFields:
+                    id: "{idStr}"
+                    title: "{titleClean}"
+                    date: "{date}"
+                    url: "{link}"
+                    publisher: "{agency}"
+              pagination: { totalFromCollection: true }
+        - when: { checkRootArray: true, hasPath: "0" }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
+            source: { kind: json, json: { unwrapFirstArrayElement: true } }
+            vars:
+              agency:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
+                    then: The White House
+                    else: "{agencySub1}"
+              agencySub1:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: va.gov, ignoreCase: true }
+                    then: U.S. Department of Veterans Affairs (VA News)
+                    else: "{agencySub2}"
+              agencySub2:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
+                    then: NASA
+                    else: Federal .gov Newsroom
+              titleClean:
+                paths: [ title.rendered, title ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+              idStr: { paths: [ id ], sliceMax: 32, trim: true }
+              date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+              link:
+                paths: [ link ]
+                steps:
+                  - { op: resolveUrl }
+              canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
+              contentMd:
+                paths: [ content.rendered ]
+                steps:
+                  - { op: htmlToMd }
+                  - { op: trim }
+                markdownFormatted: true
+              excerptMd:
+                paths: [ excerpt.rendered ]
+                steps:
+                  - { op: htmlToMd }
+                  - { op: trim }
+                markdownFormatted: true
+              bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+            emit:
+              titleTemplate: "{titleClean}"
+              authorVar: agency
+              publishedTimeVar: date
+              bullets:
+                - { label: Agency, template: "{agency}" }
+                - { label: Published, template: "{date}", whenVar: date }
+                - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
+                - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+              bodyVar: bodyMd
+              linksVars: [ link ]
+              keepEmptyRecordFields: true
+              recordFields:
+                id: "{idStr}"
+                title: "{titleClean}"
+                date: "{date}"
+                url: "{link}"
+                publisher: "{agency}"
+        - when: { hasAnyPath: [ title, slug ] }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
+            source: { kind: json }
+            vars:
+              agency:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
+                    then: The White House
+                    else: "{agencySub1}"
+              agencySub1:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: va.gov, ignoreCase: true }
+                    then: U.S. Department of Veterans Affairs (VA News)
+                    else: "{agencySub2}"
+              agencySub2:
+                coalesceVars: [ host ]
+                default: Federal .gov Newsroom
+                steps:
+                  - op: when
+                    when: { op: suffix, value: nasa.gov, ignoreCase: true }
+                    then: NASA
+                    else: Federal .gov Newsroom
+              titleClean:
+                paths: [ title.rendered, title ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+              idStr: { paths: [ id ], sliceMax: 32, trim: true }
+              date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+              link:
+                paths: [ link ]
+                steps:
+                  - { op: resolveUrl }
+              canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
+              contentMd:
+                paths: [ content.rendered ]
+                steps:
+                  - { op: htmlToMd }
+                  - { op: trim }
+                markdownFormatted: true
+              excerptMd:
+                paths: [ excerpt.rendered ]
+                steps:
+                  - { op: htmlToMd }
+                  - { op: trim }
+                markdownFormatted: true
+              bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+            emit:
+              titleTemplate: "{titleClean}"
+              authorVar: agency
+              publishedTimeVar: date
+              bullets:
+                - { label: Agency, template: "{agency}" }
+                - { label: Published, template: "{date}", whenVar: date }
+                - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
+                - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+              bodyVar: bodyMd
+              linksVars: [ link ]
+              keepEmptyRecordFields: true
+              recordFields:
+                id: "{idStr}"
+                title: "{titleClean}"
+                date: "{date}"
+                url: "{link}"
+                publisher: "{agency}"
   - match:
       excludeHosts:
         - www.whitehouse.gov
@@ -54,10 +258,81 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/gov_wp_posts_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ titleClean, bodyMd ] }
+      source: { kind: json }
+      vars:
+        agency:
+          coalesceVars: [ host ]
+          default: Federal .gov Newsroom
+          steps:
+            - op: when
+              when: { op: suffix, value: whitehouse.gov, ignoreCase: true }
+              then: The White House
+              else: "{agencySub1}"
+        agencySub1:
+          coalesceVars: [ host ]
+          default: Federal .gov Newsroom
+          steps:
+            - op: when
+              when: { op: suffix, value: va.gov, ignoreCase: true }
+              then: U.S. Department of Veterans Affairs (VA News)
+              else: "{agencySub2}"
+        agencySub2:
+          coalesceVars: [ host ]
+          default: Federal .gov Newsroom
+          steps:
+            - op: when
+              when: { op: suffix, value: nasa.gov, ignoreCase: true }
+              then: NASA
+              else: Federal .gov Newsroom
+        titleClean:
+          paths: [ title.rendered, title ]
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+        idStr: { paths: [ id ], sliceMax: 32, trim: true }
+        date: { paths: [ date_gmt, date ], sliceMax: 48, trim: true }
+        link:
+          paths: [ link ]
+          steps:
+            - { op: resolveUrl }
+        canonMd: { template: "[{link}]({link})", whenVars: [ link ], safeMarkdownTpl: true, markdownFormatted: true }
+        contentMd:
+          paths: [ content.rendered ]
+          steps:
+            - { op: htmlToMd }
+            - { op: trim }
+          markdownFormatted: true
+        excerptMd:
+          paths: [ excerpt.rendered ]
+          steps:
+            - { op: htmlToMd }
+            - { op: trim }
+          markdownFormatted: true
+        bodyMd: { coalesceVars: [ contentMd, excerptMd ], markdownFormatted: true }
+      emit:
+        titleTemplate: "{titleClean}"
+        authorVar: agency
+        publishedTimeVar: date
+        bullets:
+          - { label: Agency, template: "{agency}" }
+          - { label: Published, template: "{date}", whenVar: date }
+          - { label: Post ID, template: "`{idStr}`", whenVar: idStr }
+          - { label: Canonical URL, template: "{canonMd}", whenVar: canonMd }
+        bodyVar: bodyMd
+        linksVars: [ link ]
+        keepEmptyRecordFields: true
+        recordFields:
+          id: "{idStr}"
+          title: "{titleClean}"
+          date: "{date}"
+          url: "{link}"
+          publisher: "{agency}"
 
 htmlRoutes:
   - id: gov-wordpress-newsrooms
     match:
       exactSegments: false
     uses: legacy/gov_wp_newsroom_html
+    justification: Twin-primary adapter (default.json tests WP REST v2 JSON twin); WordPress HTML fallback lacks dedicated HTML fixture.

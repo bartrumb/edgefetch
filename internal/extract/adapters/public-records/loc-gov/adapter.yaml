@@ -42,6 +42,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/loc_gov_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
   - match:
       hosts:
@@ -69,6 +70,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/loc_gov_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
   - match:
       hosts:
@@ -98,6 +100,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/loc_gov_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
 htmlRoutes:
   - id: loc-gov
@@ -124,3 +127,4 @@ htmlRoutes:
               minLen: 2
               maxLen: 100
     uses: legacy/loc_gov_html
+    justification: Twin-primary adapter (default.json tests loc.gov ?fo=json twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

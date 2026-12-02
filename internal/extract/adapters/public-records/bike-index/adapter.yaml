@@ -28,6 +28,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bike_index_json
+    justification: "Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures."
 
   # Direct Bike Index API v3 single-bike endpoint
   - match:
@@ -48,6 +49,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bike_index_json
+    justification: "Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures."
 
   # HTML bike page -> 1-hop Bike Index API v3 twin upgrade
   - match:
@@ -66,9 +68,11 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bike_index_json
+    justification: "Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures."
 
 htmlRoutes:
   - id: bike-index
     match:
       exactSegments: false
     uses: legacy/bike_index_html
+    justification: Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture.

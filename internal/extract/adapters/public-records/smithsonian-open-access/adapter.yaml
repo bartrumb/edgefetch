@@ -27,6 +27,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/smithsonian_open_access_json
+    justification: "Requires api.data.gov key and walks nested descriptiveNonRepeating/freetext arrays; secondary search route lacks fixture."
 
   - match:
       hosts:
@@ -46,6 +47,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/smithsonian_open_access_json
+    justification: "Requires api.data.gov key and walks nested descriptiveNonRepeating/freetext arrays; secondary search route lacks fixture."
 
 htmlRoutes:
   - id: smithsonian-open-access
@@ -59,3 +61,4 @@ htmlRoutes:
         - admin
         - core
     uses: legacy/smithsonian_open_access_html
+    justification: Twin-primary adapter (default.json tests Smithsonian Open Access API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback.

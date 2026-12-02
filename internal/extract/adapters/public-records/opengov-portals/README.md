@@ -19,8 +19,8 @@ Extracts fiscal transparency datasets, window.gon/Zeus hydration, and public API
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opengov-portals` | prefix: `/api/v1/` \| prefix: `/api/v2/` \| prefix: `/transparency/api/` | `legacy/opengov_json` ([wave3GovFormatOpenGovJSON](../../../wave3_gov.go#L1818-L1882)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `opengov-portals` | `*` | `legacy/opengov_html` ([wave3GovExtractOpenGovHTML](../../../wave3_gov.go#L1884-L2018)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `opengov-portals` | prefix: `/api/v1/` \| prefix: `/api/v2/` \| prefix: `/transparency/api/` | `legacy/opengov_json` ([wave3GovFormatOpenGovJSON](../../../wave3_gov.go#L1818-L1882)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Coalesces 5 dynamic OpenGov array envelopes and emits compact GFM table separators (|---|---|) in wave3GovFormatOpenGovJSON. |
+| `html` | `opengov-portals` | `*` | `legacy/opengov_html` ([wave3GovExtractOpenGovHTML](../../../wave3_gov.go#L1884-L2018)) | Migrate me: `needs-primitive:hydration-balanced-json` — Probes multiple JS globals (window.gon skipping empty stubs, window.__data, __OG_ZEUS_GLOBAL_VARS) with title-less host fallback. |
 
 ## Fixtures & Testing
 

@@ -20,9 +20,9 @@ Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2651-L2906)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2651-L2906)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2651-L2906)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2282-L2537)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2282-L2537)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L2282-L2537)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

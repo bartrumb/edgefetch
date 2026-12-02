@@ -18,7 +18,7 @@ Extracts OSHA IMIS/ORDS establishment inspection records and ITA injury/illness 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `osha-establishment` | `*` | `legacy/osha_establishment_html` ([wave3K1ExtractOSHAHTML](../../../wave3_regulators.go#L882-L949)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `osha-establishment` | `*` | `legacy/osha_establishment_html` ([wave3K1ExtractOSHAHTML](../../../wave3_regulators.go#L882-L949)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

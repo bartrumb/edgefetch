@@ -33,6 +33,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/openstreetmap_json
+    justification: "Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture."
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/openstreetmap_json
+    justification: "Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture."
 
 htmlRoutes:
   - id: openstreetmap
@@ -53,3 +55,4 @@ htmlRoutes:
         - openstreetmap.org
       exactSegments: false
     uses: legacy/openstreetmap_html
+    justification: Twin-primary adapter (default.json tests OSM v0.6 API twin); HTML element fallback lacks dedicated HTML fixture.

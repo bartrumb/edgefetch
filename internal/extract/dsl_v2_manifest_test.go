@@ -12,7 +12,7 @@ import (
 )
 
 func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
-	rawCompiled, err := embeddedManifestFS.ReadFile("manifests/compiled.json")
+	rawCompiled, err := EmbeddedCompiledManifestJSON()
 	if err != nil {
 		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
 	}

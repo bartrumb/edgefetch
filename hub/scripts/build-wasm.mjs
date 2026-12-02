@@ -29,6 +29,7 @@ function newestMtimeMs(dirPath) {
     } else if (
       entry.name.endsWith('.go') ||
       entry.name.endsWith('.json') ||
+      entry.name.endsWith('.gz') ||
       entry.name.endsWith('.dat') ||
       entry.name === 'go.mod'
     ) {

@@ -395,8 +395,12 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 		pg, st, code, _ := h.deps.ReadArtifactPage(ctx, req)
 		return pg, st, code
 	}
+	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	h.mem.mu.RLock()
-	md, ok := h.mem.artifacts[strings.ToLower(strings.TrimSpace(req.ArtifactID))]
+	md, ok := h.mem.artifacts[cleanID]
+	if !ok && strings.HasPrefix(cleanID, "md:") {
+		md, ok = h.mem.artifacts[cleanID[3:]]
+	}
 	h.mem.mu.RUnlock()
 	if !ok {
 		return nil, http.StatusNotFound, "artifact_not_found"

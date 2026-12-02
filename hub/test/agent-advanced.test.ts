@@ -7148,6 +7148,145 @@ test('search health: stable error codes, a trace in every response, an open circ
   assert.equal(typeof cheap.body.costUsd, 'number');
 });
 
+test('B1: /v1/agent truncation marker points to stored artifactId and read_artifact(offset=15000) returns the next slice', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'ef-agent-b1-'));
+  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
+  const r2Bucket = new NodeFsR2Bucket(join(workDir, 'r2'));
+  try {
+    const paragraphs: string[] = [];
+    for (let i = 1; i <= 110; i++) {
+      paragraphs.push(`<p>Section ${String(i).padStart(3, '0')}: ${'alpha beta gamma delta '.repeat(8)}</p>`);
+    }
+    paragraphs.push('<p>DEEP_SLICE_FACT: AURORA-7749-WORKER</p>');
+    for (let i = 111; i <= 125; i++) {
+      paragraphs.push(`<p>Appendix ${String(i).padStart(3, '0')}: ${'omega sigma tau '.repeat(6)}</p>`);
+    }
+    const longHtml = `<!doctype html><html><head><title>Worker Spec</title></head><body><main><h1>Specification</h1>${paragraphs.join('')}</main></body></html>`;
+
+    let llmTurn = 0;
+    let sawReadArtifactTool = false;
+    let capturedArtifactId = '';
+    let pagedSliceSeenByModel = '';
+
+    const llmFetchFn: typeof fetch = async (_url, init) => {
+      llmTurn++;
+      const reqBody = JSON.parse(String(init?.body ?? '{}')) as {
+        tools?: Array<{ function?: { name?: string } }>;
+        messages?: Array<{ role: string; name?: string; content?: string }>;
+      };
+      if ((reqBody.tools ?? []).some((t) => t.function?.name === 'read_artifact')) {
+        sawReadArtifactTool = true;
+      }
+      if (llmTurn === 1) {
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_scrape_1',
+                    type: 'function',
+                    function: { name: 'scrape_url', arguments: JSON.stringify({ url: 'https://docs.example.com/spec' }) },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      if (llmTurn === 2) {
+        const toolMsg = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+        assert.ok(!toolMsg.includes('AURORA-7749-WORKER'), 'turn 2 scrape result must be truncated before deep fact');
+        const m = /use read_artifact with artifactId=([a-z0-9:]+) offset=(\d+) to read more/.exec(toolMsg);
+        assert.ok(m, `expected read_artifact truncation marker in tool output; tail=${JSON.stringify(toolMsg.slice(-220))}`);
+        capturedArtifactId = m[1]!;
+        return Response.json({
+          choices: [
+            {
+              message: {
+                role: 'assistant',
+                content: '',
+                tool_calls: [
+                  {
+                    id: 'tc_art_2',
+                    type: 'function',
+                    function: {
+                      name: 'read_artifact',
+                      arguments: JSON.stringify({ artifactId: capturedArtifactId, offset: 15_000, limit: 12_000 }),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      pagedSliceSeenByModel = [...(reqBody.messages ?? [])].reverse().find((m) => m.role === 'tool')?.content ?? '';
+      return Response.json({
+        choices: [
+          {
+            message: {
+              role: 'assistant',
+              content: 'Found deep fact AURORA-7749-WORKER in https://docs.example.com/spec.',
+            },
+          },
+        ],
+      });
+    };
+
+    const agentOut = await startOrExecuteAgentCall({
+      payload: {
+        prompt: 'Read https://docs.example.com/spec and report DEEP_SLICE_FACT.',
+        urls: ['https://docs.example.com/spec'],
+        maxSteps: 5,
+        maxPages: 4,
+      },
+      env: {
+        META: metaDb as unknown as D1Database,
+        ARTIFACTS: r2Bucket as unknown as R2Bucket,
+        EDGEFETCH_LLM_PROVIDER: 'ollama',
+        EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
+        EDGEFETCH_LLM_MODEL: 'llama3',
+      },
+      selfHost: '127.0.0.1',
+      llmFetchFn,
+      executeHubFetch: async () => ({
+        status: 200,
+        via: 'agent:site-a',
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: 'scrape-1',
+              url: 'https://docs.example.com/spec',
+              finalUrl: 'https://docs.example.com/spec',
+              status: 200,
+              outcome: 'ok',
+              contentType: 'text/html; charset=utf-8',
+              body: longHtml,
+            },
+          ],
+        }),
+      }),
+    });
+
+    assert.equal(agentOut.kind, 'json');
+    if (agentOut.kind !== 'json') throw new Error('expected json');
+    assert.equal(agentOut.status, 200, JSON.stringify(agentOut.body));
+    const body = agentOut.body as { status: string; markdown: string; pagesRead: number };
+    assert.equal(body.status, 'completed');
+    assert.equal(sawReadArtifactTool, true, 'read_artifact must be in agent tools');
+    assert.match(capturedArtifactId, /^md:[0-9a-f]{64}$/);
+    assert.match(pagedSliceSeenByModel, /AURORA-7749-WORKER/);
+    assert.match(body.markdown, /AURORA-7749-WORKER/);
+    assert.equal(body.pagesRead, 1, 'read_artifact must not consume extra maxPages budget');
+  } finally {
+    metaDb.close();
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
 test('B2: /v1/agent interact_browser keeps one browser session across steps, shows observe refs, clicks by ref, and closes session', async () => {
   const hubDispatches: Array<{ site?: string; req: Record<string, unknown> }> = [];
   const llmRequests: Array<{ tools?: Array<Record<string, unknown>>; messages?: Array<Record<string, unknown>> }> = [];

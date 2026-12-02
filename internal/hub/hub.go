@@ -32,6 +32,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -154,10 +155,25 @@ type affinityEntry struct {
 	expiresAt time.Time
 }
 
-type agentSiteStats struct {
-	lastJobAt time.Time
-	jobsOK    int64
-	jobsErr   int64
+func sessionFleetStats(sess *agentSession) fleet.Stats {
+	var lj int64
+	if !sess.lastJobAt.IsZero() {
+		lj = sess.lastJobAt.UnixMilli()
+	}
+	return fleet.Stats{
+		SiteID:    sess.siteID,
+		LastJobAt: lj,
+		JobsOK:    sess.jobsOK,
+		JobsErr:   sess.jobsErr,
+	}
+}
+
+func applyFleetStatsToSession(sess *agentSession, st fleet.Stats) {
+	if st.LastJobAt > 0 {
+		sess.lastJobAt = time.UnixMilli(st.LastJobAt)
+	}
+	sess.jobsOK = st.JobsOK
+	sess.jobsErr = st.JobsErr
 }
 
 // AgentInfo summarizes a connected worker node in `GET /agents` and MCP `list_agents`.
@@ -191,8 +207,8 @@ type Server struct {
 
 	mu           sync.Mutex
 	agents       map[string]*agentSession
-	siteStats    map[string]agentSiteStats
-	lastJobStamp time.Time
+	siteStats    map[string]fleet.Stats
+	lastJobStamp int64
 	pending      map[string]*pendingJob
 	cooldowns    map[string]time.Time // "<siteID>|<host>" -> expiresAt
 	affinities   map[string]affinityEntry
@@ -254,7 +270,7 @@ func NewServer(cfg Config) *Server {
 		allow:      allow,
 		callSem:    make(chan struct{}, conc),
 		agents:     make(map[string]*agentSession),
-		siteStats:  make(map[string]agentSiteStats),
+		siteStats:  make(map[string]fleet.Stats),
 		pending:    make(map[string]*pendingJob),
 		cooldowns:  make(map[string]time.Time),
 		affinities: make(map[string]affinityEntry),
@@ -283,7 +299,9 @@ func (s *Server) Close() error {
 	s.mu.Unlock()
 
 	for _, sess := range sessions {
-		_ = sess.conn.Close(websocket.StatusGoingAway, "hub_shutdown")
+		if sess.conn != nil {
+			_ = sess.conn.Close(websocket.StatusGoingAway, "hub_shutdown")
+		}
 	}
 	if s.cfg.OtelExporter != nil {
 		_ = s.cfg.OtelExporter.Close()
@@ -781,23 +799,14 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	old := s.agents[siteID]
 	prevStats := s.siteStats[siteID]
+	prevStats.SiteID = siteID
 	if old != nil {
 		old.mu.Lock()
 		old.replaced = true
-		if old.lastJobAt.After(prevStats.lastJobAt) {
-			prevStats.lastJobAt = old.lastJobAt
-		}
-		if old.jobsOK > prevStats.jobsOK {
-			prevStats.jobsOK = old.jobsOK
-		}
-		if old.jobsErr > prevStats.jobsErr {
-			prevStats.jobsErr = old.jobsErr
-		}
+		prevStats = fleet.MergeStats(prevStats, sessionFleetStats(old))
 		old.mu.Unlock()
 	}
-	sess.lastJobAt = prevStats.lastJobAt
-	sess.jobsOK = prevStats.jobsOK
-	sess.jobsErr = prevStats.jobsErr
+	applyFleetStatsToSession(sess, prevStats)
 	s.siteStats[siteID] = prevStats
 	s.agents[siteID] = sess
 	s.mu.Unlock()
@@ -814,18 +823,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		s.mu.Lock()
 		sess.mu.Lock()
-		curStats := s.siteStats[siteID]
-		if sess.lastJobAt.After(curStats.lastJobAt) {
-			curStats.lastJobAt = sess.lastJobAt
-		}
-		if sess.jobsOK > curStats.jobsOK {
-			curStats.jobsOK = sess.jobsOK
-		}
-		if sess.jobsErr > curStats.jobsErr {
-			curStats.jobsErr = sess.jobsErr
-		}
+		s.siteStats[siteID] = fleet.MergeStats(s.siteStats[siteID], sessionFleetStats(sess))
 		sess.mu.Unlock()
-		s.siteStats[siteID] = curStats
 		if s.agents[siteID] == sess {
 			delete(s.agents, siteID)
 		}
@@ -1107,26 +1106,17 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 
 	if pj.session != nil {
 		s.mu.Lock()
-		stamp := s.nextJobTimeLocked(time.Now())
+		stamp := fleet.NextJobStamp(time.Now().UnixMilli(), s.lastJobStamp, 0)
+		s.lastJobStamp = stamp
 		pj.session.mu.Lock()
 		pj.session.busy = false
-		pj.session.lastJobAt = stamp
+		pj.session.lastJobAt = time.UnixMilli(stamp)
 		if out.err != nil {
 			pj.session.jobsErr++
 		} else {
 			pj.session.jobsOK++
 		}
-		st := s.siteStats[pj.siteID]
-		if stamp.After(st.lastJobAt) {
-			st.lastJobAt = stamp
-		}
-		if pj.session.jobsOK > st.jobsOK {
-			st.jobsOK = pj.session.jobsOK
-		}
-		if pj.session.jobsErr > st.jobsErr {
-			st.jobsErr = pj.session.jobsErr
-		}
-		s.siteStats[pj.siteID] = st
+		s.siteStats[pj.siteID] = fleet.MergeStats(s.siteStats[pj.siteID], sessionFleetStats(pj.session))
 		pj.session.mu.Unlock()
 		s.mu.Unlock()
 	}
@@ -1485,25 +1475,6 @@ func (s *Server) tryPeerHandoff(ctx context.Context, call crawl.FetchCall, prima
 	return crawl.FetchReply{}, "", false
 }
 
-func (s *Server) nextJobTimeLocked(now time.Time) time.Time {
-	if !now.After(s.lastJobStamp) {
-		s.lastJobStamp = s.lastJobStamp.Add(time.Millisecond)
-		return s.lastJobStamp
-	}
-	s.lastJobStamp = now
-	return now
-}
-
-func publicEgressGroupKey(sess *agentSession) string {
-	if sess.publicIP != "" {
-		ip := net.ParseIP(sess.publicIP)
-		if ip != nil && !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsUnspecified() && !ip.IsLinkLocalUnicast() {
-			return "ip:" + strings.ToLower(sess.publicIP)
-		}
-	}
-	return "site:" + sess.siteID
-}
-
 func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclude map[string]bool) *agentSession {
 	now := time.Now()
 	s.mu.Lock()
@@ -1551,77 +1522,30 @@ func (s *Server) pickAgent(host, preferredSite string, needsBrowser bool, exclud
 		}
 	}
 
-	type candMember struct {
-		sess      *agentSession
-		lastJobAt time.Time
-	}
-	type ipGroup struct {
-		key         string
-		lastUsed    time.Time
-		connectedAt time.Time
-		members     []candMember
-	}
-
-	groupsByKey := make(map[string]*ipGroup)
+	cands := make([]fleet.Candidate, 0, len(s.agents))
 	for _, sess := range s.agents {
 		if !isEligible(sess) {
 			continue
 		}
 		sess.mu.Lock()
-		lj := sess.lastJobAt
+		merged := fleet.MergeStats(s.siteStats[sess.siteID], sessionFleetStats(sess))
 		sess.mu.Unlock()
-		if st, ok := s.siteStats[sess.siteID]; ok && st.lastJobAt.After(lj) {
-			lj = st.lastJobAt
-		}
-		gKey := publicEgressGroupKey(sess)
-		g := groupsByKey[gKey]
-		if g == nil {
-			g = &ipGroup{
-				key:         gKey,
-				lastUsed:    lj,
-				connectedAt: sess.connectedAt,
-			}
-			groupsByKey[gKey] = g
-		} else {
-			if lj.After(g.lastUsed) {
-				g.lastUsed = lj
-			}
-			if sess.connectedAt.Before(g.connectedAt) {
-				g.connectedAt = sess.connectedAt
-			}
-		}
-		g.members = append(g.members, candMember{sess: sess, lastJobAt: lj})
+		cands = append(cands, fleet.Candidate{
+			SiteID:      sess.siteID,
+			PublicIP:    sess.publicIP,
+			LastJobAt:   merged.LastJobAt,
+			ConnectedAt: sess.connectedAt.UnixMilli(),
+		})
 	}
-	if len(groupsByKey) == 0 {
+	order := fleet.OrderCandidates(cands, nil)
+	if len(order) == 0 {
 		return nil
 	}
-
-	orderedGroups := make([]*ipGroup, 0, len(groupsByKey))
-	for _, g := range groupsByKey {
-		orderedGroups = append(orderedGroups, g)
+	win := s.agents[order[0]]
+	if win == nil {
+		return nil
 	}
-	sort.Slice(orderedGroups, func(i, j int) bool {
-		if !orderedGroups[i].lastUsed.Equal(orderedGroups[j].lastUsed) {
-			return orderedGroups[i].lastUsed.Before(orderedGroups[j].lastUsed)
-		}
-		if !orderedGroups[i].connectedAt.Equal(orderedGroups[j].connectedAt) {
-			return orderedGroups[i].connectedAt.Before(orderedGroups[j].connectedAt)
-		}
-		return orderedGroups[i].key < orderedGroups[j].key
-	})
-
-	win := orderedGroups[0]
-	sort.Slice(win.members, func(i, j int) bool {
-		if !win.members[i].lastJobAt.Equal(win.members[j].lastJobAt) {
-			return win.members[i].lastJobAt.Before(win.members[j].lastJobAt)
-		}
-		if !win.members[i].sess.connectedAt.Equal(win.members[j].sess.connectedAt) {
-			return win.members[i].sess.connectedAt.Before(win.members[j].sess.connectedAt)
-		}
-		return win.members[i].sess.siteID < win.members[j].sess.siteID
-	})
-
-	return claim(win.members[0].sess)
+	return claim(win)
 }
 
 func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call crawl.FetchCall, traceMap map[string]string) (crawl.FetchReply, error) {

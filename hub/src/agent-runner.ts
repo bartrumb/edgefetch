@@ -76,6 +76,10 @@ import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
   isPrivateRequestPayload,
+  primeSanitizedMarkdownCache,
+  r2DerivedKey,
+  readArtifactPage,
+  SCRAPE_PIPELINE_VERSION,
   type OptionalStorageBindings,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -938,7 +942,15 @@ export async function startOrExecuteAgentCall(params: {
       const executeSingleTool = async (
         toolName: string,
         args: Record<string, unknown>,
-      ): Promise<{ ok: boolean; summaryForLlm: string; budgetExhausted?: boolean }> => {
+      ): Promise<{
+        ok: boolean;
+        summaryForLlm: string;
+        budgetExhausted?: boolean;
+        artifactId?: string;
+        artifactBaseOffset?: number;
+        contentPrefixBytes?: number;
+        resultKind?: 'document' | 'log';
+      }> => {
         const t0 = Date.now();
         const toolTracer = getLoopTracer();
         if (toolName === 'find_extractors') {
@@ -1231,6 +1243,78 @@ export async function startOrExecuteAgentCall(params: {
               actionResults,
             });
             return { ok: true, summaryForLlm: summary };
+          });
+        }
+
+        if (toolName === 'read_artifact') {
+          if (zeroDataRetention) {
+            return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'zdr_active' }) };
+          }
+          if (!env.ARTIFACTS) {
+            return { ok: false, summaryForLlm: JSON.stringify({ ok: false, error: 'artifacts_not_configured' }) };
+          }
+          const rawIdArg =
+            typeof args.artifactId === 'string' && args.artifactId.trim()
+              ? args.artifactId
+              : typeof args.blobSha256 === 'string'
+                ? args.blobSha256
+                : '';
+          const blobSha256 = rawIdArg.trim().toLowerCase();
+          const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
+          const offset = typeof args.offset === 'number' && Number.isFinite(args.offset) ? Math.max(0, Math.floor(args.offset)) : 0;
+          const limit =
+            typeof args.limit === 'number' && Number.isFinite(args.limit)
+              ? Math.min(262_144, Math.max(1, Math.floor(args.limit)))
+              : 65_536;
+          return withToolSpan(async (toolSpan) => {
+            const artOut = await readArtifactPage({
+              bucket: env.ARTIFACTS!,
+              ...(env.META ? { metaDb: env.META } : {}),
+              blobSha256,
+              ...(format ? { format } : {}),
+              ...(userId ? { userId } : {}),
+              ...(record.visibility === 'private' ? { visibility: 'private' as const } : {}),
+              offset,
+              limit,
+            });
+            toolSpan?.setAttribute('edgefetch.artifact_id', blobSha256.slice(0, 20));
+            toolSpan?.setAttribute('http.response.status_code', artOut.ok ? 200 : artOut.status);
+            if (!artOut.ok) toolSpan?.setStatus(false, `artifact_http_${artOut.status}`);
+            if (artOut.ok && artOut.page.content) {
+              gatheredEvidence.push({
+                url: `artifact://${artOut.page.blobSha256}`,
+                title: `Artifact slice @${artOut.page.offset}`,
+                markdown: artOut.page.content.slice(0, AGENT_PAGE_EVIDENCE_CHARS),
+              });
+            }
+            pushSpan({
+              kind: 'tool_call',
+              name: 'read_artifact',
+              status: artOut.ok ? 'ok' : 'error',
+              startedAt: t0,
+              durationMs: Date.now() - t0,
+              input: { artifactId: blobSha256, offset, ...(typeof args.limit === 'number' ? { limit } : {}) },
+              outputPreview: artOut.ok
+                ? { offset: artOut.page.offset, chars: artOut.page.content.length, hasMore: artOut.page.hasMore }
+                : { status: artOut.status, error: artOut.error },
+            });
+            if (!artOut.ok) {
+              return {
+                ok: false,
+                summaryForLlm: JSON.stringify({
+                  ok: false,
+                  status: artOut.status,
+                  error: artOut.error,
+                  ...(artOut.message ? { message: artOut.message } : {}),
+                }),
+              };
+            }
+            return {
+              ok: true,
+              summaryForLlm: artOut.page.content,
+              artifactId: artOut.page.blobSha256,
+              artifactBaseOffset: artOut.page.offset,
+            };
           });
         }
 
@@ -1567,6 +1651,39 @@ export async function startOrExecuteAgentCall(params: {
               ...(pageJson ? { json: pageJson } : {}),
             });
           }
+          let storedArtifactId =
+            scOut.status === 200 && !isPrivateRun
+              ? typeof scOut.body.markdownArtifactId === 'string' && scOut.body.markdownArtifactId
+                ? scOut.body.markdownArtifactId
+                : typeof scOut.body.artifactId === 'string' && scOut.body.artifactId
+                  ? scOut.body.artifactId
+                  : undefined
+              : undefined;
+          if (!storedArtifactId && scOut.status === 200 && !isPrivateRun && env.ARTIFACTS && fullMd) {
+            try {
+              const mdBytes = new TextEncoder().encode(fullMd);
+              const hashBuf = await crypto.subtle.digest('SHA-256', mdBytes);
+              const mdSha = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+              await primeSanitizedMarkdownCache(mdSha, fullMd, {
+                userId,
+                privateOnly: false,
+                pipelineVersion: SCRAPE_PIPELINE_VERSION,
+                rawSha256: mdSha,
+              });
+              await env.ARTIFACTS.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', mdSha), fullMd, {
+                httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+                customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION) },
+              });
+              storedArtifactId = `md:${mdSha}`;
+            } catch {
+              // Non-fatal if derived R2 cache write fails
+            }
+          }
+          // When a stored artifact is available and the model did not pass a narrow `query`, feed `fullMd` to
+          // `agent_cap_tool_results` so long pages get a contiguous head slice and an exact `read_artifact` offset hint.
+          const useContiguousArtifactView = Boolean(storedArtifactId && !modelPageQuery) || !pageView.focused;
+          const headerPrefix = `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n`;
+          const bodyForLlm = useContiguousArtifactView ? fullMd : pageView.text;
           pushSpan({
             kind: 'tool_call',
             name: 'scrape_url',
@@ -1582,7 +1699,8 @@ export async function startOrExecuteAgentCall(params: {
               status: scOut.status,
               title,
               chars: fullMd.length,
-              ...(pageView.focused ? { focused: true } : {}),
+              ...(!useContiguousArtifactView && pageView.focused ? { focused: true } : {}),
+              ...(storedArtifactId ? { artifactId: storedArtifactId } : {}),
               ...(scOut.body.problem ? { problem: scOut.body.problem } : {}),
             },
           });
@@ -1590,8 +1708,14 @@ export async function startOrExecuteAgentCall(params: {
             ok: scOut.status === 200,
             summaryForLlm:
               scOut.status === 200
-                ? `URL: ${targetUrl}${title ? `\nTitle: ${title}` : ''}${extractorId ? `\nAdapter: ${extractorId}` : ''}\n\n${pageView.text}`
+                ? `${headerPrefix}${bodyForLlm}`
                 : JSON.stringify({ ok: false, status: scOut.status, problem: scOut.body.problem, blocked: scOut.body.blocked }),
+            ...(storedArtifactId
+              ? {
+                  artifactId: storedArtifactId,
+                  ...(useContiguousArtifactView ? { contentPrefixBytes: new TextEncoder().encode(headerPrefix).byteLength } : {}),
+                }
+              : {}),
           };
         });
       };
@@ -1685,7 +1809,11 @@ export async function startOrExecuteAgentCall(params: {
               results: toolOutputs.map(({ tc, out }) => ({
                 toolName: tc.name,
                 ok: out.ok,
+                ...(out.resultKind ? { kind: out.resultKind } : {}),
                 content: out.summaryForLlm,
+                ...(out.artifactId ? { artifactId: out.artifactId } : {}),
+                ...(out.artifactBaseOffset ? { artifactBaseOffset: out.artifactBaseOffset } : {}),
+                ...(out.contentPrefixBytes ? { contentPrefixBytes: out.contentPrefixBytes } : {}),
               })),
               budget: {},
             });

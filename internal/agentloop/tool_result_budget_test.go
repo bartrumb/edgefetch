@@ -395,3 +395,45 @@ func TestRunAgentLoopCapsToolResultsBeforeModel(t *testing.T) {
 		t.Fatal("no tool message reached the model")
 	}
 }
+
+func TestCapToolResultPrefixAndBaseOffsetAndToolSchema(t *testing.T) {
+	tools := BuildAgentTools(true, false, nil)
+	hasReadArtifact := false
+	for _, tl := range tools {
+		if tl.Name == "read_artifact" {
+			hasReadArtifact = true
+		}
+	}
+	if !hasReadArtifact {
+		t.Fatal("BuildAgentTools must expose read_artifact even under strictConstrainToURLs")
+	}
+
+	prefix := "URL: https://docs.example.com/spec\nTitle: Spec\n\n"
+	body := strings.Repeat("b", 25000)
+	out := CapToolResult(ToolResultInput{
+		ToolName:           "scrape_url",
+		OK:                 true,
+		Content:            prefix + body,
+		ArtifactID:         "md:0123456789abcdef",
+		ContentPrefixBytes: len(prefix),
+	}, ToolResultBudget{})
+	idx := strings.LastIndexByte(out, '\n')
+	kept, marker := out[:idx], out[idx+1:]
+	wantOff := len(kept) - len(prefix)
+	if !strings.Contains(marker, fmt.Sprintf("offset=%d", wantOff)) {
+		t.Fatalf("expected prefix-adjusted offset=%d in marker %q", wantOff, marker)
+	}
+
+	page2 := CapToolResult(ToolResultInput{
+		ToolName:           "read_artifact",
+		OK:                 true,
+		Content:            strings.Repeat("c", 25000),
+		ArtifactID:         "md:0123456789abcdef",
+		ArtifactBaseOffset: 15000,
+	}, ToolResultBudget{})
+	pIdx := strings.LastIndexByte(page2, '\n')
+	pKept, pMarker := page2[:pIdx], page2[pIdx+1:]
+	if !strings.Contains(pMarker, fmt.Sprintf("offset=%d", 15000+len(pKept))) {
+		t.Fatalf("expected base-adjusted offset=%d in marker %q", 15000+len(pKept), pMarker)
+	}
+}

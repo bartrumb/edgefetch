@@ -1,0 +1,221 @@
+package fleet
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestOrderCandidatesTable(t *testing.T) {
+	cases := []struct {
+		name  string
+		cands []Candidate
+		busy  map[string]bool
+		want  []string
+	}{
+		{
+			name:  "empty",
+			cands: nil,
+			want:  nil,
+		},
+		{
+			name: "single candidate normalized lowercase",
+			cands: []Candidate{
+				{SiteID: "Site-ARM64", PublicIP: "70.131.10.132", LastJobAt: 0, ConnectedAt: 100},
+			},
+			want: []string{"site-arm64"},
+		},
+		{
+			name: "three distinct public IPs ordered by LRU lastJobAt",
+			cands: []Candidate{
+				{SiteID: "site-arm64", PublicIP: "70.131.10.132", LastJobAt: 200, ConnectedAt: 10},
+				{SiteID: "site-win-vm", PublicIP: "174.86.20.64", LastJobAt: 300, ConnectedAt: 20},
+				{SiteID: "site-x86", PublicIP: "70.131.10.25", LastJobAt: 100, ConnectedAt: 30},
+			},
+			want: []string{"site-x86", "site-arm64", "site-win-vm"},
+		},
+		{
+			name: "shared WAN IP gets 1 group share and interleaves across IP groups",
+			cands: []Candidate{
+				{SiteID: "site-x86", PublicIP: "73.14.10.20", LastJobAt: 500, ConnectedAt: 10},
+				{SiteID: "site-win-vm", PublicIP: "73.14.10.20", LastJobAt: 0, ConnectedAt: 20},
+				{SiteID: "site-arm64", PublicIP: "98.42.55.10", LastJobAt: 0, ConnectedAt: 30},
+			},
+			// Group 98.42.55.10 has max(lastJobAt)=0 < Group 73.14.10.20 max(lastJobAt)=500;
+			// depth 0 interleaves site-arm64 then site-win-vm (LRU in 73.14.10.20), then depth 1 site-x86.
+			want: []string{"site-arm64", "site-win-vm", "site-x86"},
+		},
+		{
+			name: "idle nodes always precede busy nodes",
+			cands: []Candidate{
+				{SiteID: "site-arm64", PublicIP: "70.131.10.132", LastJobAt: 10, ConnectedAt: 10},
+				{SiteID: "site-win-vm", PublicIP: "174.86.20.64", LastJobAt: 500, ConnectedAt: 20},
+				{SiteID: "site-x86", PublicIP: "70.131.10.25", LastJobAt: 20, ConnectedAt: 30},
+			},
+			busy: map[string]bool{"site-arm64": true, "site-x86": true},
+			want: []string{"site-win-vm", "site-arm64", "site-x86"},
+		},
+		{
+			name: "all nodes busy still orders by publicIp LRU",
+			cands: []Candidate{
+				{SiteID: "n1", PublicIP: "198.51.100.1", LastJobAt: 90, ConnectedAt: 10},
+				{SiteID: "n2", PublicIP: "198.51.100.2", LastJobAt: 40, ConnectedAt: 20},
+				{SiteID: "n3", PublicIP: "198.51.100.3", LastJobAt: 60, ConnectedAt: 30},
+			},
+			busy: map[string]bool{"n1": true, "n2": true, "n3": true},
+			want: []string{"n2", "n3", "n1"},
+		},
+		{
+			name: "ties on lastJobAt break by connectedAt then siteId",
+			cands: []Candidate{
+				{SiteID: "site-c", LastJobAt: 0, ConnectedAt: 50},
+				{SiteID: "site-b", LastJobAt: 0, ConnectedAt: 20},
+				{SiteID: "site-a", LastJobAt: 0, ConnectedAt: 20},
+			},
+			want: []string{"site-a", "site-b", "site-c"},
+		},
+		{
+			name: "loopback IPs do not merge distinct local workers into one WAN group",
+			cands: []Candidate{
+				{SiteID: "local-1", PublicIP: "127.0.0.1", LastJobAt: 500, ConnectedAt: 10},
+				{SiteID: "local-2", PublicIP: "127.0.0.1", LastJobAt: 0, ConnectedAt: 20},
+				{SiteID: "local-3", PublicIP: "::1", LastJobAt: 100, ConnectedAt: 30},
+			},
+			want: []string{"local-2", "local-3", "local-1"},
+		},
+		{
+			name: "duplicate site IDs keep first occurrence",
+			cands: []Candidate{
+				{SiteID: "site-1", PublicIP: "198.51.100.1", LastJobAt: 10, ConnectedAt: 1},
+				{SiteID: "SITE-1", PublicIP: "198.51.100.1", LastJobAt: 0, ConnectedAt: 2},
+				{SiteID: "", PublicIP: "198.51.100.2"},
+			},
+			want: []string{"site-1"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := OrderCandidates(tc.cands, tc.busy)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("OrderCandidates() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestMergeAndFoldStatsTable(t *testing.T) {
+	cases := []struct {
+		name string
+		list []Stats
+		want Stats
+	}{
+		{
+			name: "empty fold",
+			list: nil,
+			want: Stats{},
+		},
+		{
+			name: "clamps negative values and picks max per counter",
+			list: []Stats{
+				{SiteID: "Site-A", LastJobAt: -5, JobsOK: 3, JobsErr: 1},
+				{SiteID: "", LastJobAt: 1700, JobsOK: 1, JobsErr: 4},
+				{SiteID: "site-a", LastJobAt: 1200, JobsOK: 9, JobsErr: 2},
+			},
+			want: Stats{SiteID: "site-a", LastJobAt: 1700, JobsOK: 9, JobsErr: 4},
+		},
+		{
+			name: "reconnect zeroed attachment merges cleanly with durable row",
+			list: []Stats{
+				{SiteID: "site-win-vm", LastJobAt: 0, JobsOK: 0, JobsErr: 0},
+				{SiteID: "site-win-vm", LastJobAt: 1796159608287, JobsOK: 7, JobsErr: 1},
+			},
+			want: Stats{SiteID: "site-win-vm", LastJobAt: 1796159608287, JobsOK: 7, JobsErr: 1},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := FoldStats(tc.list...)
+			if got != tc.want {
+				t.Fatalf("FoldStats() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNextJobStampTable(t *testing.T) {
+	cases := []struct {
+		now, last, floor, want int64
+	}{
+		{1000, 0, 0, 1000},
+		{1000, 1000, 0, 1001},
+		{1000, 1005, 0, 1006},
+		{1000, 1002, 1010, 1010},
+	}
+	for _, tc := range cases {
+		if got := NextJobStamp(tc.now, tc.last, tc.floor); got != tc.want {
+			t.Fatalf("NextJobStamp(%d,%d,%d) = %d, want %d", tc.now, tc.last, tc.floor, got, tc.want)
+		}
+	}
+}
+
+func TestShardOrderTable(t *testing.T) {
+	shards := []string{"s1", "s2", "s3", "s4"}
+	if got := ShardOrder("", nil); got != nil {
+		t.Fatalf("expected nil for empty shards, got %v", got)
+	}
+	if got := ShardOrder("crates.io", []string{"global"}); !reflect.DeepEqual(got, []string{"global"}) {
+		t.Fatalf("unexpected single shard order: %v", got)
+	}
+	if got := ShardOrder("", shards); !reflect.DeepEqual(got, shards) {
+		t.Fatalf("empty hint must preserve shard order, got %v", got)
+	}
+	// Deterministic & case-insensitive rotation containing all shards exactly once.
+	gotLower := ShardOrder("crates.io", shards)
+	gotUpper := ShardOrder("  CRATES.IO ", shards)
+	if !reflect.DeepEqual(gotLower, gotUpper) || len(gotLower) != len(shards) {
+		t.Fatalf("ShardOrder case mismatch: %v vs %v", gotLower, gotUpper)
+	}
+	// Across distinct hosts we hit multiple starting shards.
+	starts := make(map[string]bool)
+	for _, h := range []string{"alpha.org", "bravo.org", "charlie.org", "delta.org", "echo.org", "foxtrot.org", "golf.org", "hotel.org"} {
+		starts[ShardOrder(h, shards)[0]] = true
+	}
+	if len(starts) < 2 {
+		t.Fatalf("expected ShardOrder to distribute across shards, got starts=%v", starts)
+	}
+}
+
+func TestPlanEndToEndAndPublicIPCheck(t *testing.T) {
+	if !IsRoutablePublicIP("70.131.10.25") || IsRoutablePublicIP("127.0.0.1") || IsRoutablePublicIP("192.168.1.5") || IsRoutablePublicIP("not-an-ip") {
+		t.Fatal("unexpected IsRoutablePublicIP classification")
+	}
+
+	out := Plan(PlanRequest{
+		Candidates: []Candidate{
+			{SiteID: "site-arm64", PublicIP: "70.131.10.132", LastJobAt: 0, ConnectedAt: 10},
+			{SiteID: "site-win-vm", PublicIP: "174.86.20.64", LastJobAt: 0, ConnectedAt: 20},
+			{SiteID: "site-x86", PublicIP: "70.131.10.25", LastJobAt: 0, ConnectedAt: 30},
+		},
+		Busy: []string{"site-arm64"},
+		Stats: map[string][]Stats{
+			"site-arm64":  {{LastJobAt: 500, JobsOK: 4}},
+			"site-win-vm": {{LastJobAt: 900, JobsOK: 5}, {LastJobAt: 0, JobsOK: 1}},
+			"site-x86":    {{LastJobAt: 300, JobsOK: 2}},
+		},
+		Now:       900,
+		LastStamp: 900,
+		Shards:    []string{"s1", "s2", "s3"},
+		ShardSeq:  2,
+	})
+	// Idle: site-x86 (300) before site-win-vm (900); busy: site-arm64 last.
+	wantOrder := []string{"site-x86", "site-win-vm", "site-arm64"}
+	if !reflect.DeepEqual(out.Order, wantOrder) {
+		t.Fatalf("Plan().Order = %v, want %v", out.Order, wantOrder)
+	}
+	if out.MergedStats["site-win-vm"].JobsOK != 5 || out.NextStamp != 901 {
+		t.Fatalf("unexpected MergedStats / NextStamp: %+v", out)
+	}
+	if !reflect.DeepEqual(out.ShardOrder, []string{"s3", "s1", "s2"}) {
+		t.Fatalf("unexpected ShardOrder with ShardSeq=2: %v", out.ShardOrder)
+	}
+}

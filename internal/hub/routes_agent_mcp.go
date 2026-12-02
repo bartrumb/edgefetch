@@ -127,16 +127,17 @@ func (h *RouteHandler) ExecuteAgent(
 		return nil
 	}
 
+	zdr := boolField(payload["zeroDataRetention"])
 	rec, err := agentloop.RunAgentLoop(ctx, agentloop.RunAgentLoopInput{
 		AgentID: agentID, UserID: ownerID, ThreadID: strField(payload["threadId"]),
 		Prompt: prompt, SeedURLs: rawSeeds, StrictConstrainToURLs: boolField(payload["strictConstrainToUrls"]),
 		Effort: agentloop.AgentEffort(strField(payload["effort"])), MaxSteps: intField(payload["maxSteps"], 0, 0, 20),
-		MaxPages: intField(payload["maxPages"], 0, 0, 30), ZeroDataRetention: boolField(payload["zeroDataRetention"]),
+		MaxPages: intField(payload["maxPages"], 0, 0, 30), ZeroDataRetention: zdr,
 		HasSearchCollection: true, Schema: schema, LLMConfig: llmOut.Config,
 	}, agentloop.AgentLoopCallbacks{
 		LLMTransport: transport,
 		ExecuteTool: func(tCtx context.Context, inv agentloop.AgentToolInvocation) (agentloop.AgentToolExecutionOutput, error) {
-			out := h.executeAgentTool(tCtx, inv, hdr, p, interactState)
+			out := h.executeAgentTool(tCtx, inv, hdr, p, zdr, interactState)
 			if onSSE != nil {
 				onSSE("agent.step", map[string]any{"id": agentID, "step": inv.Step, "tool": inv.ToolCall.Name, "ok": out.OK})
 			}
@@ -163,21 +164,64 @@ func (h *RouteHandler) ExecuteAgent(
 	return agentloop.FormatPublicAgentResponse(*rec, boolField(payload["includeTrace"])), http.StatusOK
 }
 
-func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.AgentToolInvocation, hdr http.Header, p AuthPrincipal, interactState *agentInteractState) agentloop.AgentToolExecutionOutput {
+func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.AgentToolInvocation, hdr http.Header, p AuthPrincipal, zdr bool, interactState *agentInteractState) agentloop.AgentToolExecutionOutput {
 	args := inv.ToolCall.Arguments
 	ownerID := p.EffectiveOwnerID()
 	switch inv.ToolCall.Name {
 	case "scrape_url":
 		u := strField(args["url"])
-		sc, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: u, Query: strField(args["query"]), MaxChars: 12000}, hdr, ownerID)
+		sc, _, st := h.ExecuteScrape(ctx, ScrapeRequest{
+			URL: u, Query: strField(args["query"]), RenderMode: strField(args["renderMode"]),
+			MaxChars: 200000,
+		}, hdr, ownerID)
 		md, title := strField(sc["markdown"]), strField(sc["title"])
 		var adapters []string
 		if ex := strField(sc["extractorId"]); ex != "" {
 			adapters = []string{ex}
 		}
+		artID := ""
+		if !zdr && st == http.StatusOK && sc["ok"] == true {
+			artID = firstNonEmpty(strField(sc["markdownArtifactId"]), strField(sc["artifactId"]))
+			if artID == "" && md != "" {
+				vis := "public"
+				if !p.IsOwner && ownerID != "owner" {
+					vis = "private"
+				}
+				artID = h.persistArtifact(ctx, md, ownerID, vis)
+			}
+		}
 		return agentloop.AgentToolExecutionOutput{
 			OK: st == http.StatusOK && sc["ok"] == true, ConsumedPage: true, SummaryForLLM: firstNonEmpty(md, strField(sc["error"])),
-			Sources: []agentloop.AgentSourceRef{{URL: u, Title: title}}, Evidence: []agentloop.AgentEvidenceItem{{URL: u, Title: title, Markdown: md}}, DiscoveredAdapters: adapters,
+			ArtifactID: artID,
+			Sources:    []agentloop.AgentSourceRef{{URL: u, Title: title}}, Evidence: []agentloop.AgentEvidenceItem{{URL: u, Title: title, Markdown: md}}, DiscoveredAdapters: adapters,
+		}
+	case "read_artifact":
+		if zdr {
+			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: `{"ok":false,"error":"zdr_active"}`}
+		}
+		artID := firstNonEmpty(strField(args["artifactId"]), strField(args["blobSha256"]))
+		vis := strField(args["visibility"])
+		if vis == "" && !p.IsOwner && ownerID != "owner" {
+			vis = "private"
+		}
+		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
+			ArtifactID: artID,
+			OwnerID:    ownerID,
+			Visibility: vis,
+			Format:     strField(args["format"]),
+			Offset:     intField(args["offset"], 0, 0, 1<<30),
+			Limit:      intField(args["limit"], 32768, 1, 262144),
+		})
+		if st != http.StatusOK || pg == nil {
+			b, _ := json.Marshal(map[string]any{"ok": false, "status": st, "error": firstNonEmpty(code, "artifact_not_found")})
+			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: string(b)}
+		}
+		return agentloop.AgentToolExecutionOutput{
+			OK:                 true,
+			SummaryForLLM:      pg.Content,
+			ArtifactID:         pg.ArtifactID,
+			ArtifactBaseOffset: pg.Offset,
+			Evidence:           []agentloop.AgentEvidenceItem{{URL: "artifact://" + pg.ArtifactID, Markdown: pg.Content}},
 		}
 	case "interact_browser":
 		rawURL := strings.TrimSpace(strField(args["url"]))

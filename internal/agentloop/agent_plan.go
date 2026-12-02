@@ -248,6 +248,20 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 			},
 		},
 		LLMToolDefinition{
+			Name:        "read_artifact",
+			Description: "Read a slice of a stored response artifact by artifactId (a 64-character hex SHA-256 or md:<sha256>) using offset and limit paging, e.g. to follow a [truncated: ...] marker.",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID or md:<sha256> markdownArtifactId."},
+					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Optional output format (\"raw\" or \"markdown\")."},
+					"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Character/byte offset to start reading from (default 0)."},
+					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": 262144, "description": "Maximum characters to return in this page."},
+				},
+				"required": []string{"artifactId"},
+			},
+		},
+		LLMToolDefinition{
 			Name:        "map_site",
 			Description: "Discover URLs on a domain via /llms.txt, /sitemap.xml, and homepage links with an optional keyword filter.",
 			Parameters: map[string]any{

@@ -82,6 +82,10 @@ type ToolResultInput struct {
 	Content string `json:"content"`
 	// ArtifactID, when set, is the stored full output the model can page with read_artifact.
 	ArtifactID string `json:"artifactId,omitempty"`
+	// ArtifactBaseOffset is the starting offset of Content within the stored artifact (e.g. a prior read_artifact slice).
+	ArtifactBaseOffset int `json:"artifactBaseOffset,omitempty"`
+	// ContentPrefixBytes is the byte length of any non-artifact header prepended to Content (e.g. "URL: ...\n\n").
+	ContentPrefixBytes int `json:"contentPrefixBytes,omitempty"`
 }
 
 func (in ToolResultInput) kind() ToolResultKind {
@@ -151,7 +155,7 @@ func capToolResultTo(in ToolResultInput, maxChars, maxLines int) string {
 	if out, ok := capJSONResult(s, runes, kind, maxChars, artifactID); ok {
 		return out
 	}
-	return truncateTextResult(s, runes, kind, maxChars, maxLines, artifactID)
+	return truncateTextResult(s, runes, kind, maxChars, maxLines, artifactID, in.ArtifactBaseOffset, in.ContentPrefixBytes)
 }
 
 func countLines(s string) int {
@@ -201,9 +205,10 @@ func truncationMarker(kind ToolResultKind, omitted, total, byteOffset int, artif
 
 // truncateTextResult keeps the head (document) or tail (log) of s within maxChars runes and maxLines lines, marker
 // included. Cuts land on rune boundaries and, when that keeps at least half the slice, on a line boundary.
-func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars, maxLines int, artifactID string) string {
+func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars, maxLines int, artifactID string, baseOffset, prefixBytes int) string {
 	// Worst-case marker width: every count at its maximum digit length.
-	reserve := utf8.RuneCountInString(truncationMarker(kind, totalRunes, totalRunes, len(s), artifactID)) + 1
+	worstOffset := max(0, baseOffset+len(s))
+	reserve := utf8.RuneCountInString(truncationMarker(kind, totalRunes, totalRunes, worstOffset, artifactID)) + 1
 	charBudget := maxChars - reserve
 	if charBudget < 0 {
 		charBudget = 0
@@ -253,7 +258,8 @@ func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars,
 	}
 	kept := strings.TrimRight(s[:end], "\r")
 	omitted := totalRunes - utf8.RuneCountInString(kept)
-	return kept + "\n" + truncationMarker(kind, omitted, totalRunes, len(kept), artifactID)
+	nextOffset := max(0, baseOffset) + max(0, len(kept)-max(0, prefixBytes))
+	return kept + "\n" + truncationMarker(kind, omitted, totalRunes, nextOffset, artifactID)
 }
 
 // headEndForLines returns the byte index just before the newline that ends line number `lines`.

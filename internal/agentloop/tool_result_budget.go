@@ -84,8 +84,10 @@ type ToolResultInput struct {
 	ArtifactID string `json:"artifactId,omitempty"`
 	// ArtifactBaseOffset is the starting offset of Content within the stored artifact (e.g. a prior read_artifact slice).
 	ArtifactBaseOffset int `json:"artifactBaseOffset,omitempty"`
-	// ContentPrefixBytes is the byte length of any non-artifact header prepended to Content (e.g. "URL: ...\n\n").
+	// ContentPrefixBytes is the byte (or UTF-16 code-unit when OffsetUnit=="utf16") length of any non-artifact header prepended to Content.
 	ContentPrefixBytes int `json:"contentPrefixBytes,omitempty"`
+	// OffsetUnit selects "bytes" (default, Go Hub) or "utf16" (JS/TS Hub String.prototype.slice offsets) for nextOffset hints.
+	OffsetUnit string `json:"offsetUnit,omitempty"`
 }
 
 func (in ToolResultInput) kind() ToolResultKind {
@@ -155,7 +157,7 @@ func capToolResultTo(in ToolResultInput, maxChars, maxLines int) string {
 	if out, ok := capJSONResult(s, runes, kind, maxChars, artifactID); ok {
 		return out
 	}
-	return truncateTextResult(s, runes, kind, maxChars, maxLines, artifactID, in.ArtifactBaseOffset, in.ContentPrefixBytes)
+	return truncateTextResult(s, runes, kind, maxChars, maxLines, artifactID, in.ArtifactBaseOffset, in.ContentPrefixBytes, in.OffsetUnit == "utf16")
 }
 
 func countLines(s string) int {
@@ -203,9 +205,21 @@ func truncationMarker(kind ToolResultKind, omitted, total, byteOffset int, artif
 	return fmt.Sprintf("[truncated: %s]", counts)
 }
 
+func utf16CodeUnitLen(s string) int {
+	n := 0
+	for _, r := range s {
+		if r > 0xFFFF {
+			n += 2
+		} else {
+			n++
+		}
+	}
+	return n
+}
+
 // truncateTextResult keeps the head (document) or tail (log) of s within maxChars runes and maxLines lines, marker
 // included. Cuts land on rune boundaries and, when that keeps at least half the slice, on a line boundary.
-func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars, maxLines int, artifactID string, baseOffset, prefixBytes int) string {
+func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars, maxLines int, artifactID string, baseOffset, prefixBytes int, utf16Offsets bool) string {
 	// Worst-case marker width: every count at its maximum digit length.
 	worstOffset := max(0, baseOffset+len(s))
 	reserve := utf8.RuneCountInString(truncationMarker(kind, totalRunes, totalRunes, worstOffset, artifactID)) + 1
@@ -258,7 +272,11 @@ func truncateTextResult(s string, totalRunes int, kind ToolResultKind, maxChars,
 	}
 	kept := strings.TrimRight(s[:end], "\r")
 	omitted := totalRunes - utf8.RuneCountInString(kept)
-	nextOffset := max(0, baseOffset) + max(0, len(kept)-max(0, prefixBytes))
+	keptUnits := len(kept)
+	if utf16Offsets {
+		keptUnits = utf16CodeUnitLen(kept)
+	}
+	nextOffset := max(0, baseOffset) + max(0, keptUnits-max(0, prefixBytes))
 	return kept + "\n" + truncationMarker(kind, omitted, totalRunes, nextOffset, artifactID)
 }
 

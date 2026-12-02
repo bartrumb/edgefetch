@@ -705,6 +705,30 @@ func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs m
 	return strings.TrimRight(sb.String(), "\n"), refs, boxes, b.total
 }
 
+func validateOOPIFDocumentURL(ctx context.Context, sess *retainedSession, rawDocURL string) bool {
+	trimmed := strings.TrimSpace(rawDocURL)
+	if trimmed == "" || strings.HasPrefix(strings.ToLower(trimmed), "chrome-error://") {
+		return false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return false
+	}
+	if sess != nil && sess.renderer != nil {
+		if sess.renderer.allow != nil {
+			if err := sess.renderer.allow(u); err != nil {
+				return false
+			}
+		}
+		if sess.renderer.CheckRobots != nil {
+			if err := sess.renderer.CheckRobots(ctx, u.String()); err != nil {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func captureOOPIFSnapshotsForObserve(ctx context.Context, cdp *cdpConn, sess *retainedSession, mainSnap *domSnapshot) map[int64]*oopifSnapshot {
 	if sess == nil || mainSnap == nil || len(mainSnap.Documents) == 0 {
 		return nil
@@ -727,6 +751,13 @@ func captureOOPIFSnapshotsForObserve(ctx context.Context, cdp *cdpConn, sess *re
 			"includePaintOrder": true,
 			"includeDOMRects":   true,
 		}, &childSnap); err != nil || len(childSnap.Documents) == 0 {
+			continue
+		}
+		docURL := ""
+		if uIdx := childSnap.Documents[0].DocumentURL; uIdx >= 0 && uIdx < len(childSnap.Strings) {
+			docURL = childSnap.Strings[uIdx]
+		}
+		if !validateOOPIFDocumentURL(ctx, sess, docURL) {
 			continue
 		}
 		childAX := make(map[int64]axInfo)
@@ -782,9 +813,6 @@ func captureOOPIFSnapshotsForObserve(ctx context.Context, cdp *cdpConn, sess *re
 				out[bid] = matched
 			}
 		}
-	}
-	if len(out) == 0 && len(iframeBackendIDs) == 1 && len(capturedList) == 1 {
-		out[iframeBackendIDs[0]] = capturedList[0]
 	}
 	return out
 }

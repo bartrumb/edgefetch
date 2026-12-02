@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -303,10 +304,16 @@ func (h *RouteHandler) HandleInteract(w http.ResponseWriter, r *http.Request) {
 
 // ExecuteInteract validates browser availability (`T2-A4`), HMAC-binds `sessionId`, and runs interactive browser actions.
 func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, string, int) {
+	if rawSlice, isSlice := payload["actions"].([]any); isSlice && len(rawSlice) > browser.MaxInteractActions {
+		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
+	}
 	var actions []browser.InteractAction
 	if rawActs, ok := payload["actions"]; ok {
 		b, _ := json.Marshal(rawActs)
 		_ = json.Unmarshal(b, &actions)
+	}
+	if len(actions) > browser.MaxInteractActions {
+		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
 	rawSess := strings.TrimSpace(strField(payload["sessionId"]))
 	sessHash := ""
@@ -329,7 +336,8 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		}, "hub", statusOut
 	}
 
-	sessionID, okSess := h.verifyOrMintInteractSession(rawSess, ownerID)
+	principalKey := interactPrincipalKey(ctx, ownerID)
+	sessionID, okSess := h.verifyOrMintInteractSession(rawSess, principalKey)
 	if !okSess {
 		statusOut = http.StatusForbidden
 		return map[string]any{"ok": false, "error": "invalid_session", "message": "Invalid or unauthorized sessionId"}, "hub", statusOut
@@ -355,9 +363,10 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		h.mem.mu.Unlock()
 	}
 
-	pinnedSite := strings.TrimSpace(strField(payload["site"]))
-	if pinnedSite == "" && existing.siteID != "" {
-		pinnedSite = existing.siteID
+	// Never let caller payload["site"] override an established session's pinned worker site (prevents stranding close on wrong worker).
+	pinnedSite := existing.siteID
+	if pinnedSite == "" {
+		pinnedSite = strings.TrimSpace(strField(payload["site"]))
 	}
 
 	if closeReq && rawURL == "" && len(actions) == 0 {
@@ -408,11 +417,44 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		actualSite = parts[len(parts)-1]
 	}
 
+	// If ExecuteScrape returned non-200 (e.g. 402/451/422/502) after a new backend session was minted, close it immediately!
+	if st != http.StatusOK && !closeReq && retBackendSID != "" && existing.backendSessionID == "" {
+		closeCtx, cancelClose := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, _, _ = h.ExecuteScrape(closeCtx, ScrapeRequest{
+			URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: actualSite,
+			skipRouteSpan: true,
+			interactSpec: &crawl.InteractSpec{
+				SessionID:    retBackendSID,
+				CloseSession: true,
+			},
+		}, hdr, ownerID)
+		cancelClose()
+		retBackendSID = ""
+	}
+
 	effURL := firstNonEmpty(strField(scOut["finalUrl"]), rawURL, existing.url)
 	h.mem.mu.Lock()
-	if closeReq {
+	if closeReq || (st != http.StatusOK && existing.backendSessionID == "") {
 		delete(h.mem.interactSessions, sessionID)
-	} else if effURL != "" || retBackendSID != "" || backendSID != "" {
+	} else if keepReq && (effURL != "" || retBackendSID != "" || backendSID != "") {
+		const maxMemInteractSessions = 1024
+		if _, already := h.mem.interactSessions[sessionID]; !already && len(h.mem.interactSessions) >= maxMemInteractSessions {
+			var oldestKey string
+			var oldestExp time.Time
+			for k, v := range h.mem.interactSessions {
+				if !v.expiresAt.IsZero() && now.After(v.expiresAt) {
+					delete(h.mem.interactSessions, k)
+					continue
+				}
+				if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+					oldestKey = k
+					oldestExp = v.expiresAt
+				}
+			}
+			if len(h.mem.interactSessions) >= maxMemInteractSessions && oldestKey != "" {
+				delete(h.mem.interactSessions, oldestKey)
+			}
+		}
 		h.mem.interactSessions[sessionID] = interactSessionEntry{
 			url:              effURL,
 			backendSessionID: firstNonEmpty(retBackendSID, backendSID),
@@ -428,6 +470,14 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	scOut["sessionId"] = sessionID
 	scOut["closed"] = closeReq
 	return scOut, via, st
+}
+
+func interactPrincipalKey(ctx context.Context, ownerID string) string {
+	p := PrincipalFromContext(ctx)
+	if !p.Authenticated {
+		return ownerID
+	}
+	return ownerID + "|" + p.Kind + "|" + p.ClientID + "|" + p.GrantID
 }
 
 func (h *RouteHandler) verifyOrMintInteractSession(rawSess, ownerID string) (string, bool) {

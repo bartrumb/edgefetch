@@ -1482,12 +1482,23 @@ export async function readArtifactPage(params: {
   ): { ok: true; page: ArtifactPageSlice } => {
     const mdText = entry.cleanMd;
     const totalChars = mdText.length;
-    const safeOffset = Math.min(totalChars, Math.max(0, Math.floor(params.offset ?? 0)));
-    const safeLimit = Math.min(
-      MAX_ARTIFACT_PAGE_LIMIT,
-      Math.max(1, Math.floor(params.limit ?? DEFAULT_ARTIFACT_PAGE_LIMIT)),
-    );
-    const end = Math.min(totalChars, safeOffset + safeLimit);
+    const rawOff = typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.floor(params.offset) : 0;
+    const rawLim =
+      typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.floor(params.limit) : DEFAULT_ARTIFACT_PAGE_LIMIT;
+    let safeOffset = Math.min(totalChars, Math.max(0, rawOff));
+    if (safeOffset > 0 && safeOffset < totalChars) {
+      const code = mdText.charCodeAt(safeOffset);
+      if (code >= 0xdc00 && code <= 0xdfff) safeOffset--;
+    }
+    const safeLimit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, rawLim));
+    let end = Math.min(totalChars, safeOffset + safeLimit);
+    if (end > safeOffset && end < totalChars) {
+      const prevCode = mdText.charCodeAt(end - 1);
+      if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
+        if (end - 1 > safeOffset) end--;
+        else end = Math.min(totalChars, end + 1);
+      }
+    }
     const rawSlice = mdText.slice(safeOffset, end);
     const slice = sanitizeMarkdownPageSlice(mdText, safeOffset, rawSlice, false, entry.checkpoints);
     const hasMore = end < totalChars;
@@ -1711,9 +1722,23 @@ export async function readArtifactPage(params: {
 
   const encoded = encodeBodyForWire(loaded.bytes);
   const totalChars = encoded.body.length;
-  const safeOffset = Math.min(totalChars, Math.max(0, Math.floor(params.offset ?? 0)));
-  const safeLimit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, Math.floor(params.limit ?? DEFAULT_ARTIFACT_PAGE_LIMIT)));
-  const end = Math.min(totalChars, safeOffset + safeLimit);
+  const rawOff = typeof params.offset === 'number' && Number.isFinite(params.offset) ? Math.floor(params.offset) : 0;
+  const rawLim =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) ? Math.floor(params.limit) : DEFAULT_ARTIFACT_PAGE_LIMIT;
+  let safeOffset = Math.min(totalChars, Math.max(0, rawOff));
+  if (safeOffset > 0 && safeOffset < totalChars) {
+    const code = encoded.body.charCodeAt(safeOffset);
+    if (code >= 0xdc00 && code <= 0xdfff) safeOffset--;
+  }
+  const safeLimit = Math.min(MAX_ARTIFACT_PAGE_LIMIT, Math.max(1, rawLim));
+  let end = Math.min(totalChars, safeOffset + safeLimit);
+  if (end > safeOffset && end < totalChars) {
+    const prevCode = encoded.body.charCodeAt(end - 1);
+    if (prevCode >= 0xd800 && prevCode <= 0xdbff) {
+      if (end - 1 > safeOffset) end--;
+      else end = Math.min(totalChars, end + 1);
+    }
+  }
   const slice = encoded.body.slice(safeOffset, end);
   const hasMore = end < totalChars;
 

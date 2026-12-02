@@ -200,8 +200,7 @@ func (s *Server) initSubsystems() {
 			return id, err
 		}
 		deps.ReadArtifactPage = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error) {
-			isOwner := req.OwnerID == "" || req.OwnerID == "owner"
-			pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), isOwner, req.ArtifactID, req.Offset, req.Limit)
+			pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Offset, req.Limit)
 			if st != http.StatusOK || pg == nil {
 				return nil, st, code, nil
 			}

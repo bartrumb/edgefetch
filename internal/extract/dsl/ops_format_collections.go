@@ -290,6 +290,27 @@ func parsePriceNumberAndCurrency(raw any) (float64, string, bool) {
 	}
 	inferredCur := ""
 	switch {
+	case strings.HasPrefix(s, "CA$"):
+		inferredCur = "CAD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "NZ$"):
+		inferredCur = "NZD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "HK$"):
+		inferredCur = "HKD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "MX$"):
+		inferredCur = "MXN"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "A$"):
+		inferredCur = "AUD"
+		s = strings.TrimSpace(s[2:])
+	case strings.HasPrefix(s, "S$"):
+		inferredCur = "SGD"
+		s = strings.TrimSpace(s[2:])
+	case strings.HasPrefix(s, "R$"):
+		inferredCur = "BRL"
+		s = strings.TrimSpace(s[2:])
 	case strings.HasPrefix(s, "$"):
 		inferredCur = "USD"
 		s = strings.TrimSpace(s[1:])
@@ -302,6 +323,12 @@ func parsePriceNumberAndCurrency(raw any) (float64, string, bool) {
 	case strings.HasPrefix(s, "¥"):
 		inferredCur = "JPY"
 		s = strings.TrimSpace(s[len("¥"):])
+	case strings.HasPrefix(s, "₩"):
+		inferredCur = "KRW"
+		s = strings.TrimSpace(s[len("₩"):])
+	case strings.HasPrefix(s, "₹"):
+		inferredCur = "INR"
+		s = strings.TrimSpace(s[len("₹"):])
 	case len(s) > 4 && isThreeUpperASCII(s[:3]) && s[3] == ' ':
 		inferredCur = s[:3]
 		s = strings.TrimSpace(s[4:])

@@ -51,6 +51,7 @@ func isOneShotCLI(args []string) bool {
 		"scrape",
 		"map",
 		"crawl",
+		"adapter-where",
 		"mcp",
 		"init",
 		"install-mcp",
@@ -114,6 +115,8 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 		return runMapCLI(ctx, args[1:], stdout, stderr, deps)
 	case "crawl":
 		return runCrawlCLI(ctx, args[1:], stdout, stderr, deps)
+	case "adapter-where":
+		return runAdapterWhereCLI(args[1:], stdout, stderr)
 	case "mcp":
 		stopUpdateCheck := startOptInMCPUpdateNotice(ctx, stderr, deps)
 		defer stopUpdateCheck()
@@ -144,7 +147,7 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 // isOneShotSubcommand reports whether arg names a subcommand dispatched by runOneShotCLI.
 func isOneShotSubcommand(arg string) bool {
 	switch arg {
-	case "doctor", "--doctor", "update", "scrape", "map", "crawl", "mcp", "init", "install-mcp",
+	case "doctor", "--doctor", "update", "scrape", "map", "crawl", "adapter-where", "mcp", "init", "install-mcp",
 		"install-service", "keygen-bot-auth", "bug-report", "serve", "desktop", "version":
 		return true
 	}
@@ -180,6 +183,7 @@ Usage:
   edgefetch scrape [flags] <https://url>         Scrape one public HTTPS URL to clean Markdown (or --json)
   edgefetch map [flags] <https://url>            Discover URLs across /llms.txt, /sitemap.xml & homepage links
   edgefetch crawl [flags] <https://url>          Breadth-first polite site crawl (supports --out=./pages Markdown export)
+  edgefetch adapter-where [--json] <url|name>    Trace winning adapter, manifest path, route trace & Go formatter line range
   edgefetch bug-report [--render] [https://url]  Generate a token-scrubbed GitHub Issue bundle + sanitized OTel trace
   edgefetch doctor [--json]                      Verify SSRF guard, loopback proxy, Chromium, pdftotext & config
   edgefetch version [--json]                     Print binary version, Go toolchain, and host capabilities
@@ -1094,5 +1098,62 @@ func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Write
 		_, _ = fmt.Fprintf(stdout, "\n#### Sanitized Probe Summary (`%s`)\n```json\n%s\n```\n", safeTarget, string(probeJSON))
 	}
 	_, _ = fmt.Fprintf(stdout, "\n<details>\n<summary>OpenTelemetry OTLP/JSON Trace Span (Sanitized)</summary>\n\n```json\n%s\n```\n</details>\n", string(prettyOTLPBytes))
+	return 0
+}
+
+func runAdapterWhereCLI(args []string, stdout, stderr io.Writer) int {
+	wantJSON := false
+	repoRoot := ""
+	var allowPageKey *bool
+	target := ""
+
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--json":
+			wantJSON = true
+		case a == "--no-page-key":
+			f := false
+			allowPageKey = &f
+		case strings.HasPrefix(a, "--repo-root="):
+			repoRoot = strings.TrimSpace(strings.TrimPrefix(a, "--repo-root="))
+		case a == "--repo-root" && i+1 < len(args):
+			i++
+			repoRoot = strings.TrimSpace(args[i])
+		case strings.HasPrefix(a, "-"):
+			_, _ = fmt.Fprintf(stderr, "adapter-where: unknown flag %q\n", a)
+			return 2
+		default:
+			if target == "" {
+				target = a
+			} else {
+				_, _ = fmt.Fprintf(stderr, "adapter-where: unexpected extra argument %q\n", a)
+				return 2
+			}
+		}
+	}
+
+	if strings.TrimSpace(target) == "" {
+		_, _ = fmt.Fprintln(stderr, "usage: edgefetch adapter-where [--json] [--no-page-key] [--repo-root=<dir>] <https://url | adapter-id | formatter-name>")
+		return 2
+	}
+
+	rep, err := extract.WhereAdapter(target, extract.AdapterWhereOptions{
+		AllowPageKeyTwins: allowPageKey,
+		RepoRoot:          repoRoot,
+	})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "adapter-where: %v\n", err)
+		return 1
+	}
+
+	if wantJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(rep)
+		return 0
+	}
+
+	_, _ = io.WriteString(stdout, extract.FormatAdapterWhereText(rep))
 	return 0
 }

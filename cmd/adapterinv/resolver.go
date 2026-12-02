@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 // Manifest structures matching internal/extract/manifests/compiled.json.
@@ -23,6 +25,7 @@ type rawManifest struct {
 	ID              string         `json:"id"`
 	Name            string         `json:"name"`
 	Category        string         `json:"category"`
+	DSL             int            `json:"dsl"`
 	UniversalEngine bool           `json:"universalEngine"`
 	AuthMode        string         `json:"auth_mode"`
 	Domains         []string       `json:"domains"`
@@ -30,6 +33,8 @@ type rawManifest struct {
 	Match           map[string]any `json:"match"`
 	Twin            *rawTwinSpec   `json:"twin"`
 	Extract         *rawExtract    `json:"extract"`
+	DSLV2           map[string]any `json:"dslV2"`
+	Uses            string         `json:"uses"`
 	Routes          []rawRoute     `json:"routes"`
 	HTMLRoutes      []rawHTMLRoute `json:"htmlRoutes"`
 }
@@ -38,6 +43,8 @@ type rawRoute struct {
 	Match   map[string]any `json:"match"`
 	Twin    rawTwinSpec    `json:"twin"`
 	Extract rawExtract     `json:"extract"`
+	DSLV2   map[string]any `json:"dslV2"`
+	Uses    string         `json:"uses"`
 }
 
 type rawTwinSpec struct {
@@ -61,11 +68,13 @@ type rawXMLSpec struct {
 }
 
 type rawHTMLRoute struct {
-	ID          string      `json:"id"`
-	Mode        string      `json:"mode"`
-	CleanPreset string      `json:"cleanPreset"`
-	Extract     *rawExtract `json:"extract"`
-	XML         *rawXMLSpec `json:"xml"`
+	ID          string         `json:"id"`
+	Mode        string         `json:"mode"`
+	Uses        string         `json:"uses"`
+	CleanPreset string         `json:"cleanPreset"`
+	Extract     *rawExtract    `json:"extract"`
+	XML         *rawXMLSpec    `json:"xml"`
+	DSLV2       map[string]any `json:"dslV2"`
 }
 
 // ResolvedTarget represents the concrete Go function (or inline switch case) handling an entry point.
@@ -96,6 +105,7 @@ var pureHTMLModes = map[string]bool{
 	"embedded_json":   true,
 	"xml_items_table": true,
 	"markdown_clean":  true,
+	"dsl_v2":          true,
 }
 
 // UniversalEngineSpec defines a Go-dispatched universal extractor in internal/extract outside compiled.json.
@@ -200,11 +210,17 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			res.UniversalEngineAdapters++
 		}
 		var routes []rawRoute
-		if m.Match != nil && m.Twin != nil && m.Extract != nil {
+		if m.Match != nil && m.Twin != nil && (m.Extract != nil || m.DSLV2 != nil || m.Uses != "") {
+			var extVal rawExtract
+			if m.Extract != nil {
+				extVal = *m.Extract
+			}
 			routes = append(routes, rawRoute{
 				Match:   m.Match,
 				Twin:    *m.Twin,
-				Extract: *m.Extract,
+				Extract: extVal,
+				DSLV2:   m.DSLV2,
+				Uses:    m.Uses,
 			})
 		}
 		routes = append(routes, m.Routes...)
@@ -227,6 +243,11 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			}
 			e := r.Extract
 			switch {
+			case r.Uses != "":
+				res.TwinRoutes.GoBacked++
+				adapterUsedGo = true
+				uKind, uMode := extract.ResolveRouteUsesKindAndMode(r.Uses, false, r.Twin.Kind)
+				recordUsage(uKind, uMode, m, routeID)
 			case e.CommerceMode != "":
 				res.TwinRoutes.GoBacked++
 				adapterUsedGo = true
@@ -245,7 +266,9 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 				recordUsage("textMode", "icimsPortal", m, routeID)
 			default:
 				res.TwinRoutes.PureData++
-				if e.XML != nil {
+				if r.DSLV2 != nil {
+					addPureMode("dsl_v2")
+				} else if e.XML != nil {
 					addPureMode("xml:" + e.XML.Mode)
 				} else {
 					addPureMode("json_dsl")
@@ -261,7 +284,12 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 			} else if len(m.HTMLRoutes) > 1 {
 				routeID = fmt.Sprintf("%s#%d", hr.ID, hIdx)
 			}
-			if pureHTMLModes[hr.Mode] && (hr.Extract == nil || (hr.Extract.JSONMode == "" && hr.Extract.TextMode == "" && hr.Extract.CommerceMode == "" && !hr.Extract.IcimsPortal)) {
+			if hr.Uses != "" {
+				res.HTMLRoutes.GoBacked++
+				adapterUsedGo = true
+				uKind, uMode := extract.ResolveRouteUsesKindAndMode(hr.Uses, true, "")
+				recordUsage(uKind, uMode, m, routeID)
+			} else if pureHTMLModes[hr.Mode] && (hr.Extract == nil || (hr.Extract.JSONMode == "" && hr.Extract.TextMode == "" && hr.Extract.CommerceMode == "" && !hr.Extract.IcimsPortal)) {
 				res.HTMLRoutes.PureData++
 				if hr.Mode == "markdown_clean" && hr.CleanPreset != "" {
 					addPureMode("markdown_clean:" + hr.CleanPreset)

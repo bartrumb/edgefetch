@@ -157,3 +157,89 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		t.Fatal("expected non-zero exit code when INVENTORY.json is missing, got 0")
 	}
 }
+
+func TestAdapterInventoryCountsDSLV2AsPureDataAndFindsDualLayoutFixtures(t *testing.T) {
+	tmpRoot := t.TempDir()
+	manifestsDir := filepath.Join(tmpRoot, "internal", "extract", "manifests")
+	if err := os.MkdirAll(manifestsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	compiledJSON := `{
+  "version": 2,
+  "manifests": [
+    {
+      "id": "pure-v2-demo",
+      "name": "Pure V2 Demo",
+      "category": "developer",
+      "dsl": 2,
+      "domains": ["v2demo.example.com"],
+      "exampleUrls": ["https://v2demo.example.com/item/1"],
+      "routes": [
+        {
+          "match": {"exactSegments": true, "pathSegments": ["item", "1"]},
+          "twin": {"id": "pure-v2-twin", "fetchUrl": "https://v2demo.example.com/api/1.json", "kind": "json", "accept": "application/json"},
+          "dslV2": {"source": {"kind": "json"}, "emit": {"titleTemplate": "Demo"}}
+        }
+      ],
+      "htmlRoutes": [
+        {
+          "id": "pure-v2-html",
+          "match": {"exactSegments": true, "pathSegments": ["page", "1"]},
+          "mode": "dsl_v2",
+          "dslV2": {"source": {"kind": "html"}, "emit": {"titleTemplate": "Demo"}}
+        }
+      ]
+    }
+  ]
+}`
+	if err := os.WriteFile(filepath.Join(manifestsDir, "compiled.json"), []byte(compiledJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	idx := &CodebaseIndex{
+		RepoRoot: tmpRoot,
+		Funcs:    map[string]*FuncInfo{},
+		Packages: map[string]*ParsedPackage{},
+	}
+	// Stub builtin universal engines so ResolveAllEntryPoints succeeds on minimal index.
+	for _, ue := range builtinGoUniversalEngines {
+		idx.Funcs[ue.FuncKey] = &FuncInfo{Key: ue.FuncKey, DisplayName: ue.FuncKey, File: "internal/extract/stub.go", StartLine: 1, EndLine: 2, LOC: 2}
+	}
+
+	res, err := ResolveAllEntryPoints(idx)
+	if err != nil {
+		t.Fatalf("ResolveAllEntryPoints: %v", err)
+	}
+	if res.TwinRoutes.PureData != 1 || res.TwinRoutes.GoBacked != 0 {
+		t.Fatalf("expected 1 pureData twin route and 0 Go-backed, got %+v", res.TwinRoutes)
+	}
+	if res.HTMLRoutes.PureData != 1 || res.HTMLRoutes.GoBacked != 0 {
+		t.Fatalf("expected 1 pureData HTML route and 0 Go-backed, got %+v", res.HTMLRoutes)
+	}
+	if len(res.PureDataAdapters) != 1 || res.AdaptersWithGoCode != 0 {
+		t.Fatalf("expected 1 pureDataOnly adapter and 0 Go-backed adapters, got pure=%d go=%d", len(res.PureDataAdapters), res.AdaptersWithGoCode)
+	}
+
+	// Verify dual-layout fixture discovery finds both co-located and legacy fixtures.
+	colocDir := filepath.Join(tmpRoot, "internal", "extract", "adapters", "developer", "pure-v2-demo", "fixtures")
+	legacyDir := filepath.Join(tmpRoot, "hub", "test", "fixtures", "adapters")
+	if err := os.MkdirAll(colocDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(legacyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(colocDir, "default.json"), []byte(`{"adapterId":"pure-v2-demo","mode":"twin","inputUrl":"https://v2demo.example.com/item/1","mockPayload":"{}"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacyDir, "legacy.json"), []byte(`{"adapterId":"legacy","mode":"twin","inputUrl":"https://legacy.example.com/1","mockPayload":"{}"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found, err := discoverAdapterFixtures(tmpRoot)
+	if err != nil {
+		t.Fatalf("discoverAdapterFixtures: %v", err)
+	}
+	if len(found) != 2 || found[0].relFile != "internal/extract/adapters/developer/pure-v2-demo/fixtures/default.json" || found[1].relFile != "hub/test/fixtures/adapters/legacy.json" {
+		t.Fatalf("unexpected discovered fixtures: %#v", found)
+	}
+}

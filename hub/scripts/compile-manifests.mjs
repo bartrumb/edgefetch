@@ -12,7 +12,37 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isAlias, isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
+import { isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseDocument } from 'yaml';
+import {
+  buildYamlAstLocationIndex,
+  discoverManifestFiles,
+  formatDidYouMean,
+  formatLocPrefix,
+  generateAdapterSchemaObject,
+  loadInventoryIndex,
+  PURE_DATA_HTML_MODES,
+  renderAdapterReadme,
+  scopeDisplayName,
+  VALID_COMMERCE_MODES,
+  VALID_JSON_MODES,
+  VALID_TEXT_MODES,
+  VALID_UNIVERSAL_ENGINES,
+  validateDslV2Spec,
+  validateRouteUsesSpec,
+} from './adapter-schema-and-docs.mjs';
+
+export {
+  buildYamlAstLocationIndex,
+  discoverManifestFiles,
+  formatDidYouMean,
+  generateAdapterSchemaObject,
+  PURE_DATA_HTML_MODES,
+  renderAdapterReadme,
+  VALID_COMMERCE_MODES,
+  VALID_JSON_MODES,
+  VALID_TEXT_MODES,
+  VALID_UNIVERSAL_ENGINES,
+};
 
 const hubRoot = process.env.EDGEFETCH_HUB_ROOT
   ? resolve(process.env.EDGEFETCH_HUB_ROOT)
@@ -20,6 +50,7 @@ const hubRoot = process.env.EDGEFETCH_HUB_ROOT
 const repoRoot = resolve(hubRoot, '..');
 const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
 const outPath = join(manifestsDir, 'compiled.json');
+const schemaOutPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
 // Hub-local copy the Worker imports (gitignored). A hub-only checkout (the Deploy to Cloudflare button clones just
 // hub/) has no internal/, so scripts/prepare-deploy.mjs fetches this file from the signed release instead.
 const hubGeneratedPath = join(hubRoot, 'src', 'generated', 'compiled.json');
@@ -46,6 +77,7 @@ const VALID_CATEGORIES = new Set([
 export const VALID_AUTH_MODES = new Set(['pub', 'page-key', 'key', 'html', 'detect-only']);
 export const VALID_CATALOG_PLATFORMS = new Set(['shopify', 'woocommerce']);
 export const VALID_HTML_MODES = new Set([
+  'dsl_v2',
   'dom',
   'embedded_json',
   'xml_items_table',
@@ -734,9 +766,10 @@ const SCHEMA_KEYS = {
   manifest: new Set([
     'id', 'name', 'category', 'description', 'domains', 'universalEngine', 'hashRoutes', 'exampleUrls',
     'auth_mode', 'requires_page_key_opt_in', 'user_agent_profile', 'min_interval_ms', 'max_cache_ttl_ms', 'max_concurrent', 'strict_robots', 'detect_only',
+    'dsl', 'dslV2', 'uses', 'params', 'justification',
     'match', 'twin', 'extract', 'routes', 'htmlRoutes', 'catalog',
   ]),
-  route: new Set(['match', 'twin', 'extract']),
+  route: new Set(['match', 'twin', 'extract', 'dslV2', 'uses', 'params', 'justification']),
   match: new Set([
     'anyOf', 'hosts', 'excludeHosts', 'socrataHost', 'hostSubdomain', 'hostMap',
     'optionalLeadingLocale', 'exactSegments', 'minSegments', 'maxSegments',
@@ -809,7 +842,8 @@ const SCHEMA_KEYS = {
   ]),
   xmlItemVar: new Set(['tags', 'splitColonPart', 'sliceMax', 'default']),
   htmlRoute: new Set([
-    'id', 'match', 'mode', 'jsonLdTypes', 'embeddedBalancedKey', 'vars',
+    'id', 'match', 'mode', 'uses', 'params', 'justification', 'dslV2',
+    'jsonLdTypes', 'embeddedBalancedKey', 'vars',
     'requireVars', 'requireBulletsOrVars', 'titleTemplate', 'titleWhenVar', 'titleFallbackTemplate',
     'descriptionVar', 'authorVar', 'publishedTimeVar', 'blockquoteTemplate', 'blockquoteWhenVar',
     'metaItalicTemplate', 'metaItalicWhenVar', 'introVar', 'bullets', 'bodyVar', 'bodyFallbackHeading',
@@ -865,16 +899,29 @@ export function checkAstSafety(node, ctxPath) {
   }
 }
 
+let activeValidationMeta = null;
+
 function assertAllowedKeys(obj, allowSet, ctxPath) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    throw new Error(`${ctxPath}: expected object mapping`);
+    const loc = activeValidationMeta
+      ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex)
+      : ctxPath;
+    throw new Error(`${loc}: expected object mapping`);
   }
   for (const k of Object.keys(obj)) {
     if (!isAsciiPrintable(k)) {
-      throw new Error(`${ctxPath}: non-ASCII key "${k}" is forbidden`);
+      const loc = activeValidationMeta
+        ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex, k)
+        : ctxPath;
+      throw new Error(`${loc}: non-ASCII key "${k}" is forbidden`);
     }
     if (!allowSet.has(k)) {
-      throw new Error(`${ctxPath}: unknown or case-mismatched schema key "${k}"`);
+      const loc = activeValidationMeta
+        ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex, k)
+        : ctxPath;
+      const scope = activeValidationMeta ? scopeDisplayName(activeValidationMeta.fileLabel, ctxPath) : ctxPath;
+      const hint = formatDidYouMean(k, allowSet);
+      throw new Error(`${loc}: unknown or case-mismatched schema key "${k}" in ${scope}${hint}`);
     }
   }
 }
@@ -1013,7 +1060,8 @@ function isSafePublicHost(fetchUrl) {
 function validateTwin(manifest, twin, ctxPath) {
   assertAllowedKeys(twin, SCHEMA_KEYS.twin, ctxPath);
   if (twin.kind !== 'json' && twin.kind !== 'text') {
-    throw new Error(`${ctxPath}.kind: must be "json" or "text"`);
+    const loc = activeValidationMeta ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex, 'kind', true) : `${ctxPath}.kind`;
+    throw new Error(`${loc}: twin.kind must be "json" or "text" (got "${String(twin.kind)}")${formatDidYouMean(twin.kind, ['json', 'text'])}`);
   }
   if (twin.id !== undefined && !VALID_ID_RE.test(twin.id)) {
     throw new Error(`${ctxPath}.id: invalid twin id "${twin.id}"`);
@@ -1022,10 +1070,12 @@ function validateTwin(manifest, twin, ctxPath) {
     throw new Error(`${ctxPath}.requires_page_key_opt_in: must be boolean`);
   }
   if (twin.auth_mode !== undefined && (typeof twin.auth_mode !== 'string' || !VALID_AUTH_MODES.has(twin.auth_mode))) {
-    throw new Error(`${ctxPath}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
+    const loc = activeValidationMeta ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex, 'auth_mode', true) : `${ctxPath}.auth_mode`;
+    throw new Error(`${loc}: twin.auth_mode must be one of [${[...VALID_AUTH_MODES].join(', ')}] (got "${String(twin.auth_mode)}")${formatDidYouMean(twin.auth_mode, VALID_AUTH_MODES)}`);
   }
   if (twin.method !== undefined && twin.method !== 'GET' && twin.method !== 'POST') {
-    throw new Error(`${ctxPath}.method: must be "GET" or "POST"`);
+    const loc = activeValidationMeta ? formatLocPrefix(activeValidationMeta.fileLabel, ctxPath, activeValidationMeta.locIndex, 'method', true) : `${ctxPath}.method`;
+    throw new Error(`${loc}: twin.method must be "GET" or "POST" (got "${String(twin.method)}")${formatDidYouMean(twin.method, ['GET', 'POST'])}`);
   }
   if (twin.requestBody !== undefined && (typeof twin.requestBody !== 'string' || twin.requestBody.length > 16_384)) {
     throw new Error(`${ctxPath}.requestBody: must be a string <= 16384 chars`);
@@ -1177,7 +1227,29 @@ function validateTwin(manifest, twin, ctxPath) {
   }
 }
 
-export function validateManifest(m, fileLabel) {
+export function validateManifest(m, fileLabel, options = {}) {
+  const prevMeta = activeValidationMeta;
+  const meta = {
+    fileLabel,
+    locIndex: options.locIndex ?? null,
+    layout: options.layout ?? 'legacy',
+    expectedCategory: options.expectedCategory ?? null,
+    expectedId: options.expectedId ?? null,
+    repoRoot: options.repoRoot !== undefined ? options.repoRoot : repoRoot,
+  };
+  activeValidationMeta = meta;
+  try {
+    return validateManifestInner(m, fileLabel, meta);
+  } finally {
+    activeValidationMeta = prevMeta;
+  }
+}
+
+function hasLegacyExtractGoMode(ext) {
+  return Boolean(ext && (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal));
+}
+
+function validateManifestInner(m, fileLabel, meta) {
   const assertStringArray = (val, fieldPath) => {
     if (!Array.isArray(val) || !val.every((x) => typeof x === 'string')) {
       throw new Error(`${fieldPath}: must be string[]`);
@@ -1191,7 +1263,20 @@ export function validateManifest(m, fileLabel) {
     throw new Error(`${fileLabel}: missing name`);
   }
   if (!VALID_CATEGORIES.has(m.category)) {
-    throw new Error(`${fileLabel}: invalid category "${m.category}"`);
+    const loc = formatLocPrefix(fileLabel, fileLabel, meta.locIndex, 'category', true);
+    throw new Error(`${loc}: invalid category "${m.category}"${formatDidYouMean(m.category, VALID_CATEGORIES)}`);
+  }
+  if (meta.layout === 'new') {
+    if (meta.expectedCategory && m.category !== meta.expectedCategory) {
+      throw new Error(`${fileLabel}: directory category "${meta.expectedCategory}" does not match manifest category "${m.category}"`);
+    }
+    if (meta.expectedId && m.id !== meta.expectedId) {
+      throw new Error(`${fileLabel}: directory id "${meta.expectedId}" does not match manifest id "${m.id}"`);
+    }
+  }
+  if (m.dsl !== undefined && m.dsl !== 1 && m.dsl !== 2) {
+    const loc = formatLocPrefix(fileLabel, fileLabel, meta.locIndex, 'dsl', true);
+    throw new Error(`${loc}: dsl must be 1 or 2 (got "${String(m.dsl)}")`);
   }
   if (typeof m.description !== 'string' || m.description.trim().length < 10) {
     throw new Error(`${fileLabel}: description too short`);
@@ -1233,7 +1318,8 @@ export function validateManifest(m, fileLabel) {
     throw new Error(`${fileLabel}: exampleUrls must be non-empty https:// string[]`);
   }
   if (m.auth_mode !== undefined && (typeof m.auth_mode !== 'string' || !VALID_AUTH_MODES.has(m.auth_mode))) {
-    throw new Error(`${fileLabel}.auth_mode: must be one of [${[...VALID_AUTH_MODES].join(', ')}]`);
+    const loc = formatLocPrefix(fileLabel, fileLabel, meta.locIndex, 'auth_mode', true);
+    throw new Error(`${loc}: auth_mode must be one of [${[...VALID_AUTH_MODES].join(', ')}] (got "${String(m.auth_mode)}")${formatDidYouMean(m.auth_mode, VALID_AUTH_MODES)}`);
   }
   if (m.requires_page_key_opt_in !== undefined && typeof m.requires_page_key_opt_in !== 'boolean') {
     throw new Error(`${fileLabel}.requires_page_key_opt_in: must be boolean`);
@@ -1287,37 +1373,147 @@ export function validateManifest(m, fileLabel) {
     }
   }
 
-  const hasSingle = Boolean(m.match || m.twin || m.extract);
-  if (hasSingle && (!m.match || !m.twin || !m.extract)) {
-    throw new Error(`${fileLabel}: single-route manifest must specify match, twin, and extract together`);
+  const singleImplCount =
+    Number(m.extract !== undefined) + Number(m.dslV2 !== undefined) + Number(m.uses !== undefined);
+  const hasSingle = Boolean(
+    m.match || m.twin || singleImplCount > 0 || m.params !== undefined || m.justification !== undefined,
+  );
+  if (hasSingle && (m.routes?.length ?? 0) > 0) {
+    throw new Error(`${fileLabel}: cannot combine top-level single-route fields with routes[]`);
+  }
+  if (hasSingle && (!m.match || !m.twin || singleImplCount === 0)) {
+    throw new Error(`${fileLabel}: single-route manifest must specify match, twin, and one of extract, dslV2, or uses`);
+  }
+  if (singleImplCount > 1) {
+    throw new Error(`${fileLabel}: single-route manifest cannot combine uses, extract, and dslV2 (mutual exclusion)`);
   }
   if (hasSingle) {
     validateMatch(m.match, `${fileLabel}.match`);
     validateTwin(m, m.twin, `${fileLabel}.twin`);
-    validateExtract(m.extract, `${fileLabel}.extract`);
+    if (m.extract !== undefined) {
+      if (meta.layout === 'new' && hasLegacyExtractGoMode(m.extract)) {
+        throw new Error(
+          `${fileLabel}: adapters/<category>/<id>/adapter.yaml routes must declare Go formatters via uses: rather than legacy extract modes`,
+        );
+      }
+      validateExtract(m.extract, `${fileLabel}.extract`);
+    } else if (m.dslV2 !== undefined) {
+      validateDslV2Spec(m.dslV2, `${fileLabel}.dslV2`, assertAllowedKeys, 0, meta);
+    } else if (m.uses !== undefined) {
+      validateRouteUsesSpec({
+        uses: m.uses,
+        params: m.params,
+        justification: m.justification,
+        isHtml: false,
+        twinKind: m.twin.kind,
+        ctxPath: fileLabel,
+        validHtmlModes: VALID_HTML_MODES,
+        repoRoot: meta.repoRoot,
+        manifestCategory: m.category,
+        manifestId: m.id,
+        meta,
+      });
+    }
   }
   for (const [i, r] of (m.routes ?? []).entries()) {
-    assertAllowedKeys(r, SCHEMA_KEYS.route, `${fileLabel}.routes[${i}]`);
-    validateMatch(r.match, `${fileLabel}.routes[${i}].match`);
-    validateTwin(m, r.twin, `${fileLabel}.routes[${i}].twin`);
-    validateExtract(r.extract, `${fileLabel}.routes[${i}].extract`);
+    const rPath = `${fileLabel}.routes[${i}]`;
+    assertAllowedKeys(r, SCHEMA_KEYS.route, rPath);
+    const implCount =
+      Number(r.extract !== undefined) + Number(r.dslV2 !== undefined) + Number(r.uses !== undefined);
+    if (implCount === 0) {
+      throw new Error(`${rPath}: must specify one of extract, dslV2, or uses`);
+    }
+    if (implCount > 1) {
+      throw new Error(`${rPath}: cannot combine uses, extract, and dslV2 (mutual exclusion)`);
+    }
+    validateMatch(r.match, `${rPath}.match`);
+    validateTwin(m, r.twin, `${rPath}.twin`);
+    if (r.extract !== undefined) {
+      if (meta.layout === 'new' && hasLegacyExtractGoMode(r.extract)) {
+        throw new Error(
+          `${rPath}: adapters/<category>/<id>/adapter.yaml routes must declare Go formatters via uses: rather than legacy extract modes`,
+        );
+      }
+      validateExtract(r.extract, `${rPath}.extract`);
+    } else if (r.dslV2 !== undefined) {
+      validateDslV2Spec(r.dslV2, `${rPath}.dslV2`, assertAllowedKeys, 0, meta);
+    } else if (r.uses !== undefined) {
+      validateRouteUsesSpec({
+        uses: r.uses,
+        params: r.params,
+        justification: r.justification,
+        isHtml: false,
+        twinKind: r.twin.kind,
+        ctxPath: rPath,
+        validHtmlModes: VALID_HTML_MODES,
+        repoRoot: meta.repoRoot,
+        manifestCategory: m.category,
+        manifestId: m.id,
+        meta,
+      });
+    }
   }
   for (const [i, hr] of (m.htmlRoutes ?? []).entries()) {
-    assertAllowedKeys(hr, SCHEMA_KEYS.htmlRoute, `${fileLabel}.htmlRoutes[${i}]`);
+    const hrPath = `${fileLabel}.htmlRoutes[${i}]`;
+    assertAllowedKeys(hr, SCHEMA_KEYS.htmlRoute, hrPath);
     if (hr.id !== undefined && !VALID_ID_RE.test(hr.id)) {
-      throw new Error(`${fileLabel}.htmlRoutes[${i}].id: invalid "${hr.id}"`);
+      throw new Error(`${hrPath}.id: invalid "${hr.id}"`);
     }
-    if (typeof hr.mode !== 'string' || !VALID_HTML_MODES.has(hr.mode)) {
-      throw new Error(
-        `${fileLabel}.htmlRoutes[${i}].mode: must be one of [${[...VALID_HTML_MODES].join(', ')}] (got "${String(hr.mode)}")`,
-      );
+    if (hr.mode !== undefined && hr.uses !== undefined) {
+      throw new Error(`${hrPath}: cannot set both mode and uses (mutual exclusion)`);
+    }
+    if (hr.mode === undefined && hr.uses === undefined) {
+      throw new Error(`${hrPath}: must specify either mode (for pure-data HTML DSL) or uses (for Go formatter)`);
+    }
+    if (hr.uses !== undefined) {
+      if (hr.dslV2 !== undefined) {
+        throw new Error(`${hrPath}: cannot combine uses and dslV2 (mutual exclusion)`);
+      }
+      validateRouteUsesSpec({
+        uses: hr.uses,
+        params: hr.params,
+        justification: hr.justification,
+        isHtml: true,
+        twinKind: '',
+        ctxPath: hrPath,
+        validHtmlModes: VALID_HTML_MODES,
+        repoRoot: meta.repoRoot,
+        manifestCategory: m.category,
+        manifestId: m.id,
+        meta,
+      });
+    } else {
+      if (typeof hr.mode !== 'string' || !VALID_HTML_MODES.has(hr.mode)) {
+        const loc = formatLocPrefix(fileLabel, hrPath, meta.locIndex, 'mode', true);
+        throw new Error(
+          `${loc} (${hrPath}.mode): must be one of [${[...VALID_HTML_MODES].join(', ')}] (got "${String(hr.mode)}")${formatDidYouMean(hr.mode, VALID_HTML_MODES)}`,
+        );
+      }
+      if (hr.mode === 'dsl_v2') {
+        if (hr.dslV2 === undefined) {
+          throw new Error(`${hrPath}.dslV2: required when mode is "dsl_v2"`);
+        }
+        validateDslV2Spec(hr.dslV2, `${hrPath}.dslV2`, assertAllowedKeys, 0, meta);
+      } else if (hr.dslV2 !== undefined) {
+        throw new Error(`${hrPath}.dslV2: requires mode: "dsl_v2"`);
+      }
+      if (
+        meta.layout === 'new' &&
+        (!PURE_DATA_HTML_MODES.has(hr.mode) || (hr.mode === 'embedded_json' && hasLegacyExtractGoMode(hr.extract)))
+      ) {
+        throw new Error(
+          `${hrPath}: adapters/<category>/<id>/adapter.yaml Go-backed HTML routes must set uses: (e.g. "legacy/${hr.mode}") and omit mode`,
+        );
+      }
     }
     for (const arrField of ['jsonLdTypes', 'requireVars', 'requireBulletsOrVars', 'linkTemplates']) {
       if (hr[arrField] !== undefined) {
-        assertStringArray(hr[arrField], `${fileLabel}.htmlRoutes[${i}].${arrField}`);
+        assertStringArray(hr[arrField], `${hrPath}.${arrField}`);
       }
     }
-    validateMatch(hr.match, `${fileLabel}.htmlRoutes[${i}].match`);
+    if (hr.match !== undefined || hr.uses === undefined) {
+      validateMatch(hr.match, `${hrPath}.match`);
+    }
     if (hr.vars) {
       for (const [vk, vs] of Object.entries(hr.vars)) {
         assertAllowedKeys(vs, SCHEMA_KEYS.htmlVar, `${fileLabel}.htmlRoutes[${i}].vars.${vk}`);
@@ -1381,8 +1577,9 @@ export function validateManifest(m, fileLabel) {
   if (m.catalog) {
     assertAllowedKeys(m.catalog, SCHEMA_KEYS.catalog, `${fileLabel}.catalog`);
     if (typeof m.catalog.platform !== 'string' || !VALID_CATALOG_PLATFORMS.has(m.catalog.platform)) {
+      const loc = formatLocPrefix(fileLabel, `${fileLabel}.catalog`, meta.locIndex, 'platform', true);
       throw new Error(
-        `${fileLabel}.catalog.platform: must be "shopify" or "woocommerce" (got "${String(m.catalog.platform)}")`,
+        `${loc} (${fileLabel}.catalog.platform): must be "shopify" or "woocommerce" (got "${String(m.catalog.platform)}")${formatDidYouMean(m.catalog.platform, VALID_CATALOG_PLATFORMS)}`,
       );
     }
   }
@@ -1398,6 +1595,42 @@ export function validateManifest(m, fileLabel) {
   }
 }
 
+/**
+ * Parses a YAML manifest string with `LineCounter` + strict YAML 1.2 Core AST safety and validates it with exact `line:col` + Levenshtein hints.
+ */
+export function parseAndValidateManifestYaml(rawYaml, fileLabel = 'adapter.yaml', options = {}) {
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(String(rawYaml ?? ''), {
+    maxAliasCount: 0,
+    merge: false,
+    uniqueKeys: true,
+    schema: 'core',
+    lineCounter,
+  });
+  if (doc.errors.length > 0) {
+    const first = doc.errors[0];
+    const lp = Array.isArray(first.pos) && typeof first.pos[0] === 'number' ? lineCounter.linePos(first.pos[0]) : null;
+    const prefix = lp ? `${fileLabel}:${lp.line}:${lp.col}` : fileLabel;
+    throw new Error(`${prefix}: YAML syntax error: ${first.message}`);
+  }
+  checkAstSafety(doc.contents, fileLabel);
+  const locIndex = buildYamlAstLocationIndex(doc, lineCounter);
+  const obj = doc.toJS({ maxAliasCount: 0 });
+  validateManifest(obj, fileLabel, { ...options, locIndex });
+  return { obj, locIndex };
+}
+
+export function getCanonicalAdapterSchemaJson() {
+  const schemaObj = generateAdapterSchemaObject({
+    validCategories: VALID_CATEGORIES,
+    validAuthModes: VALID_AUTH_MODES,
+    validCatalogPlatforms: VALID_CATALOG_PLATFORMS,
+    validHtmlModes: VALID_HTML_MODES,
+    schemaKeys: SCHEMA_KEYS,
+  });
+  return `${JSON.stringify(schemaObj, null, 2)}\n`;
+}
+
 export function validateManifestSet(manifestEntries) {
   const seenIds = new Set();
   const twinOwnerById = new Map();
@@ -1406,8 +1639,15 @@ export function validateManifestSet(manifestEntries) {
   const wildcardClaims = [];
   const catalogOwnerByPlatform = new Map();
 
-  for (const { obj, label } of manifestEntries) {
-    validateManifest(obj, label);
+  for (const entry of manifestEntries) {
+    const { obj, label } = entry;
+    validateManifest(obj, label, {
+      locIndex: entry.locIndex ?? null,
+      layout: entry.layout ?? 'legacy',
+      expectedCategory: entry.expectedCategory ?? null,
+      expectedId: entry.expectedId ?? null,
+      repoRoot: entry.repoRoot,
+    });
 
     if (seenIds.has(obj.id)) {
       throw new Error(`${label}: duplicate manifest id "${obj.id}" (M2)`);
@@ -1476,7 +1716,7 @@ export function validateManifestSet(manifestEntries) {
       catalogOwnerByPlatform.set(plat, obj.id);
     }
 
-    const routes = obj.routes?.length ? obj.routes : obj.match && obj.twin && obj.extract ? [{ twin: obj.twin }] : [];
+    const routes = obj.routes?.length ? obj.routes : obj.match && obj.twin ? [{ twin: obj.twin }] : [];
     for (const r of routes) {
       const tid = r.twin.id || obj.id;
       const prev = twinOwnerById.get(tid);
@@ -1494,32 +1734,48 @@ const isMainModule =
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 
 if (isMainModule) {
-  const yamlFiles = readdirSync(manifestsDir)
-    .filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'))
-    .sort((a, b) => a.localeCompare(b));
+  const discoveredFiles = discoverManifestFiles(repoRoot);
 
-  if (yamlFiles.length === 0) {
-    console.error(`No .yaml manifests found in ${manifestsDir}`);
+  if (discoveredFiles.length === 0) {
+    console.error(`No .yaml manifests found in ${manifestsDir} or internal/extract/adapters/`);
     process.exit(1);
   }
 
   const parsedEntries = [];
-  for (const file of yamlFiles) {
-    const fullPath = join(manifestsDir, file);
-    const raw = readFileSync(fullPath, 'utf8');
+  for (const item of discoveredFiles) {
+    const raw = readFileSync(item.fullPath, 'utf8');
+    const lineCounter = new LineCounter();
     const doc = parseDocument(raw, {
       maxAliasCount: 0,
       merge: false,
       uniqueKeys: true,
       schema: 'core',
+      lineCounter,
     });
     if (doc.errors.length > 0) {
-      throw new Error(`${file}: YAML syntax error: ${doc.errors[0].message}`);
+      const first = doc.errors[0];
+      const lp = Array.isArray(first.pos) && typeof first.pos[0] === 'number' ? lineCounter.linePos(first.pos[0]) : null;
+      const prefix = lp ? `${item.label}:${lp.line}:${lp.col}` : item.label;
+      throw new Error(`${prefix}: YAML syntax error: ${first.message}`);
     }
-    checkAstSafety(doc.contents, file);
+    checkAstSafety(doc.contents, item.label);
+    const locIndex = buildYamlAstLocationIndex(doc, lineCounter);
     const obj = doc.toJS({ maxAliasCount: 0 });
-    parsedEntries.push({ obj, label: file });
+    parsedEntries.push({
+      obj,
+      label: item.label,
+      locIndex,
+      layout: item.layout,
+      expectedCategory: item.expectedCategory,
+      expectedId: item.expectedId,
+      readmePath: item.readmePath,
+    });
   }
+
+  // Deterministic canonical sort order across both layouts (`<id>.yaml` preserves prefix precedence e.g. `shopify-hydrogen` before `shopify`).
+  parsedEntries.sort((a, b) =>
+    `${String(a.obj?.id ?? a.label)}.yaml`.localeCompare(`${String(b.obj?.id ?? b.label)}.yaml`),
+  );
 
   validateManifestSet(parsedEntries);
   for (const { obj, label } of parsedEntries) {
@@ -1529,6 +1785,8 @@ if (isMainModule) {
   }
   const manifests = parsedEntries.map((e) => e.obj);
   const canonicalJson = `${JSON.stringify({ version: 2, manifests })}\n`;
+  const canonicalSchemaJson = getCanonicalAdapterSchemaJson();
+  const invIndex = loadInventoryIndex(repoRoot);
 
   if (checkOnly) {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
@@ -1536,14 +1794,47 @@ if (isMainModule) {
       console.error('internal/extract/manifests/compiled.json is out of date. Run: npm run adapter:compile');
       process.exit(1);
     }
+    const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';
+    if (existingSchema !== canonicalSchemaJson) {
+      console.error('docs/adapters/adapter.schema.json is out of date. Run: npm run adapter:compile');
+      process.exit(1);
+    }
+    for (const entry of parsedEntries) {
+      if (entry.layout === 'new' && entry.readmePath) {
+        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, invIndex });
+        const actualReadme = existsSync(entry.readmePath)
+          ? readFileSync(entry.readmePath, 'utf8').replace(/\r\n/g, '\n')
+          : '';
+        if (actualReadme !== expectedReadme) {
+          console.error(`internal/extract/${entry.label.replace(/\/adapter\.yaml$/, '/README.md')} is out of date. Run: npm run adapter:compile`);
+          process.exit(1);
+        }
+      }
+    }
     syncHubGeneratedCopy(canonicalJson);
-    console.log(`✔ Verified ${manifests.length} declarative YAML manifests match compiled.json.`);
+    console.log(`✔ Verified ${manifests.length} declarative YAML manifests + adapter.schema.json match compiled output.`);
   } else {
     const existing = existsSync(outPath) ? readFileSync(outPath, 'utf8').replace(/\r\n/g, '\n') : '';
     if (existing !== canonicalJson) {
       writeFileSync(outPath, canonicalJson, 'utf8');
     }
+    mkdirSync(dirname(schemaOutPath), { recursive: true });
+    const existingSchema = existsSync(schemaOutPath) ? readFileSync(schemaOutPath, 'utf8').replace(/\r\n/g, '\n') : '';
+    if (existingSchema !== canonicalSchemaJson) {
+      writeFileSync(schemaOutPath, canonicalSchemaJson, 'utf8');
+    }
+    for (const entry of parsedEntries) {
+      if (entry.layout === 'new' && entry.readmePath) {
+        const expectedReadme = renderAdapterReadme(entry.obj, { repoRoot, invIndex });
+        const actualReadme = existsSync(entry.readmePath)
+          ? readFileSync(entry.readmePath, 'utf8').replace(/\r\n/g, '\n')
+          : '';
+        if (actualReadme !== expectedReadme) {
+          writeFileSync(entry.readmePath, expectedReadme, 'utf8');
+        }
+      }
+    }
     syncHubGeneratedCopy(canonicalJson);
-    console.log(`✔ Compiled ${manifests.length} declarative YAML manifests -> internal/extract/manifests/compiled.json`);
+    console.log(`✔ Compiled ${manifests.length} declarative YAML manifests -> internal/extract/manifests/compiled.json (+ docs/adapters/adapter.schema.json)`);
   }
 }

@@ -505,9 +505,17 @@ try {
   function buildSchemaMatchedHtmlPayloads(manifest) {
     const out = [];
     for (const [idx, hr] of (manifest?.htmlRoutes ?? []).entries()) {
-      const pfx = `htmlRoute[${idx}]:${hr.mode}`;
+      const effectiveMode =
+        hr.mode || (typeof hr.uses === 'string' && hr.uses.startsWith('legacy/') ? hr.uses.slice('legacy/'.length) : hr.uses);
+      const pfx = `htmlRoute[${idx}]:${effectiveMode}`;
       const hostile = 'Hostile <script>alert(1)</script> [click](javascript:alert(1)) ' + '[x](javascript:a'.repeat(400);
-      if (hr.mode === 'embedded_json' && hr.extract) {
+      if (effectiveMode === 'dsl_v2') {
+        out.push({
+          name: `${pfx}:dsl-v2-structured`,
+          body: `<!doctype html><html><head><title>Page ${hostile.slice(0, 80)}</title><meta property="og:title" content="DSL v2 Title" /><script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: `Entity ${hostile.slice(0, 120)}`, description: hostile })}</script></head><body><main><h1>Main Heading</h1><table><tr><th>Key</th><td>${hostile.slice(0, 80)}</td></tr></table><dl><dt>Author</dt><dd>EdgeFetch</dd></dl><article><p>${hostile}</p></article></main></body></html>`,
+          currentMd: '# Main Heading\n\nBody paragraph.',
+        });
+      } else if (effectiveMode === 'embedded_json' && hr.extract) {
         for (const ep of buildSchemaMatchedExtractPayloads(hr.extract, pfx)) {
           if (hr.scriptId) {
             out.push({ name: `${ep.name}:script`, body: `<!doctype html><html><body><script id="${hr.scriptId}" type="application/json">${ep.body}</script></body></html>` });
@@ -658,8 +666,16 @@ try {
     const manifestRoutes =
       rawManifest?.routes?.length
         ? rawManifest.routes
-        : rawManifest?.match && rawManifest?.twin && rawManifest?.extract
-          ? [{ match: rawManifest.match, twin: rawManifest.twin, extract: rawManifest.extract }]
+        : rawManifest?.match && rawManifest?.twin
+          ? [
+              {
+                match: rawManifest.match,
+                twin: rawManifest.twin,
+                extract: rawManifest.extract,
+                dslV2: rawManifest.dslV2,
+                uses: rawManifest.uses,
+              },
+            ]
           : [];
 
     const isPageKeyManifest = Boolean(
@@ -830,13 +846,62 @@ try {
     throw new Error(`Adapter fuzz corpus only exercised formatting on ${formattedFuzzHits} cases (expected >= 250)!`);
   }
 
-  // Run matching JSON fixtures (both twin and html modes)
+  // Run matching JSON fixtures across BOTH layouts:
+  //   1. `internal/extract/adapters/<category>/<id>/fixtures/*.json`
+  //   2. `hub/test/fixtures/adapters/*.json`
+  const repoRoot = resolve(hubRoot, '..');
+  const adaptersRootDir = resolve(repoRoot, 'internal', 'extract', 'adapters');
   const fixturesDir = resolve(hubRoot, 'test', 'fixtures', 'adapters');
-  let fixturesChecked = 0;
+  const discoveredFixtures = [];
+  if (existsSync(adaptersRootDir)) {
+    for (const catDirent of readdirSync(adaptersRootDir, { withFileTypes: true })) {
+      if (!catDirent.isDirectory() || catDirent.name === 'all') continue;
+      const catPath = join(adaptersRootDir, catDirent.name);
+      for (const idDirent of readdirSync(catPath, { withFileTypes: true })) {
+        if (!idDirent.isDirectory()) continue;
+        const fxFolder = join(catPath, idDirent.name, 'fixtures');
+        if (!existsSync(fxFolder)) continue;
+        for (const f of readdirSync(fxFolder).filter((n) => n.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+          discoveredFixtures.push({
+            label: `adapters/${catDirent.name}/${idDirent.name}/fixtures/${f}`,
+            fullPath: join(fxFolder, f),
+            ownerAdapterId: idDirent.name,
+          });
+        }
+      }
+    }
+  }
   if (existsSync(fixturesDir)) {
-    for (const file of readdirSync(fixturesDir).filter((f) => f.endsWith('.json'))) {
-      const fx = JSON.parse(readFileSync(join(fixturesDir, file), 'utf8'));
-      if (targetSlug && fx.adapterId !== targetSlug) continue;
+    for (const file of readdirSync(fixturesDir).filter((f) => f.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+      discoveredFixtures.push({
+        label: file,
+        fullPath: join(fixturesDir, file),
+        ownerAdapterId: null,
+      });
+    }
+  }
+
+  const resolveRecordFixturePath = (adapterOrTwinId) => {
+    const ownerManifest =
+      manifestById.get(adapterOrTwinId) ??
+      compiledManifests.find((m) => (m.routes ?? []).some((r) => r.twin?.id === adapterOrTwinId));
+    if (ownerManifest) {
+      const newLayoutDir = resolve(adaptersRootDir, ownerManifest.category, ownerManifest.id);
+      if (existsSync(join(newLayoutDir, 'adapter.yaml'))) {
+        const colocatedDir = resolve(newLayoutDir, 'fixtures');
+        mkdirSync(colocatedDir, { recursive: true });
+        return resolve(colocatedDir, 'default.json');
+      }
+    }
+    mkdirSync(fixturesDir, { recursive: true });
+    return resolveSafeFixtureWritePath(fixturesDir, adapterOrTwinId);
+  };
+
+  let fixturesChecked = 0;
+  for (const { label: file, fullPath, ownerAdapterId } of discoveredFixtures) {
+    {
+      const fx = JSON.parse(readFileSync(fullPath, 'utf8'));
+      if (targetSlug && fx.adapterId !== targetSlug && ownerAdapterId !== targetSlug) continue;
       fixturesChecked++;
       if (fx.mode === 'twin') {
         if (fx.allowPageKeyTwins === true) {
@@ -961,8 +1026,7 @@ try {
       console.log(formatted.markdown.split('\n').slice(0, 30).join('\n'));
 
       if (recordFlag) {
-        mkdirSync(fixturesDir, { recursive: true });
-        const outPath = resolveSafeFixtureWritePath(fixturesDir, twin.id);
+        const outPath = resolveRecordFixturePath(twin.id);
         const firstHeading = formatted.markdown.split('\n').find((l) => l.startsWith('# ')) ?? formatted.title;
         const fxObj = {
           adapterId: twin.id,
@@ -988,8 +1052,7 @@ try {
       console.log(baseDoc.markdown.split('\n').slice(0, 30).join('\n'));
 
       if (recordFlag && baseDoc.extractorId) {
-        mkdirSync(fixturesDir, { recursive: true });
-        const outPath = resolveSafeFixtureWritePath(fixturesDir, baseDoc.extractorId);
+        const outPath = resolveRecordFixturePath(baseDoc.extractorId);
         const firstHeading = baseDoc.markdown.split('\n').find((l) => l.startsWith('# ')) ?? (baseDoc.title || '');
         const fxObj = {
           adapterId: baseDoc.extractorId,

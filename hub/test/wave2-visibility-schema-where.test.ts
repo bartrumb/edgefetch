@@ -1,0 +1,397 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+import {
+  getCanonicalAdapterSchemaJson,
+  parseAndValidateManifestYaml,
+  renderAdapterReadme,
+  validateManifestSet,
+} from '../scripts/compile-manifests.mjs';
+import { compileDeclarativeAdapter } from '../src/extractors/declarative';
+import { extractHtmlDocument } from '../src/scrape';
+import { callCoreWasm } from '../src/wasm-bridge';
+
+const repoRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || '.', '..');
+const simpleHtmlToMd = (frag: string, base?: string) => {
+  const doc = extractHtmlDocument(`<!doctype html><html><body>${frag}</body></html>`, {
+    baseUrl: base ?? 'https://example.com',
+    onlyMainContent: false,
+  });
+  return { markdown: doc.markdown, links: doc.links };
+};
+
+test('WAVE2A-1: docs/adapters/adapter.schema.json is Draft 2020-12, deterministic, and up-to-date on disk', () => {
+  const schemaPath = join(repoRoot, 'docs', 'adapters', 'adapter.schema.json');
+  const onDisk = readFileSync(schemaPath, 'utf8').replace(/\r\n/g, '\n');
+  const expected = getCanonicalAdapterSchemaJson();
+  assert.equal(onDisk, expected, 'docs/adapters/adapter.schema.json must match getCanonicalAdapterSchemaJson()');
+
+  const parsed = JSON.parse(onDisk) as Record<string, any>;
+  assert.equal(parsed.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.equal(parsed.additionalProperties, false);
+  assert.deepEqual(parsed.properties.dsl.enum, [1, 2]);
+  assert.ok(parsed.$defs?.DslV2Spec, 'expected DslV2Spec in $defs');
+  assert.ok(parsed.$defs?.RouteUsesRef?.pattern?.includes('(shared|engines|self|legacy)'), 'expected RouteUsesRef pattern');
+  assert.equal(parsed.properties.formatters, undefined, 'top-level formatters must not exist (route-level uses is sole source of truth)');
+});
+
+test('WAVE2A-2: compile-manifests reports exact file:line:col and Levenshtein "did you mean ...?" hints', () => {
+  const badKeyYaml = [
+    'id: sample-typo',
+    'name: Sample Typo',
+    'category: developer',
+    'description: Verifies exact line/col and Levenshtein key suggestions.',
+    'domains:',
+    '  - sample.example.com',
+    'exampleUrls:',
+    '  - https://sample.example.com/items/1',
+    'match:',
+    '  exactSegments: true',
+    '  pathSegments: [items, "1"]',
+    'twin:',
+    '  fetch_url: https://sample.example.com/api/items/1.json',
+    '  kind: json',
+    '  accept: application/json',
+    'dslV2:',
+    '  source:',
+    '    kind: json',
+    '  emit:',
+    '    titleTemplate: "Hi"',
+  ].join('\n');
+
+  assert.throws(
+    () => parseAndValidateManifestYaml(badKeyYaml, 'foo.yaml'),
+    /foo\.yaml:13:3: unknown or case-mismatched schema key "fetch_url" in twin \(did you mean "fetchUrl"\?\)/,
+  );
+
+  const badCategoryYaml = badKeyYaml
+    .replace('category: developer', 'category: devloper')
+    .replace('fetch_url:', 'fetchUrl:');
+  assert.throws(
+    () => parseAndValidateManifestYaml(badCategoryYaml, 'foo.yaml'),
+    /foo\.yaml:3:11: invalid category "devloper" \(did you mean "developer"\?\)/,
+  );
+
+  const badStepOpYaml = [
+    'id: step-typo',
+    'name: Step Typo',
+    'category: developer',
+    'dsl: 2',
+    'description: Verifies DSL v2 step op Levenshtein suggestion.',
+    'domains:',
+    '  - sample.example.com',
+    'exampleUrls:',
+    '  - https://sample.example.com/items/1',
+    'match:',
+    '  exactSegments: true',
+    '  pathSegments: [items, "1"]',
+    'twin:',
+    '  fetchUrl: https://sample.example.com/api/items/1.json',
+    '  kind: json',
+    '  accept: application/json',
+    'dslV2:',
+    '  source:',
+    '    kind: json',
+    '  vars:',
+    '    slug:',
+    '      paths: [slug]',
+    '      steps:',
+    '        - op: trim_prefix',
+    '          prefix: v',
+    '  emit:',
+    '    titleTemplate: "{slug}"',
+  ].join('\n');
+
+  assert.throws(
+    () => parseAndValidateManifestYaml(badStepOpYaml, 'foo.yaml'),
+    /foo\.yaml:24:15: step op .* \(did you mean "trimPrefix"\?\)/,
+  );
+});
+
+test('WAVE2A-3: Route-level uses mutual exclusion, coexistence enforcement, and disk path checks', () => {
+  const tempRepo = mkdtempSync(join(tmpdir(), 'ef-wave2a-uses-'));
+  try {
+    mkdirSync(join(tempRepo, 'internal', 'extract', 'formatters', 'shared-demo'), { recursive: true });
+    mkdirSync(join(tempRepo, 'internal', 'extract', 'adapters', 'public-records', 'demo-gov'), { recursive: true });
+    writeFileSync(
+      join(tempRepo, 'internal', 'extract', 'adapters', 'public-records', 'demo-gov', 'formatter.go'),
+      'package demogov\n',
+      'utf8',
+    );
+
+    const validNewLayoutYaml = [
+      'id: demo-gov',
+      'name: Demo Gov',
+      'category: public-records',
+      'description: Co-located adapter declaring Go formatters via route-level uses.',
+      'domains:',
+      '  - demo.example.gov',
+      'exampleUrls:',
+      '  - https://demo.example.gov/bill/1',
+      'routes:',
+      '  - match:',
+      '      pathPrefix: /bill/',
+      '    twin:',
+      '      id: demo-gov-shared',
+      '      fetchUrl: https://demo.example.gov/api/bill/1.json',
+      '      kind: json',
+      '      accept: application/json',
+      '    uses: shared/shared-demo',
+      '    justification: Shared multi-agency statutory AST normalizer.',
+      '  - match:',
+      '      pathPrefix: /archive/',
+      '    twin:',
+      '      id: demo-gov-self',
+      '      fetchUrl: https://demo.example.gov/api/archive/1.json',
+      '      kind: json',
+      '      accept: application/json',
+      '    uses: self/parse_archive',
+      '    justification: Custom length-prefixed docket envelope.',
+      'htmlRoutes:',
+      '  - id: demo-gov-html',
+      '    match:',
+      '      pathPrefix: /bill/',
+      '    uses: legacy/congress_gov_html',
+    ].join('\n');
+
+    const { obj } = parseAndValidateManifestYaml(validNewLayoutYaml, 'adapters/public-records/demo-gov/adapter.yaml', {
+      layout: 'new',
+      expectedCategory: 'public-records',
+      expectedId: 'demo-gov',
+      repoRoot: tempRepo,
+    });
+    assert.equal(obj.id, 'demo-gov');
+
+    // Mutual exclusion: uses + extract on twin route
+    const bothTwin = validNewLayoutYaml.replace(
+      '    uses: shared/shared-demo',
+      '    uses: shared/shared-demo\n    extract:\n      jsonMode: congress_gov_json',
+    );
+    assert.throws(
+      () => parseAndValidateManifestYaml(bothTwin, 'adapters/public-records/demo-gov/adapter.yaml', { layout: 'new', repoRoot: tempRepo }),
+      /mutual exclusion/i,
+    );
+
+    // Mutual exclusion: uses + mode on htmlRoutes
+    const bothHtml = validNewLayoutYaml.replace(
+      '    uses: legacy/congress_gov_html',
+      '    mode: dom\n    uses: legacy/congress_gov_html',
+    );
+    assert.throws(
+      () => parseAndValidateManifestYaml(bothHtml, 'adapters/public-records/demo-gov/adapter.yaml', { layout: 'new', repoRoot: tempRepo }),
+      /mutual exclusion/i,
+    );
+
+    // Coexistence rule: new layout rejects legacy extract.jsonMode (must use `uses:`)
+    const legacyJsonModeInNewLayout = [
+      'id: demo-gov',
+      'name: Demo Gov',
+      'category: public-records',
+      'description: Rejects legacy jsonMode inside adapters/<cat>/<id>/adapter.yaml.',
+      'domains:',
+      '  - demo.example.gov',
+      'exampleUrls:',
+      '  - https://demo.example.gov/bill/1',
+      'match:',
+      '  pathPrefix: /bill/',
+      'twin:',
+      '  fetchUrl: https://demo.example.gov/api/bill/1.json',
+      '  kind: json',
+      '  accept: application/json',
+      'extract:',
+      '  jsonMode: congress_gov_json',
+    ].join('\n');
+    assert.throws(
+      () =>
+        parseAndValidateManifestYaml(legacyJsonModeInNewLayout, 'adapters/public-records/demo-gov/adapter.yaml', {
+          layout: 'new',
+          expectedCategory: 'public-records',
+          expectedId: 'demo-gov',
+          repoRoot: tempRepo,
+        }),
+      /must declare Go formatters via uses:/,
+    );
+
+    // Missing shared/<pkg> directory on disk fails validation
+    const missingShared = validNewLayoutYaml.replace('uses: shared/shared-demo', 'uses: shared/does-not-exist');
+    assert.throws(
+      () => parseAndValidateManifestYaml(missingShared, 'adapters/public-records/demo-gov/adapter.yaml', { layout: 'new', repoRoot: tempRepo }),
+      /does not exist on disk/,
+    );
+
+    // Duplicate ID across legacy and new layout rejected by validateManifestSet
+    assert.throws(
+      () =>
+        validateManifestSet([
+          { obj, label: 'adapters/public-records/demo-gov/adapter.yaml', layout: 'new', repoRoot: tempRepo },
+          { obj: { ...obj, domains: ['other.example.gov'] }, label: 'demo-gov.yaml', layout: 'legacy', repoRoot: tempRepo },
+        ]),
+      /duplicate manifest id "demo-gov"/,
+    );
+  } finally {
+    rmSync(tempRepo, { recursive: true, force: true });
+  }
+});
+
+test('WAVE2A-4: renderAdapterReadme emits tier badge, Go file#Lstart-Lend links, and Migrate me hints', () => {
+  const readmeGo = renderAdapterReadme(
+    {
+      id: 'congress-demo',
+      name: 'Congress Demo',
+      category: 'public-records',
+      description: 'Demonstrates generated README links and expressibility hints.',
+      domains: ['congress.example.gov'],
+      exampleUrls: ['https://congress.example.gov/bill/1'],
+      routes: [
+        {
+          match: { pathPrefix: '/bill/' },
+          twin: {
+            id: 'congress-demo-bill',
+            fetchUrl: 'https://congress.example.gov/api/bill/1.json',
+            kind: 'json',
+            accept: 'application/json',
+          },
+          uses: 'legacy/congress_gov_json',
+        },
+      ],
+    },
+    { repoRoot },
+  );
+  assert.match(readmeGo, /\*\*Go-Backed\*\*/);
+  assert.match(readmeGo, /`legacy\/congress_gov_json` \(\[[^\]]+\]\(\.\.\/\.\.\/\.\.\/wave2c_law\.go#L\d+-L\d+\)\)/);
+  assert.match(readmeGo, /Migrate me: `/);
+
+  const readmePure = renderAdapterReadme(
+    {
+      id: 'pure-v2-demo',
+      name: 'Pure V2 Demo',
+      category: 'developer',
+      dsl: 2,
+      description: 'Pure-data DSL v2 adapter README check.',
+      domains: ['pure-v2.example.com'],
+      exampleUrls: ['https://pure-v2.example.com/pkg/demo'],
+      match: { exactSegments: true, pathSegments: ['pkg', { param: 'name', charset: 'slug' }] },
+      twin: { fetchUrl: 'https://pure-v2.example.com/api/{name}.json', kind: 'json', accept: 'application/json' },
+      dslV2: { source: { kind: 'json' }, emit: { titleTemplate: '{name}' } },
+    },
+    { repoRoot },
+  );
+  assert.match(readmePure, /\*\*Pure Data \(YAML DSL\)\*\*/);
+  assert.match(readmePure, /Pure Data \(`DSL v2`, `json` twin\)/);
+});
+
+test('WAVE2A-5: End-to-end TypeScript + WASM execution for dsl: 2 twin/HTML routes and route-level uses + adapter_where', () => {
+  const dslV2Adapter = compileDeclarativeAdapter(`
+id: ts-wasm-v2
+name: TS WASM DSL v2
+category: developer
+dsl: 2
+description: Executes bounded 3-stage DSL v2 twin and HTML routes via edgefetch-core.wasm.
+domains:
+  - ts-v2.example.com
+exampleUrls:
+  - https://ts-v2.example.com/pkg/edgefetch
+  - https://ts-v2.example.com/guide/intro
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - pkg
+        - param: slug
+          charset: slug
+    twin:
+      id: ts-wasm-v2-pkg
+      fetchUrl: https://ts-v2.example.com/api/pkg/{slug}.json
+      kind: json
+      accept: application/json
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireFields: [name]
+      source:
+        kind: json
+      vars:
+        name:
+          paths: [name]
+        downloads:
+          paths: [downloads]
+          steps:
+            - op: formatNumber
+              number:
+                compact: true
+                decimals: 1
+      emit:
+        titleTemplate: "{name}"
+        bullets:
+          - label: Downloads
+            template: "{downloads}"
+            whenVar: downloads
+htmlRoutes:
+  - id: ts-wasm-v2-html
+    match:
+      pathPrefix: /guide/
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        requireVars: [heading]
+      source:
+        kind: html
+        html:
+          tables:
+            specs:
+              css: "table.specs"
+              mode: kv
+      vars:
+        heading:
+          cssText: [h1]
+          trim: true
+      emit:
+        titleTemplate: "{heading}"
+        kvTables:
+          - heading: Specs
+            path: specs
+            includeRest: true
+`);
+
+  const uTwin = new URL('https://ts-v2.example.com/pkg/edgefetch');
+  const twin = dslV2Adapter.resolveTwin!({
+    url: uTwin,
+    urlStr: uTwin.toString(),
+    host: uTwin.hostname,
+    path: uTwin.pathname,
+    parts: ['pkg', 'edgefetch'],
+  });
+  assert.ok(twin, 'expected dsl: 2 twin route to resolve');
+  assert.equal(twin.fetchUrl, 'https://ts-v2.example.com/api/pkg/edgefetch.json');
+  const twinDoc = twin.formatTwin('{"name":"edgefetch","downloads":1250000}', uTwin.toString(), simpleHtmlToMd);
+  assert.ok(twinDoc, 'expected dsl: 2 formatTwin to succeed');
+  assert.equal(twinDoc.title, 'edgefetch');
+  assert.match(twinDoc.markdown, /\*\*Downloads\*\*: 1\.3M|\*\*Downloads\*\*: 1\.2M/);
+
+  const uHtml = new URL('https://ts-v2.example.com/guide/intro');
+  const htmlDoc = dslV2Adapter.extractHtml!({
+    url: uHtml,
+    baseUrl: uHtml.toString(),
+    host: uHtml.hostname,
+    path: uHtml.pathname,
+    parts: ['guide', 'intro'],
+    rawHtml: '<!doctype html><html><body><h1>Intro Guide</h1><table class="specs"><tr><th>Engine</th><td>WASM</td></tr></table></body></html>',
+    currentMd: '',
+    htmlToMd: simpleHtmlToMd,
+  });
+  assert.ok(htmlDoc, 'expected dsl: 2 HTML route to succeed');
+  assert.equal(htmlDoc.title, 'Intro Guide');
+  assert.match(htmlDoc.markdown, /\| Engine \| WASM \|/);
+
+  // Verify WASM `adapter_where` op
+  const whereRuby = callCoreWasm<{ ok: boolean; report?: any; text?: string }>('adapter_where', {
+    target: 'https://rubygems.org/gems/rails',
+  });
+  assert.equal(whereRuby.ok, true);
+  assert.equal(whereRuby.report?.winningTwin?.adapterId, 'rubygems');
+  assert.equal(whereRuby.report?.winningTwin?.fetchUrl, 'https://rubygems.org/api/v1/gems/rails.json');
+  assert.match(whereRuby.text ?? '', /Pure Data/);
+});

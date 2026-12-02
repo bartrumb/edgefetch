@@ -654,19 +654,89 @@ type fixtureExecCase struct {
 	payload   string
 }
 
-func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (int, int, error) {
-	fixDir := filepath.Join(repoRoot, "hub", "test", "fixtures", "adapters")
-	entries, err := os.ReadDir(fixDir)
-	if err != nil {
-		return 0, 0, fmt.Errorf("read fixtures dir: %w", err)
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			names = append(names, e.Name())
+type discoveredFixture struct {
+	relFile         string
+	absFile         string
+	folderAdapterID string
+}
+
+func discoverAdapterFixtures(repoRoot string) ([]discoveredFixture, error) {
+	var out []discoveredFixture
+
+	// 1. Co-located layout: internal/extract/adapters/<category>/<id>/fixtures/*.json
+	adaptersRoot := filepath.Join(repoRoot, "internal", "extract", "adapters")
+	if catEntries, err := os.ReadDir(adaptersRoot); err == nil {
+		var cats []string
+		for _, ce := range catEntries {
+			if ce.IsDir() && ce.Name() != "all" {
+				cats = append(cats, ce.Name())
+			}
+		}
+		sort.Strings(cats)
+		for _, cat := range cats {
+			idEntries, err := os.ReadDir(filepath.Join(adaptersRoot, cat))
+			if err != nil {
+				continue
+			}
+			var ids []string
+			for _, ie := range idEntries {
+				if ie.IsDir() {
+					ids = append(ids, ie.Name())
+				}
+			}
+			sort.Strings(ids)
+			for _, id := range ids {
+				fxDir := filepath.Join(adaptersRoot, cat, id, "fixtures")
+				fxEntries, err := os.ReadDir(fxDir)
+				if err != nil {
+					continue
+				}
+				var fxNames []string
+				for _, fe := range fxEntries {
+					if !fe.IsDir() && strings.HasSuffix(fe.Name(), ".json") {
+						fxNames = append(fxNames, fe.Name())
+					}
+				}
+				sort.Strings(fxNames)
+				for _, fn := range fxNames {
+					out = append(out, discoveredFixture{
+						relFile:         fmt.Sprintf("internal/extract/adapters/%s/%s/fixtures/%s", cat, id, fn),
+						absFile:         filepath.Join(fxDir, fn),
+						folderAdapterID: id,
+					})
+				}
+			}
 		}
 	}
-	sort.Strings(names)
+
+	// 2. Legacy layout: hub/test/fixtures/adapters/*.json
+	fixDir := filepath.Join(repoRoot, "hub", "test", "fixtures", "adapters")
+	if entries, err := os.ReadDir(fixDir); err == nil {
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+				names = append(names, e.Name())
+			}
+		}
+		sort.Strings(names)
+		for _, nm := range names {
+			out = append(out, discoveredFixture{
+				relFile: "hub/test/fixtures/adapters/" + nm,
+				absFile: filepath.Join(fixDir, nm),
+			})
+		}
+	} else if len(out) == 0 {
+		return nil, fmt.Errorf("read fixtures dir: %w", err)
+	}
+
+	return out, nil
+}
+
+func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (int, int, error) {
+	discovered, err := discoverAdapterFixtures(repoRoot)
+	if err != nil {
+		return 0, 0, err
+	}
 
 	epByID := make(map[string]*EntryPoint, len(res.EntryPoints))
 	for _, ep := range res.EntryPoints {
@@ -678,9 +748,9 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 	}
 
 	verifiedCases := 0
-	for _, nm := range names {
-		relFile := "hub/test/fixtures/adapters/" + nm
-		rawBytes, err := os.ReadFile(filepath.Join(fixDir, nm))
+	for _, df := range discovered {
+		relFile := df.relFile
+		rawBytes, err := os.ReadFile(df.absFile)
 		if err != nil {
 			return 0, 0, err
 		}
@@ -747,6 +817,10 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 
 		bm := extract.LookupBuiltInManifest(ff.AdapterID)
 		rm, hasRM := rawManifestByID[ff.AdapterID]
+		if (bm == nil || !hasRM) && df.folderAdapterID != "" {
+			bm = extract.LookupBuiltInManifest(df.folderAdapterID)
+			rm, hasRM = rawManifestByID[df.folderAdapterID]
+		}
 		if bm == nil || !hasRM {
 			continue
 		}
@@ -807,12 +881,16 @@ func verifyAndAttachFixtures(repoRoot string, res *ManifestResolutionResult) (in
 		})
 	}
 
-	return len(names), verifiedCases, nil
+	return len(discovered), verifiedCases, nil
 }
 
 func findMatchingTwinEntryPointID(bm *extract.DeclarativeAdapterManifest, rm rawManifest, rawURL string) string {
 	for idx, r := range bm.Routes {
 		if _, ok := extract.MatchDeclarativeRouteURL(r.Match, rawURL); ok {
+			if r.Uses != "" {
+				uKind, uMode := extract.ResolveRouteUsesKindAndMode(r.Uses, false, r.Twin.Kind)
+				return uKind + ":" + uMode
+			}
 			var re rawExtract
 			if len(rm.Routes) == 0 && rm.Extract != nil {
 				re = *rm.Extract
@@ -839,6 +917,10 @@ func findMatchingTwinEntryPointID(bm *extract.DeclarativeAdapterManifest, rm raw
 func findMatchingHTMLEntryPointID(bm *extract.DeclarativeAdapterManifest, rm rawManifest, rawURL string) string {
 	for idx, hr := range bm.HTMLRoutes {
 		if _, ok := extract.MatchDeclarativeRouteURL(hr.Match, rawURL); ok {
+			if hr.Uses != "" {
+				uKind, uMode := extract.ResolveRouteUsesKindAndMode(hr.Uses, true, "")
+				return uKind + ":" + uMode
+			}
 			if idx < len(rm.HTMLRoutes) {
 				m := rm.HTMLRoutes[idx].Mode
 				if !pureHTMLModes[m] {

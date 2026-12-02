@@ -1,0 +1,1790 @@
+/**
+ * Adapter DSL v2 Validator, AST Line/Column + Levenshtein Diagnostics,
+ * Draft 2020-12 JSON Schema Generator, and Per-Adapter README Generator
+ * (`hub/scripts/adapter-schema-and-docs.mjs`).
+ */
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { isMap, isPair, isScalar, isSeq } from 'yaml';
+
+export const PURE_DATA_HTML_MODES = new Set([
+  'dom',
+  'embedded_json',
+  'xml_items_table',
+  'markdown_clean',
+  'dsl_v2',
+]);
+
+export const VALID_USES_RE = /^(shared|engines|self|legacy)\/([a-z0-9][a-z0-9_.:-]{0,95})$/;
+
+export const VALID_CHARSETS = [
+  'alnum',
+  'alnum_dash',
+  'slug',
+  'pkg',
+  'model_slug',
+  'doi_rest',
+  'safe_subpath',
+  'digits',
+  'socrata_4x4',
+  'cve_id',
+  'openalex_work',
+  'pmc_id',
+  'nct_id',
+  'npm_scope',
+  'npm_pkg',
+  'at_handle',
+  'url_seg',
+  'arxiv_id',
+  'leading_digits_slug',
+  'brew_id',
+  'cpsc_recall_num',
+  'hex',
+  'cpsc_query_term',
+];
+
+export const VALID_PARAM_TRANSFORMS = [
+  'lower',
+  'upper',
+  'pad10_zero',
+  'strip_leading_zeros',
+  'leading_digits',
+  'strip_dashes',
+];
+
+export const VALID_V1_FORMATS = [
+  'trim',
+  'strip_tags',
+  'jats_abstract',
+  'int_comma',
+  'usd_compact',
+  'usd_per_million_tokens',
+  'date_parts',
+  'bool_map',
+  'array_len',
+  'array_len_comma',
+  'object_keys',
+  'epoch_sec_date',
+  'epoch_ms_date',
+  'inverted_abstract',
+  'gitlab_blob_html',
+  'html_to_md',
+  'se_markdown',
+  'strip_leading_h1',
+  'fiscal_mmdd',
+  'pubchem_toc',
+  'nested_sub_values',
+  'bytes_human',
+];
+
+export const VALID_COMMERCE_MODES = new Set([
+  'big_cartel_json',
+  'bigcommerce_sitemap',
+  'ecwid_v3_json',
+  'hcl_wcs_product',
+  'lightspeed_ecom_json',
+  'magento2_render_info',
+  'medusa_product',
+  'oracle_commerce_product',
+  'prestashop_quickview',
+  'saleor_graphql',
+  'sap_occ_product',
+  'sfcc_variation',
+  'shopify_catalog_page',
+  'shopify_product',
+  'shopify_product_js',
+  'spree_solidus_json',
+  'squarespace_json',
+  'vtex_product',
+  'woocommerce_catalog_page',
+  'woocommerce_product',
+]);
+
+export const VALID_JSON_MODES = new Set([
+  'adp_wfn_json', 'aem_model', 'airnow_json', 'algolia_search', 'amo_addon_json', 'anaconda_json',
+  'ansible_galaxy_json', 'apis_guru_json', 'apple_podcast_lookup_json', 'arc_xp_ans', 'arcgis_hub_json',
+  'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'bea_json', 'beehiiv_api_json',
+  'bestbuy_json', 'bgp_asn_ripe_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
+  'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
+  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json', 'calendly_booking_json',
+  'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
+  'cert_transparency_json', 'cfpb_complaints_json', 'changelog_roadmap_json', 'chronicling_america_json',
+  'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
+  'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
+  'coursedog_json', 'courtlistener_v4_json', 'coveo', 'coverart_archive_json', 'cpsc_ebike_incidents_json',
+  'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
+  'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
+  'dpla_json', 'ebay_json', 'ecfr_api_json', 'edx_course_json', 'eia_json', 'eightfold_board_json',
+  'eightfold_job_json', 'endoflife_json', 'energy_star_json', 'epa_envirofacts_json', 'etsy_json',
+  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_ecfs_json', 'fcc_test_report_json',
+  'fcc_uls_json', 'fdic_bankfind_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
+  'ffiec_cdr_json', 'fhfa_hpi_json', 'finra_brokercheck_json', 'first_epss_json', 'flathub_json',
+  'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fred_json', 'fueleconomy_json',
+  'google_places_json', 'gov_wp_posts_json', 'grants_gov_json', 'gs1_us_json', 'gsa_site_scanning_json',
+  'hathitrust_json', 'headless_cms_doc', 'healthcare_marketplace_json', 'hubspot_hubdb_json', 'hud_user_json',
+  'ifixit_json', 'igdb_json', 'irs_teos_json', 'jira_public_json', 'judgeme_reviews', 'junar_tyler_json',
+  'jwplayer_json', 'kaggle_json', 'khoros_message', 'klevu', 'kroger_json', 'laserfiche_doc_json',
+  'laserfiche_folder_json', 'lastfm_json', 'launchpad_json', 'lemmy_json', 'libraries_io_json', 'loc_gov_json',
+  'manatal_jobs_json', 'market_quotes_json', 'mcp_registry_json', 'medicaid_nadac_json',
+  'medlineplus_connect_json', 'medium_json', 'mitre_attack_index_json', 'mitre_cwe_json', 'mlb_statsapi_json',
+  'municode_json', 'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
+  'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'ncua_json', 'neogov_json',
+  'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
+  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
+  'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
+  'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
+  'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
+  'peertube_json', 'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
+  'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'q4_ir_json', 'rdap_bootstrap_json',
+  'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
+  'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
+  'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',
+  'sec_xbrl_frames_json', 'semantic_scholar_json', 'senate_lda_json', 'setlist_fm_json',
+  'shopify_filter_apps_json', 'shopify_storefront_graphql_json', 'small_search', 'smb_ats_json',
+  'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json', 'sourceforge_json',
+  'speakerdeck_oembed_json', 'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
+  'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
+  'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
+  'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
+  'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
+  'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',
+  'upcitemdb_json', 'usajobs_json', 'usda_fdc_json', 'usda_nass_json', 'usfs_blm_trails_json',
+  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json', 'usps_addresses_json',
+  'uspto_patentsview_json', 'uspto_tsdr_json', 'va_facilities_json', 'vanilla_forums', 'vendor_csaf_json',
+  'vimeo_oembed_json', 'walmart_json', 'weather_gov_json', 'web_compat_json', 'wikidata_gtin_sparql_json',
+  'winget_json', 'wistia_media_json', 'wordpress_plugin_json', 'wp_vip_posts_json', 'yelp_fusion_json',
+  'yext_locator', 'yotpo_reviews', 'youtube_data_api_json',
+]);
+
+export const VALID_TEXT_MODES = new Set([
+  'apis_guru_list_bounded', 'boarddocs_text', 'cbo_rss_xml', 'chocolatey_xml', 'cisa_advisories_rss',
+  'cisa_kev_csv', 'cms_hpt_txt', 'cms_mrf_csv', 'code_by_path', 'code_or_markdown_by_path',
+  'company_newsroom_rss_xml', 'dailymed_spl_xml', 'dblp_xml', 'edge_cloud_changelog_xml', 'everycrs_csv',
+  'exploit_db_csv', 'exploit_db_rss', 'fed_h15_csv', 'fhfa_hpi_csv', 'fpds_atom_xml', 'frontmatter_card',
+  'fueleconomy_xml', 'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
+  'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'ir_portal_rss_xml', 'javadoc_element_list_text',
+  'kml_placemarks', 'medium_rss_xml', 'medium_xssi_json', 'medlineplus_xml', 'mitre_attack_stix_bundle',
+  'newsletter_rss_xml', 'newswire_rss_xml', 'npr_pbs_rss_xml', 'ofac_sdn_xml', 'opengtindb_text',
+  'plain_markdown', 'product_feed_discovery_xml', 'public_share_csv', 'security_txt_text', 'usgs_water_rdb',
+  'ustr_301_rss_xml', 'web_compat_bounded', 'web_compat_json', 'yaml_frontmatter_card',
+]);
+
+export const VALID_UNIVERSAL_ENGINES = new Set([
+  'universal_delimited_csv_tsv',
+  'universal_gatsby_pagedata_twin',
+  'universal_git_patch',
+  'universal_hackernews_html',
+  'universal_icalendar',
+  'universal_inertia_page_props',
+  'universal_jupyter_notebook',
+  'universal_llms_txt',
+  'universal_microdata_product',
+  'universal_nextjs_rsc_flight',
+  'universal_openapi_spec',
+  'universal_pdf_text',
+  'universal_platform_companion_twin',
+  'universal_rss_atom_feed_xml',
+  'universal_schema_org_jsonld',
+  'universal_source_code',
+  'universal_ssr_hydration',
+  'universal_substack_preload_html',
+  'universal_vcard',
+  'universal_wordpress_rest_twin',
+  'universal_youtube_watch_html',
+  'schema-org',
+  'shopify',
+  'woocommerce',
+  'mediawiki',
+]);
+
+export const DSL_V2_SOURCE_KINDS = new Set(['json', 'html', 'hydration', 'xml', 'delimited', 'text']);
+
+export const DSL_V2_STEP_OPS = new Set([
+  'parseJson', 'path',
+  'split', 'join', 'replaceLiteral', 'trimPrefix', 'trimSuffix', 'stripFrontmatter',
+  'truncate', 'case', 'slugToTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
+  'coalesce', 'lookup', 'when', 'boolMap',
+  'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
+  'count', 'sum',
+]);
+
+export const DSL_V2_CONDITION_OPS = new Set([
+  'equals', 'notEquals', 'in', 'notIn', 'contains',
+  'prefix', 'notPrefix', 'suffix', 'notSuffix',
+  'gt', 'gte', 'lt', 'lte', 'exists', 'truthy',
+]);
+
+export const DSL_V2_SCHEMA_KEYS = {
+  spec: new Set(['dsl', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
+  variant: new Set(['when', 'extract']),
+  shapePredicate: new Set([
+    'hasPath', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
+    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'paramEquals',
+  ]),
+  pathEq: new Set(['path', 'value']),
+  source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
+  jsonSource: new Set([
+    'embeddedFrom', 'scriptId', 'dataAttr', 'wrapRootArrayAs', 'unwrapFirstArrayElement',
+    'rootPath', 'findInArray', 'parallelArrays', 'intoField',
+  ]),
+  findInArray: new Set([
+    'arrayPath', 'matchField', 'matchFields', 'endsWithField', 'matchTemplate', 'endsWithTemplate', 'ignoreCase',
+  ]),
+  parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
+  priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
+  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset']),
+  htmlSelectAll: new Set(['css', 'maxItems', 'fields']),
+  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'stripTags']),
+  cssAttr: new Set(['selector', 'attr']),
+  cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
+  htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys']),
+  htmlDlKv: new Set(['css', 'normalizeKeys']),
+  hydrationSource: new Set([
+    'scriptId', 'assignPrefixes', 'balancedKey', 'maxBytes', 'maxDepth', 'rootPath', 'wrapRootArrayAs',
+  ]),
+  xmlSource: new Set([
+    'mode', 'requireAnyTags', 'itemTags', 'maxItems', 'namespaces',
+    'channelTitleFallbackParam', 'firstItemVars', 'fields', 'intoField',
+  ]),
+  xmlField: new Set(['tags', 'all', 'join', 'splitColonPart', 'sliceMax', 'stripTags', 'default']),
+  delimitedSource: new Set(['sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField']),
+  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404']),
+  guard: new Set([
+    'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'rejectJsonError', 'rejectIfFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
+    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars',
+  ]),
+  arrayFieldGate: new Set(['arrayPath', 'field']),
+  collection: new Set(['arrayPath', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit']),
+  filter: new Set([
+    'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
+  ]),
+  condition: new Set(['field', 'var', 'op', 'value', 'values', 'num', 'ignoreCase']),
+  fieldPrefixFilter: new Set(['field', 'prefix']),
+  fieldSuffixesFilter: new Set(['field', 'suffixes']),
+  tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
+  dedupe: new Set([
+    'keyPaths', 'mergeTextPaths', 'mergeTargetField', 'mergeSep',
+    'mergeLimit', 'orBoolPaths', 'orBoolTargetField',
+  ]),
+  sortKey: new Set(['field', 'dir', 'type']),
+  groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
+  varSpec: new Set([
+    'paths', 'coalesceVars', 'literal', 'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
+    'findInArrayLang', 'preferWhere', 'firstNonMatchingKey',
+    'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'stripRegexSuffix',
+    'cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'regexExtract',
+    'template', 'safeMarkdownTpl', 'whenVars', 'whenAnyVars', 'fallbackVar', 'fallbackTemplate', 'default',
+    'subField', 'subFieldsJoin', 'itemWrap', 'join', 'limit', 'defaultArrayJoin', 'domObjectScalar',
+    'excludeEquals', 'equalsVar',
+    'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
+    'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
+    'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
+    'steps', 'markdownFormatted',
+  ]),
+  dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
+  subFieldsJoin: new Set(['fields', 'sep', 'fallbackField']),
+  nestedSubValues: new Set(['arrayPath', 'subArrayField', 'valueField', 'excludeValues', 'limit', 'join']),
+  findLang: new Set(['arrayPath', 'langField', 'langValue', 'valueField']),
+  preferWhere: new Set(['path', 'equals', 'fallbackEquals', 'fallbackLast']),
+  regexExtract: new Set(['source', 'pattern', 'group', 'transform']),
+  step: new Set([
+    'op', 'path', 'maxBytes', 'maxDepth', 'sep', 'index', 'limit', 'from', 'to',
+    'prefix', 'suffix', 'ignoreCase', 'maxChars', 'ellipsis', 'case',
+    'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
+    'date', 'currency', 'number', 'bytes', 'duration', 'unit',
+  ]),
+  dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
+  currencyFormat: new Set([
+    'currency', 'currencyPath', 'currencyVar', 'scale', 'decimals', 'style', 'thousandsSep', 'onInvalid',
+  ]),
+  numberFormat: new Set(['decimals', 'thousandsSep', 'scale', 'prefix', 'suffix', 'compact', 'onInvalid']),
+  bytesFormat: new Set(['base', 'style', 'decimals', 'onInvalid']),
+  durationFormat: new Set(['inputUnit', 'style', 'onInvalid']),
+  unitFormat: new Set(['unit', 'unitPath', 'unitVar', 'decimals', 'scale', 'thousandsSep', 'sep', 'onInvalid']),
+  emit: new Set([
+    'titleTemplate', 'titleWhenVar', 'titleFallbackTemplate', 'allowEmptyTitle',
+    'descriptionVar', 'descriptionTemplate', 'authorVar', 'authorTemplate', 'publishedTimeVar',
+    'templateMode', 'blockOrder',
+    'metaLine', 'metaLineItalic', 'metaItalicTemplate', 'metaItalicWhenVar',
+    'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
+    'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
+    'sections', 'appendCurrentMdDelta', 'codeByPath',
+    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'pagination',
+  ]),
+  bullet: new Set(['label', 'template', 'whenVar', 'unlessVar']),
+  kvTable: new Set([
+    'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
+  ]),
+  tableColumn: new Set([
+    'header', 'paths', 'template', 'fallbackVar', 'format',
+    'outcomesField', 'pricesField', 'defaultOutcomes', 'stripPrefix', 'code', 'sliceMax', 'strictHttpsLink',
+  ]),
+  treeComments: new Set(['childrenPath', 'authorPath', 'htmlTextPath', 'maxDepth', 'maxItems']),
+  section: new Set([
+    'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
+    'arrayPath', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
+    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
+    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'collectLinkVars', 'recordFields',
+    'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
+    'subsectionBodyVar', 'subsectionSubkeys',
+  ]),
+  appendDelta: new Set(['baseVar', 'minExtraChars']),
+  codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
+  pagination: new Set(['totalPath', 'nextCursorPath', 'cursorMode', 'idField']),
+};
+
+/**
+ * Bounded Levenshtein edit distance (`<= maxDist`). Returns `maxDist + 1` on early bailout.
+ */
+export function levenshteinWithin(a, b, maxDist = 3) {
+  const s = String(a ?? '');
+  const t = String(b ?? '');
+  if (s === t) return 0;
+  const n = s.length;
+  const m = t.length;
+  if (Math.abs(n - m) > maxDist || n > 128 || m > 128) return maxDist + 1;
+  if (n === 0) return m <= maxDist ? m : maxDist + 1;
+  if (m === 0) return n <= maxDist ? n : maxDist + 1;
+
+  let prev = new Uint16Array(m + 1);
+  let curr = new Uint16Array(m + 1);
+  for (let j = 0; j <= m; j++) prev[j] = j;
+
+  for (let i = 1; i <= n; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    const sc = s.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j++) {
+      const cost = sc === t.charCodeAt(j - 1) ? 0 : 1;
+      const del = prev[j] + 1;
+      const ins = curr[j - 1] + 1;
+      const sub = prev[j - 1] + cost;
+      const val = del < ins ? (del < sub ? del : sub) : ins < sub ? ins : sub;
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    const swap = prev;
+    prev = curr;
+    curr = swap;
+  }
+  return prev[m] <= maxDist ? prev[m] : maxDist + 1;
+}
+
+/**
+ * Suggests the closest valid schema key or enum value within `maxDist` (`<= 3`).
+ */
+export function suggestClosestToken(input, candidates, maxDist = 3) {
+  const raw = String(input ?? '');
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  const collapsed = lower.replace(/[_-]/g, '');
+
+  let best = null;
+  let bestScore = maxDist + 1;
+
+  for (const cand of candidates) {
+    if (cand === raw) continue;
+    if (cand.toLowerCase() === lower) {
+      return cand;
+    }
+    if (cand.toLowerCase().replace(/[_-]/g, '') === collapsed) {
+      best = cand;
+      bestScore = 1;
+      continue;
+    }
+    const dist = levenshteinWithin(lower, cand.toLowerCase(), maxDist);
+    if (dist < bestScore || (dist === bestScore && best !== null && cand < best)) {
+      best = cand;
+      bestScore = dist;
+    }
+  }
+  return bestScore <= maxDist ? best : null;
+}
+
+export function formatDidYouMean(input, candidates, maxDist = 3) {
+  const suggestion = suggestClosestToken(input, candidates, maxDist);
+  return suggestion ? ` (did you mean "${suggestion}"?)` : '';
+}
+
+/**
+ * Walks a `yaml` AST Document with `LineCounter` to map JSON pointer-style paths to 1-based `{ line, col }`.
+ */
+export function buildYamlAstLocationIndex(doc, lineCounter) {
+  const keyLocs = new Map();
+  const valLocs = new Map();
+  if (!doc?.contents || !lineCounter) return { keyLocs, valLocs };
+
+  const posOf = (node) => {
+    const off = Array.isArray(node?.range) ? node.range[0] : undefined;
+    if (typeof off !== 'number' || off < 0) return null;
+    try {
+      const pos = lineCounter.linePos(off);
+      if (pos && typeof pos.line === 'number' && typeof pos.col === 'number') {
+        return { line: pos.line, col: pos.col };
+      }
+    } catch {
+      // Ignore out-of-range offsets
+    }
+    return null;
+  };
+
+  const walk = (node, curPath) => {
+    if (!node || typeof node !== 'object') return;
+    const p = posOf(node);
+    if (p && curPath) valLocs.set(curPath, p);
+    if (isMap(node)) {
+      for (const pair of node.items) {
+        if (!isPair(pair)) continue;
+        const k = isScalar(pair.key) ? String(pair.key.value ?? '') : '';
+        if (!k) continue;
+        const childPath = curPath ? `${curPath}.${k}` : k;
+        const kp = posOf(pair.key);
+        if (kp) keyLocs.set(childPath, kp);
+        if (pair.value) {
+          const vp = posOf(pair.value);
+          if (vp) valLocs.set(childPath, vp);
+          walk(pair.value, childPath);
+        }
+      }
+    } else if (isSeq(node)) {
+      node.items.forEach((child, idx) => {
+        const childPath = `${curPath}[${idx}]`;
+        const cp = posOf(child);
+        if (cp) valLocs.set(childPath, cp);
+        walk(child, childPath);
+      });
+    }
+  };
+
+  walk(doc.contents, '');
+  return { keyLocs, valLocs };
+}
+
+export function formatLocPrefix(fileLabel, ctxPath, locIndex, keyName = null, preferValue = false) {
+  if (!locIndex) return ctxPath;
+  const relPath =
+    ctxPath === fileLabel
+      ? ''
+      : ctxPath.startsWith(`${fileLabel}.`)
+        ? ctxPath.slice(fileLabel.length + 1)
+        : ctxPath.startsWith(`${fileLabel}[`)
+          ? ctxPath.slice(fileLabel.length)
+          : '';
+  const lookupPath = keyName ? (relPath ? `${relPath}.${keyName}` : keyName) : relPath;
+  const hit = preferValue
+    ? locIndex.valLocs.get(lookupPath) ?? locIndex.keyLocs.get(lookupPath)
+    : (keyName ? locIndex.keyLocs.get(lookupPath) : null) ?? locIndex.valLocs.get(lookupPath) ?? locIndex.keyLocs.get(lookupPath);
+  if (hit) {
+    return `${fileLabel}:${hit.line}:${hit.col}`;
+  }
+  return ctxPath;
+}
+
+export function scopeDisplayName(fileLabel, ctxPath) {
+  if (ctxPath === fileLabel) return 'manifest root';
+  if (ctxPath.startsWith(`${fileLabel}.`)) return ctxPath.slice(fileLabel.length + 1);
+  return ctxPath;
+}
+
+function isAsciiPrintableStr(s) {
+  if (typeof s !== 'string' || s.length === 0) return false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x20 || c > 0x7e) return false;
+  }
+  return true;
+}
+
+/**
+ * Validates a `dsl: 2` (`dslV2`) Spec object against exact `internal/extract/dsl/types.go` keys and bounds.
+ */
+export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta = null) {
+  if (depth > 2) {
+    throw new Error(`${ctxPath}: dslV2 fallback/variant nesting exceeds max depth 2`);
+  }
+  assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.spec, ctxPath);
+  if (spec.dsl !== undefined && spec.dsl !== 2) {
+    throw new Error(`${ctxPath}.dsl: must be 2 when specified inside dslV2`);
+  }
+
+  if (spec.guard !== undefined) {
+    assertKeysFn(spec.guard, DSL_V2_SCHEMA_KEYS.guard, `${ctxPath}.guard`);
+    if (spec.guard.requireFieldEquals !== undefined) {
+      assertKeysFn(spec.guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.guard.requireFieldEquals`);
+    }
+    if (spec.guard.requireArrayItemField !== undefined) {
+      assertKeysFn(spec.guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.guard.requireArrayItemField`);
+    }
+  }
+
+  if (spec.variants !== undefined) {
+    if (!Array.isArray(spec.variants) || spec.variants.length > 8) {
+      throw new Error(`${ctxPath}.variants: must be an array of at most 8 variants`);
+    }
+    for (const [vi, v] of spec.variants.entries()) {
+      assertKeysFn(v, DSL_V2_SCHEMA_KEYS.variant, `${ctxPath}.variants[${vi}]`);
+      assertKeysFn(v.when, DSL_V2_SCHEMA_KEYS.shapePredicate, `${ctxPath}.variants[${vi}].when`);
+      if (v.when.pathEquals !== undefined) {
+        assertKeysFn(v.when.pathEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.variants[${vi}].when.pathEquals`);
+      }
+      if (v.when.paramEquals !== undefined) {
+        assertKeysFn(v.when.paramEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.variants[${vi}].when.paramEquals`);
+      }
+      validateDslV2Spec(v.extract, `${ctxPath}.variants[${vi}].extract`, assertKeysFn, depth + 1, meta);
+    }
+  }
+
+  const hasVariants = Array.isArray(spec.variants) && spec.variants.length > 0;
+  if (!hasVariants || (spec.source && spec.source.kind)) {
+    assertKeysFn(spec.source, DSL_V2_SCHEMA_KEYS.source, `${ctxPath}.source`);
+    if (typeof spec.source.kind !== 'string' || !DSL_V2_SOURCE_KINDS.has(spec.source.kind)) {
+      const hint = formatDidYouMean(spec.source?.kind, DSL_V2_SOURCE_KINDS);
+      const pfx = meta ? formatLocPrefix(meta.fileLabel, `${ctxPath}.source`, meta.locIndex, 'kind', true) : `${ctxPath}.source.kind`;
+      throw new Error(
+        `${pfx}: source.kind must be one of [${[...DSL_V2_SOURCE_KINDS].join(', ')}] (got "${String(spec.source?.kind)}")${hint}`,
+      );
+    }
+    if (spec.source.json !== undefined) {
+      assertKeysFn(spec.source.json, DSL_V2_SCHEMA_KEYS.jsonSource, `${ctxPath}.source.json`);
+      if (spec.source.json.findInArray !== undefined) {
+        assertKeysFn(spec.source.json.findInArray, DSL_V2_SCHEMA_KEYS.findInArray, `${ctxPath}.source.json.findInArray`);
+      }
+      if (spec.source.json.parallelArrays !== undefined) {
+        validateParallelArraysV2(spec.source.json.parallelArrays, `${ctxPath}.source.json.parallelArrays`, assertKeysFn);
+      }
+    }
+    if (spec.source.html !== undefined) {
+      assertKeysFn(spec.source.html, DSL_V2_SCHEMA_KEYS.htmlSource, `${ctxPath}.source.html`);
+      if (spec.source.html.selectAll !== undefined) {
+        for (const [sk, sv] of Object.entries(spec.source.html.selectAll)) {
+          assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.htmlSelectAll, `${ctxPath}.source.html.selectAll.${sk}`);
+          if (sv.maxItems !== undefined && (!Number.isInteger(sv.maxItems) || sv.maxItems < 0 || sv.maxItems > 500)) {
+            throw new Error(`${ctxPath}.source.html.selectAll.${sk}.maxItems: must be 0..500`);
+          }
+          for (const [fk, fv] of Object.entries(sv.fields ?? {})) {
+            assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}`);
+            if (fv.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAttr`);
+            if (fv.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAllText`);
+          }
+        }
+      }
+      if (spec.source.html.tables !== undefined) {
+        for (const [tk, tv] of Object.entries(spec.source.html.tables)) {
+          assertKeysFn(tv, DSL_V2_SCHEMA_KEYS.htmlTable, `${ctxPath}.source.html.tables.${tk}`);
+          if (tv.maxRows !== undefined && (!Number.isInteger(tv.maxRows) || tv.maxRows < 0 || tv.maxRows > 500)) {
+            throw new Error(`${ctxPath}.source.html.tables.${tk}.maxRows: must be 0..500`);
+          }
+          if (tv.maxCols !== undefined && (!Number.isInteger(tv.maxCols) || tv.maxCols < 0 || tv.maxCols > 32)) {
+            throw new Error(`${ctxPath}.source.html.tables.${tk}.maxCols: must be 0..32`);
+          }
+        }
+      }
+      if (spec.source.html.dlKv !== undefined) {
+        for (const [dk, dv] of Object.entries(spec.source.html.dlKv)) {
+          assertKeysFn(dv, DSL_V2_SCHEMA_KEYS.htmlDlKv, `${ctxPath}.source.html.dlKv.${dk}`);
+        }
+      }
+    }
+    if (spec.source.hydration !== undefined) {
+      assertKeysFn(spec.source.hydration, DSL_V2_SCHEMA_KEYS.hydrationSource, `${ctxPath}.source.hydration`);
+      if (spec.source.hydration.maxBytes !== undefined && (!Number.isInteger(spec.source.hydration.maxBytes) || spec.source.hydration.maxBytes < 0 || spec.source.hydration.maxBytes > 512 * 1024)) {
+        throw new Error(`${ctxPath}.source.hydration.maxBytes: must be 0..524288`);
+      }
+      if (spec.source.hydration.maxDepth !== undefined && (!Number.isInteger(spec.source.hydration.maxDepth) || spec.source.hydration.maxDepth < 0 || spec.source.hydration.maxDepth > 24)) {
+        throw new Error(`${ctxPath}.source.hydration.maxDepth: must be 0..24`);
+      }
+    }
+    if (spec.source.xml !== undefined) {
+      assertKeysFn(spec.source.xml, DSL_V2_SCHEMA_KEYS.xmlSource, `${ctxPath}.source.xml`);
+      if (spec.source.xml.maxItems !== undefined && (!Number.isInteger(spec.source.xml.maxItems) || spec.source.xml.maxItems < 0 || spec.source.xml.maxItems > 1000)) {
+        throw new Error(`${ctxPath}.source.xml.maxItems: must be 0..1000`);
+      }
+      for (const [xfk, xfv] of Object.entries(spec.source.xml.fields ?? {})) {
+        assertKeysFn(xfv, DSL_V2_SCHEMA_KEYS.xmlField, `${ctxPath}.source.xml.fields.${xfk}`);
+      }
+    }
+    if (spec.source.delimited !== undefined) {
+      assertKeysFn(spec.source.delimited, DSL_V2_SCHEMA_KEYS.delimitedSource, `${ctxPath}.source.delimited`);
+      if (spec.source.delimited.maxRows !== undefined && (!Number.isInteger(spec.source.delimited.maxRows) || spec.source.delimited.maxRows < 0 || spec.source.delimited.maxRows > 1000)) {
+        throw new Error(`${ctxPath}.source.delimited.maxRows: must be 0..1000`);
+      }
+    }
+    if (spec.source.text !== undefined) {
+      assertKeysFn(spec.source.text, DSL_V2_SCHEMA_KEYS.textSource, `${ctxPath}.source.text`);
+    }
+  }
+
+  if (spec.collections !== undefined) {
+    for (const [ck, cv] of Object.entries(spec.collections)) {
+      assertKeysFn(cv, DSL_V2_SCHEMA_KEYS.collection, `${ctxPath}.collections.${ck}`);
+      if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
+        throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
+      }
+      if (cv.parallelArrays !== undefined) {
+        validateParallelArraysV2(cv.parallelArrays, `${ctxPath}.collections.${ck}.parallelArrays`, assertKeysFn);
+      }
+      if (cv.filter !== undefined) validateFilterV2(cv.filter, `${ctxPath}.collections.${ck}.filter`, assertKeysFn, meta);
+      if (cv.dedupeBy !== undefined) assertKeysFn(cv.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${ctxPath}.collections.${ck}.dedupeBy`);
+      for (const [si, sk] of (cv.sort ?? []).entries()) {
+        assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${ctxPath}.collections.${ck}.sort[${si}]`);
+      }
+    }
+  }
+
+  if (spec.vars !== undefined) {
+    for (const [vk, vv] of Object.entries(spec.vars)) {
+      validateDslV2Var(vv, `${ctxPath}.vars.${vk}`, assertKeysFn, meta);
+    }
+  }
+
+  if (spec.emit !== undefined) {
+    validateDslV2Emit(spec.emit, `${ctxPath}.emit`, assertKeysFn, meta);
+  } else if (!hasVariants) {
+    throw new Error(`${ctxPath}.emit: required when variants is empty`);
+  }
+
+  if (spec.fallback !== undefined) {
+    validateDslV2Spec(spec.fallback, `${ctxPath}.fallback`, assertKeysFn, depth + 1, meta);
+  }
+}
+
+function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {
+  assertKeysFn(pa, DSL_V2_SCHEMA_KEYS.parallelArrays, ctxPath);
+  if (pa.maxItems !== undefined && (!Number.isInteger(pa.maxItems) || pa.maxItems < 0 || pa.maxItems > 2000)) {
+    throw new Error(`${ctxPath}.maxItems: must be 0..2000`);
+  }
+  if (pa.priorityFilterAfter !== undefined) {
+    assertKeysFn(pa.priorityFilterAfter, DSL_V2_SCHEMA_KEYS.priorityFilterAfter, `${ctxPath}.priorityFilterAfter`);
+  }
+}
+
+function validateConditionV2(cond, ctxPath, assertKeysFn, meta) {
+  assertKeysFn(cond, DSL_V2_SCHEMA_KEYS.condition, ctxPath);
+  if (typeof cond.op !== 'string' || !DSL_V2_CONDITION_OPS.has(cond.op)) {
+    const hint = formatDidYouMean(cond.op, DSL_V2_CONDITION_OPS);
+    const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'op', true) : `${ctxPath}.op`;
+    throw new Error(`${pfx}: condition op must be one of [${[...DSL_V2_CONDITION_OPS].join(', ')}] (got "${String(cond.op)}")${hint}`);
+  }
+}
+
+function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
+  assertKeysFn(flt, DSL_V2_SCHEMA_KEYS.filter, ctxPath);
+  for (const [i, c] of (flt.all ?? []).entries()) validateConditionV2(c, `${ctxPath}.all[${i}]`, assertKeysFn, meta);
+  for (const [i, c] of (flt.any ?? []).entries()) validateConditionV2(c, `${ctxPath}.any[${i}]`, assertKeysFn, meta);
+  if (flt.excludeFieldPrefix !== undefined) assertKeysFn(flt.excludeFieldPrefix, DSL_V2_SCHEMA_KEYS.fieldPrefixFilter, `${ctxPath}.excludeFieldPrefix`);
+  if (flt.excludeFieldSuffixes !== undefined) assertKeysFn(flt.excludeFieldSuffixes, DSL_V2_SCHEMA_KEYS.fieldSuffixesFilter, `${ctxPath}.excludeFieldSuffixes`);
+  if (flt.tagFilterParam !== undefined) assertKeysFn(flt.tagFilterParam, DSL_V2_SCHEMA_KEYS.tagFilterParam, `${ctxPath}.tagFilterParam`);
+}
+
+function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
+  assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.dynamicKeyPath !== undefined) assertKeysFn(v.dynamicKeyPath, DSL_V2_SCHEMA_KEYS.dynamicKeyPath, `${ctxPath}.dynamicKeyPath`);
+  if (v.nestedSubValues !== undefined) assertKeysFn(v.nestedSubValues, DSL_V2_SCHEMA_KEYS.nestedSubValues, `${ctxPath}.nestedSubValues`);
+  if (v.findInArrayLang !== undefined) assertKeysFn(v.findInArrayLang, DSL_V2_SCHEMA_KEYS.findLang, `${ctxPath}.findInArrayLang`);
+  if (v.preferWhere !== undefined) assertKeysFn(v.preferWhere, DSL_V2_SCHEMA_KEYS.preferWhere, `${ctxPath}.preferWhere`);
+  if (v.cssAttr !== undefined) assertKeysFn(v.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.cssAttr`);
+  if (v.cssAllText !== undefined) assertKeysFn(v.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.cssAllText`);
+  if (v.regexExtract !== undefined) assertKeysFn(v.regexExtract, DSL_V2_SCHEMA_KEYS.regexExtract, `${ctxPath}.regexExtract`);
+  if (v.subFieldsJoin !== undefined) assertKeysFn(v.subFieldsJoin, DSL_V2_SCHEMA_KEYS.subFieldsJoin, `${ctxPath}.subFieldsJoin`);
+
+  if (v.steps !== undefined) {
+    if (!Array.isArray(v.steps) || v.steps.length > 16) {
+      throw new Error(`${ctxPath}.steps: must be an array of at most 16 steps`);
+    }
+    for (const [si, st] of v.steps.entries()) {
+      const sPath = `${ctxPath}.steps[${si}]`;
+      assertKeysFn(st, DSL_V2_SCHEMA_KEYS.step, sPath);
+      if (typeof st.op !== 'string' || !DSL_V2_STEP_OPS.has(st.op)) {
+        const hint = formatDidYouMean(st.op, DSL_V2_STEP_OPS);
+        const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
+        throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
+      }
+      if (st.map !== undefined && Object.keys(st.map).length > 256) {
+        throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
+      }
+      if (st.when !== undefined) validateConditionV2(st.when, `${sPath}.when`, assertKeysFn, meta);
+      if (st.date !== undefined) assertKeysFn(st.date, DSL_V2_SCHEMA_KEYS.dateFormat, `${sPath}.date`);
+      if (st.currency !== undefined) assertKeysFn(st.currency, DSL_V2_SCHEMA_KEYS.currencyFormat, `${sPath}.currency`);
+      if (st.number !== undefined) assertKeysFn(st.number, DSL_V2_SCHEMA_KEYS.numberFormat, `${sPath}.number`);
+      if (st.bytes !== undefined) assertKeysFn(st.bytes, DSL_V2_SCHEMA_KEYS.bytesFormat, `${sPath}.bytes`);
+      if (st.duration !== undefined) assertKeysFn(st.duration, DSL_V2_SCHEMA_KEYS.durationFormat, `${sPath}.duration`);
+      if (st.unit !== undefined) assertKeysFn(st.unit, DSL_V2_SCHEMA_KEYS.unitFormat, `${sPath}.unit`);
+    }
+  }
+}
+
+function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
+  assertKeysFn(emit, DSL_V2_SCHEMA_KEYS.emit, ctxPath);
+  for (const [i, ml] of (emit.metaLine ?? []).entries()) {
+    assertKeysFn(ml, DSL_V2_SCHEMA_KEYS.bullet, `${ctxPath}.metaLine[${i}]`);
+    if (typeof ml.label === 'string' && /[{}]/.test(ml.label)) {
+      throw new Error(`${ctxPath}.metaLine[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
+  }
+  for (const [i, b] of (emit.bullets ?? []).entries()) {
+    assertKeysFn(b, DSL_V2_SCHEMA_KEYS.bullet, `${ctxPath}.bullets[${i}]`);
+    if (typeof b.label === 'string' && /[{}]/.test(b.label)) {
+      throw new Error(`${ctxPath}.bullets[${i}].label: template variables ({...}) are forbidden in labels`);
+    }
+  }
+  for (const [i, kv] of (emit.kvTables ?? []).entries()) {
+    assertKeysFn(kv, DSL_V2_SCHEMA_KEYS.kvTable, `${ctxPath}.kvTables[${i}]`);
+  }
+  for (const [i, sec] of (emit.sections ?? []).entries()) {
+    const secPath = `${ctxPath}.sections[${i}]`;
+    assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
+    if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
+      throw new Error(`${secPath}.limit: must be 0..2000`);
+    }
+    if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
+    if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
+    if (sec.parallelArrays !== undefined) validateParallelArraysV2(sec.parallelArrays, `${secPath}.parallelArrays`, assertKeysFn);
+    if (sec.filter !== undefined) validateFilterV2(sec.filter, `${secPath}.filter`, assertKeysFn, meta);
+    if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
+    for (const [si, sk] of (sec.sort ?? []).entries()) {
+      assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${secPath}.sort[${si}]`);
+    }
+    if (sec.groupBy !== undefined) {
+      assertKeysFn(sec.groupBy, DSL_V2_SCHEMA_KEYS.groupBy, `${secPath}.groupBy`);
+      if (sec.groupBy.maxGroups !== undefined && (!Number.isInteger(sec.groupBy.maxGroups) || sec.groupBy.maxGroups < 0 || sec.groupBy.maxGroups > 50)) {
+        throw new Error(`${secPath}.groupBy.maxGroups: must be 0..50`);
+      }
+    }
+    for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
+      validateDslV2Var(ivv, `${secPath}.itemVars.${ivk}`, assertKeysFn, meta);
+    }
+    for (const [ci, col] of (sec.columns ?? []).entries()) {
+      assertKeysFn(col, DSL_V2_SCHEMA_KEYS.tableColumn, `${secPath}.columns[${ci}]`);
+    }
+  }
+  if (emit.appendCurrentMdDelta !== undefined) {
+    assertKeysFn(emit.appendCurrentMdDelta, DSL_V2_SCHEMA_KEYS.appendDelta, `${ctxPath}.appendCurrentMdDelta`);
+  }
+  if (emit.codeByPath !== undefined) {
+    assertKeysFn(emit.codeByPath, DSL_V2_SCHEMA_KEYS.codeByPath, `${ctxPath}.codeByPath`);
+  }
+  if (emit.pagination !== undefined) {
+    assertKeysFn(emit.pagination, DSL_V2_SCHEMA_KEYS.pagination, `${ctxPath}.pagination`);
+  }
+}
+
+/**
+ * Validates route-level `uses`, `params`, and `justification` against disk layout and registered legacy/engine modes.
+ */
+export function validateRouteUsesSpec({
+  uses,
+  params,
+  justification,
+  isHtml,
+  twinKind,
+  ctxPath,
+  validHtmlModes,
+  repoRoot,
+  manifestCategory,
+  manifestId,
+  meta,
+}) {
+  const m = VALID_USES_RE.exec(String(uses ?? ''));
+  if (!m) {
+    const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'uses') : `${ctxPath}.uses`;
+    throw new Error(
+      `${pfx}: invalid uses "${String(uses)}" — must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$`,
+    );
+  }
+  const [, prefix, targetName] = m;
+
+  if (params !== undefined) {
+    if (!params || typeof params !== 'object' || Array.isArray(params)) {
+      throw new Error(`${ctxPath}.params: must be string map`);
+    }
+    const entries = Object.entries(params);
+    if (entries.length > 16) throw new Error(`${ctxPath}.params: exceeds 16 entries`);
+    for (const [pk, pv] of entries) {
+      if (!isAsciiPrintableStr(pk) || pk.length > 64 || typeof pv !== 'string' || pv.length > 512) {
+        throw new Error(`${ctxPath}.params["${pk}"]: must be printable ASCII string (key <= 64, val <= 512)`);
+      }
+    }
+  }
+
+  if (justification !== undefined && (typeof justification !== 'string' || !isAsciiPrintableStr(justification.trim()) || justification.length > 512)) {
+    throw new Error(`${ctxPath}.justification: must be a non-empty printable ASCII string <= 512 chars`);
+  }
+
+  if (prefix === 'legacy') {
+    if (isHtml) {
+      let modeCand = targetName;
+      if (targetName.startsWith('htmlMode:')) {
+        modeCand = targetName.slice('htmlMode:'.length);
+      } else if (targetName.includes(':')) {
+        throw new Error(`${ctxPath}.uses: unsupported legacy HTML kind in "${uses}" (expected legacy/<html_mode>)`);
+      }
+      if (PURE_DATA_HTML_MODES.has(modeCand)) {
+        throw new Error(`${ctxPath}.uses: pure-data HTML mode "${modeCand}" must be set via mode: "${modeCand}" rather than uses`);
+      }
+      if (!validHtmlModes.has(modeCand) && !VALID_UNIVERSAL_ENGINES.has(modeCand)) {
+        const hint = formatDidYouMean(modeCand, [...validHtmlModes].filter((x) => !PURE_DATA_HTML_MODES.has(x)));
+        throw new Error(`${ctxPath}.uses: unknown legacy HTML formatter mode "${modeCand}" in "${uses}"${hint}`);
+      }
+      return;
+    }
+
+    // Twin legacy resolution
+    if (targetName.includes(':')) {
+      const [kindPart, modePart] = targetName.split(':', 2);
+      if (kindPart === 'commerceMode') {
+        if (!VALID_COMMERCE_MODES.has(modePart)) {
+          throw new Error(`${ctxPath}.uses: unknown legacy commerceMode "${modePart}"${formatDidYouMean(modePart, VALID_COMMERCE_MODES)}`);
+        }
+        return;
+      }
+      if (kindPart === 'jsonMode') {
+        if (!VALID_JSON_MODES.has(modePart)) {
+          throw new Error(`${ctxPath}.uses: unknown legacy jsonMode "${modePart}"${formatDidYouMean(modePart, VALID_JSON_MODES)}`);
+        }
+        return;
+      }
+      if (kindPart === 'textMode') {
+        if (!VALID_TEXT_MODES.has(modePart)) {
+          throw new Error(`${ctxPath}.uses: unknown legacy textMode "${modePart}"${formatDidYouMean(modePart, VALID_TEXT_MODES)}`);
+        }
+        return;
+      }
+      throw new Error(`${ctxPath}.uses: unsupported legacy kind "${kindPart}" in "${uses}"`);
+    }
+
+    const allTwinModes = new Set([...VALID_COMMERCE_MODES, ...VALID_JSON_MODES, ...VALID_TEXT_MODES]);
+    if (!allTwinModes.has(targetName)) {
+      throw new Error(`${ctxPath}.uses: unknown legacy twin formatter mode "${targetName}" in "${uses}"${formatDidYouMean(targetName, allTwinModes)}`);
+    }
+    return;
+  }
+
+  // Non-legacy (`shared/...`, `engines/...`, `self/...`) requires non-empty justification
+  if (typeof justification !== 'string' || !justification.trim()) {
+    throw new Error(`${ctxPath}.uses: "${uses}" requires a non-empty justification explaining why DSL v2 cannot express it`);
+  }
+
+  if (repoRoot) {
+    if (prefix === 'shared') {
+      const fmtName = targetName.split(':')[0];
+      const sharedDir = join(repoRoot, 'internal', 'extract', 'formatters', fmtName);
+      if (!existsSync(sharedDir)) {
+        throw new Error(`${ctxPath}.uses: shared formatter directory "internal/extract/formatters/${fmtName}" does not exist on disk`);
+      }
+    } else if (prefix === 'engines') {
+      const engName = targetName.split(':')[0];
+      const engineDir = join(repoRoot, 'internal', 'extract', 'engines', engName);
+      if (!existsSync(engineDir) && !VALID_UNIVERSAL_ENGINES.has(engName)) {
+        throw new Error(
+          `${ctxPath}.uses: engine "${engName}" neither exists at "internal/extract/engines/${engName}" nor matches a registered universal engine`,
+        );
+      }
+    } else if (prefix === 'self' && manifestCategory && manifestId) {
+      const selfFile = join(repoRoot, 'internal', 'extract', 'adapters', manifestCategory, manifestId, 'formatter.go');
+      // Only enforce formatter.go existence when the adapter directory itself exists on disk
+      const selfDir = join(repoRoot, 'internal', 'extract', 'adapters', manifestCategory, manifestId);
+      if (existsSync(selfDir) && !existsSync(selfFile)) {
+        throw new Error(
+          `${ctxPath}.uses: "${uses}" requires "internal/extract/adapters/${manifestCategory}/${manifestId}/formatter.go" on disk`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Loads Go entry-point metadata from `docs/adapters/INVENTORY.json` indexed by `${kind}:${mode}` and `${mode}`.
+ */
+export function loadInventoryIndex(repoRoot) {
+  const byKey = new Map();
+  const byMode = new Map();
+  if (!repoRoot) return { byKey, byMode };
+  const invPath = join(repoRoot, 'docs', 'adapters', 'INVENTORY.json');
+  if (!existsSync(invPath)) return { byKey, byMode };
+  try {
+    const parsed = JSON.parse(readFileSync(invPath, 'utf8'));
+    for (const ep of parsed.entryPoints ?? []) {
+      byKey.set(ep.id, ep);
+      if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
+    }
+  } catch {
+    // Ignore missing or unreadable inventory in minimal environments
+  }
+  return { byKey, byMode };
+}
+
+function summarizeMatchPatternForReadme(match) {
+  if (!match || typeof match !== 'object') return '`*`';
+  if (Array.isArray(match.anyOf) && match.anyOf.length > 0) {
+    return match.anyOf.map((m) => summarizeMatchPatternForReadme(m)).join(' \\| ');
+  }
+  const parts = [];
+  if (Array.isArray(match.hosts) && match.hosts.length > 0) {
+    parts.push(`hosts: \`${match.hosts.join(', ')}\``);
+  }
+  if (match.hostSubdomain?.suffix) {
+    parts.push(`host: \`*${match.hostSubdomain.suffix}\``);
+  }
+  if (match.pathPrefix) parts.push(`prefix: \`${match.pathPrefix}\``);
+  if (Array.isArray(match.pathEquals) && match.pathEquals.length > 0) {
+    parts.push(`equals: \`${match.pathEquals.join(', ')}\``);
+  }
+  if (Array.isArray(match.pathSegments) && match.pathSegments.length > 0) {
+    const segStr = match.pathSegments
+      .map((s) => (typeof s === 'string' ? s : `{${s.param}${s.greedy ? '...' : s.optional ? '?' : ''}}`))
+      .join('/');
+    parts.push(`\`/${segStr}\``);
+  }
+  if (match.splitOnSegment?.delimiter) {
+    parts.push(`split: \`${match.splitOnSegment.delimiter}\``);
+  }
+  if (match.scanSegment?.param) {
+    parts.push(`scan: \`{${match.scanSegment.param}}\``);
+  }
+  if (Array.isArray(match.queryParams) && match.queryParams.length > 0) {
+    const qNames = match.queryParams.map((q) => q.name || (q.names ?? [])[0] || q.param).join(', ');
+    parts.push(`query: \`${qNames}\``);
+  }
+  return parts.length > 0 ? parts.join(', ') : '`*`';
+}
+
+function resolveInventoryEntryForRoute(stage, route, invIndex) {
+  const uses = typeof route.uses === 'string' ? route.uses.trim() : '';
+  if (uses.startsWith('legacy/')) {
+    const raw = uses.slice('legacy/'.length);
+    if (raw.includes(':')) {
+      return invIndex.byKey.get(raw) ?? null;
+    }
+    if (stage === 'html') {
+      return invIndex.byKey.get(`htmlMode:${raw}`) ?? invIndex.byMode.get(raw) ?? null;
+    }
+    if (raw === 'web_compat_json') {
+      const k = route.twin?.kind === 'text' ? 'textMode:web_compat_json' : 'jsonMode:web_compat_json';
+      return invIndex.byKey.get(k) ?? null;
+    }
+    return (
+      invIndex.byKey.get(`commerceMode:${raw}`) ??
+      invIndex.byKey.get(`jsonMode:${raw}`) ??
+      invIndex.byKey.get(`textMode:${raw}`) ??
+      invIndex.byMode.get(raw) ??
+      null
+    );
+  }
+  if (stage === 'twin' && route.extract) {
+    if (route.extract.commerceMode) return invIndex.byKey.get(`commerceMode:${route.extract.commerceMode}`) ?? null;
+    if (route.extract.jsonMode) return invIndex.byKey.get(`jsonMode:${route.extract.jsonMode}`) ?? null;
+    if (route.extract.textMode) return invIndex.byKey.get(`textMode:${route.extract.textMode}`) ?? null;
+    if (route.extract.icimsPortal) return invIndex.byKey.get('textMode:icimsPortal') ?? null;
+  }
+  if (stage === 'html' && route.mode && !PURE_DATA_HTML_MODES.has(route.mode)) {
+    return invIndex.byKey.get(`htmlMode:${route.mode}`) ?? null;
+  }
+  return null;
+}
+
+/**
+ * Deterministically renders `internal/extract/adapters/<category>/<id>/README.md`.
+ */
+export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}) {
+  const resolvedInv = invIndex ?? loadInventoryIndex(repoRoot);
+  const adapterRelDir = `internal/extract/adapters/${manifest.category}/${manifest.id}`;
+
+  const twinRoutes =
+    Array.isArray(manifest.routes) && manifest.routes.length > 0
+      ? manifest.routes
+      : manifest.match && manifest.twin
+        ? [
+            {
+              match: manifest.match,
+              twin: manifest.twin,
+              ...(manifest.extract ? { extract: manifest.extract } : {}),
+              ...(manifest.dslV2 ? { dslV2: manifest.dslV2 } : {}),
+              ...(manifest.uses ? { uses: manifest.uses } : {}),
+              ...(manifest.params ? { params: manifest.params } : {}),
+              ...(manifest.justification ? { justification: manifest.justification } : {}),
+            },
+          ]
+        : [];
+  const htmlRoutes = Array.isArray(manifest.htmlRoutes) ? manifest.htmlRoutes : [];
+
+  const routeRows = [];
+  let hasGoRoute = false;
+
+  twinRoutes.forEach((r, idx) => {
+    const routeId = r.twin?.id || (twinRoutes.length === 1 ? manifest.id : `${manifest.id}#twin-${idx}`);
+    const matchDesc = summarizeMatchPatternForReadme(r.match);
+    const ep = resolveInventoryEntryForRoute('twin', r, resolvedInv);
+    const isGo = Boolean(
+      r.uses ||
+        r.extract?.commerceMode ||
+        r.extract?.jsonMode ||
+        r.extract?.textMode ||
+        r.extract?.icimsPortal,
+    );
+    if (isGo) hasGoRoute = true;
+
+    let implCell;
+    let notesCell = '-';
+    if (!isGo) {
+      const ver = r.dslV2 || manifest.dsl === 2 ? 'DSL v2' : 'DSL v1';
+      implCell = `Pure Data (\`${ver}\`, \`${r.twin?.kind ?? 'json'}\` twin)`;
+    } else {
+      const usesLabel =
+        r.uses ||
+        `legacy/${r.extract?.commerceMode || r.extract?.jsonMode || r.extract?.textMode || 'icimsPortal'}`;
+      if (ep?.file && ep?.startLine) {
+        const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
+        const shortFn = String(ep.function ?? usesLabel).split('.').pop();
+        implCell = `\`${usesLabel}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
+      } else {
+        implCell = `\`${usesLabel}\``;
+      }
+      const notes = [];
+      if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
+        notes.push(`Migrate me: \`${ep.expressibility}\``);
+      } else if (ep?.expressibility) {
+        notes.push(`\`${ep.expressibility}\``);
+      }
+      if (r.justification) notes.push(r.justification);
+      if (notes.length > 0) notesCell = notes.join(' — ');
+    }
+    routeRows.push(`| \`twin\` | \`${routeId}\` | ${matchDesc} | ${implCell} | ${notesCell} |`);
+  });
+
+  htmlRoutes.forEach((hr, idx) => {
+    const routeId = hr.id || (htmlRoutes.length === 1 ? manifest.id : `${manifest.id}#html-${idx}`);
+    const matchDesc = summarizeMatchPatternForReadme(hr.match);
+    const ep = resolveInventoryEntryForRoute('html', hr, resolvedInv);
+    const isPure = !hr.uses && PURE_DATA_HTML_MODES.has(hr.mode) && !(hr.mode === 'embedded_json' && (hr.extract?.commerceMode || hr.extract?.jsonMode || hr.extract?.textMode || hr.extract?.icimsPortal));
+    if (!isPure) hasGoRoute = true;
+
+    let implCell;
+    let notesCell = '-';
+    if (isPure) {
+      const ver = hr.mode === 'dsl_v2' || hr.dslV2 || manifest.dsl === 2 ? 'DSL v2' : `DSL v1 \`${hr.mode}\``;
+      implCell = `Pure Data (${ver})`;
+    } else {
+      const usesLabel = hr.uses || `legacy/${hr.mode}`;
+      if (ep?.file && ep?.startLine) {
+        const relTarget = posix.relative(adapterRelDir, ep.file.replace(/\\/g, '/'));
+        const shortFn = String(ep.function ?? usesLabel).split('.').pop();
+        implCell = `\`${usesLabel}\` ([${shortFn}](${relTarget}#L${ep.startLine}-L${ep.endLine || ep.startLine}))`;
+      } else {
+        implCell = `\`${usesLabel}\``;
+      }
+      const notes = [];
+      if (ep?.expressibility && (ep.expressibility === 'already-expressible' || ep.expressibility.startsWith('needs-primitive:'))) {
+        notes.push(`Migrate me: \`${ep.expressibility}\``);
+      } else if (ep?.expressibility) {
+        notes.push(`\`${ep.expressibility}\``);
+      }
+      if (hr.justification) notes.push(hr.justification);
+      if (notes.length > 0) notesCell = notes.join(' — ');
+    }
+    routeRows.push(`| \`html\` | \`${routeId}\` | ${matchDesc} | ${implCell} | ${notesCell} |`);
+  });
+
+  const tierBadge = hasGoRoute ? 'Go-Backed' : 'Pure Data (YAML DSL)';
+  const authMode = manifest.auth_mode || 'pub';
+
+  const fixtureItems = [];
+  if (repoRoot) {
+    const colocatedFixturesDir = join(repoRoot, 'internal', 'extract', 'adapters', manifest.category, manifest.id, 'fixtures');
+    if (existsSync(colocatedFixturesDir)) {
+      for (const f of readdirSync(colocatedFixturesDir).filter((n) => n.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+        fixtureItems.push(`- [\`fixtures/${f}\`](./fixtures/${f})`);
+      }
+    }
+    const legacyFixture = join(repoRoot, 'hub', 'test', 'fixtures', 'adapters', `${manifest.id}.json`);
+    if (fixtureItems.length === 0 && existsSync(legacyFixture)) {
+      const relLegacy = posix.relative(adapterRelDir, `hub/test/fixtures/adapters/${manifest.id}.json`);
+      fixtureItems.push(`- [\`hub/test/fixtures/adapters/${manifest.id}.json\`](${relLegacy})`);
+    }
+  }
+
+  const lines = [
+    '<!-- GENERATED BY npm run adapter:compile — DO NOT EDIT MANUALLY -->',
+    `# ${manifest.name} (\`${manifest.id}\`)`,
+    '',
+    manifest.description,
+    '',
+    `- **ID:** \`${manifest.id}\``,
+    `- **Category:** \`${manifest.category}\``,
+    `- **Tier:** **${tierBadge}**`,
+    `- **Auth Mode:** \`${authMode}\``,
+    ...(manifest.universalEngine ? ['- **Universal Engine:** `true`'] : []),
+    `- **Domains:** ${manifest.domains.map((d) => `\`${d}\``).join(', ')}`,
+    '',
+    '## Example URLs',
+    '',
+    ...manifest.exampleUrls.map((u) => `- \`${u}\``),
+    '',
+    '## Routes',
+    '',
+    '| Stage | Route ID | Match | Implementation | Notes |',
+    '|---|---|---|---|---|',
+    ...(routeRows.length > 0 ? routeRows : ['| `-` | `-` | `-` | Catalog / metadata only | - |']),
+    '',
+    '## Fixtures & Testing',
+    '',
+    ...(fixtureItems.length > 0 ? fixtureItems : ['- *(No recorded fixtures yet — record one with `--record` below)*']),
+    '',
+    '```bash',
+    `npm --prefix hub run adapter:test -- ${manifest.id}`,
+    `./edgefetch adapter-where ${manifest.exampleUrls[0]}`,
+    '```',
+    '',
+  ];
+
+  return lines.join('\n');
+}
+
+/**
+ * Generates the deterministic Draft 2020-12 JSON Schema for `docs/adapters/adapter.schema.json`.
+ */
+export function generateAdapterSchemaObject({
+  validCategories,
+  validAuthModes,
+  validCatalogPlatforms,
+  validHtmlModes,
+  schemaKeys,
+}) {
+  const propsFromSet = (keySet, overrides = {}) => {
+    const out = {};
+    for (const k of [...keySet].sort((a, b) => a.localeCompare(b))) {
+      out[k] = overrides[k] ?? {};
+    }
+    return out;
+  };
+
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://edgefetch.dev/schemas/adapter.schema.json',
+    title: 'EdgeFetch Declarative Site Adapter Manifest',
+    description:
+      'Schema for EdgeFetch declarative site adapter manifests (`internal/extract/adapters/<category>/<id>/adapter.yaml` and `internal/extract/manifests/*.yaml`). Supports DSL v1, bounded 3-stage DSL v2 (`dsl: 2`), and explicit route-level Go formatter `uses:` references.',
+    type: 'object',
+    additionalProperties: false,
+    required: ['id', 'name', 'category', 'description', 'domains', 'exampleUrls'],
+    properties: propsFromSet(schemaKeys.manifest, {
+      id: {
+        type: 'string',
+        pattern: '^[a-z0-9][a-z0-9_-]{0,63}$',
+        description: 'Unique lowercase kebab-case adapter identifier.',
+      },
+      name: {
+        type: 'string',
+        minLength: 2,
+        description: 'Human-readable site or platform title.',
+      },
+      category: {
+        type: 'string',
+        enum: [...validCategories].sort((a, b) => a.localeCompare(b)),
+        description: 'Adapter category directory.',
+      },
+      description: {
+        type: 'string',
+        minLength: 10,
+        description: 'Concise summary of what structured data this adapter extracts.',
+      },
+      domains: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', minLength: 1 },
+        description: 'Exact public hostnames or allowlisted platform wildcards claimed by this adapter.',
+      },
+      universalEngine: { type: 'boolean' },
+      hashRoutes: { type: 'boolean' },
+      exampleUrls: {
+        type: 'array',
+        minItems: 1,
+        items: { type: 'string', pattern: '^https://' },
+        description: 'Representative public https:// URLs exercised by adapter:test.',
+      },
+      auth_mode: {
+        type: 'string',
+        enum: [...validAuthModes].sort((a, b) => a.localeCompare(b)),
+      },
+      requires_page_key_opt_in: { type: 'boolean' },
+      user_agent_profile: { type: 'string', maxLength: 128 },
+      min_interval_ms: { type: 'integer', minimum: 0, maximum: 604800000 },
+      max_cache_ttl_ms: { type: 'integer', minimum: 0, maximum: 604800000 },
+      max_concurrent: { type: 'integer', minimum: 0, maximum: 100 },
+      strict_robots: { type: 'boolean' },
+      detect_only: { $ref: '#/$defs/DetectOnlySpec' },
+      dsl: {
+        type: 'integer',
+        enum: [1, 2],
+        description: 'Adapter DSL version (`1` legacy default, `2` bounded 3-stage DSL v2).',
+      },
+      dslV2: { $ref: '#/$defs/DslV2Spec' },
+      uses: { $ref: '#/$defs/RouteUsesRef' },
+      params: { $ref: '#/$defs/RouteUsesParams' },
+      justification: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 512,
+        description: 'Required justification for non-legacy Go formatters (`self/...`, `shared/...`, `engines/...`).',
+      },
+      match: { $ref: '#/$defs/MatchSpec' },
+      twin: { $ref: '#/$defs/TwinSpec' },
+      extract: { $ref: '#/$defs/ExtractSpecV1' },
+      routes: {
+        type: 'array',
+        items: { $ref: '#/$defs/RouteSpec' },
+      },
+      htmlRoutes: {
+        type: 'array',
+        items: { $ref: '#/$defs/HtmlRouteSpec' },
+      },
+      catalog: { $ref: '#/$defs/CatalogSpec' },
+    }),
+    $defs: {
+      RouteUsesRef: {
+        type: 'string',
+        pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$',
+        description:
+          'Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`.',
+      },
+      RouteUsesParams: {
+        type: 'object',
+        maxProperties: 16,
+        additionalProperties: { type: 'string', maxLength: 512 },
+      },
+      Charset: {
+        type: 'string',
+        enum: [...VALID_CHARSETS].sort((a, b) => a.localeCompare(b)),
+      },
+      ParamTransform: {
+        type: 'string',
+        enum: [...VALID_PARAM_TRANSFORMS].sort((a, b) => a.localeCompare(b)),
+      },
+      DetectOnlySpec: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(schemaKeys.detectOnly, {
+          official_api: { type: 'string' },
+          recommended_mcp: { type: 'string' },
+          handoff_adapter: { type: 'string' },
+          allow_json_ld_fallback: { type: 'boolean' },
+          reason: { type: 'string' },
+          guidance: { type: 'string' },
+        }),
+      },
+      CatalogSpec: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['platform'],
+        properties: propsFromSet(schemaKeys.catalog, {
+          platform: {
+            type: 'string',
+            enum: [...validCatalogPlatforms].sort((a, b) => a.localeCompare(b)),
+          },
+          pauseMs: { type: 'integer', minimum: 0 },
+          pageCap: { type: 'integer', minimum: 1 },
+          firstPageTemplate: { type: 'string' },
+          collectionPageTemplate: { type: 'string' },
+          perPage: { type: 'integer', minimum: 1 },
+          maxVariantsPerProduct: { type: 'integer', minimum: 1 },
+          maxImagesPerProduct: { type: 'integer', minimum: 1 },
+        }),
+      },
+      MatchSpec: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(schemaKeys.match, {
+          anyOf: { type: 'array', items: { $ref: '#/$defs/MatchSpec' } },
+          hosts: { type: 'array', items: { type: 'string' } },
+          excludeHosts: { type: 'array', items: { type: 'string' } },
+          socrataHost: { type: 'boolean' },
+          hostSubdomain: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['suffix', 'param'],
+            properties: propsFromSet(schemaKeys.hostSubdomain, {
+              suffix: { type: 'string' },
+              param: { type: 'string' },
+              reserved: { type: 'array', items: { type: 'string' } },
+              stripOptional2LetterRegion: { type: 'boolean' },
+            }),
+          },
+          hostMap: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['param'],
+            properties: propsFromSet(schemaKeys.hostMap, {
+              param: { type: 'string' },
+              exact: { type: 'object', additionalProperties: { type: 'string' } },
+              stripWww: { type: 'boolean' },
+              suffixSubdomain: { type: 'string' },
+            }),
+          },
+          optionalLeadingLocale: { type: 'boolean' },
+          exactSegments: { oneOf: [{ type: 'boolean' }, { type: 'integer', minimum: 0 }] },
+          minSegments: { type: 'integer', minimum: 0 },
+          maxSegments: { type: 'integer', minimum: 0 },
+          pathPrefix: { type: 'string' },
+          pathSuffix: { type: 'string' },
+          pathEquals: { type: 'array', items: { type: 'string' } },
+          pathContainsSegment: { type: 'string' },
+          excludeSegmentSuffixes: { type: 'array', items: { type: 'string' } },
+          allSegmentsCharset: { $ref: '#/$defs/Charset' },
+          reservedFirstSegment: { type: 'array', items: { type: 'string' } },
+          scanSegment: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['param'],
+            properties: propsFromSet(schemaKeys.scanSegment, {
+              afterLiteral: { type: 'string' },
+              lastOrBeforeLiteral: { type: 'string' },
+              scanLast: { type: 'boolean' },
+              param: { type: 'string' },
+              charset: { $ref: '#/$defs/Charset' },
+              stripPrefix: { type: 'string' },
+              stripSuffix: { type: 'string' },
+              minLen: { type: 'integer', minimum: 0 },
+              maxLen: { type: 'integer', minimum: 1 },
+              transform: { $ref: '#/$defs/ParamTransform' },
+            }),
+          },
+          splitOnSegment: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['delimiter', 'leftParam'],
+            properties: propsFromSet(schemaKeys.splitOnSegment, {
+              delimiter: { type: 'string' },
+              leftParam: { type: 'string' },
+              leftMinSegs: { type: 'integer', minimum: 0 },
+              afterLiteral: { type: 'string' },
+              rightParam: { type: 'string' },
+              tailParam: { type: 'string' },
+            }),
+          },
+          arcgisRestLayer: { type: 'boolean' },
+          pathSegments: {
+            type: 'array',
+            items: {
+              oneOf: [
+                { type: 'string' },
+                {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['param'],
+                  properties: propsFromSet(schemaKeys.paramSegment, {
+                    param: { type: 'string' },
+                    charset: { $ref: '#/$defs/Charset' },
+                    allowValues: { type: 'array', items: { type: 'string' } },
+                    reserved: { type: 'array', items: { type: 'string' } },
+                    stripPrefix: { type: 'string' },
+                    stripSuffix: { type: 'string' },
+                    minLen: { type: 'integer', minimum: 0 },
+                    maxLen: { type: 'integer', minimum: 1 },
+                    greedy: { type: 'boolean' },
+                    optional: { type: 'boolean' },
+                    transform: { $ref: '#/$defs/ParamTransform' },
+                  }),
+                },
+              ],
+            },
+          },
+          queryParams: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['param'],
+              properties: propsFromSet(schemaKeys.queryParam, {
+                name: { type: 'string' },
+                names: { type: 'array', items: { type: 'string' } },
+                param: { type: 'string' },
+                charset: { $ref: '#/$defs/Charset' },
+                allowValues: { type: 'array', items: { type: 'string' } },
+                minLen: { type: 'integer', minimum: 0 },
+                maxLen: { type: 'integer', minimum: 1 },
+                optional: { type: 'boolean' },
+                default: { type: 'string' },
+                transform: { $ref: '#/$defs/ParamTransform' },
+              }),
+            },
+          },
+          derivedParams: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['fromParam', 'transform'],
+              properties: propsFromSet(schemaKeys.derivedParam, {
+                fromParam: { type: 'string' },
+                transform: { $ref: '#/$defs/ParamTransform' },
+              }),
+            },
+          },
+          defaults: { type: 'object', additionalProperties: { type: 'string' } },
+        }),
+      },
+      TwinSpec: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['fetchUrl', 'kind', 'accept'],
+        properties: propsFromSet(schemaKeys.twin, {
+          id: { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' },
+          fetchUrl: { type: 'string', minLength: 1 },
+          fallbackFetchUrl: { type: 'string' },
+          rawPathParams: { type: 'array', items: { type: 'string' } },
+          overridePathIf: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['matchPaths', 'newPath'],
+            properties: propsFromSet(schemaKeys.overridePathIf, {
+              matchPaths: { type: 'array', items: { type: 'string' } },
+              newPath: { type: 'string' },
+            }),
+          },
+          setQueryParams: { type: 'object', additionalProperties: { type: 'string' } },
+          defaultQueryParams: { type: 'object', additionalProperties: { type: 'string' } },
+          kind: { type: 'string', enum: ['json', 'text'] },
+          accept: { type: 'string', minLength: 1 },
+          method: { type: 'string', enum: ['GET', 'POST'] },
+          requestBody: { type: 'string', maxLength: 16384 },
+          contentType: { type: 'string', maxLength: 128 },
+          headers: { type: 'object', maxProperties: 8, additionalProperties: { type: 'string' } },
+          maxBytes: { type: 'integer', minimum: 16384, maximum: 4194304 },
+          companion: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['fetchUrl', 'intoField'],
+            properties: {
+              accept: { type: 'string' },
+              fetchUrl: { type: 'string' },
+              intoField: { type: 'string' },
+              maxBytes: { type: 'integer', minimum: 4096, maximum: 1048576 },
+            },
+          },
+          requires_page_key_opt_in: { type: 'boolean' },
+          auth_mode: { type: 'string', enum: [...validAuthModes].sort((a, b) => a.localeCompare(b)) },
+        }),
+      },
+      RouteSpec: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['match', 'twin'],
+        properties: propsFromSet(schemaKeys.route, {
+          match: { $ref: '#/$defs/MatchSpec' },
+          twin: { $ref: '#/$defs/TwinSpec' },
+          extract: { $ref: '#/$defs/ExtractSpecV1' },
+          dslV2: { $ref: '#/$defs/DslV2Spec' },
+          uses: { $ref: '#/$defs/RouteUsesRef' },
+          params: { $ref: '#/$defs/RouteUsesParams' },
+          justification: { type: 'string', minLength: 1, maxLength: 512 },
+        }),
+      },
+      ExtractSpecV1: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(schemaKeys.extract, {
+          commerceMode: { type: 'string', enum: [...VALID_COMMERCE_MODES].sort((a, b) => a.localeCompare(b)) },
+          jsonMode: { type: 'string', enum: [...VALID_JSON_MODES].sort((a, b) => a.localeCompare(b)) },
+          textMode: { type: 'string', enum: [...VALID_TEXT_MODES].sort((a, b) => a.localeCompare(b)) },
+          icimsPortal: { type: 'boolean' },
+          fallbackExtract: { $ref: '#/$defs/ExtractSpecV1' },
+          vars: { type: 'object', additionalProperties: { $ref: '#/$defs/VarSpecV1' } },
+          bullets: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+          metaLine: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+          sections: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: propsFromSet(schemaKeys.section, {
+                columns: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: propsFromSet(schemaKeys.column),
+                  },
+                },
+                itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/VarSpecV1' } },
+              }),
+            },
+          },
+          xml: {
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(schemaKeys.xml, {
+              itemVars: {
+                type: 'object',
+                additionalProperties: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(schemaKeys.xmlItemVar),
+                },
+              },
+            }),
+          },
+        }),
+      },
+      VarSpecV1: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(schemaKeys.varSpec, {
+          format: { type: 'string', enum: [...VALID_V1_FORMATS].sort((a, b) => a.localeCompare(b)) },
+        }),
+      },
+      BulletSpec: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['template'],
+        properties: propsFromSet(schemaKeys.bullet, {
+          label: { type: 'string' },
+          template: { type: 'string' },
+          whenVar: { type: 'string' },
+          unlessVar: { type: 'string' },
+        }),
+      },
+      HtmlRouteSpec: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(schemaKeys.htmlRoute, {
+          id: { type: 'string', pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' },
+          match: { $ref: '#/$defs/MatchSpec' },
+          mode: {
+            type: 'string',
+            enum: [...validHtmlModes].sort((a, b) => a.localeCompare(b)),
+          },
+          uses: { $ref: '#/$defs/RouteUsesRef' },
+          params: { $ref: '#/$defs/RouteUsesParams' },
+          justification: { type: 'string', minLength: 1, maxLength: 512 },
+          dslV2: { $ref: '#/$defs/DslV2Spec' },
+          vars: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              additionalProperties: false,
+              properties: propsFromSet(schemaKeys.htmlVar),
+            },
+          },
+          bullets: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+          extract: { $ref: '#/$defs/ExtractSpecV1' },
+        }),
+      },
+      DslV2Spec: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(DSL_V2_SCHEMA_KEYS.spec, {
+          dsl: { type: 'integer', const: 2 },
+          guard: {
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard),
+          },
+          variants: {
+            type: 'array',
+            maxItems: 8,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['when', 'extract'],
+              properties: {
+                extract: { $ref: '#/$defs/DslV2Spec' },
+                when: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.shapePredicate),
+                },
+              },
+            },
+          },
+          source: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind'],
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.source, {
+              kind: { type: 'string', enum: [...DSL_V2_SOURCE_KINDS].sort((a, b) => a.localeCompare(b)) },
+              json: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.jsonSource),
+              },
+              html: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.htmlSource),
+              },
+              hydration: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.hydrationSource, {
+                  maxBytes: { type: 'integer', minimum: 0, maximum: 524288 },
+                  maxDepth: { type: 'integer', minimum: 0, maximum: 24 },
+                }),
+              },
+              xml: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.xmlSource, {
+                  maxItems: { type: 'integer', minimum: 0, maximum: 1000 },
+                }),
+              },
+              delimited: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.delimitedSource, {
+                  maxRows: { type: 'integer', minimum: 0, maximum: 1000 },
+                  maxBytes: { type: 'integer', minimum: 0, maximum: 2097152 },
+                }),
+              },
+              text: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.textSource),
+              },
+            }),
+          },
+          collections: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              additionalProperties: false,
+              properties: propsFromSet(DSL_V2_SCHEMA_KEYS.collection, {
+                filter: { $ref: '#/$defs/DslV2Filter' },
+                limit: { type: 'integer', minimum: 0, maximum: 2000 },
+              }),
+            },
+          },
+          vars: {
+            type: 'object',
+            additionalProperties: { $ref: '#/$defs/DslV2Var' },
+          },
+          emit: {
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.emit, {
+              bullets: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+              metaLine: { type: 'array', items: { $ref: '#/$defs/BulletSpec' } },
+              kvTables: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.kvTable),
+                },
+              },
+              sections: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.section, {
+                    filter: { $ref: '#/$defs/DslV2Filter' },
+                    itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
+                    limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                  }),
+                },
+              },
+              pagination: {
+                type: 'object',
+                additionalProperties: false,
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pagination),
+              },
+            }),
+          },
+          fallback: { $ref: '#/$defs/DslV2Spec' },
+        }),
+      },
+      DslV2Condition: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['op'],
+        properties: propsFromSet(DSL_V2_SCHEMA_KEYS.condition, {
+          op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
+        }),
+      },
+      DslV2Filter: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(DSL_V2_SCHEMA_KEYS.filter, {
+          all: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+          any: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+        }),
+      },
+      DslV2Var: {
+        type: 'object',
+        additionalProperties: false,
+        properties: propsFromSet(DSL_V2_SCHEMA_KEYS.varSpec, {
+          steps: {
+            type: 'array',
+            maxItems: 16,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['op'],
+              properties: propsFromSet(DSL_V2_SCHEMA_KEYS.step, {
+                op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
+                when: { $ref: '#/$defs/DslV2Condition' },
+              }),
+            },
+          },
+        }),
+      },
+    },
+  };
+}
+
+/**
+ * Discovers all adapter manifest files across BOTH layouts:
+ *  - `internal/extract/adapters/<category>/<id>/adapter.yaml`
+ *  - `internal/extract/manifests/*.yaml`
+ */
+export function discoverManifestFiles(repoRoot) {
+  const entries = [];
+  const adaptersRoot = join(repoRoot, 'internal', 'extract', 'adapters');
+  if (existsSync(adaptersRoot)) {
+    const categories = readdirSync(adaptersRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && d.name !== 'all')
+      .map((d) => d.name)
+      .sort((a, b) => a.localeCompare(b));
+    for (const category of categories) {
+      const catDir = join(adaptersRoot, category);
+      const ids = readdirSync(catDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => d.name)
+        .sort((a, b) => a.localeCompare(b));
+      for (const id of ids) {
+        const yamlPath = join(catDir, id, 'adapter.yaml');
+        if (existsSync(yamlPath)) {
+          entries.push({
+            fullPath: yamlPath,
+            label: `adapters/${category}/${id}/adapter.yaml`,
+            layout: 'new',
+            expectedCategory: category,
+            expectedId: id,
+            readmePath: join(catDir, id, 'README.md'),
+          });
+        }
+      }
+    }
+  }
+
+  const manifestsDir = join(repoRoot, 'internal', 'extract', 'manifests');
+  if (existsSync(manifestsDir)) {
+    const yamlFiles = readdirSync(manifestsDir)
+      .filter((f) => f.endsWith('.yaml') || f.endsWith('.yml'))
+      .sort((a, b) => a.localeCompare(b));
+    for (const file of yamlFiles) {
+      entries.push({
+        fullPath: join(manifestsDir, file),
+        label: file,
+        layout: 'legacy',
+        expectedCategory: null,
+        expectedId: null,
+        readmePath: null,
+      });
+    }
+  }
+  return entries;
+}

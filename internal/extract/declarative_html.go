@@ -4552,7 +4552,16 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 	}
 
 	var out *DeclarativePostFetchResult
+	if hr.Mode == "" && hr.Uses != "" {
+		legacyMode, okLeg, err := resolveHTMLUsesToLegacyModeGo(hr.Uses)
+		if err != nil || !okLeg {
+			return nil
+		}
+		hr.Mode = legacyMode
+	}
 	switch hr.Mode {
+	case "dsl_v2":
+		return executeDSLV2HTMLRouteGo(hr, ctx, params, extractorID, sanitizeMarkdown)
 	case "shopify_html":
 		out = extractShopifyProductHTMLDeclHTML(ctx, extractorID)
 	case "woocommerce_html":

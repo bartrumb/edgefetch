@@ -16,7 +16,7 @@ export const PURE_DATA_HTML_MODES = new Set([
   'dsl_v2',
 ]);
 
-export const VALID_USES_RE = /^(shared|engines|self|legacy)\/([a-z0-9][a-z0-9_.:-]{0,95})$/;
+export const VALID_USES_RE = /^(shared|engines|self|legacy)\/([a-z0-9][a-zA-Z0-9_.:-]{0,95})$/;
 
 export const VALID_CHARSETS = [
   'alnum',
@@ -789,10 +789,10 @@ export function validateRouteUsesSpec({
   meta,
 }) {
   const m = VALID_USES_RE.exec(String(uses ?? ''));
-  if (!m) {
+  if (!m || (m[1] !== 'legacy' && /[A-Z:]/.test(m[2]))) {
     const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'uses') : `${ctxPath}.uses`;
     throw new Error(
-      `${pfx}: invalid uses "${String(uses)}" — must match ^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$`,
+      `${pfx}: invalid uses "${String(uses)}" — must match ^(?:legacy/[a-z0-9][a-zA-Z0-9_.:-]{0,95}|(?:shared|engines|self)/[a-z0-9][a-z0-9_.-]{0,95})$`,
     );
   }
   const [, prefix, targetName] = m;
@@ -1246,7 +1246,7 @@ export function generateAdapterSchemaObject({
     $defs: {
       RouteUsesRef: {
         type: 'string',
-        pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.:-]{0,95}$',
+        pattern: '^(shared|engines|self|legacy)/[a-z0-9][a-zA-Z0-9_.:-]{0,95}$',
         description:
           'Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<mode>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`.',
       },

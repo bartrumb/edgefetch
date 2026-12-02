@@ -4776,6 +4776,14 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 		if err != nil || !okLeg {
 			return nil, false
 		}
+		if len(m.route.Params) > 0 {
+			if v, ok := m.route.Params["titleTemplate"]; ok && resolvedExt.TitleTemplate == "" {
+				resolvedExt.TitleTemplate = v
+			}
+			if v, ok := m.route.Params["pathParam"]; ok && resolvedExt.PathParam == "" {
+				resolvedExt.PathParam = v
+			}
+		}
 		ext = resolvedExt
 	}
 	var doc *DeclarativeFormattedDoc

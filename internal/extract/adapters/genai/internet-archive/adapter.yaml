@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: Internet Archive (archive.org)
 id: internet-archive
 name: Internet Archive Items (archive.org)

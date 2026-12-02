@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: OpenRouter AI Model Catalog
 id: openrouter
 name: OpenRouter AI Model Catalog

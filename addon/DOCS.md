@@ -1,6 +1,38 @@
 # EdgeFetch Home Assistant Add-on
 
-`EdgeFetch` runs a single static Go HTTP/2 worker, **streaming Poppler `pdftotext`** (`pdf-v1`, up to 256 MiB PDFs), and **all 56 keyless YAML site adapters** inside an AppArmor-confined, privilege-dropped (`65532:65532`, `NoNewPrivs=1`, `PR_SET_DUMPABLE=0`) Alpine container with **zero inbound ports** (~15 MB steady-state RAM).
+`EdgeFetch` runs a single static Go binary (`CGO_ENABLED=0`), **streaming Poppler `pdftotext`** (`pdf-v1`, up to 256 MiB PDFs), optional **Headless Chromium** (`browser-v1`), and **all built-in keyless YAML site adapters** inside an AppArmor-confined, privilege-dropped (`65532:65532`, `NoNewPrivs=1`, `PR_SET_DUMPABLE=0`) Alpine container (~15 MB steady-state RAM).
+
+## Operating Modes (`mode: worker | hub`)
+
+The add-on supports two operating modes from a single image, defaulting to `worker`:
+
+### 1. `worker` Mode (Default — Outbound-Only Edge Worker)
+
+Connects outbound over `wss://` to an external EdgeFetch Hub (such as a Cloudflare Worker at `https://hub.example.com` or a remote self-hosted Go Hub) with **zero inbound listening ports**:
+
+- **`mode`:** `worker`
+- **`hub_url`:** Required (`https://hub.example.com`).
+- **`agent_token`:** Required (`>= 24` characters, matching `AGENT_TOKENS` on your Hub).
+- **`site_id`:** Lowercase node identifier (default `site-ha-1`).
+
+### 2. `hub` Mode (Self-Hosted Local Hub + Supervisor Auto-Discovery)
+
+Runs the full pure-Go EdgeFetch Hub (`POST /v1/scrape`, `POST /v1/extract`, `POST /v1/map`, `POST /v1/search`, `/mcp`, `/admin`, and BM25 collections) directly inside Home Assistant OS with **no external cloud account required**:
+
+- **`mode`:** `hub`
+- **`caller_key`:** **Required** (`>= 24` characters, stored using the Home Assistant `password` schema). Hub mode **refuses to start** if `caller_key` is empty or shorter than 24 characters. Generate a strong secret (for example `openssl rand -hex 24`) and paste it into **Caller Key**.
+- **Internal-Only Supervisor Networking:** `host_network` is `false` and **no host ports are exposed**. In `hub` mode, EdgeFetch binds strictly to the container's Home Assistant Supervisor internal bridge address (`172.30.32.0/23:8080`) so only Home Assistant Core and Supervisor-network peers can reach port `8080`, never devices on your LAN.
+- **Persistent Storage (`/data/hub`):** Hub state, artifacts, and BM25 indexes persist across restarts and Home Assistant backups under `/data/hub` (`0700`, owned by `65532:65532`), while `/data/options.json` remains locked to `0600` (`root:root`).
+- **Supervisor Auto-Discovery:** On startup in `hub` mode, EdgeFetch announces `{"service": "edgefetch", "config": {"host": "<container-hostname>", "port": 8080}}` to `POST http://supervisor/discovery` (**never** including `caller_key` in the discovery payload). Home Assistant automatically shows a **Discovered: EdgeFetch** card under **Settings → Devices & services** (`async_step_hassio`); click **Configure** and paste your `caller_key` to finish setup.
+
+## `robots_bypass_hosts` (Owner-Operated Public Domains Only)
+
+By default (`robots_bypass_hosts: []`), EdgeFetch strictly enforces RFC 9309 `/robots.txt` rules and `Content-Signal: ai-input=no` directives on every initial URL and every HTTP redirect hop, rejecting any `respectRobots: false` request (`400 robots_required`).
+
+Adding a domain suffix to `robots_bypass_hosts` (for example `docs.example.com`) allows callers to pass `respectRobots: false` **only** when fetching that specific domain or its subdomains.
+
+> [!WARNING]
+> **`robots_bypass_hosts` is strictly for public domains that you personally own and operate** (or hold explicit written authorization to crawl without `robots.txt` gating). Never add third-party websites to `robots_bypass_hosts`. Even when a host is listed in `robots_bypass_hosts`, EdgeFetch **still enforces** public HTTPS (`:443`), `RejectNonPublicPeer` SSRF dial guards (blocking RFC 1918 LANs, `172.30.32.0/23` Supervisor addresses, loopback, link-local, IPv6 ULA, `.local`, and `.home.arpa`), and immediate halt on anti-bot/CAPTCHA challenges.
 
 ## Upgrading from pre-`v2.7.2` (`EdgeFetch Fat`)
 
@@ -13,20 +45,20 @@ In `v2.7.2`, the add-on slug changed from `edgefetch_fat` to `edgefetch`. Becaus
 
 ## Home Assistant OS Browser Sandbox Policy (Fail-Closed by Default, Opt-In Toggle)
 
-On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on seccomp profiles and blocks unprivileged user namespaces (`CLONE_NEWUSER`) required by Chromium's Linux process sandbox. By default, EdgeFetch keeps Chromium rendering **off (fail-closed)** (`allow_no_sandbox_browser: false`) while running HTTP/2 scraping, `pdf-v1`, `artifacts-v1`, and all 56 keyless YAML adapters locally at full speed.
+On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on seccomp profiles and blocks unprivileged user namespaces (`CLONE_NEWUSER`) required by Chromium's Linux process sandbox. By default, EdgeFetch keeps Chromium rendering **off (fail-closed)** (`allow_no_sandbox_browser: false`) while running HTTP/2 scraping, `pdf-v1`, `artifacts-v1`, and all built-in keyless YAML adapters locally at full speed.
 
-- **Option A — Enable on Home Assistant OS (`allow_no_sandbox_browser: true`):** In the add-on **Configuration** tab, enable **Allow Browser Without User-Namespace Sandbox (Home Assistant OS)** (`allow_no_sandbox_browser: true`) and restart the add-on. Chromium will advertise `browser-v1` (`interact` and `renderMode: "always"`/`"auto"`) while still confined by Home Assistant OS AppArmor, irreversible `65532:65532` privilege drop (`NoNewPrivs=1`), and the loopback `SSRFProxy`.
+- **Option A — Enable on Home Assistant OS (`allow_no_sandbox_browser: true`):** In the add-on **Configuration** tab, enable **Enable Headless Chromium under HAOS AppArmor** (`allow_no_sandbox_browser: true`) and restart the add-on. Chromium will advertise `browser-v1` (`interact` and `renderMode: "always"`/`"auto"`) while still confined by Home Assistant OS AppArmor, irreversible `65532:65532` privilege drop (`NoNewPrivs=1`), and the loopback `SSRFProxy`.
 - **Option B — Full OS Process Sandbox on Docker / Linux / macOS / Windows:** Pair a standard `edgefetch-agent` worker running with `--security-opt seccomp=chromium-sandbox.json` (from `deploy/seccomp/chromium-sandbox.json`), where Chromium runs with its full OS user/PID/network namespace + seccomp-BPF sandbox enabled (`sandbox: "on"`).
 
 ## Capabilities Advertised to Hub
 
-- `artifacts-v1` — Direct streaming gzip uploads to Cloudflare R2 (`PUT /agent/artifacts/<blobSha256>`).
+- `artifacts-v1` — Direct streaming gzip uploads to Hub artifact storage (`PUT /agent/artifacts/<blobSha256>`).
 - `pdf-v1` — Layout-preserving UTF-8 PDF text extraction via `pdftotext -layout` over `stdin`/`stdout` (zero temp files on disk).
 - `browser-v1` — Advertised automatically when Chromium's OS process sandbox initializes cleanly (`sandbox: "on"`), or on Home Assistant OS when `allow_no_sandbox_browser: true` is enabled in add-on configuration.
 
 ## Defense-in-Depth Isolation
 
-1. **Privilege Drop & Secret Lockdown:** At startup, `/data` (`0700`) and `/data/options.json` (`0600`) are locked to `root:root` via `O_NOFOLLOW` file descriptors before all Go runtime threads irreversibly drop to `65532:65532` with `PR_SET_NO_NEW_PRIVS=1` and `PR_SET_DUMPABLE=0`.
+1. **Privilege Drop & Secret Lockdown:** At startup, `/data/options.json` (`0600`) is locked to `root:root` via `O_NOFOLLOW` file descriptors (with `/data` locked to `0700` `root:root` in `worker` mode, or `0710` `0:65532` traverse-only with `/data/hub` at `0700` `65532:65532` in `hub` mode) before all Go runtime threads irreversibly drop to `65532:65532` with `PR_SET_NO_NEW_PRIVS=1` and `PR_SET_DUMPABLE=0`.
 2. **Pre-Fetch & Pre-Render `robots.txt` Gate:** Every URL (and every `interact` `navigate` action on browser-capable workers) checks `/robots.txt` and per-host rate limits before dialing.
-3. **Loopback SSRF Guard (`RejectNonPublicPeer` & `SSRFProxy`):** Both the Go HTTP/2 dialer and Chromium's `CONNECT` tunnel (`--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--disable-quic`) enforce `politeness.RejectNonPublicPeer` so untrusted origins can never reach Home Assistant (`:8123`), RFC1918 LAN IPs, or cloud metadata endpoints.
+3. **Home LAN & Supervisor SSRF Guard (`PublicHTTPS`, `RejectNonPublicPeer` & `SSRFProxy`):** Both the Go HTTP/2 dialer and Chromium's `CONNECT` tunnel (`--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--disable-quic`) block `supervisor`, `homeassistant:8123`, `172.30.32.0/23`, RFC 1918 LANs, loopback, link-local/metadata IPs, IPv6 ULA, `.local`, and `.home.arpa` on initial URLs, redirects, and DNS answers.
 4. **Anti-Challenge Stop:** If a page displays a CAPTCHA or anti-bot challenge, EdgeFetch halts immediately (`outcome: "challenge"`) and never attempts to solve, click through, or wait out challenges.

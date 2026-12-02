@@ -9,7 +9,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +22,8 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -451,15 +455,20 @@ func isMCPModeFlag(args []string) bool {
 }
 
 func parseRuntimeModes(args []string, envMode, haOptionsPath string) (runtimeModes, error) {
+	modes, _, err := parseRuntimeModesWithAddon(args, envMode, haOptionsPath)
+	return modes, err
+}
+
+func parseRuntimeModesWithAddon(args []string, envMode, haOptionsPath string) (runtimeModes, *agent.AddonOptions, error) {
 	rawMode, hasModeFlag, err := extractRawMode(args)
 	if err != nil {
-		return runtimeModes{}, err
+		return runtimeModes{}, nil, err
 	}
 	if !hasModeFlag && rawMode == "" {
 		rawMode = strings.TrimSpace(envMode)
 	}
 	if hasModeFlag && strings.TrimSpace(rawMode) == "" {
-		return runtimeModes{}, errors.New("empty --mode value")
+		return runtimeModes{}, nil, errors.New("empty --mode value")
 	}
 	if rawMode != "" {
 		var m runtimeModes
@@ -469,7 +478,7 @@ func parseRuntimeModes(args []string, envMode, haOptionsPath string) (runtimeMod
 				continue
 			}
 			switch tok {
-			case "agent":
+			case "agent", "worker":
 				m.agent = true
 			case "hub", "controller":
 				m.hub = true
@@ -478,23 +487,35 @@ func parseRuntimeModes(args []string, envMode, haOptionsPath string) (runtimeMod
 			case "mcp":
 				m.mcp = true
 			default:
-				return runtimeModes{}, fmt.Errorf("unknown mode %q in %q", tok, rawMode)
+				return runtimeModes{}, nil, fmt.Errorf("unknown mode %q in %q", tok, rawMode)
 			}
 		}
 		if m.mcp && (m.agent || m.hub || m.server) {
-			return runtimeModes{}, fmt.Errorf("invalid mode %q: mcp cannot be combined with other modes", rawMode)
+			return runtimeModes{}, nil, fmt.Errorf("invalid mode %q: mcp cannot be combined with other modes", rawMode)
 		}
 		if m.mcp || m.agent || m.hub || m.server {
-			return m, nil
+			if m.hub && !m.agent && !m.server && !m.mcp && haOptionsPath != "" {
+				if opts, ok, aErr := agent.LoadAddonOptions(haOptionsPath); aErr == nil && ok && opts.Mode == "hub" {
+					return m, &opts, nil
+				}
+			}
+			return m, nil, nil
 		}
-		return runtimeModes{}, fmt.Errorf("invalid mode %q", rawMode)
+		return runtimeModes{}, nil, fmt.Errorf("invalid mode %q", rawMode)
 	}
 	if haOptionsPath != "" {
-		if _, err := os.Stat(haOptionsPath); err == nil {
-			return runtimeModes{agent: true}, nil
+		opts, exists, aErr := agent.LoadAddonOptions(haOptionsPath)
+		if aErr != nil {
+			return runtimeModes{}, nil, aErr
+		}
+		if exists {
+			if opts.Mode == "hub" {
+				return runtimeModes{hub: true}, &opts, nil
+			}
+			return runtimeModes{agent: true}, &opts, nil
 		}
 	}
-	return runtimeModes{server: true}, nil
+	return runtimeModes{server: true}, nil, nil
 }
 
 func resolveRuntimeModes(args []string, envMode, haOptionsPath string) runtimeModes {
@@ -586,15 +607,224 @@ func splitCSV(raw string) []string {
 }
 
 type mainDeps struct {
-	getenv          func(string) string
-	goos            string
-	haPath          string
-	lockDownSecrets func(...string) error
-	dropRoot        func() error
-	runAgent        func(context.Context, agent.Config, *crawl.Crawler, func(*url.URL) error, http.RoundTripper, *slog.Logger, agent.RuntimeOpts) error
-	runDesktop      func(context.Context, []string, io.Writer, io.Writer) int
-	stdin           io.Reader
-	onListen        func(net.Addr)
+	getenv             func(string) string
+	goos               string
+	haPath             string
+	lockDownSecrets    func(...string) error
+	prepareHubDataDir  func(dataDir, hubDir string) error
+	dropRoot           func() error
+	runAgent           func(context.Context, agent.Config, *crawl.Crawler, func(*url.URL) error, http.RoundTripper, *slog.Logger, agent.RuntimeOpts) error
+	runDesktop         func(context.Context, []string, io.Writer, io.Writer) int
+	stdin              io.Reader
+	onListen           func(net.Addr)
+	supervisorURL      string
+	supervisorHostname func() (string, error)
+	supervisorClient   *http.Client
+	interfaceAddrs     func() ([]net.Addr, error)
+}
+
+const (
+	defaultSupervisorURL        = "http://supervisor"
+	supervisorDiscoveryEndpoint = "/discovery"
+)
+
+var (
+	validDiscoveryUUID       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	supervisorInternalPrefix = netip.MustParsePrefix("172.30.32.0/23")
+)
+
+type supervisorDiscoveryConfig struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+}
+
+type supervisorDiscoveryPayload struct {
+	Service string                    `json:"service"`
+	Config  supervisorDiscoveryConfig `json:"config"`
+}
+
+func haOptionsFilePresent(path string) bool {
+	if strings.TrimSpace(path) == "" {
+		return false
+	}
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir()
+}
+
+// resolveHAHubBindAddr binds Home Assistant add-on hub mode strictly to the container's Supervisor internal bridge IP
+// (`172.30.32.0/23`) when present, falling back to container-isolated `:<port>` (`host_network: false`, zero host port
+// mappings) when no `172.30.32.0/23` interface address is assigned (or honoring an explicit `--addr=` / `EDGEFETCH_BIND_ADDR`
+// override in tests).
+func resolveHAHubBindAddr(port, flagAddr, envBindAddr string, listAddrs func() ([]net.Addr, error)) string {
+	if strings.TrimSpace(flagAddr) != "" {
+		return strings.TrimSpace(flagAddr)
+	}
+	if strings.TrimSpace(envBindAddr) != "" {
+		return strings.TrimSpace(envBindAddr)
+	}
+	if listAddrs == nil {
+		listAddrs = net.InterfaceAddrs
+	}
+	if addrs, err := listAddrs(); err == nil {
+		for _, a := range addrs {
+			var ip netip.Addr
+			switch v := a.(type) {
+			case *net.IPNet:
+				if parsed, ok := netip.AddrFromSlice(v.IP); ok {
+					ip = parsed.Unmap()
+				}
+			case *net.IPAddr:
+				if parsed, ok := netip.AddrFromSlice(v.IP); ok {
+					ip = parsed.Unmap()
+				}
+			default:
+				if pfx, pErr := netip.ParsePrefix(strings.TrimSpace(a.String())); pErr == nil {
+					ip = pfx.Addr().Unmap()
+				} else if parsed, aErr := netip.ParseAddr(strings.TrimSpace(a.String())); aErr == nil {
+					ip = parsed.Unmap()
+				}
+			}
+			if ip.IsValid() && ip.Is4() && supervisorInternalPrefix.Contains(ip) {
+				return net.JoinHostPort(ip.String(), port)
+			}
+		}
+	}
+	return ":" + port
+}
+
+func newSupervisorHTTPClient() *http.Client {
+	return &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			Proxy: nil,
+			DialContext: (&net.Dialer{
+				Timeout:   3 * time.Second,
+				KeepAlive: 15 * time.Second,
+			}).DialContext,
+			ResponseHeaderTimeout:  5 * time.Second,
+			MaxResponseHeaderBytes: maxResponseHeaderBytes,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
+
+func announceSupervisorDiscovery(
+	ctx context.Context,
+	client *http.Client,
+	baseURL string,
+	supervisorToken string,
+	host string,
+	port int,
+	log *slog.Logger,
+) string {
+	tok := strings.TrimSpace(supervisorToken)
+	if tok == "" {
+		return ""
+	}
+	cleanHost := strings.TrimSpace(host)
+	if cleanHost == "" {
+		log.Warn("supervisor_discovery_skipped", slog.String("reason", "empty container hostname"))
+		return ""
+	}
+	if port <= 0 || port > 65535 {
+		port = 8080
+	}
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		base = defaultSupervisorURL
+	}
+	// SECURITY INVARIANT: supervisorDiscoveryPayload contains ONLY {"service":"edgefetch","config":{"host":...,"port":...}}.
+	// Never include caller_key, agent_token, or any credential in Supervisor discovery messages.
+	bodyBytes, err := json.Marshal(supervisorDiscoveryPayload{
+		Service: "edgefetch",
+		Config: supervisorDiscoveryConfig{
+			Host: cleanHost,
+			Port: port,
+		},
+	})
+	if err != nil {
+		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
+		return ""
+	}
+	if client == nil {
+		client = newSupervisorHTTPClient()
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, base+supervisorDiscoveryEndpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
+		return ""
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Warn("supervisor_discovery_failed", slog.String("error", err.Error()))
+		return ""
+	}
+	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10))
+	_ = resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		log.Warn("supervisor_discovery_failed", slog.Int("status", resp.StatusCode))
+		return ""
+	}
+
+	var parsed struct {
+		UUID string `json:"uuid"`
+		Data struct {
+			UUID string `json:"uuid"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(respBytes, &parsed)
+	uuid := firstNonEmpty(parsed.Data.UUID, parsed.UUID)
+	if !validDiscoveryUUID.MatchString(uuid) {
+		uuid = ""
+	}
+	log.Info("supervisor_discovery_announced",
+		slog.String("service", "edgefetch"),
+		slog.String("host", cleanHost),
+		slog.Int("port", port))
+	return uuid
+}
+
+func retractSupervisorDiscovery(
+	client *http.Client,
+	baseURL string,
+	supervisorToken string,
+	uuid string,
+	log *slog.Logger,
+) {
+	tok := strings.TrimSpace(supervisorToken)
+	if tok == "" || !validDiscoveryUUID.MatchString(uuid) {
+		return
+	}
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		base = defaultSupervisorURL
+	}
+	if client == nil {
+		client = newSupervisorHTTPClient()
+	}
+	reqCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodDelete, base+supervisorDiscoveryEndpoint+"/"+uuid, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Warn("supervisor_discovery_retract_failed", slog.String("error", err.Error()))
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 16<<10))
+	_ = resp.Body.Close()
 }
 
 func main() {
@@ -622,8 +852,17 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if deps.lockDownSecrets == nil {
 		deps.lockDownSecrets = priv.LockDownSecretPaths
 	}
+	if deps.prepareHubDataDir == nil {
+		deps.prepareHubDataDir = priv.PrepareHubDataDir
+	}
 	if deps.dropRoot == nil {
 		deps.dropRoot = priv.DropRoot
+	}
+	if deps.supervisorHostname == nil {
+		deps.supervisorHostname = os.Hostname
+	}
+	if deps.interfaceAddrs == nil {
+		deps.interfaceAddrs = net.InterfaceAddrs
 	}
 	if deps.runAgent == nil {
 		deps.runAgent = agent.RunAll
@@ -646,8 +885,9 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 
 	// Zero-setup Desktop Double-Click Experience (Windows / macOS): when launched with zero CLI args and no server/agent
-	// env vars configured, start the loopback-only Desktop Launchpad (`127.0.0.1:8787`) and open the browser!
+	// env vars or Home Assistant options.json configured, start the loopback-only Desktop Launchpad (`127.0.0.1:8787`)!
 	if len(args) <= 1 && (deps.goos == "windows" || deps.goos == "darwin") &&
+		!haOptionsFilePresent(deps.haPath) &&
 		firstNonEmpty(
 			deps.getenv("EDGEFETCH_MODE"),
 			deps.getenv("CRAWLER_MODE"),
@@ -663,7 +903,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 
 	envMode := firstNonEmpty(deps.getenv("EDGEFETCH_MODE"), deps.getenv("CRAWLER_MODE"))
-	modes, modeErr := parseRuntimeModes(cliArgs, envMode, deps.haPath)
+	modes, haAddon, modeErr := parseRuntimeModesWithAddon(cliArgs, envMode, deps.haPath)
 	if modeErr != nil {
 		_, _ = fmt.Fprintf(stderr, "invalid mode configuration: %v\n", modeErr)
 		return 2
@@ -722,25 +962,63 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		return 0
 	}
 
+	isHAHub := modes.hub && !modes.agent && !modes.server && haAddon != nil && haAddon.Mode == "hub"
+	hubDataDir := strings.TrimSpace(deps.getenv("EDGEFETCH_DATA_DIR"))
+	if hubDataDir == "" && isHAHub {
+		hubDataDir = filepath.Join(filepath.Dir(deps.haPath), "hub")
+	}
+
 	port := firstNonEmpty(deps.getenv("PORT"), "8080")
-	addr := firstNonEmpty(deps.getenv("EDGEFETCH_BIND_ADDR"), ":"+port)
-	serverToken := firstNonEmpty(deps.getenv("EDGEFETCH_CALLER_TOKEN"), deps.getenv("CALLER_TOKEN"), deps.getenv("EDGEFETCH_SERVER_TOKEN"), deps.getenv("CRAWLER_TOKEN"))
-	allowUnauth := hasFlag(cliArgs, "--allow-unauthenticated") || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
-	if flagAddr := flagValue(cliArgs, "--addr="); flagAddr != "" {
+	envBindAddr := deps.getenv("EDGEFETCH_BIND_ADDR")
+	flagAddr := flagValue(cliArgs, "--addr=")
+	addr := firstNonEmpty(envBindAddr, ":"+port)
+	if flagAddr != "" {
 		addr = flagAddr
 	}
-	if err := validateServerSecurity(addr, serverToken, allowUnauth); err != nil {
+	if isHAHub {
+		addr = resolveHAHubBindAddr(port, flagAddr, envBindAddr, deps.interfaceAddrs)
+	}
+
+	serverToken := firstNonEmpty(deps.getenv("EDGEFETCH_CALLER_TOKEN"), deps.getenv("CALLER_TOKEN"), deps.getenv("EDGEFETCH_SERVER_TOKEN"), deps.getenv("CRAWLER_TOKEN"))
+	if serverToken == "" && isHAHub {
+		serverToken = haAddon.CallerKey
+	}
+	allowUnauth := hasFlag(cliArgs, "--allow-unauthenticated") || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
+	if isHAHub {
+		// SECURITY INVARIANT: Home Assistant add-on hub mode MUST refuse to start without a configured caller_key
+		// (>= 24 characters) — never auto-generate a secret and never permit unauthenticated/loopback bypass.
+		cleanCallerKey := strings.TrimSpace(serverToken)
+		if cleanCallerKey == "" {
+			log.Error("hub_caller_key_required", slog.String("error", "caller_key is required in hub mode (at least 24 characters); configure caller_key in the Home Assistant add-on options"))
+			return 2
+		}
+		if len(cleanCallerKey) < agent.MinTokenLength {
+			log.Error("hub_caller_key_invalid", slog.String("error", fmt.Sprintf("caller_key must be at least %d characters", agent.MinTokenLength)))
+			return 2
+		}
+		serverToken = cleanCallerKey
+		allowUnauth = false
+	} else if err := validateServerSecurity(addr, serverToken, allowUnauth); err != nil {
 		log.Error("server_security_config", slog.String("error", err.Error()))
 		return 2
 	}
 
-	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), crawl.DefaultUserAgent)
+	addonDefaultUA := ""
+	if isHAHub {
+		addonDefaultUA = haAddon.UserAgent
+	}
+	ua := firstNonEmpty(deps.getenv("EDGEFETCH_USER_AGENT"), deps.getenv("USER_AGENT"), deps.getenv("CRAWLER_USER_AGENT"), addonDefaultUA, crawl.DefaultUserAgent)
 	if err := crawl.ValidateUserAgent(ua); err != nil {
 		log.Error("invalid_user_agent", slog.String("error", err.Error()))
 		return 2
 	}
 
 	allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
+	if isHAHub {
+		// SECURITY INVARIANT: Home Assistant add-on hub mode NEVER permits private/LAN/Supervisor origin fetches,
+		// even if --allow-private or EDGEFETCH_ALLOW_PRIVATE_ORIGIN was set.
+		allowPrivate = false
+	}
 	var (
 		allow    func(*url.URL) error
 		crawlTr  *http.Transport
@@ -756,6 +1034,9 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		allow, crawlTr = newAgentCrawlPolicy(allowPrivate, agentCfg.AllowedHosts, agentCfg.HubURLs, 60*time.Second, 2)
 	} else {
 		allow, crawlTr = resolveCrawlPolicy(allowPrivate, 60*time.Second, 2)
+		if isHAHub && len(haAddon.AllowedHosts) > 0 {
+			allow = crawl.WithAllowedHosts(allow, haAddon.AllowedHosts)
+		}
 	}
 
 	defaultOtelSvc := "edgefetch-server"
@@ -772,6 +1053,9 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if len(bypassHosts) == 0 && len(agentCfg.RobotsBypassHosts) > 0 {
 		bypassHosts = agentCfg.RobotsBypassHosts
 	}
+	if len(bypassHosts) == 0 && isHAHub && len(haAddon.RobotsBypassHosts) > 0 {
+		bypassHosts = haAddon.RobotsBypassHosts
+	}
 	otelExp := otel.NewExporterFromEnv(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
 	if modes.hub && otelExp == nil && !otel.IsDoNotTrack(deps.getenv("DO_NOT_TRACK")) {
 		otelExp = otel.NewStandbyDevTelemetryExporter(deps.getenv, defaultOtelSvc, agent.Version, hubTr)
@@ -781,7 +1065,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 	if crawler != nil {
 		crawler.SetRobotsBypassHosts(bypassHosts)
-		crawler.SetAllowNoSandboxBrowser(agentCfg.AllowNoSandboxBrowser || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
+		crawler.SetAllowNoSandboxBrowser(agentCfg.AllowNoSandboxBrowser || (isHAHub && haAddon.AllowNoSandboxBrowser) || isTruthyEnv(deps.getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
 		crawler.SetOtelExporter(otelExp)
 	}
 	botSigner, botErr := configureCrawlerBotAuth(crawler, agentCfg.HubURLs, deps.getenv, log)
@@ -815,6 +1099,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		log.Error("listen", slog.String("addr", addr), slog.String("error", listenErr.Error()))
 		return 1
 	}
+	listenNetAddr := ln.Addr()
 	if modes.hub {
 		maxTotal, _ := strconv.Atoi(firstNonEmpty(deps.getenv("EDGEFETCH_MAX_TOTAL_SOCKETS"), deps.getenv("EDGEFETCH_MAX_CONNECTIONS_TOTAL")))
 		maxPerIP, _ := strconv.Atoi(firstNonEmpty(deps.getenv("EDGEFETCH_MAX_ESTABLISHED_SOCKETS_PER_IP"), deps.getenv("EDGEFETCH_MAX_CONNECTIONS_PER_IP")))
@@ -823,15 +1108,20 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			MaxPerIP: maxPerIP,
 		})
 	}
-	if deps.onListen != nil {
-		deps.onListen(ln.Addr())
-	}
-	// Drop root privileges after reading /data/options.json, locking down /data, and binding the TCP listener —
-	// and BEFORE creating Hub DataDir state — so unprivileged UID owns EDGEFETCH_DATA_DIR cleanly!
+	// Drop root privileges after reading /data/options.json, locking down /data, preparing /data/hub (when in HA hub
+	// mode), and binding the TCP listener — and BEFORE creating Hub DataDir state — so unprivileged UID 65532 owns
+	// /data/hub cleanly while /data/options.json stays unreadable (0600 root:root).
 	if err := deps.lockDownSecrets(deps.haPath); err != nil {
 		log.Error("lockdown_secrets", slog.String("error", err.Error()))
 		_ = ln.Close()
 		return 2
+	}
+	if isHAHub {
+		if err := deps.prepareHubDataDir(filepath.Dir(deps.haPath), hubDataDir); err != nil {
+			log.Error("hub_prepare_data_dir", slog.String("error", err.Error()))
+			_ = ln.Close()
+			return 2
+		}
 	}
 	if err := deps.dropRoot(); err != nil {
 		log.Error("drop_privileges", slog.String("error", err.Error()))
@@ -842,9 +1132,13 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	var handler http.Handler
 	var goHub *hub.Server
 	if modes.hub {
+		opTr := hubTr
+		if isHAHub {
+			opTr = newCrawlTransport(90*time.Second, 2)
+		}
 		operatorClient := &http.Client{
 			Timeout:   35 * time.Second,
-			Transport: hubTr,
+			Transport: opTr,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -864,7 +1158,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			Allow:              allow,
 			Logger:             log,
 			OtelExporter:       otelExp,
-			DataDir:            strings.TrimSpace(deps.getenv("EDGEFETCH_DATA_DIR")),
+			DataDir:            hubDataDir,
 			SessionSecret:      firstNonEmpty(deps.getenv("EDGEFETCH_SESSION_SECRET"), deps.getenv("SESSION_SECRET")),
 			VaultMasterKey:     firstNonEmpty(deps.getenv("EDGEFETCH_VAULT_MASTER_KEY"), deps.getenv("VAULT_MASTER_KEY")),
 			PublicOrigin:       strings.TrimSpace(deps.getenv("EDGEFETCH_PUBLIC_ORIGIN")),
@@ -902,6 +1196,24 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		}
 	}()
 
+	var discoveryUUID string
+	supTok := strings.TrimSpace(deps.getenv("SUPERVISOR_TOKEN"))
+	if isHAHub && supTok != "" {
+		discHost, hErr := deps.supervisorHostname()
+		if hErr != nil {
+			log.Warn("supervisor_discovery_hostname_failed", slog.String("error", hErr.Error()))
+		} else {
+			discPort := 8080
+			if tcpAddr, ok := listenNetAddr.(*net.TCPAddr); ok && tcpAddr.Port > 0 {
+				discPort = tcpAddr.Port
+			}
+			discoveryUUID = announceSupervisorDiscovery(ctx, deps.supervisorClient, deps.supervisorURL, supTok, discHost, discPort, log)
+		}
+	}
+	if deps.onListen != nil {
+		deps.onListen(ln.Addr())
+	}
+
 	var hybridWg sync.WaitGroup
 	if modes.agent {
 		hybridWg.Add(1)
@@ -922,6 +1234,9 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	}
 
 	log.Info("shutting down")
+	if discoveryUUID != "" {
+		retractSupervisorDiscovery(deps.supervisorClient, deps.supervisorURL, supTok, discoveryUUID, log)
+	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

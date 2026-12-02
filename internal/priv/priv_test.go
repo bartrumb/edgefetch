@@ -374,3 +374,86 @@ func TestLockDownSecretPathsRefusesHardlinksFIFOsAndSymlinkTOCTOU(t *testing.T) 
 	stop.Store(true)
 	wg.Wait()
 }
+
+func TestPrepareHubDataDirTraverseAndOwnership(t *testing.T) {
+	tmp := t.TempDir()
+	dataDir := filepath.Join(tmp, "data")
+	hubDir := filepath.Join(dataDir, "hub")
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	optsPath := filepath.Join(dataDir, "options.json")
+	if err := os.WriteFile(optsPath, []byte(`{"mode":"hub","caller_key":"secret-caller-key-0123456789"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	type chownOp struct {
+		path string
+		uid  int
+		gid  int
+	}
+	var chowns []chownOp
+	recChown := func(p string, uid, gid int) error {
+		chowns = append(chowns, chownOp{path: p, uid: uid, gid: gid})
+		return nil
+	}
+	realChmod := func(p string, m os.FileMode) error {
+		return os.Chmod(p, m)
+	}
+
+	// 1. Empty hubDir fails closed.
+	if err := prepareHubDataDirWith(0, dataDir, "  ", recChown, realChmod); err == nil {
+		t.Fatal("expected empty hubDir to fail closed")
+	}
+
+	// 2. Non-root creates hubDir cleanly and refuses symlinks / regular files.
+	if err := PrepareHubDataDir(dataDir, hubDir); err != nil {
+		t.Fatalf("PrepareHubDataDir non-root failed: %v", err)
+	}
+	if st, err := os.Stat(hubDir); err != nil || !st.IsDir() {
+		t.Fatalf("expected hubDir created, got st=%v err=%v", st, err)
+	}
+
+	// 3. Simulated root (euid == 0) sets dataDir to 0710 (0:65532) and creates hubDir as 0700 (65532:65532)
+	// while options.json remains 0600 (0:0).
+	_ = os.RemoveAll(hubDir)
+	if err := lockDownSecretPathsWith(0, dataDir, func(string, int, int) error { return nil }, realChmod, optsPath); err != nil {
+		t.Fatalf("lockDownSecretPathsWith: %v", err)
+	}
+	if err := prepareHubDataDirWith(0, dataDir, hubDir, recChown, realChmod); err != nil {
+		t.Fatalf("prepareHubDataDirWith root fresh hubDir failed: %v", err)
+	}
+	if st, err := os.Stat(dataDir); err != nil || st.Mode().Perm() != 0o710 {
+		t.Fatalf("expected dataDir mode 0710, got %o (err=%v)", st.Mode().Perm(), err)
+	}
+	if st, err := os.Stat(optsPath); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("expected options.json mode 0600, got %o (err=%v)", st.Mode().Perm(), err)
+	}
+	if st, err := os.Stat(hubDir); err != nil || st.Mode().Perm() != 0o700 {
+		t.Fatalf("expected hubDir mode 0700, got %o (err=%v)", st.Mode().Perm(), err)
+	}
+	if len(chowns) != 2 ||
+		chowns[0].uid != 0 || chowns[0].gid != nonrootUID ||
+		chowns[1].uid != nonrootUID || chowns[1].gid != nonrootUID {
+		t.Fatalf("unexpected chown sequence: %+v", chowns)
+	}
+
+	// 4. Symlinked hubDir or regular-file hubDir MUST fail closed.
+	symHub := filepath.Join(dataDir, "sym-hub")
+	if err := os.Symlink(tmp, symHub); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareHubDataDirWith(0, dataDir, symHub, recChown, realChmod); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("SECURITY: expected symlink hubDir to fail closed, got %v", err)
+	}
+	if err := prepareHubDataDirWith(65532, dataDir, symHub, recChown, realChmod); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("SECURITY: expected non-root symlink hubDir to fail closed, got %v", err)
+	}
+	regHub := filepath.Join(dataDir, "reg-hub")
+	if err := os.WriteFile(regHub, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareHubDataDirWith(0, dataDir, regHub, recChown, realChmod); err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Fatalf("expected regular-file hubDir to fail closed, got %v", err)
+	}
+}

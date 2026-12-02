@@ -14,13 +14,84 @@ import (
 )
 
 const (
-	DefaultHAOptionsPath = "/data/options.json"
-	DefaultPauseMs       = 1000
-	DefaultPauseJitterMs = 400
-	MinTokenLength       = 24
+	DefaultHAOptionsPath   = "/data/options.json"
+	DefaultPauseMs         = 1000
+	DefaultPauseJitterMs   = 400
+	MinTokenLength         = 24
+	LegacyDefaultUserAgent = "EdgeFetch/2.7 (bot@edgefetch.dev)"
 )
 
 var validSiteID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
+// AddonOptions holds parsed Home Assistant OS `/data/options.json` settings across `worker` and `hub` modes.
+type AddonOptions struct {
+	Mode                  string   `json:"mode"`
+	HubURL                string   `json:"hub_url"`
+	HubURLs               []string `json:"hub_urls,omitempty"`
+	AgentToken            string   `json:"agent_token"`
+	CallerKey             string   `json:"caller_key"`
+	SiteID                string   `json:"site_id"`
+	UserAgent             string   `json:"user_agent"`
+	PauseMs               int      `json:"pause_ms"`
+	PauseJitterMs         int      `json:"pause_jitter_ms"`
+	AllowedHosts          []string `json:"allowed_hosts"`
+	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
+	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
+}
+
+// NormalizeAddonUserAgent trims a configured User-Agent and upgrades empty or legacy `EdgeFetch/2.7` defaults
+// to `crawl.DefaultUserAgent` so upgraded add-on installations do not advertise stale hardcoded versions.
+func NormalizeAddonUserAgent(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == LegacyDefaultUserAgent {
+		return crawl.DefaultUserAgent
+	}
+	return trimmed
+}
+
+// LoadAddonOptions reads `/data/options.json` when present and validates its `mode` (`worker` default or `hub`).
+// Returns `(opts, false, nil)` when `optionsPath` is empty, missing, or unreadable due to dropped root permissions.
+func LoadAddonOptions(optionsPath string) (AddonOptions, bool, error) {
+	if strings.TrimSpace(optionsPath) == "" {
+		return AddonOptions{}, false, nil
+	}
+	raw, err := os.ReadFile(optionsPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) || (optionsPath == DefaultHAOptionsPath && errors.Is(err, os.ErrPermission)) {
+			return AddonOptions{}, false, nil
+		}
+		return AddonOptions{}, false, fmt.Errorf("read %s: %w", optionsPath, err)
+	}
+	defer func() {
+		for i := range raw {
+			raw[i] = 0
+		}
+	}()
+
+	opts := AddonOptions{
+		Mode:          "worker",
+		UserAgent:     crawl.DefaultUserAgent,
+		PauseMs:       DefaultPauseMs,
+		PauseJitterMs: DefaultPauseJitterMs,
+	}
+	if len(strings.TrimSpace(string(raw))) > 0 {
+		if err := json.Unmarshal(raw, &opts); err != nil {
+			return AddonOptions{}, true, fmt.Errorf("parse %s: %w", optionsPath, err)
+		}
+	}
+
+	switch strings.ToLower(strings.TrimSpace(opts.Mode)) {
+	case "", "worker", "agent":
+		opts.Mode = "worker"
+	case "hub", "controller":
+		opts.Mode = "hub"
+	default:
+		return AddonOptions{}, true, fmt.Errorf("invalid add-on mode %q in %s (expected \"worker\" or \"hub\")", opts.Mode, optionsPath)
+	}
+	opts.CallerKey = strings.TrimSpace(opts.CallerKey)
+	opts.UserAgent = NormalizeAddonUserAgent(opts.UserAgent)
+	return opts, true, nil
+}
 
 // Config holds validated settings for outbound `agent` mode (including multi-controller HA via `HubURLs`).
 type Config struct {
@@ -214,11 +285,7 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 
 	cfg.SiteID = strings.ToLower(strings.TrimSpace(cfg.SiteID))
 	cfg.AgentToken = strings.TrimSpace(cfg.AgentToken)
-	if strings.TrimSpace(cfg.UserAgent) == "" {
-		cfg.UserAgent = crawl.DefaultUserAgent
-	} else {
-		cfg.UserAgent = strings.TrimSpace(cfg.UserAgent)
-	}
+	cfg.UserAgent = NormalizeAddonUserAgent(cfg.UserAgent)
 
 	if err := crawl.ValidateUserAgent(cfg.UserAgent); err != nil {
 		return Config{}, err

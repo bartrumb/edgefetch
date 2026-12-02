@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -92,12 +93,25 @@ func lockDownFD(
 	chownFn func(string, int, int) error,
 	chmodFn func(string, os.FileMode) error,
 ) error {
+	return lockDownFDWithOwner(clean, fd, st, 0, 0, mode, chownFn, chmodFn)
+}
+
+func lockDownFDWithOwner(
+	clean string,
+	fd int,
+	st syscall.Stat_t,
+	uid int,
+	gid int,
+	mode os.FileMode,
+	chownFn func(string, int, int) error,
+	chmodFn func(string, os.FileMode) error,
+) error {
 	if chownFn != nil {
-		if err := chownFn(clean, 0, 0); err != nil {
+		if err := chownFn(clean, uid, gid); err != nil {
 			return fmt.Errorf("chown %s: %w", clean, err)
 		}
 	} else {
-		if err := syscall.Fchown(fd, 0, 0); err != nil {
+		if err := syscall.Fchown(fd, uid, gid); err != nil {
 			return fmt.Errorf("chown %s: %w", clean, err)
 		}
 	}
@@ -116,6 +130,180 @@ func lockDownFD(
 	}
 	if (after.Mode&syscall.S_IFMT) == syscall.S_IFLNK || after.Dev != st.Dev || after.Ino != st.Ino {
 		return fmt.Errorf("secret path %s was replaced during lockdown", clean)
+	}
+	return nil
+}
+
+// PrepareHubDataDir grants non-root GID 65532 traverse-only (`0710` `0:65532`) access on `dataDir` (`/data`)
+// while keeping `/data/options.json` unreadable (`0600` `0:0`), and ensures `hubDir` (`/data/hub`) exists as a
+// real non-symlink directory (`0700`) owned by `65532:65532` before `DropRoot()`.
+func PrepareHubDataDir(dataDir, hubDir string) error {
+	return prepareHubDataDirWith(os.Geteuid(), dataDir, hubDir, nil, nil)
+}
+
+func ensureNonSymlinkDir(clean string) error {
+	lst, err := os.Lstat(clean)
+	if err == nil {
+		if lst.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink hub data directory %s", clean)
+		}
+		if !lst.IsDir() {
+			return fmt.Errorf("hub data path %s is not a directory", clean)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("lstat %s: %w", clean, err)
+	}
+	if err := os.MkdirAll(clean, 0o700); err != nil {
+		return fmt.Errorf("mkdir %s: %w", clean, err)
+	}
+	return nil
+}
+
+func chownRootOwnedChildren(
+	dir string,
+	chownFn func(string, int, int) error,
+	chmodFn func(string, os.FileMode) error,
+) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("readdir %s: %w", dir, err)
+	}
+	for _, entry := range entries {
+		child := filepath.Join(dir, entry.Name())
+		var cst syscall.Stat_t
+		if err := syscall.Lstat(child, &cst); err != nil {
+			return fmt.Errorf("lstat %s: %w", child, err)
+		}
+		cType := cst.Mode & syscall.S_IFMT
+		if cType == syscall.S_IFLNK {
+			return fmt.Errorf("refusing symlink in hub data directory %s", child)
+		}
+		if cType == syscall.S_IFDIR {
+			if uint32(cst.Uid) == 0 {
+				if err := chownRootOwnedChildren(child, chownFn, chmodFn); err != nil {
+					return err
+				}
+				cfd, openSt, exists, oErr := openNoFollowSecretFD(child, true)
+				if oErr != nil {
+					return oErr
+				}
+				if exists {
+					lErr := lockDownFDWithOwner(child, cfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
+					_ = syscall.Close(cfd)
+					if lErr != nil {
+						return lErr
+					}
+				}
+			}
+			continue
+		}
+		if cType == syscall.S_IFREG && uint32(cst.Uid) == 0 {
+			cfd, openSt, exists, oErr := openNoFollowSecretFD(child, false)
+			if oErr != nil {
+				return oErr
+			}
+			if exists {
+				lErr := lockDownFDWithOwner(child, cfd, openSt, nonrootUID, nonrootUID, 0o600, chownFn, chmodFn)
+				_ = syscall.Close(cfd)
+				if lErr != nil {
+					return lErr
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func prepareHubDataDirWith(
+	euid int,
+	dataDir string,
+	hubDir string,
+	chownFn func(string, int, int) error,
+	chmodFn func(string, os.FileMode) error,
+) error {
+	if strings.TrimSpace(hubDir) == "" {
+		return errors.New("hub data directory must not be empty")
+	}
+	cleanHub := filepath.Clean(hubDir)
+	if euid != 0 {
+		return ensureNonSymlinkDir(cleanHub)
+	}
+
+	if strings.TrimSpace(dataDir) != "" {
+		cleanData := filepath.Clean(dataDir)
+		fd, st, exists, err := openNoFollowSecretFD(cleanData, true)
+		if err != nil {
+			return err
+		}
+		if exists {
+			lErr := lockDownFDWithOwner(cleanData, fd, st, 0, nonrootUID, 0o710, chownFn, chmodFn)
+			_ = syscall.Close(fd)
+			if lErr != nil {
+				return lErr
+			}
+		}
+	}
+
+	var hst syscall.Stat_t
+	err := syscall.Lstat(cleanHub, &hst)
+	if errors.Is(err, syscall.ENOENT) {
+		if mErr := syscall.Mkdir(cleanHub, 0o700); mErr != nil {
+			return fmt.Errorf("mkdir %s: %w", cleanHub, mErr)
+		}
+		hfd, openSt, exists, oErr := openNoFollowSecretFD(cleanHub, true)
+		if oErr != nil {
+			return oErr
+		}
+		if exists {
+			lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
+			_ = syscall.Close(hfd)
+			if lErr != nil {
+				return lErr
+			}
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("lstat %s: %w", cleanHub, err)
+	}
+	ftype := hst.Mode & syscall.S_IFMT
+	if ftype == syscall.S_IFLNK {
+		return fmt.Errorf("refusing symlink hub data directory %s", cleanHub)
+	}
+	if ftype != syscall.S_IFDIR {
+		return fmt.Errorf("hub data path %s is not a directory", cleanHub)
+	}
+	if uint32(hst.Uid) == nonrootUID {
+		// Already owned by 65532: do not open as UID 0 because AppArmor denies CAP_DAC_OVERRIDE.
+		if uint32(hst.Gid) != nonrootUID {
+			if chownFn != nil {
+				if cErr := chownFn(cleanHub, nonrootUID, nonrootUID); cErr != nil {
+					return fmt.Errorf("chown %s: %w", cleanHub, cErr)
+				}
+			} else if cErr := syscall.Lchown(cleanHub, nonrootUID, nonrootUID); cErr != nil {
+				return fmt.Errorf("chown %s: %w", cleanHub, cErr)
+			}
+		}
+		return nil
+	}
+
+	if uint32(hst.Uid) == 0 {
+		if cErr := chownRootOwnedChildren(cleanHub, chownFn, chmodFn); cErr != nil {
+			return cErr
+		}
+	}
+	hfd, openSt, exists, oErr := openNoFollowSecretFD(cleanHub, true)
+	if oErr != nil {
+		return oErr
+	}
+	if exists {
+		lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
+		_ = syscall.Close(hfd)
+		if lErr != nil {
+			return lErr
+		}
 	}
 	return nil
 }

@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Tech Job Boards JSON-LD (#167)
+id: tech-job-boards-jsonld
+name: "Tech Job Boards (BuiltIn, Wellfound, Dice)"
+category: jobs
+description: "Extracts JobPosting JSON-LD (including HTML-entity-encoded application/ld&#x2B;json) from BuiltIn, Wellfound, and Dice while honoring robots.txt and rejecting Cloudflare Turnstile/SPA shells."
+domains:
+  - builtin.com
+  - www.builtin.com
+  - wellfound.com
+  - www.wellfound.com
+  - dice.com
+  - www.dice.com
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://builtin.com/job/executive-employee-social-media-vice-president/12592638"
+
+htmlRoutes:
+  - id: tech-job-boards-jsonld
+    uses: legacy/tech_job_boards_jsonld_html
+    match:
+      hosts:
+        - builtin.com
+        - www.builtin.com
+        - wellfound.com
+        - www.wellfound.com
+        - dice.com
+        - www.dice.com
+      exactSegments: false

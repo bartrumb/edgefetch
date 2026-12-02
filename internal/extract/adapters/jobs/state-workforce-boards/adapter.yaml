@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: State Workforce & Public Job Boards (#168)
+id: state-workforce-boards
+name: State Workforce & Public Job Boards
+category: jobs
+description: "Extracts structured public job postings from state workforce portals (jobs.myflorida.com, statejobs.ny.gov, calcareers.ca.gov, usnlx.com) with Rule 5 honest fallbacks."
+domains:
+  - statejobs.ny.gov
+  - calcareers.ca.gov
+  - usnlx.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+exampleUrls:
+  - "https://jobs.myflorida.com/job/TALLAHASSEE-Attorney-FL-32301/1425569100/"
+  - "https://statejobs.ny.gov/public/vacancyDetailsView.cfm?id=229697"
+
+htmlRoutes:
+  - id: state-workforce-boards
+    uses: legacy/state_workforce_boards_html
+    match:
+      excludeHosts:
+        - governmentjobs.com
+        - "*.governmentjobs.com"
+        - workintexas.com
+        - "*.workintexas.com"
+      anyOf:
+        - hosts:
+            - jobs.myflorida.com
+            - statejobs.ny.gov
+            - calcareers.ca.gov
+            - www.calcareers.ca.gov
+            - usnlx.com
+            - www.usnlx.com
+          exactSegments: false
+        - hostSubdomain:
+            suffix: .usnlx.com
+            param: state
+            reserved:
+              - www
+              - api
+              - login
+          exactSegments: false

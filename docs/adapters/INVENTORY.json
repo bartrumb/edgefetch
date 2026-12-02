@@ -424,7 +424,7 @@
       }
     },
     "fixturesTotalFiles": 454,
-    "fixturesVerifiedCases": 453
+    "fixturesVerifiedCases": 459
   },
   "topMissingPrimitives": [
     {
@@ -25120,7 +25120,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/edu-job-boards.json",
+          "file": "internal/extract/adapters/jobs/edu-job-boards/fixtures/default.json",
           "adapterId": "edu-job-boards",
           "caseIndex": 0,
           "caseName": "primary",
@@ -34661,7 +34661,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/healthcare-careers.json",
+          "file": "internal/extract/adapters/jobs/healthcare-careers/fixtures/default.json",
           "adapterId": "healthcare-careers",
           "caseIndex": 0,
           "caseName": "primary",
@@ -35657,7 +35657,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hourly-smb-ats.json",
+          "file": "internal/extract/adapters/jobs/hourly-smb-ats/fixtures/default.json",
           "adapterId": "hourly-smb-ats",
           "caseIndex": 0,
           "caseName": "primary",
@@ -38478,7 +38478,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/job-boards-jsonld-pack.json",
+          "file": "internal/extract/adapters/jobs/job-boards-jsonld-pack/fixtures/default.json",
           "adapterId": "job-boards-jsonld-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -45747,7 +45747,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/neogov.json",
+          "file": "internal/extract/adapters/jobs/neogov/fixtures/default.json",
           "adapterId": "neogov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50397,7 +50397,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/paradox-olivia.json",
+          "file": "internal/extract/adapters/jobs/paradox-olivia/fixtures/default.json",
           "adapterId": "paradox-olivia",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50937,7 +50937,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ukg-paylocity-dover.json",
+          "file": "internal/extract/adapters/jobs/ukg-paylocity-dover/fixtures/default.json",
           "adapterId": "ukg-paylocity-dover",
           "caseIndex": 0,
           "caseName": "primary",
@@ -63875,7 +63875,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/staffing-ats-pack.json",
+          "file": "internal/extract/adapters/jobs/staffing-ats-pack/fixtures/default.json",
           "adapterId": "staffing-ats-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -64815,7 +64815,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/state-workforce-boards.json",
+          "file": "internal/extract/adapters/jobs/state-workforce-boards/fixtures/default.json",
           "adapterId": "state-workforce-boards",
           "caseIndex": 0,
           "caseName": "primary",
@@ -66524,7 +66524,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/tech-job-boards-jsonld.json",
+          "file": "internal/extract/adapters/jobs/tech-job-boards-jsonld/fixtures/default.json",
           "adapterId": "tech-job-boards-jsonld",
           "caseIndex": 0,
           "caseName": "primary",
@@ -73999,7 +73999,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/midmarket-career-portals.json",
+          "file": "internal/extract/adapters/jobs/midmarket-career-portals/fixtures/default.json",
           "adapterId": "midmarket-career-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77844,7 +77844,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bullhorn-career-portal.json",
+          "file": "internal/extract/adapters/jobs/bullhorn-career-portal/fixtures/default.json",
           "adapterId": "bullhorn-career-portal",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83699,7 +83699,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/enterprise-ats-full.json",
+          "file": "internal/extract/adapters/jobs/enterprise-ats-full/fixtures/default.json",
           "adapterId": "enterprise-ats-full",
           "caseIndex": 0,
           "caseName": "primary",
@@ -90995,7 +90995,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/smb-ats-full.json",
+          "file": "internal/extract/adapters/jobs/smb-ats-full/fixtures/default.json",
           "adapterId": "smb-ats-full",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102976,7 +102976,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/taleo-full.json",
+          "file": "internal/extract/adapters/jobs/taleo-full/fixtures/default.json",
           "adapterId": "taleo-full",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105090,7 +105090,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usajobs.json",
+          "file": "internal/extract/adapters/jobs/usajobs/fixtures/default.json",
           "adapterId": "usajobs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111583,7 +111583,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/icims.json",
+          "file": "internal/extract/adapters/jobs/icims/fixtures/default.json",
           "adapterId": "icims",
           "caseIndex": 0,
           "caseName": "primary",

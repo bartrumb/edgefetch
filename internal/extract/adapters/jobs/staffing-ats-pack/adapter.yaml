@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Staffing ATS Pack (#230)
+id: staffing-ats-pack
+name: "Staffing ATS Pack (Crelate, JobDiva, Ceipal)"
+category: jobs
+description: "Extracts public staffing job boards and postings from Crelate, JobDiva, and Ceipal while rejecting disabled portals (Organization Portal Disabled) and error shells."
+domains:
+  - jobs.crelate.com
+  - app.crelate.com
+  - "*.jobdiva.com"
+  - "*.ceipal.com"
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://jobs.crelate.com/portal/promotive/rss"
+
+routes:
+  # 1. Crelate RSS feed (/portal/<org>/rss)
+  - match:
+      hosts:
+        - jobs.crelate.com
+        - app.crelate.com
+      pathPrefix: /portal/
+      pathSuffix: /rss
+      exactSegments: false
+    twin:
+      id: staffing-ats-pack-crelate-rss
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+    extract:
+      xml:
+        mode: items_table
+        requireAnyTags:
+          - rss
+          - channel
+        itemTag: item
+        titleTemplate: "Crelate Staffing Jobs ({itemCount})"
+        emptyText: "No open positions currently listed."
+        limit: 50
+        requireItemVar: jTitle
+        collectLinkVar: jLink
+        emitTotals: true
+        itemVars:
+          jTitle:
+            tags: [ title ]
+          jLink:
+            tags: [ link ]
+          loc:
+            tags: [ location ]
+            default: "-"
+          pubDate:
+            tags: [ pubDate ]
+            sliceMax: 16
+            default: "-"
+        recordFields:
+          title: "{jTitle}"
+          url: "{jLink}"
+          location: "{loc}"
+          postedAt: "{pubDate}"
+          source: crelate
+        columns:
+          - header: Role
+            template: "[{jTitle}]({jLink})"
+          - header: Location
+            template: "{loc}"
+          - header: Published
+            template: "{pubDate}"
+
+  # 2. Crelate / Ceipal / JobDiva JSON API endpoints
+  - match:
+      anyOf:
+        - hosts:
+            - jobs.crelate.com
+            - app.crelate.com
+          pathPrefix: /api/
+          exactSegments: false
+        - hosts:
+            - "*.ceipal.com"
+          anyOf:
+            - pathPrefix: /jobs/api/
+              exactSegments: false
+            - pathPrefix: /api/
+              exactSegments: false
+        - hosts:
+            - "*.jobdiva.com"
+          pathPrefix: /portal/api/
+          exactSegments: false
+    twin:
+      id: staffing-ats-pack
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/staffing_ats_json
+
+htmlRoutes:
+  - id: staffing-ats-pack
+    uses: legacy/staffing_ats_pack_html
+    match:
+      exactSegments: false

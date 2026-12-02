@@ -32,6 +32,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/paycom_json
+    justification: "Normalizes root-array or multi-key (jobs/data/results/postings/items) Paycom envelopes while synthesizing non-null total/returned/truncated counts when total is omitted."
 
   - match:
       hostSubdomain:
@@ -49,6 +50,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/paycom_json
+    justification: "Normalizes root-array or multi-key (jobs/data/results/postings/items) Paycom envelopes while synthesizing non-null total/returned/truncated counts when total is omitted."
 
   - match:
       hosts:
@@ -61,10 +63,12 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/adp_wfn_json
+    justification: "Extracts nested ADP Workforce Now requisitionLocations address/nameCode fallbacks, preserves full query-bearing requestUrl links, and synthesizes fallback totals."
 
 htmlRoutes:
   - id: midmarket-career-portals
     uses: legacy/midmarket_career_html
+    justification: "Combines single-vs-multi JobPosting JSON-LD dispatch, Paycom/ADP/Paycor portal DOM card extraction, and single-posting total/returned metadata."
     match:
       excludeHosts:
         - recruiting.ultipro.com

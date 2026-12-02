@@ -21,7 +21,7 @@ Extracts academic and K-12 JobPosting JSON-LD, Chronicle RSS feeds, and job boar
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `edu-job-boards` | hosts: `jobs.chronicle.com`, prefix: `/jobsrss` | Pure Data (`DSL v1`, `text` twin) | - |
-| `html` | `edu-job-boards` | hosts: `jobs.chronicle.com, www.higheredjobs.com, higheredjobs.com, www.k12jobspot.com, k12jobspot.com, www.edjoin.org, edjoin.org` | `legacy/edu_job_boards_html` ([wave3JobsExtractEduJobBoardsHTML](../../../wave3_jobs_public.go#L2295-L2399)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `edu-job-boards` | hosts: `jobs.chronicle.com, www.higheredjobs.com, higheredjobs.com, www.k12jobspot.com, k12jobspot.com, www.edjoin.org, edjoin.org` | `legacy/edu_job_boards_html` ([wave3JobsExtractEduJobBoardsHTML](../../../wave3_jobs_public.go#L2295-L2399)) | Migrate me: `needs-primitive:html-select-all` — Rejects Incapsula WAF iframes and unhydrated EdJoin Underscore (<%- item.) CSR templates while normalizing academic JobPosting JSON-LD and multi-board DOM cards. |
 
 ## Fixtures & Testing
 

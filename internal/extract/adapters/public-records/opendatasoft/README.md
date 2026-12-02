@@ -20,10 +20,10 @@ Universal Opendatasoft adapter: /explore/dataset/<id>/ pages and /api/explore/v2
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opendatasoft#twin-0` | `/api/explore/v2.1/catalog/datasets/{datasetId}/records` | `legacy/opendatasoft_records_json` ([round2FormatODSRecords](../../../round2_platforms_json.go#L418-L430)) | Migrate me: `already-expressible` |
-| `twin` | `opendatasoft#twin-1` | equals: `/api/explore/v2.1/catalog/datasets` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L296-L416)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `opendatasoft#twin-2` | `/api/explore/v2.1/catalog/datasets/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L296-L416)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `opendatasoft#twin-3` | `/explore/dataset/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L296-L416)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `opendatasoft#twin-0` | `/api/explore/v2.1/catalog/datasets/{datasetId}/records` | `legacy/opendatasoft_records_json` ([round2FormatODSRecords](../../../round2_platforms_json.go#L417-L429)) | Migrate me: `already-expressible` |
+| `twin` | `opendatasoft#twin-1` | equals: `/api/explore/v2.1/catalog/datasets` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `opendatasoft#twin-2` | `/api/explore/v2.1/catalog/datasets/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `opendatasoft#twin-3` | `/explore/dataset/{datasetId}` | `legacy/opendatasoft_dataset_json` ([round2FormatODSDataset](../../../round2_platforms_json.go#L295-L415)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

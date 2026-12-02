@@ -36,3 +36,4 @@ htmlRoutes:
         - alljobs.co.il
       exactSegments: false
     uses: legacy/job_boards_jsonld_html
+    justification: "Repairs unescaped double quotes inside malformed CareerArc JobPosting JSON-LD string literals via a linear state-machine scanner before normalizing multi-location postings."

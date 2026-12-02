@@ -18,7 +18,7 @@ Extracts JobPosting JSON-LD and __NEXT_DATA__ hydration job listings from Parado
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `paradox-olivia` | `*` | `legacy/paradox_olivia_html` ([wave3JobsExtractParadoxHTML](../../../wave3_jobs_public.go#L1845-L1941)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `paradox-olivia` | `*` | `legacy/paradox_olivia_html` ([wave3JobsExtractParadoxHTML](../../../wave3_jobs_public.go#L1845-L1941)) | Migrate me: `needs-primitive:hydration-balanced-json` — Applies universalEngine Paradox/McHire/Olivia co-occurrence prefiltering to avoid false positives on prose pages, plus recursive __NEXT_DATA__ job scanning and JobPosting JSON-LD. |
 
 ## Fixtures & Testing
 

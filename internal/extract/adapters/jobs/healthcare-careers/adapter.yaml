@@ -16,6 +16,7 @@ exampleUrls:
 htmlRoutes:
   - id: healthcare-careers
     uses: legacy/healthcare_careers_html
+    justification: "Enforces anti-hijack Paradox/Olivia exclusion on universalEngine routes alongside HealthcareSource Application Error guards, JobPosting JSON-LD normalization, and DOM fallbacks."
     match:
       excludeHosts:
         - careers.symplr.com

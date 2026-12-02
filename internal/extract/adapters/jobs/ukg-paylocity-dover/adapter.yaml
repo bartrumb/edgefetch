@@ -30,6 +30,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/paylocity_feed
+    justification: "Emits string-slice records[].locations alongside scalar location fields from Paylocity feed payloads and enforces dot-segment GUID guards."
 
   # Direct Paylocity JSON feed URL
   - match:
@@ -48,11 +49,13 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/paylocity_feed
+    justification: "Emits string-slice records[].locations alongside scalar location fields from Paylocity feed payloads and enforces dot-segment GUID guards."
 
 htmlRoutes:
   # UKG Pro: strictly */JobBoard/* (robots.txt Disallow: / & Disallow: */JobBoardView)
   - id: ukg-paylocity-dover
     uses: legacy/ukg_pro_html
+    justification: "Extracts UKG Pro window.__PRELOADED_STATE__ opportunities with multi-location string-slice records[].locations and robots-strict JobBoard path validation."
     match:
       hosts:
         - recruiting.ultipro.com
@@ -62,6 +65,7 @@ htmlRoutes:
   # Paylocity HTML fallback (e.g., when feed returns 404; window.pageData or HTML)
   - id: ukg-paylocity-dover
     uses: legacy/paylocity_html
+    justification: "Parses Paylocity window.pageData JS assignments and emits string-slice records[].locations matching the JSON feed record schema."
     match:
       hosts:
         - recruiting.paylocity.com
@@ -70,6 +74,7 @@ htmlRoutes:
   # Dover SSR HTML (__NEXT_DATA__) — strictly HTML, never /api/
   - id: ukg-paylocity-dover
     uses: legacy/dover_html
+    justification: "Extracts Dover __NEXT_DATA__ job boards and detail pages with string-slice records[].locations and dot-segment slug traversal rejection."
     match:
       anyOf:
         - hosts:

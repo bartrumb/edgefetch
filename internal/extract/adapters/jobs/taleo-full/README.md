@@ -19,8 +19,8 @@ Formats Oracle Taleo career-section job boards via the public /careersection/res
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `taleo-full` | host: `*.taleo.net`, equals: `/careersection/rest/jobboard/searchjobs`, query: `portal, section` | `legacy/taleo_searchjobs_json` ([round2FormatTaleo](../../../round2_platforms_json.go#L434-L526)) | Migrate me: `already-expressible` |
-| `html` | `taleo-full` | prefix: `/careersection/` | `legacy/taleo_full_html` ([wave3JobsExtractTaleoFillList](../../../wave3_jobs_public.go#L1712-L1841)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `taleo-full` | host: `*.taleo.net`, equals: `/careersection/rest/jobboard/searchjobs`, query: `portal, section` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `taleo-full` | prefix: `/careersection/` | `legacy/taleo_full_html` ([wave3JobsExtractTaleoFillList](../../../wave3_jobs_public.go#L1712-L1841)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Parses Oracle Taleo api.fillList(...) single-quoted URL-escaped JS token arrays for listRequisition and descRequisition alongside FreeMarker .ftllist/.mastercontentpanel3 DOM. |
 
 ## Fixtures & Testing
 

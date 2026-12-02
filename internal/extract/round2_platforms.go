@@ -28,7 +28,6 @@ func IsRound2JSONMode(mode string) bool {
 		"dkan_datastore_json",
 		"opendatasoft_dataset_json",
 		"opendatasoft_records_json",
-		"taleo_searchjobs_json",
 		"shopify_storefront_graphql_json",
 		"laserfiche_doc_json",
 		"laserfiche_folder_json":
@@ -62,8 +61,6 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		doc = round2FormatODSDataset(parsed, host)
 	case "opendatasoft_records_json":
 		doc = round2FormatODSRecords(parsed, payload, host, params)
-	case "taleo_searchjobs_json":
-		doc = round2FormatTaleo(parsed, host, params)
 	case "shopify_storefront_graphql_json":
 		doc = round2FormatShopifyStorefront(parsed, host)
 	case "laserfiche_doc_json":

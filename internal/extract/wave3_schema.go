@@ -46,6 +46,23 @@ var (
 					return true
 				}
 			}
+			if len(rawHTML) < 16384 &&
+				!strings.Contains(lower, "<h1") &&
+				!strings.Contains(lower, "<article") &&
+				!strings.Contains(lower, "<table") {
+				for _, spa := range []string{
+					`<div id="root"></div>`,
+					`<div id="app"></div>`,
+					`<div id="__next"></div>`,
+					`<div id="__nuxt"></div>`,
+					`<app-root></app-root>`,
+					`<ui-view></ui-view>`,
+				} {
+					if strings.Contains(lower, spa) {
+						return true
+					}
+				}
+			}
 			return false
 		},
 	}

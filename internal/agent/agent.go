@@ -23,6 +23,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
 
@@ -83,20 +84,21 @@ type artifactDispatchPolicy struct {
 }
 
 type controlMessage struct {
-	Type            string                  `json:"type"`
-	JobID           string                  `json:"jobId"`
-	JobNonce        string                  `json:"jobNonce"`
-	Trace           map[string]string       `json:"trace,omitempty"`
-	Artifacts       *artifactDispatchPolicy `json:"artifacts,omitempty"`
-	Call            crawl.FetchCall         `json:"call"`
-	Version         string                  `json:"version,omitempty"`
-	SHA256          string                  `json:"sha256,omitempty"`
-	HostCount       int                     `json:"hostCount,omitempty"`
-	HostsGzipB64    string                  `json:"hostsGzipB64,omitempty"`
-	ChunkIndex      int                     `json:"chunkIndex,omitempty"`
-	TotalChunks     int                     `json:"totalChunks,omitempty"`
-	ChunkData       string                  `json:"data,omitempty"`
-	NeverBlockHosts []string                `json:"neverBlockHosts,omitempty"`
+	Type              string                  `json:"type"`
+	JobID             string                  `json:"jobId"`
+	JobNonce          string                  `json:"jobNonce"`
+	Trace             map[string]string       `json:"trace,omitempty"`
+	Artifacts         *artifactDispatchPolicy `json:"artifacts,omitempty"`
+	RobotsBypassHosts []string                `json:"robotsBypassHosts,omitempty"`
+	Call              crawl.FetchCall         `json:"call"`
+	Version           string                  `json:"version,omitempty"`
+	SHA256            string                  `json:"sha256,omitempty"`
+	HostCount         int                     `json:"hostCount,omitempty"`
+	HostsGzipB64      string                  `json:"hostsGzipB64,omitempty"`
+	ChunkIndex        int                     `json:"chunkIndex,omitempty"`
+	TotalChunks       int                     `json:"totalChunks,omitempty"`
+	ChunkData         string                  `json:"data,omitempty"`
+	NeverBlockHosts   []string                `json:"neverBlockHosts,omitempty"`
 	// Relay is set on "relay" messages: a whole hub API request for this node's in-process Go hub (relay.go).
 	Relay *RelayRequest `json:"relay,omitempty"`
 }
@@ -828,8 +830,16 @@ func handleQueuedDispatch(
 		call.Options.GapMs = minGap
 	}
 
+	var jobBypassHosts []string
+	if len(msg.RobotsBypassHosts) > 0 {
+		jobBypassHosts = mcpfed.SanitizeDispatchedRobotsBypassHosts(msg.RobotsBypassHosts, false)
+		if len(jobBypassHosts) > 0 {
+			jobBaseCtx = crawl.WithJobRobotsBypassHosts(jobBaseCtx, jobBypassHosts)
+		}
+	}
+
 	var reply crawl.FetchReply
-	if code, problem, ok := crawl.ValidateCallWithCrawler(crawler, call, allow); !ok {
+	if code, problem, ok := crawl.ValidateCallWithBypassHosts(crawler, call, allow, jobBypassHosts); !ok {
 		results := make([]crawl.Result, len(call.Requests))
 		for i, r := range call.Requests {
 			results[i] = crawl.Result{

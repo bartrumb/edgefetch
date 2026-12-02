@@ -31,6 +31,11 @@ import {
   setHubSecret,
   type HubSecretsStore,
 } from './hub-secrets';
+import {
+  buildRobotsBypassAuditEvent,
+  getRobotsBypassSettings,
+  setRobotsBypassSettings,
+} from './robots-bypass';
 import { MCP_TOOL_SCHEMAS } from './mcp';
 import type { AffinityPin, AgentAttachment, FetchTarget } from './agent-hub';
 import type { ApiKeyVaultStore } from './api-keys';
@@ -175,6 +180,10 @@ const ADMIN_POLICY_ROUTE_HINTS = [
 export interface AdminPortalDeps {
   /** `hub_secrets` store (AgentHubDO stub). Absent = secrets API returns 501. */
   hubSecretsStore?: HubSecretsStore;
+  /** Startup `ROBOTS_BYPASS_HOSTS` binding value (immutable env/add-on entries). */
+  envRobotsBypassHosts?: string;
+  /** Per-isolate cache scope key for dynamic `robots_bypass_hosts`. */
+  robotsBypassCacheScope?: object | string;
   /** The DEPLOYMENT env (before the hub_secrets overlay) for secret status (`env` vs `override` vs `unset`). */
   secretsEnv?: Record<string, unknown>;
   /** `access_policies` + `mcp_server_shares` store (AgentHubDO stub). Absent = policy API returns 501. */
@@ -857,6 +866,35 @@ function renderDashboardHtml(params: {
       </table>
       <div id="secrets-status" class="muted" style="margin-top:8px"></div>
     </section>
+
+    ${
+      (params.principal?.role ?? 'owner') === 'owner'
+        ? `<section class="card" id="robots-bypass-card">
+      <h2>
+        <span>Owned-Host <code>robots.txt</code> Bypass (<code>robots_bypass_hosts</code>)</span>
+        <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span class="badge cat" id="robots-bypass-count">0 effective</span>
+          <button type="button" id="robots-bypass-refresh-btn" style="padding:4px 11px;font-size:0.78rem">Refresh</button>
+        </span>
+      </h2>
+      <div style="margin-bottom:12px;padding:10px 12px;background:#78350f;border:1px solid #d97706;border-radius:8px;color:#fde68a;font-size:0.85rem">
+        <strong>Warning:</strong> Strictly for domains you own and operate (e.g. staging or docs subdomains whose robots.txt blocks crawlers). External public domains only — never bypasses SSRF or private/LAN network restrictions. Wildcards, IP literals, internal/LAN hosts, and public/shared-hosting suffixes are rejected.
+      </div>
+      <div style="margin-bottom:12px">
+        <div class="muted" style="margin-bottom:6px">Configured via environment / add-on (read-only):</div>
+        <div class="chips" id="robots-bypass-env-chips"><span class="muted">None configured via environment / add-on.</span></div>
+      </div>
+      <form id="robots-bypass-form">
+        <label for="robots-bypass-input">Admin Console Owned Hosts (one hostname per line or comma-separated, max 64)</label>
+        <textarea id="robots-bypass-input" rows="4" placeholder="staging.example.com&#10;internal-docs.example.com" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <button type="submit" class="primary" id="robots-bypass-save-btn">Save Bypass Hosts</button>
+          <span id="robots-bypass-status" class="muted" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>`
+        : ''
+    }
 
     <section class="card">
       <h2>
@@ -1722,6 +1760,54 @@ function renderDashboardHtml(params: {
     });
     el('secrets-refresh-btn').addEventListener('click', () => loadSecretsCard());
 
+    async function loadRobotsBypassCard() {
+      if (!el('robots-bypass-card')) return;
+      const { status, out } = await adminApi('GET', '/admin/settings/robots-bypass');
+      const envBox = el('robots-bypass-env-chips');
+      const inp = el('robots-bypass-input');
+      const cnt = el('robots-bypass-count');
+      if (status === 403) { el('robots-bypass-card').style.display = 'none'; return; }
+      if (status !== 200 || !out.ok) {
+        envBox.innerHTML = '<span class="muted">' + esc(out.message || out.error || ('HTTP ' + status)) + '</span>';
+        return;
+      }
+      const envHosts = Array.isArray(out.envHosts) ? out.envHosts : [];
+      const adminHosts = Array.isArray(out.adminHosts) ? out.adminHosts : [];
+      const effectiveHosts = Array.isArray(out.effectiveHosts) ? out.effectiveHosts : [];
+      cnt.textContent = effectiveHosts.length + ' effective';
+      envBox.innerHTML = envHosts.length
+        ? envHosts.map((h) => '<span class="chip"><code>' + esc(h) + '</code> <span class="muted">Configured via environment / add-on</span></span>').join(' ')
+        : '<span class="muted">None configured via environment / add-on.</span>';
+      inp.value = adminHosts.join('\\n');
+      if (out.updatedAt) {
+        el('robots-bypass-status').textContent = 'Last updated ' + relTime(out.updatedAt) + (out.updatedBy ? (' by ' + out.updatedBy) : '') + '.';
+      }
+    }
+
+    if (el('robots-bypass-form')) {
+      el('robots-bypass-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const raw = el('robots-bypass-input').value || '';
+        const hosts = raw.split(/[\\r\\n,]+/).map((s) => s.trim()).filter(Boolean);
+        const saveBtn = el('robots-bypass-save-btn');
+        saveBtn.disabled = true;
+        try {
+          const { out } = await adminApi('PUT', '/admin/settings/robots-bypass', { hosts });
+          if (out.ok) {
+            el('robots-bypass-status').textContent = 'Saved (' + ((out.effectiveHosts || []).length) + ' effective host(s)).';
+            await loadRobotsBypassCard();
+          } else {
+            el('robots-bypass-status').textContent = 'Error: ' + (out.message || out.error || 'validation failed');
+          }
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+    }
+    if (el('robots-bypass-refresh-btn')) {
+      el('robots-bypass-refresh-btn').addEventListener('click', () => loadRobotsBypassCard());
+    }
+
     async function loadPolicyCard() {
       const { status, out } = await adminApi('GET', '/admin/api/policies');
       const tbody = el('policy-tbody');
@@ -1841,11 +1927,13 @@ function renderDashboardHtml(params: {
       policyCardsLoaded = true;
       const isOwner = Boolean(data && data.viewer && data.viewer.role === 'owner');
       el('secrets-card').style.display = isOwner ? 'block' : 'none';
+      if (el('robots-bypass-card')) el('robots-bypass-card').style.display = isOwner ? 'block' : 'none';
       el('policy-card').style.display = isOwner ? 'block' : 'none';
       el('caller-keys-card').style.display = isOwner ? 'block' : 'none';
       if (isOwner) {
         loadCallerKeysCard();
         loadSecretsCard();
+        loadRobotsBypassCard();
         loadPolicyCard();
       }
       loadSharingCard();
@@ -2093,7 +2181,8 @@ async function withAdminAuditSpan<T>(
     | 'policy_set'
     | 'policy_delete'
     | 'share_set'
-    | 'share_delete',
+    | 'share_delete'
+    | 'robots_bypass_set',
   fn: (span: AdminAuditSpan) => Promise<T>,
 ): Promise<T> {
   const tracer = getActiveRequestTracer();
@@ -2188,7 +2277,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
   });
 
   if (
-    (request.method === 'POST' || request.method === 'PATCH' || request.method === 'DELETE') &&
+    (request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH' || request.method === 'DELETE') &&
     !isSameOriginFormPost(request, url, deps.publicOrigin)
   ) {
     return adminJson({ error: 'invalid_origin' }, 403);
@@ -2376,7 +2465,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
   );
 
   const apiOp =
-    request.method === 'POST' || request.method === 'PATCH' || request.method === 'DELETE'
+    request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH' || request.method === 'DELETE'
       ? path === '/admin/api/events/clear'
         ? ('events_clear' as const)
         : path === '/admin/api/affinity/clear'
@@ -2423,7 +2512,9 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
                                 ? request.method === 'DELETE'
                                   ? ('share_delete' as const)
                                   : ('share_set' as const)
-                                : null
+                                : path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass'
+                                  ? ('robots_bypass_set' as const)
+                                  : null
       : null;
 
   if (!session.ok) {
@@ -2622,6 +2713,23 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     return adminJson({ ok: true, vaultConfigured: validateVaultMasterKey(deps.vaultMasterKey).ok, secrets }, 200);
   }
 
+  if (
+    (path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass') &&
+    request.method === 'GET'
+  ) {
+    if (session.role !== 'owner') {
+      return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
+    }
+    const view = await getRobotsBypassSettings({
+      ...(deps.getHubSetting ? { getHubSetting: deps.getHubSetting } : {}),
+      ...(deps.setHubSetting ? { setHubSetting: deps.setHubSetting } : {}),
+      ...(deps.metaDb ? { metaDb: deps.metaDb } : {}),
+      ...(deps.envRobotsBypassHosts !== undefined ? { envRaw: deps.envRobotsBypassHosts } : {}),
+      ...(deps.robotsBypassCacheScope !== undefined ? { cacheScope: deps.robotsBypassCacheScope } : {}),
+    });
+    return adminJson({ ok: true, ...view }, 200);
+  }
+
   if (path === '/admin/api/policies' && request.method === 'GET') {
     if (session.role !== 'owner') return adminJson({ error: 'forbidden_role', message: 'Owner role required' }, 403);
     if (!deps.accessPolicyStore) return adminJson({ ok: false, error: 'access_policy_unavailable' }, 501);
@@ -2815,7 +2923,7 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
     });
   }
 
-  if (request.method === 'POST' || request.method === 'PATCH' || request.method === 'DELETE') {
+  if (request.method === 'POST' || request.method === 'PUT' || request.method === 'PATCH' || request.method === 'DELETE') {
     const hdrCsrf = request.headers.get('x-csrf-token') ?? '';
     if (!hdrCsrf || !sameBytes(hdrCsrf, session.csrf)) {
       if (apiOp) {
@@ -3821,6 +3929,68 @@ export async function handleAdminRoute(request: Request, url: URL, deps: AdminPo
           }),
         );
         return adminJson(out, 200);
+      });
+    }
+
+    if (
+      (path === '/admin/settings/robots-bypass' || path === '/admin/api/settings/robots-bypass') &&
+      (request.method === 'PUT' || request.method === 'POST')
+    ) {
+      return withAdminAuditSpan('robots_bypass_set', async (span) => {
+        span.setAttribute('admin.user_id', session.userId);
+        const body = await readAdminJsonObject(request, 16_384);
+        if (!body.ok) {
+          span.setAttributes({ 'admin.outcome': body.error, 'http.response.status_code': body.status });
+          span.setStatus(false, body.error);
+          return adminJson({ ok: false, error: body.error }, body.status);
+        }
+        const rawArr =
+          body.value.hosts !== undefined
+            ? body.value.hosts
+            : body.value.adminHosts !== undefined
+              ? body.value.adminHosts
+              : body.value.robots_bypass_hosts;
+        if (!Array.isArray(rawArr) || !rawArr.every((item): item is string => typeof item === 'string')) {
+          span.setAttributes({ 'admin.outcome': 'invalid_hosts', 'http.response.status_code': 400 });
+          span.setStatus(false, 'invalid_hosts');
+          return adminJson(
+            { ok: false, error: 'invalid_hosts', message: 'hosts must be a JSON array of hostname strings.' },
+            400,
+          );
+        }
+        const out = await setRobotsBypassSettings({
+          deps: {
+            ...(deps.getHubSetting ? { getHubSetting: deps.getHubSetting } : {}),
+            ...(deps.setHubSetting ? { setHubSetting: deps.setHubSetting } : {}),
+            ...(deps.metaDb ? { metaDb: deps.metaDb } : {}),
+            ...(deps.envRobotsBypassHosts !== undefined ? { envRaw: deps.envRobotsBypassHosts } : {}),
+            ...(deps.robotsBypassCacheScope !== undefined ? { cacheScope: deps.robotsBypassCacheScope } : {}),
+          },
+          hosts: rawArr,
+          actorUserId: session.userId,
+        });
+        if (!out.ok) {
+          span.setAttributes({ 'admin.outcome': out.error, 'http.response.status_code': out.status });
+          span.setStatus(false, out.error);
+          await deps.recordAdminEvent?.(
+            buildRobotsBypassAuditEvent({ action: 'rejected', actorUserId: session.userId, error: out.error }),
+          );
+          return adminJson({ ok: false, error: out.error, message: out.message }, out.status);
+        }
+        span.setAttributes({
+          'admin.outcome': 'ok',
+          'admin.host_count': out.view.adminHosts.length,
+          'http.response.status_code': 200,
+        });
+        await deps.recordAdminEvent?.(
+          buildRobotsBypassAuditEvent({
+            action: 'updated',
+            actorUserId: session.userId,
+            adminHosts: out.view.adminHosts,
+            effectiveCount: out.view.effectiveHosts.length,
+          }),
+        );
+        return adminJson({ ok: true, ...out.view }, 200);
       });
     }
 

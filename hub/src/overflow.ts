@@ -17,6 +17,7 @@ import { filterSafeResponseHeaders } from './framework-detect';
 import { getActiveRequestTracer } from './otel';
 import { isPublicOrPrivateSuffix } from './psl';
 import { classifyWafAndChallenge } from './waf';
+import { callCoreWasm } from './wasm-bridge';
 
 export const ROBOTS_MAX_BYTES = 1024 * 1024; // 1 MiB >= RFC 9309 500 KiB minimum
 export const MAX_OVERFLOW_BATCH_BYTES = 18 * 1024 * 1024; // 18 MiB aggregate batch cap across all requests (`Low`)
@@ -586,62 +587,48 @@ export function isRobotsAllowed(entry: ParsedRobots, rawPathAndQuery: string): b
 
 export function parseHostAllowlist(raw?: string): string[] {
   if (!raw?.trim()) return [];
-  return raw
-    .split(',')
-    .map((s) => s.trim().toLowerCase().replace(/^\*\./, '').replace(/^\.+|\.+$/g, ''))
-    .filter((s) => Boolean(s) && s !== '*' && s !== 'none');
+  const merged = callCoreWasm<{ envHosts?: string[] }>('robots_bypass_merge', {
+    envRaw: raw,
+    storedJson: '',
+    allowPrivate: false,
+  });
+  return Array.isArray(merged.envHosts) ? merged.envHosts : [];
 }
 
 export function isHostInAllowlist(host: string, allowlist: string[]): boolean {
-  const h = host.trim().toLowerCase().replace(/\.+$/, '');
+  const h = host.trim();
   if (!h || allowlist.length === 0) return false;
-  return allowlist.some((allowed) => h === allowed || h.endsWith(`.${allowed}`));
+  return callCoreWasm<{ allowed: boolean }>('robots_bypass_match', { host: h, allowlist }).allowed === true;
 }
 
-/** Validates a raw JSON call body against the owner's `ROBOTS_BYPASS_HOSTS` policy (`A5`). */
+/** Validates a raw JSON call body against the owner's `ROBOTS_BYPASS_HOSTS` policy (`A5`) via Go WASM. */
 export function validateCallRobotsPolicy(
   rawBody: string,
   bypassAllowlist: string[],
 ): { ok: true; bypassedHosts: string[] } | { ok: false; error: string; message: string } {
-  let parsed: {
-    requests?: Array<{ url?: unknown }>;
-    options?: { respectRobots?: unknown; robots?: unknown };
+  if (!rawBody.includes('false')) {
+    return { ok: true, bypassedHosts: [] };
+  }
+  const decision = callCoreWasm<{
+    ok: boolean;
+    error?: string;
+    message?: string;
+    bypassedHosts?: string[];
+  }>('robots_bypass_check_call', {
+    rawBody,
+    allowlist: bypassAllowlist,
+  });
+  if (!decision.ok) {
+    return {
+      ok: false,
+      error: decision.error ?? 'robots_required',
+      message: decision.message ?? 'disabling robots.txt is not permitted',
+    };
+  }
+  return {
+    ok: true,
+    bypassedHosts: Array.isArray(decision.bypassedHosts) ? decision.bypassedHosts : [],
   };
-  try {
-    parsed = JSON.parse(rawBody) as typeof parsed;
-  } catch {
-    return { ok: true, bypassedHosts: [] }; // downstream handles malformed JSON
-  }
-  const explicitRespect =
-    typeof parsed.options?.respectRobots === 'boolean'
-      ? parsed.options.respectRobots
-      : typeof parsed.options?.robots === 'boolean'
-        ? parsed.options.robots
-        : true;
-  if (explicitRespect) return { ok: true, bypassedHosts: [] };
-
-  const reqs = Array.isArray(parsed.requests) ? parsed.requests : [];
-  const bypassedHosts = new Set<string>();
-  for (let i = 0; i < reqs.length; i++) {
-    let host = '';
-    try {
-      host = new URL(String(reqs[i]?.url ?? '')).hostname.toLowerCase().replace(/\.+$/, '');
-    } catch {
-      continue;
-    }
-    const hostStrictRobots = host ? resolveAdapterPolicyForUrl(`https://${host}/`).strictRobots === true : false;
-    if (hostStrictRobots || !isHostInAllowlist(host, bypassAllowlist)) {
-      return {
-        ok: false,
-        error: 'robots_required',
-        message: hostStrictRobots
-          ? `request ${i}: disabling robots.txt is not permitted for strict-robots host '${host}'`
-          : `request ${i}: disabling robots.txt is not permitted for host '${host}'`,
-      };
-    }
-    bypassedHosts.add(host);
-  }
-  return { ok: true, bypassedHosts: [...bypassedHosts] };
 }
 
 const DISALLOWED_HOST_SUFFIXES = [

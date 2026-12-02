@@ -23,6 +23,7 @@ import { getActiveRequestTracer, type RequestTracer } from './otel';
 import {
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
+  isHostInAllowlist,
   isSchemeDowngradeError,
   isSsrfBlockedError,
   SCHEME_DOWNGRADE_BLOCKED_INFO,
@@ -306,6 +307,8 @@ export interface McpServerDeps {
   tracer?: RequestTracer;
   allowedOrigins?: readonly string[];
   selfHost?: string;
+  /** Resolves effective owner-allowlisted `robots_bypass_hosts` when a caller passes `respectRobots: false`. */
+  getRobotsBypassAllowlist?: () => Promise<string[]>;
   /** Hub public origin (set per request by handleMcpRequest); advertises the raven `/favicon.png` in serverInfo.icons. */
   publicOrigin?: string;
 }
@@ -1908,8 +1911,24 @@ async function handleToolCallInner(
       return { content: [{ type: 'text', text: `Invalid site ID '${rawSite}'` }], isError: true };
     }
 
-    if (args.respectRobots === false || args.robots === false) {
-      return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+    const wantsRobotsDisabled = args.respectRobots === false || args.robots === false;
+    if (wantsRobotsDisabled) {
+      const candidateUrls =
+        name === 'fetch_url'
+          ? typeof args.url === 'string' && args.url.trim()
+            ? [args.url.trim()]
+            : []
+          : Array.isArray(args.urls)
+            ? args.urls.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean)
+            : [];
+      const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
+      if (
+        candidateUrls.length === 0 ||
+        bypassAllowlist.length === 0 ||
+        !candidateUrls.every((u) => isHostInAllowlist(u, bypassAllowlist))
+      ) {
+        return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+      }
     }
     const topCookieReject = findCallerCookieRejection(args);
     if (topCookieReject.rejected) {
@@ -1920,7 +1939,7 @@ async function handleToolCallInner(
     }
     const explicitKind =
       args.kind === 'feed' || args.kind === 'json' || args.kind === 'text' || args.kind === 'page' ? args.kind : undefined;
-    const respectRobots = true;
+    const respectRobots = !wantsRobotsDisabled;
     const includeBody = typeof args.includeBody === 'boolean' ? args.includeBody : name === 'fetch_url';
 
     if (
@@ -2343,6 +2362,13 @@ async function handleToolCallInner(
         ],
         isError: true,
       };
+    }
+    if (args.respectRobots === false || args.robots === false) {
+      const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
+      const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
+      if (!targetUrl || bypassAllowlist.length === 0 || !isHostInAllowlist(targetUrl, bypassAllowlist)) {
+        return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+      }
     }
     if (!deps.executeScrape) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'scrape_not_configured' }) }], isError: true };

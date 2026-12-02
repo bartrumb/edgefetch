@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 79,
       "functions": 2919,
-      "loc": 171985,
-      "bytes": 5184475
+      "loc": 172002,
+      "bytes": 5184927
     },
     "catalogPackageStats": {
       "files": 20,
@@ -52,8 +52,8 @@
     "waveFilesStats": {
       "extractWaveFiles": 40,
       "extractWaveFunctions": 1716,
-      "extractWaveLoc": 104302,
-      "extractWaveBytes": 3211092,
+      "extractWaveLoc": 104319,
+      "extractWaveBytes": 3211544,
       "extractRound2Files": 5,
       "extractRound2Functions": 62,
       "extractRound2Loc": 2677,
@@ -306,8 +306,8 @@
         {
           "file": "internal/extract/wave3_schema.go",
           "functions": 38,
-          "loc": 1728,
-          "bytes": 49552
+          "loc": 1745,
+          "bytes": 50004
         },
         {
           "file": "internal/extract/wave3_scholarly.go",
@@ -57189,8 +57189,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1126,
-      "endLine": 1274,
+      "startLine": 1143,
+      "endLine": 1291,
       "loc": 149,
       "reachableLoc": 166,
       "modeHelpers": [
@@ -57496,8 +57496,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 847,
-      "endLine": 885,
+      "startLine": 864,
+      "endLine": 902,
       "loc": 39,
       "reachableLoc": 291,
       "modeHelpers": [
@@ -57781,8 +57781,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1599,
-      "endLine": 1728,
+      "startLine": 1616,
+      "endLine": 1745,
       "loc": 130,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -58178,8 +58178,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1470,
-      "endLine": 1587,
+      "startLine": 1487,
+      "endLine": 1604,
       "loc": 118,
       "reachableLoc": 382,
       "modeHelpers": [
@@ -58360,8 +58360,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 616,
-      "endLine": 843,
+      "startLine": 633,
+      "endLine": 860,
       "loc": 228,
       "reachableLoc": 335,
       "modeHelpers": [

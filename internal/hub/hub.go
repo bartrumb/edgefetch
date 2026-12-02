@@ -35,6 +35,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
@@ -205,17 +206,20 @@ type Server struct {
 	authMgr    *hubauth.Manager
 	routes     *RouteHandler
 
-	mu           sync.Mutex
-	agents       map[string]*agentSession
-	siteStats    map[string]fleet.Stats
-	lastJobStamp int64
-	pending      map[string]*pendingJob
-	cooldowns    map[string]time.Time // "<siteID>|<host>" -> expiresAt
-	affinities   map[string]affinityEntry
-	blobs        map[string]storedBlob
-	blobOrder    []string
-	blobBytes    int
-	maxBlobCap   int
+	mu                 sync.Mutex
+	startupBypassHosts []string
+	adminBypassRec     mcpfed.StoredRobotsBypassRecord
+	effectiveBypass    []string
+	agents             map[string]*agentSession
+	siteStats          map[string]fleet.Stats
+	lastJobStamp       int64
+	pending            map[string]*pendingJob
+	cooldowns          map[string]time.Time // "<siteID>|<host>" -> expiresAt
+	affinities         map[string]affinityEntry
+	blobs              map[string]storedBlob
+	blobOrder          []string
+	blobBytes          int
+	maxBlobCap         int
 }
 
 // ParseAgentTokensJSON parses `EDGEFETCH_AGENT_TOKENS` (`{"site-1":"<token>"}`) and enforces >= 24-char secrets.
@@ -1584,6 +1588,11 @@ func (s *Server) dispatchToSession(ctx context.Context, sess *agentSession, call
 		"trace":    traceMap,
 		"call":     call,
 	}
+	if !call.Options.RobotsEnabled() {
+		if jobBypass := s.authorizedJobBypassHosts(call.Requests); len(jobBypass) > 0 {
+			env["robotsBypassHosts"] = jobBypass
+		}
+	}
 	if call.Options.IncludeBody {
 		env["artifacts"] = map[string]any{
 			"mode":            "r2",
@@ -1646,9 +1655,21 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	if target == "agent" {
 		callAllow = allowAgentDispatchURL
 	}
-	if code, msg, ok := crawl.ValidateCall(call, callAllow); !ok {
+	effBypass := s.effectiveRobotsBypassHosts()
+	if code, msg, ok := crawl.ValidateCallWithBypassHosts(s.cfg.FallbackCrawler, call, callAllow, effBypass); !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": code, "message": msg})
 		return
+	}
+	if !call.Options.RobotsEnabled() {
+		if bypassed := s.authorizedJobBypassHosts(call.Requests); len(bypassed) > 0 && s.store != nil {
+			s.store.AppendEvent(map[string]any{
+				"level":    "warn",
+				"category": "crawl",
+				"event":    "robots_bypass_used",
+				"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.Join(bypassed, ", "),
+				"details":  map[string]any{"hosts": strings.Join(bypassed, ","), "source": "fetch"},
+			})
+		}
 	}
 
 	reply, via, status, err := s.DispatchOrFallback(r.Context(), call, target, site, r.Header)

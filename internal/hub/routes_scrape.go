@@ -39,6 +39,8 @@ type ScrapeRequest struct {
 	MaxAge          int64                    `json:"maxAge,omitempty"`
 	MaxAgeMs        *int64                   `json:"maxAgeMs,omitempty"`
 	SpaFallback     any                      `json:"spaFallback,omitempty"`
+	RespectRobots   *bool                    `json:"respectRobots,omitempty"`
+	Robots          *bool                    `json:"robots,omitempty"`
 	Target          string                   `json:"target,omitempty"`
 	Site            string                   `json:"site,omitempty"`
 	Visibility      string                   `json:"visibility,omitempty"`
@@ -121,12 +123,32 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	}()
 
 	isResumedInteract := u == "" && req.interactSpec != nil && strings.TrimSpace(req.interactSpec.SessionID) != ""
+	respectRobots := true
+	if req.RespectRobots != nil {
+		respectRobots = *req.RespectRobots
+	} else if req.Robots != nil {
+		respectRobots = *req.Robots
+	}
 	if !isResumedInteract {
 		if reason, msg := validateTargetURL(u, h.allowURL); reason != "" {
 			statusOut = http.StatusBadRequest
 			errMsg = reason
 			return map[string]any{"ok": false, "error": "invalid_url", "message": msg, "via": "hub"}, "hub", statusOut
 		}
+		if !respectRobots && !IsRobotBypassedHost(u, h.effectiveRobotsBypassHosts()) {
+			statusOut = http.StatusBadRequest
+			errMsg = "robots_required"
+			host := hostOfURL(u)
+			msg := fmt.Sprintf("request 0: disabling robots.txt is not permitted for host %q", host)
+			if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+				msg = fmt.Sprintf("request 0: disabling robots.txt is not permitted for strict-robots host %q", host)
+			}
+			return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, "hub", statusOut
+		}
+	} else if !respectRobots {
+		statusOut = http.StatusBadRequest
+		errMsg = "robots_required"
+		return map[string]any{"ok": false, "error": "robots_required", "message": "request 0: disabling robots.txt is not permitted on interact sessions", "via": "hub"}, "hub", statusOut
 	}
 	// Every successful answer, fresh or cached, carries only the formats asked for (the cache keeps them all).
 	askedFormats, _ := normalizeScrapeFormats(req.Formats)
@@ -196,7 +218,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	}
 	call := crawl.FetchCall{
 		MaxSeconds: 45,
-		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true), DiscoverLlms: crawl.Bool(true)},
+		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(respectRobots), DiscoverLlms: crawl.Bool(true)},
 		Requests: []crawl.Request{{
 			ID: "scrape-1", URL: u, Kind: kind, Formats: formats, OnlyMainContent: crawl.Bool(onlyMain), IncludeImages: req.IncludeImages, IfNoneMatch: revalETag,
 			DiscoverLlms: crawl.Bool(true), Query: req.Query, RenderMode: req.RenderMode, WaitForMs: waitMs, Mobile: req.Mobile, Interact: interactSpec,

@@ -461,7 +461,7 @@ func NewCrawler(transport http.RoundTripper, allow func(*url.URL) error, userAge
 	r := browser.NewRenderer("", allow, userAgent, 2, log)
 	r.CheckRobots = func(ctx context.Context, rawURL string) error {
 		host := hostOf(rawURL)
-		if !c.shouldCheckRobots(host, Options{}) {
+		if !c.shouldCheckRobots(ctx, host, Options{}) {
 			return nil
 		}
 		hs := c.hostStateFor(host)
@@ -576,6 +576,36 @@ func (c *Crawler) Capabilities() []string {
 	return caps
 }
 
+type jobRobotsBypassCtxKey struct{}
+
+// WithJobRobotsBypassHosts attaches Hub-authorized per-job robots_bypass_hosts onto ctx for remote worker execution.
+func WithJobRobotsBypassHosts(ctx context.Context, hosts []string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if len(hosts) == 0 {
+		return ctx
+	}
+	clean := make([]string, 0, len(hosts))
+	for _, raw := range hosts {
+		if h := normalizeHostRule(raw); h != "" {
+			clean = append(clean, h)
+		}
+	}
+	if len(clean) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, jobRobotsBypassCtxKey{}, clean)
+}
+
+func jobRobotsBypassHostsFromContext(ctx context.Context) []string {
+	if ctx == nil {
+		return nil
+	}
+	hosts, _ := ctx.Value(jobRobotsBypassCtxKey{}).([]string)
+	return hosts
+}
+
 // SetRobotsBypassHosts configures the owner-controlled host allowlist permitted to set `respectRobots: false`.
 // By default this list is empty, meaning `/robots.txt` is always enforced even if a caller sends `respectRobots: false`.
 func (c *Crawler) SetRobotsBypassHosts(hosts []string) {
@@ -592,29 +622,47 @@ func (c *Crawler) SetRobotsBypassHosts(hosts []string) {
 
 // AllowsRobotsBypass reports whether `host` matches the owner's explicit `robots_bypass_hosts` allowlist.
 func (c *Crawler) AllowsRobotsBypass(host string) bool {
-	if c == nil {
+	return c.AllowsRobotsBypassWithHosts(host, nil)
+}
+
+// AllowsRobotsBypassWithHosts reports whether `host` matches either `c`'s configured `robots_bypass_hosts` or `extra`
+// (such as Hub-authorized per-job bypass hosts), while never bypassing `strict_robots` adapter hosts.
+func (c *Crawler) AllowsRobotsBypassWithHosts(host string, extra []string) bool {
+	if c == nil && len(extra) == 0 {
 		return false
 	}
 	h := politeness.CanonicalHost(host)
 	if h == "" {
 		return false
 	}
-	c.hostsMu.Lock()
-	allowedList := c.robotsBypassHosts
-	c.hostsMu.Unlock()
+	if extract.ResolveAdapterPolicyForURL("https://" + h + "/").StrictRobots {
+		return false
+	}
+	var allowedList []string
+	if c != nil {
+		c.hostsMu.Lock()
+		allowedList = c.robotsBypassHosts
+		c.hostsMu.Unlock()
+	}
 	for _, allowed := range allowedList {
 		if h == allowed || strings.HasSuffix(h, "."+allowed) {
+			return true
+		}
+	}
+	for _, rawAllowed := range extra {
+		allowed := normalizeHostRule(rawAllowed)
+		if allowed != "" && (h == allowed || strings.HasSuffix(h, "."+allowed)) {
 			return true
 		}
 	}
 	return false
 }
 
-func (c *Crawler) shouldCheckRobots(host string, opts Options) bool {
+func (c *Crawler) shouldCheckRobots(ctx context.Context, host string, opts Options) bool {
 	if opts.RobotsEnabled() {
 		return true
 	}
-	return !c.AllowsRobotsBypass(host)
+	return !c.AllowsRobotsBypassWithHosts(host, jobRobotsBypassHostsFromContext(ctx))
 }
 
 // Logger exposes the crawler's base structured logger.
@@ -940,7 +988,7 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 			return notTried(origReq, "crawl cancelled"), true
 		}
-		if c.shouldCheckRobots(curHost, opts) {
+		if c.shouldCheckRobots(ctx, curHost, opts) {
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
 			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
 			if !robRes.allowed {
@@ -1092,7 +1140,7 @@ func (c *Crawler) runRequestWithRedirects(
 		}
 
 		var robotsElapsedMs int64
-		if c.shouldCheckRobots(curHost, opts) {
+		if c.shouldCheckRobots(ctx, curHost, opts) {
 			robStart := c.Now()
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
 			robRes := c.checkRobotsDetailed(ctx, hs, curURLStr, effUA)

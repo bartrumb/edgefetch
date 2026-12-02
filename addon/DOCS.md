@@ -25,14 +25,16 @@ Runs the full pure-Go EdgeFetch Hub (`POST /v1/scrape`, `POST /v1/extract`, `POS
 - **Persistent Storage (`/data/hub`):** Hub state, artifacts, and BM25 indexes persist across restarts and Home Assistant backups under `/data/hub` (`0700`, owned by `65532:65532`), while `/data/options.json` remains locked to `0600` (`root:root`).
 - **Supervisor Auto-Discovery:** On startup in `hub` mode, EdgeFetch announces `{"service": "edgefetch", "config": {"host": "<container-hostname>", "port": 8080}}` to `POST http://supervisor/discovery` (**never** including `caller_key` in the discovery payload). Home Assistant automatically shows a **Discovered: EdgeFetch** card under **Settings → Devices & services** (`async_step_hassio`); click **Configure** and paste your `caller_key` to finish setup.
 
-## `robots_bypass_hosts` (Owner-Operated Public Domains Only)
+## `robots_bypass_hosts` (External Public Domains Only)
 
 By default (`robots_bypass_hosts: []`), EdgeFetch strictly enforces RFC 9309 `/robots.txt` rules and `Content-Signal: ai-input=no` directives on every initial URL and every HTTP redirect hop, rejecting any `respectRobots: false` request (`400 robots_required`).
 
-Adding a domain suffix to `robots_bypass_hosts` (for example `docs.example.com`) allows callers to pass `respectRobots: false` **only** when fetching that specific domain or its subdomains.
+Adding an external public domain suffix to `robots_bypass_hosts` (for example `docs.example.com`) allows callers to pass `respectRobots: false` **only** when fetching that specific external public domain or its subdomains. IP literals, `localhost`, single-label internal hosts (`supervisor`, `homeassistant`), and internal/LAN suffixes (`.local`, `.home.arpa`, `.lan`, `.internal`, `.localdomain`, `.corp`, `.home`, `.arpa`, `.onion`) are rejected.
+
+In `hub` mode (and on standalone Go or Cloudflare Hubs), the Hub owner can also view startup/add-on `robots_bypass_hosts` entries and dynamically add or remove owned external public hostnames at runtime from the **Settings** tab in the `/admin` Control Center (`Owned-Host robots.txt Bypass`), persisted across restarts.
 
 > [!WARNING]
-> **`robots_bypass_hosts` is strictly for public domains that you personally own and operate** (or hold explicit written authorization to crawl without `robots.txt` gating). Never add third-party websites to `robots_bypass_hosts`. Even when a host is listed in `robots_bypass_hosts`, EdgeFetch **still enforces** public HTTPS (`:443`), `RejectNonPublicPeer` SSRF dial guards (blocking RFC 1918 LANs, `172.30.32.0/23` Supervisor addresses, loopback, link-local, IPv6 ULA, `.local`, and `.home.arpa`), and immediate halt on anti-bot/CAPTCHA challenges.
+> **External public domains only — never bypasses SSRF or private/LAN network restrictions.** `robots_bypass_hosts` is strictly for external public domains that you personally own and operate (or hold explicit written authorization to crawl without `robots.txt` gating). Never add third-party websites or internal hosts to `robots_bypass_hosts`. Even when an external host is listed in `robots_bypass_hosts`, EdgeFetch **still enforces** public HTTPS (`:443`), `RejectNonPublicPeer` SSRF dial guards (blocking RFC 1918 LANs, `172.30.32.0/23` Supervisor addresses, loopback, link-local, IPv6 ULA, `.local`, and `.home.arpa`), hop-by-hop redirect validation, and immediate halt on anti-bot/CAPTCHA challenges.
 
 ## Upgrading from pre-`v2.7.2` (`EdgeFetch Fat`)
 

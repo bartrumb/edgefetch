@@ -18,10 +18,10 @@ Official Open States v3 API and LegiScan API adapter for state bills, sessions, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `state-legislatures#twin-0` | prefix: `/bills` \| prefix: `/jurisdictions` \| prefix: `/people` \| prefix: `/events` \| prefix: `/committees` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `state-legislatures#twin-1` | hosts: `openstates.org, www.openstates.org`, `/{state}/bills/{session}/{billId}` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `state-legislatures#twin-2` | hosts: `api.legiscan.com`, query: `op` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `state-legislatures` | hosts: `openstates.org, www.openstates.org, legiscan.com, www.legiscan.com` | `legacy/state_legislatures_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3386-L3458)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `state-legislatures#twin-0` | prefix: `/bills` \| prefix: `/jurisdictions` \| prefix: `/people` \| prefix: `/events` \| prefix: `/committees` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
+| `twin` | `state-legislatures#twin-1` | hosts: `openstates.org, www.openstates.org`, `/{state}/bills/{session}/{billId}` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
+| `twin` | `state-legislatures#twin-2` | hosts: `api.legiscan.com`, query: `op` | `legacy/state_legislatures_json` ([wave2cLawFormatStateLegislaturesJSON](../../../wave2c_law.go#L2038-L2068)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures. |
+| `html` | `state-legislatures` | hosts: `openstates.org, www.openstates.org, legiscan.com, www.legiscan.com` | `legacy/state_legislatures_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3386-L3458)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenStates/LegiScan API twin); multi-state HTML bill fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

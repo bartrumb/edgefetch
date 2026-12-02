@@ -18,8 +18,8 @@ U.S. Department of Veterans Affairs Lighthouse Facilities API (VA_LIGHTHOUSE_API
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `va-lighthouse-facilities` | hosts: `api.va.gov, sandbox-api.va.gov`, prefix: `/services/va_facilities/v1/facilities` | `legacy/va_facilities_json` ([wave3K2FormatVAFacilitiesJSON](../../../wave3_regulators_health.go#L1402-L1504)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `va-lighthouse-facilities` | hosts: `www.va.gov, developer.va.gov` | `legacy/va_facilities_html` ([wave3K2ExtractVAFacilitiesHTML](../../../wave3_regulators_health.go#L1506-L1529)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `va-lighthouse-facilities` | hosts: `api.va.gov, sandbox-api.va.gov`, prefix: `/services/va_facilities/v1/facilities` | `legacy/va_facilities_json` ([wave3K2FormatVAFacilitiesJSON](../../../wave3_regulators_health.go#L1033-L1135)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `va-lighthouse-facilities` | hosts: `www.va.gov, developer.va.gov` | `legacy/va_facilities_html` ([wave3K2ExtractVAFacilitiesHTML](../../../wave3_regulators_health.go#L1137-L1160)) | Migrate me: `needs-primitive:negative-shell-guard` |
 
 ## Fixtures & Testing
 

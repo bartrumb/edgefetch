@@ -18,9 +18,9 @@ National Archives and Records Administration (NARA) Catalog API v2 adapter (cata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1701-L1840)) | Migrate me: `already-expressible` |
-| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1701-L1840)) | Migrate me: `already-expressible` |
-| `html` | `national-archives` | hosts: `catalog.archives.gov` | `legacy/national_archives_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2481-L2590)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `national-archives#twin-0` | hosts: `catalog.archives.gov`, prefix: `/api/v2/` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1511-L1650)) | Migrate me: `already-expressible` — Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture. |
+| `twin` | `national-archives#twin-1` | hosts: `catalog.archives.gov`, `/id/{naId}` | `legacy/national_archives_json` ([wave2cIpFormatNationalArchivesJSON](../../../wave2c_ip_archives.go#L1511-L1650)) | Migrate me: `already-expressible` — Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture. |
+| `html` | `national-archives` | hosts: `catalog.archives.gov` | `legacy/national_archives_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests NARA Catalog API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
 
 ## Fixtures & Testing
 

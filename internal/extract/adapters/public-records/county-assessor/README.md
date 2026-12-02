@@ -20,7 +20,7 @@ Universal extractor for Vision Government Solutions (VGSI), Tyler Technologies i
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `county-assessor` | `*` | `legacy/county_assessor_html` ([wave2dLocalRunCountyAssessorHTMLWithPlatforms](../../../wave2d_local.go#L2582-L2795)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `county-assessor` | `*` | `legacy/county_assessor_html` ([wave2dLocalRunCountyAssessorHTMLWithPlatforms](../../../wave2d_local.go#L2582-L2795)) | Migrate me: `needs-primitive:html-table-kv` — 3-platform parcel dispatcher (Vision VGSI IDs, Tyler iasWorld .DataletHeader* colon split, qPublic KV synonym & price/date normalizer). |
 
 ## Fixtures & Testing
 

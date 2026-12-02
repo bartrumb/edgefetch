@@ -27,6 +27,7 @@ routes:
       maxBytes: 2097152
       auth_mode: pub
     uses: legacy/hathitrust_json
+    justification: "Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture."
 
   - match:
       hosts:
@@ -45,3 +46,4 @@ routes:
       maxBytes: 2097152
       auth_mode: pub
     uses: legacy/hathitrust_json
+    justification: "Indexes dynamic-keyed HathiTrust Bibliographic API volumes/items maps; secondary /Record route lacks committed fixture."

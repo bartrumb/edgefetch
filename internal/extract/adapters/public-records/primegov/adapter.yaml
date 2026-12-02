@@ -21,6 +21,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/primegov_json
+    justification: "Blocked by robots.txt Disallow on /api/v2/PublicPortal/ListUpcomingMeetings; secondary route lacks a committed twin fixture."
 
   - match:
       pathEquals:
@@ -32,9 +33,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/primegov_json
+    justification: "Blocked by robots.txt Disallow on /api/v2/PublicPortal/ListUpcomingMeetings; secondary route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: primegov
     match:
       exactSegments: false
     uses: legacy/primegov_html
+    justification: Twin-primary adapter (default.json tests PrimeGov PublicPortal API twin); HTML meeting fallback lacks dedicated HTML fixture.

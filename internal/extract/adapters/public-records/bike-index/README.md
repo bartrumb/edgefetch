@@ -19,10 +19,10 @@ Public Bike Index REST API v3 adapter for bicycle registrations, stolen reports,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bike-index#twin-0` | hosts: `bikeindex.org, www.bikeindex.org`, equals: `/api/v3/search, /api/v3/search/` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `bike-index#twin-1` | hosts: `bikeindex.org, www.bikeindex.org`, `/api/v3/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `bike-index#twin-2` | hosts: `bikeindex.org, www.bikeindex.org`, `/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `bike-index` | `*` | `legacy/bike_index_html` ([runBikeIndexHTML](../../../wave2b_cycling.go#L446-L523)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `bike-index#twin-0` | hosts: `bikeindex.org, www.bikeindex.org`, equals: `/api/v3/search, /api/v3/search/` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
+| `twin` | `bike-index#twin-1` | hosts: `bikeindex.org, www.bikeindex.org`, `/api/v3/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
+| `twin` | `bike-index#twin-2` | hosts: `bikeindex.org, www.bikeindex.org`, `/bikes/{bikeId}` | `legacy/bike_index_json` ([formatBikeIndexJSON](../../../wave2b_cycling.go#L318-L444)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean stolen status, numeric year, and multi-endpoint search/count/detail records; secondary routes lack committed fixtures. |
+| `html` | `bike-index` | `*` | `legacy/bike_index_html` ([runBikeIndexHTML](../../../wave2b_cycling.go#L446-L523)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Bike Index REST v3 twin); HTML <dl> fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

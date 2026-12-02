@@ -18,10 +18,10 @@ Extracts U.S. Harmonized Tariff Schedule (HTS) tariff lines, duty rates, and Cha
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usitc-hts#twin-0` | hosts: `hts.usitc.gov`, equals: `/reststop/search`, query: `keyword` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L626-L792)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `usitc-hts#twin-1` | hosts: `hts.usitc.gov`, equals: `/reststop/exportList`, query: `from, to, format` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L626-L792)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `usitc-hts#twin-2` | hosts: `hts.usitc.gov`, prefix: `/reststop/` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L626-L792)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `usitc-hts` | hosts: `hts.usitc.gov` | `legacy/usitc_hts_html` ([wave3TradeExtractUSITCHTSHTML](../../../wave3_trade.go#L794-L831)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `usitc-hts#twin-0` | hosts: `hts.usitc.gov`, equals: `/reststop/search`, query: `keyword` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
+| `twin` | `usitc-hts#twin-1` | hosts: `hts.usitc.gov`, equals: `/reststop/exportList`, query: `from, to, format` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
+| `twin` | `usitc-hts#twin-2` | hosts: `hts.usitc.gov`, prefix: `/reststop/` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
+| `html` | `usitc-hts` | hosts: `hts.usitc.gov` | `legacy/usitc_hts_html` ([wave3TradeExtractUSITCHTSHTML](../../../wave3_trade.go#L786-L823)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USITC HTS REST JSON twin); HTML tariff table fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

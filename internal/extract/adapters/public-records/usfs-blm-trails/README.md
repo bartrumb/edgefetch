@@ -19,8 +19,8 @@ US Forest Service (apps.fs.usda.gov) and BLM (gis.blm.gov) ArcGIS MapServer/Feat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usfs-blm-trails#twin-0` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2985-L3227)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `usfs-blm-trails#twin-1` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2985-L3227)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `usfs-blm-trails#twin-0` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2985-L3227)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture. |
+| `twin` | `usfs-blm-trails#twin-1` | hosts: `apps.fs.usda.gov`, prefix: `/arcx/rest/services/` \| hosts: `gis.blm.gov`, prefix: `/arcgis/rest/services/` | `legacy/usfs_blm_trails_json` ([wave2cScienceFormatUsfsBlmTrailsJSON](../../../wave2c_science.go#L2985-L3227)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Computes geometry-derived trail attributes and typed numeric fields across ArcGIS FeatureServer queries; 1 route lacks fixture. |
 
 ## Fixtures & Testing
 

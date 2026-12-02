@@ -32,6 +32,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/bts_transtats_json
+    justification: "Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture."
 
   - match:
       hosts:
@@ -55,6 +56,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/bts_transtats_json
+    justification: "Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture."
 
 htmlRoutes:
   - id: bts-transtats
@@ -64,3 +66,4 @@ htmlRoutes:
         - www.transtats.bts.gov
       exactSegments: false
     uses: legacy/bts_transtats_html
+    justification: Twin-primary adapter (default.json tests Socrata JSON twin); shares wave2cHTExtractBTSTranstatsHTML fallback helper.

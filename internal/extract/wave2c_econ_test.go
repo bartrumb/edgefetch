@@ -58,8 +58,6 @@ func TestWave2cEconDispatchModePredicates(t *testing.T) {
 		"eia_json",
 		"usda_fdc_json",
 		"usda_nass_json",
-		"college_scorecard_json",
-		"nces_ipeds_json",
 	}
 	for _, m := range jsonModes {
 		if !IsWave2cEconJSONMode(m) {
@@ -282,22 +280,26 @@ func TestWave2cEconEiaUsdaScorecardAndNces(t *testing.T) {
 		t.Fatalf("expected NASS error array to be rejected")
 	}
 
-	// 3. College Scorecard: BOTH flat dotted keys AND nested latest.school.name
+	// 3. College Scorecard (dsl: 2): BOTH flat dotted keys AND nested latest.school.name
+	scManifest := wave2cEconLoadManifest(t, "college-scorecard")
+	scURL := "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027"
 	flatScorecard := `{"metadata":{"page":0,"total":1,"per_page":10},"results":[{"id":166027,"school.name":"Harvard University","school.city":"Cambridge","school.state":"MA","school.school_url":"www.harvard.edu/","latest.student.size":7601,"latest.admissions.admission_rate.overall":0.0365,"latest.cost.tuition.in_state":64796,"latest.cost.tuition.out_of_state":64796,"latest.earnings.10_yrs_after_entry.median":121957}]}`
-	scFlatRaw, scFlatOK := FormatWave2cEconJSONMode("college_scorecard_json", []byte(flatScorecard), nil, "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027")
-	if !scFlatOK || !strings.Contains(scFlatRaw, "Harvard University") || !strings.Contains(scFlatRaw, "3.6%") && !strings.Contains(scFlatRaw, "3.7%") {
-		t.Fatalf("college_scorecard_json flat dotted failed: ok=%v raw=%s", scFlatOK, scFlatRaw)
+	scFlatDoc, scFlatOK := FormatTwinOnManifest(scManifest, scURL, flatScorecard, scURL)
+	if !scFlatOK || scFlatDoc == nil || !strings.Contains(scFlatDoc.Markdown, "Harvard University") || (!strings.Contains(scFlatDoc.Markdown, "3.6%") && !strings.Contains(scFlatDoc.Markdown, "3.7%")) {
+		t.Fatalf("college-scorecard dsl:2 flat dotted failed: ok=%v doc=%+v", scFlatOK, scFlatDoc)
 	}
 	nestedScorecard := `{"metadata":{"page":0,"total":1,"per_page":20},"results":[{"id":166027,"latest":{"school":{"name":"Harvard University","city":"Cambridge","state":"MA","school_url":"www.harvard.edu/"},"student":{"size":7601},"admissions":{"admission_rate":{"overall":0.0365}},"cost":{"tuition":{"in_state":64796,"out_of_state":64796}},"earnings":{"10_yrs_after_entry":{"median":121957}}}}]}`
-	scNestRaw, scNestOK := FormatWave2cEconJSONMode("college_scorecard_json", []byte(nestedScorecard), nil, "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027")
-	if !scNestOK || !strings.Contains(scNestRaw, "Harvard University") || !strings.Contains(scNestRaw, "$121,957") {
-		t.Fatalf("college_scorecard_json nested failed: ok=%v raw=%s", scNestOK, scNestRaw)
+	scNestDoc, scNestOK := FormatTwinOnManifest(scManifest, scURL, nestedScorecard, scURL)
+	if !scNestOK || scNestDoc == nil || !strings.Contains(scNestDoc.Markdown, "Harvard University") || !strings.Contains(scNestDoc.Markdown, "$121,957") {
+		t.Fatalf("college-scorecard dsl:2 nested failed: ok=%v doc=%+v", scNestOK, scNestDoc)
 	}
 
-	// 4. NCES IPEDS + /collegenavigator/ disallow guard
+	// 4. NCES IPEDS (dsl: 2) + /collegenavigator/ disallow guard
+	ipManifest := wave2cEconLoadManifest(t, "nces-ipeds")
+	ipURL := "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027"
 	ipedsPayload := `{"count":1,"next":null,"previous":null,"results":[{"year":2021,"unitid":166027,"inst_name":"Harvard University","city":"Cambridge","state_abbr":"MA","opeid":"00215500","url_school":"www.harvard.edu/"}]}`
-	if ipRaw, ipOK := FormatWave2cEconJSONMode("nces_ipeds_json", []byte(ipedsPayload), nil, "https://educationdata.urban.org/api/v1/college-university/ipeds/directory/2021/?unitid=166027"); !ipOK || !strings.Contains(ipRaw, "166027") {
-		t.Fatalf("nces_ipeds_json failed: ok=%v raw=%s", ipOK, ipRaw)
+	if ipDoc, ipOK := FormatTwinOnManifest(ipManifest, ipURL, ipedsPayload, ipURL); !ipOK || ipDoc == nil || !strings.Contains(ipDoc.Markdown, "166027") {
+		t.Fatalf("nces-ipeds dsl:2 failed: ok=%v doc=%+v", ipOK, ipDoc)
 	}
 	if _, navBlocked := RunWave2cEconHTMLMode("nces_ipeds_html", `<html><body><h1>College Navigator</h1><p>Search colleges.</p></body></html>`, "https://nces.ed.gov/collegenavigator/?id=166027"); navBlocked {
 		t.Fatalf("expected /collegenavigator/ to be rejected by nces_ipeds_html")

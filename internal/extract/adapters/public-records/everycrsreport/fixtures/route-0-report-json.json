@@ -1,0 +1,57 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "twin",
+  "inputUrl": "https://www.everycrsreport.com/reports/IN11532.json",
+  "expectedFetchUrl": "https://www.everycrsreport.com/reports/IN11532.json",
+  "mockPayload": "{\n  \"id\": \"IN11532\",\n  \"type\": \"Insight\",\n  \"typeId\": \"IN\",\n  \"number\": \"IN11532\",\n  \"active\": true,\n  \"source\": \"Congress.gov, CRSReports.Congress.gov\",\n  \"versions\": [\n    {\n      \"source\": \"Congress.gov\",\n      \"sourceLink\": \"https://www.congress.gov/crs-product/IN11532\",\n      \"id\": \"IN11532_A9_2026-11-27\",\n      \"date\": \"2026-11-27\",\n      \"retrieved\": \"2026-11-28T06:25:15.251325\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2027\",\n      \"summary\": null,\n      \"type\": \"Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://www.congress.gov/crs_external_products/IN/PDF/IN11532/IN11532.9.pdf\",\n          \"sha1\": \"434c473c8d6c6027ba2451973bf9eea58091f500\",\n          \"filename\": \"files/2026-11-27_IN11532_434c473c8d6c6027ba2451973bf9eea58091f500.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"url\": \"https://www.congress.gov/crs_external_products/IN/HTML/IN11532.web.html\",\n          \"sha1\": \"ef226ce7387fd4a852ccfadc1231da6d36ecc16c\",\n          \"filename\": \"files/2026-11-27_IN11532_ef226ce7387fd4a852ccfadc1231da6d36ecc16c.html\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"Congress.gov\",\n      \"sourceLink\": \"https://www.congress.gov/crs-product/IN11532\",\n      \"id\": \"IN11532_A8_2025-11-17\",\n      \"date\": \"2025-11-17\",\n      \"retrieved\": \"2025-11-18T06:25:09.286415\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2026\",\n      \"summary\": null,\n      \"type\": \"Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://www.congress.gov/crs_external_products/IN/PDF/IN11532/IN11532.8.pdf\",\n          \"sha1\": \"762263c0a7635e836f58286474a77a7e851a0959\",\n          \"filename\": \"files/2025-11-17_IN11532_762263c0a7635e836f58286474a77a7e851a0959.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"url\": \"https://www.congress.gov/crs_external_products/IN/HTML/IN11532.web.html\",\n          \"sha1\": \"2fd459700581e8554e0792fe643d831984e2a5d4\",\n          \"filename\": \"files/2025-11-17_IN11532_2fd459700581e8554e0792fe643d831984e2a5d4.html\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"CRSReports.Congress.gov\",\n      \"sourceLink\": \"https://crsreports.congress.gov/product/details?prodcode=IN11532\",\n      \"id\": \"IN11532_6_2024-11-13\",\n      \"date\": \"2024-11-13\",\n      \"retrieved\": \"2024-12-22T06:26:15.396602\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2025\",\n      \"summary\": null,\n      \"type\": \"CRS Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://crsreports.congress.gov/product/pdf/IN/IN11532/6\",\n          \"sha1\": \"ea38b04de1027f6ec719221dce3d13dcf4610683\",\n          \"filename\": \"files/2024-11-13_IN11532_ea38b04de1027f6ec719221dce3d13dcf4610683.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"filename\": \"files/2024-11-13_IN11532_ea38b04de1027f6ec719221dce3d13dcf4610683.html\",\n          \"source\": \"pymupdf\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"CRSReports.Congress.gov\",\n      \"sourceLink\": \"https://crsreports.congress.gov/product/details?prodcode=IN11532\",\n      \"id\": \"IN11532_4_2023-11-13\",\n      \"date\": \"2023-11-13\",\n      \"retrieved\": \"2024-12-22T06:26:15.394898\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2025\",\n      \"summary\": null,\n      \"type\": \"CRS Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://crsreports.congress.gov/product/pdf/IN/IN11532/4\",\n          \"sha1\": \"8ff634937354be307ced23aa13e4217d86fd7c28\",\n          \"filename\": \"files/2023-11-13_IN11532_8ff634937354be307ced23aa13e4217d86fd7c28.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"filename\": \"files/2023-11-13_IN11532_8ff634937354be307ced23aa13e4217d86fd7c28.html\",\n          \"source\": \"pymupdf\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"CRSReports.Congress.gov\",\n      \"sourceLink\": \"https://crsreports.congress.gov/product/details?prodcode=IN11532\",\n      \"id\": \"IN11532_3_2022-11-14\",\n      \"date\": \"2022-11-14\",\n      \"retrieved\": \"2024-12-22T06:26:15.394009\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2025\",\n      \"summary\": null,\n      \"type\": \"CRS Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://crsreports.congress.gov/product/pdf/IN/IN11532/3\",\n          \"sha1\": \"e422e10c3e8d8a96561632fbb6d8b8a1bcfef19b\",\n          \"filename\": \"files/2022-11-14_IN11532_e422e10c3e8d8a96561632fbb6d8b8a1bcfef19b.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"filename\": \"files/2022-11-14_IN11532_e422e10c3e8d8a96561632fbb6d8b8a1bcfef19b.html\",\n          \"source\": \"pymupdf\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"CRSReports.Congress.gov\",\n      \"sourceLink\": \"https://crsreports.congress.gov/product/details?prodcode=IN11532\",\n      \"id\": \"IN11532_2_2021-12-06\",\n      \"date\": \"2021-12-06\",\n      \"retrieved\": \"2024-12-22T06:26:15.392469\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2025\",\n      \"summary\": null,\n      \"type\": \"CRS Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://crsreports.congress.gov/product/pdf/IN/IN11532/2\",\n          \"sha1\": \"2719c9d8cd7e46942f6557e32d5f5140e89320e5\",\n          \"filename\": \"files/2021-12-06_IN11532_2719c9d8cd7e46942f6557e32d5f5140e89320e5.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"filename\": \"files/2021-12-06_IN11532_2719c9d8cd7e46942f6557e32d5f5140e89320e5.html\",\n          \"source\": \"pymupdf\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    },\n    {\n      \"source\": \"CRSReports.Congress.gov\",\n      \"sourceLink\": \"https://crsreports.congress.gov/product/details?prodcode=IN11532\",\n      \"id\": \"IN11532_1_2020-11-16\",\n      \"date\": \"2020-11-16\",\n      \"retrieved\": \"2024-12-22T06:26:15.390214\",\n      \"title\": \"TRICARE Cost-Sharing Changes in 2025\",\n      \"summary\": null,\n      \"type\": \"CRS Insight\",\n      \"typeId\": \"IN\",\n      \"active\": true,\n      \"formats\": [\n        {\n          \"format\": \"PDF\",\n          \"url\": \"https://crsreports.congress.gov/product/pdf/IN/IN11532/1\",\n          \"sha1\": \"b4a44ede7d58462507cde473fe79e51b7591583e\",\n          \"filename\": \"files/2020-11-16_IN11532_b4a44ede7d58462507cde473fe79e51b7591583e.pdf\"\n        },\n        {\n          \"format\": \"HTML\",\n          \"filename\": \"files/2020-11-16_IN11532_b4a44ede7d58462507cde473fe79e51b7591583e.html\",\n          \"source\": \"pymupdf\"\n        }\n      ],\n      \"source_dir\": \"crsreports.congress.gov\"\n    }\n  ],\n  \"topics\": []\n}",
+  "expectedTitle": "TRICARE Cost-Sharing Changes in 2027",
+  "expectedMarkdown": "# TRICARE Cost-Sharing Changes in 2027\n\n- **Report Number**: `IN11532`\n- **Type**: Insight\n- **Latest Version**: 2026-11-27\n- **Active**: true\n- **Source**: Congress.gov, CRSReports.Congress.gov\n- **Official Link**: [https://www.congress.gov/crs-product/IN11532](https://www.congress.gov/crs-product/IN11532)\n\n## Versions\n\n| Date | Title | Formats |\n| --- | --- | --- |\n| 2026-11-27 | TRICARE Cost-Sharing Changes in 2027 | PDF, HTML |\n| 2025-11-17 | TRICARE Cost-Sharing Changes in 2026 | PDF, HTML |\n| 2024-11-13 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2023-11-13 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2022-11-14 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2021-12-06 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2020-11-16 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |",
+  "expectTitleIncludes": "TRICARE Cost-Sharing Changes in 2027",
+  "expectMarkdownIncludes": [
+    "# TRICARE Cost-Sharing Changes in 2027"
+  ],
+  "expectedRecords": [
+    {
+      "date": "2026-11-27",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2027"
+    },
+    {
+      "date": "2025-11-17",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2026"
+    },
+    {
+      "date": "2024-11-13",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2025"
+    },
+    {
+      "date": "2023-11-13",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2025"
+    },
+    {
+      "date": "2022-11-14",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2025"
+    },
+    {
+      "date": "2021-12-06",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2025"
+    },
+    {
+      "date": "2020-11-16",
+      "formats": "PDF, HTML",
+      "number": "IN11532",
+      "title": "TRICARE Cost-Sharing Changes in 2025"
+    }
+  ]
+}

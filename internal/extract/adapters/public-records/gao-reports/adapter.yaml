@@ -24,9 +24,11 @@ routes:
       accept: application/rss+xml
       maxBytes: 1048576
     uses: legacy/gao_rss_xml
+    justification: "Extracts uppercase GAO report IDs across title+URL via regex and preserves non-trimmed 240-rune summaries in wave3K2FormatRSSXML."
 
 htmlRoutes:
   - id: gao-reports
     match:
       exactSegments: false
     uses: legacy/gao_reports_html
+    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."

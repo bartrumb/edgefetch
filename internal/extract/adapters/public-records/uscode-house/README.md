@@ -19,7 +19,7 @@ HTML extractor for U.S. House Office of the Law Revision Counsel United States C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `uscode-house` | prefix: `/us/usc/` \| equals: `/browse.html` \| prefix: `/browse-tree/` \| equals: `/view.xhtml` | `legacy/uscode_house_html` ([wave2cLawRunUscodeHouseHTML](../../../wave2c_law.go#L3120-L3228)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `uscode-house` | prefix: `/us/usc/` \| equals: `/browse.html` \| prefix: `/browse-tree/` \| equals: `/view.xhtml` | `legacy/uscode_house_html` ([wave2cLawRunUscodeHouseHTML](../../../wave2c_law.go#L3120-L3228)) | Migrate me: `needs-primitive:html-select-all` — Dispatches between browse.html <details class="tree-title"> hierarchy and OLRC statutory sections with editorial note blocks. |
 
 ## Fixtures & Testing
 

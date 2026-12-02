@@ -29,6 +29,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/edx_course_json
+    justification: "Held on Go: DSL v2 WASM latency ratio was 2.87x (> 2.0x Part A gate) and YAML exceeded Go LOC (+141 vs -104)."
 
 htmlRoutes:
   - id: edx-coursera
@@ -41,3 +42,4 @@ htmlRoutes:
         - coursera.org
       exactSegments: false
     uses: legacy/edx_coursera_html
+    justification: "Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture."

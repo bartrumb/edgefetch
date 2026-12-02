@@ -18,8 +18,8 @@ U.S. Department of Education College Scorecard API adapter scoped to api.data.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `college-scorecard` | hosts: `api.data.gov`, prefix: `/ed/collegescorecard` | `legacy/college_scorecard_json` ([wave2cEconFormatCollegeScorecardJSON](../../../wave2c_econ.go#L1159-L1295)) | Migrate me: `needs-primitive:array-dedupe-merge` |
-| `html` | `college-scorecard` | hosts: `collegescorecard.ed.gov` | `legacy/college_scorecard_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `college-scorecard` | hosts: `api.data.gov`, prefix: `/ed/collegescorecard` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `college-scorecard` | hosts: `collegescorecard.ed.gov` | `legacy/college_scorecard_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1239-L1300)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests College Scorecard API twin); shares wave2cEconExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 

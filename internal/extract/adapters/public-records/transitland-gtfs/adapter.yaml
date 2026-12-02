@@ -24,6 +24,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/transitland_json
+    justification: "Requires Transitland v2 API key across feeds/routes/stops endpoints; secondary route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/transitland_json
+    justification: "Requires Transitland v2 API key across feeds/routes/stops endpoints; secondary route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: transitland-gtfs
@@ -53,3 +55,4 @@ htmlRoutes:
         - transit.land
       exactSegments: false
     uses: legacy/transitland_html
+    justification: Twin-primary adapter (default.json tests Transitland v2 REST twin); HTML feed fallback lacks dedicated HTML fixture.

@@ -146,7 +146,6 @@ func IsWave3GTINIdentityJSONMode(mode string) bool {
 		"upcitemdb_json",
 		"barcodelookup_json",
 		"wikidata_gtin_sparql_json",
-		"energy_star_json",
 		"fcc_test_report_json":
 		return true
 	default:
@@ -169,7 +168,7 @@ func wave3GTINDefaultExtractorID(mode string) string {
 		return "upcitemdb-barcodelookup"
 	case "open_product_wikidata_html", "wikidata_gtin_sparql_json", "opengtindb_text":
 		return "open-product-wikidata-gtin"
-	case "energy_star_html", "energy_star_json":
+	case "energy_star_html":
 		return "energy-star"
 	case "fcc_test_report_html", "fcc_test_report_json":
 		return "fcc-test-report"
@@ -281,8 +280,6 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 		doc, handled = wave3GTINFormatBarcodeLookupJSON(parsed, params, origURL)
 	case "wikidata_gtin_sparql_json":
 		doc, handled = wave3GTINFormatWikidataSPARQLJSON(parsed, origURL)
-	case "energy_star_json":
-		doc, handled = wave3GTINFormatEnergyStarJSON(parsed, params, origURL)
 	case "fcc_test_report_json":
 		doc, handled = wave3GTINFormatFCCTestReportJSON(parsed, origURL)
 	}
@@ -1753,222 +1750,7 @@ func wave3GTINExtractOpenProductWikidataHTML(rawHTML, baseURL, extractorID strin
 	}
 }
 
-// ── #372 ENERGY STAR (`energy_star_json` + `energy_star_html`) ───────────────────────────────────
-
-func wave3GTINFormatEnergyStarJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch t := parsed.(type) {
-	case []any:
-		// Socrata /resource/<id>.json array of certified product rows
-		if len(t) == 0 {
-			return nil, false
-		}
-		var records []map[string]any
-		var rows [][]string
-		for _, el := range t {
-			if len(records) >= wave3GTINMaxRecords {
-				break
-			}
-			m, ok := el.(map[string]any)
-			if !ok {
-				continue
-			}
-			pdID := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["pd_id"]), wave3GTINStringVal(m["id"])), 40)
-			partner := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["energy_star_partner"]), wave3GTINStringVal(m["partner_name"])), 140)
-			brand := wave3GTINPlain(m["brand_name"], 120)
-			modelName := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["model_name"]), wave3GTINStringVal(m["product_type"])), 140)
-			modelNum := wave3GTINPlain(m["model_number"], 120)
-			upc := wave3GTINValidStrictFormatted(wave3GTINStringVal(m["upc"]))
-			certDate := wave3GTINPlain(m["date_certified"], 32)
-			energyUse := wave3GTINPlain(wave3GTINFirstNonEmpty(
-				wave3GTINStringVal(m["annual_energy_use_kwh_yr"]),
-				wave3GTINStringVal(m["energy_consumption"]),
-			), 48)
-
-			if pdID == "" && brand == "" && modelName == "" && modelNum == "" {
-				continue
-			}
-			rec := map[string]any{}
-			if pdID != "" {
-				rec["pdId"] = pdID
-			}
-			if partner != "" {
-				rec["partner"] = partner
-			}
-			if brand != "" {
-				rec["brand"] = brand
-			}
-			if modelName != "" {
-				rec["modelName"] = modelName
-			}
-			if modelNum != "" {
-				rec["modelNumber"] = modelNum
-			}
-			if upc != "" {
-				rec["gtin"] = upc
-			}
-			if certDate != "" {
-				rec["dateCertified"] = certDate
-			}
-			if energyUse != "" {
-				rec["annualEnergyUse"] = energyUse
-			}
-			records = append(records, rec)
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(pdID, "-")),
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(brand, "-")),
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(partner, "-")),
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(modelName, modelNum, "-")),
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(modelNum, "-")),
-				escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(certDate, "-")),
-			})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "ENERGY STAR Certified Products"
-		if len(records) == 1 {
-			b := wave3GTINStringVal(records[0]["brand"])
-			m := wave3GTINFirstNonEmpty(wave3GTINStringVal(records[0]["modelName"]), wave3GTINStringVal(records[0]["modelNumber"]))
-			if b != "" || m != "" {
-				title = strings.TrimSpace("ENERGY STAR: " + b + " " + m)
-			}
-		}
-		md := fmt.Sprintf("# %s\n\n%s", escapeDeclMarkdownBrackets(title), formatDeclarativeGFMTable([]string{"PD ID", "Brand", "Partner", "Model", "Model Number", "Date Certified"}, rows))
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  records,
-		}, true
-
-	case map[string]any:
-		if waveCommonIsJSONError(t, &wave3GTINJSONErrorOpts) {
-			return nil, false
-		}
-		// Socrata /api/catalog/v1
-		if resArr, okCat := t["results"].([]any); okCat {
-			if len(resArr) == 0 {
-				return nil, false
-			}
-			var records []map[string]any
-			var rows [][]string
-			var links []string
-			seenLinks := make(map[string]bool)
-			for _, el := range resArr {
-				if len(records) >= wave3GTINMaxRecords {
-					break
-				}
-				entry, okE := el.(map[string]any)
-				if !okE {
-					continue
-				}
-				resMap := wave3GTINNestedMap(entry, "resource")
-				if resMap == nil {
-					continue
-				}
-				dsID := wave3GTINPlain(resMap["id"], 32)
-				dsName := wave3GTINPlain(resMap["name"], 180)
-				dsDesc := wave3GTINPlain(resMap["description"], 260)
-				updated := wave3GTINPlain(resMap["updatedAt"], 32)
-				perma := wave3GTINStringVal(entry["permalink"])
-				wave3GTINAddLink(&links, seenLinks, perma, origURL)
-				if dsName == "" && dsID == "" {
-					continue
-				}
-				records = append(records, map[string]any{
-					"id":          dsID,
-					"name":        dsName,
-					"description": dsDesc,
-					"updatedAt":   updated,
-					"url":         perma,
-				})
-				rows = append(rows, []string{
-					escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(dsID, "-")),
-					escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(dsName, "-")),
-					escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(updated, "-")),
-				})
-			}
-			if len(records) == 0 {
-				return nil, false
-			}
-			title := "ENERGY STAR Open Data Catalog"
-			md := fmt.Sprintf("# %s\n\n%s", escapeDeclMarkdownBrackets(title), formatDeclarativeGFMTable([]string{"Dataset ID", "Name", "Updated"}, rows))
-			return &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: md,
-				Links:    links,
-				Records:  records,
-			}, true
-		}
-
-		// Socrata /api/views/<4x4>.json metadata
-		viewID := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(t["id"]), params["viewId"]), 32)
-		name := wave3GTINPlain(t["name"], 220)
-		if viewID == "" || name == "" {
-			return nil, false
-		}
-		attribution := wave3GTINPlain(t["attribution"], 160)
-		category := wave3GTINPlain(t["category"], 120)
-		desc := wave3GTINPlain(t["description"], 1200)
-		sodaURL := fmt.Sprintf("https://data.energystar.gov/resource/%s.json?$limit=50", viewID)
-		csvURL := fmt.Sprintf("https://data.energystar.gov/api/views/%s/rows.csv?accessType=DOWNLOAD", viewID)
-
-		var colRows [][]string
-		if cols, okCols := t["columns"].([]any); okCols {
-			for _, cAny := range cols {
-				if len(colRows) >= 40 {
-					break
-				}
-				cm, okC := cAny.(map[string]any)
-				if !okC {
-					continue
-				}
-				fn := wave3GTINPlain(cm["fieldName"], 80)
-				if fn == "" || strings.HasPrefix(fn, ":@") {
-					continue
-				}
-				colRows = append(colRows, []string{
-					"`" + sanitizeDeclInlineCodeVal(fn) + "`",
-					escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(wave3GTINPlain(cm["name"], 100), fn)),
-					escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(wave3GTINPlain(cm["dataTypeName"], 48), "-")),
-				})
-			}
-		}
-
-		var bullets []string
-		bullets = append(bullets, "- **Dataset ID**: `"+sanitizeDeclInlineCodeVal(viewID)+"`")
-		bullets = append(bullets, "- **SODA JSON API**: `"+sanitizeDeclInlineCodeVal(sodaURL)+"`")
-		if attribution != "" {
-			bullets = append(bullets, "- **Attribution**: "+escapeDeclMarkdownBrackets(attribution))
-		}
-		if category != "" {
-			bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(category))
-		}
-
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBlock(desc))
-		}
-		if len(colRows) > 0 {
-			blocks = append(blocks, "## Schema\n\n"+formatDeclarativeGFMTable([]string{"Field Name", "Label", "Type"}, colRows))
-		}
-
-		return &DeclarativeFormattedDoc{
-			Title:       name,
-			Description: sliceRunesMax(desc, 260),
-			Author:      attribution,
-			Markdown:    strings.Join(blocks, "\n\n"),
-			Links:       []string{sodaURL, csvURL},
-			Records: []map[string]any{{
-				"id":          viewID,
-				"name":        name,
-				"category":    category,
-				"attribution": attribution,
-			}},
-		}, true
-	default:
-		return nil, false
-	}
-}
+// ── #372 ENERGY STAR (`energy_star_html`) ────────────────────────────────────────────────────────
 
 func wave3GTINExtractEnergyStarHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3GTINMaxHTMLBytes)

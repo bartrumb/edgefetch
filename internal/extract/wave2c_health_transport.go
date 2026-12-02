@@ -45,7 +45,6 @@ var (
 	wave2cHTRxNPI           = newLazyRegexp(`^\d{10}$`)
 	wave2cHTRxVIN           = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 	wave2cHTRxUSDOT         = newLazyRegexp(`^\d{1,12}$`)
-	wave2cHTRxNNumber       = newLazyRegexp(`(?i)^N?[1-9][A-Z0-9]{0,5}$`)
 	wave2cHTRxYearPrefix    = newLazyRegexp(`^(19\d{2}|20\d{2})\b`)
 	wave2cHTRxDDCJsonAssign = newLazyRegexp(`window\.DDC\s*=`)
 )
@@ -92,7 +91,6 @@ func IsWave2cHealthTransportHTMLMode(mode string) bool {
 		"cdc_wonder_html",
 		"hrsa_samhsa_html",
 		"fmcsa_safer_html",
-		"faa_registry_html",
 		"bts_transtats_html",
 		"transitland_html",
 		"auto_dealer_html":
@@ -222,8 +220,6 @@ func wave2cHTDefaultExtractorIDForHTMLMode(mode string) string {
 		return "hrsa-samhsa-locator"
 	case "fmcsa_safer_html":
 		return "fmcsa-safer"
-	case "faa_registry_html":
-		return "faa-registry"
 	case "bts_transtats_html":
 		return "bts-transtats"
 	case "transitland_html":
@@ -260,8 +256,6 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "hrsa-samhsa-locator", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 	case "fmcsa_safer_html":
 		return wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID)
-	case "faa_registry_html":
-		return wave2cHTExtractFAARegistryHTML(rawHTML, baseURL, extractorID)
 	case "bts_transtats_html":
 		return wave2cHTExtractBTSTranstatsHTML(rawHTML, baseURL, extractorID)
 	case "transitland_html":
@@ -2712,120 +2706,6 @@ func wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID string) *Declar
 				if norm := wave2cHTNormalizeDate(v); norm != "" {
 					rec["outOfServiceDate"] = norm
 				}
-			}
-		}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cHTIntPtr(1),
-		Returned:    wave2cHTIntPtr(1),
-		Truncated:   wave2cHTBoolPtr(false),
-	}
-}
-
-func wave2cHTExtractFAARegistryHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	fields := make(map[string]string)
-	for _, td := range doc.Select("td[data-label], th[data-label]", 80) {
-		lbl := strings.TrimSpace(td.AttrOrEmpty("data-label"))
-		val := SanitizeSchemaPlainField(td.Text(), 240)
-		if lbl != "" && val != "" {
-			if _, exists := fields[lbl]; !exists {
-				fields[lbl] = val
-			}
-		}
-	}
-	if len(fields) == 0 {
-		return nil
-	}
-
-	nNumber := wave2cHTExtractQueryParam(baseURL, "NNumberTxt")
-	if nNumber != "" {
-		nNumber = strings.ToUpper(nNumber)
-		if !strings.HasPrefix(nNumber, "N") {
-			nNumber = "N" + nNumber
-		}
-		if !wave2cHTRxNNumber.MatchString(nNumber) {
-			nNumber = ""
-		}
-	}
-	serial := fields["Serial Number"]
-	mfr := fields["Manufacturer Name"]
-	model := fields["Model"]
-	if serial == "" && mfr == "" && model == "" {
-		return nil
-	}
-	title := strings.TrimSpace(strings.Join([]string{mfr, model}, " "))
-	if title == "" {
-		title = "FAA Aircraft Registration"
-	}
-	if nNumber != "" {
-		title = nNumber + " — " + title
-	}
-
-	rec := map[string]any{
-		"source": "faa-registry",
-		"url":    baseURL,
-	}
-	var bullets []string
-	if nNumber != "" {
-		rec["nNumber"] = nNumber
-		bullets = append(bullets, "- **N-Number**: `"+nNumber+"`")
-	}
-	orderedLabels := []string{
-		"Serial Number",
-		"Status",
-		"Manufacturer Name",
-		"Model",
-		"Mfr Year",
-		"Aircraft Type",
-		"Engine Type",
-		"Type Registration",
-		"Name",
-		"City",
-		"State",
-		"Mode S Code (Base 16 / Hex)",
-		"Certificate Issue Date",
-		"Expiration Date",
-	}
-	for _, lbl := range orderedLabels {
-		v := fields[lbl]
-		if v == "" || strings.EqualFold(v, "None") {
-			continue
-		}
-		bullets = append(bullets, "- **"+escapeDeclMarkdownBrackets(lbl)+"**: "+v)
-		switch lbl {
-		case "Serial Number":
-			rec["serialNumber"] = v
-		case "Status":
-			rec["status"] = v
-		case "Manufacturer Name":
-			rec["manufacturer"] = v
-		case "Model":
-			rec["model"] = v
-		case "Mfr Year":
-			if yr, okY := wave2cHTValidateYear(v); okY {
-				rec["mfrYear"] = yr
-			}
-		case "Aircraft Type":
-			rec["aircraftType"] = v
-		case "Engine Type":
-			rec["engineType"] = v
-		case "Name":
-			rec["registrantName"] = v
-		case "Mode S Code (Base 16 / Hex)":
-			rec["modeSHex"] = v
-		case "Certificate Issue Date":
-			if d := wave2cHTNormalizeDate(v); d != "" {
-				rec["issueDate"] = d
-			}
-		case "Expiration Date":
-			if d := wave2cHTNormalizeDate(v); d != "" {
-				rec["expirationDate"] = d
 			}
 		}
 	}

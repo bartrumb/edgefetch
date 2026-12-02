@@ -26,6 +26,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/dpla_json
+    justification: "Requires DPLA API key across items/collections endpoints and normalizes nested sourceResource Dublin Core arrays; 1 route lacks fixture."
 
   - match:
       hosts:
@@ -45,6 +46,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/dpla_json
+    justification: "Requires DPLA API key across items/collections endpoints and normalizes nested sourceResource Dublin Core arrays; 1 route lacks fixture."
 
 htmlRoutes:
   - id: dpla
@@ -57,3 +59,4 @@ htmlRoutes:
         - search
         - qa
     uses: legacy/dpla_html
+    justification: Twin-primary adapter (default.json tests DPLA API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

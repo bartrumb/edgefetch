@@ -18,7 +18,7 @@ Extracts California OEHHA Proposition 65 chemical lists and p65warnings.ca.gov c
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `prop65-warnings` | `*` | `legacy/prop65_warnings_html` ([wave3GTINExtractProp65WarningsHTML](../../../wave3_gtin_identity.go#L2338-L2501)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `prop65-warnings` | `*` | `legacy/prop65_warnings_html` ([wave3GTINExtractProp65WarningsHTML](../../../wave3_gtin_identity.go#L2120-L2283)) | Migrate me: `needs-primitive:html-table-kv` — Combines dynamic arbitrary-header OEHHA chemical table column mapping, <dl> KV bullets, and CAS regex extraction. |
 
 ## Fixtures & Testing
 

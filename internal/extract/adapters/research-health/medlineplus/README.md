@@ -18,9 +18,9 @@ MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and med
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | `legacy/medlineplus_xml` ([wave2cHTFormatMedlinePlusXML](../../../wave2c_health_transport.go#L1518-L1706)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | `legacy/medlineplus_connect_json` ([wave2cHTFormatMedlinePlusConnectJSON](../../../wave2c_health_transport.go#L1419-L1516)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L2553-L2609)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | `legacy/medlineplus_xml` ([wave2cHTFormatMedlinePlusXML](../../../wave2c_health_transport.go#L1512-L1700)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | `legacy/medlineplus_connect_json` ([wave2cHTFormatMedlinePlusConnectJSON](../../../wave2c_health_transport.go#L1413-L1510)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L2547-L2603)) | Migrate me: `needs-primitive:html-select-all` |
 
 ## Fixtures & Testing
 

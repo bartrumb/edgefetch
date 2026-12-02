@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: REI / Backcountry / Competitive Cyclist (#39)
+id: outdoor-retail-specs
+name: Outdoor & Cycling Retail Spec Extractor
+category: commerce-social
+description: "Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and Competitive Cyclist product pages and technical specification tables."
+domains:
+  - rei.com
+  - www.rei.com
+  - backcountry.com
+  - www.backcountry.com
+  - competitivecyclist.com
+  - www.competitivecyclist.com
+auth_mode: html
+min_interval_ms: 5000
+max_concurrent: 1
+strict_robots: true
+exampleUrls:
+  - "https://www.rei.com/product/230456/co-op-cycles-adv-22-bike"
+  - "https://www.backcountry.com/santa-cruz-bicycles-hightower-c-s-mountain-bike"
+  - "https://www.competitivecyclist.com/cervelo-caledonia-105-road-bike"
+
+htmlRoutes:
+  - id: outdoor-retail-specs
+    match:
+      exactSegments: false
+    uses: legacy/outdoor_retail_specs_html

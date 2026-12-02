@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: XenForo 2 Forum Threads
+id: xenforo-thread
+name: "XenForo 2 Forum Threads"
+category: commerce-social
+description: "Extracts structured forum posts, authors, timestamps, and clean quote blocks from XenForo 2 thread HTML (article.message--post) while stripping signatures and sidebar chrome."
+domains:
+  - forums.electricbikereview.com
+  - mtbr.com
+  - www.mtbr.com
+  - endless-sphere.com
+universalEngine: true
+exampleUrls:
+  - https://forums.electricbikereview.com/threads/where-we-are-in-2026.59397/
+  - https://www.mtbr.com/threads/ozark-trail-fs-2-slalom-for-a-kid.1249288/
+  - https://endless-sphere.com/sphere/threads/es-2-0-forum-updates-and-tribulations.119104/
+
+htmlRoutes:
+  - id: xenforo-thread
+    match:
+      pathContainsSegment: threads
+    uses: legacy/xenforo_html

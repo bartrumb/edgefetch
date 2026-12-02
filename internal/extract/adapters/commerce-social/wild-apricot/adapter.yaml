@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Wild Apricot (#243)
+id: wild-apricot
+name: "Wild Apricot Member Associations & Events"
+category: commerce-social
+description: "Extracts public Wild Apricot association event details, upcoming event schedules, and member directories from WaGadget DOM while rejecting /sys/login and login-only gated shells."
+domains:
+  - www.ndshp.org
+  - members.mbbi.org
+  - "*.wildapricot.org"
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.ndshp.org/event-6925405"
+  - "https://members.mbbi.org/event-6156275"
+  - "https://members.mbbi.org/Member-Directory/"
+
+htmlRoutes:
+  - id: wild-apricot
+    match:
+      exactSegments: false
+    uses: legacy/wild_apricot_html

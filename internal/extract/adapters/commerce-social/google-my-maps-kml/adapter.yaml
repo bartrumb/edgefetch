@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Google My Maps KML
+id: google-my-maps-kml
+name: Google My Maps KML
+category: commerce-social
+description: "Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded KML placemark extraction with validated coordinates."
+domains:
+  - google.com
+  - www.google.com
+  - maps.google.com
+auth_mode: pub
+exampleUrls:
+  - "https://www.google.com/maps/d/viewer?mid=1Mdlz2iXu_iZCPhUhzKvT2B2j-6E"
+
+routes:
+  - match:
+      anyOf:
+        - hosts:
+            - google.com
+            - www.google.com
+            - maps.google.com
+          pathSegments:
+            - maps
+            - d
+            - param: view
+              allowValues:
+                - viewer
+                - embed
+                - edit
+                - kml
+          queryParams:
+            - name: mid
+              param: mid
+              charset: alnum_dash
+              minLen: 12
+              maxLen: 64
+        - hosts:
+            - google.com
+            - www.google.com
+            - maps.google.com
+          pathSegments:
+            - maps
+            - d
+            - u
+            - param: userIdx
+              charset: digits
+              minLen: 1
+              maxLen: 4
+            - param: view
+              allowValues:
+                - viewer
+                - embed
+                - edit
+                - kml
+          queryParams:
+            - name: mid
+              param: mid
+              charset: alnum_dash
+              minLen: 12
+              maxLen: 64
+    twin:
+      fetchUrl: "https://www.google.com/maps/d/kml?mid={mid}&forcekml=1"
+      kind: text
+      accept: application/xml
+    uses: legacy/kml_placemarks

@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Wistia (#158)
+id: wistia
+name: Wistia Video Hosting
+category: commerce-social
+description: "Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while respecting robots.txt /oembed disallow and rejecting login walls."
+domains:
+  - fast.wistia.com
+  - fast.wistia.net
+  - home.wistia.com
+  - wistia.com
+  - www.wistia.com
+auth_mode: pub
+exampleUrls:
+  - "https://fast.wistia.com/embed/medias/29b0fbf547.json"
+  - "https://fast.wistia.com/embed/iframe/29b0fbf547"
+  - "https://wistia.com/blog/video-marketing-statistics"
+
+routes:
+  - match:
+      hosts:
+        - fast.wistia.com
+        - fast.wistia.net
+      exactSegments: true
+      pathSuffix: .json
+      pathSegments:
+        - embed
+        - medias
+        - param: mediaId
+          charset: alnum
+          stripSuffix: .json
+          minLen: 6
+          maxLen: 20
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/wistia_media_json
+
+  - match:
+      hosts:
+        - fast.wistia.com
+        - fast.wistia.net
+      exactSegments: true
+      pathSegments:
+        - embed
+        - iframe
+        - param: mediaId
+          charset: alnum
+          minLen: 6
+          maxLen: 20
+    twin:
+      fetchUrl: "https://{host}/embed/medias/{mediaId}.json"
+      kind: json
+      accept: application/json
+    uses: legacy/wistia_media_json
+
+htmlRoutes:
+  - id: wistia
+    match:
+      exactSegments: false
+    uses: legacy/wistia_html

@@ -3804,7 +3804,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/big-cartel.json",
+          "file": "internal/extract/adapters/commerce-social/big-cartel/fixtures/default.json",
           "adapterId": "big-cartel",
           "caseIndex": 0,
           "caseName": "primary",
@@ -4113,7 +4113,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ecwid.json",
+          "file": "internal/extract/adapters/commerce-social/ecwid/fixtures/default.json",
           "adapterId": "ecwid",
           "caseIndex": 0,
           "caseName": "primary",
@@ -4509,7 +4509,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/lightspeed-ecom.json",
+          "file": "internal/extract/adapters/commerce-social/lightspeed-ecom/fixtures/default.json",
           "adapterId": "lightspeed-ecom",
           "caseIndex": 0,
           "caseName": "primary",
@@ -4734,7 +4734,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/medusa.json",
+          "file": "internal/extract/adapters/commerce-social/medusa/fixtures/default.json",
           "adapterId": "medusa",
           "caseIndex": 0,
           "caseName": "primary",
@@ -4964,7 +4964,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/oracle-commerce.json",
+          "file": "internal/extract/adapters/commerce-social/oracle-commerce/fixtures/default.json",
           "adapterId": "oracle-commerce",
           "caseIndex": 0,
           "caseName": "primary",
@@ -5316,7 +5316,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/saleor.json",
+          "file": "internal/extract/adapters/commerce-social/saleor/fixtures/default.json",
           "adapterId": "saleor",
           "caseIndex": 0,
           "caseName": "primary",
@@ -5857,7 +5857,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/used-bikes-shopify.json",
+          "file": "internal/extract/adapters/commerce-social/used-bikes-shopify/fixtures/default.json",
           "adapterId": "used-bikes-shopify",
           "caseIndex": 0,
           "caseName": "primary",
@@ -6314,7 +6314,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/vtex.json",
+          "file": "internal/extract/adapters/commerce-social/vtex/fixtures/default.json",
           "adapterId": "vtex",
           "caseIndex": 0,
           "caseName": "primary",
@@ -6929,7 +6929,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/aftership-tracking-page.json",
+          "file": "internal/extract/adapters/commerce-social/aftership-tracking-page/fixtures/default.json",
           "adapterId": "aftership-tracking-page",
           "caseIndex": 0,
           "caseName": "primary",
@@ -7654,7 +7654,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ap-news.json",
+          "file": "internal/extract/adapters/commerce-social/ap-news/fixtures/default.json",
           "adapterId": "ap-news",
           "caseIndex": 0,
           "caseName": "primary",
@@ -8185,7 +8185,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/appfolio-listings.json",
+          "file": "internal/extract/adapters/commerce-social/appfolio-listings/fixtures/default.json",
           "adapterId": "appfolio-listings",
           "caseIndex": 0,
           "caseName": "primary",
@@ -8290,7 +8290,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/arc-xp.json",
+          "file": "internal/extract/adapters/commerce-social/arc-xp/fixtures/default.json",
           "adapterId": "arc-xp",
           "caseIndex": 0,
           "caseName": "primary",
@@ -8835,7 +8835,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/association-ams-pack.json",
+          "file": "internal/extract/adapters/commerce-social/association-ams-pack/fixtures/default.json",
           "adapterId": "association-ams-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -9048,7 +9048,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/auto-dealer-inventory.json",
+          "file": "internal/extract/adapters/commerce-social/auto-dealer-inventory/fixtures/default.json",
           "adapterId": "auto-dealer-inventory",
           "caseIndex": 0,
           "caseName": "primary",
@@ -9227,7 +9227,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/auto-parts-fitment.json",
+          "file": "internal/extract/adapters/commerce-social/auto-parts-fitment/fixtures/default.json",
           "adapterId": "auto-parts-fitment",
           "caseIndex": 0,
           "caseName": "primary",
@@ -9417,7 +9417,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/back-market-swappa.json",
+          "file": "internal/extract/adapters/commerce-social/back-market-swappa/fixtures/default.json",
           "adapterId": "back-market-swappa",
           "caseIndex": 0,
           "caseName": "primary",
@@ -9593,7 +9593,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bandcamp.json",
+          "file": "internal/extract/adapters/commerce-social/bandcamp/fixtures/default.json",
           "adapterId": "bandcamp",
           "caseIndex": 0,
           "caseName": "primary",
@@ -9811,7 +9811,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bbb.json",
+          "file": "internal/extract/adapters/commerce-social/bbb/fixtures/default.json",
           "adapterId": "bbb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -10129,7 +10129,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bentobox.json",
+          "file": "internal/extract/adapters/commerce-social/bentobox/fixtures/default.json",
           "adapterId": "bentobox",
           "caseIndex": 0,
           "caseName": "primary",
@@ -10632,7 +10632,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bicycle-blue-book.json",
+          "file": "internal/extract/adapters/commerce-social/bicycle-blue-book/fixtures/default.json",
           "adapterId": "bicycle-blue-book",
           "caseIndex": 0,
           "caseName": "primary",
@@ -10813,7 +10813,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bicycle-brake-docs.json",
+          "file": "internal/extract/adapters/commerce-social/bicycle-brake-docs/fixtures/default.json",
           "adapterId": "bicycle-brake-docs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -11002,7 +11002,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bicycle-tire-specs.json",
+          "file": "internal/extract/adapters/commerce-social/bicycle-tire-specs/fixtures/default.json",
           "adapterId": "bicycle-tire-specs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -11599,7 +11599,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bigcommerce-store.json",
+          "file": "internal/extract/adapters/commerce-social/bigcommerce-store/fixtures/default.json",
           "adapterId": "bigcommerce-store",
           "caseIndex": 0,
           "caseName": "primary",
@@ -13519,7 +13519,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/branded-tracking-pack.json",
+          "file": "internal/extract/adapters/commerce-social/branded-tracking-pack/fixtures/default.json",
           "adapterId": "branded-tracking-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -13825,7 +13825,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/brightspot.json",
+          "file": "internal/extract/adapters/commerce-social/brightspot/fixtures/default.json",
           "adapterId": "brightspot",
           "caseIndex": 0,
           "caseName": "primary",
@@ -14996,7 +14996,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cargo-ebike-oems.json",
+          "file": "internal/extract/adapters/commerce-social/cargo-ebike-oems/fixtures/default.json",
           "adapterId": "cargo-ebike-oems",
           "caseIndex": 0,
           "caseName": "primary",
@@ -16168,7 +16168,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/chairish-1stdibs.json",
+          "file": "internal/extract/adapters/commerce-social/chairish-1stdibs/fixtures/default.json",
           "adapterId": "chairish-1stdibs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -16330,7 +16330,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/chambermaster-growthzone.json",
+          "file": "internal/extract/adapters/commerce-social/chambermaster-growthzone/fixtures/default.json",
           "adapterId": "chambermaster-growthzone",
           "caseIndex": 0,
           "caseName": "primary",
@@ -18307,7 +18307,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/classic-forum-pack.json",
+          "file": "internal/extract/adapters/commerce-social/classic-forum-pack/fixtures/default.json",
           "adapterId": "classic-forum-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -20127,7 +20127,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/costco-sams-club.json",
+          "file": "internal/extract/adapters/commerce-social/costco-sams-club/fixtures/default.json",
           "adapterId": "costco-sams-club",
           "caseIndex": 0,
           "caseName": "primary",
@@ -20135,7 +20135,7 @@
           "url": "https://www.costco.com/p/-/costco-shop-card/10024438"
         },
         {
-          "file": "hub/test/fixtures/adapters/costco-sams-club.json",
+          "file": "internal/extract/adapters/commerce-social/costco-sams-club/fixtures/default.json",
           "adapterId": "costco-sams-club",
           "caseIndex": 1,
           "caseName": "samsUrl",
@@ -21573,7 +21573,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/creator-digital-stores.json",
+          "file": "internal/extract/adapters/commerce-social/creator-digital-stores/fixtures/default.json",
           "adapterId": "creator-digital-stores",
           "caseIndex": 0,
           "caseName": "primary",
@@ -22586,7 +22586,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dining-reservations.json",
+          "file": "internal/extract/adapters/commerce-social/dining-reservations/fixtures/default.json",
           "adapterId": "dining-reservations",
           "caseIndex": 0,
           "caseName": "primary",
@@ -23867,7 +23867,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ebike-drive-systems.json",
+          "file": "internal/extract/adapters/commerce-social/ebike-drive-systems/fixtures/default.json",
           "adapterId": "ebike-drive-systems",
           "caseIndex": 0,
           "caseName": "primary",
@@ -25829,7 +25829,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/electronics-retail-specs.json",
+          "file": "internal/extract/adapters/commerce-social/electronics-retail-specs/fixtures/default.json",
           "adapterId": "electronics-retail-specs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -26754,7 +26754,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/eventbrite.json",
+          "file": "internal/extract/adapters/commerce-social/eventbrite/fixtures/default.json",
           "adapterId": "eventbrite",
           "caseIndex": 0,
           "caseName": "primary",
@@ -31194,7 +31194,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gannett-usatoday-network.json",
+          "file": "internal/extract/adapters/commerce-social/gannett-usatoday-network/fixtures/default.json",
           "adapterId": "gannett-usatoday-network",
           "caseIndex": 0,
           "caseName": "primary",
@@ -31640,7 +31640,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/genius-lyrics.json",
+          "file": "internal/extract/adapters/commerce-social/genius-lyrics/fixtures/default.json",
           "adapterId": "genius-lyrics",
           "caseIndex": 0,
           "caseName": "primary",
@@ -31827,7 +31827,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/geometrygeeks-99spokes.json",
+          "file": "internal/extract/adapters/commerce-social/geometrygeeks-99spokes/fixtures/default.json",
           "adapterId": "geometrygeeks-99spokes",
           "caseIndex": 0,
           "caseName": "primary",
@@ -32396,7 +32396,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gorgias-reamaze.json",
+          "file": "internal/extract/adapters/commerce-social/gorgias-reamaze/fixtures/default.json",
           "adapterId": "gorgias-reamaze",
           "caseIndex": 0,
           "caseName": "primary",
@@ -33588,7 +33588,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hardware-farm-specs.json",
+          "file": "internal/extract/adapters/commerce-social/hardware-farm-specs/fixtures/default.json",
           "adapterId": "hardware-farm-specs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -33864,7 +33864,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hcl-websphere-commerce.json",
+          "file": "internal/extract/adapters/commerce-social/hcl-websphere-commerce/fixtures/default.json",
           "adapterId": "hcl-websphere-commerce",
           "caseIndex": 0,
           "caseName": "primary",
@@ -34394,7 +34394,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/headless-commerce.json",
+          "file": "internal/extract/adapters/commerce-social/headless-commerce/fixtures/default.json",
           "adapterId": "headless-commerce",
           "caseIndex": 0,
           "caseName": "primary",
@@ -35263,7 +35263,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/home-depot-lowes.json",
+          "file": "internal/extract/adapters/commerce-social/home-depot-lowes/fixtures/default.json",
           "adapterId": "home-depot-lowes",
           "caseIndex": 0,
           "caseName": "primary",
@@ -35386,7 +35386,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/home-goods-jsonld.json",
+          "file": "internal/extract/adapters/commerce-social/home-goods-jsonld/fixtures/default.json",
           "adapterId": "home-goods-jsonld",
           "caseIndex": 0,
           "caseName": "primary",
@@ -36759,7 +36759,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/idx-broker-showcase.json",
+          "file": "internal/extract/adapters/commerce-social/idx-broker-showcase/fixtures/default.json",
           "adapterId": "idx-broker-showcase",
           "caseIndex": 0,
           "caseName": "primary",
@@ -38622,7 +38622,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/public-forms.json",
+          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/default.json",
           "adapterId": "public-forms",
           "caseIndex": 1,
           "caseName": "jotformUrl",
@@ -39840,7 +39840,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/klaviyo-attentive-forms.json",
+          "file": "internal/extract/adapters/commerce-social/klaviyo-attentive-forms/fixtures/default.json",
           "adapterId": "klaviyo-attentive-forms",
           "caseIndex": 0,
           "caseName": "primary",
@@ -40334,7 +40334,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/legacy-cart.json",
+          "file": "internal/extract/adapters/commerce-social/legacy-cart/fixtures/default.json",
           "adapterId": "legacy-cart",
           "caseIndex": 0,
           "caseName": "primary",
@@ -41059,7 +41059,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/local-classifieds-marketplaces.json",
+          "file": "internal/extract/adapters/commerce-social/local-classifieds-marketplaces/fixtures/default.json",
           "adapterId": "local-classifieds-marketplaces",
           "caseIndex": 0,
           "caseName": "primary",
@@ -42094,7 +42094,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/meetup-luma.json",
+          "file": "internal/extract/adapters/commerce-social/meetup-luma/fixtures/default.json",
           "adapterId": "meetup-luma",
           "caseIndex": 0,
           "caseName": "primary",
@@ -43518,7 +43518,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/modern-community-pack.json",
+          "file": "internal/extract/adapters/commerce-social/modern-community-pack/fixtures/default.json",
           "adapterId": "modern-community-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -43861,7 +43861,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mtb-geometry-brands.json",
+          "file": "internal/extract/adapters/commerce-social/mtb-geometry-brands/fixtures/default.json",
           "adapterId": "mtb-geometry-brands",
           "caseIndex": 0,
           "caseName": "primary",
@@ -44039,7 +44039,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/multifamily-portals.json",
+          "file": "internal/extract/adapters/commerce-social/multifamily-portals/fixtures/default.json",
           "adapterId": "multifamily-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -45230,7 +45230,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ncaa-espn.json",
+          "file": "internal/extract/adapters/commerce-social/ncaa-espn/fixtures/default.json",
           "adapterId": "ncaa-espn",
           "caseIndex": 0,
           "caseName": "primary",
@@ -49780,7 +49780,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/outdoor-retail-specs.json",
+          "file": "internal/extract/adapters/commerce-social/outdoor-retail-specs/fixtures/default.json",
           "adapterId": "outdoor-retail-specs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50761,7 +50761,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/patreon-public.json",
+          "file": "internal/extract/adapters/commerce-social/patreon-public/fixtures/default.json",
           "adapterId": "patreon-public",
           "caseIndex": 0,
           "caseName": "primary",
@@ -51153,7 +51153,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/peer-resale-fashion.json",
+          "file": "internal/extract/adapters/commerce-social/peer-resale-fashion/fixtures/default.json",
           "adapterId": "peer-resale-fashion",
           "caseIndex": 0,
           "caseName": "primary",
@@ -51479,7 +51479,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/pinkbike-buysell.json",
+          "file": "internal/extract/adapters/commerce-social/pinkbike-buysell/fixtures/default.json",
           "adapterId": "pinkbike-buysell",
           "caseIndex": 0,
           "caseName": "primary",
@@ -51633,7 +51633,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/pm-listing-widgets.json",
+          "file": "internal/extract/adapters/commerce-social/pm-listing-widgets/fixtures/default.json",
           "adapterId": "pm-listing-widgets",
           "caseIndex": 0,
           "caseName": "primary",
@@ -52095,7 +52095,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/popmenu.json",
+          "file": "internal/extract/adapters/commerce-social/popmenu/fixtures/default.json",
           "adapterId": "popmenu",
           "caseIndex": 0,
           "caseName": "primary",
@@ -52413,7 +52413,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/prestashop.json",
+          "file": "internal/extract/adapters/commerce-social/prestashop/fixtures/default.json",
           "adapterId": "prestashop",
           "caseIndex": 0,
           "caseName": "primary",
@@ -54049,7 +54049,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/qbp-frame-brands.json",
+          "file": "internal/extract/adapters/commerce-social/qbp-frame-brands/fixtures/default.json",
           "adapterId": "qbp-frame-brands",
           "caseIndex": 0,
           "caseName": "primary",
@@ -54173,7 +54173,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/race-results-pack.json",
+          "file": "internal/extract/adapters/commerce-social/race-results-pack/fixtures/default.json",
           "adapterId": "race-results-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -54557,7 +54557,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/recharge-bold-subscriptions.json",
+          "file": "internal/extract/adapters/commerce-social/recharge-bold-subscriptions/fixtures/default.json",
           "adapterId": "recharge-bold-subscriptions",
           "caseIndex": 0,
           "caseName": "primary",
@@ -56782,7 +56782,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sap-commerce-occ.json",
+          "file": "internal/extract/adapters/commerce-social/sap-commerce-occ/fixtures/default.json",
           "adapterId": "sap-commerce-occ",
           "caseIndex": 0,
           "caseName": "primary",
@@ -57472,7 +57472,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-event.json",
+          "file": "internal/extract/adapters/commerce-social/schema-event/fixtures/default.json",
           "adapterId": "schema-event",
           "caseIndex": 0,
           "caseName": "primary",
@@ -57757,7 +57757,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-localbusiness.json",
+          "file": "internal/extract/adapters/commerce-social/schema-localbusiness/fixtures/default.json",
           "adapterId": "schema-localbusiness",
           "caseIndex": 0,
           "caseName": "primary",
@@ -58023,7 +58023,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-menu.json",
+          "file": "internal/extract/adapters/commerce-social/schema-menu/fixtures/default.json",
           "adapterId": "schema-menu",
           "caseIndex": 0,
           "caseName": "primary",
@@ -58154,7 +58154,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-recipe.json",
+          "file": "internal/extract/adapters/commerce-social/schema-recipe/fixtures/default.json",
           "adapterId": "schema-recipe",
           "caseIndex": 0,
           "caseName": "primary",
@@ -58499,7 +58499,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-vehicle.json",
+          "file": "internal/extract/adapters/commerce-social/schema-vehicle/fixtures/default.json",
           "adapterId": "schema-vehicle",
           "caseIndex": 0,
           "caseName": "primary",
@@ -59277,7 +59277,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/setlist-lastfm.json",
+          "file": "internal/extract/adapters/commerce-social/setlist-lastfm/fixtures/default.json",
           "adapterId": "setlist-lastfm",
           "caseIndex": 0,
           "caseName": "primary",
@@ -59429,7 +59429,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sfcc-demandware.json",
+          "file": "internal/extract/adapters/commerce-social/sfcc-demandware/fixtures/default.json",
           "adapterId": "sfcc-demandware",
           "caseIndex": 0,
           "caseName": "primary",
@@ -59980,7 +59980,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/shopify-hydrogen.json",
+          "file": "internal/extract/adapters/commerce-social/shopify-hydrogen/fixtures/default.json",
           "adapterId": "shopify-hydrogen",
           "caseIndex": 0,
           "caseName": "primary",
@@ -60153,7 +60153,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/shopware-magento.json",
+          "file": "internal/extract/adapters/commerce-social/shopware-magento/fixtures/default.json",
           "adapterId": "shopware-magento",
           "caseIndex": 0,
           "caseName": "primary",
@@ -60459,7 +60459,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/slide-decks.json",
+          "file": "internal/extract/adapters/commerce-social/slide-decks/fixtures/default.json",
           "adapterId": "slide-decks",
           "caseIndex": 1,
           "caseName": "slideshareUrl",
@@ -60780,7 +60780,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/smartetailing.json",
+          "file": "internal/extract/adapters/commerce-social/smartetailing/fixtures/default.json",
           "adapterId": "smartetailing",
           "caseIndex": 0,
           "caseName": "primary",
@@ -61910,7 +61910,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/specialized.json",
+          "file": "internal/extract/adapters/commerce-social/specialized/fixtures/default.json",
           "adapterId": "specialized",
           "caseIndex": 0,
           "caseName": "primary",
@@ -62499,7 +62499,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/spree-solidus.json",
+          "file": "internal/extract/adapters/commerce-social/spree-solidus/fixtures/default.json",
           "adapterId": "spree-solidus",
           "caseIndex": 0,
           "caseName": "primary",
@@ -62768,7 +62768,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/square-online.json",
+          "file": "internal/extract/adapters/commerce-social/square-online/fixtures/default.json",
           "adapterId": "square-online",
           "caseIndex": 0,
           "caseName": "primary",
@@ -62953,7 +62953,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/square-toast-menu.json",
+          "file": "internal/extract/adapters/commerce-social/square-toast-menu/fixtures/default.json",
           "adapterId": "square-toast-menu",
           "caseIndex": 0,
           "caseName": "primary",
@@ -63108,7 +63108,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/squarespace-commerce.json",
+          "file": "internal/extract/adapters/commerce-social/squarespace-commerce/fixtures/default.json",
           "adapterId": "squarespace-commerce",
           "caseIndex": 0,
           "caseName": "primary",
@@ -65550,7 +65550,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/strava-segments.json",
+          "file": "internal/extract/adapters/commerce-social/strava-segments/fixtures/default.json",
           "adapterId": "strava-segments",
           "caseIndex": 0,
           "caseName": "primary",
@@ -65715,7 +65715,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/substack-notes-beehiiv.json",
+          "file": "internal/extract/adapters/commerce-social/substack-notes-beehiiv/fixtures/default.json",
           "adapterId": "substack-notes-beehiiv",
           "caseIndex": 0,
           "caseName": "primary",
@@ -66089,7 +66089,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/suspension-cockpit-compat.json",
+          "file": "internal/extract/adapters/commerce-social/suspension-cockpit-compat/fixtures/default.json",
           "adapterId": "suspension-cockpit-compat",
           "caseIndex": 0,
           "caseName": "primary",
@@ -66369,7 +66369,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/target.json",
+          "file": "internal/extract/adapters/commerce-social/target/fixtures/default.json",
           "adapterId": "target",
           "caseIndex": 0,
           "caseName": "primary",
@@ -66377,7 +66377,7 @@
           "url": "https://www.target.com/p/campus-lab-university-of-arkansas-at-monticello-official-uam-boll-weevils-logo-unisex-adult-pull-over-hoodie/-/A-1000000076"
         },
         {
-          "file": "hub/test/fixtures/adapters/target.json",
+          "file": "internal/extract/adapters/commerce-social/target/fixtures/default.json",
           "adapterId": "target",
           "caseIndex": 1,
           "caseName": "jsonLdHtml",
@@ -67117,7 +67117,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/townnews-blox.json",
+          "file": "internal/extract/adapters/commerce-social/townnews-blox/fixtures/default.json",
           "adapterId": "townnews-blox",
           "caseIndex": 0,
           "caseName": "primary",
@@ -67859,7 +67859,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/trustpilot.json",
+          "file": "internal/extract/adapters/commerce-social/trustpilot/fixtures/default.json",
           "adapterId": "trustpilot",
           "caseIndex": 0,
           "caseName": "primary",
@@ -68034,7 +68034,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/tumblr.json",
+          "file": "internal/extract/adapters/commerce-social/tumblr/fixtures/default.json",
           "adapterId": "tumblr",
           "caseIndex": 0,
           "caseName": "primary",
@@ -69419,7 +69419,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/us-ebike-oems.json",
+          "file": "internal/extract/adapters/commerce-social/us-ebike-oems/fixtures/default.json",
           "adapterId": "us-ebike-oems",
           "caseIndex": 0,
           "caseName": "primary",
@@ -72663,7 +72663,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wheel-hub-specs.json",
+          "file": "internal/extract/adapters/commerce-social/wheel-hub-specs/fixtures/default.json",
           "adapterId": "wheel-hub-specs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -72785,7 +72785,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wild-apricot.json",
+          "file": "internal/extract/adapters/commerce-social/wild-apricot/fixtures/default.json",
           "adapterId": "wild-apricot",
           "caseIndex": 0,
           "caseName": "primary",
@@ -73026,7 +73026,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wix-stores.json",
+          "file": "internal/extract/adapters/commerce-social/wix-stores/fixtures/default.json",
           "adapterId": "wix-stores",
           "caseIndex": 0,
           "caseName": "primary",
@@ -73770,7 +73770,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/xenforo-thread.json",
+          "file": "internal/extract/adapters/commerce-social/xenforo-thread/fixtures/default.json",
           "adapterId": "xenforo-thread",
           "caseIndex": 0,
           "caseName": "primary",
@@ -75037,7 +75037,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/podcasts-apple-lookup.json",
+          "file": "internal/extract/adapters/commerce-social/podcasts-apple-lookup/fixtures/default.json",
           "adapterId": "podcasts-apple-lookup",
           "caseIndex": 0,
           "caseName": "primary",
@@ -75833,7 +75833,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bazaarvoice.json",
+          "file": "internal/extract/adapters/commerce-social/bazaarvoice/fixtures/default.json",
           "adapterId": "bazaarvoice",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76233,7 +76233,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bestbuy.json",
+          "file": "internal/extract/adapters/commerce-social/bestbuy/fixtures/default.json",
           "adapterId": "bestbuy",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76611,7 +76611,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bikereg-usacycling.json",
+          "file": "internal/extract/adapters/commerce-social/bikereg-usacycling/fixtures/default.json",
           "adapterId": "bikereg-usacycling",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77003,7 +77003,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bloomreach-discovery.json",
+          "file": "internal/extract/adapters/commerce-social/bloomreach-discovery/fixtures/default.json",
           "adapterId": "bloomreach-discovery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77382,7 +77382,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/brightcove.json",
+          "file": "internal/extract/adapters/commerce-social/brightcove/fixtures/default.json",
           "adapterId": "brightcove",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78079,7 +78079,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/public-booking.json",
+          "file": "internal/extract/adapters/commerce-social/public-booking/fixtures/default.json",
           "adapterId": "public-booking",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78330,7 +78330,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/carrier-tracking-official.json",
+          "file": "internal/extract/adapters/commerce-social/carrier-tracking-official/fixtures/default.json",
           "adapterId": "carrier-tracking-official",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80420,7 +80420,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/constructor-io.json",
+          "file": "internal/extract/adapters/commerce-social/constructor-io/fixtures/default.json",
           "adapterId": "constructor-io",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81182,7 +81182,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/musicbrainz-coverart.json",
+          "file": "internal/extract/adapters/commerce-social/musicbrainz-coverart/fixtures/default.json",
           "adapterId": "musicbrainz-coverart",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81970,7 +81970,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dealer-locator-pack.json",
+          "file": "internal/extract/adapters/commerce-social/dealer-locator-pack/fixtures/default.json",
           "adapterId": "dealer-locator-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82225,7 +82225,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/discogs.json",
+          "file": "internal/extract/adapters/commerce-social/discogs/fixtures/default.json",
           "adapterId": "discogs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82999,7 +82999,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ebay.json",
+          "file": "internal/extract/adapters/commerce-social/ebay/fixtures/default.json",
           "adapterId": "ebay",
           "caseIndex": 0,
           "caseName": "primary",
@@ -84265,7 +84265,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/etsy.json",
+          "file": "internal/extract/adapters/commerce-social/etsy/fixtures/default.json",
           "adapterId": "etsy",
           "caseIndex": 0,
           "caseName": "primary",
@@ -84654,7 +84654,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/farcaster-hub.json",
+          "file": "internal/extract/adapters/commerce-social/farcaster-hub/fixtures/default.json",
           "adapterId": "farcaster-hub",
           "caseIndex": 0,
           "caseName": "primary",
@@ -85542,7 +85542,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fediverse-pack.json",
+          "file": "internal/extract/adapters/commerce-social/fediverse-pack/fixtures/default.json",
           "adapterId": "fediverse-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -86556,7 +86556,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/foursquare-places.json",
+          "file": "internal/extract/adapters/commerce-social/foursquare-places/fixtures/default.json",
           "adapterId": "foursquare-places",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87066,7 +87066,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/google-places.json",
+          "file": "internal/extract/adapters/commerce-social/google-places/fixtures/default.json",
           "adapterId": "google-places",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87559,7 +87559,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gs1-us-datahub.json",
+          "file": "internal/extract/adapters/commerce-social/gs1-us-datahub/fixtures/default.json",
           "adapterId": "gs1-us-datahub",
           "caseIndex": 0,
           "caseName": "primary",
@@ -88674,7 +88674,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/igdb.json",
+          "file": "internal/extract/adapters/commerce-social/igdb/fixtures/default.json",
           "adapterId": "igdb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89106,7 +89106,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/judge-me.json",
+          "file": "internal/extract/adapters/commerce-social/judge-me/fixtures/default.json",
           "adapterId": "judge-me",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89334,7 +89334,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/jwplayer.json",
+          "file": "internal/extract/adapters/commerce-social/jwplayer/fixtures/default.json",
           "adapterId": "jwplayer",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89792,7 +89792,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/klevu.json",
+          "file": "internal/extract/adapters/commerce-social/klevu/fixtures/default.json",
           "adapterId": "klevu",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89924,7 +89924,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/kroger.json",
+          "file": "internal/extract/adapters/commerce-social/kroger/fixtures/default.json",
           "adapterId": "kroger",
           "caseIndex": 0,
           "caseName": "primary",
@@ -90467,7 +90467,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/lemmy.json",
+          "file": "internal/extract/adapters/commerce-social/lemmy/fixtures/default.json",
           "adapterId": "lemmy",
           "caseIndex": 0,
           "caseName": "primary",
@@ -91893,7 +91893,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mlb-statsapi.json",
+          "file": "internal/extract/adapters/commerce-social/mlb-statsapi/fixtures/default.json",
           "adapterId": "mlb-statsapi",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92828,7 +92828,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ncaa-espn.json",
+          "file": "internal/extract/adapters/commerce-social/ncaa-espn/fixtures/default.json",
           "adapterId": "ncaa-espn",
           "caseIndex": 1,
           "caseName": "apiUrl",
@@ -93513,7 +93513,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nhl-api.json",
+          "file": "internal/extract/adapters/commerce-social/nhl-api/fixtures/default.json",
           "adapterId": "nhl-api",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94037,7 +94037,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nostr-relays.json",
+          "file": "internal/extract/adapters/commerce-social/nostr-relays/fixtures/default.json",
           "adapterId": "nostr-relays",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94850,7 +94850,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nyt-api.json",
+          "file": "internal/extract/adapters/commerce-social/nyt-api/fixtures/default.json",
           "adapterId": "nyt-api",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94969,7 +94969,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/okendo.json",
+          "file": "internal/extract/adapters/commerce-social/okendo/fixtures/default.json",
           "adapterId": "okendo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95129,7 +95129,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/open-icecat.json",
+          "file": "internal/extract/adapters/commerce-social/open-icecat/fixtures/default.json",
           "adapterId": "open-icecat",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96488,7 +96488,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/peertube.json",
+          "file": "internal/extract/adapters/commerce-social/peertube/fixtures/default.json",
           "adapterId": "peertube",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96604,7 +96604,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/podcast-index.json",
+          "file": "internal/extract/adapters/commerce-social/podcast-index/fixtures/default.json",
           "adapterId": "podcast-index",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96708,7 +96708,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/powerreviews.json",
+          "file": "internal/extract/adapters/commerce-social/powerreviews/fixtures/default.json",
           "adapterId": "powerreviews",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96946,7 +96946,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/product-hunt.json",
+          "file": "internal/extract/adapters/commerce-social/product-hunt/fixtures/default.json",
           "adapterId": "product-hunt",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97794,7 +97794,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/rebuy-searchanise.json",
+          "file": "internal/extract/adapters/commerce-social/rebuy-searchanise/fixtures/default.json",
           "adapterId": "rebuy-searchanise",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98327,7 +98327,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/reverb.json",
+          "file": "internal/extract/adapters/commerce-social/reverb/fixtures/default.json",
           "adapterId": "reverb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98839,7 +98839,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/rumble-odysee.json",
+          "file": "internal/extract/adapters/commerce-social/rumble-odysee/fixtures/default.json",
           "adapterId": "rumble-odysee",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99055,7 +99055,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/runsignup.json",
+          "file": "internal/extract/adapters/commerce-social/runsignup/fixtures/default.json",
           "adapterId": "runsignup",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99686,7 +99686,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/searchspring.json",
+          "file": "internal/extract/adapters/commerce-social/searchspring/fixtures/default.json",
           "adapterId": "searchspring",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100305,7 +100305,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/shopify-filter-apps.json",
+          "file": "internal/extract/adapters/commerce-social/shopify-filter-apps/fixtures/default.json",
           "adapterId": "shopify-filter-apps",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100446,7 +100446,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/shopify-storefront-graphql.json",
+          "file": "internal/extract/adapters/commerce-social/shopify-storefront-graphql/fixtures/default.json",
           "adapterId": "shopify-storefront-graphql",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100592,7 +100592,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/small-search.json",
+          "file": "internal/extract/adapters/commerce-social/small-search/fixtures/default.json",
           "adapterId": "small-search",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101294,7 +101294,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/slide-decks.json",
+          "file": "internal/extract/adapters/commerce-social/slide-decks/fixtures/default.json",
           "adapterId": "slide-decks",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101498,7 +101498,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/spotify-web-api.json",
+          "file": "internal/extract/adapters/commerce-social/spotify-web-api/fixtures/default.json",
           "adapterId": "spotify-web-api",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101742,7 +101742,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/stamped-loox-junip.json",
+          "file": "internal/extract/adapters/commerce-social/stamped-loox-junip/fixtures/default.json",
           "adapterId": "stamped-loox-junip",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102411,7 +102411,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/steam-store.json",
+          "file": "internal/extract/adapters/commerce-social/steam-store/fixtures/default.json",
           "adapterId": "steam-store",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102520,7 +102520,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/stockist.json",
+          "file": "internal/extract/adapters/commerce-social/stockist/fixtures/default.json",
           "adapterId": "stockist",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102628,7 +102628,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/storemapper.json",
+          "file": "internal/extract/adapters/commerce-social/storemapper/fixtures/default.json",
           "adapterId": "storemapper",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102738,7 +102738,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/storerocket.json",
+          "file": "internal/extract/adapters/commerce-social/storerocket/fixtures/default.json",
           "adapterId": "storerocket",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102865,7 +102865,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/strava-segments.json",
+          "file": "internal/extract/adapters/commerce-social/strava-segments/fixtures/default.json",
           "adapterId": "strava-segments",
           "caseIndex": 1,
           "caseName": "apiUrl",
@@ -103097,7 +103097,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/threads-api.json",
+          "file": "internal/extract/adapters/commerce-social/threads-api/fixtures/default.json",
           "adapterId": "threads-api",
           "caseIndex": 0,
           "caseName": "primary",
@@ -103239,7 +103239,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ticketmaster-discovery.json",
+          "file": "internal/extract/adapters/commerce-social/ticketmaster-discovery/fixtures/default.json",
           "adapterId": "ticketmaster-discovery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -103371,7 +103371,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/tmdb.json",
+          "file": "internal/extract/adapters/commerce-social/tmdb/fixtures/default.json",
           "adapterId": "tmdb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -103829,7 +103829,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/trailforks-mtb-project.json",
+          "file": "internal/extract/adapters/commerce-social/trailforks-mtb-project/fixtures/default.json",
           "adapterId": "trailforks-mtb-project",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104320,7 +104320,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/tvmaze.json",
+          "file": "internal/extract/adapters/commerce-social/tvmaze/fixtures/default.json",
           "adapterId": "tvmaze",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104451,7 +104451,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/twitch-kick.json",
+          "file": "internal/extract/adapters/commerce-social/twitch-kick/fixtures/default.json",
           "adapterId": "twitch-kick",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104676,7 +104676,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/public-forms.json",
+          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/default.json",
           "adapterId": "public-forms",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104955,7 +104955,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/upcitemdb-barcodelookup.json",
+          "file": "internal/extract/adapters/commerce-social/upcitemdb-barcodelookup/fixtures/default.json",
           "adapterId": "upcitemdb-barcodelookup",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106510,7 +106510,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/vanilla-forums.json",
+          "file": "internal/extract/adapters/commerce-social/vanilla-forums/fixtures/default.json",
           "adapterId": "vanilla-forums",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106777,7 +106777,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/vimeo.json",
+          "file": "internal/extract/adapters/commerce-social/vimeo/fixtures/default.json",
           "adapterId": "vimeo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106936,7 +106936,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/walmart.json",
+          "file": "internal/extract/adapters/commerce-social/walmart/fixtures/default.json",
           "adapterId": "walmart",
           "caseIndex": 0,
           "caseName": "primary",
@@ -107661,7 +107661,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wistia.json",
+          "file": "internal/extract/adapters/commerce-social/wistia/fixtures/default.json",
           "adapterId": "wistia",
           "caseIndex": 0,
           "caseName": "primary",
@@ -107999,7 +107999,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wordpress-vip-newspack.json",
+          "file": "internal/extract/adapters/commerce-social/wordpress-vip-newspack/fixtures/default.json",
           "adapterId": "wordpress-vip-newspack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108152,7 +108152,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/yelp-fusion.json",
+          "file": "internal/extract/adapters/commerce-social/yelp-fusion/fixtures/default.json",
           "adapterId": "yelp-fusion",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108268,7 +108268,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/yext-locator.json",
+          "file": "internal/extract/adapters/commerce-social/yext-locator/fixtures/default.json",
           "adapterId": "yext-locator",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108377,7 +108377,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/yotpo.json",
+          "file": "internal/extract/adapters/commerce-social/yotpo/fixtures/default.json",
           "adapterId": "yotpo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108515,7 +108515,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/youtube-data-api.json",
+          "file": "internal/extract/adapters/commerce-social/youtube-data-api/fixtures/default.json",
           "adapterId": "youtube-data-api",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109585,7 +109585,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/company-newsrooms.json",
+          "file": "internal/extract/adapters/commerce-social/company-newsrooms/fixtures/default.json",
           "adapterId": "company-newsrooms",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111084,7 +111084,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/google-shopping-feed.json",
+          "file": "internal/extract/adapters/commerce-social/google-shopping-feed/fixtures/default.json",
           "adapterId": "google-shopping-feed",
           "caseIndex": 0,
           "caseName": "primary",
@@ -111700,7 +111700,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/imdb-datasets.json",
+          "file": "internal/extract/adapters/commerce-social/imdb-datasets/fixtures/default.json",
           "adapterId": "imdb-datasets",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112053,7 +112053,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/google-my-maps-kml.json",
+          "file": "internal/extract/adapters/commerce-social/google-my-maps-kml/fixtures/default.json",
           "adapterId": "google-my-maps-kml",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112360,7 +112360,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/medium.json",
+          "file": "internal/extract/adapters/commerce-social/medium/fixtures/default.json",
           "adapterId": "medium",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112740,7 +112740,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/newsletter-archives.json",
+          "file": "internal/extract/adapters/commerce-social/newsletter-archives/fixtures/default.json",
           "adapterId": "newsletter-archives",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112890,7 +112890,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/newswire-pack.json",
+          "file": "internal/extract/adapters/commerce-social/newswire-pack/fixtures/default.json",
           "adapterId": "newswire-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113041,7 +113041,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/npr-pbs.json",
+          "file": "internal/extract/adapters/commerce-social/npr-pbs/fixtures/default.json",
           "adapterId": "npr-pbs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113295,7 +113295,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/open-product-wikidata-gtin.json",
+          "file": "internal/extract/adapters/commerce-social/open-product-wikidata-gtin/fixtures/default.json",
           "adapterId": "open-product-wikidata-gtin",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113459,7 +113459,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/product-feed-discovery.json",
+          "file": "internal/extract/adapters/commerce-social/product-feed-discovery/fixtures/default.json",
           "adapterId": "product-feed-discovery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113562,7 +113562,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/public-share-links.json",
+          "file": "internal/extract/adapters/commerce-social/public-share-links/fixtures/default.json",
           "adapterId": "public-share-links",
           "caseIndex": 0,
           "caseName": "primary",

@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Twitch & Kick (#161)
+id: twitch-kick
+name: Twitch & Kick Streaming
+category: commerce-social
+description: "Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs plus Twitch/Kick channel HTML."
+domains:
+  - api.twitch.tv
+  - www.twitch.tv
+  - twitch.tv
+  - api.kick.com
+  - kick.com
+  - www.kick.com
+auth_mode: key
+exampleUrls:
+  - "https://kick.com/api/v2/channels/kick"
+  - "https://www.twitch.tv/twitch"
+  - "https://kick.com/kick"
+  - "https://api.twitch.tv/helix/users?login=twitch"
+
+routes:
+  - match:
+      hosts:
+        - api.twitch.tv
+      pathPrefix: /helix/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+    uses: legacy/twitch_kick_json
+
+  - match:
+      hosts:
+        - api.kick.com
+      pathPrefix: /public/v1/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+    uses: legacy/twitch_kick_json
+
+  - match:
+      hosts:
+        - kick.com
+        - www.kick.com
+      exactSegments: true
+      pathSegments:
+        - api
+        - v2
+        - channels
+        - param: slug
+          charset: slug
+          minLen: 1
+          maxLen: 80
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+    uses: legacy/twitch_kick_json
+
+htmlRoutes:
+  - id: twitch-kick
+    match:
+      hosts:
+        - www.twitch.tv
+        - twitch.tv
+        - kick.com
+        - www.kick.com
+      exactSegments: false
+    uses: legacy/twitch_kick_html

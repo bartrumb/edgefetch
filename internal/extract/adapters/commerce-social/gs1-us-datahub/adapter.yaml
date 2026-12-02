@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: GS1 US Data Hub (#368)
+id: gs1-us-datahub
+name: GS1 US Data Hub & Verified by GS1
+category: commerce-social
+description: "Extracts Verified by GS1 / GS1 US Data Hub GTIN brand-owner, GLN, company prefix, and GPC metadata via api.gs1us.org (GS1_US_API_KEY) with public HTML fallback on gs1us.org and gs1.org."
+domains:
+  - api.gs1us.org
+  - www.gs1us.org
+  - gs1us.org
+  - gepir.gs1.org
+  - www.gs1.org
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.gs1us.org/tools/gs1-company-database-gepir"
+  - "https://www.gs1.org/services/verified-by-gs1"
+  - "https://api.gs1us.org/gtins/0012000161155"
+
+routes:
+  - match:
+      hosts:
+        - api.gs1us.org
+      minSegments: 1
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/gs1_us_json
+
+htmlRoutes:
+  - id: gs1-us-datahub
+    match:
+      hosts:
+        - www.gs1us.org
+        - gs1us.org
+        - gepir.gs1.org
+        - www.gs1.org
+      exactSegments: false
+    uses: legacy/gs1_us_html

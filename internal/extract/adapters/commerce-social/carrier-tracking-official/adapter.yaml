@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Official Carrier Tracking (#299)
+id: carrier-tracking-official
+name: "Official Carrier Tracking APIs (USPS, UPS, FedEx)"
+category: commerce-social
+description: "Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track/v1/details with transactionSrc/transId), and FedEx (POST /track/v1/trackingnumbers)."
+domains:
+  - onlinetools.ups.com
+  - wwwcie.ups.com
+  - apis.fedex.com
+  - apis-sandbox.fedex.com
+universalEngine: true
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://apis.usps.com/tracking/v3/tracking/9400111899223344556677"
+  - "https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784"
+  - "https://apis.fedex.com/track/v1/trackingnumbers"
+
+routes:
+  - match:
+      hosts:
+        - apis.usps.com
+        - apis-tem.usps.com
+      pathPrefix: /tracking/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: GET
+      auth_mode: key
+      maxBytes: 1048576
+    uses: legacy/carrier_tracking_json
+
+  - match:
+      hosts:
+        - onlinetools.ups.com
+        - wwwcie.ups.com
+      pathPrefix: /api/track/v1/details
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: GET
+      headers:
+        transactionSrc: edgefetch
+      auth_mode: key
+      maxBytes: 1048576
+    uses: legacy/carrier_tracking_json
+
+  - match:
+      hosts:
+        - apis.fedex.com
+        - apis-sandbox.fedex.com
+      pathPrefix: /track/v1/trackingnumbers
+      queryParams:
+        - name: trackingNumber
+          param: trackingNumber
+          charset: alnum_dash
+          optional: true
+          default: "784592018372"
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"includeDetailedScans":true,"trackingInfo":[{"trackingNumberInfo":{"trackingNumber":"{trackingNumber}"}}]}'
+      auth_mode: key
+      maxBytes: 1048576
+    uses: legacy/carrier_tracking_json

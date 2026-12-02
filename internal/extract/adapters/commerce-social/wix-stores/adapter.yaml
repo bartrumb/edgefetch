@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Wix Stores
+id: wix-stores
+name: Wix Stores
+category: commerce-social
+description: "Extracts Wix Stores product details, pricing, stock, options, and media from wix-warmup-data hydration and JSON-LD/Microdata."
+domains:
+  - www.vivietmargot.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu"
+
+htmlRoutes:
+  - id: wix-stores
+    match:
+      exactSegments: false
+    uses: legacy/wix_stores_html

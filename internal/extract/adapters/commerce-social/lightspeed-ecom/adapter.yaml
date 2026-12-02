@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Lightspeed eCom (C-Series)
+id: lightspeed-ecom
+name: Lightspeed eCom (C-Series)
+category: commerce-social
+description: "Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus custom-domain storefront HTML/companion discovery."
+domains:
+  - www.kayasieraden.nl
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 2000
+exampleUrls:
+  - "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html"
+  - "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json"
+
+routes:
+  - match:
+      hosts:
+        - www.kayasieraden.nl
+      pathSuffix: .html
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: json
+      kind: json
+      accept: application/json
+    uses: legacy/lightspeed_ecom_json
+
+htmlRoutes:
+  - id: lightspeed-ecom
+    match:
+      exactSegments: false
+    uses: legacy/lightspeed_ecom_html

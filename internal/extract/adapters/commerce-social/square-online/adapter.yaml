@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Square Online
+id: square-online
+name: Square Online Storefronts
+category: commerce-social
+description: "Extracts Square Online storefront product JSON-LD, Microdata, and __BOOTSTRAP_STATE__ storeInfo/commerceLinks hydration while rejecting empty SPA shells."
+domains:
+  - www.pessosices.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.pessosices.com/product/ice-cream-gelato/92"
+
+htmlRoutes:
+  - id: square-online
+    match:
+      exactSegments: false
+    uses: legacy/square_online_html

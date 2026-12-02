@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Podcast Index (#380)
+id: podcast-index
+name: Podcast Index Directory
+category: commerce-social
+description: "Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTINDEX_API_SECRET SHA-1 auth) for podcast feeds, episodes, and search, with podcastindex.org HTML fallback."
+domains:
+  - api.podcastindex.org
+  - podcastindex.org
+  - www.podcastindex.org
+auth_mode: key
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id=920666"
+  - "https://api.podcastindex.org/api/1.0/episodes/byfeedid?id=920666"
+
+routes:
+  - match:
+      hosts:
+        - api.podcastindex.org
+      pathPrefix: /api/1.0/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/podcast_index_json
+
+  - match:
+      hosts:
+        - podcastindex.org
+        - www.podcastindex.org
+      exactSegments: true
+      pathSegments:
+        - podcast
+        - param: feedId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "https://api.podcastindex.org/api/1.0/podcasts/byfeedid?id={feedId}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 2097152
+    uses: legacy/podcast_index_json
+
+htmlRoutes:
+  - id: podcast-index
+    match:
+      hosts:
+        - podcastindex.org
+        - www.podcastindex.org
+      exactSegments: false
+    uses: legacy/podcast_index_html

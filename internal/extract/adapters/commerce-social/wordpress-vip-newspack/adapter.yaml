@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: WordPress VIP / Newspack (#149)
+id: wordpress-vip-newspack
+name: WordPress VIP & Newspack
+category: commerce-social
+description: "Extracts WP REST v2 posts/pages JSON twins and Newspack/WP-VIP article HTML without colliding with WooCommerce or standard WordPress blogs."
+domains:
+  - calmatters.org
+  - missionlocal.org
+  - www.berkeleyside.org
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://calmatters.org/wp-json/wp/v2/posts/516249"
+  - "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+
+routes:
+  - match:
+      exactSegments: true
+      pathSegments:
+        - wp-json
+        - wp
+        - v2
+        - posts
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/wp_vip_posts_json
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - wp-json
+        - wp
+        - v2
+        - posts
+        - param: postId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/wp_vip_posts_json
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - wp-json
+        - wp
+        - v2
+        - pages
+        - param: pageId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/wp_vip_posts_json
+
+htmlRoutes:
+  - id: wordpress-vip-newspack
+    match:
+      exactSegments: false
+    uses: legacy/wp_vip_newspack_html

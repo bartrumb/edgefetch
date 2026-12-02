@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Recharge & Bold Subscriptions (#264)
+id: recharge-bold-subscriptions
+name: "Recharge & Bold Subscriptions"
+category: commerce-social
+description: "Extracts product and recurring selling-plan subscription metadata from storefronts powered by Recharge or Bold Subscriptions; yields on non-subscription PDPs so shopify_html is not preempted."
+domains:
+  - us.whogivesacrap.org
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://us.whogivesacrap.org/products/100-recycled-toilet-paper-jumbo-rolls"
+
+htmlRoutes:
+  - id: recharge-bold-subscriptions
+    match:
+      exactSegments: false
+    uses: legacy/recharge_bold_subscriptions_html

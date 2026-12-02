@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Certified Pre-Owned Used Bikes (#361)
+id: used-bikes-shopify
+name: The Pro's Closet & Upway Used Bikes
+category: commerce-social
+description: "Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (Shopify JSON + HTML fallback) and Upway (Hydrogen + JSON-LD HTML) while honoring Upway's Crawl-delay and rejecting 404 homepage shells."
+domains:
+  - theproscloset.com
+  - www.theproscloset.com
+  - upway.co
+  - www.upway.co
+auth_mode: pub
+min_interval_ms: 2000
+strict_robots: true
+exampleUrls:
+  - "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"
+  - "https://www.theproscloset.com/products.json?limit=5&page=1"
+  - "https://upway.co/products/lane-lane-express-uaa01"
+
+routes:
+  - match:
+      hosts:
+        - theproscloset.com
+        - www.theproscloset.com
+      anyOf:
+        - pathEquals:
+            - /products.json
+        - exactSegments: true
+          pathSegments:
+            - collections
+            - param: col
+              charset: slug
+              maxLen: 160
+            - products.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/shopify_catalog_page
+
+  - match:
+      hosts:
+        - theproscloset.com
+        - www.theproscloset.com
+      pathSuffix: .json
+      scanSegment:
+        afterLiteral: products
+        param: handle
+        charset: slug
+        stripSuffix: .json
+        maxLen: 160
+    twin:
+      fetchUrl: "https://{host}/products/{handle}.json"
+      kind: json
+      accept: application/json
+    uses: legacy/shopify_product
+
+  - match:
+      hosts:
+        - theproscloset.com
+        - www.theproscloset.com
+      scanSegment:
+        afterLiteral: products
+        param: handle
+        charset: slug
+        stripSuffix: .js
+        maxLen: 160
+    twin:
+      fetchUrl: "https://{host}/products/{handle}.js"
+      kind: json
+      accept: application/json
+    uses: legacy/shopify_product_js
+
+htmlRoutes:
+  - id: used-bikes-shopify
+    match:
+      anyOf:
+        - pathPrefix: /products/
+        - pathPrefix: /collections/
+    uses: legacy/used_bikes_shopify_html

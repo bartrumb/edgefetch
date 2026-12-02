@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: IDX Broker & Showcase IDX (#254)
+id: idx-broker-showcase
+name: "IDX Broker & Showcase IDX Real Estate Portals"
+category: commerce-social
+description: "Extracts real estate property listings, MLS numbers, pricing, and RealEstateAgent/RealEstateListing metadata from IDX Broker and Showcase IDX portals while rejecting 403/WAF shells."
+domains:
+  - "*.idxbroker.com"
+  - entityrealty.com
+  - realtorrajaram.com
+universalEngine: true
+auth_mode: html
+strict_robots: true
+min_interval_ms: 2000
+exampleUrls:
+  - "https://entityrealty.com/"
+  - "https://entityrealty.com/properties/"
+
+htmlRoutes:
+  - id: idx-broker-showcase
+    match:
+      exactSegments: false
+    uses: legacy/idx_broker_showcase_html

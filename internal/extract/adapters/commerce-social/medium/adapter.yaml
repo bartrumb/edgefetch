@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Medium (#153)
+id: medium
+name: Medium
+category: commerce-social
+description: "Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, Medium RSS feeds, and Medium article HTML."
+domains:
+  - medium.com
+universalEngine: true
+auth_mode: pub
+# Medium prefixes every ?format=json body with the anti-XSSI guard `])}while(1);</x>`, so the bytes are never valid
+# JSON on the wire. The twins are fetched as `kind: text` (a `kind: json` twin fails the fetch-time `json.Valid`
+# check as "not JSON") and `textMode: medium_xssi_json` strips the guard linearly in Go before decoding.
+exampleUrls:
+  - "https://medium.com/p/62edea66ffa4?format=json"
+  - "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
+  - "https://medium.com/feed/@medium"
+
+routes:
+  - match:
+      hosts:
+        - medium.com
+      exactSegments: false
+      queryParams:
+        - name: format
+          param: fmt
+          allowValues:
+            - json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/json
+    uses: legacy/medium_xssi_json
+
+  - match:
+      hosts:
+        - medium.com
+      exactSegments: true
+      pathSegments:
+        - p
+        - param: postId
+          charset: alnum
+          minLen: 8
+          maxLen: 20
+    twin:
+      fetchUrl: "https://medium.com/p/{postId}?format=json"
+      kind: text
+      accept: application/json
+    uses: legacy/medium_xssi_json
+
+  - match:
+      hosts:
+        - medium.com
+      exactSegments: true
+      pathSegments:
+        - param: userHandle
+          charset: at_handle
+          minLen: 2
+          maxLen: 80
+        - param: slugId
+          charset: slug
+          minLen: 10
+          maxLen: 200
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: json
+      kind: text
+      accept: application/json
+    uses: legacy/medium_xssi_json
+
+  - match:
+      hosts:
+        - medium.com
+      pathPrefix: /feed/
+      exactSegments: false
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/rss+xml
+    uses: legacy/medium_rss_xml
+
+htmlRoutes:
+  - id: medium
+    match:
+      exactSegments: false
+    uses: legacy/medium_html

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Classic Forum Pack
+id: classic-forum-pack
+name: Classic Forum Pack
+category: commerce-social
+description: "Extracts structured posts, authors, timestamps, and quote blocks from Invision Community, vBulletin (vB3/4 & vB5), and phpBB thread HTML while rejecting HTTP 200 soft-404s."
+domains:
+  - gtaforums.com
+  - forum.doom9.org
+  - forum.image-line.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/"
+  - "https://forum.doom9.org/showthread.php?t=187224"
+  - "https://forum.image-line.com/viewtopic.php?t=343634"
+
+htmlRoutes:
+  - id: classic-forum-pack
+    match:
+      exactSegments: false
+    uses: legacy/classic_forum_pack_html

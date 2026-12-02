@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: SmartEtailing IBD Bike Shops
+id: smartetailing
+name: SmartEtailing IBD Storefronts
+category: commerce-social
+description: "Structurally detects SmartEtailing independent bicycle dealer storefronts and extracts Product JSON-LD, spec tables, and dealer pickup info."
+domains:
+  - www.trekchicago.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://www.trekchicago.com/product/trek-precaliber-16-556127-1.htm"
+
+htmlRoutes:
+  - id: smartetailing
+    match:
+      exactSegments: false
+    uses: legacy/smartetailing_html

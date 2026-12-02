@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Bloomreach Discovery Search (page-key opt-in)
+id: bloomreach-discovery
+name: Bloomreach Discovery On-Site Search
+category: commerce-social
+description: "Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled."
+domains:
+  - core.dxpapi.com
+universalEngine: true
+auth_mode: page-key
+requires_page_key_opt_in: true
+exampleUrls:
+  - "https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search"
+
+routes:
+  - match:
+      hostSubdomain:
+        suffix: .dxpapi.com
+        param: apiHost
+      pathEquals:
+        - /api/v1/core
+        - /api/v1/core/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      requires_page_key_opt_in: true
+      auth_mode: page-key
+    uses: legacy/bloomreach_discovery
+
+htmlRoutes:
+  - id: bloomreach-discovery
+    match:
+      exactSegments: false
+    uses: legacy/bloomreach_discovery_html

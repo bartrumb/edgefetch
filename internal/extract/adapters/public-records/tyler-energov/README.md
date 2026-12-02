@@ -19,8 +19,8 @@ Extracts public permit, plan, and license records from Tyler EnerGov SelfService
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tyler-energov` | prefix: `/EnerGov_Prod/SelfService/api/` \| prefix: `/EnerGovProd/selfservice/api/` \| prefix: `/energovprod/selfservice/api/` | `legacy/tyler_energov_json` ([wave3GovFormatEnerGovJSON](../../../wave3_gov.go#L1686-L1778)) | Migrate me: `already-expressible` |
-| `html` | `tyler-energov` | `*` | `legacy/tyler_energov_html` ([wave3GovExtractEnerGovHTML](../../../wave3_gov.go#L1780-L1814)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `tyler-energov` | prefix: `/EnerGov_Prod/SelfService/api/` \| prefix: `/EnerGovProd/selfservice/api/` \| prefix: `/energovprod/selfservice/api/` | `legacy/tyler_energov_json` ([wave3GovFormatEnerGovJSON](../../../wave3_gov.go#L1686-L1778)) | Migrate me: `already-expressible` — Requires tenant POST/session context on selfservice/api/energov endpoints; no public keyless GET twin fixture available. |
+| `html` | `tyler-energov` | `*` | `legacy/tyler_energov_html` ([wave3GovExtractEnerGovHTML](../../../wave3_gov.go#L1780-L1814)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

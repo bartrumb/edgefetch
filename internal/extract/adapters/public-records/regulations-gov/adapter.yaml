@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/regulations_gov_json
+    justification: "Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures."
 
   # Web document URL -> API v4 document twin
   - match:
@@ -47,6 +48,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/regulations_gov_json
+    justification: "Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures."
 
   # Web docket URL -> API v4 docket twin
   - match:
@@ -67,6 +69,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/regulations_gov_json
+    justification: "Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures."
 
   # Web comment URL -> API v4 comment twin
   - match:
@@ -87,6 +90,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/regulations_gov_json
+    justification: "Requires api.data.gov key across 4 regulations.gov v4 document/docket/comment routes; 3 routes lack committed fixtures."
 
 htmlRoutes:
   - id: regulations-gov
@@ -96,3 +100,4 @@ htmlRoutes:
         - www.regulations.gov
       exactSegments: false
     uses: legacy/regulations_gov_html
+    justification: Twin-primary adapter (default.json tests Regulations.gov v4 API twin); HTML docket fallback lacks dedicated HTML fixture.

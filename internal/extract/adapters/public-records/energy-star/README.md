@@ -19,13 +19,14 @@ Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and ene
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `energy-star#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/energy_star_json` ([wave3GTINFormatEnergyStarJSON](../../../wave3_gtin_identity.go#L1758-L1971)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `energy-star#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/energy_star_json` ([wave3GTINFormatEnergyStarJSON](../../../wave3_gtin_identity.go#L1758-L1971)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | `legacy/energy_star_html` ([wave3GTINExtractEnergyStarHTML](../../../wave3_gtin_identity.go#L1973-L2037)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `energy-star#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `energy-star#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | `legacy/energy_star_html` ([wave3GTINExtractEnergyStarHTML](../../../wave3_gtin_identity.go#L1755-L1819)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests ENERGY STAR Socrata JSON twin); HTML spec fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-1-web-view.json`](./fixtures/route-1-web-view.json)
 
 ```bash
 npm --prefix hub run adapter:test -- energy-star

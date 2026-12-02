@@ -1,0 +1,7 @@
+go test fuzz v1
+string("ø")
+string("0")
+string("0")
+string("0")
+int(17)
+float64(15.001)

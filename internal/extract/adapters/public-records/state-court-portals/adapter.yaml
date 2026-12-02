@@ -22,3 +22,4 @@ htmlRoutes:
         - research.txcourts.gov
         - www.txcourts.gov
     uses: legacy/state_court_portals_html
+    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."

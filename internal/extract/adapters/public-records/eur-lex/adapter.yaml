@@ -32,5 +32,6 @@ twin:
   accept: text/html
   maxBytes: 4194304
 uses: legacy/html_document
+justification: "Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline."
 params:
   titleTemplate: EUR-Lex {uri} ({lang})

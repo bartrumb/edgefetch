@@ -22,6 +22,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/cbp_cross_json
+    justification: "Emits typed string-slice tariffs[] and multi-shape ruling search vs single-ruling metadata in wave3TradeFormatCBPCrossJSON."
 
 htmlRoutes:
   - id: cbp-cross-rulings
@@ -30,3 +31,4 @@ htmlRoutes:
         - rulings.cbp.gov
       exactSegments: false
     uses: legacy/cbp_cross_html
+    justification: Twin-primary adapter (default.json tests CBP CROSS JSON twin); HTML fallback lacks dedicated HTML fixture.

@@ -43,9 +43,7 @@ func IsWave2cEconJSONMode(mode string) bool {
 		"census_json",
 		"eia_json",
 		"usda_fdc_json",
-		"usda_nass_json",
-		"college_scorecard_json",
-		"nces_ipeds_json":
+		"usda_nass_json":
 		return true
 	default:
 		return false
@@ -150,10 +148,6 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 		doc, handled = wave2cEconFormatUsdaFdcJSON(parsed, origURL)
 	case "usda_nass_json":
 		doc, handled = wave2cEconFormatUsdaNassJSON(parsed, origURL)
-	case "college_scorecard_json":
-		doc, handled = wave2cEconFormatCollegeScorecardJSON(parsed, origURL)
-	case "nces_ipeds_json":
-		doc, handled = wave2cEconFormatNcesIpedsJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -243,46 +237,6 @@ func wave2cEconFormatInt(v any) string {
 	return strconv.FormatInt(int64(math.Round(f)), 10)
 }
 
-func wave2cEconFormatPct(v any) string {
-	f, ok := wave2cEconParseFloat(v)
-	if !ok || f < 0 || f > 1 {
-		return ""
-	}
-	return fmt.Sprintf("%.1f%%", f*100)
-}
-
-func wave2cEconFormatUSD(v any) string {
-	f, ok := wave2cEconParseFloat(v)
-	if !ok || f < 0 {
-		return ""
-	}
-	return "$" + wave2cEconCommaInt(int64(math.Round(f)))
-}
-
-func wave2cEconCommaInt(n int64) string {
-	sign := ""
-	if n < 0 {
-		sign = "-"
-		n = -n
-	}
-	s := strconv.FormatInt(n, 10)
-	if len(s) <= 3 {
-		return sign + s
-	}
-	var b strings.Builder
-	rem := len(s) % 3
-	if rem > 0 {
-		b.WriteString(s[:rem])
-	}
-	for i := rem; i < len(s); i += 3 {
-		if b.Len() > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteString(s[i : i+3])
-	}
-	return sign + b.String()
-}
-
 func wave2cEconNormalizeDate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 64)
 	if s == "" {
@@ -320,30 +274,6 @@ func wave2cEconExtractQueryParam(rawURL string, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func wave2cEconLookupFlatOrNested(obj map[string]any, dottedKey string, nestedPath ...string) any {
-	if obj == nil {
-		return nil
-	}
-	if dottedKey != "" {
-		if v, exists := obj[dottedKey]; exists && v != nil {
-			return v
-		}
-	}
-	cur := any(obj)
-	for _, seg := range nestedPath {
-		m, ok := cur.(map[string]any)
-		if !ok || m == nil {
-			return nil
-		}
-		v, exists := m[seg]
-		if !exists || v == nil {
-			return nil
-		}
-		cur = v
-	}
-	return cur
 }
 
 // ── #88 BLS JSON Formatter ────────────────────────────────────────────────────────────────────────
@@ -1145,253 +1075,6 @@ func wave2cEconFormatUsdaNassJSON(parsed any, origURL string) (*DeclarativeForma
 		Markdown:  strings.Join(blocks, "\n\n"),
 		Records:   recs,
 		Total:     wave2cEconIntPtr(len(dataArr)),
-		Returned:  wave2cEconIntPtr(len(recs)),
-		Truncated: wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-// ── #93 College Scorecard JSON Formatter ──────────────────────────────────────────────────────────
-
-func wave2cEconFormatCollegeScorecardJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-	resultsArr, okRes := obj["results"].([]any)
-	if !okRes || len(resultsArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(resultsArr)
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		if t, okT := wave2cEconParseFloat(meta["total"]); okT && int(t) > totalCount {
-			totalCount = int(t)
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, item := range resultsArr {
-		if len(recs) >= wave2cEconMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		id := wave2cEconFormatInt(m["id"])
-		name := wave2cEconPlain(wave2cEconFirstNonEmpty(
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "school.name", "school", "name")),
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "latest.school.name", "latest", "school", "name")),
-		), 180)
-		city := wave2cEconPlain(wave2cEconFirstNonEmpty(
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "school.city", "school", "city")),
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "latest.school.city", "latest", "school", "city")),
-		), 80)
-		state := wave2cEconPlain(wave2cEconFirstNonEmpty(
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "school.state", "school", "state")),
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "latest.school.state", "latest", "school", "state")),
-		), 16)
-		rawSite := wave2cEconFirstNonEmpty(
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "school.school_url", "school", "school_url")),
-			jsonScalarToString(wave2cEconLookupFlatOrNested(m, "latest.school.school_url", "latest", "school", "school_url")),
-		)
-		if rawSite != "" && !strings.HasPrefix(strings.ToLower(rawSite), "http") {
-			rawSite = "https://" + strings.TrimLeft(rawSite, "/")
-		}
-		schoolURL := SanitizeSchemaHTTPSURL(rawSite, origURL)
-
-		sizeRaw := wave2cEconLookupFlatOrNested(m, "latest.student.size", "latest", "student", "size")
-		sizeStr := ""
-		if sf, okSF := wave2cEconParseFloat(sizeRaw); okSF && sf >= 0 {
-			sizeStr = wave2cEconCommaInt(int64(math.Round(sf)))
-		}
-		admRate := wave2cEconFormatPct(wave2cEconLookupFlatOrNested(m, "latest.admissions.admission_rate.overall", "latest", "admissions", "admission_rate", "overall"))
-		inState := wave2cEconFormatUSD(wave2cEconLookupFlatOrNested(m, "latest.cost.tuition.in_state", "latest", "cost", "tuition", "in_state"))
-		outState := wave2cEconFormatUSD(wave2cEconLookupFlatOrNested(m, "latest.cost.tuition.out_of_state", "latest", "cost", "tuition", "out_of_state"))
-		earnings := wave2cEconFormatUSD(wave2cEconLookupFlatOrNested(m, "latest.earnings.10_yrs_after_entry.median", "latest", "earnings", "10_yrs_after_entry", "median"))
-
-		if name == "" && id == "" {
-			continue
-		}
-		loc := strings.Trim(strings.Join([]string{city, state}, ", "), ", ")
-		rec := map[string]any{
-			"source": "college-scorecard",
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if name != "" {
-			rec["name"] = name
-		}
-		if city != "" {
-			rec["city"] = city
-		}
-		if state != "" {
-			rec["state"] = state
-		}
-		if sizeStr != "" {
-			rec["studentSize"] = sizeStr
-		}
-		if admRate != "" {
-			rec["admissionRate"] = admRate
-		}
-		if inState != "" {
-			rec["tuitionInState"] = inState
-		}
-		if outState != "" {
-			rec["tuitionOutOfState"] = outState
-		}
-		if earnings != "" {
-			rec["medianEarnings10Yr"] = earnings
-		}
-		if schoolURL != "" {
-			rec["url"] = schoolURL
-			if !seen[schoolURL] {
-				seen[schoolURL] = true
-				links = append(links, schoolURL)
-			}
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{name, loc, sizeStr, admRate, inState, outState, earnings})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "College Scorecard Institutions"
-	if len(recs) == 1 {
-		if n, _ := recs[0]["name"].(string); n != "" {
-			title = n + " — College Scorecard"
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d institutions", len(recs), totalCount),
-		"## Institutions\n\n" + formatDeclarativeGFMTable(
-			[]string{"Institution", "Location", "Size", "Admission", "In-State", "Out-of-State", "10yr Earnings"},
-			rows,
-		),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cEconIntPtr(totalCount),
-		Returned:  wave2cEconIntPtr(len(recs)),
-		Truncated: wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-// ── #94 NCES IPEDS / Urban Institute Education Data JSON Formatter ────────────────────────────────
-
-func wave2cEconFormatNcesIpedsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-	if detail := wave2cEconPlain(obj["detail"], 120); detail != "" {
-		return nil, false
-	}
-	resultsArr, okRes := obj["results"].([]any)
-	if !okRes || len(resultsArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(resultsArr)
-	if c, okC := wave2cEconParseFloat(obj["count"]); okC && int(c) > totalCount {
-		totalCount = int(c)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, item := range resultsArr {
-		if len(recs) >= wave2cEconMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		unitid := wave2cEconFormatInt(m["unitid"])
-		instName := wave2cEconPlain(m["inst_name"], 200)
-		city := wave2cEconPlain(m["city"], 80)
-		state := wave2cEconPlain(m["state_abbr"], 16)
-		year := wave2cEconFormatInt(m["year"])
-		opeid := wave2cEconPlain(m["opeid"], 32)
-		rawSite := jsonScalarToString(m["url_school"])
-		if rawSite != "" && !strings.HasPrefix(strings.ToLower(rawSite), "http") {
-			rawSite = "https://" + strings.TrimLeft(rawSite, "/")
-		}
-		schoolURL := SanitizeSchemaHTTPSURL(rawSite, origURL)
-		if unitid == "" && instName == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "nces-ipeds",
-		}
-		if unitid != "" {
-			rec["unitid"] = unitid
-		}
-		if instName != "" {
-			rec["instName"] = instName
-		}
-		if city != "" {
-			rec["city"] = city
-		}
-		if state != "" {
-			rec["state"] = state
-		}
-		if year != "" {
-			rec["year"] = year
-		}
-		if opeid != "" {
-			rec["opeid"] = opeid
-		}
-		if schoolURL != "" {
-			rec["url"] = schoolURL
-			if !seen[schoolURL] {
-				seen[schoolURL] = true
-				links = append(links, schoolURL)
-			}
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{unitid, instName, city, state, year})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "NCES IPEDS Institution Directory"
-	if len(recs) == 1 {
-		if n, _ := recs[0]["instName"].(string); n != "" {
-			title = n + " — NCES IPEDS"
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d records", len(recs), totalCount),
-		"## Institutions\n\n" + formatDeclarativeGFMTable([]string{"UNITID", "Institution", "City", "State", "Year"}, rows),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cEconIntPtr(totalCount),
 		Returned:  wave2cEconIntPtr(len(recs)),
 		Truncated: wave2cEconBoolPtr(truncated),
 	}

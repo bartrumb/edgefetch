@@ -26,3 +26,4 @@ htmlRoutes:
         - www.choate.edu
       exactSegments: false
     uses: legacy/blackboard_wcm_html
+    justification: Requires full-document >180 KiB Finalsite /fs/ cross-platform negative probe exclusion not supported by 64 KiB GuardSpec.

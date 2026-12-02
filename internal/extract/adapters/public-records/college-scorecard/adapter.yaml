@@ -3,15 +3,15 @@
 id: college-scorecard
 name: College Scorecard (U.S. Department of Education)
 category: public-records
-description: "U.S. Department of Education College Scorecard API adapter scoped to api.data.gov/ed/collegescorecard with compact default fields."
+description: U.S. Department of Education College Scorecard API adapter scoped to api.data.gov/ed/collegescorecard with compact default fields.
 domains:
   - collegescorecard.ed.gov
   - api.data.gov
 auth_mode: key
 exampleUrls:
-  - "https://api.data.gov/ed/collegescorecard/v1/schools?id=166027"
-  - "https://collegescorecard.ed.gov/school/?166027-Harvard-University"
-
+  - https://api.data.gov/ed/collegescorecard/v1/schools?id=166027
+  - https://collegescorecard.ed.gov/school/?166027-Harvard-University
+dsl: 2
 routes:
   - match:
       hosts:
@@ -21,13 +21,107 @@ routes:
     twin:
       fetchUrl: "{requestUrl}"
       defaultQueryParams:
-        fields: "id,school.name,school.city,school.state,school.school_url,latest.student.size,latest.admissions.admission_rate.overall,latest.cost.tuition.in_state,latest.cost.tuition.out_of_state,latest.earnings.10_yrs_after_entry.median"
+        fields: id,school.name,school.city,school.state,school.school_url,latest.student.size,latest.admissions.admission_rate.overall,latest.cost.tuition.in_state,latest.cost.tuition.out_of_state,latest.earnings.10_yrs_after_entry.median
         per_page: "10"
       kind: json
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/college_scorecard_json
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      vars:
+        resCount: { paths: [ results ], format: array_len }
+        firstName: { paths: [ results.0.school.name, results.0.latest.school.name ], sliceMax: 180, trim: true }
+        singleName:
+          coalesceVars: [ firstName ]
+          steps:
+            - { op: when, when: { var: resCount, op: equals, value: "1" } }
+      emit:
+        titleTemplate: "{singleName} — College Scorecard"
+        titleWhenVar: singleName
+        titleFallbackTemplate: College Scorecard Institutions
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} institutions" }
+        sections:
+          - heading: Institutions
+            arrayPath: results
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ schoolUrl ]
+            itemVars:
+              id:
+                paths: [ id ]
+                steps:
+                  - { op: formatNumber, number: { decimals: 0 } }
+              name: { paths: [ school.name, latest.school.name ], sliceMax: 180, trim: true }
+              city: { paths: [ school.city, latest.school.city ], sliceMax: 80, trim: true }
+              state: { paths: [ school.state, latest.school.state ], sliceMax: 16, trim: true }
+              locBoth: { template: "{city}, {state}", whenVars: [ city, state ] }
+              loc: { coalesceVars: [ locBoth, city, state ] }
+              rawSite:
+                paths: [ school.school_url, latest.school.school_url ]
+                trim: true
+                steps:
+                  - { op: trimPrefix, prefix: / }
+              schoolUrl:
+                coalesceVars: [ rawSite ]
+                steps:
+                  - { op: when, when: { op: truthy } }
+                  - op: when
+                    when: { op: notPrefix, value: http, ignoreCase: true }
+                    then: https://{rawSite}
+                    else: "{rawSite}"
+                  - { op: resolveUrl }
+              studentSize:
+                paths: [ latest.student.size ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 } }
+                  - { op: formatNumber, number: { decimals: 0, thousandsSep: "," } }
+              admRate:
+                paths: [ latest.admissions.admission_rate.overall ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 } }
+                  - { op: when, when: { op: lte, num: 1 } }
+                  - { op: formatNumber, number: { scale: 100, decimals: 1, suffix: "%" } }
+              inState:
+                paths: [ latest.cost.tuition.in_state ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 } }
+                  - { op: formatNumber, number: { prefix: $, decimals: 0, thousandsSep: "," } }
+              outState:
+                paths: [ latest.cost.tuition.out_of_state ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 } }
+                  - { op: formatNumber, number: { prefix: $, decimals: 0, thousandsSep: "," } }
+              earnings:
+                paths: [ latest.earnings.10_yrs_after_entry.median ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 } }
+                  - { op: formatNumber, number: { prefix: $, decimals: 0, thousandsSep: "," } }
+              hasRow: { coalesceVars: [ name, id ] }
+            columns:
+              - { header: Institution, template: "{name}" }
+              - { header: Location, template: "{loc}" }
+              - { header: Size, template: "{studentSize}" }
+              - { header: Admission, template: "{admRate}" }
+              - { header: In-State, template: "{inState}" }
+              - { header: Out-of-State, template: "{outState}" }
+              - { header: 10yr Earnings, template: "{earnings}" }
+            recordFields:
+              source: college-scorecard
+              id: "{id}"
+              name: "{name}"
+              city: "{city}"
+              state: "{state}"
+              studentSize: "{studentSize}"
+              admissionRate: "{admRate}"
+              tuitionInState: "{inState}"
+              tuitionOutOfState: "{outState}"
+              medianEarnings10Yr: "{earnings}"
+              url: "{schoolUrl}"
+        pagination: { totalFromCollection: true, totalPath: metadata.total, cursorMode: offset }
 
 htmlRoutes:
   - id: college-scorecard
@@ -36,3 +130,4 @@ htmlRoutes:
         - collegescorecard.ed.gov
       exactSegments: false
     uses: legacy/college_scorecard_html
+    justification: Twin-primary adapter (default.json tests College Scorecard API twin); shares wave2cEconExtractSpaGuardedHTML fallback helper.

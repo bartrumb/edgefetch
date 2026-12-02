@@ -18,9 +18,9 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L685-L834)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L685-L834)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | `legacy/senate_lda_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L685-L834)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503. |
+| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L685-L834)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503. |
+| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | `legacy/senate_lda_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Senate LDA REST API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 

@@ -25,6 +25,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_tsdr_json
+    justification: "Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -43,6 +44,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/uspto_tsdr_json
+    justification: "Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: uspto-tsdr
@@ -51,3 +53,4 @@ htmlRoutes:
         - tsdr.uspto.gov
       exactSegments: false
     uses: legacy/uspto_tsdr_html
+    justification: Twin-primary adapter (default.json tests USPTO TSDR XML/JSON twin); HTML status fallback lacks dedicated HTML fixture.

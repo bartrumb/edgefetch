@@ -34,6 +34,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/chronicling_america_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
   - match:
       hosts:
@@ -50,6 +51,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/chronicling_america_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
   - match:
       hosts:
@@ -71,6 +73,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/chronicling_america_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
   - match:
       hosts:
@@ -86,6 +89,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/chronicling_america_json
+    justification: "Uses parseLocEnvelopeFast streaming JSON scanner to skip multi-megabyte LOC facets/pages within the 25ms latency budget."
 
 htmlRoutes:
   - id: chronicling-america
@@ -103,3 +107,4 @@ htmlRoutes:
             - loc.gov
           pathPrefix: /chroniclingamerica
     uses: legacy/chronicling_america_html
+    justification: Twin-primary adapter (default.json tests LoC JSON twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

@@ -89,12 +89,7 @@ func IsWave3EduHTMLMode(mode string) bool {
 
 // IsWave3EduJSONMode reports whether mode is handled by Category B Education JSON formatters (#222-#224).
 func IsWave3EduJSONMode(mode string) bool {
-	switch mode {
-	case "coursedog_json", "canvas_course_json", "edx_course_json":
-		return true
-	default:
-		return false
-	}
+	return mode == "coursedog_json" || mode == "edx_course_json"
 }
 
 func wave3EduDefaultExtractorID(mode string) string {
@@ -109,7 +104,7 @@ func wave3EduDefaultExtractorID(mode string) string {
 		return "acalog"
 	case "coursedog_html", "coursedog_json":
 		return "coursedog"
-	case "canvas_public_html", "canvas_course_json":
+	case "canvas_public_html":
 		return "canvas-public-courses"
 	case "edx_coursera_html", "edx_course_json":
 		return "edx-coursera"
@@ -219,8 +214,6 @@ func FormatWave3EduJSONDoc(mode string, raw []byte, params map[string]string, or
 	switch mode {
 	case "coursedog_json":
 		doc, handled = wave3EduFormatCoursedogJSON(parsed, origURL)
-	case "canvas_course_json":
-		doc, handled = wave3EduFormatCanvasCourseJSON(parsed, params, origURL)
 	case "edx_course_json":
 		doc, handled = wave3EduFormatEdxCourseJSON(parsed, origURL)
 	}
@@ -1514,101 +1507,7 @@ func wave3EduScanNuxtDataForCoursedog(arr []any, records *[]map[string]any, line
 	}
 }
 
-// ── #223 Canvas LMS Public Courses JSON & HTML Extractor ──────────────────────────────────────────
-
-func wave3EduFormatCanvasCourseJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	_ = params
-	var courses []map[string]any
-	switch v := parsed.(type) {
-	case map[string]any:
-		if v["errors"] != nil || strings.EqualFold(wave3EduPlain(v["status"], 40), "unauthorized") {
-			return nil, false
-		}
-		if v["name"] != nil || v["course_code"] != nil {
-			courses = append(courses, v)
-		}
-	case []any:
-		for _, el := range v {
-			if m, ok := el.(map[string]any); ok && (m["name"] != nil || m["course_code"] != nil) {
-				courses = append(courses, m)
-			}
-		}
-	}
-	if len(courses) == 0 {
-		return nil, false
-	}
-
-	var records []map[string]any
-	var sections []string
-	for _, c := range courses {
-		name := wave3EduPlain(c["name"], 200)
-		code := wave3EduPlain(c["course_code"], 60)
-		if name == "" && code == "" {
-			continue
-		}
-		rec := map[string]any{"name": name}
-		if code != "" {
-			rec["courseCode"] = code
-		}
-		if id := wave3EduPlain(c["id"], 40); id != "" {
-			rec["courseId"] = id
-		}
-		if startAt := wave3EduValidateISODate(wave3EduPlain(c["start_at"], 64)); startAt != "" {
-			rec["startAt"] = startAt
-		}
-		if endAt := wave3EduValidateISODate(wave3EduPlain(c["end_at"], 64)); endAt != "" {
-			rec["endAt"] = endAt
-		}
-		if wf := wave3EduPlain(c["workflow_state"], 40); wf != "" {
-			rec["workflowState"] = wf
-		}
-		if len(records) < wave3EduMaxRecords {
-			records = append(records, rec)
-		}
-
-		var sb strings.Builder
-		if len(courses) > 1 {
-			sb.WriteString("### " + escapeDeclMarkdownBrackets(wave3EduFirstNonEmpty(name, code)) + "\n\n")
-		}
-		if code != "" {
-			sb.WriteString("- **Course Code**: `" + code + "`\n")
-		}
-		if term, ok := c["term"].(map[string]any); ok {
-			if tName := wave3EduPlain(term["name"], 120); tName != "" {
-				sb.WriteString("- **Term**: " + escapeDeclMarkdownBrackets(tName) + "\n")
-			}
-		}
-		if wf := wave3EduPlain(c["workflow_state"], 40); wf != "" {
-			sb.WriteString("- **State**: " + wf + "\n")
-		}
-		if sylHTML, ok := c["syllabus_body"].(string); ok && strings.TrimSpace(sylHTML) != "" {
-			if sylClean := waveCommonCleanText(sylHTML); sylClean != "" {
-				if len(sylClean) > 4000 {
-					sylClean = sylClean[:4000]
-				}
-				sb.WriteString("\n## Syllabus\n\n" + sylClean + "\n")
-			}
-		}
-		sections = append(sections, strings.TrimSpace(sb.String()))
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	title := wave3EduPlain(courses[0]["name"], 200)
-	if len(courses) > 1 {
-		title = fmt.Sprintf("Canvas Public Courses (%d)", len(courses))
-	}
-	bullets := []string{"- **Platform**: Canvas LMS"}
-	if origURL != "" {
-		bullets = append(bullets, "- **Source**: "+origURL)
-	}
-	md := wave3EduRenderBulletsAndSections(title, bullets, sections)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Records:  records,
-	}, true
-}
+// ── #223 Canvas LMS Public Courses HTML Extractor ─────────────────────────────────────────────────
 
 func wave3EduExtractCanvasPublicHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lowURL := strings.ToLower(baseURL)

@@ -20,9 +20,9 @@ Universal DKAN 2 adapter (data.medicaid.gov, data.healthcare.gov, and state/city
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dkan#twin-0` | prefix: `/api/1/metastore/schemas/dataset/items` | `legacy/dkan_metastore_json` ([round2FormatDKANMetastore](../../../round2_platforms_json.go#L95-L186)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `dkan#twin-1` | `/api/1/datastore/query/{datasetId}` | `legacy/dkan_datastore_json` ([round2FormatDKANDatastore](../../../round2_platforms_json.go#L188-L216)) | Migrate me: `needs-primitive:kv-object-table` |
-| `twin` | `dkan#twin-2` | hosts: `data.healthcare.gov`, `/dataset/{datasetId}` | `legacy/dkan_metastore_json` ([round2FormatDKANMetastore](../../../round2_platforms_json.go#L95-L186)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `dkan#twin-0` | prefix: `/api/1/metastore/schemas/dataset/items` | `legacy/dkan_metastore_json` ([round2FormatDKANMetastore](../../../round2_platforms_json.go#L95-L186)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed nested distribution/keyword arrays on DCAT metastore items; secondary /dataset/{uuid} route lacks a committed fixture. |
+| `twin` | `dkan#twin-1` | `/api/1/datastore/query/{datasetId}` | `legacy/dkan_datastore_json` ([round2FormatDKANDatastore](../../../round2_platforms_json.go#L188-L216)) | Migrate me: `needs-primitive:kv-object-table` — Discovers arbitrary DKAN datastore SQL query columns dynamically and humanizes snake_case headers with acronym uppercasing. |
+| `twin` | `dkan#twin-2` | hosts: `data.healthcare.gov`, `/dataset/{datasetId}` | `legacy/dkan_metastore_json` ([round2FormatDKANMetastore](../../../round2_platforms_json.go#L95-L186)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed nested distribution/keyword arrays on DCAT metastore items; secondary /dataset/{uuid} route lacks a committed fixture. |
 
 ## Fixtures & Testing
 

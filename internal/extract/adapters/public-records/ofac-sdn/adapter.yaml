@@ -29,6 +29,7 @@ routes:
         Range: bytes=0-2097151
       maxBytes: 2097152
     uses: legacy/ofac_sdn_xml
+    justification: "Uses bounded streaming xml.NewDecoder token loop to parse 2 MiB Range-clipped OFAC SDN.XML exports within 25ms."
 
 htmlRoutes:
   - id: ofac-sdn
@@ -37,3 +38,4 @@ htmlRoutes:
         - ofac.treasury.gov
       exactSegments: false
     uses: legacy/ofac_html
+    justification: Twin-primary adapter (default.json tests OFAC SLS XML twin); shares wave3TradeExtractScreeningPortalHTML fallback helper.

@@ -3,7 +3,7 @@
 id: nces-ipeds
 name: NCES IPEDS & Urban Institute Education Data
 category: public-records
-description: "NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute Education Data API JSON support (strict robots)."
+description: NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute Education Data API JSON support (strict robots).
 domains:
   - nces.ed.gov
   - educationdata.urban.org
@@ -11,9 +11,9 @@ auth_mode: pub
 strict_robots: true
 min_interval_ms: 1000
 exampleUrls:
-  - "https://nces.ed.gov/ipeds/use-the-data"
-  - "https://nces.ed.gov/programs/digest/current_tables.asp"
-
+  - https://nces.ed.gov/ipeds/use-the-data
+  - https://nces.ed.gov/programs/digest/current_tables.asp
+dsl: 2
 routes:
   - match:
       hosts:
@@ -26,7 +26,73 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/nces_ipeds_json
+    dslV2:
+      guard: { rejectJsonError: true, rejectIfFieldTruthy: detail }
+      source: { kind: json }
+      vars:
+        resCount: { paths: [ results ], format: array_len }
+        firstInst: { paths: [ results.0.inst_name ], sliceMax: 200, trim: true }
+        singleInst:
+          coalesceVars: [ firstInst ]
+          steps:
+            - { op: when, when: { var: resCount, op: equals, value: "1" } }
+      emit:
+        titleTemplate: "{singleInst} — NCES IPEDS"
+        titleWhenVar: singleInst
+        titleFallbackTemplate: NCES IPEDS Institution Directory
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} records" }
+        sections:
+          - heading: Institutions
+            arrayPath: results
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ schoolUrl ]
+            itemVars:
+              unitid:
+                paths: [ unitid ]
+                steps:
+                  - { op: formatNumber, number: { decimals: 0 } }
+              instName: { paths: [ inst_name ], sliceMax: 200, trim: true }
+              city: { paths: [ city ], sliceMax: 80, trim: true }
+              state: { paths: [ state_abbr ], sliceMax: 16, trim: true }
+              year:
+                paths: [ year ]
+                steps:
+                  - { op: formatNumber, number: { decimals: 0 } }
+              opeid: { paths: [ opeid ], sliceMax: 32, trim: true }
+              rawSite:
+                paths: [ url_school ]
+                trim: true
+                steps:
+                  - { op: trimPrefix, prefix: / }
+              schoolUrl:
+                coalesceVars: [ rawSite ]
+                steps:
+                  - { op: when, when: { op: truthy } }
+                  - op: when
+                    when: { op: notPrefix, value: http, ignoreCase: true }
+                    then: https://{rawSite}
+                    else: "{rawSite}"
+                  - { op: resolveUrl }
+              hasRow: { coalesceVars: [ unitid, instName ] }
+            columns:
+              - { header: UNITID, template: "{unitid}" }
+              - { header: Institution, template: "{instName}" }
+              - { header: City, template: "{city}" }
+              - { header: State, template: "{state}" }
+              - { header: Year, template: "{year}" }
+            recordFields:
+              source: nces-ipeds
+              unitid: "{unitid}"
+              instName: "{instName}"
+              city: "{city}"
+              state: "{state}"
+              year: "{year}"
+              opeid: "{opeid}"
+              url: "{schoolUrl}"
+        pagination: { totalFromCollection: true, totalPath: count, cursorMode: offset }
 
 htmlRoutes:
   - id: nces-ipeds
@@ -36,3 +102,4 @@ htmlRoutes:
         - educationdata.urban.org
       exactSegments: false
     uses: legacy/nces_ipeds_html
+    justification: Twin-primary adapter (default.json tests Urban Institute Education Data API twin); shares wave2cEconExtractSpaGuardedHTML fallback.

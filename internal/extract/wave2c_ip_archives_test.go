@@ -35,7 +35,6 @@ func TestWave2cIpArchivesDispatchModePredicates(t *testing.T) {
 	jsonModes := []string{
 		"uspto_patentsview_json",
 		"uspto_tsdr_json",
-		"copyright_office_json",
 		"loc_gov_json",
 		"chronicling_america_json",
 		"national_archives_json",
@@ -142,16 +141,26 @@ func TestWave2cIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 		t.Fatalf("expected PPUBS empty <div class=\"layout\"> SPA shell to be rejected")
 	}
 
-	// 2. #124 Copyright Office live JSON shape + negative checks
+	// 2. #124 Copyright Office live JSON shape + negative checks (dsl: 2)
+	coRawMan, errCO := os.ReadFile(resolveManifestPath("copyright-office"))
+	if errCO != nil {
+		t.Fatalf("read copyright-office manifest: %v", errCO)
+	}
+	coMan, errCOP := ParseDeclarativeYAMLManifest(coRawMan)
+	if errCOP != nil {
+		t.Fatalf("parse copyright-office manifest: %v", errCOP)
+	}
+	coURL := "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001"
 	coPayload := `{"metadata":{"took_ms":27,"hit_count":1},"data":[{"score":1256.6,"hit":{"public_records_id":"voyager_32941460","type_of_record":"registration","registration_number":"TX0009000001","copyright_number_for_display":"TX0009000001","title_concatenated":"Firefighter Kayla.","registration_date":"2021-06-18","first_published_date":"2021-01-01","registration_class":"TX","type_of_work_to_english":"Text","claimants_list":[{"claimant_full_name":"Fran Manushkin."}],"author_statement_list":[{"author_full_name":"Fran Manushkin;"}],"isbn_list":[{"isbn":"9781515882404"}]}}]}`
-	coDoc, coOK := FormatWave2cIpArchivesJSONDoc("copyright_office_json", []byte(coPayload), nil, "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001")
+	coDoc, coOK := FormatTwinOnManifest(coMan, coURL, coPayload, coURL)
 	if !coOK || coDoc == nil || !strings.Contains(coDoc.Markdown, "Firefighter Kayla.") || !strings.Contains(coDoc.Markdown, "TX0009000001") {
-		t.Fatalf("copyright_office_json failed: ok=%v doc=%+v", coOK, coDoc)
+		t.Fatalf("copyright-office dsl:2 failed: ok=%v doc=%+v", coOK, coDoc)
 	}
 	if coDoc.Records[0]["isbn"] != "9781515882404" {
 		t.Fatalf("expected valid ISBN 9781515882404, got %v", coDoc.Records[0]["isbn"])
 	}
-	if _, emptyCO := FormatWave2cIpArchivesJSONDoc("copyright_office_json", []byte(`{"metadata":{"hit_count":0},"data":[]}`), nil, "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=none"); emptyCO {
+	coEmptyURL := "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=none"
+	if _, emptyCO := FormatTwinOnManifest(coMan, coEmptyURL, `{"metadata":{"hit_count":0},"data":[]}`, coEmptyURL); emptyCO {
 		t.Fatalf("expected empty Copyright Office result to be rejected")
 	}
 	if _, spaCO := RunWave2cIpArchivesHTMLMode("copyright_office_html", `<!doctype html><html><head><title>Copyright Public Records System</title></head><body><app-root></app-root><script src="/main.js"></script></body></html>`, "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"); spaCO {
@@ -423,9 +432,15 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && match.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: fetchURL=%q, want %q", slug, match.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, docOK := FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(fx.MockPayload), match.params, fx.InputURL)
+			var doc *DeclarativeFormattedDoc
+			var docOK bool
+			if match.route.DSLV2 != nil {
+				doc, docOK = FormatTwinOnManifest(m, fx.InputURL, fx.MockPayload, fx.InputURL)
+			} else {
+				doc, docOK = FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(fx.MockPayload), match.params, fx.InputURL)
+			}
 			if !docOK || doc == nil {
-				t.Fatalf("%s: positive FormatWave2cIpArchivesJSONDoc failed", slug)
+				t.Fatalf("%s: positive twin formatting failed", slug)
 			}
 			for _, needle := range fx.ExpectMarkdownIncludes {
 				if !strings.Contains(doc.Markdown, needle) {
@@ -434,7 +449,14 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 			}
 			for _, nc := range fx.NegativeCases {
 				if nc.FinalURL == "" {
-					if negDoc, negOK := FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(nc.Payload), match.params, fx.InputURL); negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
+					var negDoc *DeclarativeFormattedDoc
+					var negOK bool
+					if match.route.DSLV2 != nil {
+						negDoc, negOK = FormatTwinOnManifest(m, fx.InputURL, nc.Payload, fx.InputURL)
+					} else {
+						negDoc, negOK = FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(nc.Payload), match.params, fx.InputURL)
+					}
+					if negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
 						t.Fatalf("%s:%s unexpectedly formatted negative twin payload", slug, nc.Name)
 					}
 				}

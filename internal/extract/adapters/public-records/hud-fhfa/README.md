@@ -19,10 +19,10 @@ Extracts HUD User Fair Market Rent / Income Limit API JSON (when HUD_API_KEY is 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hud-fhfa#twin-0` | hosts: `huduser.gov, www.huduser.gov`, prefix: `/hudapi/` | `legacy/hud_user_json` ([wave2dLocalFormatHUDUserJSON](../../../wave2d_local.go#L1620-L1701)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `hud-fhfa#twin-1` | hosts: `fhfa.gov, www.fhfa.gov`, prefix: `/hpi/download/` | `legacy/fhfa_hpi_json` ([wave2dLocalFormatFHFAHPIJSON](../../../wave2d_local.go#L1853-L1950)) | Migrate me: `needs-primitive:number-format` |
-| `twin` | `hud-fhfa#twin-2` | hosts: `fhfa.gov, www.fhfa.gov`, prefix: `/hpi/download/` | `legacy/fhfa_hpi_csv` ([FormatWave2dLocalTextDoc](../../../wave2d_local.go#L154-L163)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `hud-fhfa` | hosts: `fhfa.gov, www.fhfa.gov, huduser.gov, www.huduser.gov` | `legacy/hud_fhfa_html` ([wave2dLocalRunHUDFHFAHTML](../../../wave2d_local.go#L2799-L2875)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `hud-fhfa#twin-0` | hosts: `huduser.gov, www.huduser.gov`, prefix: `/hudapi/` | `legacy/hud_user_json` ([wave2dLocalFormatHUDUserJSON](../../../wave2d_local.go#L1620-L1701)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires HUD User Bearer API token for FMR/IL datasets; route has no committed twin fixture. |
+| `twin` | `hud-fhfa#twin-1` | hosts: `fhfa.gov, www.fhfa.gov`, prefix: `/hpi/download/` | `legacy/fhfa_hpi_json` ([wave2dLocalFormatFHFAHPIJSON](../../../wave2d_local.go#L1853-L1950)) | Migrate me: `needs-primitive:number-format` — Formats FHFA HPI JSON series with numeric index fields; route lacks a committed twin fixture. |
+| `twin` | `hud-fhfa#twin-2` | hosts: `fhfa.gov, www.fhfa.gov`, prefix: `/hpi/download/` | `legacy/fhfa_hpi_csv` ([FormatWave2dLocalTextDoc](../../../wave2d_local.go#L154-L163)) | Migrate me: `needs-primitive:csv-tsv-table` — Streams FHFA HPI CSV datasets with typed numeric index values alongside unfixtured HUD User / FHFA JSON sibling routes. |
+| `html` | `hud-fhfa` | hosts: `fhfa.gov, www.fhfa.gov, huduser.gov, www.huduser.gov` | `legacy/hud_fhfa_html` ([wave2dLocalRunHUDFHFAHTML](../../../wave2d_local.go#L2799-L2875)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests HUD/FHFA dataset twin); HTML download-table fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

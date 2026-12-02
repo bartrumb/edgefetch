@@ -19,17 +19,7 @@ const (
 )
 
 var (
-	wave3ResaleRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|forbidden|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|blocked|listing\s+not\s+found|item\s+not\s+found|item\s+not\s+available|product\s+not\s+found|posting\s+(?:has\s+been\s+)?deleted)(?:\b|$)`)
-	wave3ResaleRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3ResaleRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3ResaleRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|log\s*in|sign\s*in|facebook|marketplace|gumroad|lemon\s*squeezy|payhip|sellfy|back\s*market|swappa|mercari|poshmark|depop|grailed|pinkbike|upway|the\s+pro'?s\s+closet|bicycle\s+blue\s+book|chairish|1stdibs)$`)
-	wave3ResaleRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3ResaleRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
 	wave3ResaleRxGTIN          = newLazyRegexp(`^(?:\d{8}|\d{12}|\d{13}|\d{14})$`)
-	wave3ResaleRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
-	wave3ResaleRxTitleTag      = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	wave3ResaleRxMetaTag       = newLazyRegexp(`(?is)<meta\b[^>]*>`)
-	wave3ResaleRxNextData      = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 	wave3ResaleRxBBBPriceRange = newLazyRegexp(`\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*[-\x{2013}\x{2014}]\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	wave3ResaleRxBBBMSRP       = newLazyRegexp(`(?i)(?:original\s+msrp|msrp)\s*:?\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	wave3ResaleRxBBBTradeIn    = newLazyRegexp(`(?i)trade[- ]?in(?:\s+value)?\s*:?\s*\$([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
@@ -37,6 +27,60 @@ var (
 	wave3ResaleRxDimText       = newLazyRegexp(`(?i)\b(?:dimensions?|measurements?)\s*:?\s*([^\n<]{3,140})`)
 	wave3ResaleRxCondText      = newLazyRegexp(`(?i)\bcondition\s*:?\s*([A-Za-z0-9 ,/&\-]{2,80})`)
 )
+
+var wave3ResaleTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"forbidden", "blocked", "listing not found", "item not found",
+		"item not available", "product not found", "posting deleted", "posting has been deleted",
+	},
+	ExtraGenericTitles: []string{
+		"search", "login", "log in", "signin", "sign in",
+		"facebook", "marketplace", "gumroad", "lemonsqueezy", "lemon squeezy",
+		"payhip", "sellfy", "backmarket", "back market", "swappa", "mercari",
+		"poshmark", "depop", "grailed", "pinkbike", "upway",
+		"the pro's closet", "the pros closet", "bicycle blue book", "chairish", "1stdibs",
+	},
+}
+
+var wave3ResaleNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound:  true,
+		RejectError1:        true,
+		RejectErrorAspx:     true,
+		RejectLoginPaths:    true,
+		ExtraPathSubstrings: []string{"/testchallengepage"},
+	},
+	Title:                 wave3ResaleTitleOpts,
+	GateChallengePlatform: true,
+	CheckOGURL404:         true,
+	CheckPasswordWall:     true,
+	PasswordExemptMarkers: []string{`"product"`, `"itemlist"`},
+	SPAShellMaxBytes:      0,
+	UseRootDivRegex:       true,
+	IncludeMainContentDiv: true,
+	ExtraSPAShellMarkers:  []string{`id="mount_0_0"`},
+	ExtraRichBodyMarkers:  []string{"__initial_state__", "postingbody", "buysell", "&quot;props&quot;"},
+	HardBodyMarkers: []string{
+		"cf-mitigated", "just a moment...", "checking your browser",
+		"error from cloudfront", "the request could not be satisfied",
+		"the requested url was rejected", "your support id is",
+		"geo.captcha-delivery.com", "captcha-delivery.com",
+		"vercel security checkpoint", "failed to verify your browser",
+		"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+		"site maintenance", "bot-need-challenge", "testchallengepage",
+		"forbidden - depop", "this posting has been deleted",
+		"this posting has expired", "listing not found",
+		"whoops, we couldn't find that page", "log in to facebook",
+		"you must log in to continue", `id="login_form"`, `name="login_form"`,
+	},
+}
+
+var wave3ResaleJSONErrOpts = waveJSONErrorOpts{
+	CheckMessageMaxKeys:    4,
+	ExtraMessageSubstrings: []string{"accept-version"},
+}
+
+var wave3ResaleFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3ResaleMaxRecords}
 
 // registerBuiltinHTMLModesWave3Resale registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Resale() {
@@ -144,7 +188,7 @@ func Wave3ResaleRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarative
 	if !wave3ResaleMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3ResaleHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3ResaleNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -207,7 +251,7 @@ func FormatWave3ResaleJSONDoc(mode string, raw []byte, params map[string]string,
 		return nil, false
 	}
 	obj, isObj := parsed.(map[string]any)
-	if !isObj || wave3ResaleIsGenericJSONError(obj) {
+	if !isObj || waveCommonIsJSONError(obj, &wave3ResaleJSONErrOpts) {
 		return nil, false
 	}
 	var doc *DeclarativeFormattedDoc
@@ -221,7 +265,7 @@ func FormatWave3ResaleJSONDoc(mode string, raw []byte, params map[string]string,
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3ResaleFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3ResaleFinalizeOpts), true
 }
 
 // FormatWave3ResaleJSONMode formats a Category P JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -300,58 +344,6 @@ func wave3ResaleMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3ResaleIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/") ||
-		strings.Contains(pathOnly, "/testchallengepage")
-}
-
-func wave3ResaleIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3ResaleRxNotFoundTitle.MatchString(t) ||
-		wave3ResaleRxMaintTitle.MatchString(t) ||
-		wave3ResaleRxErrorTitle.MatchString(t)
-}
-
-func wave3ResaleIsGenericTitle(title string) bool {
-	return wave3ResaleRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3ResaleContainsASCIIFold(haystack, needleLower string) bool {
-	return indexFoldASCIIExtract(haystack, needleLower) >= 0
-}
-
 func wave3ResaleSlimHTMLForDOM(rawHTML string, maxBytes int) string {
 	slim := stripScriptsAndStylesDeclHTML(rawHTML)
 	if maxBytes > 0 && len(slim) > maxBytes {
@@ -360,203 +352,8 @@ func wave3ResaleSlimHTMLForDOM(rawHTML string, maxBytes int) string {
 	return slim
 }
 
-func wave3ResaleExtractTitleBounded(rawHTML string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3ResaleContainsASCIIFold(head, "<title") {
-		return ""
-	}
-	if m := wave3ResaleRxTitleTag.FindStringSubmatch(head); len(m) >= 2 {
-		return wave3ResaleCleanText(m[1])
-	}
-	return ""
-}
-
-func wave3ResaleExtractMetaBounded(rawHTML, targetKey string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3ResaleContainsASCIIFold(head, "<meta") || !wave3ResaleContainsASCIIFold(head, strings.ToLower(targetKey)) {
-		return ""
-	}
-	for _, tag := range wave3ResaleRxMetaTag.FindAllString(head, 80) {
-		attrs := parseHTMLTagAttrsGo(tag)
-		k := strings.ToLower(wave3ResaleFirstNonEmpty(attrs["property"], attrs["name"]))
-		if strings.EqualFold(k, targetKey) {
-			if c := strings.TrimSpace(attrs["content"]); c != "" {
-				return stdhtml.UnescapeString(c)
-			}
-		}
-	}
-	return ""
-}
-
-func wave3ResaleHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower string) bool {
-	if wave3ResaleIsNegativeURL(urlLower) {
-		return true
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-mitigated",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"checking your browser",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"vercel security checkpoint",
-		"failed to verify your browser",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"site maintenance",
-		"bot-need-challenge",
-		"testchallengepage",
-		"forbidden - depop",
-		"this posting has been deleted",
-		"this posting has expired",
-		"listing not found",
-		"whoops, we couldn't find that page",
-		"log in to facebook",
-		"you must log in to continue",
-		`id="login_form"`,
-		`name="login_form"`,
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-
-	title := wave3ResaleExtractTitleBounded(rawHTML)
-	if wave3ResaleIsNegativeTitle(title) {
-		return true
-	}
-	if canon := strings.ToLower(wave3ResaleExtractMetaBounded(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
-		return true
-	}
-
-	rawLower := probeLower
-	if len(rawHTML) > len(probeLower) && len(rawHTML) <= 256*1024 {
-		rawLower = asciiLowerExtractString(rawHTML)
-	}
-	// Password input without Product/ItemList JSON-LD indicates a login wall.
-	if (strings.Contains(rawLower, `type="password"`) || strings.Contains(rawLower, `type='password'`)) &&
-		!strings.Contains(rawLower, `"product"`) && !strings.Contains(rawLower, `"itemlist"`) {
-		return true
-	}
-
-	hasRichMarkers := hasJSONLDScriptToken(rawLower) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, "__next_data__") ||
-		strings.Contains(rawLower, "__initial_state__") ||
-		strings.Contains(rawLower, "postingbody") ||
-		strings.Contains(rawLower, "buysell") ||
-		(strings.Contains(rawLower, "data-page=") && (strings.Contains(rawLower, "&quot;props&quot;") || strings.Contains(rawLower, `"props"`)))
-	if !hasRichMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRichMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0 ||
-			(indexFoldASCIIExtract(tail, "data-page=") >= 0 && (indexFoldASCIIExtract(tail, `"props"`) >= 0 || indexFoldASCIIExtract(tail, "&quot;props&quot;") >= 0))
-	}
-	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "cf-turnstile")) &&
-		len(rawHTML) < 16384 && !hasRichMarkers {
-		return true
-	}
-	if (wave3HasEmptyRootDivShell(rawHTML, probeLower, true) || strings.Contains(rawLower, `id="mount_0_0"`)) && !hasRichMarkers {
-		return true
-	}
-	return false
-}
-
-func wave3ResaleIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	if errFlag, ok := obj["error"].(bool); ok && errFlag {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "errorMessages", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code", "status"} {
-		if f, ok := wave3ResaleFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	for _, mk := range []string{"message", "detail"} {
-		if msg := wave3ResalePlain(obj[mk], 240); msg != "" && len(obj) <= 4 {
-			lm := strings.ToLower(msg)
-			if strings.Contains(lm, "not found") ||
-				strings.Contains(lm, "unauthorized") ||
-				strings.Contains(lm, "invalid") ||
-				strings.Contains(lm, "forbidden") ||
-				strings.Contains(lm, "does not exist") ||
-				strings.Contains(lm, "accept-version") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func wave3ResaleIntPtr(n int) *int    { return &n }
 func wave3ResaleBoolPtr(b bool) *bool { return &b }
-
-func wave3ResaleFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3ResaleMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3ResaleIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3ResaleMaxRecords]
-		doc.Returned = wave3ResaleIntPtr(len(doc.Records))
-		doc.Truncated = wave3ResaleBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
 
 func wave3ResaleFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -574,25 +371,6 @@ func wave3ResaleFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativeP
 		}
 	}
 	return res
-}
-
-func wave3ResaleCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3ResaleRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-		if strings.IndexByte(s, '<') >= 0 {
-			s = wave3ResaleRxHTMLTag.ReplaceAllString(s, " ")
-		}
-	}
-	if !strings.ContainsAny(s, "\t\r\n") && !strings.Contains(s, "  ") {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(wave3ResaleRxSpace.ReplaceAllString(s, " "))
 }
 
 func wave3ResaleStringVal(v any) string {
@@ -656,7 +434,7 @@ func wave3ResaleFloatVal(v any) (float64, bool) {
 }
 
 func wave3ResalePlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3ResaleCleanText(wave3ResaleStringVal(v)), maxLen)
+	return SanitizeSchemaPlainField(waveCommonCleanText(wave3ResaleStringVal(v)), maxLen)
 }
 
 func wave3ResaleFirstNonEmpty(vals ...string) string {
@@ -678,7 +456,7 @@ func wave3ResaleValidGTIN(raw string) string {
 
 func wave3ResaleValidCurrency(raw string) string {
 	s := strings.ToUpper(strings.TrimSpace(raw))
-	if wave3ResaleRxCurrency3.MatchString(s) {
+	if waveCommonIsCurrency3(s, false) {
 		return s
 	}
 	return ""
@@ -730,57 +508,6 @@ func wave3ResaleNestedMap(obj map[string]any, keys ...string) map[string]any {
 	return cur
 }
 
-func wave3ResaleExtractTitle(doc *HTMLDoc, rawHTML string) string {
-	if doc != nil {
-		if h1 := SanitizeSchemaPlainField(wave3ResaleCleanText(doc.Text("h1")), 240); h1 != "" && !wave3ResaleIsGenericTitle(h1) && !wave3ResaleIsNegativeTitle(h1) {
-			return h1
-		}
-	}
-	if og := SanitizeSchemaPlainField(wave3ResaleExtractMetaBounded(rawHTML, "og:title"), 240); og != "" && !wave3ResaleIsGenericTitle(og) && !wave3ResaleIsNegativeTitle(og) {
-		return og
-	}
-	if t := SanitizeSchemaPlainField(wave3ResaleExtractTitleBounded(rawHTML), 240); t != "" && !wave3ResaleIsGenericTitle(t) && !wave3ResaleIsNegativeTitle(t) {
-		return t
-	}
-	return ""
-}
-
-func wave3ResaleExtractMetaDesc(rawHTML string) string {
-	return wave3ResaleFirstNonEmpty(
-		SanitizeSchemaPlainField(wave3ResaleExtractMetaBounded(rawHTML, "og:description"), 600),
-		SanitizeSchemaPlainField(wave3ResaleExtractMetaBounded(rawHTML, "description"), 600),
-	)
-}
-
-func wave3ResaleHasSchemaType(obj map[string]any, wanted ...string) bool {
-	if obj == nil {
-		return false
-	}
-	check := func(s string) bool {
-		low := strings.ToLower(strings.TrimSpace(s))
-		if idx := strings.LastIndexByte(low, '/'); idx >= 0 {
-			low = low[idx+1:]
-		}
-		for _, w := range wanted {
-			if low == strings.ToLower(w) {
-				return true
-			}
-		}
-		return false
-	}
-	switch t := obj["@type"].(type) {
-	case string:
-		return check(t)
-	case []any:
-		for _, it := range t {
-			if s, ok := it.(string); ok && check(s) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func wave3ResaleCleanSchemaEnum(raw string) string {
 	s := strings.TrimSpace(raw)
 	if idx := strings.LastIndexByte(s, '/'); idx >= 0 && idx+1 < len(s) {
@@ -807,12 +534,12 @@ func wave3ResaleExtractBrandName(v any) string {
 
 func wave3ResaleExtractJSONLDProduct(ldObjs []map[string]any) map[string]any {
 	for _, obj := range ldObjs {
-		if wave3ResaleHasSchemaType(obj, "Product", "IndividualProduct", "ProductModel") {
+		if waveCommonHasJSONLDType(obj, "Product", "IndividualProduct", "ProductModel") {
 			return obj
 		}
 	}
 	for _, obj := range ldObjs {
-		if wave3ResaleHasSchemaType(obj, "ProductGroup") {
+		if waveCommonHasJSONLDType(obj, "ProductGroup") {
 			return obj
 		}
 	}
@@ -886,26 +613,6 @@ func wave3ResaleParseOffers(v any, baseURL string) []wave3ResaleOfferInfo {
 		}
 	}
 	return out
-}
-
-func wave3ResaleExtractNextDataObj(rawHTML string) map[string]any {
-	if !strings.Contains(rawHTML, "__NEXT_DATA__") && !wave3ResaleContainsASCIIFold(rawHTML, "__next_data__") {
-		return nil
-	}
-	m := wave3ResaleRxNextData.FindStringSubmatch(rawHTML)
-	if len(m) < 2 {
-		return nil
-	}
-	raw := strings.TrimSpace(m[1])
-	if raw == "" || raw[0] != '{' {
-		return nil
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(raw))
-	if !ok {
-		return nil
-	}
-	obj, _ := parsed.(map[string]any)
-	return obj
 }
 
 func wave3ResaleExtractBalancedJSONField(src, key string) (string, bool) {
@@ -1094,7 +801,7 @@ func wave3ResaleExtractItemList(ldObjs []map[string]any, baseURL string) ([]map[
 	}
 
 	for _, obj := range ldObjs {
-		if !wave3ResaleHasSchemaType(obj, "ItemList", "SearchResultsPage", "CollectionPage") {
+		if !waveCommonHasJSONLDType(obj, "ItemList", "SearchResultsPage", "CollectionPage") {
 			continue
 		}
 		var elems []any
@@ -1426,16 +1133,16 @@ func wave3ResaleExtractPinkbikeHTML(rawHTML, baseURL, extractorID string) *Decla
 		}
 		return doc
 	}
-	title := wave3ResaleExtractTitle(nil, rawHTML)
+	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3ResaleTitleOpts, true, false)
 	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1")) {
-		title = wave3ResaleExtractTitle(ensureDoc(), rawHTML)
+		title = waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3ResaleTitleOpts, true, false)
 	}
 
 	// Single item listing via Product JSON-LD or Pinkbike DOM
 	if prod != nil {
 		name := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["name"], 220), title)
 		if name != "" {
-			desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), wave3ResaleExtractMetaDesc(rawHTML))
+			desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), waveCommonExtractMetaDesc(rawHTML))
 			offers := wave3ResaleParseOffers(prod["offers"], baseURL)
 			var bullets []string
 			rec := map[string]any{"title": name}
@@ -1495,12 +1202,12 @@ func wave3ResaleExtractPinkbikeHTML(rawHTML, baseURL, extractorID string) *Decla
 			var links []string
 			seen := make(map[string]bool)
 			for _, it := range items {
-				itTitle := SanitizeSchemaPlainField(wave3ResaleCleanText(it.Text("a.bsitem-title, .bsitem-title, h2, h3, a")), 180)
+				itTitle := SanitizeSchemaPlainField(waveCommonCleanText(it.Text("a.bsitem-title, .bsitem-title, h2, h3, a")), 180)
 				if itTitle == "" {
 					continue
 				}
-				itPrice := SanitizeSchemaPlainField(wave3ResaleCleanText(it.Text(".bsitem-price, .price")), 64)
-				itLoc := SanitizeSchemaPlainField(wave3ResaleCleanText(it.Text(".bsitem-location, .location")), 100)
+				itPrice := SanitizeSchemaPlainField(waveCommonCleanText(it.Text(".bsitem-price, .price")), 64)
+				itLoc := SanitizeSchemaPlainField(waveCommonCleanText(it.Text(".bsitem-location, .location")), 100)
 				href := SanitizeSchemaHTTPSURL(it.AttrOf("a", "href"), baseURL)
 				rows = append(rows, []string{
 					escapeDeclMarkdownBrackets(itTitle),
@@ -1539,8 +1246,8 @@ func wave3ResaleExtractPinkbikeHTML(rawHTML, baseURL, extractorID string) *Decla
 	// Single detail DOM fallback (#buysell-container / .buysell-details)
 	if hasDetailMarker && title != "" {
 		if d := ensureDoc(); d != nil && d.First("#buysell-container, .buysell-details, .buysell-item-details, .buysell-price") != nil {
-			price := SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text(".buysell-price, .price")), 64)
-			desc := SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text(".buysell-description, #buysell-description, .description")), 1600)
+			price := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".buysell-price, .price")), 64)
+			desc := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".buysell-description, #buysell-description, .description")), 1600)
 			dlMap := d.DLMap("dl")
 			var bullets []string
 			if price != "" {
@@ -1599,9 +1306,9 @@ func wave3ResaleExtractUsedBikesHTML(rawHTML, baseURL, urlLower, extractorID str
 		}
 		return doc
 	}
-	title := wave3ResaleExtractTitle(nil, rawHTML)
+	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3ResaleTitleOpts, true, false)
 	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1")) {
-		title = wave3ResaleExtractTitle(ensureDoc(), rawHTML)
+		title = waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3ResaleTitleOpts, true, false)
 	}
 
 	if prod != nil {
@@ -1616,7 +1323,7 @@ func wave3ResaleExtractUsedBikesHTML(rawHTML, baseURL, urlLower, extractorID str
 			wave3ResaleStringVal(prod["gtin12"]),
 			wave3ResaleStringVal(prod["gtin"]),
 		))
-		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1800), wave3ResaleExtractMetaDesc(rawHTML))
+		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1800), waveCommonExtractMetaDesc(rawHTML))
 		offers := wave3ResaleParseOffers(prod["offers"], baseURL)
 
 		var bullets []string
@@ -1721,15 +1428,15 @@ func wave3ResaleExtractUsedBikesHTML(rawHTML, baseURL, urlLower, extractorID str
 func wave3ResaleExtractBicycleBlueBookHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 24)
 	doc := ParseHTMLDoc(rawHTML, wave3ResaleStdHTMLMaxBytes)
-	title := wave3ResaleExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3ResaleTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
-	desc := wave3ResaleExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 
 	plainBody := ""
 	if doc != nil {
-		plainBody = wave3ResaleCleanText(doc.Text("main, body"))
+		plainBody = waveCommonCleanText(doc.Text("main, body"))
 	}
 	msrp := ""
 	if m := wave3ResaleRxBBBMSRP.FindStringSubmatch(plainBody); len(m) >= 2 {
@@ -1755,7 +1462,7 @@ func wave3ResaleExtractBicycleBlueBookHTML(rawHTML, baseURL, extractorID string)
 		seen := make(map[string]bool)
 		for _, a := range doc.Select("a[href*='/value-guide/']", wave3ResaleMaxRecords) {
 			href := SanitizeSchemaHTTPSURL(a.AttrOrEmpty("href"), baseURL)
-			txt := SanitizeSchemaPlainField(wave3ResaleCleanText(a.Text()), 140)
+			txt := SanitizeSchemaPlainField(waveCommonCleanText(a.Text()), 140)
 			if href == "" || txt == "" || len(txt) < 3 {
 				continue
 			}
@@ -1826,7 +1533,7 @@ func wave3ResaleExtractBackMarketSwappaHTML(rawHTML, baseURL, extractorID string
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3ResaleStdHTMLMaxBytes)
-	title := wave3ResaleExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3ResaleTitleOpts, true, false)
 
 	if prod != nil {
 		name := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["name"], 240), title)
@@ -1840,7 +1547,7 @@ func wave3ResaleExtractBackMarketSwappaHTML(rawHTML, baseURL, extractorID string
 			wave3ResaleStringVal(prod["gtin12"]),
 			wave3ResaleStringVal(prod["gtin"]),
 		))
-		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), wave3ResaleExtractMetaDesc(rawHTML))
+		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), waveCommonExtractMetaDesc(rawHTML))
 		offers := wave3ResaleParseOffers(prod["offers"], baseURL)
 
 		var bullets []string
@@ -1989,7 +1696,7 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 		}
 	}
 	if hydTitle == "" {
-		if nd := wave3ResaleExtractNextDataObj(rawHTML); nd != nil {
+		if nd := waveCommonExtractNextDataObj(rawHTML); nd != nil {
 			if pp := wave3ResaleNestedMap(nd, "props", "pageProps"); pp != nil {
 				for _, k := range []string{"listing", "product", "item"} {
 					if m := wave3ResaleNestedMap(pp, k); m != nil {
@@ -2016,9 +1723,9 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 		}
 		return doc
 	}
-	title := wave3ResaleExtractTitle(nil, rawHTML)
+	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3ResaleTitleOpts, true, false)
 	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1")) {
-		title = wave3ResaleExtractTitle(ensureDoc(), rawHTML)
+		title = waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3ResaleTitleOpts, true, false)
 	}
 
 	if prod != nil || hydTitle != "" {
@@ -2044,7 +1751,7 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 		cur = wave3ResaleFirstNonEmpty(cur, hydCur)
 		cond = wave3ResaleFirstNonEmpty(cond, hydCond)
 		seller = wave3ResaleFirstNonEmpty(seller, hydSeller)
-		desc = wave3ResaleFirstNonEmpty(desc, hydDesc, wave3ResaleExtractMetaDesc(rawHTML))
+		desc = wave3ResaleFirstNonEmpty(desc, hydDesc, waveCommonExtractMetaDesc(rawHTML))
 
 		var bullets []string
 		rec := map[string]any{"title": name}
@@ -2100,14 +1807,14 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 			seen := make(map[string]bool)
 			for _, card := range d.Select(".tile, [data-et-name='listing'], .card--small", wave3ResaleMaxRecords) {
 				href := SanitizeSchemaHTTPSURL(card.AttrOf("a[href*='/listing/'], a[href]", "href"), baseURL)
-				ct := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".tile__title, .title__condition__container a, a[href*='/listing/']")), 200)
+				ct := SanitizeSchemaPlainField(waveCommonCleanText(card.Text(".tile__title, .title__condition__container a, a[href*='/listing/']")), 200)
 				if ct == "" && href != "" {
 					ct = wave3ResaleTitleFromURLSlug(href)
 				}
 				if ct == "" {
 					continue
 				}
-				cp := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".p--t--1, .fw--bold, .price")), 48)
+				cp := SanitizeSchemaPlainField(waveCommonCleanText(card.Text(".p--t--1, .fw--bold, .price")), 48)
 				rows = append(rows, []string{escapeDeclMarkdownBrackets(ct), wave3ResaleFirstNonEmpty(cp, "-"), "-"})
 				rec := map[string]any{"title": ct}
 				if cp != "" {
@@ -2143,8 +1850,8 @@ func wave3ResaleExtractPeerResaleHTML(rawHTML, baseURL, extractorID string) *Dec
 	if title != "" && (strings.Contains(rawHTML, "listing-price") || strings.Contains(rawHTML, "listing__price") || strings.Contains(rawHTML, "itemprop") || strings.Contains(rawHTML, "price")) {
 		d := ensureDoc()
 		if d != nil {
-			domPrice := SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text("[data-testid='listing-price'], .listing__price, [itemprop='price'], .price")), 64)
-			domDesc := SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text("[data-testid='listing-description'], .listing__description, [itemprop='description']")), 1600)
+			domPrice := SanitizeSchemaPlainField(waveCommonCleanText(d.Text("[data-testid='listing-price'], .listing__price, [itemprop='price'], .price")), 64)
+			domDesc := SanitizeSchemaPlainField(waveCommonCleanText(d.Text("[data-testid='listing-description'], .listing__description, [itemprop='description']")), 1600)
 			if domPrice != "" && domDesc != "" {
 				md := fmt.Sprintf("# %s\n\n- **Price**: %s\n\n## Description\n\n%s", title, domPrice, domDesc)
 				return &DeclarativePostFetchResult{
@@ -2175,9 +1882,9 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 		}
 		return doc
 	}
-	title := wave3ResaleExtractTitle(nil, rawHTML)
+	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3ResaleTitleOpts, true, false)
 	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1")) {
-		title = wave3ResaleExtractTitle(ensureDoc(), rawHTML)
+		title = waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3ResaleTitleOpts, true, false)
 	}
 
 	// Guard against Facebook CSR shell with only WebSite/DataFeed JSON-LD and no Product/ItemList
@@ -2191,7 +1898,7 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 
 	// OfferUp Next.js __NEXT_DATA__ fallback when JSON-LD is sparse
 	if prod == nil && len(recsList) == 0 && strings.Contains(urlLower, "offerup.com") {
-		if nd := wave3ResaleExtractNextDataObj(rawHTML); nd != nil {
+		if nd := waveCommonExtractNextDataObj(rawHTML); nd != nil {
 			if pp := wave3ResaleNestedMap(nd, "props", "pageProps"); pp != nil {
 				if lst := wave3ResaleNestedMap(pp, "listing"); lst != nil {
 					lTitle := wave3ResalePlain(lst["title"], 220)
@@ -2241,12 +1948,12 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 	var clAttrs []string
 	if hasCLDetail {
 		if d := ensureDoc(); d != nil {
-			clTitle = SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text("#titletextonly")), 220)
-			clPrice = SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text(".price")), 64)
-			clBody = SanitizeSchemaPlainField(wave3ResaleCleanText(d.Text("#postingbody")), 1800)
+			clTitle = SanitizeSchemaPlainField(waveCommonCleanText(d.Text("#titletextonly")), 220)
+			clPrice = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".price")), 64)
+			clBody = SanitizeSchemaPlainField(waveCommonCleanText(d.Text("#postingbody")), 1800)
 			clBody = strings.TrimSpace(strings.TrimPrefix(clBody, "QR Code Link to This Post"))
 			for _, ag := range d.Select(".attrgroup span", 24) {
-				if txt := SanitizeSchemaPlainField(wave3ResaleCleanText(ag.Text()), 120); txt != "" {
+				if txt := SanitizeSchemaPlainField(waveCommonCleanText(ag.Text()), 120); txt != "" {
 					clAttrs = append(clAttrs, txt)
 				}
 			}
@@ -2255,7 +1962,7 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 
 	// Extract location from Place / PostalAddress JSON-LD
 	for _, obj := range ldObjs {
-		if wave3ResaleHasSchemaType(obj, "Place", "PostalAddress") {
+		if waveCommonHasJSONLDType(obj, "Place", "PostalAddress") {
 			clLoc = wave3ResaleFirstNonEmpty(
 				wave3ResalePlain(obj["name"], 120),
 				wave3ResalePlain(obj["addressLocality"], 80),
@@ -2294,7 +2001,7 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 		if name == "" {
 			return nil
 		}
-		desc = wave3ResaleFirstNonEmpty(clBody, desc, wave3ResaleExtractMetaDesc(rawHTML))
+		desc = wave3ResaleFirstNonEmpty(clBody, desc, waveCommonExtractMetaDesc(rawHTML))
 		if price == "" && clPrice != "" {
 			_, pNum, pCur := wave3ResaleFormatPrice(clPrice, "USD")
 			if pNum != "" {
@@ -2367,12 +2074,12 @@ func wave3ResaleExtractLocalClassifiedsHTML(rawHTML, baseURL, urlLower, extracto
 				var links []string
 				seen := make(map[string]bool)
 				for _, card := range clCards {
-					ct := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".titlestring, .result-title, a.posting-title, a")), 180)
+					ct := SanitizeSchemaPlainField(waveCommonCleanText(card.Text(".titlestring, .result-title, a.posting-title, a")), 180)
 					if ct == "" {
 						continue
 					}
-					cp := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".priceinfo, .result-price")), 48)
-					cl := SanitizeSchemaPlainField(wave3ResaleCleanText(card.Text(".meta, .result-hood")), 80)
+					cp := SanitizeSchemaPlainField(waveCommonCleanText(card.Text(".priceinfo, .result-price")), 48)
+					cl := SanitizeSchemaPlainField(waveCommonCleanText(card.Text(".meta, .result-hood")), 80)
 					href := SanitizeSchemaHTTPSURL(card.AttrOf("a", "href"), baseURL)
 					rows = append(rows, []string{
 						escapeDeclMarkdownBrackets(ct),
@@ -2629,15 +2336,15 @@ func wave3ResaleExtractCreatorStoresHTML(rawHTML, baseURL, extractorID string) *
 	}
 	slim := wave3ResaleSlimHTMLForDOM(rawHTML, 512*1024)
 	doc := ParseHTMLDoc(slim, 512*1024)
-	title := wave3ResaleExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3ResaleTitleOpts, true, false)
 
 	ogPrice := wave3ResaleFirstNonEmpty(
-		wave3ResaleExtractMetaBounded(rawHTML, "product:price:amount"),
-		wave3ResaleExtractMetaBounded(rawHTML, "og:price:amount"),
+		waveCommonExtractMetaBounded(rawHTML, "product:price:amount"),
+		waveCommonExtractMetaBounded(rawHTML, "og:price:amount"),
 	)
 	ogCur := wave3ResaleFirstNonEmpty(
-		wave3ResaleExtractMetaBounded(rawHTML, "product:price:currency"),
-		wave3ResaleExtractMetaBounded(rawHTML, "og:price:currency"),
+		waveCommonExtractMetaBounded(rawHTML, "product:price:currency"),
+		waveCommonExtractMetaBounded(rawHTML, "og:price:currency"),
 	)
 
 	if prod != nil {
@@ -2647,7 +2354,7 @@ func wave3ResaleExtractCreatorStoresHTML(rawHTML, baseURL, extractorID string) *
 		}
 		brand := wave3ResaleExtractBrandName(prod["brand"])
 		sku := wave3ResalePlain(prod["sku"], 80)
-		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), wave3ResaleExtractMetaDesc(rawHTML))
+		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1600), waveCommonExtractMetaDesc(rawHTML))
 		offers := wave3ResaleParseOffers(prod["offers"], baseURL)
 
 		var bullets []string
@@ -2740,12 +2447,12 @@ func wave3ResaleExtractCreatorStoresHTML(rawHTML, baseURL, extractorID string) *
 		domPrice := ogPrice
 		domCur := wave3ResaleValidCurrency(ogCur)
 		if domPrice == "" && doc != nil {
-			rawP := wave3ResaleCleanText(doc.Text("[data-testid='product-price'], .price, [itemprop='price']"))
+			rawP := waveCommonCleanText(doc.Text("[data-testid='product-price'], .price, [itemprop='price']"))
 			_, domPrice, domCur = wave3ResaleFormatPrice(rawP, "USD")
 		}
-		desc := wave3ResaleExtractMetaDesc(rawHTML)
+		desc := waveCommonExtractMetaDesc(rawHTML)
 		if desc == "" && doc != nil {
-			desc = SanitizeSchemaPlainField(wave3ResaleCleanText(doc.Text("main p, .description, [itemprop='description']")), 1600)
+			desc = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("main p, .description, [itemprop='description']")), 1600)
 		}
 		if domPrice != "" {
 			disp := domPrice
@@ -2782,7 +2489,7 @@ func wave3ResaleExtractChairish1stDibsHTML(rawHTML, baseURL, extractorID string)
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3ResaleMaxHTMLBytes)
-	title := wave3ResaleExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3ResaleTitleOpts, true, false)
 
 	if prod != nil {
 		name := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["name"], 240), title)
@@ -2792,7 +2499,7 @@ func wave3ResaleExtractChairish1stDibsHTML(rawHTML, baseURL, extractorID string)
 		brand := wave3ResaleFirstNonEmpty(wave3ResaleExtractBrandName(prod["brand"]), wave3ResaleExtractBrandName(prod["creator"]))
 		sku := wave3ResalePlain(prod["sku"], 80)
 		material := wave3ResalePlain(prod["material"], 120)
-		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1800), wave3ResaleExtractMetaDesc(rawHTML))
+		desc := wave3ResaleFirstNonEmpty(wave3ResalePlain(prod["description"], 1800), waveCommonExtractMetaDesc(rawHTML))
 		offers := wave3ResaleParseOffers(prod["offers"], baseURL)
 
 		// Extract dimensions & condition from JSON-LD or DOM
@@ -2825,17 +2532,17 @@ func wave3ResaleExtractChairish1stDibsHTML(rawHTML, baseURL, extractorID string)
 					dlMap["dimensions"],
 					dlMap["size"],
 					dlMap["measurements"],
-					wave3ResaleCleanText(doc.Text(".dimensions, [data-testid='dimensions'], [data-tn='pdp-dimensions']")),
+					waveCommonCleanText(doc.Text(".dimensions, [data-testid='dimensions'], [data-tn='pdp-dimensions']")),
 				), 180)
 			}
 			if condition == "" {
 				condition = SanitizeSchemaPlainField(wave3ResaleFirstNonEmpty(
 					dlMap["condition"],
-					wave3ResaleCleanText(doc.Text(".condition, [data-testid='condition'], [data-tn='pdp-condition']")),
+					waveCommonCleanText(doc.Text(".condition, [data-testid='condition'], [data-tn='pdp-condition']")),
 				), 120)
 			}
 			if dimensions == "" || condition == "" {
-				bodyTxt := wave3ResaleCleanText(doc.Text("main, body"))
+				bodyTxt := waveCommonCleanText(doc.Text("main, body"))
 				if dimensions == "" {
 					if m := wave3ResaleRxDimText.FindStringSubmatch(bodyTxt); len(m) >= 2 {
 						dimensions = SanitizeSchemaPlainField(m[1], 140)

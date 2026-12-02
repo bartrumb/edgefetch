@@ -22,14 +22,53 @@ const (
 )
 
 var (
-	wave2dLocalRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|missing\s+key|invalid\s+(?:api\s+)?key|unauthorized|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
-	wave2dLocalRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|system\s+maintenance)`)
-	wave2dLocalRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|402|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|402|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2dLocalRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|home|welcome|search|sign\s+in|log\s+in|event\s+details|business\s+profile|property\s+search|parcel\s+details)$`)
-	wave2dLocalRxISODate       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)`)
-	wave2dLocalRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2dLocalRxPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
-	wave2dLocalRxCurrencyCode  = newLazyRegexp(`^[A-Za-z]{3}$`)
+	wave2dLocalNegShellOpts = waveNegativeShellOpts{
+		RequireAngleBracket: true,
+		SPAShellMaxBytes:    4096,
+		URL: waveNegativeURLOpts{
+			RejectLoginPaths: true,
+		},
+		Title: waveNegativeTitleOpts{
+			ExtraNotFoundWordTokens: []string{"missing key", "invalid key", "invalid api key"},
+			ExtraGenericTitles: []string{
+				"search", "sign in", "log in", "event details",
+				"business profile", "property search", "parcel details",
+			},
+		},
+		HardBodyMarkers: []string{
+			"just a moment...", "<title>access restricted</title>",
+			"<h1>access denied</h1>", "geo.captcha-delivery.com",
+			"px-captcha", "x-amzn-waf-action", "awswaf",
+		},
+		CustomCheck: func(mode, rawHTML, probeLower, baseURL, _ string, _ bool) bool {
+			if mode != "county_assessor_html" {
+				return false
+			}
+			probe := rawHTML
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			if strings.Contains(probeLower, "divsmaint") && wave2dLocalHasVisibleMaintenanceDiv(probe) {
+				return true
+			}
+			if indexFoldASCIIExtract(baseURL, "usesearch=no") >= 0 {
+				if !strings.Contains(probeLower, "dataletdata") && !strings.Contains(probeLower, "maincontent_lbl") {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	wave2dLocalJSONErrorOpts = waveJSONErrorOpts{
+		CheckStatusFailWords:   true,
+		CheckTitleNeg:          true,
+		CheckMessageMaxKeys:    3,
+		ExtraMessageSubstrings: []string{"error"},
+	}
+	wave2dLocalFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:        wave2dLocalMaxRecords,
+		SanitizeScrapedMD: true,
+	}
 	wave2dLocalRxBBBRating     = newLazyRegexp(`(?i)\bBBB\s+Rating:\s*([A-F][+-]?|NR)(?:\s|$|[|,.;)])`)
 	wave2dLocalRxBBBYears      = newLazyRegexp(`(?i)\bYears\s+in\s+Business:\s*(\d{1,3})\b`)
 	wave2dLocalRxBBBStarted    = newLazyRegexp(`(?i)\bBusiness\s+Started:\s*([0-9]{1,2}/[0-9]{1,2}/[0-9]{4}|[0-9]{4}-[0-9]{2}-[0-9]{2}|[A-Za-z]+\s+\d{4})\b`)
@@ -90,7 +129,7 @@ func FormatWave2dLocalJSONDoc(mode string, raw []byte, params map[string]string,
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dLocalFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dLocalFinalizeOpts), true
 }
 
 // FormatWave2dLocalJSONMode formats a Category U JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -120,7 +159,7 @@ func FormatWave2dLocalTextDoc(mode string, rawBody string, params map[string]str
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dLocalFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dLocalFinalizeOpts), true
 }
 
 // FormatWave2dLocalTextMode formats a Category U text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -171,7 +210,7 @@ func Wave2dLocalRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 			return nil
 		}
 	}
-	if wave2dLocalHasNegativeShell(mode, rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell(mode, rawHTML, "", ctx.baseURL, &wave2dLocalNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -318,7 +357,7 @@ func wave2dLocalParseFloat(v any) (float64, bool) {
 
 func wave2dLocalNormalizeCurrency(raw any, fallback string) string {
 	s := strings.ToUpper(strings.TrimSpace(jsonScalarToString(raw)))
-	if wave2dLocalRxCurrencyCode.MatchString(s) {
+	if waveCommonIsCurrency3(s, false) {
 		return s
 	}
 	return fallback
@@ -349,11 +388,11 @@ func wave2dLocalFormatPrice(raw any, defaultCurrency string) (string, string) {
 	case strings.Contains(upper, "AUD"):
 		cur = "AUD"
 	}
-	m := wave2dLocalRxPriceNum.FindStringSubmatch(cleaned)
-	if len(m) < 2 {
+	rawNum := waveCommonExtractPriceNum(cleaned)
+	if rawNum == "" {
 		return "", ""
 	}
-	numStr := strings.ReplaceAll(m[1], ",", "")
+	numStr := strings.ReplaceAll(rawNum, ",", "")
 	val, err := strconv.ParseFloat(numStr, 64)
 	if err != nil || val < 0 || val > 100_000_000 || math.IsNaN(val) || math.IsInf(val, 0) {
 		return "", ""
@@ -366,16 +405,16 @@ func wave2dLocalNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2dLocalRxISODate.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, true); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return s
 		}
 		return ""
 	}
-	if m := wave2dLocalRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		dy, _ := strconv.Atoi(m[2])
-		yr, _ := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
+		yr, _ := strconv.Atoi(yyyy)
 		if yr >= 1900 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -392,51 +431,6 @@ func wave2dLocalNormalizeDate(raw string) string {
 	return ""
 }
 
-func wave2dLocalIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave2dLocalRxNotFoundTitle.MatchString(t) ||
-		wave2dLocalRxMaintTitle.MatchString(t) ||
-		wave2dLocalRxErrorTitle.MatchString(t)
-}
-
-func wave2dLocalIsGenericTitle(title string) bool {
-	return wave2dLocalRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave2dLocalIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
 func wave2dLocalHasVisibleMaintenanceDiv(probe string) bool {
 	m := wave2dLocalRxDivSMaintOpen.FindStringSubmatch(probe)
 	if len(m) == 0 {
@@ -446,158 +440,12 @@ func wave2dLocalHasVisibleMaintenanceDiv(probe string) bool {
 	return !strings.Contains(attrsLower, "display:none") && !strings.Contains(attrsLower, "display: none")
 }
 
-func wave2dLocalHasNegativeShell(mode, rawHTML, baseURL string) bool {
-	if strings.TrimSpace(rawHTML) == "" || strings.IndexByte(rawHTML, '>') < 0 {
-		return true
-	}
-	if wave2dLocalIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenge-platform",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"errors.edgesuite.net",
-		"<title>access denied</title>",
-		"<title>access restricted</title>",
-		"<h1>access denied</h1>",
-		"you don't have permission to access",
-		"geo.captcha-delivery.com",
-		"px-captcha",
-		"x-amzn-waf-action",
-		"awswaf",
-	} {
-		if indexFoldASCIIExtract(probe, marker) >= 0 {
-			return true
-		}
-	}
-	if mode == "county_assessor_html" && indexFoldASCIIExtract(probe, "divsmaint") >= 0 && wave2dLocalHasVisibleMaintenanceDiv(probe) {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if wave2dLocalIsNegativeTitle(title) {
-		return true
-	}
-	if mode == "county_assessor_html" && indexFoldASCIIExtract(baseURL, "usesearch=no") >= 0 {
-		hasData := indexFoldASCIIExtract(probe, "dataletdata") >= 0 || indexFoldASCIIExtract(probe, "maincontent_lbl") >= 0
-		if !hasData {
-			return true
-		}
-	}
-	if len(rawHTML) < 4096 &&
-		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
-		indexFoldASCIIExtract(probe, "<article") < 0 &&
-		indexFoldASCIIExtract(probe, "<table") < 0 &&
-		indexFoldASCIIExtract(probe, "<h1") < 0 &&
-		indexFoldASCIIExtract(probe, "application/ld+json") < 0 &&
-		indexFoldASCIIExtract(probe, "__next_data__") < 0 {
-		return true
-	}
-	return false
-}
-
-func wave2dLocalIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code", "code", "status"} {
-		if ec, ok := wave2dLocalParseFloat(obj[k]); ok && ec >= 400 {
-			return true
-		}
-	}
-	if st := strings.ToUpper(wave2dLocalPlain(obj["status"], 48)); st == "PERMISSION_DENIED" || st == "UNAUTHENTICATED" || st == "INVALID_ARGUMENT" || st == "NOT_FOUND" || st == "ERROR" {
-		return true
-	}
-	if title := wave2dLocalPlain(obj["title"], 200); wave2dLocalIsNegativeTitle(title) {
-		return true
-	}
-	if msg := wave2dLocalPlain(obj["message"], 200); msg != "" && len(obj) <= 3 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "unauthorized") || strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "invalid") || strings.Contains(lm, "forbidden") ||
-			strings.Contains(lm, "error") || strings.Contains(lm, "missing") {
-			return true
-		}
-	}
-	return false
-}
-
 func wave2dLocalAddLink(links *[]string, seen map[string]bool, raw, base string) {
 	u := SanitizeSchemaHTTPSURL(raw, base)
 	if u != "" && !seen[u] {
 		seen[u] = true
 		*links = append(*links, u)
 	}
-}
-
-func wave2dLocalFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		cleanLinks := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	if len(doc.Records) > wave2dLocalMaxRecords {
-		total := len(doc.Records)
-		if doc.Total != nil && *doc.Total > total {
-			total = *doc.Total
-		}
-		doc.Records = doc.Records[:wave2dLocalMaxRecords]
-		doc.Total = wave2dLocalIntPtr(total)
-		doc.Returned = wave2dLocalIntPtr(len(doc.Records))
-		doc.Truncated = wave2dLocalBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	return doc
 }
 
 func wave2dLocalHTMLToPlain(frag string, maxLen int) string {
@@ -625,7 +473,7 @@ func wave2dLocalHTMLToPlain(frag string, maxLen int) string {
 
 func wave2dLocalFallbackTitle(rawTitle, rawURL string) string {
 	t := SanitizeSchemaPlainField(rawTitle, 220)
-	if t != "" && !wave2dLocalIsNegativeTitle(t) && !wave2dLocalIsGenericTitle(t) {
+	if t != "" && !waveCommonIsNegativeTitle(t, &wave2dLocalNegShellOpts.Title) && !waveCommonIsGenericTitle(t, &wave2dLocalNegShellOpts.Title) {
 		return t
 	}
 	u, err := url.Parse(strings.TrimSpace(rawURL))
@@ -639,7 +487,7 @@ func wave2dLocalFallbackTitle(rawTitle, rawURL string) string {
 			seg = parts[i]
 		}
 		seg = strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(seg, "-", " "), "_", " "))
-		if seg != "" && !wave2dLocalIsGenericTitle(seg) {
+		if seg != "" && !waveCommonIsGenericTitle(seg, &wave2dLocalNegShellOpts.Title) {
 			return SanitizeSchemaPlainField(seg, 160)
 		}
 	}
@@ -696,7 +544,7 @@ func wave2dLocalFormatYelpCategories(raw any) string {
 func wave2dLocalYelpBusinessRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	id := wave2dLocalPlain(m["id"], 96)
 	name := wave2dLocalPlain(m["name"], 220)
-	if name == "" || wave2dLocalIsNegativeTitle(name) || id == "" {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || id == "" {
 		return nil, nil, ""
 	}
 	alias := wave2dLocalPlain(m["alias"], 160)
@@ -769,7 +617,7 @@ func wave2dLocalYelpBusinessRecord(m map[string]any, origURL string) (map[string
 
 func wave2dLocalFormatYelpFusionJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -973,7 +821,7 @@ func wave2dLocalGooglePlaceRecord(m map[string]any, origURL string) (map[string]
 	if displayName == "" {
 		displayName = wave2dLocalPlain(m["formattedAddress"], 220)
 	}
-	if displayName == "" || wave2dLocalIsNegativeTitle(displayName) || (id == "" && m["formattedAddress"] == nil && m["rating"] == nil) {
+	if displayName == "" || waveCommonIsNegativeTitle(displayName, &wave2dLocalNegShellOpts.Title) || (id == "" && m["formattedAddress"] == nil && m["rating"] == nil) {
 		return nil, nil, ""
 	}
 
@@ -1041,7 +889,7 @@ func wave2dLocalGooglePlaceRecord(m map[string]any, origURL string) (map[string]
 
 func wave2dLocalFormatGooglePlacesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1160,7 +1008,7 @@ func wave2dLocalFormatGooglePlacesJSON(parsed any, origURL string) (*Declarative
 func wave2dLocalFoursquarePlaceRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	fsqID := wave2dLocalFirstNonEmpty(wave2dLocalPlain(m["fsq_id"], 96), wave2dLocalPlain(m["fsq_place_id"], 96))
 	name := wave2dLocalPlain(m["name"], 220)
-	if name == "" || wave2dLocalIsNegativeTitle(name) || fsqID == "" {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || fsqID == "" {
 		return nil, nil, ""
 	}
 	var cats []string
@@ -1282,7 +1130,7 @@ func wave2dLocalFormatFoursquarePlacesJSON(parsed any, origURL string) (*Declara
 	}
 
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 	if results := wave2dLocalSlice(obj["results"]); results != nil {
@@ -1376,7 +1224,7 @@ func wave2dLocalEventbriteRecord(m map[string]any, origURL string) (map[string]a
 	} else {
 		name = wave2dLocalPlain(m["name"], 240)
 	}
-	if name == "" || wave2dLocalIsNegativeTitle(name) || id == "" {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || id == "" {
 		return nil, nil, ""
 	}
 	startDate := ""
@@ -1447,7 +1295,7 @@ func wave2dLocalEventbriteRecord(m map[string]any, origURL string) (map[string]a
 
 func wave2dLocalFormatEventbriteJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1561,7 +1409,7 @@ func wave2dLocalFormatEventbriteJSON(parsed any, origURL string) (*DeclarativeFo
 func wave2dLocalTicketmasterEventRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	id := wave2dLocalPlain(m["id"], 64)
 	name := wave2dLocalPlain(m["name"], 240)
-	if name == "" || wave2dLocalIsNegativeTitle(name) || id == "" {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || id == "" {
 		return nil, nil, ""
 	}
 	startDate := ""
@@ -1659,7 +1507,7 @@ func wave2dLocalTicketmasterEventRecord(m map[string]any, origURL string) (map[s
 
 func wave2dLocalFormatTicketmasterJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1833,7 +1681,7 @@ func wave2dLocalFormatHUDUserJSON(parsed any, origURL string) (*DeclarativeForma
 	}
 
 	obj := wave2dLocalMap(parsed)
-	if obj == nil || wave2dLocalIsGenericJSONError(obj) {
+	if obj == nil || waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 		return nil, false
 	}
 	dataVal := obj["data"]
@@ -2007,7 +1855,7 @@ func wave2dLocalFormatFHFAHPIJSON(parsed any, origURL string) (*DeclarativeForma
 	if a := wave2dLocalSlice(parsed); a != nil {
 		arr = a
 	} else if obj := wave2dLocalMap(parsed); obj != nil {
-		if wave2dLocalIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave2dLocalJSONErrorOpts) {
 			return nil, false
 		}
 		arr = wave2dLocalSlice(obj["data"])
@@ -2302,7 +2150,7 @@ func wave2dLocalExtractEventFromJSONLD(rawHTML, baseURL string) *wave2dLocalEven
 			continue
 		}
 		name := SanitizeSchemaPlainField(obj["name"], 240)
-		if name == "" || wave2dLocalIsNegativeTitle(name) {
+		if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) {
 			continue
 		}
 		ev := &wave2dLocalEventNorm{
@@ -2350,18 +2198,10 @@ func wave2dLocalExtractEventFromJSONLD(rawHTML, baseURL string) *wave2dLocalEven
 }
 
 func wave2dLocalExtractEventFromNextData(rawHTML, baseURL string) *wave2dLocalEventNorm {
-	inner, okInner := findElementInnerLinearDeclHTML(rawHTML, "script", func(a string) bool {
-		id, _ := getAttrValueLinearDeclHTML(a, "id")
-		return id == "__NEXT_DATA__"
-	}, 0)
-	if !okInner || strings.TrimSpace(inner) == "" {
+	root := waveCommonExtractNextDataObj(rawHTML)
+	if root == nil {
 		return nil
 	}
-	parsed, ok := decodeJSONWithNumbers([]byte(strings.TrimSpace(inner)))
-	if !ok {
-		return nil
-	}
-	root := wave2dLocalMap(parsed)
 	props := wave2dLocalMap(root["props"])
 	pp := wave2dLocalMap(props["pageProps"])
 	if pp == nil {
@@ -2371,7 +2211,7 @@ func wave2dLocalExtractEventFromNextData(rawHTML, baseURL string) *wave2dLocalEv
 	// Meetup: pageProps.event
 	if evObj := wave2dLocalMap(pp["event"]); evObj != nil {
 		name := wave2dLocalFirstNonEmpty(wave2dLocalPlain(evObj["title"], 240), wave2dLocalPlain(evObj["name"], 240))
-		if name != "" && !wave2dLocalIsNegativeTitle(name) {
+		if name != "" && !waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) {
 			ev := &wave2dLocalEventNorm{
 				Name:        name,
 				EventType:   "Event",
@@ -2405,7 +2245,7 @@ func wave2dLocalExtractEventFromNextData(rawHTML, baseURL string) *wave2dLocalEv
 		}
 		if evObj != nil {
 			name := wave2dLocalPlain(evObj["name"], 240)
-			if name != "" && !wave2dLocalIsNegativeTitle(name) {
+			if name != "" && !waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) {
 				ev := &wave2dLocalEventNorm{
 					Name:        name,
 					EventType:   "Event",
@@ -2429,7 +2269,7 @@ func wave2dLocalExtractEventFromNextData(rawHTML, baseURL string) *wave2dLocalEv
 	// Eventbrite / generic Next.js event pageProps
 	if evObj := wave2dLocalMap(pp["eventData"]); evObj != nil {
 		name := wave2dLocalFirstNonEmpty(wave2dLocalPlain(evObj["name"], 240), wave2dLocalPlain(evObj["title"], 240))
-		if name != "" && !wave2dLocalIsNegativeTitle(name) {
+		if name != "" && !waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) {
 			return &wave2dLocalEventNorm{
 				Name:        name,
 				EventType:   "Event",
@@ -2616,7 +2456,7 @@ func wave2dLocalRunBBBHTML(rawHTML, baseURL, extractorID string) *DeclarativePos
 			wave2dLocalFallbackTitle(doc.Text("title"), baseURL),
 		)
 	}
-	if name == "" || wave2dLocalIsNegativeTitle(name) || wave2dLocalIsGenericTitle(name) {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dLocalNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2dLocalNegShellOpts.Title) {
 		return nil
 	}
 
@@ -2849,7 +2689,7 @@ func wave2dLocalRunCountyAssessorHTMLWithPlatforms(rawHTML, baseURL, extractorID
 		}(),
 		wave2dLocalFallbackTitle(doc.Text("title"), baseURL),
 	)
-	if title == "" || wave2dLocalIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dLocalNegShellOpts.Title) {
 		return nil
 	}
 
@@ -2965,7 +2805,7 @@ func wave2dLocalRunHUDFHFAHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		SanitizeSchemaPlainField(doc.Text("h1"), 220),
 		wave2dLocalFallbackTitle(doc.Text("title"), baseURL),
 	)
-	if title == "" || wave2dLocalIsNegativeTitle(title) || wave2dLocalIsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dLocalNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2dLocalNegShellOpts.Title) {
 		return nil
 	}
 

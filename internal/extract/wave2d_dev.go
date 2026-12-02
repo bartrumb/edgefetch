@@ -23,11 +23,81 @@ const (
 )
 
 var (
-	wave2dDevRxNotFoundTitle       = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|forbidden|attention\s+required|just\s+a\s+moment|human\s+verification|security\s+check|verify\s+you\s+are\s+human)(?:\b|$)`)
-	wave2dDevRxMaintTitle          = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|temporarily\s+down)`)
-	wave2dDevRxErrorTitle          = newLazyRegexp(`(?i)^(?:(?:(?:401|402|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|402|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|402|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave2dDevRxGenericTitle        = newLazyRegexp(`(?i)^(?:loading\.{0,3}|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|sign\s+in|log\s+in|login|deps\.dev|civitai|replicate|kaggle|repology|docs\.rs)$`)
-	wave2dDevRxISODatePrefix       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
+	wave2dDevTitleOpts = waveNegativeTitleOpts{
+		DisallowTrailingErrorSep: true,
+		ExtraNotFoundWordTokens:  []string{"forbidden"},
+		ExtraGenericTitles: []string{
+			"sign in", "log in", "login",
+			"deps.dev", "civitai", "replicate", "kaggle", "repology", "docs.rs",
+		},
+	}
+	wave2dDevNegShellOpts = waveNegativeShellOpts{
+		RequireAngleBracket:   true,
+		GateChallengePlatform: true,
+		GateTurnstileBodyMaxB: 32768,
+		CheckH1Negative:       true,
+		SPAShellMaxBytes:      -1,
+		URL: waveNegativeURLOpts{
+			DisableDefaultURLCheck: true,
+		},
+		Title: wave2dDevTitleOpts,
+		HardBodyMarkers: []string{
+			"just a moment...",
+			"challenge-platform",
+			"we're unable to allow access",
+			"you must be logged in",
+			"sign in to view",
+			"please sign in to continue",
+			"geo.captcha-delivery.com",
+			"datadome",
+			"px-captcha",
+		},
+		CustomCheck: func(_ string, rawHTML, probeLower, baseURL, title string, _ bool) bool {
+			hasTurnstile := strings.Contains(probeLower, "cf-turnstile")
+			needSPA := !strings.Contains(probeLower, "application/ld+json") && !strings.Contains(probeLower, "__next_data__") &&
+				(strings.Contains(probeLower, `id="root"`) || strings.Contains(probeLower, `id="app"`) || strings.Contains(probeLower, `id="__next"`) || strings.Contains(probeLower, "enable javascript") || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts))
+			isErrPath := false
+			if u, err := url.Parse(baseURL); err == nil {
+				p := strings.ToLower(u.Path)
+				if p == "/error" || p == "/404" || p == "/not-found" || p == "/login" || p == "/signin" {
+					isErrPath = true
+				}
+			}
+			if !hasTurnstile && !needSPA && !isErrPath {
+				return false
+			}
+			probe := rawHTML
+			if len(probe) > 64*1024 {
+				probe = probe[:64*1024]
+			}
+			doc := ParseHTMLDoc(probe, 64*1024)
+			bodyText := strings.TrimSpace(doc.Text("body"))
+			if hasTurnstile && (len(rawHTML) < 32*1024 || len(bodyText) < 400) {
+				return true
+			}
+			if needSPA {
+				if len(bodyText) < 80 && (strings.Contains(probeLower, `id="root"`) || strings.Contains(probeLower, `id="app"`) || strings.Contains(probeLower, `id="__next"`) || strings.Contains(probeLower, "enable javascript")) {
+					return true
+				}
+				if len(bodyText) < 30 && waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
+					return true
+				}
+			}
+			if isErrPath && len(bodyText) < 400 {
+				return true
+			}
+			return false
+		},
+	}
+	wave2dDevJSONErrorOpts = waveJSONErrorOpts{
+		CheckGRPCErrorCodes: true,
+		CheckDataStatus:     true,
+	}
+	wave2dDevFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:        wave2dDevMaxRecords,
+		SanitizeScrapedMD: true,
+		PublishedMeta:     true,
+	}
 	wave2dDevRxVersionShape        = newLazyRegexp(`^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$`)
 	wave2dDevRxStrictSemverVersion = newLazyRegexp(`^[vV]?\d+(?:\.\d+)+(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$`)
 	wave2dDevRxPrerelease          = newLazyRegexp(`(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)`)
@@ -106,7 +176,7 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dDevFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
 }
 
 // IsWave2dDevTextMode reports whether mode is handled by M4B Group A text/XML formatters.
@@ -139,7 +209,7 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dDevFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
 }
 
 // IsWave2dDevHTMLMode reports whether mode is handled by M4B Group A HTML extractors.
@@ -227,7 +297,7 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 	switch mode {
 	case "readthedocs_sphinx_html", "javadoc_dokka_html", "api_docs_portal_html":
 	default:
-		if wave2dDevHasNegativeHTMLShell(rawHTML, trimmedBase) {
+		if waveCommonHasNegativeShell("", rawHTML, "", trimmedBase, &wave2dDevNegShellOpts) {
 			return nil
 		}
 	}
@@ -303,7 +373,7 @@ func wave2dDevNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2dDevRxISODatePrefix.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err != nil {
 			return ""
 		}
@@ -444,55 +514,6 @@ func wave2dDevPickNewestStableVersion(versions []string) string {
 	return bestAny
 }
 
-func wave2dDevIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_code", "errorMessage", "error_message", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if st, ok := jsonValueToFloat(obj["status"]); ok && int(st) >= 400 {
-		return true
-	}
-	if code, ok := jsonValueToFloat(obj["code"]); ok && int(code) > 0 {
-		// gRPC / Google APIs (deps.dev) and Kaggle HTTP error envelopes include integer code >= 3 + message
-		if msg := strings.TrimSpace(jsonScalarToString(obj["message"])); msg != "" && (int(code) >= 400 || int(code) == 3 || int(code) == 5 || int(code) == 7 || int(code) == 16) {
-			return true
-		}
-		if int(code) >= 400 {
-			return true
-		}
-	}
-	if dataMap, ok := obj["data"].(map[string]any); ok {
-		if st, okSt := jsonValueToFloat(dataMap["status"]); okSt && int(st) >= 400 {
-			return true
-		}
-	}
-	return false
-}
-
 func wave2dDevHTMLFragmentToPlain(frag string, maxLen int) string {
 	clean := strings.TrimSpace(frag)
 	if clean == "" {
@@ -516,101 +537,10 @@ func wave2dDevHTMLFragmentToPlain(frag string, maxLen int) string {
 	return txt
 }
 
-func wave2dDevFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		filtered := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			u := wave2dDevValidHTTPS(lk)
-			if u != "" && !seen[u] {
-				seen[u] = true
-				filtered = append(filtered, u)
-			}
-		}
-		doc.Links = filtered
-	}
-	if len(doc.Records) > wave2dDevMaxRecords {
-		doc.Records = doc.Records[:wave2dDevMaxRecords]
-	}
-	return doc
-}
-
 func wave2dDevHostMatchesAny(host string, targets ...string) bool {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	for _, t := range targets {
 		if h == t || strings.HasSuffix(h, "."+t) {
-			return true
-		}
-	}
-	return false
-}
-
-func wave2dDevHasNegativeHTMLShell(rawHTML string, baseURL string) bool {
-	if strings.TrimSpace(rawHTML) == "" || strings.IndexByte(rawHTML, '>') < 0 {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 64*1024 {
-		probe = probe[:64*1024]
-	}
-	low := strings.ToLower(probe)
-
-	hasTurnstile := false
-	for _, marker := range []string{
-		"just a moment...",
-		"attention required! | cloudflare",
-		"cf-browser-verification",
-		"challenge-platform",
-		"we're unable to allow access",
-		"you must be logged in",
-		"sign in to view",
-		"please sign in to continue",
-		"geo.captcha-delivery.com",
-		"datadome",
-		"px-captcha",
-	} {
-		if strings.Contains(low, marker) {
-			return true
-		}
-	}
-	if strings.Contains(low, "cf-turnstile") {
-		hasTurnstile = true
-	}
-
-	doc := ParseHTMLDoc(probe, 64*1024)
-	title := strings.TrimSpace(doc.Text("title"))
-	h1 := strings.TrimSpace(doc.Text("h1"))
-	if hasTurnstile && (len(rawHTML) < 32*1024 || len(strings.TrimSpace(doc.Text("body"))) < 400) {
-		return true
-	}
-	if title != "" && (wave2dDevRxNotFoundTitle.MatchString(title) || wave2dDevRxMaintTitle.MatchString(title) || wave2dDevRxErrorTitle.MatchString(title)) {
-		return true
-	}
-	if h1 != "" && (wave2dDevRxNotFoundTitle.MatchString(h1) || wave2dDevRxMaintTitle.MatchString(h1) || wave2dDevRxErrorTitle.MatchString(h1)) {
-		return true
-	}
-
-	if !strings.Contains(low, "application/ld+json") && !strings.Contains(low, "__next_data__") {
-		bodyText := strings.TrimSpace(doc.Text("body"))
-		if len(bodyText) < 80 && (strings.Contains(low, `id="root"`) || strings.Contains(low, `id="app"`) || strings.Contains(low, `id="__next"`) || strings.Contains(low, "enable javascript")) {
-			return true
-		}
-		if len(bodyText) < 30 && wave2dDevRxGenericTitle.MatchString(title) {
-			return true
-		}
-	}
-
-	if u, err := url.Parse(baseURL); err == nil {
-		p := strings.ToLower(u.Path)
-		if (p == "/error" || p == "/404" || p == "/not-found" || p == "/login" || p == "/signin") && len(strings.TrimSpace(doc.Text("body"))) < 400 {
 			return true
 		}
 	}
@@ -675,7 +605,7 @@ func wave2dDevExtractTrustedDomainLinksFromDoc(doc *HTMLDoc, host string) []stri
 
 func wave2dDevFormatDepsDevJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -909,7 +839,7 @@ func wave2dDevRunDepsDevHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 		return nil
 	}
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(doc.Text("h1"), doc.AttrOf(`meta[property="og:title"]`, "content"), doc.Text("title")), 240)
-	if title == "" || wave2dDevRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(doc.AttrOf(`meta[name="description"]`, "content"), doc.AttrOf(`meta[property="og:description"]`, "content")), 500)
@@ -940,7 +870,7 @@ func wave2dDevFormatLibrariesIOJSON(parsed any, origURL string) (*DeclarativeFor
 				break
 			}
 			m, okM := el.(map[string]any)
-			if !okM || wave2dDevIsGenericJSONError(m) {
+			if !okM || waveCommonIsJSONError(m, &wave2dDevJSONErrorOpts) {
 				continue
 			}
 			name := wave2dDevPlain(m["name"], 160)
@@ -995,7 +925,7 @@ func wave2dDevFormatLibrariesIOJSON(parsed any, origURL string) (*DeclarativeFor
 	}
 
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	name := wave2dDevPlain(obj["name"], 160)
@@ -1148,7 +1078,7 @@ func wave2dDevRunDocsRsHTML(rawHTML, baseURL, urlPath, extractorID string) *Decl
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 		doc.Text("title"),
 	), 280)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
@@ -1226,7 +1156,7 @@ func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *Declara
 	if !isKnownHost && !hasSphinxMarker {
 		return nil
 	}
-	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
 		return nil
 	}
 
@@ -1238,7 +1168,7 @@ func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *Declara
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 	), 280)
 	title = strings.TrimSpace(strings.TrimSuffix(title, "¶"))
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) || wave2dDevRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 
@@ -1382,7 +1312,7 @@ func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *D
 	if !isJavadoc && !isDokka {
 		return nil
 	}
-	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
 		return nil
 	}
 
@@ -1398,7 +1328,7 @@ func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *D
 		doc.Text("title"),
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 	), 280)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 
@@ -1458,7 +1388,7 @@ func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *D
 
 func wave2dDevFormatPubDevJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	name := wave2dDevPlain(obj["name"], 160)
@@ -1559,7 +1489,7 @@ func wave2dDevFormatPubDevJSON(parsed any, origURL string) (*DeclarativeFormatte
 
 func wave2dDevFormatAnacondaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	name := wave2dDevPlain(obj["name"], 160)
@@ -1664,7 +1594,7 @@ func wave2dDevRunCranHTML(rawHTML, baseURL, extractorID string) *DeclarativePost
 		doc.Text("h1"),
 		doc.Text("title"),
 	), 280)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	kv := make(map[string]string)
@@ -1739,7 +1669,7 @@ func wave2dDevRunCranHTML(rawHTML, baseURL, extractorID string) *DeclarativePost
 func wave2dDevRunCocoaPodsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
 	h1 := SanitizeSchemaPlainField(doc.Text("h1"), 200)
-	if h1 == "" || wave2dDevRxNotFoundTitle.MatchString(h1) {
+	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2dDevTitleOpts) {
 		return nil
 	}
 	name := h1
@@ -1801,7 +1731,7 @@ func wave2dDevRunCocoaPodsHTML(rawHTML, baseURL, extractorID string) *Declarativ
 
 func wave2dDevFormatFlathubJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	appID := wave2dDevPlain(obj["id"], 160)
@@ -1925,7 +1855,7 @@ func wave2dDevFormatFlathubJSON(parsed any, origURL string) (*DeclarativeFormatt
 
 func wave2dDevFormatSnapcraftJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	if errList, okE := obj["error-list"].([]any); okE && len(errList) > 0 {
@@ -2095,7 +2025,7 @@ func wave2dDevFormatSnapcraftJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave2dDevFormatAURJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	if strings.EqualFold(wave2dDevPlain(obj["type"], 32), "error") {
@@ -2217,7 +2147,7 @@ func wave2dDevFormatAURJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 
 func wave2dDevFormatWingetJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	pkgObj, okP := obj["Package"].(map[string]any)
@@ -2488,7 +2418,7 @@ func wave2dDevRunChocolateyHTML(rawHTML, baseURL, extractorID string) *Declarati
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 		doc.Text("title"),
 	), 280)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
@@ -2580,7 +2510,7 @@ func wave2dDevRunSnapcraftHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		title = strings.TrimSpace(strings.TrimPrefix(title, "Install "))
 		title = strings.TrimSpace(strings.TrimSuffix(title, "on Linux"))
 	}
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	if desc == "" {
@@ -2670,7 +2600,7 @@ func wave2dDevRunSnapcraftHTML(rawHTML, baseURL, extractorID string) *Declarativ
 
 func wave2dDevFormatRepologyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if obj, isObj := parsed.(map[string]any); isObj {
-		if wave2dDevIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 			return nil, false
 		}
 		return nil, false
@@ -2808,7 +2738,7 @@ func wave2dDevFormatRepologyJSON(parsed any, origURL string) (*DeclarativeFormat
 func wave2dDevRunRepologyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(doc.Text("h1"), doc.Text("title")), 240)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	var recs []map[string]any
@@ -2859,7 +2789,7 @@ func wave2dDevRunRepologyHTML(rawHTML, baseURL, extractorID string) *Declarative
 
 func wave2dDevFormatMCPRegistryJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2988,7 +2918,7 @@ func wave2dDevFormatMCPRegistryJSON(parsed any, origURL string) (*DeclarativeFor
 
 func wave2dDevFormatSmitheryRegistryJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -3095,7 +3025,7 @@ func wave2dDevRunMCPDirectoryHTML(rawHTML, baseURL, host, extractorID string) *D
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 		doc.Text("title"),
 	), 240)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	dirName := "community-directory"
@@ -3202,7 +3132,7 @@ func wave2dDevRunMCPDirectoryHTML(rawHTML, baseURL, host, extractorID string) *D
 
 func wave2dDevFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -3420,7 +3350,7 @@ func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *
 	if !isKnownHost && !hasPortalMarker {
 		return nil
 	}
-	if wave2dDevHasNegativeHTMLShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
 		return nil
 	}
 
@@ -3431,7 +3361,7 @@ func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 		doc.Text("title"),
 	), 260)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	specURL := wave2dDevValidHTTPS(wave2dDevFirstNonEmpty(
@@ -3501,7 +3431,7 @@ func wave2dDevFormatKaggleJSON(parsed any, origURL string) (*DeclarativeFormatte
 				break
 			}
 			m, okM := el.(map[string]any)
-			if !okM || wave2dDevIsGenericJSONError(m) {
+			if !okM || waveCommonIsJSONError(m, &wave2dDevJSONErrorOpts) {
 				continue
 			}
 			ref := wave2dDevFirstNonEmpty(wave2dDevPlain(m["ref"], 160), wave2dDevPlain(m["slug"], 160))
@@ -3556,7 +3486,7 @@ func wave2dDevFormatKaggleJSON(parsed any, origURL string) (*DeclarativeFormatte
 	}
 
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dDevIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
 		return nil, false
 	}
 	ref := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["ref"], 160), wave2dDevPlain(obj["slug"], 160))
@@ -3656,7 +3586,7 @@ func wave2dDevRunKaggleHTML(rawHTML, baseURL, extractorID string) *DeclarativePo
 			doc.Text("title"),
 		), 260)
 	}
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) || wave2dDevRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	if desc == "" {
@@ -3754,7 +3684,7 @@ func wave2dDevRunReplicateHTML(rawHTML, baseURL, extractorID string) *Declarativ
 			doc.Text("title"),
 		), 240)
 	}
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	if desc == "" {
@@ -3898,7 +3828,7 @@ func wave2dDevRunCivitaiHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 			doc.Text("title"),
 		), 240)
 	}
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) || wave2dDevRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	if desc == "" {
@@ -4168,7 +4098,7 @@ func wave2dDevRunChangelogHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		doc.AttrOf(`meta[property="og:title"]`, "content"),
 		doc.Text("title"),
 	), 260)
-	if title == "" || wave2dDevRxNotFoundTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
 		return nil
 	}
 	pubDate := wave2dDevNormalizeDate(wave2dDevFirstNonEmpty(

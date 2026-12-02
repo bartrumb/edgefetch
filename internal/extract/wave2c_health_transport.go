@@ -22,13 +22,26 @@ const (
 )
 
 var (
-	wave2cHTRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|page\s+not\s+found|not\s+found|feed\s+not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+rejected|missing\s+key|invalid\s+(?:api\s+)?key|attention\s+required|just\s+a\s+moment|no\s+aircraft\s+found|record\s+inactive)(?:\b|$)`)
-	wave2cHTRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|503\s+service)`)
-	wave2cHTRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error|pqdc)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2cHTRxGenericTitle  = newLazyRegexp(`(?i)^\s*(?:home|welcome|search|index|untitled|loading|npi\s+registry|faa\s+registry|transtats|medlineplus|dailymed|findtreatment\.gov)\s*$`)
-	wave2cHTRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	wave2cHTRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2cHTRxCompactDate   = newLazyRegexp(`^(\d{4})(\d{2})(\d{2})$`)
+	wave2cHTNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			SkipDefault404AndMaint: true,
+			ExtraPathSubstrings:    []string{"/sorrypages/", "/controller/datarequest"},
+			ExtraPathSuffixes:      []string{"/404", "/404.html", "/homepage.asp"},
+		},
+		Title: waveNegativeTitleOpts{
+			CheckGenericTitleInNeg:  true,
+			ExtraNotFoundWordTokens: []string{"feed not found", "missing key", "invalid key", "invalid api key", "no aircraft found", "record inactive"},
+			ExtraErrorPrefixes:      []string{"pqdc"},
+			ExtraGenericTitles:      []string{"search", "npi registry", "faa registry", "transtats", "medlineplus", "dailymed", "findtreatment.gov"},
+		},
+		HardBodyMarkers:  []string{"the requested url was rejected", "transtats error page", "must provide webkey", "webkey not found", "no aircraft found"},
+		SPAShellMaxBytes: 4096,
+	}
+	wave2cHTJSONErrorOpts = waveJSONErrorOpts{
+		CheckStatusFailWords: true,
+		ExtraErrorKeys:       []string{"Errors"},
+	}
+	wave2cHTFinalizeOpts    = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
 	wave2cHTRxNPI           = newLazyRegexp(`^\d{10}$`)
 	wave2cHTRxVIN           = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 	wave2cHTRxUSDOT         = newLazyRegexp(`^\d{1,12}$`)
@@ -131,7 +144,7 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cHTFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cHTFinalizeOpts), true
 }
 
 // FormatWave2cHealthTransportJSONMode formats a Group A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -173,7 +186,7 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cHTFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cHTFinalizeOpts), true
 }
 
 // RunWave2cHealthTransportHTMLMode executes a Group A HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -226,7 +239,7 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 	if !IsWave2cHealthTransportHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
-	if wave2cHTHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cHTNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -244,7 +257,7 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 	case "cdc_wonder_html":
 		return wave2cHTExtractCDCWonderHTML(rawHTML, baseURL, extractorID)
 	case "hrsa_samhsa_html":
-		return wave2cHTExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "hrsa-samhsa-locator")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "hrsa-samhsa-locator", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 	case "fmcsa_safer_html":
 		return wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID)
 	case "faa_registry_html":
@@ -324,16 +337,16 @@ func wave2cHTNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2cHTRxISODatePrefix.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return s[:10]
 		}
 		return ""
 	}
-	if m := wave2cHTRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		dy, _ := strconv.Atoi(m[2])
-		yr, _ := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
+		yr, _ := strconv.Atoi(yyyy)
 		if yr >= 1700 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -342,8 +355,8 @@ func wave2cHTNormalizeDate(raw string) string {
 		}
 		return ""
 	}
-	if m := wave2cHTRxCompactDate.FindStringSubmatch(s); len(m) == 4 {
-		cand := m[1] + "-" + m[2] + "-" + m[3]
+	if yyyy, mm, dd, ok := waveCommonParseCompactYMD(s); ok {
+		cand := yyyy + "-" + mm + "-" + dd
 		if _, err := time.Parse("2006-01-02", cand); err == nil {
 			return cand
 		}
@@ -385,73 +398,6 @@ func wave2cHTValidateYear(v any) (int, bool) {
 	return yr, true
 }
 
-func wave2cHTIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	if errB, ok := obj["error"].(bool); ok && errB {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "Errors", "error_message", "errorMessage", "errorCode"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if ec, ok := wave2cHTParseFloat(obj["error_code"]); ok && ec >= 400 {
-		return true
-	}
-	if st, ok := obj["status"].(string); ok && strings.EqualFold(strings.TrimSpace(st), "error") {
-		return true
-	}
-	if code, ok := obj["code"].(string); ok && (strings.EqualFold(code, "not_found") || strings.EqualFold(code, "unauthorized")) {
-		return true
-	}
-	return false
-}
-
-func wave2cHTFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		var cleanLinks []string
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	return doc
-}
-
 func wave2cHTStripInlineTags(raw string, maxLen int) string {
 	s := stripInvisibleAndNUL(raw)
 	if strings.IndexByte(s, '<') >= 0 {
@@ -479,7 +425,7 @@ func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
 
 func wave2cHTFormatNPPESJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 	resArr, okRes := obj["results"].([]any)
@@ -722,7 +668,7 @@ func wave2cHTFormatNPPESJSON(parsed any, origURL string) (*DeclarativeFormattedD
 func wave2cHTFormatCMSDataJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	switch tv := parsed.(type) {
 	case map[string]any:
-		if wave2cHTIsGenericJSONError(tv) {
+		if waveCommonIsJSONError(tv, &wave2cHTJSONErrorOpts) {
 			return nil, false
 		}
 		// 1. DKAN datastore query: {"results": [...], "count": N, "schema": {...}}
@@ -921,7 +867,7 @@ func wave2cHTFormatFlatRowArray(source, title string, arr []any, totalCount int,
 
 func wave2cHTFormatDailyMedListJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 	dataArr, okData := obj["data"].([]any)
@@ -1240,7 +1186,7 @@ func wave2cHTFormatDailyMedSPLXML(rawXML string, params map[string]string, origU
 
 func wave2cHTFormatRxNormJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1472,7 +1418,7 @@ func wave2cHTFormatRxNormJSON(parsed any, origURL string) (*DeclarativeFormatted
 
 func wave2cHTFormatMedlinePlusConnectJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 	feed, okF := obj["feed"].(map[string]any)
@@ -1769,7 +1715,7 @@ func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL
 		}
 		return wave2cHTFormatFlatRowArray(source, label+" Dataset Rows", tv, len(tv), origURL)
 	case map[string]any:
-		if wave2cHTIsGenericJSONError(tv) {
+		if waveCommonIsJSONError(tv, &wave2cHTJSONErrorOpts) {
 			return nil, false
 		}
 		// 1. Socrata Catalog v1: {"results": [{"resource": {"id":..., "name":...}}], "resultSetSize": N}
@@ -1937,7 +1883,7 @@ func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL
 
 func wave2cHTFormatSAMHSALocatorJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 	rowsArr, okRows := obj["rows"].([]any)
@@ -2054,7 +2000,7 @@ func wave2cHTFormatSAMHSALocatorJSON(parsed any, origURL string) (*DeclarativeFo
 
 func wave2cHTFormatFMCSASaferJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 	contentVal, exists := obj["content"]
@@ -2227,7 +2173,7 @@ func wave2cHTFormatFMCSASaferJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave2cHTFormatTransitlandJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2329,7 +2275,7 @@ func wave2cHTFormatTransitlandJSON(parsed any, origURL string) (*DeclarativeForm
 
 func wave2cHTFormatFuelEconomyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cHTIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2532,207 +2478,6 @@ func wave2cHTFormatFuelEconomyXML(rawXML string, origURL string) (*DeclarativeFo
 
 // ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────
 
-func wave2cHTHasNegativeURL(rawURL string) bool {
-	lower := strings.ToLower(strings.TrimSpace(rawURL))
-	if lower == "" {
-		return false
-	}
-	pathOnly := lower
-	if idx := strings.Index(lower, "://"); idx >= 0 {
-		rest := lower[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/404") ||
-		strings.HasSuffix(pathOnly, "/404.html") ||
-		strings.Contains(pathOnly, "/sorrypages/") ||
-		strings.HasSuffix(pathOnly, "/homepage.asp") ||
-		strings.Contains(pathOnly, "/controller/datarequest")
-}
-
-func wave2cHTIsNegativeTitle(title string) bool {
-	if title == "" {
-		return false
-	}
-	return wave2cHTRxNotFoundTitle.MatchString(title) ||
-		wave2cHTRxMaintTitle.MatchString(title) ||
-		wave2cHTRxErrorTitle.MatchString(title) ||
-		wave2cHTRxGenericTitle.MatchString(title)
-}
-
-func wave2cHTExtractTitleQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
-}
-
-func wave2cHTHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 || wave2cHTHasNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
-		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
-		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
-		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
-		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
-		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
-		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
-		indexFoldASCIIExtract(probe, "transtats error page") >= 0 ||
-		indexFoldASCIIExtract(probe, "must provide webkey") >= 0 ||
-		indexFoldASCIIExtract(probe, "webkey not found") >= 0 ||
-		indexFoldASCIIExtract(probe, "no aircraft found") >= 0 {
-		return true
-	}
-	if title := wave2cHTExtractTitleQuick(probe); wave2cHTIsNegativeTitle(title) {
-		return true
-	}
-	if len(rawHTML) < 4096 &&
-		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0) &&
-		indexFoldASCIIExtract(probe, "<article") < 0 &&
-		indexFoldASCIIExtract(probe, "<table") < 0 &&
-		indexFoldASCIIExtract(probe, "<h1") < 0 &&
-		indexFoldASCIIExtract(probe, "application/ld+json") < 0 {
-		return true
-	}
-	return false
-}
-
-func wave2cHTExtractTableBlock(doc *HTMLDoc) (string, int) {
-	if doc == nil {
-		return "", 0
-	}
-	rows := doc.TableRows("table")
-	if len(rows) < 2 {
-		return "", 0
-	}
-	headers := rows[0]
-	if len(headers) == 0 {
-		return "", 0
-	}
-	cols := len(headers)
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(headers[i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < wave2cHTMaxRecords; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-				if dr[c] != "" {
-					nonEmpty = true
-				}
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", 0
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), len(dataRows)
-}
-
-func wave2cHTExtractGenericPortalHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
-	if title == "" || wave2cHTIsNegativeTitle(title) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
-	if desc == "" {
-		desc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	}
-	var paras []string
-	seen := make(map[string]bool)
-	for _, p := range doc.Select("main p, article p, p", 24) {
-		txt := SanitizeSchemaPlainField(p.Text(), 900)
-		if len(txt) < 20 || seen[txt] {
-			continue
-		}
-		seen[txt] = true
-		paras = append(paras, txt)
-		if len(paras) >= 10 {
-			break
-		}
-	}
-	tableMD, _ := wave2cHTExtractTableBlock(doc)
-	if desc == "" && len(paras) == 0 && tableMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": source,
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     wave2cHTIntPtr(1),
-		Returned:  wave2cHTIntPtr(1),
-		Truncated: wave2cHTBoolPtr(false),
-	}
-}
-
 func wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
 	lower := asciiLowerExtractString(wave2cHTHead(rawHTML, 32768))
 	if (strings.Contains(lower, "<app-root") || strings.Contains(lower, `id="app"`) || strings.Contains(lower, `id="root"`)) &&
@@ -2741,7 +2486,7 @@ func wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, source string)
 		!strings.Contains(lower, "application/ld+json") {
 		return nil
 	}
-	return wave2cHTExtractGenericPortalHTML(rawHTML, baseURL, extractorID, source)
+	return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, source, wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 }
 
 func wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -2750,7 +2495,7 @@ func wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID string) *Declarat
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || wave2cHTIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cHTNegShellOpts.Title) {
 		return nil
 	}
 	setID := wave2cHTExtractQueryParam(baseURL, "setid")
@@ -2814,7 +2559,7 @@ func wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID string) *Decla
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
 	}
-	if title == "" || wave2cHTIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cHTNegShellOpts.Title) {
 		return nil
 	}
 	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
@@ -3101,7 +2846,7 @@ func wave2cHTExtractBTSTranstatsHTML(rawHTML, baseURL, extractorID string) *Decl
 	if strings.Contains(metaDesc, "transtats error page") {
 		return nil
 	}
-	return wave2cHTExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "bts-transtats")
+	return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "bts-transtats", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 }
 
 func wave2cHTExtractTransitlandHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -3316,17 +3061,17 @@ func wave2cHTExtractAutoDealerHTML(rawHTML, baseURL, extractorID string) *Declar
 		return nil
 	}
 
-	pageTitle := wave2cHTExtractTitleQuick(rawHTML)
-	if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
+	pageTitle := extractTitleLinearQuick(rawHTML)
+	if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
 		if doc == nil {
 			doc = ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
 		}
 		pageTitle = SanitizeSchemaPlainField(doc.Text("title"), 200)
-		if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
+		if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
 			pageTitle = SanitizeSchemaPlainField(doc.Text("h1"), 200)
 		}
 	}
-	if pageTitle == "" || wave2cHTIsNegativeTitle(pageTitle) {
+	if pageTitle == "" || waveCommonIsNegativeTitle(pageTitle, &wave2cHTNegShellOpts.Title) {
 		pageTitle = wave2cHTFirstNonEmpty(dealerName, vehicles[0].Title)
 	}
 

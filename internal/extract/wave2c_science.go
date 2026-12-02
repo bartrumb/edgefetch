@@ -3,7 +3,6 @@ package extract
 import (
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"net/url"
 	"sort"
@@ -19,13 +18,21 @@ const (
 )
 
 var (
-	wave2cScienceRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|missing\s+key|invalid\s+(?:api\s+)?key|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)`)
-	wave2cScienceRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|all\s+query\s+workers\s+are\s+busy)`)
-	wave2cScienceRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$`)
-	wave2cScienceRxISODatePrefix = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)`)
-	wave2cScienceRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2cScienceRxRDBSpec       = newLazyRegexp(`^[0-9]+[sdnf](?:\s+[0-9]+[sdnf])*$`)
-	wave2cScienceRxLatLonPair    = newLazyRegexp(`lat\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*long?\s*:\s*(-?\d+(?:\.\d+)?)`)
+	wave2cScienceNegShellOpts = waveNegativeShellOpts{
+		Title: waveNegativeTitleOpts{
+			DisallowTrailingErrorSep: true,
+			ExtraNotFoundWordTokens:  []string{"missing key", "invalid key", "invalid api key"},
+			ExtraMaintSubstrings:     []string{"all query workers are busy"},
+		},
+		HardBodyMarkers:  []string{"the request could not be satisfied", "all query workers are busy", "invalid api key"},
+		SPAShellMaxBytes: 8192,
+		CustomCheck: func(_, rawHTML, probeLower, _, _ string, hasRealBody bool) bool {
+			return len(rawHTML) < 8192 && !hasRealBody && strings.Contains(probeLower, `id="recapp"`) && !strings.Contains(probeLower, `id="rec-sr-content"`)
+		},
+	}
+	wave2cScienceFinalizeOpts = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
+	wave2cScienceRxRDBSpec    = newLazyRegexp(`^[0-9]+[sdnf](?:\s+[0-9]+[sdnf])*$`)
+	wave2cScienceRxLatLonPair = newLazyRegexp(`lat\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*long?\s*:\s*(-?\d+(?:\.\d+)?)`)
 )
 
 // IsWave2cScienceJSONMode reports whether mode is handled by the Group B Science, Weather & Places JSON formatter.
@@ -99,7 +106,7 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cScienceFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cScienceFinalizeOpts), true
 }
 
 // FormatWave2cScienceJSONMode formats a Group B JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -132,7 +139,7 @@ func FormatWave2cScienceTextDoc(mode string, rawBody string, params map[string]s
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cScienceFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cScienceFinalizeOpts), true
 }
 
 // IsWave2cScienceHTMLMode reports whether mode is handled by the Group B HTML fallback extractor.
@@ -196,7 +203,7 @@ func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, ext
 	if !IsWave2cScienceHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
-	if wave2cScienceHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cScienceNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -208,17 +215,17 @@ func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, ext
 	case "recreation_gov_html":
 		return wave2cScienceExtractRecreationGovHTML(rawHTML, baseURL, extractorID)
 	case "noaa_ncei_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "noaa-ncei-cdo")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "noaa-ncei-cdo", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	case "noaa_tides_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "noaa-tides-currents")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "noaa-tides-currents", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	case "epa_echo_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "epa-envirofacts-echo")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "epa-envirofacts-echo", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	case "airnow_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "airnow")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "airnow", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	case "nps_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "nps")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "nps", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	case "openstreetmap_html":
-		return wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, "openstreetmap")
+		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "openstreetmap", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	default:
 		return nil
 	}
@@ -289,16 +296,16 @@ func wave2cScienceNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2cScienceRxISODatePrefix.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, true); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return s
 		}
 		return ""
 	}
-	if m := wave2cScienceRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		dy, _ := strconv.Atoi(m[2])
-		yr, _ := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
+		yr, _ := strconv.Atoi(yyyy)
 		if yr >= 1700 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -360,29 +367,6 @@ func wave2cScienceIsGenericError(obj map[string]any) bool {
 		return true
 	}
 	return false
-}
-
-func wave2cScienceFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		var cleanLinks []string
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	return doc
 }
 
 func wave2cScienceAddLink(links *[]string, seen map[string]bool, raw, base string) {
@@ -3471,148 +3455,6 @@ func wave2cScienceExtractNominatimItem(m map[string]any) (map[string]any, []stri
 
 // ── Group B HTML Fallback Extractors & Negative Guards ────────────────────────────────────────────
 
-func wave2cScienceHasNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm")
-}
-
-func wave2cScienceIsNegativeTitle(title string) bool {
-	if title == "" {
-		return false
-	}
-	return wave2cScienceRxNotFoundTitle.MatchString(title) ||
-		wave2cScienceRxMaintTitle.MatchString(title) ||
-		wave2cScienceRxErrorTitle.MatchString(title)
-}
-
-func wave2cScienceExtractTitleQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
-}
-
-func wave2cScienceHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 || wave2cScienceHasNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "the request could not be satisfied") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "all query workers are busy") ||
-		strings.Contains(lower, "invalid api key") {
-		return true
-	}
-	if title := wave2cScienceExtractTitleQuick(probe); wave2cScienceIsNegativeTitle(title) {
-		return true
-	}
-	// Empty SPA shell guard (React/Next/Vue/Angular + Recreation.gov recApp)
-	if len(rawHTML) < 8192 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`) ||
-			(strings.Contains(lower, `id="recapp"`) && !strings.Contains(lower, `id="rec-sr-content"`))) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return true
-	}
-	return false
-}
-
-func wave2cScienceExtractTableBlock(doc *HTMLDoc) (string, int) {
-	if doc == nil {
-		return "", 0
-	}
-	rows := doc.TableRows("table")
-	if len(rows) < 2 {
-		return "", 0
-	}
-	headers := rows[0]
-	if len(headers) == 0 {
-		return "", 0
-	}
-	cols := len(headers)
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(headers[i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < wave2cScienceMaxRecords; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-				if dr[c] != "" {
-					nonEmpty = true
-				}
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", 0
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), len(dataRows)
-}
-
 func wave2cScienceExtractWeatherGovHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cScienceMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(doc.Text("#current-conditions .panel-title"), 200)
@@ -3625,7 +3467,7 @@ func wave2cScienceExtractWeatherGovHTML(rawHTML, baseURL, extractorID string) *D
 	if title == "" {
 		title = SanitizeSchemaPlainField(doc.Text("title"), 200)
 	}
-	if title == "" || wave2cScienceIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cScienceNegShellOpts.Title) {
 		return nil
 	}
 
@@ -3667,7 +3509,7 @@ func wave2cScienceExtractWeatherGovHTML(rawHTML, baseURL, extractorID string) *D
 			}
 		}
 	}
-	tableMD, _ := wave2cScienceExtractTableBlock(doc)
+	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave2cScienceMaxRecords, false)
 	if len(bullets) == 0 && len(forecastRows) == 0 && desc == "" && len(paras) == 0 && tableMD == "" {
 		return nil
 	}
@@ -3756,7 +3598,7 @@ func wave2cScienceExtractRecreationGovHTML(rawHTML, baseURL, extractorID string)
 		SanitizeSchemaPlainField(doc.Text("h1"), 240),
 		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240),
 	)
-	if title == "" || wave2cScienceIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cScienceNegShellOpts.Title) {
 		return nil
 	}
 	desc := wave2cScienceFirstNonEmpty(
@@ -3800,67 +3642,6 @@ func wave2cScienceExtractRecreationGovHTML(rawHTML, baseURL, extractorID string)
 	if hasLDCoords {
 		rec["lat"] = ldLat
 		rec["lon"] = ldLon
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cScienceIntPtr(1),
-		Returned:    wave2cScienceIntPtr(1),
-		Truncated:   wave2cScienceBoolPtr(false),
-	}
-}
-
-func wave2cScienceExtractGenericGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cScienceMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
-	if title == "" || wave2cScienceIsNegativeTitle(title) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
-	if desc == "" {
-		desc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	}
-	var paras []string
-	seen := make(map[string]bool)
-	for _, p := range doc.Select("main p, article p, p", 24) {
-		txt := SanitizeSchemaPlainField(p.Text(), 900)
-		if len(txt) < 20 || seen[txt] {
-			continue
-		}
-		seen[txt] = true
-		paras = append(paras, txt)
-		if len(paras) >= 10 {
-			break
-		}
-	}
-	tableMD, _ := wave2cScienceExtractTableBlock(doc)
-	if desc == "" && len(paras) == 0 && tableMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	rec := map[string]any{
-		"source": source,
-		"title":  title,
-		"url":    baseURL,
 	}
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,

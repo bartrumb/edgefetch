@@ -1,10 +1,8 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"sort"
 	"strconv"
@@ -19,14 +17,60 @@ const (
 )
 
 var (
-	wave3CycRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|429|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|403\s+error|vercel\s+security\s+checkpoint|security\s+checkpoint)(?:\b|$)`)
-	wave3CycRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3CycRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3CycRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|kenda\s+tire\s*\|\s*corporate\s*\|\s*error)$`)
-	wave3CycRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3CycRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3CycRxPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|CHF|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
-	wave3CycRxGTIN          = newLazyRegexp(`^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$`)
+	wave3CycTitleOpts = waveNegativeTitleOpts{
+		ExtraNotFoundWordTokens: []string{"406", "429", "forbidden"},
+		ExtraGenericTitles:      []string{"search", "kenda tire | corporate | error", "kenda tire|corporate|error"},
+	}
+	wave3CycNegShellOpts = waveNegativeShellOpts{
+		GateChallengePlatform: true,
+		SPAShellMaxBytes:      0,
+		UseRootDivRegex:       true,
+		IncludeMainContentDiv: true,
+		ExtraSPAShellMarkers:  []string{"salesforce/aura"},
+		URL: waveNegativeURLOpts{
+			RejectPageNotFound: true,
+			RejectError1:       true,
+			RejectErrorAspx:    true,
+			RejectLoginPaths:   true,
+		},
+		Title: wave3CycTitleOpts,
+		HardBodyMarkers: []string{
+			"just a moment...", "sorry, you have been blocked",
+			"enable javascript and cookies to continue",
+			"error from cloudfront", "the request could not be satisfied",
+			"the requested url was rejected", "your support id is",
+			"geo.captcha-delivery.com", "captcha-delivery.com",
+			"vercel security checkpoint", "failed to verify your browser",
+			"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+			"missing authentication token", "whoops, we couldn't find that page",
+			"kenda tire | corporate | error",
+		},
+		CustomCheck: func(mode, rawHTML, probeLower, baseURL, _ string, _ bool) bool {
+			if mode == "ifixit_html" && strings.Contains(baseURL, "/embed/") {
+				return true
+			}
+			if mode == "specialized_turbo_support_html" {
+				rawLower := probeLower
+				if len(rawHTML) > len(probeLower) && len(rawHTML) <= 256*1024 {
+					rawLower = asciiLowerExtractString(rawHTML)
+				}
+				isEGain := strings.Contains(probeLower, "loading_container") ||
+					strings.Contains(probeLower, "parselaunchparams") ||
+					strings.Contains(probeLower, "saveparamsandloadpage") ||
+					strings.Contains(probeLower, "egglobal")
+				hasKB := strings.Contains(rawLower, "<article") ||
+					strings.Contains(rawLower, "kb-article") ||
+					strings.Contains(rawLower, "article-body") ||
+					(strings.Contains(rawLower, "<h1") && strings.Contains(rawLower, "<p") && !strings.Contains(rawLower, `<p class="loading_container">`))
+				if isEGain && !hasKB {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	wave3CycFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3CycMaxRecords}
+	wave3CycRxGTIN       = newLazyRegexp(`^\d{8}$|^\d{12}$|^\d{13}$|^\d{14}$`)
 
 	// #341 FOX Tune ID / code
 	wave3CycRxFoxTuneCode = newLazyRegexp(`(?i)\b(?:tune\s*(?:id|code)|id\s*code|4-?digit\s*code)\s*[:#]?\s*([A-Z0-9]{4,8})\b`)
@@ -185,7 +229,7 @@ func Wave3CyclingComponentsRunHTML(mode, rawHTML, baseURL, extractorID string) *
 	if !wave3CycMatchesPrefilter(mode, rawHTML, probeLower, urlLower) {
 		return nil
 	}
-	if wave3CycHasNegativeShell(mode, rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3CycNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -206,10 +250,8 @@ func Wave3CyclingComponentsRunHTML(mode, rawHTML, baseURL, extractorID string) *
 		res = wave3CycExtractSpecializedTurboSupportHTML(rawHTML, baseURL, extractorID)
 	case "bicycle_tire_specs_html":
 		res = wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID)
-	case "wheel_hub_specs_html":
-		res = wave3CycExtractWheelHubSpecsHTML(rawHTML, baseURL, extractorID)
-	case "bicycle_brake_docs_html":
-		res = wave3CycExtractBicycleBrakeDocsHTML(rawHTML, baseURL, extractorID)
+	case "wheel_hub_specs_html", "bicycle_brake_docs_html":
+		res = wave3CycExtractComponentSpecHTML(mode, rawHTML, baseURL, extractorID)
 	case "suspension_cockpit_compat_html":
 		res = wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID)
 	}
@@ -255,22 +297,12 @@ func FormatWave3CyclingComponentsJSONMode(mode string, raw []byte, params map[st
 }
 
 func formatWave3CyclingComponentsJSON(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3CyclingComponentsJSONMode(mode) || len(raw) == 0 || len(raw) > wave3CycMaxJSONBytes {
+	switch mode {
+	case "ifixit_json":
+		return waveCommonFormatJSONBytesMode(raw, wave3CycMaxJSONBytes, false, origURL, wave3CycFormatIFixitJSON, wave3CycFinalizeOpts)
+	default:
 		return nil, false
 	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	doc, handled := wave3CycFormatIFixitJSON(parsed, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return wave3CycFinalizeDoc(doc), true
 }
 
 // ── Prefilters & Negative-Shell Guards ───────────────────────────────────────────────────────────
@@ -347,167 +379,7 @@ func wave3CycMatchesPrefilter(mode, rawHTML, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3CycIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3CycIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3CycRxNotFoundTitle.MatchString(t) ||
-		wave3CycRxMaintTitle.MatchString(t) ||
-		wave3CycRxErrorTitle.MatchString(t)
-}
-
-func wave3CycIsGenericTitle(title string) bool {
-	return wave3CycRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3CycHasNegativeShell(mode, rawHTML, probeLower, urlLower string) bool {
-	if wave3CycIsNegativeURL(urlLower) {
-		return true
-	}
-	if mode == "ifixit_html" && strings.Contains(urlLower, "/embed/") {
-		return true
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"sorry, you have been blocked",
-		"enable javascript and cookies to continue",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"vercel security checkpoint",
-		"failed to verify your browser",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"missing authentication token",
-		"whoops, we couldn't find that page",
-		"kenda tire | corporate | error",
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-
-	title := extractTitleLinearQuick(probeLower)
-	if title == "" {
-		title = extractTitleLinearQuick(rawHTML)
-	}
-	if wave3CycIsNegativeTitle(title) {
-		return true
-	}
-
-	rawLower := probeLower
-	if len(rawHTML) > len(probeLower) && len(rawHTML) <= 256*1024 {
-		rawLower = asciiLowerExtractString(rawHTML)
-	}
-	hasRealBodyMarkers := hasJSONLDScriptToken(rawLower) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, "__next_data__") ||
-		strings.Contains(rawLower, "__nuxt__")
-	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
-	}
-
-	// Cloudflare Turnstile / challenge-platform script tags: many valid 200 product pages
-	// (industrynine.com, tektro.com, wolftoothcomponents.com) embed CF script tags.
-	// Only reject if the page is small and lacks product/article body markers.
-	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "cf-turnstile")) &&
-		len(rawHTML) < 16384 && !hasRealBodyMarkers {
-		return true
-	}
-
-	// #345 specialized-turbo-support eGain JS launcher shell rejection.
-	if mode == "specialized_turbo_support_html" {
-		isEGainLauncher := strings.Contains(probeLower, "loading_container") ||
-			strings.Contains(probeLower, "parselaunchparams") ||
-			strings.Contains(probeLower, "saveparamsandloadpage") ||
-			strings.Contains(probeLower, "egglobal")
-		hasRenderedKB := strings.Contains(rawLower, "<article") ||
-			strings.Contains(rawLower, "kb-article") ||
-			strings.Contains(rawLower, "article-body") ||
-			(strings.Contains(rawLower, "<h1") && strings.Contains(rawLower, "<p") && !strings.Contains(rawLower, `<p class="loading_container">`))
-		if isEGainLauncher && !hasRenderedKB {
-			return true
-		}
-	}
-
-	// Empty SPA / Aura / Nuxt / Next.js shells.
-	if (strings.Contains(rawLower, "<app-root></app-root>") ||
-		strings.Contains(rawLower, "salesforce/aura") ||
-		wave3HasEmptyRootDivShell(rawHTML, probeLower, true)) && !hasRealBodyMarkers {
-		return true
-	}
-	return false
-}
-
 // ── Shared Extraction & Hygiene Helpers ──────────────────────────────────────────────────────────
-
-func wave3CycCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3CycRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-		if strings.IndexByte(s, '<') >= 0 {
-			s = wave3CycRxHTMLTag.ReplaceAllString(s, " ")
-		}
-	}
-	if !strings.ContainsAny(s, "\t\r\n") && !strings.Contains(s, "  ") {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(wave3CycRxSpaceCollapse.ReplaceAllString(s, " "))
-}
 
 func wave3CycStringVal(v any) string {
 	switch tv := v.(type) {
@@ -553,27 +425,6 @@ func wave3CycFirstNonEmpty(vals ...string) string {
 func wave3CycIntPtr(n int) *int    { return &n }
 func wave3CycBoolPtr(b bool) *bool { return &b }
 
-func wave3CycFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3CycMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3CycIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3CycMaxRecords]
-		doc.Returned = wave3CycIntPtr(len(doc.Records))
-		doc.Truncated = wave3CycBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
 func wave3CycFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -598,28 +449,6 @@ func wave3CycAddLink(links *[]string, seen map[string]bool, raw, base string) {
 		seen[u] = true
 		*links = append(*links, u)
 	}
-}
-
-func wave3CycExtractTitle(doc *HTMLDoc, rawHTML string) string {
-	if doc != nil {
-		if h1 := SanitizeSchemaPlainField(wave3CycCleanText(doc.Text("h1")), 240); h1 != "" && !wave3CycIsGenericTitle(h1) && !wave3CycIsNegativeTitle(h1) {
-			return h1
-		}
-	}
-	if og := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240); og != "" && !wave3CycIsGenericTitle(og) && !wave3CycIsNegativeTitle(og) {
-		return og
-	}
-	if t := SanitizeSchemaPlainField(extractTitleLinearQuick(rawHTML), 240); t != "" && !wave3CycIsGenericTitle(t) && !wave3CycIsNegativeTitle(t) {
-		return t
-	}
-	return ""
-}
-
-func wave3CycExtractMetaDesc(rawHTML string) string {
-	return wave3CycFirstNonEmpty(
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 600),
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 600),
-	)
 }
 
 func wave3CycSlimHTMLForDOM(rawHTML string, maxBytes int) string {
@@ -667,11 +496,11 @@ func wave3CycParseStrictPrice(raw string) (string, string) {
 	case strings.Contains(upper, "AUD"):
 		currency = "AUD"
 	}
-	m := wave3CycRxPriceNum.FindStringSubmatch(cleaned)
-	if len(m) < 2 {
+	rawNum := waveCommonExtractPriceNum(cleaned)
+	if rawNum == "" {
 		return "", ""
 	}
-	numStr := strings.ReplaceAll(m[1], ",", "")
+	numStr := strings.ReplaceAll(rawNum, ",", "")
 	val, err := strconv.ParseFloat(numStr, 64)
 	if err != nil || val <= 0 || val > 1_000_000 {
 		return "", ""
@@ -999,12 +828,12 @@ func wave3CycExtractFoxRidefoxHTML(rawHTML, baseURL, extractorID string) *Declar
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
 	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
 
 	// Extract FOX Tune ID / 4-char code from URL or page text
 	tuneCode := ""
@@ -1096,12 +925,12 @@ func wave3CycExtractParkToolHTML(rawHTML, baseURL, extractorID string) *Declarat
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
 	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
 
 	var ldTools []string
 	var ldSteps []string
@@ -1288,7 +1117,7 @@ func wave3CycFormatIFixitJSON(parsed any, origURL string) (*DeclarativeFormatted
 		summary := wave3CycPlain(obj["summary"], 1000)
 		intro := wave3CycPlain(obj["introduction_raw"], 1600)
 		if intro == "" {
-			intro = wave3CycCleanText(wave3CycStringVal(obj["introduction_rendered"]))
+			intro = waveCommonCleanText(wave3CycStringVal(obj["introduction_rendered"]))
 		}
 		conclusion := wave3CycPlain(obj["conclusion_raw"], 1000)
 
@@ -1349,7 +1178,7 @@ func wave3CycFormatIFixitJSON(parsed any, origURL string) (*DeclarativeFormatted
 				if linesArr, okL := sm["lines"].([]any); okL {
 					for _, rl := range linesArr {
 						if lm, okLM := rl.(map[string]any); okLM {
-							txt := wave3CycFirstNonEmpty(wave3CycPlain(lm["text_raw"], 600), wave3CycCleanText(wave3CycStringVal(lm["text_rendered"])))
+							txt := wave3CycFirstNonEmpty(wave3CycPlain(lm["text_raw"], 600), waveCommonCleanText(wave3CycStringVal(lm["text_rendered"])))
 							if txt != "" {
 								lineTexts = append(lineTexts, txt)
 							}
@@ -1484,11 +1313,11 @@ func wave3CycExtractIFixitHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
-	desc := wave3CycExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	var steps []string
 	for _, s := range doc.Select(".stepLines li, .step-lines li, ol.steps li, [itemprop='step'] [itemprop='text']", 40) {
 		if t := SanitizeSchemaPlainField(s.Text(), 500); t != "" {
@@ -1545,12 +1374,12 @@ func wave3CycExtractEBikeDriveHTML(rawHTML, baseURL, extractorID string) *Declar
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
 	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
 	bodyText := doc.Text("main, article, body")
 
 	torques := wave3CycFindAllUnique(wave3CycRxTorqueNm, bodyText, 6)
@@ -1644,11 +1473,11 @@ func wave3CycExtractSpecializedTurboSupportHTML(rawHTML, baseURL, extractorID st
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
-	desc := wave3CycExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 
 	// Extract Article / TechArticle / FAQPage JSON-LD if rendered
 	var ldAuthor, ldUpdated, ldBody string
@@ -1800,13 +1629,13 @@ func wave3CycExtractValidatedETRTOTokens(text string, limit int) []string {
 
 func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
 	slimHTML := wave3CycSlimHTMLForDOM(rawHTML, 512*1024)
 	doc := ParseHTMLDoc(slimHTML, 512*1024)
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
@@ -1945,245 +1774,179 @@ func wave3CycExtractBicycleTireSpecsHTML(rawHTML, baseURL, extractorID string) *
 
 // ── #347 Wheel & Hub Specs ───────────────────────────────────────────────────────────────────────
 
-func wave3CycExtractWheelHubSpecsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CycMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := wave3CycExtractTitle(doc, rawHTML)
-	if title == "" {
-		return nil
-	}
-	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
-	bodyText := doc.Text("main, article, body")
-	lowerText := strings.ToLower(bodyText)
-
-	olds := wave3CycFindAllUnique(wave3CycRxHubOLD, bodyText, 8)
-	holes := wave3CycFindAllUnique(wave3CycRxHubHoles, bodyText, 6)
-	engagements := wave3CycFindAllUnique(wave3CycRxHubEngagement, bodyText, 6)
-
-	var freehubs []string
-	for _, fh := range []string{"XD", "XDR", "Micro Spline", "HG", "Shimano HG", "Campagnolo", "N3W"} {
-		if strings.Contains(lowerText, strings.ToLower(fh)) {
-			freehubs = append(freehubs, fh)
-		}
-	}
-	var mounts []string
-	for _, mt := range []string{"Center Lock", "Centerlock", "6-Bolt", "IS 6-Bolt"} {
-		if strings.Contains(lowerText, strings.ToLower(mt)) {
-			mounts = append(mounts, mt)
-		}
-	}
-
-	dlRows, dlMap := wave3CycExtractDLSpecs(doc)
-	tablesMD, _ := wave3CycExtractTablesMarkdown(doc, 6)
-	manualLines, manualLinks := wave3CycExtractManualLinks(doc, baseURL, "hub", "wheel", "ratchet", "bearing")
-	mainMD := wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description", ".collection-products")
-
-	if len(olds) == 0 && len(holes) == 0 && len(engagements) == 0 && len(freehubs) == 0 && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" {
-		return nil
-	}
-
-	var bullets []string
-	wave3CycAppendProductBullets(&bullets, pm)
-	if len(olds) > 0 {
-		bullets = append(bullets, "- **Axle Spacing (O.L.D.)**: "+strings.Join(olds, ", ")+" mm")
-	}
-	if len(holes) > 0 {
-		bullets = append(bullets, "- **Spoke Drilling**: "+strings.Join(holes, ", ")+"H")
-	}
-	if len(engagements) > 0 {
-		bullets = append(bullets, "- **Engagement**: "+strings.Join(engagements, ", "))
-	}
-	if len(freehubs) > 0 {
-		bullets = append(bullets, "- **Freehub Bodies**: "+strings.Join(freehubs, ", "))
-	}
-	if len(mounts) > 0 {
-		bullets = append(bullets, "- **Rotor Mount**: "+strings.Join(mounts, ", "))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(dlRows) > 0 {
-		blocks = append(blocks, "## Hub & Wheel Specifications\n\n"+formatDeclarativeGFMTable([]string{"Specification", "Value"}, dlRows))
-	}
-	if tablesMD != "" {
-		blocks = append(blocks, "## Technical Tables\n\n"+tablesMD)
-	}
-	if len(manualLines) > 0 {
-		blocks = append(blocks, "## Service Manuals & Exploded Views\n\n"+strings.Join(manualLines, "\n"))
-	}
-	if mainMD != "" && tablesMD == "" && len(dlRows) == 0 {
-		blocks = append(blocks, mainMD)
-	}
-
-	rec := map[string]any{
-		"source": "wheel-hub-specs",
-		"title":  title,
-		"url":    baseURL,
-	}
-	wave3CycApplyProductToRecord(rec, pm)
-	if len(olds) > 0 {
-		rec["axleSpacingMm"] = olds
-	}
-	if len(freehubs) > 0 {
-		rec["freehubs"] = freehubs
-	}
-	if len(engagements) > 0 {
-		rec["engagement"] = engagements
-	}
-	if len(dlMap) > 0 {
-		rec["specs"] = dlMap
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	wave3CycAddLink(&links, seenLinks, baseURL, baseURL)
-	for _, ml := range manualLinks {
-		wave3CycAddLink(&links, seenLinks, ml, baseURL)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
-}
-
 // ── #348 Bicycle Brake Docs ──────────────────────────────────────────────────────────────────────
-
-func wave3CycExtractBicycleBrakeDocsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3CycStdHTMLMaxBytes)
-	if doc == nil {
-		return nil
-	}
-	title := wave3CycExtractTitle(doc, rawHTML)
-	if title == "" {
-		return nil
-	}
-	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
-	bodyText := doc.Text("main, article, body")
-	lowerText := strings.ToLower(bodyText)
-
-	rotors := wave3CycFindAllUnique(wave3CycRxBrakeRotor, bodyText, 8)
-	thicknesses := wave3CycFindAllUnique(wave3CycRxBrakeThick, bodyText, 4)
-	pistons := wave3CycFindAllUnique(wave3CycRxBrakePistons, bodyText, 4)
-
-	var fluids []string
-	for _, fl := range []string{"Mineral Oil", "Royal Blood", "DOT 5.1", "DOT 4"} {
-		if strings.Contains(lowerText, strings.ToLower(fl)) {
-			fluids = append(fluids, fl)
-		}
-	}
-	var mounts []string
-	for _, mt := range []string{"Post Mount", "Flat Mount", "IS Mount", "Center Lock", "6-Bolt"} {
-		if strings.Contains(lowerText, strings.ToLower(mt)) {
-			mounts = append(mounts, mt)
-		}
-	}
-
-	dlRows, dlMap := wave3CycExtractDLSpecs(doc)
-	tablesMD, _ := wave3CycExtractTablesMarkdown(doc, 6)
-	manualLines, manualLinks := wave3CycExtractManualLinks(doc, baseURL, "brake", "bleed", "rotor", "pad")
-	mainMD := wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description", ".woocommerce-product-details__short-description")
-
-	if len(rotors) == 0 && len(fluids) == 0 && len(pistons) == 0 && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" {
-		return nil
-	}
-
-	var bullets []string
-	wave3CycAppendProductBullets(&bullets, pm)
-	if len(pistons) > 0 {
-		bullets = append(bullets, "- **Caliper Pistons**: "+strings.Join(pistons, ", ")+"-piston")
-	}
-	if len(fluids) > 0 {
-		bullets = append(bullets, "- **Brake Fluid**: "+strings.Join(fluids, ", "))
-	}
-	if len(rotors) > 0 {
-		bullets = append(bullets, "- **Rotor Sizes**: "+strings.Join(rotors, ", ")+" mm")
-	}
-	if len(thicknesses) > 0 {
-		bullets = append(bullets, "- **Rotor Thickness**: "+strings.Join(thicknesses, ", ")+" mm")
-	}
-	if len(mounts) > 0 {
-		bullets = append(bullets, "- **Mount Standard**: "+strings.Join(mounts, ", "))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(dlRows) > 0 {
-		blocks = append(blocks, "## Brake Specifications\n\n"+formatDeclarativeGFMTable([]string{"Specification", "Value"}, dlRows))
-	}
-	if tablesMD != "" {
-		blocks = append(blocks, "## Rotor & Pad Compatibility Tables\n\n"+tablesMD)
-	}
-	if len(manualLines) > 0 {
-		blocks = append(blocks, "## Service & Bleed Manuals\n\n"+strings.Join(manualLines, "\n"))
-	}
-	if mainMD != "" && tablesMD == "" && len(dlRows) == 0 {
-		blocks = append(blocks, mainMD)
-	}
-
-	rec := map[string]any{
-		"source": "bicycle-brake-docs",
-		"title":  title,
-		"url":    baseURL,
-	}
-	wave3CycApplyProductToRecord(rec, pm)
-	if len(fluids) > 0 {
-		rec["fluid"] = fluids
-	}
-	if len(rotors) > 0 {
-		rec["rotorSizesMm"] = rotors
-	}
-	if len(pistons) > 0 {
-		rec["pistons"] = pistons
-	}
-	if len(dlMap) > 0 {
-		rec["specs"] = dlMap
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	wave3CycAddLink(&links, seenLinks, baseURL, baseURL)
-	for _, ml := range manualLinks {
-		wave3CycAddLink(&links, seenLinks, ml, baseURL)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
-}
 
 // ── #349 Suspension & Cockpit Compatibility ──────────────────────────────────────────────────────
 
+func wave3CycExtractComponentSpecHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	isBrake := mode == "bicycle_brake_docs_html"
+	maxBytes := wave3CycMaxHTMLBytes
+	if isBrake {
+		maxBytes = wave3CycStdHTMLMaxBytes
+	}
+	doc := ParseHTMLDoc(rawHTML, maxBytes)
+	if doc == nil {
+		return nil
+	}
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
+	if title == "" {
+		return nil
+	}
+	pm := wave3CycExtractProductJSONLD(rawHTML)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
+	bodyText := doc.Text("main, article, body")
+	lowerText := strings.ToLower(bodyText)
+
+	matchTokens := func(candidates []string) []string {
+		var out []string
+		for _, c := range candidates {
+			if strings.Contains(lowerText, strings.ToLower(c)) {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+
+	var dlRows [][]string
+	var dlMap map[string]string
+	var tablesMD, mainMD string
+	var manualLines, manualLinks []string
+	var bullets []string
+	wave3CycAppendProductBullets(&bullets, pm)
+
+	sourceSlug := "wheel-hub-specs"
+	dlHeading := "## Hub & Wheel Specifications"
+	tblHeading := "## Technical Tables"
+	manHeading := "## Service Manuals & Exploded Views"
+	extraRecFields := map[string][]string{}
+	hasDomainSpec := false
+
+	if isBrake {
+		sourceSlug = "bicycle-brake-docs"
+		dlHeading = "## Brake Specifications"
+		tblHeading = "## Rotor & Pad Compatibility Tables"
+		manHeading = "## Service & Bleed Manuals"
+		rotors := wave3CycFindAllUnique(wave3CycRxBrakeRotor, bodyText, 8)
+		thicknesses := wave3CycFindAllUnique(wave3CycRxBrakeThick, bodyText, 4)
+		pistons := wave3CycFindAllUnique(wave3CycRxBrakePistons, bodyText, 4)
+		fluids := matchTokens([]string{"Mineral Oil", "Royal Blood", "DOT 5.1", "DOT 4"})
+		mounts := matchTokens([]string{"Post Mount", "Flat Mount", "IS Mount", "Center Lock", "6-Bolt"})
+		dlRows, dlMap = wave3CycExtractDLSpecs(doc)
+		tablesMD, _ = wave3CycExtractTablesMarkdown(doc, 6)
+		manualLines, manualLinks = wave3CycExtractManualLinks(doc, baseURL, "brake", "bleed", "rotor", "pad")
+		mainMD = wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description", ".woocommerce-product-details__short-description")
+		hasDomainSpec = len(rotors) > 0 || len(fluids) > 0 || len(pistons) > 0
+		if len(pistons) > 0 {
+			bullets = append(bullets, "- **Caliper Pistons**: "+strings.Join(pistons, ", ")+"-piston")
+			extraRecFields["pistons"] = pistons
+		}
+		if len(fluids) > 0 {
+			bullets = append(bullets, "- **Brake Fluid**: "+strings.Join(fluids, ", "))
+			extraRecFields["fluid"] = fluids
+		}
+		if len(rotors) > 0 {
+			bullets = append(bullets, "- **Rotor Sizes**: "+strings.Join(rotors, ", ")+" mm")
+			extraRecFields["rotorSizesMm"] = rotors
+		}
+		if len(thicknesses) > 0 {
+			bullets = append(bullets, "- **Rotor Thickness**: "+strings.Join(thicknesses, ", ")+" mm")
+		}
+		if len(mounts) > 0 {
+			bullets = append(bullets, "- **Mount Standard**: "+strings.Join(mounts, ", "))
+		}
+	} else {
+		olds := wave3CycFindAllUnique(wave3CycRxHubOLD, bodyText, 8)
+		holes := wave3CycFindAllUnique(wave3CycRxHubHoles, bodyText, 6)
+		engagements := wave3CycFindAllUnique(wave3CycRxHubEngagement, bodyText, 6)
+		freehubs := matchTokens([]string{"XD", "XDR", "Micro Spline", "HG", "Shimano HG", "Campagnolo", "N3W"})
+		mounts := matchTokens([]string{"Center Lock", "Centerlock", "6-Bolt", "IS 6-Bolt"})
+		dlRows, dlMap = wave3CycExtractDLSpecs(doc)
+		tablesMD, _ = wave3CycExtractTablesMarkdown(doc, 6)
+		manualLines, manualLinks = wave3CycExtractManualLinks(doc, baseURL, "hub", "wheel", "ratchet", "bearing")
+		mainMD = wave3CycExtractMainMarkdown(doc, baseURL, "main", "article", ".product__description", ".collection-products")
+		hasDomainSpec = len(olds) > 0 || len(holes) > 0 || len(engagements) > 0 || len(freehubs) > 0
+		if len(olds) > 0 {
+			bullets = append(bullets, "- **Axle Spacing (O.L.D.)**: "+strings.Join(olds, ", ")+" mm")
+			extraRecFields["axleSpacingMm"] = olds
+		}
+		if len(holes) > 0 {
+			bullets = append(bullets, "- **Spoke Drilling**: "+strings.Join(holes, ", ")+"H")
+		}
+		if len(engagements) > 0 {
+			bullets = append(bullets, "- **Engagement**: "+strings.Join(engagements, ", "))
+			extraRecFields["engagement"] = engagements
+		}
+		if len(freehubs) > 0 {
+			bullets = append(bullets, "- **Freehub Bodies**: "+strings.Join(freehubs, ", "))
+			extraRecFields["freehubs"] = freehubs
+		}
+		if len(mounts) > 0 {
+			bullets = append(bullets, "- **Rotor Mount**: "+strings.Join(mounts, ", "))
+		}
+	}
+
+	if !hasDomainSpec && len(dlRows) == 0 && tablesMD == "" && mainMD == "" && desc == "" {
+		return nil
+	}
+
+	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
+	if len(bullets) > 0 {
+		blocks = append(blocks, strings.Join(bullets, "\n"))
+	}
+	if desc != "" {
+		blocks = append(blocks, desc)
+	}
+	if len(dlRows) > 0 {
+		blocks = append(blocks, dlHeading+"\n\n"+formatDeclarativeGFMTable([]string{"Specification", "Value"}, dlRows))
+	}
+	if tablesMD != "" {
+		blocks = append(blocks, tblHeading+"\n\n"+tablesMD)
+	}
+	if len(manualLines) > 0 {
+		blocks = append(blocks, manHeading+"\n\n"+strings.Join(manualLines, "\n"))
+	}
+	if mainMD != "" && tablesMD == "" && len(dlRows) == 0 {
+		blocks = append(blocks, mainMD)
+	}
+
+	rec := map[string]any{
+		"source": sourceSlug,
+		"title":  title,
+		"url":    baseURL,
+	}
+	wave3CycApplyProductToRecord(rec, pm)
+	for k, v := range extraRecFields {
+		rec[k] = v
+	}
+	if len(dlMap) > 0 {
+		rec["specs"] = dlMap
+	}
+
+	var links []string
+	seenLinks := make(map[string]bool)
+	wave3CycAddLink(&links, seenLinks, baseURL, baseURL)
+	for _, ml := range manualLinks {
+		wave3CycAddLink(&links, seenLinks, ml, baseURL)
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       title,
+		Description: desc,
+		Markdown:    strings.Join(blocks, "\n\n"),
+		Links:       links,
+		Records:     []map[string]any{rec},
+	}
+}
+
 func wave3CycExtractSuspensionCockpitHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	pm := wave3CycExtractProductJSONLD(rawHTML)
-	desc := wave3CycFirstNonEmpty(wave3CycExtractMetaDesc(rawHTML), pm.Description)
+	desc := wave3CycFirstNonEmpty(waveCommonExtractMetaDesc(rawHTML), pm.Description)
 	slimHTML := wave3CycSlimHTMLForDOM(rawHTML, 512*1024)
 	doc := ParseHTMLDoc(slimHTML, 512*1024)
 	if doc == nil {
 		return nil
 	}
-	title := wave3CycExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CycTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}

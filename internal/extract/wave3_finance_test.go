@@ -479,7 +479,7 @@ func TestWave3FinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 					Markdown: ext.Markdown,
 					URL:      ncURL,
 					FinalURL: nc.FinalURL,
-					Title:    wave3FinExtractTitleBounded(nc.Payload),
+					Title:    waveCommonExtractTitleBounded(nc.Payload),
 				})
 				if cs.State == "active" {
 					t.Fatalf("%s:%s negative case must never classify as active (got %+v)", id, nc.Name, cs)

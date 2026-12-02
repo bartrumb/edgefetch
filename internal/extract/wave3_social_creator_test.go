@@ -517,7 +517,7 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 					Markdown: ext.Markdown,
 					URL:      fx.InputURL,
 					FinalURL: negURL,
-					Title:    wave3SocialExtractTitleBounded(nc.Payload),
+					Title:    waveCommonExtractTitleBounded(nc.Payload),
 				})
 				if cs.State == "active" {
 					t.Fatalf("%s:%s (status=%d): ClassifyContentStateFull unexpectedly returned active (%s)", id, nc.Name, st, cs.Reason)

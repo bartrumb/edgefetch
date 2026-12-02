@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"sort"
 	"strconv"
@@ -18,21 +17,42 @@ const (
 )
 
 var (
-	wave2UpgradedRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|uh-oh|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden)(?:\b|$)`)
-	wave2UpgradedRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave2UpgradedRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2UpgradedRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|product\s+details|item\s+details|target|costco|sam'?s\s+club|opentable|resy(?:\s*\|\s*right\s+this\s+way)?|toast|brokercheck|pacer(?:\s+case\s+locator)?|espn|ncaa)$`)
-	wave2UpgradedRxTargetTCIN    = newLazyRegexp(`(?i)/-/A-(\d{5,12})(?:[/?#]|$)`)
-	wave2UpgradedRxTargetBrand   = newLazyRegexp(`"primary_brand"\s*:\s*\{\s*"name"\s*:\s*"([^"]{1,120})"`)
-	wave2UpgradedRxTargetPrice   = newLazyRegexp(`"formatted_current_price"\s*:\s*"([^"]{1,40})"`)
-	wave2UpgradedRxTargetRetail  = newLazyRegexp(`"current_retail"\s*:\s*([0-9]+(?:\.[0-9]{1,2})?)`)
-	wave2UpgradedRxPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
-	wave2UpgradedRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
-	wave2UpgradedRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave2UpgradedRxLoginHeading  = newLazyRegexp(`(?i)^(?:log\s*in|sign\s+in|pacer:\s*login|authentication\s+required)(?:\b|$)`)
-	wave2UpgradedRxHeaderStrip   = newLazyRegexp(`(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>`)
-	wave2UpgradedRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
+	wave2UpgradedRxTargetTCIN   = newLazyRegexp(`(?i)/-/A-(\d{5,12})(?:[/?#]|$)`)
+	wave2UpgradedRxTargetBrand  = newLazyRegexp(`"primary_brand"\s*:\s*\{\s*"name"\s*:\s*"([^"]{1,120})"`)
+	wave2UpgradedRxTargetPrice  = newLazyRegexp(`"formatted_current_price"\s*:\s*"([^"]{1,40})"`)
+	wave2UpgradedRxTargetRetail = newLazyRegexp(`"current_retail"\s*:\s*([0-9]+(?:\.[0-9]{1,2})?)`)
+	wave2UpgradedRxHeaderStrip  = newLazyRegexp(`(?is)<header\b[^>]*>.*?</header>|<nav\b[^>]*>.*?</nav>|<footer\b[^>]*>.*?</footer>`)
+
+	wave2UpgradedNegShellOpts = waveNegativeShellOpts{
+		URL: waveNegativeURLOpts{
+			RejectErrorAspx:    true,
+			ExtraURLSubstrings: []string{"productnotfoundview"},
+		},
+		Title: waveNegativeTitleOpts{
+			ExtraNotFoundWordTokens: []string{"uh-oh", "forbidden"},
+			ExtraGenericTitles: []string{
+				"search", "product details", "item details",
+				"target", "costco", "sam's club", "sams club",
+				"opentable", "resy", "resy | right this way", "toast",
+				"brokercheck", "pacer", "pacer case locator", "espn", "ncaa",
+			},
+		},
+		GateChallengePlatform: true,
+		HardBodyMarkers:       []string{"window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident"},
+		ExtraRichBodyMarkers:  []string{"<main"},
+		SPAShellMaxBytes:      8192,
+	}
 )
+
+func wave2UpgradedMatchesLoginHeading(s string) bool {
+	norm := strings.ToLower(strings.TrimSpace(waveCommonCollapseSpace(s)))
+	for _, pref := range []string{"log in", "login", "sign in", "pacer: login", "pacer:login", "authentication required"} {
+		if norm == pref || (strings.HasPrefix(norm, pref) && !((norm[len(pref)] >= 'a' && norm[len(pref)] <= 'z') || (norm[len(pref)] >= '0' && norm[len(pref)] <= '9'))) {
+			return true
+		}
+	}
+	return false
+}
 
 // registerBuiltinHTMLModesWave2UpgradedExtractors registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave2UpgradedExtractors() {
@@ -175,7 +195,7 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 	if extractorID == "" {
 		extractorID = wave2UpgradedDefaultExtractorID(mode)
 	}
-	if wave2UpgradedHasCommonNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell(mode, rawHTML, "", baseURL, &wave2UpgradedNegShellOpts) {
 		return nil
 	}
 	switch mode {
@@ -199,118 +219,6 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 }
 
 // ── Shared Negative-Shell & Normalization Helpers ────────────────────────────────────────────────
-
-func wave2UpgradedIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "productnotfoundview") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx")
-}
-
-func wave2UpgradedIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave2UpgradedRxNotFoundTitle.MatchString(t) ||
-		wave2UpgradedRxMaintTitle.MatchString(t) ||
-		wave2UpgradedRxErrorTitle.MatchString(t)
-}
-
-func wave2UpgradedHasCommonNegativeShell(rawHTML, baseURL string) bool {
-	if wave2UpgradedIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	hasRealBodyMarkers := hasJSONLDScriptToken(probe) ||
-		strings.Contains(lower, "<h1") ||
-		strings.Contains(lower, "<article") ||
-		strings.Contains(lower, "<table") ||
-		strings.Contains(lower, "<main") ||
-		strings.Contains(lower, "__next_data__") ||
-		strings.Contains(lower, "__nuxt__")
-	if !hasRealBodyMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRealBodyMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "<article") >= 0 ||
-			indexFoldASCIIExtract(tail, "<table") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0
-	}
-	// WAF / Bot-defense / Challenge gates (Rule 3 & Red Lines)
-	if (strings.Contains(lower, "challenge-platform") && len(rawHTML) < 16384 && !hasRealBodyMarkers) ||
-		strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "_cf_chl_opt") ||
-		strings.Contains(lower, "cf_chl_opt") ||
-		strings.Contains(lower, "attention required! | cloudflare") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "<title>403 forbidden</title>") ||
-		strings.Contains(lower, "window.kpsdk") ||
-		strings.Contains(lower, "kp_uidz") ||
-		strings.Contains(lower, "_incapsula_resource") ||
-		strings.Contains(lower, "incapsula incident") {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if wave2UpgradedIsNegativeTitle(title) {
-		return true
-	}
-	// Thin empty SPA shell without JSON-LD, <h1>, <article>, or <table>
-	if len(rawHTML) < 8192 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`)) &&
-		!hasJSONLDScriptToken(probe) &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") {
-		return true
-	}
-	return false
-}
-
-func wave2UpgradedCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave2UpgradedRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave2UpgradedRxSpaceCollapse.ReplaceAllString(s, " "))
-}
 
 func wave2UpgradedFirstNonEmpty(vals ...string) string {
 	for _, v := range vals {
@@ -368,8 +276,8 @@ func wave2UpgradedFloatVal(v any) (float64, bool) {
 		return f, true
 	case string:
 		s := strings.ReplaceAll(strings.TrimSpace(tv), ",", "")
-		if m := wave2UpgradedRxPriceNum.FindStringSubmatch(s); len(m) == 2 {
-			clean := strings.ReplaceAll(m[1], ",", "")
+		if numStr := waveCommonExtractPriceNum(s); numStr != "" {
+			clean := strings.ReplaceAll(numStr, ",", "")
 			f, err := strconv.ParseFloat(clean, 64)
 			if err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 				return f, true
@@ -389,7 +297,7 @@ func wave2UpgradedFormatPrice(v any) string {
 
 func wave2UpgradedNormalizeCurrency(raw string) string {
 	c := strings.ToUpper(strings.TrimSpace(raw))
-	if wave2UpgradedRxCurrency3.MatchString(c) {
+	if waveCommonIsCurrency3(c, false) {
 		return c
 	}
 	return ""
@@ -437,9 +345,9 @@ func wave2UpgradedHasType(obj map[string]any, wanted ...string) bool {
 func wave2UpgradedExtractNameField(v any) string {
 	switch tv := v.(type) {
 	case string:
-		return wave2UpgradedCleanText(tv)
+		return waveCommonCleanText(tv)
 	case map[string]any:
-		return wave2UpgradedCleanText(wave2UpgradedStringVal(tv["name"]))
+		return waveCommonCleanText(wave2UpgradedStringVal(tv["name"]))
 	case []any:
 		var names []string
 		for _, el := range tv {
@@ -451,34 +359,6 @@ func wave2UpgradedExtractNameField(v any) string {
 	default:
 		return ""
 	}
-}
-
-func wave2UpgradedExtractH1(rawHTML string) string {
-	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "h1", nil, 0)
-	if !ok {
-		return ""
-	}
-	return wave2UpgradedCleanText(inner)
-}
-
-func wave2UpgradedExtractMeta(rawHTML, key string) string {
-	target := strings.ToLower(strings.TrimSpace(key))
-	pos := 0
-	for i := 0; i < 64 && pos < len(rawHTML); i++ {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "meta", nil, pos)
-		if !ok {
-			break
-		}
-		pos = open.openEnd
-		nameVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "name")
-		propVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "property")
-		if strings.EqualFold(strings.TrimSpace(nameVal), target) || strings.EqualFold(strings.TrimSpace(propVal), target) {
-			if content, okC := getAttrValueLinearDeclHTML(open.attrStr, "content"); okC {
-				return wave2UpgradedCleanText(content)
-			}
-		}
-	}
-	return ""
 }
 
 func wave2UpgradedExtractCanonical(rawHTML string) string {
@@ -634,8 +514,8 @@ func wave2UpgradedBoolPtr(b bool) *bool {
 // ── 1. Costco & Sam's Club (`costco_sams_club_html`) ─────────────────────────────────────────────
 
 func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	if strings.HasPrefix(strings.ToLower(h1), "uh-oh") || wave2UpgradedIsNegativeTitle(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if strings.HasPrefix(strings.ToLower(h1), "uh-oh") || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 
@@ -682,13 +562,13 @@ func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string
 
 	var name, sku, gtin, brand, price, currency, availability, desc, ratingVal, reviewCount, model string
 	if prodObj != nil {
-		name = wave2UpgradedCleanText(wave2UpgradedStringVal(prodObj["name"]))
+		name = waveCommonCleanText(wave2UpgradedStringVal(prodObj["name"]))
 		sku = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(prodObj["sku"]), wave2UpgradedStringVal(prodObj["productID"]))
 		gtin = wave2UpgradedStrictGTINFromObj(prodObj)
 		brand = wave2UpgradedExtractNameField(prodObj["brand"])
 		price, currency, availability = wave2UpgradedExtractOffer(prodObj["offers"])
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(prodObj["description"]))
-		model = wave2UpgradedCleanText(wave2UpgradedStringVal(prodObj["mpn"]))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(prodObj["description"]))
+		model = waveCommonCleanText(wave2UpgradedStringVal(prodObj["mpn"]))
 		if ar, ok := prodObj["aggregateRating"].(map[string]any); ok {
 			if rf, okF := wave2UpgradedFloatVal(ar["ratingValue"]); okF && rf > 0 {
 				ratingVal = strconv.FormatFloat(rf, 'f', 2, 64)
@@ -702,14 +582,14 @@ func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string
 	}
 
 	if nextProd != nil {
-		name = wave2UpgradedFirstNonEmpty(name, wave2UpgradedCleanText(wave2UpgradedStringVal(nextProd["name"])))
+		name = wave2UpgradedFirstNonEmpty(name, waveCommonCleanText(wave2UpgradedStringVal(nextProd["name"])))
 		sku = wave2UpgradedFirstNonEmpty(sku, wave2UpgradedStringVal(nextProd["usItemId"]), wave2UpgradedStringVal(nextProd["id"]))
 		if gtin == "" {
 			gtin = NormalizeStrictGTIN(wave2UpgradedStringVal(nextProd["upc"]))
 		}
-		brand = wave2UpgradedFirstNonEmpty(brand, wave2UpgradedCleanText(wave2UpgradedStringVal(nextProd["brand"])))
-		model = wave2UpgradedFirstNonEmpty(model, wave2UpgradedCleanText(wave2UpgradedStringVal(nextProd["model"])))
-		desc = wave2UpgradedFirstNonEmpty(desc, wave2UpgradedCleanText(wave2UpgradedStringVal(nextProd["shortDescription"])))
+		brand = wave2UpgradedFirstNonEmpty(brand, waveCommonCleanText(wave2UpgradedStringVal(nextProd["brand"])))
+		model = wave2UpgradedFirstNonEmpty(model, waveCommonCleanText(wave2UpgradedStringVal(nextProd["model"])))
+		desc = wave2UpgradedFirstNonEmpty(desc, waveCommonCleanText(wave2UpgradedStringVal(nextProd["shortDescription"])))
 		availability = wave2UpgradedFirstNonEmpty(availability, wave2UpgradedNormalizeAvailability(wave2UpgradedStringVal(nextProd["availabilityStatus"])))
 		if price == "" {
 			if pInfo, okP := nextProd["priceInfo"].(map[string]any); okP {
@@ -729,7 +609,7 @@ func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string
 	}
 
 	name = wave2UpgradedFirstNonEmpty(name, h1)
-	if name == "" || wave2UpgradedIsNegativeTitle(name) || wave2UpgradedRxGenericTitle.MatchString(name) {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 	if price != "" && currency == "" {
@@ -852,28 +732,28 @@ func wave2UpgradedExtractDiningReservationsHTML(rawHTML, baseURL, extractorID st
 		}
 	}
 
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	metaDesc := wave2UpgradedFirstNonEmpty(wave2UpgradedExtractMeta(rawHTML, "description"), wave2UpgradedExtractMeta(rawHTML, "og:description"))
-	ogTitle := wave2UpgradedExtractMeta(rawHTML, "og:title")
+	h1 := waveCommonExtractH1(rawHTML)
+	metaDesc := wave2UpgradedFirstNonEmpty(waveCommonExtractMetaBounded(rawHTML, "description"), waveCommonExtractMetaBounded(rawHTML, "og:description"))
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
 
 	var name, cuisine, priceRange, phone, addr, ratingVal, reviewCount, acceptsRes, menuURL, desc string
 	if venueObj != nil {
-		name = wave2UpgradedCleanText(wave2UpgradedStringVal(venueObj["name"]))
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(venueObj["description"]))
+		name = waveCommonCleanText(wave2UpgradedStringVal(venueObj["name"]))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(venueObj["description"]))
 		cuisine = wave2UpgradedExtractNameField(venueObj["servesCuisine"])
-		priceRange = wave2UpgradedCleanText(wave2UpgradedStringVal(venueObj["priceRange"]))
-		phone = wave2UpgradedCleanText(wave2UpgradedStringVal(venueObj["telephone"]))
+		priceRange = waveCommonCleanText(wave2UpgradedStringVal(venueObj["priceRange"]))
+		phone = waveCommonCleanText(wave2UpgradedStringVal(venueObj["telephone"]))
 		acceptsRes = wave2UpgradedStringVal(venueObj["acceptsReservations"])
 		menuURL = wave2UpgradedStringVal(venueObj["hasMenu"])
 		if aMap, ok := venueObj["address"].(map[string]any); ok {
 			var parts []string
 			for _, k := range []string{"streetAddress", "addressLocality", "addressRegion", "postalCode"} {
-				if p := wave2UpgradedCleanText(wave2UpgradedStringVal(aMap[k])); p != "" {
+				if p := waveCommonCleanText(wave2UpgradedStringVal(aMap[k])); p != "" {
 					parts = append(parts, p)
 				}
 			}
 			addr = strings.Join(parts, ", ")
-		} else if aStr := wave2UpgradedCleanText(wave2UpgradedStringVal(venueObj["address"])); aStr != "" {
+		} else if aStr := waveCommonCleanText(wave2UpgradedStringVal(venueObj["address"])); aStr != "" {
 			addr = aStr
 		}
 		if ar, ok := venueObj["aggregateRating"].(map[string]any); ok {
@@ -888,7 +768,7 @@ func wave2UpgradedExtractDiningReservationsHTML(rawHTML, baseURL, extractorID st
 
 	name = wave2UpgradedFirstNonEmpty(name, h1, ogTitle)
 	desc = wave2UpgradedFirstNonEmpty(desc, metaDesc)
-	if name == "" || wave2UpgradedIsNegativeTitle(name) || wave2UpgradedRxGenericTitle.MatchString(name) || strings.Contains(name, "{{") {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) || strings.Contains(name, "{{") {
 		return nil
 	}
 	if venueObj == nil {
@@ -991,11 +871,11 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 		}
 	}
 
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	titleTag := wave2UpgradedCleanText(extractTitleLinearQuick(truncateUTF8SafeFullDocGo(rawHTML, 32768)))
+	h1 := waveCommonExtractH1(rawHTML)
+	titleTag := waveCommonCleanText(extractTitleLinearQuick(truncateUTF8SafeFullDocGo(rawHTML, 32768)))
 	titleTag = strings.TrimSpace(strings.TrimSuffix(titleTag, ": Target"))
 	canonical := wave2UpgradedExtractCanonical(rawHTML)
-	metaDesc := wave2UpgradedFirstNonEmpty(wave2UpgradedExtractMeta(rawHTML, "description"), wave2UpgradedExtractMeta(rawHTML, "og:description"))
+	metaDesc := wave2UpgradedFirstNonEmpty(waveCommonExtractMetaBounded(rawHTML, "description"), waveCommonExtractMetaBounded(rawHTML, "og:description"))
 
 	tcin := ""
 	if m := wave2UpgradedRxTargetTCIN.FindStringSubmatch(baseURL); len(m) == 2 {
@@ -1008,15 +888,15 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 
 	var name, sku, gtin, brand, price, currency, availability, desc string
 	if prodObj != nil {
-		name = wave2UpgradedCleanText(wave2UpgradedStringVal(prodObj["name"]))
+		name = waveCommonCleanText(wave2UpgradedStringVal(prodObj["name"]))
 		sku = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(prodObj["sku"]), tcin)
 		gtin = wave2UpgradedStrictGTINFromObj(prodObj)
 		brand = wave2UpgradedExtractNameField(prodObj["brand"])
 		price, currency, availability = wave2UpgradedExtractOffer(prodObj["offers"])
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(prodObj["description"]))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(prodObj["description"]))
 	} else {
 		// Tier 2: Live Target SSR HTML without JSON-LD (verified on A-1000000076)
-		if h1 == "" || wave2UpgradedIsNegativeTitle(h1) || wave2UpgradedRxGenericTitle.MatchString(h1) {
+		if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) {
 			return nil
 		}
 		if tcin == "" && metaDesc == "" && canonical == "" {
@@ -1026,7 +906,7 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 		sku = tcin
 		desc = metaDesc
 		if bm := wave2UpgradedRxTargetBrand.FindStringSubmatch(rawHTML); len(bm) == 2 {
-			brand = wave2UpgradedCleanText(bm[1])
+			brand = waveCommonCleanText(bm[1])
 		}
 		if pm := wave2UpgradedRxTargetPrice.FindStringSubmatch(rawHTML); len(pm) == 2 {
 			price = wave2UpgradedFormatPrice(pm[1])
@@ -1039,7 +919,7 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 	}
 
 	name = wave2UpgradedFirstNonEmpty(name, h1, titleTag)
-	if name == "" || wave2UpgradedIsNegativeTitle(name) || wave2UpgradedRxGenericTitle.MatchString(name) {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 	if price != "" && currency == "" {
@@ -1125,8 +1005,8 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 // ── 4. NCAA & ESPN (`ncaa_espn_html` + `ncaa_espn_json`) ─────────────────────────────────────────
 
 func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	if wave2UpgradedIsNegativeTitle(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 
@@ -1135,7 +1015,7 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 		fitt := wave2UpgradedExtractBalancedJSONAfterNeedle(rawHTML, "__espnfitt__", 512*1024)
 		if fitt != nil {
 			if evts, ok := getByDotPath(fitt, "page.content.scoreboard.evts").([]any); ok && len(evts) > 0 {
-				title := wave2UpgradedFirstNonEmpty(h1, wave2UpgradedCleanText(extractTitleLinearQuick(truncateUTF8SafeFullDocGo(rawHTML, 32768))), "ESPN Scoreboard")
+				title := wave2UpgradedFirstNonEmpty(h1, waveCommonCleanText(extractTitleLinearQuick(truncateUTF8SafeFullDocGo(rawHTML, 32768))), "ESPN Scoreboard")
 				var records []map[string]any
 				var md strings.Builder
 				md.WriteString("# ")
@@ -1225,22 +1105,22 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 
 	var title, desc, author, pubTime, publisher string
 	if articleObj != nil {
-		title = wave2UpgradedCleanText(wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(articleObj["headline"]), wave2UpgradedStringVal(articleObj["name"])))
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(articleObj["description"]))
+		title = waveCommonCleanText(wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(articleObj["headline"]), wave2UpgradedStringVal(articleObj["name"])))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(articleObj["description"]))
 		author = wave2UpgradedExtractNameField(articleObj["author"])
 		pubTime = wave2UpgradedStringVal(articleObj["datePublished"])
 		publisher = wave2UpgradedExtractNameField(articleObj["publisher"])
 	} else if eventObj != nil {
-		title = wave2UpgradedCleanText(wave2UpgradedStringVal(eventObj["name"]))
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(eventObj["description"]))
+		title = waveCommonCleanText(wave2UpgradedStringVal(eventObj["name"]))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(eventObj["description"]))
 		pubTime = wave2UpgradedStringVal(eventObj["startDate"])
 	} else if webPageObj != nil {
-		title = wave2UpgradedCleanText(wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(webPageObj["name"]), wave2UpgradedStringVal(webPageObj["headline"])))
-		desc = wave2UpgradedCleanText(wave2UpgradedStringVal(webPageObj["description"]))
+		title = waveCommonCleanText(wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(webPageObj["name"]), wave2UpgradedStringVal(webPageObj["headline"])))
+		desc = waveCommonCleanText(wave2UpgradedStringVal(webPageObj["description"]))
 	}
 
 	if turnerMeta != nil {
-		title = wave2UpgradedFirstNonEmpty(title, wave2UpgradedCleanText(wave2UpgradedStringVal(turnerMeta["title"])))
+		title = wave2UpgradedFirstNonEmpty(title, waveCommonCleanText(wave2UpgradedStringVal(turnerMeta["title"])))
 		if pubTime == "" {
 			pubTime = wave2UpgradedStringVal(turnerMeta["publishDate"])
 		}
@@ -1264,9 +1144,9 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 		}
 	}
 
-	title = wave2UpgradedFirstNonEmpty(title, h1, wave2UpgradedExtractMeta(rawHTML, "og:title"))
-	desc = wave2UpgradedFirstNonEmpty(desc, wave2UpgradedExtractMeta(rawHTML, "description"), wave2UpgradedExtractMeta(rawHTML, "og:description"))
-	if title == "" || wave2UpgradedIsNegativeTitle(title) || wave2UpgradedRxGenericTitle.MatchString(title) {
+	title = wave2UpgradedFirstNonEmpty(title, h1, waveCommonExtractMetaBounded(rawHTML, "og:title"))
+	desc = wave2UpgradedFirstNonEmpty(desc, waveCommonExtractMetaBounded(rawHTML, "description"), waveCommonExtractMetaBounded(rawHTML, "og:description"))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 	if articleObj == nil && eventObj == nil && len(bodyMD) < 40 && len(desc) < 20 {
@@ -1626,7 +1506,7 @@ func wave2UpgradedFormatFinraJSON(parsed any, params map[string]string, origURL 
 		mid := wave2UpgradedStringVal(basic["middleName"])
 		last := wave2UpgradedStringVal(basic["lastName"])
 		fullName := strings.TrimSpace(strings.Join([]string{first, mid, last}, " "))
-		fullName = wave2UpgradedRxSpaceCollapse.ReplaceAllString(fullName, " ")
+		fullName = waveCommonCollapseSpace(fullName)
 		if fullName == "" {
 			return nil, false
 		}
@@ -1754,11 +1634,11 @@ func wave2UpgradedFormatFinraJSON(parsed any, params map[string]string, origURL 
 			crd = wave2UpgradedStringVal(s["firm_source_id"])
 			scope = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(s["firm_scope"]), wave2UpgradedStringVal(s["firm_ia_scope"]))
 		} else {
-			name = strings.TrimSpace(wave2UpgradedRxSpaceCollapse.ReplaceAllString(strings.Join([]string{
+			name = strings.TrimSpace(waveCommonCollapseSpace(strings.Join([]string{
 				wave2UpgradedStringVal(s["ind_firstname"]),
 				wave2UpgradedStringVal(s["ind_middlename"]),
 				wave2UpgradedStringVal(s["ind_lastname"]),
-			}, " "), " "))
+			}, " ")))
 			crd = wave2UpgradedStringVal(s["ind_source_id"])
 			scope = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(s["ind_bc_scope"]), wave2UpgradedStringVal(s["ind_ia_scope"]))
 		}
@@ -1796,8 +1676,8 @@ func wave2UpgradedExtractFinraBrokerCheckHTML(rawHTML, baseURL, extractorID stri
 	if strings.Contains(lowerProbe, "<app-root") && !strings.Contains(lowerProbe, "<main") && !strings.Contains(lowerProbe, "<article") {
 		return nil
 	}
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	if h1 == "" || wave2UpgradedIsNegativeTitle(h1) || wave2UpgradedRxGenericTitle.MatchString(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
 	bodyMD := ""
@@ -1829,15 +1709,15 @@ func wave2UpgradedExtractPacerHTML(rawHTML, baseURL, extractorID string) *Declar
 		strings.Contains(lowProbe, `type='password'`) ||
 		strings.Contains(lowProbe, "log in to pacer systems") ||
 		strings.Contains(lowProbe, "log in to pcl") ||
-		wave2UpgradedRxLoginHeading.MatchString(strings.TrimSpace(extractTitleLinearQuick(probe))) {
+		wave2UpgradedMatchesLoginHeading(strings.TrimSpace(extractTitleLinearQuick(probe))) {
 		return nil
 	}
 
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	if h1 == "" || wave2UpgradedIsNegativeTitle(h1) || wave2UpgradedRxGenericTitle.MatchString(h1) || wave2UpgradedRxLoginHeading.MatchString(h1) {
+	h1 := waveCommonExtractH1(rawHTML)
+	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(h1, &wave2UpgradedNegShellOpts.Title) || wave2UpgradedMatchesLoginHeading(h1) {
 		return nil
 	}
-	desc := wave2UpgradedExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	// Extract <main> or <article> and strip Drupal header/nav/footer chrome ("Log In" link in header)
 	frag := ""
@@ -1886,17 +1766,17 @@ func wave2UpgradedExtractStateCourtPortalsHTML(rawHTML, baseURL, extractorID str
 		strings.Contains(lowProbe, `type='password'`) ||
 		strings.Contains(lowProbe, "sign in to continue") ||
 		strings.Contains(lowProbe, "log in to continue") ||
-		wave2UpgradedRxLoginHeading.MatchString(strings.TrimSpace(extractTitleLinearQuick(probe))) {
+		wave2UpgradedMatchesLoginHeading(strings.TrimSpace(extractTitleLinearQuick(probe))) {
 		return nil
 	}
 
-	h1 := wave2UpgradedExtractH1(rawHTML)
-	titleTag := wave2UpgradedCleanText(extractTitleLinearQuick(probe))
+	h1 := waveCommonExtractH1(rawHTML)
+	titleTag := waveCommonCleanText(extractTitleLinearQuick(probe))
 	title := wave2UpgradedFirstNonEmpty(h1, titleTag)
-	if title == "" || wave2UpgradedIsNegativeTitle(title) || wave2UpgradedRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2UpgradedNegShellOpts.Title) {
 		return nil
 	}
-	desc := wave2UpgradedExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 
 	frag := ""
 	if mainInner, ok := findElementInnerLinearDeclHTML(rawHTML, "main", nil, 0); ok {

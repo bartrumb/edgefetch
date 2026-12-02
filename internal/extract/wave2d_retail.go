@@ -22,16 +22,28 @@ const (
 )
 
 var (
-	wave2dRetailRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|missing\s+key|invalid\s+(?:api\s+)?key|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)`)
-	wave2dRetailRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave2dRetailRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2dRetailRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|product\s+details|item\s+details|store)$`)
-	wave2dRetailRxPriceNum      = newLazyRegexp(`(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
-	wave2dRetailRxCurrencyCode  = newLazyRegexp(`^[A-Za-z]{3}$`)
-	wave2dRetailRxISODate       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)`)
-	wave2dRetailRxYear4         = newLazyRegexp(`^(19\d{2}|20\d{2}|2100)$`)
-	wave2dRetailRxSpecKVColon   = newLazyRegexp(`^([A-Za-z0-9][A-Za-z0-9\s/&().#-]{1,64}):\s+(.+)$`)
-	wave2dRetailRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
+	wave2dRetailRxYear4       = newLazyRegexp(`^(19\d{2}|20\d{2}|2100)$`)
+	wave2dRetailRxSpecKVColon = newLazyRegexp(`^([A-Za-z0-9][A-Za-z0-9\s/&().#-]{1,64}):\s+(.+)$`)
+
+	wave2dRetailNegShellOpts = waveNegativeShellOpts{
+		GateChallengePlatform: true,
+		GateTurnstileBodyMaxB: 1, // original wave2d_retail rejected challenge-platform via HardBodyMarkers, not cf-turnstile
+		SPAShellMaxBytes:      4096,
+		Title: waveNegativeTitleOpts{
+			ExtraNotFoundWordTokens: []string{"missing key", "invalid key", "invalid api key"},
+			ExtraGenericTitles:      []string{"search", "product details", "item details", "store"},
+		},
+		HardBodyMarkers: []string{"challenge-platform"},
+	}
+	wave2dRetailJSONErrorOpts = waveJSONErrorOpts{
+		CheckTitleNeg:          true,
+		CheckMessageMaxKeys:    3,
+		ExtraMessageSubstrings: []string{"error"},
+	}
+	wave2dRetailFinalizeOpts = waveFinalizeOpts{
+		MaxRecords:        wave2dRetailMaxRecords,
+		SanitizeScrapedMD: true,
+	}
 )
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
@@ -69,21 +81,15 @@ func FormatWave2dRetailJSONDoc(mode string, raw []byte, params map[string]string
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "bestbuy_json":
-		doc, handled = wave2dRetailFormatBestBuyJSON(parsed, origURL)
-	case "walmart_json":
-		doc, handled = wave2dRetailFormatWalmartJSON(parsed, origURL)
-	case "ebay_json":
-		doc, handled = wave2dRetailFormatEbayJSON(parsed, origURL)
-	case "etsy_json":
-		doc, handled = wave2dRetailFormatEtsyJSON(parsed, origURL)
+	case "bestbuy_json", "walmart_json", "ebay_json", "etsy_json":
+		doc, handled = wave2dRetailFormatMarketplaceJSON(mode, parsed, origURL)
 	case "kroger_json":
 		doc, handled = wave2dRetailFormatKrogerJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dRetailFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dRetailFinalizeOpts), true
 }
 
 // FormatWave2dRetailJSONMode formats a Category P JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -129,7 +135,7 @@ func FormatWave2dRetailTextDoc(mode string, rawBody string, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2dRetailFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2dRetailFinalizeOpts), true
 }
 
 // FormatWave2dRetailTextMode formats a Category P XML/Atom feed payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -168,7 +174,7 @@ func Wave2dRetailRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractor
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
-	if wave2dRetailHasNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2dRetailNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -293,7 +299,7 @@ func wave2dRetailParseFloat(v any) (float64, bool) {
 
 func wave2dRetailNormalizeCurrency(raw any, fallback string) string {
 	s := strings.ToUpper(strings.TrimSpace(jsonScalarToString(raw)))
-	if wave2dRetailRxCurrencyCode.MatchString(s) {
+	if waveCommonIsCurrency3(s, false) {
 		return s
 	}
 	return fallback
@@ -324,11 +330,11 @@ func wave2dRetailFormatPrice(raw any, defaultCurrency string) (string, string) {
 	case strings.Contains(upper, "AUD"):
 		cur = "AUD"
 	}
-	m := wave2dRetailRxPriceNum.FindStringSubmatch(cleaned)
-	if len(m) < 2 {
+	rawNum := waveCommonExtractPriceNum(cleaned)
+	if rawNum == "" {
 		return "", ""
 	}
-	numStr := strings.ReplaceAll(m[1], ",", "")
+	numStr := strings.ReplaceAll(rawNum, ",", "")
 	val, err := strconv.ParseFloat(numStr, 64)
 	if err != nil || val <= 0 || val > 1_000_000 || math.IsNaN(val) || math.IsInf(val, 0) {
 		return "", ""
@@ -341,7 +347,7 @@ func wave2dRetailNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2dRetailRxISODate.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, true); ok {
 		if _, err := time.Parse("2006-01-02", s[:10]); err == nil {
 			return s
 		}
@@ -355,169 +361,199 @@ func wave2dRetailNormalizeDate(raw string) string {
 	return ""
 }
 
-func wave2dRetailIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave2dRetailRxNotFoundTitle.MatchString(t) ||
-		wave2dRetailRxMaintTitle.MatchString(t) ||
-		wave2dRetailRxErrorTitle.MatchString(t)
+type wave2dRetailBulletField struct {
+	key      string
+	label    string
+	codeWrap bool
+	isPrice  bool
 }
 
-func wave2dRetailIsGenericTitle(title string) bool {
-	return wave2dRetailRxGenericTitle.MatchString(strings.TrimSpace(title))
+type wave2dRetailMarketplaceSpec struct {
+	listKey        string
+	totalKey       string
+	listTitleFmt   string
+	headers        []string
+	fallbackSource string
+	titleKey       string
+	recordFn       func(map[string]any, string) (map[string]any, []string, string)
+	bullets        []wave2dRetailBulletField
 }
 
-func wave2dRetailIsNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
+func wave2dRetailFormatMarketplaceJSON(mode string, parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
+	obj, ok := parsed.(map[string]any)
+	if !ok || waveCommonIsJSONError(obj, &wave2dRetailJSONErrorOpts) {
+		return nil, false
 	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
+	var spec wave2dRetailMarketplaceSpec
+	switch mode {
+	case "bestbuy_json":
+		spec = wave2dRetailMarketplaceSpec{
+			listKey:        "products",
+			totalKey:       "total",
+			listTitleFmt:   "Best Buy Products (%d of %d)",
+			headers:        []string{"SKU", "Product", "Manufacturer", "Price", "GTIN", "Availability"},
+			fallbackSource: "bestbuy",
+			titleKey:       "name",
+			recordFn:       wave2dRetailBestBuyProductRecord,
+			bullets: []wave2dRetailBulletField{
+				{key: "sku", label: "SKU", codeWrap: true},
+				{key: "brand", label: "Manufacturer"},
+				{key: "modelNumber", label: "Model", codeWrap: true},
+				{key: "gtin", label: "GTIN", codeWrap: true},
+				{key: "price", label: "Price", isPrice: true},
+				{key: "availability", label: "Availability"},
+			},
+		}
+	case "walmart_json":
+		spec = wave2dRetailMarketplaceSpec{
+			listKey:        "items",
+			totalKey:       "totalResults",
+			listTitleFmt:   "Walmart Items (%d of %d)",
+			headers:        []string{"Item ID", "Name", "Brand", "Price", "GTIN", "Stock"},
+			fallbackSource: "walmart",
+			titleKey:       "name",
+			recordFn:       wave2dRetailWalmartItemRecord,
+			bullets: []wave2dRetailBulletField{
+				{key: "itemId", label: "Item ID", codeWrap: true},
+				{key: "brand", label: "Brand"},
+				{key: "gtin", label: "GTIN", codeWrap: true},
+				{key: "price", label: "Price", isPrice: true},
+				{key: "stock", label: "Stock"},
+			},
+		}
+	case "ebay_json":
+		spec = wave2dRetailMarketplaceSpec{
+			listKey:        "itemSummaries",
+			totalKey:       "total",
+			listTitleFmt:   "eBay Browse Results (%d of %d)",
+			headers:        []string{"Item ID", "Title", "Price", "Condition", "GTIN"},
+			fallbackSource: "ebay",
+			titleKey:       "title",
+			recordFn:       wave2dRetailEbayItemRecord,
+			bullets: []wave2dRetailBulletField{
+				{key: "itemId", label: "Item ID", codeWrap: true},
+				{key: "brand", label: "Brand"},
+				{key: "mpn", label: "MPN", codeWrap: true},
+				{key: "gtin", label: "GTIN", codeWrap: true},
+				{key: "price", label: "Price", isPrice: true},
+				{key: "condition", label: "Condition"},
+			},
+		}
+	case "etsy_json":
+		spec = wave2dRetailMarketplaceSpec{
+			listKey:        "results",
+			totalKey:       "count",
+			listTitleFmt:   "Etsy Listings (%d of %d)",
+			headers:        []string{"Listing ID", "Title", "Price", "SKU", "State"},
+			fallbackSource: "etsy",
+			titleKey:       "title",
+			recordFn:       wave2dRetailEtsyListingRecord,
+			bullets: []wave2dRetailBulletField{
+				{key: "listingId", label: "Listing ID", codeWrap: true},
+				{key: "price", label: "Price", isPrice: true},
+				{key: "sku", label: "SKU", codeWrap: true},
+				{key: "quantity", label: "Quantity"},
+				{key: "state", label: "State"},
+			},
+		}
+	default:
+		return nil, false
 	}
-	pathOnly := uLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
+
+	if items, hasList := obj[spec.listKey].([]any); hasList {
+		if len(items) == 0 {
+			return nil, false
+		}
+		totalCount := len(items)
+		if t, okT := wave2dRetailParseFloat(obj[spec.totalKey]); okT && int(t) > totalCount {
+			totalCount = int(t)
+		}
+		var recs []map[string]any
+		var rows [][]string
+		var links []string
+		seen := make(map[string]bool)
+		for _, item := range items {
+			if len(recs) >= wave2dRetailMaxRecords {
+				break
+			}
+			m, okM := item.(map[string]any)
+			if !okM {
+				continue
+			}
+			rec, row, u := spec.recordFn(m, origURL)
+			if rec == nil {
+				continue
+			}
+			recs = append(recs, rec)
+			rows = append(rows, row)
+			wave2dRetailAddLink(&links, seen, u, origURL)
+		}
+		if len(recs) == 0 {
+			return nil, false
+		}
+		docTitle := fmt.Sprintf(spec.listTitleFmt, len(recs), totalCount)
+		blocks := []string{
+			"# " + docTitle,
+			formatDeclarativeGFMTable(spec.headers, rows),
+		}
+		trunc := totalCount > len(recs)
+		doc := &DeclarativeFormattedDoc{
+			Title:     docTitle,
+			Markdown:  strings.Join(blocks, "\n\n"),
+			Links:     links,
+			Records:   recs,
+			Total:     wave2dRetailIntPtr(totalCount),
+			Returned:  wave2dRetailIntPtr(len(recs)),
+			Truncated: wave2dRetailBoolPtr(trunc),
+		}
+		if trunc {
+			doc.NextCursor = strconv.Itoa(len(recs))
+		}
+		return doc, true
+	}
+
+	rec, _, itemURL := spec.recordFn(obj, origURL)
+	if rec == nil {
+		return wave2dRetailFormatSimpleEnvelopeJSON(obj, spec.fallbackSource, origURL)
+	}
+	title, _ := rec[spec.titleKey].(string)
+	desc, _ := rec["description"].(string)
+	var bullets []string
+	for _, bf := range spec.bullets {
+		val, _ := rec[bf.key].(string)
+		if val == "" {
+			continue
+		}
+		if bf.isPrice {
+			cur, _ := rec["currency"].(string)
+			bullets = append(bullets, "- **"+bf.label+"**: "+val+" "+cur)
+		} else if bf.codeWrap {
+			bullets = append(bullets, "- **"+bf.label+"**: `"+val+"`")
 		} else {
-			pathOnly = "/"
+			bullets = append(bullets, "- **"+bf.label+"**: "+val)
 		}
 	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
+	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
+	if len(bullets) > 0 {
+		blocks = append(blocks, strings.Join(bullets, "\n"))
 	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm")
-}
-
-func wave2dRetailHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 {
-		return true
+	if desc != "" {
+		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
 	}
-	if wave2dRetailIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	lower := asciiLowerExtractString(probe)
-	if strings.Contains(lower, "cf-browser-verification") ||
-		strings.Contains(lower, "challenge-platform") ||
-		strings.Contains(lower, "errors.edgesuite.net") ||
-		strings.Contains(lower, "<title>access denied</title>") ||
-		strings.Contains(lower, "you don't have permission to access") ||
-		strings.Contains(lower, "attention required! | cloudflare") {
-		return true
-	}
-	title := extractTitleLinearQuick(probe)
-	if wave2dRetailIsNegativeTitle(title) {
-		return true
-	}
-	if len(rawHTML) < 4096 &&
-		(strings.Contains(lower, `<div id="root"></div>`) ||
-			strings.Contains(lower, `<div id="app"></div>`) ||
-			strings.Contains(lower, `<div id="__next"></div>`) ||
-			strings.Contains(lower, `<app-root></app-root>`)) &&
-		!strings.Contains(lower, "<article") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return true
-	}
-	return false
-}
-
-func wave2dRetailIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "code", "status"} {
-		if ec, ok := wave2dRetailParseFloat(obj[k]); ok && ec >= 400 {
-			return true
-		}
-	}
-	if title := wave2dRetailPlain(obj["title"], 200); wave2dRetailIsNegativeTitle(title) {
-		return true
-	}
-	if msg := wave2dRetailPlain(obj["message"], 200); msg != "" && len(obj) <= 3 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "unauthorized") || strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "invalid") || strings.Contains(lm, "forbidden") ||
-			strings.Contains(lm, "error") {
-			return true
-		}
-	}
-	return false
-}
-
-func wave2dRetailFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		cleanLinks := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	if len(doc.Records) > wave2dRetailMaxRecords {
-		total := len(doc.Records)
-		if doc.Total != nil && *doc.Total > total {
-			total = *doc.Total
-		}
-		doc.Records = doc.Records[:wave2dRetailMaxRecords]
-		doc.Total = wave2dRetailIntPtr(total)
-		doc.Returned = wave2dRetailIntPtr(len(doc.Records))
-		doc.Truncated = wave2dRetailBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	return doc
+	var links []string
+	seen := make(map[string]bool)
+	wave2dRetailAddLink(&links, seen, itemURL, origURL)
+	wave2dRetailAddLink(&links, seen, origURL, "")
+	return &DeclarativeFormattedDoc{
+		Title:       title,
+		Description: desc,
+		Markdown:    strings.Join(blocks, "\n\n"),
+		Links:       links,
+		Records:     []map[string]any{rec},
+		Total:       wave2dRetailIntPtr(1),
+		Returned:    wave2dRetailIntPtr(1),
+		Truncated:   wave2dRetailBoolPtr(false),
+	}, true
 }
 
 func wave2dRetailAddLink(links *[]string, seen map[string]bool, raw, base string) {
@@ -531,7 +567,7 @@ func wave2dRetailAddLink(links *[]string, seen map[string]bool, raw, base string
 func wave2dRetailFormatSimpleEnvelopeJSON(obj map[string]any, source, origURL string) (*DeclarativeFormattedDoc, bool) {
 	id := wave2dRetailPlain(obj["id"], 96)
 	title := wave2dRetailPlain(obj["title"], 240)
-	if id == "" || title == "" || wave2dRetailIsNegativeTitle(title) {
+	if id == "" || title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) {
 		return nil, false
 	}
 	summary := wave2dRetailPlain(obj["summary"], 1000)
@@ -584,7 +620,7 @@ func wave2dRetailFormatSimpleEnvelopeJSON(obj map[string]any, source, origURL st
 func wave2dRetailBestBuyProductRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	sku := wave2dRetailPlain(m["sku"], 64)
 	name := wave2dRetailPlain(m["name"], 240)
-	if name == "" || wave2dRetailIsNegativeTitle(name) || (sku == "" && m["salePrice"] == nil && m["regularPrice"] == nil) {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dRetailNegShellOpts.Title) || (sku == "" && m["salePrice"] == nil && m["regularPrice"] == nil) {
 		return nil, nil, ""
 	}
 	salePrice, cur := wave2dRetailFormatPrice(m["salePrice"], "USD")
@@ -655,119 +691,12 @@ func wave2dRetailBestBuyProductRecord(m map[string]any, origURL string) (map[str
 	return rec, row, prodURL
 }
 
-func wave2dRetailFormatBestBuyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dRetailIsGenericJSONError(obj) {
-		return nil, false
-	}
-
-	if prods, hasProds := obj["products"].([]any); hasProds {
-		if len(prods) == 0 {
-			return nil, false
-		}
-		totalCount := len(prods)
-		if t, okT := wave2dRetailParseFloat(obj["total"]); okT && int(t) > totalCount {
-			totalCount = int(t)
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, item := range prods {
-			if len(recs) >= wave2dRetailMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			rec, row, u := wave2dRetailBestBuyProductRecord(m, origURL)
-			if rec == nil {
-				continue
-			}
-			recs = append(recs, rec)
-			rows = append(rows, row)
-			wave2dRetailAddLink(&links, seen, u, origURL)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := fmt.Sprintf("Best Buy Products (%d of %d)", len(recs), totalCount)
-		blocks := []string{
-			"# " + docTitle,
-			formatDeclarativeGFMTable([]string{"SKU", "Product", "Manufacturer", "Price", "GTIN", "Availability"}, rows),
-		}
-		trunc := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     docTitle,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dRetailIntPtr(totalCount),
-			Returned:  wave2dRetailIntPtr(len(recs)),
-			Truncated: wave2dRetailBoolPtr(trunc),
-		}
-		if trunc {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	rec, _, prodURL := wave2dRetailBestBuyProductRecord(obj, origURL)
-	if rec == nil {
-		return wave2dRetailFormatSimpleEnvelopeJSON(obj, "bestbuy", origURL)
-	}
-	title, _ := rec["name"].(string)
-	desc, _ := rec["description"].(string)
-	var bullets []string
-	if s, _ := rec["sku"].(string); s != "" {
-		bullets = append(bullets, "- **SKU**: `"+s+"`")
-	}
-	if b, _ := rec["brand"].(string); b != "" {
-		bullets = append(bullets, "- **Manufacturer**: "+b)
-	}
-	if m, _ := rec["modelNumber"].(string); m != "" {
-		bullets = append(bullets, "- **Model**: `"+m+"`")
-	}
-	if g, _ := rec["gtin"].(string); g != "" {
-		bullets = append(bullets, "- **GTIN**: `"+g+"`")
-	}
-	if p, _ := rec["price"].(string); p != "" {
-		cur, _ := rec["currency"].(string)
-		bullets = append(bullets, "- **Price**: "+p+" "+cur)
-	}
-	if a, _ := rec["availability"].(string); a != "" {
-		bullets = append(bullets, "- **Availability**: "+a)
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave2dRetailAddLink(&links, seen, prodURL, origURL)
-	wave2dRetailAddLink(&links, seen, origURL, "")
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dRetailIntPtr(1),
-		Returned:    wave2dRetailIntPtr(1),
-		Truncated:   wave2dRetailBoolPtr(false),
-	}, true
-}
-
 // ── #132 Walmart JSON Formatter ───────────────────────────────────────────────────────────────────
 
 func wave2dRetailWalmartItemRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	itemID := wave2dRetailPlain(m["itemId"], 64)
 	name := wave2dRetailPlain(m["name"], 240)
-	if name == "" || wave2dRetailIsNegativeTitle(name) || (itemID == "" && m["salePrice"] == nil && m["msrp"] == nil) {
+	if name == "" || waveCommonIsNegativeTitle(name, &wave2dRetailNegShellOpts.Title) || (itemID == "" && m["salePrice"] == nil && m["msrp"] == nil) {
 		return nil, nil, ""
 	}
 	salePrice, cur := wave2dRetailFormatPrice(m["salePrice"], "USD")
@@ -837,109 +766,6 @@ func wave2dRetailWalmartItemRecord(m map[string]any, origURL string) (map[string
 	return rec, row, prodURL
 }
 
-func wave2dRetailFormatWalmartJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dRetailIsGenericJSONError(obj) {
-		return nil, false
-	}
-	if items, hasItems := obj["items"].([]any); hasItems {
-		if len(items) == 0 {
-			return nil, false
-		}
-		totalCount := len(items)
-		if t, okT := wave2dRetailParseFloat(obj["totalResults"]); okT && int(t) > totalCount {
-			totalCount = int(t)
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, item := range items {
-			if len(recs) >= wave2dRetailMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			rec, row, u := wave2dRetailWalmartItemRecord(m, origURL)
-			if rec == nil {
-				continue
-			}
-			recs = append(recs, rec)
-			rows = append(rows, row)
-			wave2dRetailAddLink(&links, seen, u, origURL)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := fmt.Sprintf("Walmart Items (%d of %d)", len(recs), totalCount)
-		blocks := []string{
-			"# " + docTitle,
-			formatDeclarativeGFMTable([]string{"Item ID", "Name", "Brand", "Price", "GTIN", "Stock"}, rows),
-		}
-		trunc := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     docTitle,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dRetailIntPtr(totalCount),
-			Returned:  wave2dRetailIntPtr(len(recs)),
-			Truncated: wave2dRetailBoolPtr(trunc),
-		}
-		if trunc {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	rec, _, prodURL := wave2dRetailWalmartItemRecord(obj, origURL)
-	if rec == nil {
-		return wave2dRetailFormatSimpleEnvelopeJSON(obj, "walmart", origURL)
-	}
-	title, _ := rec["name"].(string)
-	desc, _ := rec["description"].(string)
-	var bullets []string
-	if id, _ := rec["itemId"].(string); id != "" {
-		bullets = append(bullets, "- **Item ID**: `"+id+"`")
-	}
-	if b, _ := rec["brand"].(string); b != "" {
-		bullets = append(bullets, "- **Brand**: "+b)
-	}
-	if g, _ := rec["gtin"].(string); g != "" {
-		bullets = append(bullets, "- **GTIN**: `"+g+"`")
-	}
-	if p, _ := rec["price"].(string); p != "" {
-		cur, _ := rec["currency"].(string)
-		bullets = append(bullets, "- **Price**: "+p+" "+cur)
-	}
-	if st, _ := rec["stock"].(string); st != "" {
-		bullets = append(bullets, "- **Stock**: "+st)
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave2dRetailAddLink(&links, seen, prodURL, origURL)
-	wave2dRetailAddLink(&links, seen, origURL, "")
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dRetailIntPtr(1),
-		Returned:    wave2dRetailIntPtr(1),
-		Truncated:   wave2dRetailBoolPtr(false),
-	}, true
-}
-
 // ── #133 eBay Browse API JSON Formatter ───────────────────────────────────────────────────────────
 
 func wave2dRetailExtractStrictGTINField(v any) string {
@@ -961,7 +787,7 @@ func wave2dRetailExtractStrictGTINField(v any) string {
 func wave2dRetailEbayItemRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	itemID := wave2dRetailPlain(m["itemId"], 96)
 	title := wave2dRetailPlain(m["title"], 240)
-	if title == "" || wave2dRetailIsNegativeTitle(title) || (itemID == "" && m["price"] == nil && m["itemWebUrl"] == nil) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) || (itemID == "" && m["price"] == nil && m["itemWebUrl"] == nil) {
 		return nil, nil, ""
 	}
 	var price, cur string
@@ -1020,118 +846,12 @@ func wave2dRetailEbayItemRecord(m map[string]any, origURL string) (map[string]an
 	return rec, row, webURL
 }
 
-func wave2dRetailFormatEbayJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dRetailIsGenericJSONError(obj) {
-		return nil, false
-	}
-	if summaries, hasSum := obj["itemSummaries"].([]any); hasSum {
-		if len(summaries) == 0 {
-			return nil, false
-		}
-		totalCount := len(summaries)
-		if t, okT := wave2dRetailParseFloat(obj["total"]); okT && int(t) > totalCount {
-			totalCount = int(t)
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, item := range summaries {
-			if len(recs) >= wave2dRetailMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			rec, row, u := wave2dRetailEbayItemRecord(m, origURL)
-			if rec == nil {
-				continue
-			}
-			recs = append(recs, rec)
-			rows = append(rows, row)
-			wave2dRetailAddLink(&links, seen, u, origURL)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := fmt.Sprintf("eBay Browse Results (%d of %d)", len(recs), totalCount)
-		blocks := []string{
-			"# " + docTitle,
-			formatDeclarativeGFMTable([]string{"Item ID", "Title", "Price", "Condition", "GTIN"}, rows),
-		}
-		trunc := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     docTitle,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dRetailIntPtr(totalCount),
-			Returned:  wave2dRetailIntPtr(len(recs)),
-			Truncated: wave2dRetailBoolPtr(trunc),
-		}
-		if trunc {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	rec, _, webURL := wave2dRetailEbayItemRecord(obj, origURL)
-	if rec == nil {
-		return wave2dRetailFormatSimpleEnvelopeJSON(obj, "ebay", origURL)
-	}
-	title, _ := rec["title"].(string)
-	desc, _ := rec["description"].(string)
-	var bullets []string
-	if id, _ := rec["itemId"].(string); id != "" {
-		bullets = append(bullets, "- **Item ID**: `"+id+"`")
-	}
-	if b, _ := rec["brand"].(string); b != "" {
-		bullets = append(bullets, "- **Brand**: "+b)
-	}
-	if mpn, _ := rec["mpn"].(string); mpn != "" {
-		bullets = append(bullets, "- **MPN**: `"+mpn+"`")
-	}
-	if g, _ := rec["gtin"].(string); g != "" {
-		bullets = append(bullets, "- **GTIN**: `"+g+"`")
-	}
-	if p, _ := rec["price"].(string); p != "" {
-		cur, _ := rec["currency"].(string)
-		bullets = append(bullets, "- **Price**: "+p+" "+cur)
-	}
-	if c, _ := rec["condition"].(string); c != "" {
-		bullets = append(bullets, "- **Condition**: "+c)
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave2dRetailAddLink(&links, seen, webURL, origURL)
-	wave2dRetailAddLink(&links, seen, origURL, "")
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dRetailIntPtr(1),
-		Returned:    wave2dRetailIntPtr(1),
-		Truncated:   wave2dRetailBoolPtr(false),
-	}, true
-}
-
 // ── #134 Etsy Open API v3 JSON Formatter ──────────────────────────────────────────────────────────
 
 func wave2dRetailEtsyListingRecord(m map[string]any, origURL string) (map[string]any, []string, string) {
 	listingID := wave2dRetailPlain(m["listing_id"], 64)
 	title := wave2dRetailPlain(m["title"], 240)
-	if title == "" || wave2dRetailIsNegativeTitle(title) || (listingID == "" && m["price"] == nil && m["state"] == nil) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) || (listingID == "" && m["price"] == nil && m["state"] == nil) {
 		return nil, nil, ""
 	}
 	var price, cur string
@@ -1207,115 +927,12 @@ func wave2dRetailEtsyListingRecord(m map[string]any, origURL string) (map[string
 	return rec, row, listingURL
 }
 
-func wave2dRetailFormatEtsyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dRetailIsGenericJSONError(obj) {
-		return nil, false
-	}
-	if results, hasRes := obj["results"].([]any); hasRes {
-		if len(results) == 0 {
-			return nil, false
-		}
-		totalCount := len(results)
-		if c, okC := wave2dRetailParseFloat(obj["count"]); okC && int(c) > totalCount {
-			totalCount = int(c)
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, item := range results {
-			if len(recs) >= wave2dRetailMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			rec, row, u := wave2dRetailEtsyListingRecord(m, origURL)
-			if rec == nil {
-				continue
-			}
-			recs = append(recs, rec)
-			rows = append(rows, row)
-			wave2dRetailAddLink(&links, seen, u, origURL)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := fmt.Sprintf("Etsy Listings (%d of %d)", len(recs), totalCount)
-		blocks := []string{
-			"# " + docTitle,
-			formatDeclarativeGFMTable([]string{"Listing ID", "Title", "Price", "SKU", "State"}, rows),
-		}
-		trunc := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     docTitle,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dRetailIntPtr(totalCount),
-			Returned:  wave2dRetailIntPtr(len(recs)),
-			Truncated: wave2dRetailBoolPtr(trunc),
-		}
-		if trunc {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	rec, _, listingURL := wave2dRetailEtsyListingRecord(obj, origURL)
-	if rec == nil {
-		return wave2dRetailFormatSimpleEnvelopeJSON(obj, "etsy", origURL)
-	}
-	title, _ := rec["title"].(string)
-	desc, _ := rec["description"].(string)
-	var bullets []string
-	if id, _ := rec["listingId"].(string); id != "" {
-		bullets = append(bullets, "- **Listing ID**: `"+id+"`")
-	}
-	if p, _ := rec["price"].(string); p != "" {
-		cur, _ := rec["currency"].(string)
-		bullets = append(bullets, "- **Price**: "+p+" "+cur)
-	}
-	if s, _ := rec["sku"].(string); s != "" {
-		bullets = append(bullets, "- **SKU**: `"+s+"`")
-	}
-	if q, _ := rec["quantity"].(string); q != "" {
-		bullets = append(bullets, "- **Quantity**: "+q)
-	}
-	if st, _ := rec["state"].(string); st != "" {
-		bullets = append(bullets, "- **State**: "+st)
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave2dRetailAddLink(&links, seen, listingURL, origURL)
-	wave2dRetailAddLink(&links, seen, origURL, "")
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dRetailIntPtr(1),
-		Returned:    wave2dRetailIntPtr(1),
-		Truncated:   wave2dRetailBoolPtr(false),
-	}, true
-}
-
 // ── #135 Kroger v1 JSON Formatter ─────────────────────────────────────────────────────────────────
 
 func wave2dRetailKrogerRecord(m map[string]any) (map[string]any, []string) {
 	pid := wave2dRetailPlain(m["productId"], 64)
 	desc := wave2dRetailPlain(m["description"], 240)
-	if desc == "" || wave2dRetailIsNegativeTitle(desc) || (pid == "" && m["upc"] == nil && m["items"] == nil) {
+	if desc == "" || waveCommonIsNegativeTitle(desc, &wave2dRetailNegShellOpts.Title) || (pid == "" && m["upc"] == nil && m["items"] == nil) {
 		return nil, nil
 	}
 	gtin := NormalizeStrictGTIN(jsonScalarToString(m["upc"]))
@@ -1378,7 +995,7 @@ func wave2dRetailKrogerRecord(m map[string]any) (map[string]any, []string) {
 
 func wave2dRetailFormatKrogerJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2dRetailIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2dRetailJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1521,7 +1138,7 @@ func wave2dRetailDecodeXMLText(s string) string {
 	s = strings.ReplaceAll(s, "<![CDATA[", "")
 	s = strings.ReplaceAll(s, "]]>", "")
 	s = stdhtml.UnescapeString(s)
-	s = wave2dRetailRxHTMLTag.ReplaceAllString(s, " ")
+	s = waveCommonStripHTMLTags(s, true)
 	return SanitizeSchemaPlainField(s, 1200)
 }
 
@@ -1769,7 +1386,7 @@ func wave2dRetailFormatGoogleShoppingXML(rawBody, origURL string) (*DeclarativeF
 		wave2dRetailXMLHeaderTagText(xmlStr, blockTag, "title"),
 		"Google Merchant Center Product Feed",
 	)
-	if wave2dRetailIsNegativeTitle(feedTitle) {
+	if waveCommonIsNegativeTitle(feedTitle, &wave2dRetailNegShellOpts.Title) {
 		return nil, false
 	}
 
@@ -1792,7 +1409,7 @@ func wave2dRetailFormatGoogleShoppingXML(rawBody, origURL string) (*DeclarativeF
 			wave2dRetailXMLTagText(blk, "g:title"),
 			wave2dRetailXMLTagText(blk, "title"),
 		), 200)
-		if title == "" || wave2dRetailIsNegativeTitle(title) {
+		if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) {
 			continue
 		}
 		link := SanitizeSchemaHTTPSURL(wave2dRetailFirstNonEmpty(
@@ -2008,7 +1625,7 @@ func wave2dRetailFormatProductFeedDiscoveryXML(rawBody, origURL string) (*Declar
 			wave2dRetailXMLHeaderTagText(xmlStr, "entry", "title"),
 			"Storefront Atom Product Feed",
 		)
-		if wave2dRetailIsNegativeTitle(feedTitle) {
+		if waveCommonIsNegativeTitle(feedTitle, &wave2dRetailNegShellOpts.Title) {
 			return nil, false
 		}
 		for _, blk := range blocks {
@@ -2016,7 +1633,7 @@ func wave2dRetailFormatProductFeedDiscoveryXML(rawBody, origURL string) (*Declar
 				break
 			}
 			title := SanitizeSchemaPlainField(wave2dRetailXMLTagText(blk, "title"), 200)
-			if title == "" || wave2dRetailIsNegativeTitle(title) {
+			if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) {
 				continue
 			}
 			id := SanitizeSchemaPlainField(wave2dRetailXMLTagText(blk, "id"), 120)
@@ -2084,7 +1701,7 @@ func wave2dRetailFormatProductFeedDiscoveryXML(rawBody, origURL string) (*Declar
 			wave2dRetailXMLHeaderTagText(xmlStr, "item", "title"),
 			"Storefront RSS Feed",
 		)
-		if wave2dRetailIsNegativeTitle(feedTitle) {
+		if waveCommonIsNegativeTitle(feedTitle, &wave2dRetailNegShellOpts.Title) {
 			return nil, false
 		}
 		for _, blk := range blocks {
@@ -2092,7 +1709,7 @@ func wave2dRetailFormatProductFeedDiscoveryXML(rawBody, origURL string) (*Declar
 				break
 			}
 			title := SanitizeSchemaPlainField(wave2dRetailXMLTagText(blk, "title"), 200)
-			if title == "" || wave2dRetailIsNegativeTitle(title) {
+			if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) {
 				continue
 			}
 			link := SanitizeSchemaHTTPSURL(wave2dRetailXMLTagText(blk, "link"), origURL)
@@ -2198,7 +1815,7 @@ func wave2dRetailExtractProductLD(rawHTML string) wave2dRetailProductLD {
 			continue
 		}
 		name := wave2dRetailPlain(ld["name"], 240)
-		if name == "" || wave2dRetailIsNegativeTitle(name) {
+		if name == "" || waveCommonIsNegativeTitle(name, &wave2dRetailNegShellOpts.Title) {
 			continue
 		}
 		out.found = true
@@ -2288,7 +1905,7 @@ func wave2dRetailExtractWebPageFallbackHTML(rawHTML, baseURL, extractorID, sourc
 	for _, ld := range extractJSONLDObjectsDeclHTML(rawHTML, 16) {
 		if jsonLDHasType(ld, "WebPage") || jsonLDHasType(ld, "ItemPage") {
 			n := wave2dRetailPlain(ld["name"], 240)
-			if n != "" && !wave2dRetailIsNegativeTitle(n) && !wave2dRetailIsGenericTitle(n) {
+			if n != "" && !waveCommonIsNegativeTitle(n, &wave2dRetailNegShellOpts.Title) && !waveCommonIsGenericTitle(n, &wave2dRetailNegShellOpts.Title) {
 				ldName = n
 				ldID = wave2dRetailPlain(ld["identifier"], 96)
 				ldDesc = wave2dRetailPlain(ld["description"], 1000)
@@ -2546,7 +2163,7 @@ func wave2dRetailRunElectronicsSpecsHTML(ctx *htmlExtractContextDeclHTML, extrac
 			SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 240),
 			SanitizeSchemaPlainField(doc.Text("title"), 240),
 		)
-		if title == "" || wave2dRetailIsNegativeTitle(title) || wave2dRetailIsGenericTitle(title) {
+		if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2dRetailNegShellOpts.Title) {
 			return nil
 		}
 		ld.found = true
@@ -2812,7 +2429,7 @@ func wave2dRetailRunAutoPartsFitmentHTML(ctx *htmlExtractContextDeclHTML, extrac
 			SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 240),
 			SanitizeSchemaPlainField(doc.Text("title"), 240),
 		)
-		if title == "" || wave2dRetailIsNegativeTitle(title) || wave2dRetailIsGenericTitle(title) {
+		if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2dRetailNegShellOpts.Title) {
 			return nil
 		}
 		ld.found = true
@@ -2887,7 +2504,7 @@ func wave2dRetailExtractHarborFreightApolloLD(rawHTML string) wave2dRetailProduc
 				continue
 			}
 			name := wave2dRetailPlain(pm["name"], 240)
-			if name == "" || wave2dRetailIsNegativeTitle(name) {
+			if name == "" || waveCommonIsNegativeTitle(name, &wave2dRetailNegShellOpts.Title) {
 				continue
 			}
 			out.found = true
@@ -3001,7 +2618,7 @@ func wave2dRetailRunHardwareFarmSpecsHTML(ctx *htmlExtractContextDeclHTML, extra
 			SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 240),
 			SanitizeSchemaPlainField(doc.Text("title"), 240),
 		)
-		if title == "" || wave2dRetailIsNegativeTitle(title) || wave2dRetailIsGenericTitle(title) {
+		if title == "" || waveCommonIsNegativeTitle(title, &wave2dRetailNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2dRetailNegShellOpts.Title) {
 			return nil
 		}
 		ld.found = true

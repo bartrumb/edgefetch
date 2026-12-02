@@ -18,19 +18,9 @@ const (
 )
 
 var (
-	wave3MediaRxNotFoundTitle   = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|403\s+forbidden|forbidden|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|verifying\s+your\s+browser|security\s+check|blocked|release\s+not\s+found|item\s+currently\s+unavailable)(?:\b|$)`)
-	wave3MediaRxMaintTitle      = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3MediaRxErrorTitle      = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3MediaRxGenericTitle    = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|welcome\s+to\s+steam|search|log\s*in|sign\s*in|the\s+movie\s+database\s*\(tmdb\)|imdb\s+datasets|tvmaze|musicbrainz|discogs|podcast\s+index|spotify|setlist\.fm|last\.fm|igdb|bandcamp|genius|azlyrics|musixmatch|songmeanings)$`)
-	wave3MediaRxHTMLTag         = newLazyRegexp(`<[^>]+>`)
 	wave3MediaRxBRTag           = newLazyRegexp(`(?i)<br\s*/?>`)
 	wave3MediaRxBlockEndTag     = newLazyRegexp(`(?i)</(?:p|div|li|h[1-6]|tr)>`)
-	wave3MediaRxSpace           = newLazyRegexp(`[ \t\r\n]+`)
-	wave3MediaRxHorizSpace      = newLazyRegexp(`[ \t]+`)
 	wave3MediaRxMultiNewline    = newLazyRegexp(`\n{3,}`)
-	wave3MediaRxTitleTag        = newLazyRegexp(`(?is)<title\b[^>]*>(.*?)</title>`)
-	wave3MediaRxMetaTag         = newLazyRegexp(`(?is)<meta\b[^>]*>`)
-	wave3MediaRxNextData        = newLazyRegexp(`(?is)<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>(.*?)</script>`)
 	wave3MediaRxDataTralbumDbl  = newLazyRegexp(`(?is)\bdata-tralbum\s*=\s*"([^"]*)"`)
 	wave3MediaRxDataTralbumSgl  = newLazyRegexp(`(?is)\bdata-tralbum\s*=\s*'([^']*)'`)
 	wave3MediaRxAZLyricsComment = newLazyRegexp(`(?is)(?:<div\b[^>]*>\s*<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->(.*?)</div>|<!--\s*Usage\s+of\s+azlyrics\.com\s+content[^>]*-->\s*<div\b[^>]*>(.*?)</div>)`)
@@ -40,6 +30,134 @@ var (
 	wave3MediaRxAZTitleClean    = newLazyRegexp(`(?i)\s+lyrics\s*(?:\|\s*azlyrics\.com.*)?$`)
 	wave3MediaRxImdbGZLink      = newLazyRegexp(`https?://datasets\.imdbws\.com/[A-Za-z0-9._-]+\.tsv\.gz`)
 )
+
+var wave3MediaTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"forbidden", "blocked", "release not found", "item currently unavailable",
+	},
+	ExtraGenericTitles: []string{
+		"welcome to steam", "search", "login", "log in", "signin", "sign in",
+		"the movie database (tmdb)", "imdb datasets", "tvmaze", "musicbrainz",
+		"discogs", "podcast index", "spotify", "setlist.fm", "last.fm", "igdb",
+		"bandcamp", "genius", "azlyrics", "musixmatch", "songmeanings",
+	},
+}
+
+var wave3MediaNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound:  true,
+		RejectError1:        true,
+		RejectLoginPaths:    true,
+		ExtraPathSubstrings: []string{"/agecheck"},
+	},
+	Title:                 wave3MediaTitleOpts,
+	GateChallengePlatform: true,
+	CheckOGURL404:         true,
+	SPAShellMaxBytes:      0,
+	UseRootDivRegex:       true,
+	IncludeMainContentDiv: true,
+	ExtraSPAShellMarkers:  []string{`<div id="main"></div>`, `<div id="application"></div>`},
+	ExtraRichBodyMarkers: []string{
+		"__preloaded_state__", "data-lyrics-container", "azlyrics.com content",
+		"editlyricsbody", "mxm-lyrics", "data-tralbum", "setlistheadline", "apphubappname",
+	},
+	HardBodyMarkers: []string{
+		"cf-mitigated", "just a moment...", "checking your browser", "verifying your browser",
+		"/__meb_verify", "/_fs-ch-", "fastly client challenge", "error from cloudfront",
+		"the request could not be satisfied", "the requested url was rejected",
+		"geo.captcha-delivery.com", "captcha-delivery.com", "vercel security checkpoint",
+		"scheduled maintenance", "down for maintenance", "temporarily unavailable",
+		"site maintenance", "whitelabel error page", "oops! we can't find the page",
+		"we couldn't find that", "sorry, that something isn't here",
+		"<error><code", "<code\x3enosuchkey", "app_agegate",
+		"please enter your birth date to continue",
+	},
+	CustomCheck: func(mode, rawHTML, probeLower, _, title string, _ bool) bool {
+		if mode == "steam_store_html" && strings.EqualFold(strings.TrimSpace(title), "Welcome to Steam") {
+			return true
+		}
+		if mode == "genius_lyrics_html" && strings.EqualFold(strings.TrimSpace(title), "Genius") {
+			if !strings.Contains(probeLower, "data-lyrics-container") && !strings.Contains(probeLower, "__preloaded_state__") &&
+				indexFoldASCIIExtract(rawHTML, "data-lyrics-container") < 0 && indexFoldASCIIExtract(rawHTML, "__preloaded_state__") < 0 {
+				return true
+			}
+		}
+		return false
+	},
+}
+
+var wave3MediaJSONErrOpts = waveJSONErrorOpts{
+	AllowNumericSuccessZero: true,
+	CheckStatusCodeSmallSet: true,
+	CustomCheck: func(obj map[string]any) bool {
+		for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
+			if v, ok := obj[k]; ok && v != nil {
+				if f, okF := jsonValueToFloat(v); okF && f != 0 {
+					return true
+				}
+			}
+		}
+		if len(obj) <= 5 {
+			for _, mk := range []string{"message", "status_message", "detail", "description"} {
+				if msg := SanitizeSchemaPlainField(waveCommonCleanText(jsonScalarToString(obj[mk])), 240); msg != "" {
+					lm := strings.ToLower(msg)
+					for _, sub := range []string{
+						"not found", "unauthorized", "invalid api key",
+						"authorization header", "must authenticate", "forbidden", "does not exist",
+					} {
+						if strings.Contains(lm, sub) {
+							return true
+						}
+					}
+				}
+			}
+		}
+		return false
+	},
+}
+
+var wave3MediaFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3MediaMaxRecords}
+
+func wave3MediaExtractSchemaEntityHTML(mode, rawHTML, extractorID string) *DeclarativePostFetchResult {
+	wanted := []string{"VideoGame"}
+	if mode == "podcast_index_html" {
+		wanted = []string{"PodcastSeries", "PodcastEpisode"}
+	}
+	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 12)
+	var entityObj map[string]any
+	for _, obj := range ldObjs {
+		if waveCommonHasJSONLDType(obj, wanted...) {
+			entityObj = obj
+			break
+		}
+	}
+	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
+	if entityObj != nil {
+		if n := wave3MediaPlain(entityObj["name"], 240); n != "" {
+			title = n
+		}
+	}
+	if title == "" {
+		return nil
+	}
+	desc := waveCommonExtractMetaDesc(rawHTML)
+	if entityObj != nil {
+		if d := wave3MediaPlain(entityObj["description"], 1600); d != "" {
+			desc = d
+		}
+	}
+	if desc == "" {
+		return nil
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       title,
+		Description: sliceRunesMax(desc, 260),
+		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + escapeDeclPlainTextPreservingNewlines(desc),
+		Records:     []map[string]any{{"title": title}},
+	}
+}
 
 // registerBuiltinHTMLModesWave3MediaLyrics registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3MediaLyrics() {
@@ -173,7 +291,7 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 	if !wave3MediaMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3MediaHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3MediaNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -192,16 +310,14 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 		res = wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID)
 	case "discogs_html":
 		res = wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID)
-	case "podcast_index_html":
-		res = wave3MediaExtractPodcastIndexHTML(rawHTML, baseURL, extractorID)
+	case "podcast_index_html", "igdb_html":
+		res = wave3MediaExtractSchemaEntityHTML(mode, rawHTML, extractorID)
 	case "spotify_html":
 		res = wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID)
 	case "setlist_lastfm_html":
 		res = wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID)
 	case "steam_store_html":
 		res = wave3MediaExtractSteamStoreHTML(rawHTML, baseURL, extractorID)
-	case "igdb_html":
-		res = wave3MediaExtractIGDBHTML(rawHTML, baseURL, extractorID)
 	case "bandcamp_html":
 		res = wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID)
 	case "genius_lyrics_html":
@@ -243,7 +359,7 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	if !ok || parsed == nil {
 		return nil, false
 	}
-	if obj, isObj := parsed.(map[string]any); isObj && wave3MediaIsGenericJSONError(obj) {
+	if obj, isObj := parsed.(map[string]any); isObj && waveCommonIsJSONError(obj, &wave3MediaJSONErrOpts) {
 		return nil, false
 	}
 
@@ -278,7 +394,7 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3MediaFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3MediaFinalizeOpts), true
 }
 
 // FormatWave3MediaLyricsJSONMode formats a Category R JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -306,7 +422,7 @@ func FormatWave3MediaLyricsTextDoc(mode, rawBody string, params map[string]strin
 	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3MediaFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3MediaFinalizeOpts), true
 }
 
 // FormatWave3MediaLyricsTextMode formats a Category R text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -406,304 +522,8 @@ func wave3MediaMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3MediaIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/") ||
-		strings.Contains(pathOnly, "/agecheck")
-}
-
-func wave3MediaIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3MediaRxNotFoundTitle.MatchString(t) ||
-		wave3MediaRxMaintTitle.MatchString(t) ||
-		wave3MediaRxErrorTitle.MatchString(t)
-}
-
-func wave3MediaIsGenericTitle(title string) bool {
-	return wave3MediaRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3MediaContainsASCIIFold(haystack, needleLower string) bool {
-	n := len(needleLower)
-	if n == 0 {
-		return true
-	}
-	if len(haystack) < n {
-		return false
-	}
-	limit := len(haystack) - n
-	for i := 0; i <= limit; i++ {
-		matched := true
-		for j := 0; j < n; j++ {
-			hc := haystack[i+j]
-			if hc >= 'A' && hc <= 'Z' {
-				hc += 32
-			}
-			if hc != needleLower[j] {
-				matched = false
-				break
-			}
-		}
-		if matched {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3MediaExtractTitleBounded(rawHTML string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3MediaContainsASCIIFold(head, "<title") {
-		return ""
-	}
-	if m := wave3MediaRxTitleTag.FindStringSubmatch(head); len(m) >= 2 {
-		return wave3MediaCleanText(m[1])
-	}
-	return ""
-}
-
-func wave3MediaExtractMetaBounded(rawHTML, targetKey string) string {
-	head := rawHTML
-	if len(head) > 65536 {
-		head = head[:65536]
-	}
-	if !wave3MediaContainsASCIIFold(head, "<meta") || !wave3MediaContainsASCIIFold(head, strings.ToLower(targetKey)) {
-		return ""
-	}
-	for _, tag := range wave3MediaRxMetaTag.FindAllString(head, 90) {
-		attrs := parseHTMLTagAttrsGo(tag)
-		k := strings.ToLower(wave3MediaFirstNonEmpty(attrs["property"], attrs["name"]))
-		if strings.EqualFold(k, targetKey) {
-			if c := strings.TrimSpace(attrs["content"]); c != "" {
-				return stdhtml.UnescapeString(c)
-			}
-		}
-	}
-	return ""
-}
-
-func wave3MediaHasCommonNegativeShell(mode, rawHTML, probeLower, urlLower string) bool {
-	if wave3MediaIsNegativeURL(urlLower) {
-		return true
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-mitigated",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"checking your browser",
-		"verifying your browser",
-		"/__meb_verify",
-		"/_fs-ch-",
-		"fastly client challenge",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"vercel security checkpoint",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"site maintenance",
-		"whitelabel error page",
-		"oops! we can't find the page",
-		"we couldn't find that",
-		"sorry, that something isn't here",
-		"<error><code",
-		"<code\x3enosuchkey",
-		"app_agegate",
-		"please enter your birth date to continue",
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-
-	title := wave3MediaExtractTitleBounded(rawHTML)
-	if wave3MediaIsNegativeTitle(title) {
-		return true
-	}
-	if mode == "steam_store_html" && strings.EqualFold(strings.TrimSpace(title), "Welcome to Steam") {
-		return true
-	}
-	if mode == "genius_lyrics_html" && strings.EqualFold(strings.TrimSpace(title), "Genius") {
-		if !strings.Contains(probeLower, "data-lyrics-container") && !strings.Contains(probeLower, "__preloaded_state__") &&
-			!wave3MediaContainsASCIIFold(rawHTML, "data-lyrics-container") && !wave3MediaContainsASCIIFold(rawHTML, "__preloaded_state__") {
-			return true
-		}
-	}
-	if canon := strings.ToLower(wave3MediaExtractMetaBounded(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
-		return true
-	}
-
-	rawLower := probeLower
-	if len(rawHTML) > len(probeLower) && len(rawHTML) <= 256*1024 {
-		rawLower = asciiLowerExtractString(rawHTML)
-	}
-	hasRichMarkers := hasJSONLDScriptToken(rawLower) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table") ||
-		strings.Contains(rawLower, "__next_data__") ||
-		strings.Contains(rawLower, "__preloaded_state__") ||
-		strings.Contains(rawLower, "data-lyrics-container") ||
-		strings.Contains(rawLower, "azlyrics.com content") ||
-		strings.Contains(rawLower, "editlyricsbody") ||
-		strings.Contains(rawLower, "mxm-lyrics") ||
-		strings.Contains(rawLower, "data-tralbum") ||
-		strings.Contains(rawLower, "setlistheadline") ||
-		strings.Contains(rawLower, "apphubappname")
-	if !hasRichMarkers && len(rawHTML) > 65536 {
-		tail := rawHTML[65536:]
-		hasRichMarkers = indexFoldASCIIExtract(tail, "<h1") >= 0 ||
-			indexFoldASCIIExtract(tail, "application/ld+json") >= 0 ||
-			indexFoldASCIIExtract(tail, "data-lyrics-container") >= 0 ||
-			indexFoldASCIIExtract(tail, "data-tralbum") >= 0 ||
-			indexFoldASCIIExtract(tail, "azlyrics.com content") >= 0
-	}
-	if (strings.Contains(probeLower, "challenge-platform") || strings.Contains(probeLower, "cf-turnstile")) &&
-		len(rawHTML) < 16384 && !hasRichMarkers {
-		return true
-	}
-	if (wave3HasEmptyRootDivShell(rawHTML, probeLower, true) ||
-		strings.Contains(rawLower, `<div id="main"></div>`) ||
-		strings.Contains(rawLower, `<div id="application"></div>`)) && !hasRichMarkers {
-		return true
-	}
-	return false
-}
-
-func wave3MediaIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	if succNum, ok := wave3MediaFloatVal(obj["success"]); ok && succNum == 0 {
-		return true
-	}
-	if statusStr, ok := obj["status"].(string); ok && strings.EqualFold(strings.TrimSpace(statusStr), "false") {
-		return true
-	}
-	if statusBool, ok := obj["status"].(bool); ok && !statusBool {
-		return true
-	}
-	if errFlag, ok := obj["error"].(bool); ok && errFlag {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case float64, int, int64, json.Number:
-				if f, ok := wave3MediaFloatVal(tv); ok && f != 0 {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"code", "error_code", "statusCode", "status_code", "status"} {
-		if f, ok := wave3MediaFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	if sc, ok := wave3MediaFloatVal(obj["status_code"]); ok && (sc == 7 || sc == 34 || sc == 6 || sc >= 400) {
-		return true
-	}
-	for _, mk := range []string{"message", "status_message", "detail", "description"} {
-		if msg := wave3MediaPlain(obj[mk], 240); msg != "" && len(obj) <= 5 {
-			lm := strings.ToLower(msg)
-			if strings.Contains(lm, "not found") ||
-				strings.Contains(lm, "unauthorized") ||
-				strings.Contains(lm, "invalid api key") ||
-				strings.Contains(lm, "authorization header") ||
-				strings.Contains(lm, "must authenticate") ||
-				strings.Contains(lm, "forbidden") ||
-				strings.Contains(lm, "does not exist") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func wave3MediaIntPtr(n int) *int    { return &n }
 func wave3MediaBoolPtr(b bool) *bool { return &b }
-
-func wave3MediaFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3MediaMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3MediaIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3MediaMaxRecords]
-		doc.Returned = wave3MediaIntPtr(len(doc.Records))
-		doc.Truncated = wave3MediaBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
 
 func wave3MediaFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -723,25 +543,6 @@ func wave3MediaFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePo
 	return res
 }
 
-func wave3MediaCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3MediaRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-		if strings.IndexByte(s, '<') >= 0 {
-			s = wave3MediaRxHTMLTag.ReplaceAllString(s, " ")
-		}
-	}
-	if !strings.ContainsAny(s, "\t\r\n") && !strings.Contains(s, "  ") {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(wave3MediaRxSpace.ReplaceAllString(s, " "))
-}
-
 func wave3MediaHTMLToLines(frag string) string {
 	if frag == "" {
 		return ""
@@ -751,7 +552,7 @@ func wave3MediaHTMLToLines(frag string) string {
 	s = wave3MediaRxBRTag.ReplaceAllString(s, "\n")
 	s = wave3MediaRxBlockEndTag.ReplaceAllString(s, "\n")
 	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3MediaRxHTMLTag.ReplaceAllString(s, "")
+		s = waveCommonStripHTMLTags(s, false)
 	}
 	if strings.IndexByte(s, '&') >= 0 {
 		s = stdhtml.UnescapeString(s)
@@ -760,7 +561,7 @@ func wave3MediaHTMLToLines(frag string) string {
 	cleaned := make([]string, 0, len(lines))
 	prevBlank := false
 	for _, ln := range lines {
-		ln = strings.TrimSpace(wave3MediaRxHorizSpace.ReplaceAllString(ln, " "))
+		ln = strings.TrimSpace(waveCommonCollapseHorizSpace(ln))
 		if ln == "" {
 			if len(cleaned) > 0 && !prevBlank {
 				cleaned = append(cleaned, "")
@@ -839,7 +640,7 @@ func wave3MediaFloatVal(v any) (float64, bool) {
 }
 
 func wave3MediaPlain(v any, maxLen int) string {
-	return SanitizeSchemaPlainField(wave3MediaCleanText(wave3MediaStringVal(v)), maxLen)
+	return SanitizeSchemaPlainField(waveCommonCleanText(wave3MediaStringVal(v)), maxLen)
 }
 
 func wave3MediaFirstNonEmpty(vals ...string) string {
@@ -874,61 +675,10 @@ func wave3MediaNestedMap(obj map[string]any, keys ...string) map[string]any {
 	return cur
 }
 
-func wave3MediaExtractTitle(doc *HTMLDoc, rawHTML string) string {
-	if doc != nil {
-		if h1 := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text("h1")), 240); h1 != "" && !wave3MediaIsGenericTitle(h1) && !wave3MediaIsNegativeTitle(h1) {
-			return h1
-		}
-	}
-	if og := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "og:title"), 240); og != "" && !wave3MediaIsGenericTitle(og) && !wave3MediaIsNegativeTitle(og) {
-		return og
-	}
-	if t := SanitizeSchemaPlainField(wave3MediaExtractTitleBounded(rawHTML), 240); t != "" && !wave3MediaIsGenericTitle(t) && !wave3MediaIsNegativeTitle(t) {
-		return t
-	}
-	return ""
-}
-
-func wave3MediaExtractMetaDesc(rawHTML string) string {
-	return wave3MediaFirstNonEmpty(
-		SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "og:description"), 600),
-		SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "description"), 600),
-	)
-}
-
-func wave3MediaHasSchemaType(obj map[string]any, wanted ...string) bool {
-	if obj == nil {
-		return false
-	}
-	check := func(s string) bool {
-		low := strings.ToLower(strings.TrimSpace(s))
-		if idx := strings.LastIndexByte(low, '/'); idx >= 0 {
-			low = low[idx+1:]
-		}
-		for _, w := range wanted {
-			if low == strings.ToLower(w) {
-				return true
-			}
-		}
-		return false
-	}
-	switch t := obj["@type"].(type) {
-	case string:
-		return check(t)
-	case []any:
-		for _, it := range t {
-			if s, ok := it.(string); ok && check(s) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func wave3MediaNameField(v any, maxLen int) string {
 	switch tv := v.(type) {
 	case string:
-		return SanitizeSchemaPlainField(wave3MediaCleanText(tv), maxLen)
+		return SanitizeSchemaPlainField(waveCommonCleanText(tv), maxLen)
 	case map[string]any:
 		return wave3MediaPlain(tv["name"], maxLen)
 	case []any:
@@ -946,26 +696,6 @@ func wave3MediaNameField(v any, maxLen int) string {
 	return ""
 }
 
-func wave3MediaExtractNextDataObj(rawHTML string) map[string]any {
-	if !strings.Contains(rawHTML, "__NEXT_DATA__") && !wave3MediaContainsASCIIFold(rawHTML, "__next_data__") {
-		return nil
-	}
-	m := wave3MediaRxNextData.FindStringSubmatch(rawHTML)
-	if len(m) < 2 {
-		return nil
-	}
-	raw := strings.TrimSpace(m[1])
-	if raw == "" || raw[0] != '{' {
-		return nil
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(raw))
-	if !ok {
-		return nil
-	}
-	obj, _ := parsed.(map[string]any)
-	return obj
-}
-
 func wave3MediaJoinNamesArray(arr []any, key string, limit int) []string {
 	var out []string
 	seen := make(map[string]bool)
@@ -975,7 +705,7 @@ func wave3MediaJoinNamesArray(arr []any, key string, limit int) []string {
 		}
 		switch tv := el.(type) {
 		case string:
-			if s := SanitizeSchemaPlainField(wave3MediaCleanText(tv), 100); s != "" && !seen[s] {
+			if s := SanitizeSchemaPlainField(waveCommonCleanText(tv), 100); s != "" && !seen[s] {
 				seen[s] = true
 				out = append(out, s)
 			}
@@ -1193,7 +923,7 @@ func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	var entity map[string]any
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "Movie", "TVSeries", "Person", "TVEpisode") {
+		if waveCommonHasJSONLDType(obj, "Movie", "TVSeries", "Person", "TVEpisode") {
 			entity = obj
 			break
 		}
@@ -1205,12 +935,12 @@ func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		}
 		return doc
 	}
-	title := wave3MediaExtractTitle(nil, rawHTML)
+	title := waveCommonExtractDocTitle(nil, rawHTML, &wave3MediaTitleOpts, true, false)
 	if title == "" && (strings.Contains(rawHTML, "<h1") || strings.Contains(rawHTML, "<H1") || strings.Contains(rawHTML, "<h2") || strings.Contains(rawHTML, "<H2")) {
 		d := ensureDoc()
-		title = wave3MediaExtractTitle(d, rawHTML)
+		title = waveCommonExtractDocTitle(d, rawHTML, &wave3MediaTitleOpts, true, false)
 		if title == "" && d != nil {
-			title = SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".title h2, section.header h2")), 240)
+			title = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".title h2, section.header h2")), 240)
 		}
 	}
 	if entity != nil {
@@ -1218,13 +948,13 @@ func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *Declarativ
 			title = n
 		}
 	}
-	if title == "" || wave3MediaIsGenericTitle(title) || wave3MediaIsNegativeTitle(title) {
+	if title == "" || waveCommonIsGenericTitle(title, &wave3MediaTitleOpts) || waveCommonIsNegativeTitle(title, &wave3MediaTitleOpts) {
 		return nil
 	}
 
 	var bullets []string
 	rec := map[string]any{"title": title}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	relDate := ""
 	var genres []string
 	var rating string
@@ -1247,18 +977,18 @@ func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	}
 
 	if d := ensureDoc(); d != nil {
-		if ov := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".overview p, .overview")), 1600); ov != "" {
+		if ov := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".overview p, .overview")), 1600); ov != "" {
 			desc = ov
 		}
-		if rel := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".facts .release")), 40); rel != "" && relDate == "" {
+		if rel := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".facts .release")), 40); rel != "" && relDate == "" {
 			relDate = rel
 		}
-		if rt := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".facts .runtime")), 32); rt != "" {
+		if rt := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".facts .runtime")), 32); rt != "" {
 			bullets = append(bullets, "- **Runtime**: "+escapeDeclMarkdownBrackets(rt))
 		}
 		if len(genres) == 0 {
 			for _, gNode := range d.Select(".facts .genres a", 8) {
-				if gn := SanitizeSchemaPlainField(wave3MediaCleanText(gNode.Text()), 48); gn != "" {
+				if gn := SanitizeSchemaPlainField(waveCommonCleanText(gNode.Text()), 48); gn != "" {
 					genres = append(genres, gn)
 				}
 			}
@@ -1420,7 +1150,7 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 		})
 	}
 
-	nextObj := wave3MediaExtractNextDataObj(rawHTML)
+	nextObj := waveCommonExtractNextDataObj(rawHTML)
 	var doc *HTMLDoc
 	if len(recs) == 0 {
 		doc = ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
@@ -1442,7 +1172,7 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 		}
 	}
 
-	title := wave3MediaExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	if title == "" {
 		if nextObj != nil {
 			if pp := wave3MediaNestedMap(nextObj, "props", "pageProps"); pp != nil {
@@ -1457,9 +1187,9 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 		title = "IMDb Non-Commercial Datasets"
 	}
 
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	if len(recs) == 0 && desc == "" && doc != nil {
-		desc = SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text("main p, article p")), 600)
+		desc = SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("main p, article p")), 600)
 	}
 	if len(recs) == 0 && desc == "" {
 		return nil
@@ -1697,13 +1427,13 @@ func wave3MediaExtractTVmazeHTML(rawHTML, baseURL, extractorID string) *Declarat
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	var tvObj map[string]any
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "TVSeries", "TVEpisode", "Person") {
+		if waveCommonHasJSONLDType(obj, "TVSeries", "TVEpisode", "Person") {
 			tvObj = obj
 			break
 		}
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := wave3MediaExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	if tvObj != nil {
 		if n := wave3MediaPlain(tvObj["name"], 240); n != "" {
 			title = n
@@ -1712,7 +1442,7 @@ func wave3MediaExtractTVmazeHTML(rawHTML, baseURL, extractorID string) *Declarat
 	if title == "" {
 		return nil
 	}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	var bullets []string
 	if tvObj != nil {
 		if d := wave3MediaPlain(tvObj["description"], 1600); d != "" {
@@ -1723,10 +1453,10 @@ func wave3MediaExtractTVmazeHTML(rawHTML, baseURL, extractorID string) *Declarat
 		}
 	}
 	if doc != nil {
-		if sum := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text("#general-info-panel p, .show-summary")), 1600); sum != "" && desc == "" {
+		if sum := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#general-info-panel p, .show-summary")), 1600); sum != "" && desc == "" {
 			desc = sum
 		}
-		if info := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text("#general-info-panel")), 600); info != "" && len(bullets) == 0 {
+		if info := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#general-info-panel")), 600); info != "" && len(bullets) == 0 {
 			bullets = append(bullets, "- **Info**: "+escapeDeclMarkdownBrackets(info))
 		}
 	}
@@ -2023,32 +1753,32 @@ func wave3MediaFormatCoverArtJSON(parsed any, origURL string) (*DeclarativeForma
 
 func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := wave3MediaExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	if title == "" {
 		return nil
 	}
 	var bullets []string
 	var rows [][]string
 	if doc != nil {
-		if sub := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".releaseheader .subheader, .artistheader .subheader")), 200); sub != "" {
+		if sub := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".releaseheader .subheader, .artistheader .subheader")), 200); sub != "" {
 			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(sub))
 		}
 		for _, tr := range doc.Select("table.tbl tbody tr", wave3MediaMaxRecords) {
 			tds := tr.Select("td", 6)
 			if len(tds) >= 2 {
-				pos := SanitizeSchemaPlainField(wave3MediaCleanText(tds[0].Text()), 16)
-				trk := SanitizeSchemaPlainField(wave3MediaCleanText(tds[1].Text()), 180)
+				pos := SanitizeSchemaPlainField(waveCommonCleanText(tds[0].Text()), 16)
+				trk := SanitizeSchemaPlainField(waveCommonCleanText(tds[1].Text()), 180)
 				if trk != "" {
 					dur := "-"
 					if len(tds) >= 3 {
-						dur = wave3MediaFirstNonEmpty(SanitizeSchemaPlainField(wave3MediaCleanText(tds[len(tds)-1].Text()), 24), "-")
+						dur = wave3MediaFirstNonEmpty(SanitizeSchemaPlainField(waveCommonCleanText(tds[len(tds)-1].Text()), 24), "-")
 					}
 					rows = append(rows, []string{wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(pos), "-"), escapeDeclMarkdownBrackets(trk), escapeDeclMarkdownBrackets(dur)})
 				}
 			}
 		}
 	}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	if len(bullets) == 0 && len(rows) == 0 && desc == "" {
 		return nil
 	}
@@ -2265,13 +1995,13 @@ func wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID string) *Declara
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	var musicObj map[string]any
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "MusicAlbum", "MusicRelease", "MusicGroup", "MusicRecording") {
+		if waveCommonHasJSONLDType(obj, "MusicAlbum", "MusicRelease", "MusicGroup", "MusicRecording") {
 			musicObj = obj
 			break
 		}
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := wave3MediaExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	if musicObj != nil {
 		if n := wave3MediaPlain(musicObj["name"], 240); n != "" {
 			title = n
@@ -2280,7 +2010,7 @@ func wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID string) *Declara
 	if title == "" {
 		return nil
 	}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	artist := ""
 	if musicObj != nil {
 		artist = wave3MediaNameField(musicObj["byArtist"], 140)
@@ -2449,43 +2179,6 @@ func wave3MediaFormatPodcastIndexJSON(parsed any, origURL string) (*DeclarativeF
 	return nil, false
 }
 
-func wave3MediaExtractPodcastIndexHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 12)
-	var podObj map[string]any
-	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "PodcastSeries", "PodcastEpisode") {
-			podObj = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := wave3MediaExtractTitle(doc, rawHTML)
-	if podObj != nil {
-		if n := wave3MediaPlain(podObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
-	if podObj != nil {
-		if d := wave3MediaPlain(podObj["description"], 1600); d != "" {
-			desc = d
-		}
-	}
-	if desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + escapeDeclPlainTextPreservingNewlines(desc),
-		Records:     []map[string]any{{"title": title}},
-	}
-}
-
 // ── #381 Spotify (`spotify_api_json`, `spotify_oembed_json`, `spotify_html`) ─────────────────────
 
 func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -2644,17 +2337,17 @@ func wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID string) *Declara
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	var spObj map[string]any
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "PodcastSeries", "PodcastEpisode", "MusicRecording", "MusicAlbum", "MusicGroup", "MusicPlaylist") {
+		if waveCommonHasJSONLDType(obj, "PodcastSeries", "PodcastEpisode", "MusicRecording", "MusicAlbum", "MusicGroup", "MusicPlaylist") {
 			spObj = obj
 			break
 		}
 	}
-	ogTitle := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "og:title"), 240)
-	ogType := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "og:type"), 64)
-	ogDesc := wave3MediaExtractMetaDesc(rawHTML)
-	musician := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "music:musician"), 160)
-	musicRelDate := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "music:release_date"), 32)
-	musicDur := SanitizeSchemaPlainField(wave3MediaExtractMetaBounded(rawHTML, "music:duration"), 24)
+	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
+	ogType := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:type"), 64)
+	ogDesc := waveCommonExtractMetaDesc(rawHTML)
+	musician := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:musician"), 160)
+	musicRelDate := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:release_date"), 32)
+	musicDur := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "music:duration"), 24)
 
 	if spObj == nil && ogTitle == "" {
 		return nil
@@ -2665,7 +2358,7 @@ func wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID string) *Declara
 			title = n
 		}
 	}
-	if title == "" || wave3MediaIsGenericTitle(title) || wave3MediaIsNegativeTitle(title) {
+	if title == "" || waveCommonIsGenericTitle(title, &wave3MediaTitleOpts) || waveCommonIsNegativeTitle(title, &wave3MediaTitleOpts) {
 		return nil
 	}
 
@@ -2964,9 +2657,9 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 	if doc == nil {
 		return nil
 	}
-	title := wave3MediaExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	if title == "" {
-		if hl := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".setlistHeadline")), 240); hl != "" {
+		if hl := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".setlistHeadline")), 240); hl != "" {
 			title = hl
 		}
 	}
@@ -2983,7 +2676,7 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 			if len(songs) >= wave3MediaMaxRecords {
 				break
 			}
-			s := SanitizeSchemaPlainField(wave3MediaCleanText(sn.Text()), 160)
+			s := SanitizeSchemaPlainField(waveCommonCleanText(sn.Text()), 160)
 			if s == "" {
 				continue
 			}
@@ -2991,11 +2684,11 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 			rows = append(rows, []string{strconv.Itoa(len(songs)), escapeDeclMarkdownBrackets(s)})
 		}
 		if len(songs) > 0 {
-			headline := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".setlistHeadline")), 240)
+			headline := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".setlistHeadline")), 240)
 			if headline != "" {
 				title = headline
 			}
-			dateText := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".dateBlock")), 48)
+			dateText := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".dateBlock")), 48)
 			var bullets []string
 			if dateText != "" {
 				bullets = append(bullets, "- **Date**: "+escapeDeclMarkdownBrackets(dateText))
@@ -3015,13 +2708,13 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 	}
 
 	// Last.fm SSR HTML fallback
-	desc := wave3MediaExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	var bullets []string
-	if lfmTitle := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".header-new-title")), 200); lfmTitle != "" {
+	if lfmTitle := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".header-new-title")), 200); lfmTitle != "" {
 		title = lfmTitle
 	}
 	for _, row := range doc.Select(".chartlist-name", 15) {
-		if tn := SanitizeSchemaPlainField(wave3MediaCleanText(row.Text()), 140); tn != "" {
+		if tn := SanitizeSchemaPlainField(waveCommonCleanText(row.Text()), 140); tn != "" {
 			bullets = append(bullets, "- "+escapeDeclMarkdownBrackets(tn))
 		}
 	}
@@ -3271,19 +2964,19 @@ func wave3MediaExtractSteamStoreHTML(rawHTML, baseURL, extractorID string) *Decl
 	if doc == nil {
 		return nil
 	}
-	title := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text("#appHubAppName, .apphub_AppName")), 240)
+	title := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#appHubAppName, .apphub_AppName")), 240)
 	if title == "" {
-		title = wave3MediaExtractTitle(doc, rawHTML)
+		title = waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
 	}
 	if title == "" {
 		return nil
 	}
-	desc := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".game_description_snippet")), 1200)
+	desc := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".game_description_snippet")), 1200)
 	if desc == "" {
-		desc = wave3MediaExtractMetaDesc(rawHTML)
+		desc = waveCommonExtractMetaDesc(rawHTML)
 	}
-	price := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".game_purchase_price, .discount_final_price")), 48)
-	relDate := SanitizeSchemaPlainField(wave3MediaCleanText(doc.Text(".release_date .date")), 48)
+	price := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".game_purchase_price, .discount_final_price")), 48)
+	relDate := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".release_date .date")), 48)
 
 	var bullets []string
 	if price != "" {
@@ -3343,7 +3036,7 @@ func wave3MediaFormatIGDBJSON(parsed any, origURL string) (*DeclarativeFormatted
 			break
 		}
 		m, okM := rawIt.(map[string]any)
-		if !okM || wave3MediaIsGenericJSONError(m) {
+		if !okM || waveCommonIsJSONError(m, &wave3MediaJSONErrOpts) {
 			continue
 		}
 		name := wave3MediaPlain(m["name"], 240)
@@ -3444,50 +3137,13 @@ func wave3MediaFormatIGDBJSON(parsed any, origURL string) (*DeclarativeFormatted
 	}, true
 }
 
-func wave3MediaExtractIGDBHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 12)
-	var gameObj map[string]any
-	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "VideoGame") {
-			gameObj = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := wave3MediaExtractTitle(doc, rawHTML)
-	if gameObj != nil {
-		if n := wave3MediaPlain(gameObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	desc := wave3MediaExtractMetaDesc(rawHTML)
-	if gameObj != nil {
-		if d := wave3MediaPlain(gameObj["description"], 1600); d != "" {
-			desc = d
-		}
-	}
-	if desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + escapeDeclPlainTextPreservingNewlines(desc),
-		Records:     []map[string]any{{"title": title}},
-	}
-}
-
 // ── #385 Bandcamp (`bandcamp_html`) ──────────────────────────────────────────────────────────────
 
 func wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	var ldMusic map[string]any
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "MusicAlbum", "MusicRecording") {
+		if waveCommonHasJSONLDType(obj, "MusicAlbum", "MusicRecording") {
 			ldMusic = obj
 			break
 		}
@@ -3627,7 +3283,7 @@ func wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID string) *Declar
 	if len(tags) == 0 && strings.Contains(rawHTML, "tag") {
 		if d := ensureDoc(); d != nil {
 			for _, tn := range d.Select(".tralbum-tags .tag, a.tag", 12) {
-				if ts := SanitizeSchemaPlainField(wave3MediaCleanText(tn.Text()), 48); ts != "" {
+				if ts := SanitizeSchemaPlainField(waveCommonCleanText(tn.Text()), 48); ts != "" {
 					tags = append(tags, ts)
 				}
 			}
@@ -3635,7 +3291,7 @@ func wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID string) *Declar
 	}
 
 	if title == "" {
-		title = wave3MediaExtractTitle(ensureDoc(), rawHTML)
+		title = waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3MediaTitleOpts, true, false)
 	}
 	if title == "" {
 		return nil
@@ -3694,7 +3350,7 @@ func wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID string) *Declar
 // ── #386 Genius, AZLyrics, Musixmatch & SongMeanings (`genius_lyrics_html`) ──────────────────────
 
 func wave3MediaExtractGeniusPreloaded(rawHTML string) map[string]any {
-	if !wave3MediaContainsASCIIFold(rawHTML, "__preloaded_state__") {
+	if indexFoldASCIIExtract(rawHTML, "__preloaded_state__") < 0 {
 		return nil
 	}
 	if m := wave3MediaRxPreloadedParse.FindStringSubmatch(rawHTML); len(m) >= 2 {
@@ -3737,7 +3393,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
 	for _, obj := range ldObjs {
-		if wave3MediaHasSchemaType(obj, "MusicRecording", "CreativeWork") {
+		if waveCommonHasJSONLDType(obj, "MusicRecording", "CreativeWork") {
 			if t := wave3MediaPlain(obj["name"], 220); t != "" && title == "" {
 				title = t
 			}
@@ -3765,7 +3421,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 	}
 
 	// 1. AZLyrics comment-anchored unclassed <div>
-	if strings.Contains(urlLower, "azlyrics.com") || wave3MediaContainsASCIIFold(rawHTML, "azlyrics.com content") {
+	if strings.Contains(urlLower, "azlyrics.com") || (indexFoldASCIIExtract(rawHTML, "azlyrics.com content") >= 0) {
 		searchSlice := rawHTML
 		if idx := indexFoldASCIIExtract(rawHTML, "azlyrics.com content"); idx >= 0 {
 			start := idx - 256
@@ -3793,18 +3449,18 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 			}
 		}
 		if d := ensureDoc(); d != nil {
-			if h := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".lyricsh h2, .lyricsh b")), 140); h != "" && artist == "" {
+			if h := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".lyricsh h2, .lyricsh b")), 140); h != "" && artist == "" {
 				artist = strings.TrimSuffix(h, " Lyrics")
 			}
-			if al := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".songinalbum_title b, .album-panel .album-title")), 160); al != "" && album == "" {
+			if al := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".songinalbum_title b, .album-panel .album-title")), 160); al != "" && album == "" {
 				album = strings.Trim(al, `"`)
 			}
-			if bTitle := SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".ringtone + b, div.col-xs-12 > b")), 200); bTitle != "" && title == "" {
+			if bTitle := SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".ringtone + b, div.col-xs-12 > b")), 200); bTitle != "" && title == "" {
 				title = strings.Trim(bTitle, `"`)
 			}
 		}
 		if title == "" {
-			if rawT := wave3MediaExtractTitleBounded(rawHTML); rawT != "" {
+			if rawT := waveCommonExtractTitleBounded(rawHTML); rawT != "" {
 				cleanT := wave3MediaRxAZTitleClean.ReplaceAllString(rawT, "")
 				if parts := strings.SplitN(cleanT, " - ", 2); len(parts) == 2 {
 					if artist == "" {
@@ -3819,7 +3475,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 	}
 
 	// 2. Genius (`[data-lyrics-container="true"]` + `__PRELOADED_STATE__`)
-	if strings.Contains(urlLower, "genius.com") || wave3MediaContainsASCIIFold(rawHTML, "data-lyrics-container") || wave3MediaContainsASCIIFold(rawHTML, "__preloaded_state__") {
+	if strings.Contains(urlLower, "genius.com") || (indexFoldASCIIExtract(rawHTML, "data-lyrics-container") >= 0) || (indexFoldASCIIExtract(rawHTML, "__preloaded_state__") >= 0) {
 		if d := ensureDoc(); d != nil {
 			containers := d.Select(`[data-lyrics-container="true"]`, 16)
 			if len(containers) > 0 {
@@ -3838,10 +3494,10 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 				}
 			}
 			if title == "" {
-				title = SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(`[class*="SongHeader"][class*="Title"], h1[class*="SongHeader"], h1`)), 220)
+				title = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(`[class*="SongHeader"][class*="Title"], h1[class*="SongHeader"], h1`)), 220)
 			}
 			if artist == "" {
-				artist = SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(`[class*="HeaderArtistAndTracklist"] a, [class*="SongHeader"] a[href*="/artists/"]`)), 160)
+				artist = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(`[class*="HeaderArtistAndTracklist"] a, [class*="SongHeader"] a[href*="/artists/"]`)), 160)
 			}
 		}
 		if pre := wave3MediaExtractGeniusPreloaded(rawHTML); pre != nil {
@@ -3913,7 +3569,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 		}
 		if d := ensureDoc(); d != nil && len(annotations) == 0 {
 			for _, an := range d.Select(`[class*="Annotation__Container"], [class*="SongDescription__Container"]`, 6) {
-				if txt := SanitizeSchemaPlainField(wave3MediaCleanText(an.Text()), 360); txt != "" {
+				if txt := SanitizeSchemaPlainField(waveCommonCleanText(an.Text()), 360); txt != "" {
 					annotations = append(annotations, txt)
 				}
 			}
@@ -3921,8 +3577,8 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 	}
 
 	// 3. Musixmatch (`__NEXT_DATA__` / `.mxm-lyrics__content` / `span.lyrics__content__ok`)
-	if strings.Contains(urlLower, "musixmatch.com") || wave3MediaContainsASCIIFold(rawHTML, "mxm-lyrics") || wave3MediaContainsASCIIFold(rawHTML, "lyrics__content__ok") {
-		if nextObj := wave3MediaExtractNextDataObj(rawHTML); nextObj != nil {
+	if strings.Contains(urlLower, "musixmatch.com") || (indexFoldASCIIExtract(rawHTML, "mxm-lyrics") >= 0) || (indexFoldASCIIExtract(rawHTML, "lyrics__content__ok") >= 0) {
+		if nextObj := waveCommonExtractNextDataObj(rawHTML); nextObj != nil {
 			if dataObj := wave3MediaNestedMap(nextObj, "props", "pageProps", "data", "trackInfo", "data"); dataObj != nil {
 				if trk := wave3MediaNestedMap(dataObj, "track"); trk != nil {
 					if t := wave3MediaPlain(trk["name"], 220); t != "" && title == "" {
@@ -3958,17 +3614,17 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 					lyrics = strings.Join(parts, "\n")
 				}
 				if title == "" {
-					title = SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".mxm-track-title__track, h1")), 220)
+					title = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".mxm-track-title__track, h1")), 220)
 				}
 				if artist == "" {
-					artist = SanitizeSchemaPlainField(wave3MediaCleanText(d.Text(".mxm-track-title__artist")), 160)
+					artist = SanitizeSchemaPlainField(waveCommonCleanText(d.Text(".mxm-track-title__artist")), 160)
 				}
 			}
 		}
 	}
 
 	// 4. SongMeanings (`textarea[name="editLyricsBody"]`, `.lyric-box`, `#lyrics-body`, meanings/comments)
-	if strings.Contains(urlLower, "songmeanings.com") || wave3MediaContainsASCIIFold(rawHTML, "editlyricsbody") || wave3MediaContainsASCIIFold(rawHTML, "lyric-box") {
+	if strings.Contains(urlLower, "songmeanings.com") || (indexFoldASCIIExtract(rawHTML, "editlyricsbody") >= 0) || (indexFoldASCIIExtract(rawHTML, "lyric-box") >= 0) {
 		if d := ensureDoc(); d != nil {
 			if lyrics == "" {
 				if ta := d.First(`textarea[name="editLyricsBody"], #editLyricsBody`); ta != nil {
@@ -3991,7 +3647,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 				}
 			}
 			for _, cm := range d.Select(`.comment-body, .meaning-body, #comments .text`, 8) {
-				if txt := SanitizeSchemaPlainField(wave3MediaCleanText(cm.Text()), 360); txt != "" {
+				if txt := SanitizeSchemaPlainField(waveCommonCleanText(cm.Text()), 360); txt != "" {
 					annotations = append(annotations, txt)
 				}
 			}
@@ -3999,7 +3655,7 @@ func wave3MediaExtractGeniusLyricsHTML(rawHTML, probeLower, baseURL, urlLower, e
 	}
 
 	if title == "" {
-		rawT := wave3MediaExtractTitle(ensureDoc(), rawHTML)
+		rawT := waveCommonExtractDocTitle(ensureDoc(), rawHTML, &wave3MediaTitleOpts, true, false)
 		rawT = wave3MediaRxGeniusTitleDash.ReplaceAllString(rawT, "")
 		title = SanitizeSchemaPlainField(rawT, 220)
 	}

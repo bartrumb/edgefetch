@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"net/url"
 	"sort"
 	"strconv"
@@ -19,15 +18,31 @@ const (
 )
 
 var (
-	wave2cIpRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+rejected|missing\s+key|invalid\s+(?:api\s+)?key|attention\s+required|just\s+a\s+moment|smithsonian\s+request\s+verification|human\s+verification)(?:\b|$)`)
-	wave2cIpRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|503\s+service)`)
-	wave2cIpRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:403|404|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:403|404|500|502|503|http\s+\d{3})\s+error|error\s+(?:403|404|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave2cIpRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|copyright\s+public\s+records\s+system|national\s+archives\s+nextgen\s+catalog|uspto|patent\s+public\s+search|dpla)$`)
-	wave2cIpRxISODate       = newLazyRegexp(`^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)`)
-	wave2cIpRxYearMonth     = newLazyRegexp(`^(\d{4})-(0[1-9]|1[0-2])$`)
-	wave2cIpRxYearOnly      = newLazyRegexp(`^(1[6-9]\d{2}|20\d{2}|2100)$`)
-	wave2cIpRxSlashDate     = newLazyRegexp(`^(\d{1,2})/(\d{1,2})/(\d{4})$`)
-	wave2cIpRxCompactYMD    = newLazyRegexp(`^(\d{4})(\d{2})(\d{2})$`)
+	wave2cIpRxYearMonth = newLazyRegexp(`^(\d{4})-(0[1-9]|1[0-2])$`)
+	wave2cIpRxYearOnly  = newLazyRegexp(`^(1[6-9]\d{2}|20\d{2}|2100)$`)
+
+	wave2cIpNegShellOpts = waveNegativeShellOpts{
+		Title: waveNegativeTitleOpts{
+			ExtraNotFoundWordTokens: []string{"missing key", "invalid key", "invalid api key", "smithsonian request verification"},
+			ExtraGenericTitles: []string{
+				"search", "copyright public records system",
+				"national archives nextgen catalog", "uspto",
+				"patent public search", "dpla",
+			},
+		},
+		HardBodyMarkers: []string{
+			"<title>error 403 forbidden</title>", "the requested url was rejected",
+			"smithsonian request verification", "x-amzn-waf-action", "challenge.js", "invalid api key",
+		},
+		CheckAppRootPrefix:   true,
+		ExtraSPAShellMarkers: []string{`<div class="layout"></div>`, `<div class="layout">`},
+		SPAShellMaxBytes:     32768,
+	}
+	wave2cIpJSONErrorOpts = waveJSONErrorOpts{
+		CheckUnboundedDetail: true,
+		CheckMessageMaxKeys:  -1,
+	}
+	wave2cIpFinalizeOpts    = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
 	wave2cIpRxMonthTextDate = newLazyRegexp(`(?i)^([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s*(\d{4})$`)
 	wave2cIpRxDigits        = newLazyRegexp(`^\d{1,16}$`)
 	wave2cIpRxISBN10        = newLazyRegexp(`^\d{9}[\dX]$`)
@@ -75,7 +90,7 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 		if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 			return nil, false
 		}
-		return wave2cIpFinalizeDoc(doc), true
+		return waveCommonFinalizeDoc(doc, wave2cIpFinalizeOpts), true
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmedBytes)
 	if !ok || parsed == nil {
@@ -102,7 +117,7 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave2cIpFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave2cIpFinalizeOpts), true
 }
 
 // FormatWave2cIpArchivesJSONMode formats a Group C JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -180,7 +195,7 @@ func wave2cIpArchivesRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extra
 	if !IsWave2cIpArchivesHTMLMode(mode) || ctx == nil || ctx.rawHTML == "" || strings.IndexByte(ctx.rawHTML, '>') < 0 {
 		return nil
 	}
-	if wave2cIpHasNegativeShell(ctx.rawHTML, ctx.baseURL) {
+	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2cIpNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -280,7 +295,7 @@ func wave2cIpNormalizeDate(raw string) string {
 	if s == "" {
 		return ""
 	}
-	if wave2cIpRxISODate.MatchString(s) {
+	if _, ok := waveCommonMatchISODatePrefix(s, false); ok {
 		day := s[:10]
 		if day == "0001-01-01" || day == "9999-12-31" {
 			return ""
@@ -290,10 +305,10 @@ func wave2cIpNormalizeDate(raw string) string {
 		}
 		return ""
 	}
-	if m := wave2cIpRxSlashDate.FindStringSubmatch(s); len(m) == 4 {
-		mo, _ := strconv.Atoi(m[1])
-		dy, _ := strconv.Atoi(m[2])
-		yr, _ := strconv.Atoi(m[3])
+	if mm, dd, yyyy, _, ok := waveCommonParseUSSlashDate(s, false); ok {
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
+		yr, _ := strconv.Atoi(yyyy)
 		if yr >= 1600 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -302,10 +317,10 @@ func wave2cIpNormalizeDate(raw string) string {
 		}
 		return ""
 	}
-	if m := wave2cIpRxCompactYMD.FindStringSubmatch(s); len(m) == 4 {
-		yr, _ := strconv.Atoi(m[1])
-		mo, _ := strconv.Atoi(m[2])
-		dy, _ := strconv.Atoi(m[3])
+	if yyyy, mm, dd, ok := waveCommonParseCompactYMD(s); ok {
+		yr, _ := strconv.Atoi(yyyy)
+		mo, _ := strconv.Atoi(mm)
+		dy, _ := strconv.Atoi(dd)
 		if yr >= 1600 && yr <= 2100 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
 			cand := fmt.Sprintf("%04d-%02d-%02d", yr, mo, dy)
 			if _, err := time.Parse("2006-01-02", cand); err == nil {
@@ -434,54 +449,6 @@ func wave2cIpValidateCopyrightNum(raw string) string {
 	return ""
 }
 
-func wave2cIpIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	if msg := strings.ToLower(strings.TrimSpace(jsonScalarToString(obj["message"]))); msg == "unauthorized" ||
-		strings.Contains(msg, "invalid api key") ||
-		strings.Contains(msg, "missing authentication") ||
-		strings.Contains(msg, "forbidden") ||
-		strings.Contains(msg, "not found") {
-		return true
-	}
-	if detail := strings.TrimSpace(jsonScalarToString(obj["detail"])); detail != "" {
-		return true
-	}
-	if st, okSt := wave2cIpParseInt(obj["status"]); okSt && st >= 400 {
-		return true
-	}
-	if code, okCode := wave2cIpParseInt(obj["code"]); okCode && code >= 400 {
-		return true
-	}
-	return false
-}
-
 func wave2cIpJoinStringList(v any, maxItems int, maxItemLen int) string {
 	switch tv := v.(type) {
 	case string:
@@ -525,34 +492,11 @@ func wave2cIpJoinStringList(v any, maxItems int, maxItemLen int) string {
 	}
 }
 
-func wave2cIpFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeSchemaPlainField(doc.PublishedTime, 64)
-	doc.Markdown = SanitizeScrapedMarkdown(doc.Markdown)
-	if len(doc.Links) > 0 {
-		cleanLinks := make([]string, 0, len(doc.Links))
-		seen := make(map[string]bool, len(doc.Links))
-		for _, lk := range doc.Links {
-			if u := SanitizeSchemaHTTPSURL(lk, ""); u != "" && !seen[u] {
-				seen[u] = true
-				cleanLinks = append(cleanLinks, u)
-			}
-		}
-		doc.Links = cleanLinks
-	}
-	return doc
-}
-
 // ── #121 USPTO PatentsView & ODP JSON Formatter ───────────────────────────────────────────────────
 
 func wave2cIpFormatPatentsViewJSON(parsed any, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -808,7 +752,7 @@ func wave2cIpFormatPatentsViewJSON(parsed any, _ map[string]string, origURL stri
 
 func wave2cIpFormatTsdrJSON(parsed any, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -952,7 +896,7 @@ func wave2cIpFormatTsdrJSON(parsed any, _ map[string]string, origURL string) (*D
 
 func wave2cIpFormatCopyrightOfficeJSON(parsed any, _ string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 	dataArr, okData := obj["data"].([]any)
@@ -1216,7 +1160,7 @@ func wave2cIpLocEnvHasError(env *wave2cIpLocEnvelopeSlim) bool {
 	if env.Code != nil {
 		errObj["code"] = env.Code
 	}
-	return wave2cIpIsGenericJSONError(errObj)
+	return waveCommonIsJSONError(errObj, &wave2cIpJSONErrorOpts)
 }
 
 func wave2cIpFormatLocOrChroniclingSlim(mode string, raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -1543,7 +1487,7 @@ func wave2cIpFormatLocOrChroniclingSlim(mode string, raw []byte, origURL string)
 
 func wave2cIpFormatLocGovJSON(parsed any, origURL string, source string, defaultHeading string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1756,7 +1700,7 @@ func wave2cIpFirstNonEmptyVal(a, b any) any {
 
 func wave2cIpFormatNationalArchivesJSON(parsed any, _ string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1899,7 +1843,7 @@ func wave2cIpFormatNationalArchivesJSON(parsed any, _ string) (*DeclarativeForma
 
 func wave2cIpFormatDplaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2047,7 +1991,7 @@ func wave2cIpFormatDplaJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 
 func wave2cIpFormatSmithsonianJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 	if rc, okRC := wave2cIpParseInt(obj["responseCode"]); okRC && rc != 1 {
@@ -2204,7 +2148,7 @@ func wave2cIpSmithsonianFreetextFirst(v any) string {
 
 func wave2cIpFormatHathiTrustJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cIpIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -2420,105 +2364,6 @@ func wave2cIpFormatHathiTrustJSON(parsed any, origURL string) (*DeclarativeForma
 
 // ── Group C HTML Fallback Extractors & Negative Guards ────────────────────────────────────────────
 
-func wave2cIpHasNegativeURL(baseURL string) bool {
-	uLower := strings.ToLower(strings.TrimSpace(baseURL))
-	if uLower == "" {
-		return false
-	}
-	if strings.Contains(uLower, "/404") ||
-		strings.Contains(uLower, "/not-found") ||
-		strings.Contains(uLower, "/maintenance") ||
-		strings.Contains(uLower, "error=true") {
-		return true
-	}
-	pathOnly := uLower
-	if schemeIdx := strings.Index(pathOnly, "://"); schemeIdx >= 0 {
-		rest := pathOnly[schemeIdx+3:]
-		if slashIdx := strings.IndexByte(rest, '/'); slashIdx >= 0 {
-			pathOnly = rest[slashIdx:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm")
-}
-
-func wave2cIpIsNegativeTitle(title string) bool {
-	if title == "" {
-		return false
-	}
-	return wave2cIpRxNotFoundTitle.MatchString(title) ||
-		wave2cIpRxMaintTitle.MatchString(title) ||
-		wave2cIpRxErrorTitle.MatchString(title)
-}
-
-func wave2cIpExtractTitleQuick(probe string) string {
-	src := probe
-	if strings.Contains(src, "<!--") {
-		src = stripHtmlCommentsLinearGo(src, false)
-	}
-	open, ok := findOpenTagLinearDeclHTML(src, "title", nil, 0)
-	if !ok {
-		return ""
-	}
-	cStart, _, cOk := findCloseTagLinearDeclHTML(src, "title", open.openEnd)
-	if !cOk || cStart < open.openEnd || cStart-open.openEnd > 512 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(src[open.openEnd:cStart]), 256)
-}
-
-func wave2cIpHasNegativeShell(rawHTML, baseURL string) bool {
-	if len(rawHTML) == 0 || wave2cIpHasNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	if indexFoldASCIIExtract(probe, "cf-browser-verification") >= 0 ||
-		indexFoldASCIIExtract(probe, "challenge-platform") >= 0 ||
-		indexFoldASCIIExtract(probe, "errors.edgesuite.net") >= 0 ||
-		indexFoldASCIIExtract(probe, "<title>access denied</title>") >= 0 ||
-		indexFoldASCIIExtract(probe, "<title>error 403 forbidden</title>") >= 0 ||
-		indexFoldASCIIExtract(probe, "you don't have permission to access") >= 0 ||
-		indexFoldASCIIExtract(probe, "the requested url was rejected") >= 0 ||
-		indexFoldASCIIExtract(probe, "attention required! | cloudflare") >= 0 ||
-		indexFoldASCIIExtract(probe, "smithsonian request verification") >= 0 ||
-		indexFoldASCIIExtract(probe, "x-amzn-waf-action") >= 0 ||
-		indexFoldASCIIExtract(probe, "challenge.js") >= 0 ||
-		indexFoldASCIIExtract(probe, "invalid api key") >= 0 {
-		return true
-	}
-	if title := wave2cIpExtractTitleQuick(probe); wave2cIpIsNegativeTitle(title) {
-		return true
-	}
-	// Empty SPA shell guard (React/Next/Vue/Angular/USPTO PPUBS `<div class="layout">`)
-	hasStructuralContent := indexFoldASCIIExtract(probe, "<article") >= 0 ||
-		indexFoldASCIIExtract(probe, "<table") >= 0 ||
-		indexFoldASCIIExtract(probe, "<h1") >= 0 ||
-		indexFoldASCIIExtract(probe, "application/ld+json") >= 0
-	if !hasStructuralContent &&
-		(indexFoldASCIIExtract(probe, `<div id="root"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="app"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div id="__next"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<app-root></app-root>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<app-root>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div class="layout"></div>`) >= 0 ||
-			indexFoldASCIIExtract(probe, `<div class="layout">`) >= 0) {
-		if len(rawHTML) < 32768 {
-			return true
-		}
-	}
-	return false
-}
-
 func wave2cIpExtractTsdrHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cIpArchivesMaxHTMLBytes)
 	if doc == nil {
@@ -2563,7 +2408,7 @@ func wave2cIpExtractTsdrHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 	} else if title == "" && regNum != "" {
 		title = "USPTO Trademark RN " + regNum
 	}
-	if title == "" || wave2cIpIsNegativeTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cIpNegShellOpts.Title) {
 		return nil
 	}
 
@@ -2633,55 +2478,6 @@ func wave2cIpExtractPpubsHTML(rawHTML, baseURL, extractorID string) *Declarative
 	return wave2cIpExtractSpaGuardedGovHTML(rawHTML, baseURL, extractorID, "uspto-ppubs")
 }
 
-func wave2cIpExtractTableBlock(doc *HTMLDoc) (string, int) {
-	if doc == nil {
-		return "", 0
-	}
-	rows := doc.TableRows("table")
-	if len(rows) < 2 {
-		return "", 0
-	}
-	headers := rows[0]
-	if len(headers) == 0 {
-		return "", 0
-	}
-	cols := len(headers)
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(headers[i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < wave2cIpArchivesMaxRecords; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-				if dr[c] != "" {
-					nonEmpty = true
-				}
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", 0
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), len(dataRows)
-}
-
 func wave2cIpExtractSpaGuardedGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cIpArchivesMaxHTMLBytes)
 	if doc == nil {
@@ -2711,7 +2507,7 @@ func wave2cIpExtractSpaGuardedGovHTML(rawHTML, baseURL, extractorID, source stri
 	}
 
 	title := wave2cIpFirstNonEmpty(ldTitle, h1, ogTitle, pageTitle)
-	if title == "" || wave2cIpIsNegativeTitle(title) || wave2cIpRxGenericTitle.MatchString(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave2cIpNegShellOpts.Title) || waveCommonIsGenericTitle(title, &wave2cIpNegShellOpts.Title) {
 		return nil
 	}
 
@@ -2749,7 +2545,7 @@ func wave2cIpExtractSpaGuardedGovHTML(rawHTML, baseURL, extractorID, source stri
 			break
 		}
 	}
-	tableMD, _ := wave2cIpExtractTableBlock(doc)
+	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave2cIpArchivesMaxRecords, false)
 
 	// Require genuine extracted content (never return empty shell with only a <title>)
 	if desc == "" && len(bullets) == 0 && len(paras) == 0 && tableMD == "" {

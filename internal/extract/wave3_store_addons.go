@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
 	"net/url"
 	"strconv"
@@ -18,13 +17,6 @@ const (
 )
 
 var (
-	wave3StoreRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|tracking\s+not\s+found|shipment\s+not\s+found|article\s+not\s+found|product\s+not\s+found)(?:\b|$)`)
-	wave3StoreRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3StoreRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3StoreRxGenericHead   = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|menu|navigation|route\s+tracking)$`)
-	wave3StoreRxCurrency3     = newLazyRegexp(`^[A-Z]{3}$`)
-	wave3StoreRxISODate       = newLazyRegexp(`^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}| \d{2}:\d{2})`)
-	wave3StoreRxSpace         = newLazyRegexp(`[ \t\r\n]+`)
 	wave3StoreRxKlaviyoCID    = newLazyRegexp(`(?i)(?:static\.klaviyo\.com/onsite/js/(?:([A-Za-z0-9]{4,16})/klaviyo\.js|klaviyo\.js\?company_id=([A-Za-z0-9]{4,16}))|[?&]company_id=([A-Za-z0-9]{4,16})|_learnq\.push\(\s*\[\s*['"]account['"]\s*,\s*['"]([A-Za-z0-9]{4,16})['"])`)
 	wave3StoreRxKlaviyoFormID = newLazyRegexp(`(?i)(?:data-klaviyo-form-id\s*=\s*["']([A-Za-z0-9]{4,16})["']|klaviyo-form-([A-Za-z0-9]{4,16}))`)
 	wave3StoreRxAttentiveTag  = newLazyRegexp(`(?i)https?://cdn\.attn\.tv/([a-z0-9_-]{2,64})/dtag\.js`)
@@ -36,12 +28,79 @@ var (
 )
 
 // registerBuiltinHTMLModesWave3StoreAddons registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+
+var wave3StoreTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"forbidden", "tracking not found", "shipment not found",
+		"article not found", "product not found",
+	},
+	ExtraGenericTitles: []string{
+		"search", "menu", "navigation", "route tracking",
+	},
+}
+
+var wave3StoreNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectStoreSegments: true,
+	},
+	Title:            wave3StoreTitleOpts,
+	CheckH1Negative:  true,
+	SPAShellMaxBytes: -1,
+	HardBodyMarkers: []string{
+		"cf-mitigated", "cdn-cgi/challenge-platform",
+		"checking your browser before accessing",
+		"enable javascript and cookies to continue",
+		"ddos-guard", "px-captcha",
+	},
+	CustomCheck: func(_, _, low, _, _ string, _ bool) bool {
+		doc := ParseHTMLDoc(low, 64*1024)
+		title := strings.TrimSpace(doc.Text("title"))
+		h1 := strings.TrimSpace(doc.Text("h1"))
+		if waveCommonIsNegativeTitle(title, &wave3StoreTitleOpts) || waveCommonIsNegativeTitle(h1, &wave3StoreTitleOpts) {
+			return true
+		}
+		bodyText := waveCommonCleanText(doc.Text("body"))
+		if strings.Contains(low, "scheduled maintenance") || strings.Contains(low, "down for maintenance") || strings.Contains(low, "temporarily unavailable") {
+			if len(bodyText) < 800 {
+				return true
+			}
+		}
+		if len(bodyText) < 120 &&
+			!strings.Contains(low, "__next_data__") &&
+			!strings.Contains(low, "__remixcontext") &&
+			!strings.Contains(low, "selling_plan") &&
+			!strings.Contains(low, "ld+json") &&
+			!strings.Contains(low, "klaviyo") &&
+			!strings.Contains(low, "attn.tv") {
+			if strings.Contains(low, `id="root"`) || strings.Contains(low, `id='root'`) ||
+				strings.Contains(low, `id="app"`) || strings.Contains(low, `id='app'`) ||
+				strings.Contains(low, `id="__next"`) || strings.Contains(low, `id="__nuxt"`) ||
+				waveCommonIsGenericTitle(title, &wave3StoreTitleOpts) {
+				return true
+			}
+		}
+		return false
+	},
+}
+
+var wave3StoreJSONErrOpts = waveJSONErrorOpts{
+	CheckStatusFailWords: true,
+}
+
+var wave3StoreFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3StoreMaxRecords}
+
 func registerBuiltinHTMLModesWave3StoreAddons() {
+	for _, mode := range []string{
+		"shopify_filter_apps_html",
+		"rebuy_searchanise_html",
+	} {
+		registerExternalHTMLModeLazyBuiltin(mode, func(_, _ string, _ func() string, _ string) *DeclarativePostFetchResult {
+			return runCompanionNoOpHTML()
+		})
+	}
 	for _, mode := range []string{
 		"shopify_hydrogen_html",
 		"recharge_bold_subscriptions_html",
-		"shopify_filter_apps_html",
-		"rebuy_searchanise_html",
 		"aftership_tracking_html",
 		"branded_tracking_pack_html",
 		"gorgias_reamaze_html",
@@ -138,11 +197,8 @@ func wave3StoreMatchesModePrefilter(mode, rawHTML string) bool {
 // Wave3StoreAddonsRunHTML executes a Category I Store Add-Ons HTML extractor (#263-#270).
 // Companion-only modes (#265, #266) always return nil so they never preempt shopify_html.
 func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	switch mode {
-	case "shopify_filter_apps_html", "rebuy_searchanise_html":
-		// Companion-only page-key modes return nil in HTML extraction so they never preempt
-		// shopify_html in alphabetical reg.universal order or block Tier 1A/1B auto-twins.
-		return nil
+	if mode == "shopify_filter_apps_html" || mode == "rebuy_searchanise_html" {
+		return runCompanionNoOpHTML()
 	}
 	if !IsWave3StoreAddonsHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
@@ -157,7 +213,7 @@ func Wave3StoreAddonsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 	if !wave3StoreMatchesModePrefilter(mode, rawHTML) {
 		return nil
 	}
-	if wave3StoreHasNegativeShell(rawHTML, baseURL) {
+	if waveCommonHasNegativeShell(mode, rawHTML, "", baseURL, &wave3StoreNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -226,7 +282,7 @@ func FormatWave3StoreAddonsJSONDoc(mode string, raw []byte, params map[string]st
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3StoreFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3StoreFinalizeOpts), true
 }
 
 // FormatWave3StoreAddonsJSONMode formats a Category I JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -244,39 +300,7 @@ func FormatWave3StoreAddonsJSONMode(mode string, raw []byte, params map[string]s
 
 // ── Shared Hygiene & Validation Helpers ─────────────────────────────────────────────────────────
 
-func wave3StoreIntPtr(v int) *int    { return &v }
-func wave3StoreBoolPtr(v bool) *bool { return &v }
-
-func wave3StoreFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3StoreMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3StoreIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3StoreMaxRecords]
-		doc.Returned = wave3StoreIntPtr(len(doc.Records))
-		doc.Truncated = wave3StoreBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
-func wave3StoreCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	s = stdhtml.UnescapeString(s)
-	s = stripTagsInlineLinear(s)
-	s = wave3StoreRxSpace.ReplaceAllString(s, " ")
-	return strings.TrimSpace(s)
-}
+func wave3StoreIntPtr(v int) *int { return &v }
 
 func wave3StorePlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(v, maxLen)
@@ -331,7 +355,7 @@ func wave3StoreCollectWindows(rawHTML string, anchors []string, back, fwd, maxHi
 
 func wave3StoreValidateCurrency(raw string) string {
 	c := strings.ToUpper(strings.TrimSpace(raw))
-	if wave3StoreRxCurrency3.MatchString(c) {
+	if waveCommonIsCurrency3(c, false) {
 		return c
 	}
 	return ""
@@ -374,33 +398,10 @@ func wave3StoreValidatePrice(v any) (string, bool) {
 
 func wave3StoreValidateISODate(raw string) string {
 	s := strings.TrimSpace(raw)
-	if m := wave3StoreRxISODate.FindStringSubmatch(s); len(m) == 2 {
-		return m[1]
+	if d, ok := waveCommonMatchISODatePrefix(s, false); ok {
+		return d
 	}
 	return ""
-}
-
-func wave3StoreResolveURL(rawRef, baseURL string) string {
-	ref := strings.TrimSpace(stdhtml.UnescapeString(rawRef))
-	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(strings.ToLower(ref), "javascript:") || strings.HasPrefix(strings.ToLower(ref), "mailto:") {
-		return ""
-	}
-	if strings.HasPrefix(ref, "//") {
-		ref = "https:" + ref
-	}
-	u, err := url.Parse(ref)
-	if err != nil {
-		return ""
-	}
-	if !u.IsAbs() && baseURL != "" {
-		if bu, bErr := url.Parse(baseURL); bErr == nil {
-			u = bu.ResolveReference(u)
-		}
-	}
-	if u.Scheme != "https" && u.Scheme != "http" {
-		return ""
-	}
-	return u.String()
 }
 
 func wave3StoreHTMLToMD(frag, baseURL string) (string, []string) {
@@ -420,77 +421,6 @@ func wave3StoreHTMLToMD(frag, baseURL string) (string, []string) {
 		SkipPlainText:           true,
 	})
 	return ext.Markdown, ext.Links
-}
-
-func wave3StoreIsNegativeURL(baseURL string) bool {
-	u, err := url.Parse(strings.TrimSpace(baseURL))
-	if err != nil {
-		return false
-	}
-	p := strings.ToLower(u.Path)
-	for _, seg := range strings.Split(p, "/") {
-		switch seg {
-		case "error", "404", "403", "500", "502", "503", "not-found", "page-not-found", "maintenance", "unavailable", "cdn-cgi":
-			return true
-		}
-	}
-	return strings.Contains(p, "/cdn-cgi/challenge")
-}
-
-func wave3StoreHasNegativeShell(rawHTML, baseURL string) bool {
-	if wave3StoreIsNegativeURL(baseURL) {
-		return true
-	}
-	probe := rawHTML
-	if len(probe) > 64*1024 {
-		probe = probe[:64*1024]
-	}
-	low := strings.ToLower(probe)
-
-	// Cloudflare / WAF / anti-bot challenges (must reject honestly without bypass)
-	if strings.Contains(low, "cf-mitigated") ||
-		strings.Contains(low, "cf-turnstile") ||
-		strings.Contains(low, "cdn-cgi/challenge-platform") ||
-		strings.Contains(low, "checking your browser before accessing") ||
-		strings.Contains(low, "enable javascript and cookies to continue") ||
-		strings.Contains(low, "attention required! | cloudflare") ||
-		strings.Contains(low, "ddos-guard") ||
-		strings.Contains(low, "px-captcha") {
-		return true
-	}
-
-	doc := ParseHTMLDoc(probe, 64*1024)
-	title := strings.TrimSpace(doc.Text("title"))
-	h1 := strings.TrimSpace(doc.Text("h1"))
-	if wave3StoreRxNotFoundTitle.MatchString(title) || wave3StoreRxMaintTitle.MatchString(title) || wave3StoreRxErrorTitle.MatchString(title) {
-		return true
-	}
-	if wave3StoreRxNotFoundTitle.MatchString(h1) || wave3StoreRxMaintTitle.MatchString(h1) || wave3StoreRxErrorTitle.MatchString(h1) {
-		return true
-	}
-	if strings.Contains(low, "scheduled maintenance") || strings.Contains(low, "down for maintenance") || strings.Contains(low, "temporarily unavailable") {
-		if len(wave3StoreCleanText(doc.Text("body"))) < 800 {
-			return true
-		}
-	}
-
-	// Empty SPA/CSR shell check (when no hydration payloads with data exist)
-	bodyText := wave3StoreCleanText(doc.Text("body"))
-	if len(bodyText) < 120 &&
-		!strings.Contains(low, "__next_data__") &&
-		!strings.Contains(low, "__remixcontext") &&
-		!strings.Contains(low, "selling_plan") &&
-		!strings.Contains(low, "ld+json") &&
-		!strings.Contains(low, "klaviyo") &&
-		!strings.Contains(low, "attn.tv") {
-		if strings.Contains(low, `id="root"`) || strings.Contains(low, `id='root'`) ||
-			strings.Contains(low, `id="app"`) || strings.Contains(low, `id='app'`) ||
-			strings.Contains(low, `id="__next"`) || strings.Contains(low, `id="__nuxt"`) ||
-			wave3StoreRxGenericHead.MatchString(title) {
-			return true
-		}
-	}
-	return false
 }
 
 func wave3StoreExtractScriptJSONByID(rawHTML, scriptID string) (any, bool) {
@@ -527,37 +457,9 @@ func wave3StoreAppendLink(links *[]string, seen map[string]bool, rawURL string) 
 	*links = append(*links, rawURL)
 }
 
-func wave3StoreAsMap(v any) map[string]any {
-	m, _ := v.(map[string]any)
-	return m
-}
-
 func wave3StoreAsSlice(v any) []any {
 	s, _ := v.([]any)
 	return s
-}
-
-func wave3StoreIsJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if errVal, ok := obj["error"]; ok && errVal != nil && errVal != false && errVal != "" {
-		return true
-	}
-	if st := strings.ToLower(wave3StorePlain(obj["status"], 40)); st == "error" || st == "fail" || st == "failed" || st == "forbidden" || st == "unauthorized" {
-		return true
-	}
-	if code, ok := obj["statusCode"]; ok {
-		if f, okF := jsonValueToFloat(code); okF && f >= 400 {
-			return true
-		}
-	}
-	if code, ok := obj["status_code"]; ok {
-		if f, okF := jsonValueToFloat(code); okF && f >= 400 {
-			return true
-		}
-	}
-	return false
 }
 
 // ── #262: Shopify Storefront GraphQL JSON Formatter ─────────────────────────────────────────────
@@ -569,8 +471,8 @@ func wave3StoreExtractGraphQLNodes(conn map[string]any) []map[string]any {
 	var out []map[string]any
 	if edges := wave3StoreAsSlice(conn["edges"]); len(edges) > 0 {
 		for _, e := range edges {
-			if em := wave3StoreAsMap(e); em != nil {
-				if node := wave3StoreAsMap(em["node"]); node != nil {
+			if em := waveCommonAsMap(e); em != nil {
+				if node := waveCommonAsMap(em["node"]); node != nil {
 					out = append(out, node)
 				}
 			}
@@ -579,7 +481,7 @@ func wave3StoreExtractGraphQLNodes(conn map[string]any) []map[string]any {
 	}
 	if nodes := wave3StoreAsSlice(conn["nodes"]); len(nodes) > 0 {
 		for _, n := range nodes {
-			if nm := wave3StoreAsMap(n); nm != nil {
+			if nm := waveCommonAsMap(n); nm != nil {
 				out = append(out, nm)
 			}
 		}
@@ -618,29 +520,29 @@ func wave3StoreWalkHydrogenData(val any, shopInfo *map[string]any, products *[]m
 	}
 	switch t := val.(type) {
 	case map[string]any:
-		if s := wave3StoreAsMap(t["shop"]); s != nil && wave3StorePlain(s["name"], 120) != "" && *shopInfo == nil {
+		if s := waveCommonAsMap(t["shop"]); s != nil && wave3StorePlain(s["name"], 120) != "" && *shopInfo == nil {
 			*shopInfo = s
 		}
-		if p := wave3StoreAsMap(t["product"]); p != nil && wave3StorePlain(p["title"], 200) != "" {
+		if p := waveCommonAsMap(t["product"]); p != nil && wave3StorePlain(p["title"], 200) != "" {
 			*products = append(*products, p)
 		}
 		for _, arrKey := range []string{"products", "recommendedProducts", "featuredProducts", "items"} {
-			if conn := wave3StoreAsMap(t[arrKey]); conn != nil {
+			if conn := waveCommonAsMap(t[arrKey]); conn != nil {
 				*products = append(*products, wave3StoreExtractGraphQLNodes(conn)...)
 			} else if arr := wave3StoreAsSlice(t[arrKey]); len(arr) > 0 {
 				for _, it := range arr {
-					if m := wave3StoreAsMap(it); m != nil && wave3StorePlain(m["title"], 200) != "" {
+					if m := waveCommonAsMap(it); m != nil && wave3StorePlain(m["title"], 200) != "" {
 						*products = append(*products, m)
 					}
 				}
 			}
 		}
 		for _, colKey := range []string{"collections", "featuredCollections"} {
-			if colConn := wave3StoreAsMap(t[colKey]); colConn != nil {
+			if colConn := waveCommonAsMap(t[colKey]); colConn != nil {
 				*collections = append(*collections, wave3StoreExtractGraphQLNodes(colConn)...)
 			} else if colArr := wave3StoreAsSlice(t[colKey]); len(colArr) > 0 {
 				for _, it := range colArr {
-					if m := wave3StoreAsMap(it); m != nil && wave3StorePlain(m["title"], 160) != "" {
+					if m := waveCommonAsMap(it); m != nil && wave3StorePlain(m["title"], 160) != "" {
 						*collections = append(*collections, m)
 					}
 				}
@@ -687,13 +589,13 @@ func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *Declar
 	if !okP || parsed == nil {
 		return nil
 	}
-	root := wave3StoreAsMap(parsed)
-	state := wave3StoreAsMap(root["state"])
-	loaderData := wave3StoreAsMap(state["loaderData"])
+	root := waveCommonAsMap(parsed)
+	state := waveCommonAsMap(root["state"])
+	loaderData := waveCommonAsMap(state["loaderData"])
 	if len(loaderData) == 0 {
 		return nil
 	}
-	if errs := wave3StoreAsMap(state["errors"]); len(errs) > 0 && len(loaderData) <= 1 {
+	if errs := waveCommonAsMap(state["errors"]); len(errs) > 0 && len(loaderData) <= 1 {
 		// Remix error boundary without active route data
 		if _, hasRootOnly := loaderData["root"]; hasRootOnly && len(loaderData) == 1 {
 			return nil
@@ -729,8 +631,8 @@ func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *Declar
 		metaBullets = append(metaBullets, "- **Store**: "+escapeDeclMarkdownBrackets(shopName))
 	}
 	metaBullets = append(metaBullets, "- **Framework**: Shopify Hydrogen (Remix SSR)")
-	if prim := wave3StoreAsMap(shopInfo["primaryDomain"]); prim != nil {
-		if pu := wave3StoreResolveURL(wave3StorePlain(prim["url"], 300), baseURL); pu != "" {
+	if prim := waveCommonAsMap(shopInfo["primaryDomain"]); prim != nil {
+		if pu := waveCommonResolveHTTPURL(wave3StorePlain(prim["url"], 300), baseURL, true); pu != "" {
 			metaBullets = append(metaBullets, "- **Domain**: "+pu)
 			wave3StoreAppendLink(&links, seenLinks, pu)
 		}
@@ -757,16 +659,16 @@ func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *Declar
 		}
 		seenProd[key] = true
 		vendor := wave3StorePlain(p["vendor"], 120)
-		pr := wave3StoreAsMap(p["priceRange"])
-		price := wave3StoreFormatMoneyV2(wave3StoreAsMap(pr["minVariantPrice"]))
+		pr := waveCommonAsMap(p["priceRange"])
+		price := wave3StoreFormatMoneyV2(waveCommonAsMap(pr["minVariantPrice"]))
 		if price == "" {
-			if sv := wave3StoreAsMap(p["selectedVariant"]); sv != nil {
-				price = wave3StoreFormatMoneyV2(wave3StoreAsMap(sv["price"]))
+			if sv := waveCommonAsMap(p["selectedVariant"]); sv != nil {
+				price = wave3StoreFormatMoneyV2(waveCommonAsMap(sv["price"]))
 			}
 		}
 		pURL := ""
 		if ph != "" {
-			pURL = wave3StoreResolveURL("/products/"+ph, baseURL)
+			pURL = waveCommonResolveHTTPURL("/products/"+ph, baseURL, true)
 			wave3StoreAppendLink(&links, seenLinks, pURL)
 		}
 		titleCell := escapeDeclMarkdownBrackets(pt)
@@ -806,7 +708,7 @@ func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *Declar
 		ch := wave3StorePlain(c["handle"], 120)
 		cURL := ""
 		if ch != "" {
-			cURL = wave3StoreResolveURL("/collections/"+ch, baseURL)
+			cURL = waveCommonResolveHTTPURL("/collections/"+ch, baseURL, true)
 			wave3StoreAppendLink(&links, seenLinks, cURL)
 		}
 		if cURL != "" {
@@ -824,9 +726,9 @@ func wave3StoreExtractHydrogenHTML(rawHTML, baseURL, extractorID string) *Declar
 
 	if len(recs) == 0 && shopName != "" {
 		// Shop metadata present — ensure meaningful DOM content exists so empty shell is rejected
-		bodyText := wave3StoreCleanText(doc.Text("main"))
+		bodyText := waveCommonCleanText(doc.Text("main"))
 		if bodyText == "" {
-			bodyText = wave3StoreCleanText(doc.Text("body"))
+			bodyText = waveCommonCleanText(doc.Text("body"))
 		}
 		if len(bodyText) < 40 && shopDesc == "" {
 			return nil
@@ -951,17 +853,17 @@ func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *De
 		if pt := wave3StorePlain(m["name"], 220); pt != "" {
 			title = pt
 		}
-		if b := wave3StoreAsMap(m["brand"]); b != nil {
+		if b := waveCommonAsMap(m["brand"]); b != nil {
 			brand = wave3StoreFirstNonEmpty(wave3StorePlain(b["name"], 140), brand)
 		} else if bs := wave3StorePlain(m["brand"], 140); bs != "" {
 			brand = bs
 		}
 		sku = wave3StoreFirstNonEmpty(wave3StorePlain(m["sku"], 80), sku)
 		desc = wave3StoreFirstNonEmpty(wave3StorePlain(m["description"], 1200), desc)
-		offers := wave3StoreAsMap(m["offers"])
+		offers := waveCommonAsMap(m["offers"])
 		if offers == nil {
 			if arr := wave3StoreAsSlice(m["offers"]); len(arr) > 0 {
-				offers = wave3StoreAsMap(arr[0])
+				offers = waveCommonAsMap(arr[0])
 			}
 		}
 		if offers != nil {
@@ -994,13 +896,13 @@ func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *De
 			if rawArr, _, okArr := ExtractBalancedJSONAt(tail, arrStart, 128*1024); okArr {
 				if parsedArr, okJ := decodeJSONWithNumbers([]byte(rawArr)); okJ {
 					for _, g := range wave3StoreAsSlice(parsedArr) {
-						gm := wave3StoreAsMap(g)
+						gm := waveCommonAsMap(g)
 						if gm == nil {
 							continue
 						}
 						gName := wave3StorePlain(gm["name"], 120)
 						for _, sp := range wave3StoreAsSlice(gm["selling_plans"]) {
-							spm := wave3StoreAsMap(sp)
+							spm := waveCommonAsMap(sp)
 							if spm == nil {
 								continue
 							}
@@ -1019,7 +921,7 @@ func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *De
 
 	// Also extract DOM subscription options (Recharge/Bold selectors)
 	for _, opt := range doc.Select(`variant-purchase-selector option, .rc-selling-plans option, .rc-option__label, .bold-ro__recurring-lbl, .bsub-widget__plan-header, [data-selling-plan-id]`, 25) {
-		txt := wave3StoreCleanText(opt.Text())
+		txt := waveCommonCleanText(opt.Text())
 		if len(txt) < 3 || len(txt) > 160 || seenPlan[txt] {
 			continue
 		}
@@ -1116,8 +1018,8 @@ func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *De
 // ── #265: Shopify Filter Apps (Boost Commerce / Globo) JSON Formatter ───────────────────────────
 
 func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave3StoreAsMap(parsed)
-	if root == nil || wave3StoreIsJSONError(root) {
+	root := waveCommonAsMap(parsed)
+	if root == nil || waveCommonIsJSONError(root, &wave3StoreJSONErrOpts) {
 		return nil, false
 	}
 	// Boost Commerce 403 shape: {"message":"403 Forbidden: "}
@@ -1147,7 +1049,7 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 		if i >= wave3StoreMaxRecords {
 			break
 		}
-		pm := wave3StoreAsMap(rawP)
+		pm := waveCommonAsMap(rawP)
 		if pm == nil {
 			continue
 		}
@@ -1173,7 +1075,7 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 				availStr = "Out of Stock"
 			}
 		}
-		pURL := wave3StoreResolveURL(wave3StorePlain(pm["url"], 500), origURL)
+		pURL := waveCommonResolveHTTPURL(wave3StorePlain(pm["url"], 500), origURL, true)
 		titleCell := escapeDeclMarkdownBrackets(title)
 		if pURL != "" {
 			titleCell = fmt.Sprintf("[%s](%s)", titleCell, pURL)
@@ -1215,7 +1117,7 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 	// Extract filter facets (Boost `filter.options` or Globo `filters`)
 	var facetLines []string
 	var optionsArr []any
-	if filt := wave3StoreAsMap(root["filter"]); filt != nil {
+	if filt := waveCommonAsMap(root["filter"]); filt != nil {
 		optionsArr = wave3StoreAsSlice(filt["options"])
 	}
 	if len(optionsArr) == 0 {
@@ -1225,7 +1127,7 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 		if i >= 12 {
 			break
 		}
-		fm := wave3StoreAsMap(rawF)
+		fm := waveCommonAsMap(rawF)
 		if fm == nil {
 			continue
 		}
@@ -1238,7 +1140,7 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 			if j >= 8 {
 				break
 			}
-			if vm := wave3StoreAsMap(rawV); vm != nil {
+			if vm := waveCommonAsMap(rawV); vm != nil {
 				if vn := wave3StoreFirstNonEmpty(wave3StorePlain(vm["key"], 60), wave3StorePlain(vm["label"], 60)); vn != "" {
 					vals = append(vals, vn)
 				}
@@ -1267,8 +1169,8 @@ func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFor
 // ── #266: Rebuy & Searchanise JSON Formatter ────────────────────────────────────────────────────
 
 func wave3StoreFormatRebuySearchaniseJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave3StoreAsMap(parsed)
-	if root == nil || wave3StoreIsJSONError(root) {
+	root := waveCommonAsMap(parsed)
+	if root == nil || waveCommonIsJSONError(root, &wave3StoreJSONErrOpts) {
 		return nil, false
 	}
 	if msg := strings.ToLower(wave3StorePlain(root["message"], 120)); strings.Contains(msg, "invalid") || strings.Contains(msg, "forbidden") || strings.Contains(msg, "unauthorized") {
@@ -1307,7 +1209,7 @@ func wave3StoreFormatRebuySearchaniseJSON(parsed any, origURL string) (*Declarat
 		if i >= wave3StoreMaxRecords {
 			break
 		}
-		im := wave3StoreAsMap(rawItem)
+		im := waveCommonAsMap(rawItem)
 		if im == nil {
 			continue
 		}
@@ -1321,7 +1223,7 @@ func wave3StoreFormatRebuySearchaniseJSON(parsed any, origURL string) (*Declarat
 		priceStr, _ := wave3StoreValidatePrice(im["price"])
 		if priceStr == "" {
 			if vars := wave3StoreAsSlice(im["variants"]); len(vars) > 0 {
-				if vm := wave3StoreAsMap(vars[0]); vm != nil {
+				if vm := waveCommonAsMap(vars[0]); vm != nil {
 					priceStr, _ = wave3StoreValidatePrice(vm["price"])
 					if sku == "" {
 						sku = wave3StorePlain(vm["sku"], 80)
@@ -1329,7 +1231,7 @@ func wave3StoreFormatRebuySearchaniseJSON(parsed any, origURL string) (*Declarat
 				}
 			}
 		}
-		itemURL := wave3StoreResolveURL(wave3StoreFirstNonEmpty(wave3StorePlain(im["link"], 500), wave3StorePlain(im["url"], 500)), origURL)
+		itemURL := waveCommonResolveHTTPURL(wave3StoreFirstNonEmpty(wave3StorePlain(im["link"], 500), wave3StorePlain(im["url"], 500)), origURL, true)
 		titleCell := escapeDeclMarkdownBrackets(title)
 		if itemURL != "" {
 			titleCell = fmt.Sprintf("[%s](%s)", titleCell, itemURL)
@@ -1410,20 +1312,20 @@ func wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID string) *Decla
 	var checkpoints []checkpointRow
 
 	if nextObj, okNext := wave3StoreExtractScriptJSONByID(rawHTML, "__NEXT_DATA__"); okNext {
-		if nm := wave3StoreAsMap(nextObj); nm != nil {
-			if props := wave3StoreAsMap(nm["props"]); props != nil {
-				if pageProps := wave3StoreAsMap(props["pageProps"]); pageProps != nil {
-					if org := wave3StoreAsMap(pageProps["organization"]); org != nil {
+		if nm := waveCommonAsMap(nextObj); nm != nil {
+			if props := waveCommonAsMap(nm["props"]); props != nil {
+				if pageProps := waveCommonAsMap(props["pageProps"]); pageProps != nil {
+					if org := waveCommonAsMap(pageProps["organization"]); org != nil {
 						brandName = wave3StorePlain(org["name"], 140)
 					}
 					if brandName == "" {
-						if portal := wave3StoreAsMap(pageProps["portal"]); portal != nil {
+						if portal := waveCommonAsMap(pageProps["portal"]); portal != nil {
 							brandName = wave3StorePlain(portal["brandName"], 140)
 						}
 					}
-					tr := wave3StoreAsMap(pageProps["tracking"])
+					tr := waveCommonAsMap(pageProps["tracking"])
 					if tr == nil {
-						tr = wave3StoreAsMap(pageProps["shipment"])
+						tr = waveCommonAsMap(pageProps["shipment"])
 					}
 					if tr != nil {
 						trackingNum = wave3StoreFirstNonEmpty(wave3StorePlain(tr["tracking_number"], 80), wave3StorePlain(tr["trackingNumber"], 80))
@@ -1437,7 +1339,7 @@ func wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID string) *Decla
 							if i >= 25 {
 								break
 							}
-							if cpm := wave3StoreAsMap(rawCP); cpm != nil {
+							if cpm := waveCommonAsMap(rawCP); cpm != nil {
 								checkpoints = append(checkpoints, checkpointRow{
 									Time:     wave3StoreFirstNonEmpty(wave3StorePlain(cpm["checkpoint_time"], 40), wave3StorePlain(cpm["time"], 40)),
 									Location: wave3StoreFirstNonEmpty(wave3StorePlain(cpm["location"], 100), wave3StorePlain(cpm["city"], 80)),
@@ -1464,14 +1366,14 @@ func wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID string) *Decla
 	}
 	if len(checkpoints) == 0 {
 		for _, cp := range doc.Select(".checkpoint, .checkpoints-list li", 20) {
-			msg := wave3StoreCleanText(cp.Text())
+			msg := waveCommonCleanText(cp.Text())
 			if len(msg) > 6 {
 				checkpoints = append(checkpoints, checkpointRow{Message: wave3StorePlain(msg, 200)})
 			}
 		}
 	}
 
-	bodyText := wave3StoreCleanText(doc.Text("main, .tracking-container, body"))
+	bodyText := waveCommonCleanText(doc.Text("main, .tracking-container, body"))
 	hasTrackingData := trackingNum != "" || status != "" || len(checkpoints) > 0
 	hasHydratedPortal := brandName != "" && len(bodyText) >= 80
 	if !hasTrackingData && !hasHydratedPortal {
@@ -1524,7 +1426,7 @@ func wave3StoreExtractAfterShipHTML(rawHTML, baseURL, extractorID string) *Decla
 
 	for _, a := range doc.Select("a[href]", 20) {
 		if href, ok := a.Attr("href"); ok {
-			wave3StoreAppendLink(&links, seenLinks, wave3StoreResolveURL(href, baseURL))
+			wave3StoreAppendLink(&links, seenLinks, waveCommonResolveHTTPURL(href, baseURL, true))
 		}
 	}
 
@@ -1553,7 +1455,7 @@ func wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID string) 
 	}
 
 	doc := ParseHTMLDoc(rawHTML, 256*1024)
-	bodyText := wave3StoreCleanText(doc.Text("body"))
+	bodyText := waveCommonCleanText(doc.Text("body"))
 
 	// Strictly reject empty 1 KB CSR shells like tracking.route.com/ lacking hydrated tracking/order/checkpoint payload
 	hasHydratedTrack := wave3StoreRxHydratedTrack.MatchString(probe)
@@ -1587,15 +1489,15 @@ func wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID string) 
 	var recs []map[string]any
 
 	if nextObj, okNext := wave3StoreExtractScriptJSONByID(rawHTML, "__NEXT_DATA__"); okNext {
-		if nm := wave3StoreAsMap(nextObj); nm != nil {
-			if props := wave3StoreAsMap(nm["props"]); props != nil {
-				if pp := wave3StoreAsMap(props["pageProps"]); pp != nil {
+		if nm := waveCommonAsMap(nextObj); nm != nil {
+			if props := waveCommonAsMap(nm["props"]); props != nil {
+				if pp := waveCommonAsMap(props["pageProps"]); pp != nil {
 					retailer = wave3StoreFirstNonEmpty(wave3StorePlain(pp["retailer"], 100), wave3StorePlain(pp["retailerName"], 100), wave3StorePlain(pp["brand"], 100))
 					trackingNum = wave3StoreFirstNonEmpty(wave3StorePlain(pp["trackingNumber"], 80), wave3StorePlain(pp["tracking_number"], 80))
 					orderNum = wave3StoreFirstNonEmpty(wave3StorePlain(pp["orderNumber"], 80), wave3StorePlain(pp["order_number"], 80))
 					carrier = wave3StoreFirstNonEmpty(wave3StorePlain(pp["carrier"], 80), wave3StorePlain(pp["carrierName"], 80))
 					status = wave3StoreFirstNonEmpty(wave3StorePlain(pp["status"], 100), wave3StorePlain(pp["deliveryStatus"], 100))
-					if tr := wave3StoreAsMap(pp["tracking"]); tr != nil {
+					if tr := waveCommonAsMap(pp["tracking"]); tr != nil {
 						trackingNum = wave3StoreFirstNonEmpty(trackingNum, wave3StorePlain(tr["trackingNumber"], 80), wave3StorePlain(tr["tracking_number"], 80))
 						carrier = wave3StoreFirstNonEmpty(carrier, wave3StorePlain(tr["carrier"], 80))
 						status = wave3StoreFirstNonEmpty(status, wave3StorePlain(tr["status"], 100))
@@ -1603,7 +1505,7 @@ func wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID string) 
 							if i >= 20 {
 								break
 							}
-							if cpm := wave3StoreAsMap(rawCP); cpm != nil {
+							if cpm := waveCommonAsMap(rawCP); cpm != nil {
 								msg := wave3StoreFirstNonEmpty(wave3StorePlain(cpm["message"], 200), wave3StorePlain(cpm["description"], 200), wave3StorePlain(cpm["status"], 120))
 								dt := wave3StoreFirstNonEmpty(wave3StorePlain(cpm["time"], 40), wave3StorePlain(cpm["date"], 40))
 								loc := wave3StorePlain(cpm["location"], 100)
@@ -1630,7 +1532,7 @@ func wave3StoreExtractBrandedTrackingHTML(rawHTML, baseURL, extractorID string) 
 	}
 	if len(checkpointLines) == 0 {
 		for _, el := range doc.Select(".pp_checkpoint, .tracking-event, .checkpoint-item", 20) {
-			txt := wave3StoreCleanText(el.Text())
+			txt := waveCommonCleanText(el.Text())
 			if len(txt) > 6 {
 				checkpointLines = append(checkpointLines, "- "+wave3StorePlain(txt, 220))
 				recs = append(recs, map[string]any{"type": "checkpoint", "message": wave3StorePlain(txt, 220)})
@@ -1719,7 +1621,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 			return ""
 		}
 		if direct := wave3StoreFirstNonEmpty(wave3StorePlain(m["url"], 400), wave3StorePlain(m["path"], 400)); direct != "" {
-			return wave3StoreResolveURL(direct, baseURL)
+			return waveCommonResolveHTTPURL(direct, baseURL, true)
 		}
 		slug := strings.Trim(wave3StorePlain(m["slug"], 200), "/")
 		if slug == "" {
@@ -1727,9 +1629,9 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 		}
 		if u, err := url.Parse(baseURL); err == nil && u.Scheme != "" && u.Host != "" {
 			if idxArt := strings.Index(u.Path, "/articles/"); idxArt >= 0 {
-				return wave3StoreResolveURL(u.Path[:idxArt+len("/articles/")]+slug, baseURL)
+				return waveCommonResolveHTTPURL(u.Path[:idxArt+len("/articles/")]+slug, baseURL, true)
 			}
-			return wave3StoreResolveURL("/articles/"+slug, baseURL)
+			return waveCommonResolveHTTPURL("/articles/"+slug, baseURL, true)
 		}
 		return ""
 	}
@@ -1737,10 +1639,10 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 	if isGorgias {
 		// Parse Gorgias __NEXT_DATA__
 		if nextObj, okNext := wave3StoreExtractScriptJSONByID(rawHTML, "__NEXT_DATA__"); okNext {
-			if nm := wave3StoreAsMap(nextObj); nm != nil {
-				if props := wave3StoreAsMap(nm["props"]); props != nil {
-					if pp := wave3StoreAsMap(props["pageProps"]); pp != nil {
-						if art := wave3StoreAsMap(pp["article"]); art != nil {
+			if nm := waveCommonAsMap(nextObj); nm != nil {
+				if props := waveCommonAsMap(nm["props"]); props != nil {
+					if pp := waveCommonAsMap(props["pageProps"]); pp != nil {
+						if art := waveCommonAsMap(pp["article"]); art != nil {
 							title = wave3StorePlain(art["title"], 250)
 							desc = wave3StorePlain(art["excerpt"], 300)
 							bodyHTML := wave3StoreFirstNonEmpty(wave3StorePlain(art["body"], 64*1024), wave3StorePlain(art["bodyHtml"], 64*1024))
@@ -1767,7 +1669,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 							var navItems []string
 							seenCats := map[string]bool{}
 
-							if selCat := wave3StoreAsMap(pp["selectedCategory"]); selCat != nil {
+							if selCat := waveCommonAsMap(pp["selectedCategory"]); selCat != nil {
 								if ct := wave3StoreFirstNonEmpty(wave3StorePlain(selCat["name"], 220), wave3StorePlain(selCat["title"], 220)); ct != "" {
 									title = ct
 								}
@@ -1778,7 +1680,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 
 							childArticles := wave3StoreAsSlice(pp["childrenArticles"])
 							if len(childArticles) == 0 {
-								if selCat := wave3StoreAsMap(pp["selectedCategory"]); selCat != nil {
+								if selCat := waveCommonAsMap(pp["selectedCategory"]); selCat != nil {
 									childArticles = wave3StoreAsSlice(selCat["childrenArticles"])
 									if len(childArticles) == 0 {
 										childArticles = wave3StoreAsSlice(selCat["articles"])
@@ -1789,7 +1691,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 								if len(recs) >= wave3StoreMaxRecords {
 									break
 								}
-								am := wave3StoreAsMap(rawArt)
+								am := waveCommonAsMap(rawArt)
 								if am == nil {
 									continue
 								}
@@ -1823,7 +1725,7 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 
 							appendCategories := func(rawCats []any) {
 								for _, rawCat := range rawCats {
-									cm := wave3StoreAsMap(rawCat)
+									cm := waveCommonAsMap(rawCat)
 									if cm == nil {
 										continue
 									}
@@ -1856,9 +1758,9 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 							appendCategories(wave3StoreAsSlice(pp["sidebarCategories"]))
 
 							for _, rawNav := range wave3StoreAsSlice(pp["headerNavigationItems"]) {
-								if nm2 := wave3StoreAsMap(rawNav); nm2 != nil {
+								if nm2 := waveCommonAsMap(rawNav); nm2 != nil {
 									nt := wave3StorePlain(nm2["label"], 120)
-									nu := wave3StoreResolveURL(wave3StorePlain(nm2["url"], 400), baseURL)
+									nu := waveCommonResolveHTTPURL(wave3StorePlain(nm2["url"], 400), baseURL, true)
 									if nt != "" {
 										if nu != "" {
 											navItems = append(navItems, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(nt), nu))
@@ -1921,9 +1823,9 @@ func wave3StoreExtractGorgiasReamazeHTML(rawHTML, baseURL, extractorID string) *
 
 		var topicLines []string
 		for _, a := range d.Select(".topic-index a, .content-list a, .kb-topic-list a", 30) {
-			txt := wave3StoreCleanText(a.Text())
+			txt := waveCommonCleanText(a.Text())
 			href, _ := a.Attr("href")
-			resolved := wave3StoreResolveURL(href, baseURL)
+			resolved := waveCommonResolveHTTPURL(href, baseURL, true)
 			if txt != "" && resolved != "" {
 				topicLines = append(topicLines, fmt.Sprintf("- [%s](%s)", escapeDeclMarkdownBrackets(txt), resolved))
 				wave3StoreAppendLink(&links, seenLinks, resolved)
@@ -2063,7 +1965,7 @@ func wave3StoreExtractKlaviyoAttentiveHTML(rawHTML, baseURL, extractorID string)
 	seenOffer := map[string]bool{}
 	for _, sel := range []string{`[class*="klaviyo-form"]`, `[data-testid*="klaviyo"]`, `[id*="attentive"]`} {
 		for _, el := range doc.Select(sel, 8) {
-			txt := wave3StoreCleanText(el.Text())
+			txt := waveCommonCleanText(el.Text())
 			if len(txt) >= 6 && len(txt) <= 240 && !seenOffer[txt] {
 				seenOffer[txt] = true
 				offerSnippets = append(offerSnippets, txt)

@@ -225,12 +225,12 @@ func round2IsLaserficheCookieError(rawHTML string) bool {
 var round2RxLaserficheRepoName = newLazyRegexp(`\\?"repoName\\?"\s*:\s*\\?"([^"\\]{1,120})\\?"`)
 
 func round2RunLaserficheCrawlerPreRender(rawHTML string, base *url.URL, extractorID string) *DeclarativePostFetchResult {
-	if !round2HasFold(rawHTML, "crawlerprerender") || wave2dDevHasNegativeHTMLShell(rawHTML, base.String()) {
+	if !round2HasFold(rawHTML, "crawlerprerender") || waveCommonHasNegativeShell("", rawHTML, "", base.String(), &wave2dDevNegShellOpts) {
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, round2MaxHTMLBytes)
 	title := SanitizeSchemaPlainField(doc.Text("title"), 160)
-	if title != "" && (wave3GovIsNegativeTitle(title) || wave3GovIsGenericTitle(title)) {
+	if title != "" && (waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts)) {
 		return nil
 	}
 	if title == "" {

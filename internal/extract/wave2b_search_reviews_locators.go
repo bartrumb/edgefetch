@@ -17,10 +17,9 @@ const (
 	wave2bMaxExtDataKeys = 8
 )
 
-var (
-	reWave2bSlashDate = newLazyRegexp(`^(\d{4})/(\d{2})/(\d{2})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?$`)
-	reWave2bISOCurr   = newLazyRegexp(`^[A-Z]{3}$`)
-)
+var wave2bJSONErrorOpts = waveJSONErrorOpts{
+	CheckMetaResponseCode: true,
+}
 
 func isWave2bJSONMode(mode string) bool {
 	switch mode {
@@ -111,18 +110,6 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		return nil
 	}
 	switch mode {
-	case "constructor_io_html",
-		"bloomreach_discovery_html",
-		"klevu_html",
-		"coveo_html",
-		"small_search_html",
-		"okendo_html",
-		"judgeme_html",
-		"stamped_loox_junip_html",
-		"dealer_locator_pack_html":
-		// Widget/companion-only modes always return nil in HTML extraction so they never preempt
-		// commerce/content extractors in alphabetical reg.universal order or block Tier 1A/1B fallback.
-		return nil
 	case "trustpilot_html":
 		return runTrustpilotHTML(ctx, extractorID)
 	case "bike_index_html",
@@ -155,51 +142,9 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 	}
 }
 
-func isWave2bJSONErrorObject(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, errKey := range []string{"error", "errors", "errorMessage", "errorCode", "exception"} {
-		if v, exists := obj[errKey]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, statusKey := range []string{"status_code", "statusCode"} {
-		if f, ok := jsonValueToFloat(obj[statusKey]); ok && f >= 400 {
-			return true
-		}
-	}
-	if meta, okM := obj["meta"].(map[string]any); okM {
-		if rc, okRC := jsonValueToFloat(meta["responseCode"]); okRC && rc >= 400 {
-			return true
-		}
-	}
-	return false
-}
-
 func normalizeCurrencyWave2b(raw any) string {
 	s := strings.ToUpper(strings.TrimSpace(jsonScalarToString(raw)))
-	if reWave2bISOCurr.MatchString(s) {
+	if waveCommonIsCurrency3(s, false) {
 		return s
 	}
 	return ""
@@ -235,8 +180,8 @@ func normalizeDateWave2b(raw string) string {
 	if iso := normalizeISODateWave2a(s); iso != "" {
 		return iso
 	}
-	if m := reWave2bSlashDate.FindStringSubmatch(s); len(m) >= 4 {
-		cand := fmt.Sprintf("%s-%s-%s", m[1], m[2], m[3])
+	if yyyy, mm, dd, ok := waveCommonParseYMDSlashDate(s, 1, true); ok {
+		cand := fmt.Sprintf("%s-%s-%s", yyyy, mm, dd)
 		if _, err := time.Parse("2006-01-02", cand); err == nil {
 			return cand
 		}
@@ -323,7 +268,7 @@ func buildSearchResultDocWave2b(title, query string, totalCount int, recs []map[
 // #18 constructor-io
 func formatConstructorIOJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	resp, okR := obj["response"].(map[string]any)
@@ -430,7 +375,7 @@ func formatConstructorIOJSON(parsed any, params map[string]string, origURL strin
 // #19 bloomreach-discovery
 func formatBloomreachDiscoveryJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	resp, okR := obj["response"].(map[string]any)
@@ -530,7 +475,7 @@ func formatBloomreachDiscoveryJSON(parsed any, origURL string) (*DeclarativeForm
 // #20 klevu
 func formatKlevuJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	qArr, okQ := obj["queryResults"].([]any)
@@ -653,7 +598,7 @@ func formatKlevuJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool
 // #21 coveo
 func formatCoveoJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 	results, okR := obj["results"].([]any)
@@ -759,7 +704,7 @@ func formatCoveoJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool
 // #22 small-search (Searchanise, Doofinder, Findify, Nosto)
 func formatSmallSearchJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1097,7 +1042,7 @@ func formatSmallSearchJSON(parsed any, origURL string) (*DeclarativeFormattedDoc
 // #26 okendo
 func formatOkendoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1191,7 +1136,7 @@ func formatOkendoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedD
 // #27 judge-me
 func formatJudgeMeReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1336,7 +1281,7 @@ func formatJudgeMeReviewsJSON(parsed any, origURL string) (*DeclarativeFormatted
 // #28 stamped-loox-junip
 func formatStampedLooxJunipJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || isWave2bJSONErrorObject(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
 		return nil, false
 	}
 
@@ -1789,7 +1734,7 @@ func runTrustpilotHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *Dec
 						if ie, okIE := pp["isError"].(bool); okIE && ie {
 							return nil
 						}
-						if isWave2bJSONErrorObject(pp) {
+						if waveCommonIsJSONError(pp, &wave2bJSONErrorOpts) {
 							return nil
 						}
 						if res := formatTrustpilotPageProps(pp, ctx.baseURL, extractorID); res != nil {
@@ -2029,7 +1974,7 @@ func formatDealerLocatorPackJSON(parsed any, origURL string) (*DeclarativeFormat
 	case []any:
 		rawLocs = v
 	case map[string]any:
-		if isWave2bJSONErrorObject(v) {
+		if waveCommonIsJSONError(v, &wave2bJSONErrorOpts) {
 			return nil, false
 		}
 		if tr, okTR := jsonValueToFloat(v["TotalResults"]); okTR && tr >= 0 {

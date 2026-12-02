@@ -23,18 +23,68 @@ const (
 )
 
 var (
-	wave3K2RxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|page\s+not\s+found|not\s+found|not\s+acceptable|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|403\s+error|error\s+403)(?:\b|$)`)
-	wave3K2RxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|system\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3K2RxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3K2RxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|cms\s+medicaid\s+data|medicaid\.gov|sba\s+small\s+business\s+search|usps\s+developer\s+portal|va\.gov|healthcare\.gov)$`)
-	wave3K2RxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3K2RxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3K2RxHref          = newLazyRegexp(`(?i)<a\b[^>]*\bhref\s*=\s*["']([^"'#][^"']*)["'][^>]*>(.*?)</a>`)
-	wave3K2RxGAOID         = newLazyRegexp(`(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b`)
-	wave3K2RxPubID         = newLazyRegexp(`(?i)/publication/(\d+)`)
-	wave3K2RxCRSID         = newLazyRegexp(`(?i)\b([A-Z]{1,3}\d{4,6})\b`)
-	wave3K2RxISODate       = newLazyRegexp(`\b(\d{4}-\d{2}-\d{2})\b`)
+	wave3K2RxGAOID = newLazyRegexp(`(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b`)
+	wave3K2RxPubID = newLazyRegexp(`(?i)/publication/(\d+)`)
+	wave3K2RxCRSID = newLazyRegexp(`(?i)\b([A-Z]{1,3}\d{4,6})\b`)
 )
+
+var wave3K2TitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"406", "not acceptable", "forbidden",
+	},
+	ExtraGenericTitles: []string{
+		"search", "cms medicaid data", "medicaid.gov",
+		"sba small business search", "usps developer portal", "va.gov", "healthcare.gov",
+	},
+}
+
+var wave3K2NegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectErrorAspx:  true,
+		RejectLoginPaths: true,
+	},
+	Title:                wave3K2TitleOpts,
+	ConditionalMaintMaxB: 4096,
+	SPAShellMaxBytes:     0,
+	UseRootDivRegex:      true,
+	HardBodyMarkers: []string{
+		"var dd=", "var dd =", "dd={'rt'", "geo.captcha-delivery.com",
+		"captcha-delivery.com", "please enable js and disable any ad blocker",
+		"cf-mitigated", "just a moment...", "error from cloudfront",
+		"the request could not be satisfied", "<title>error 403</title>",
+		"<title>not acceptable</title>", "window.kpsdk", "kp_uidz",
+		"_incapsula_resource", "incapsula incident", "x-amzn-waf-action",
+		"the requested url was rejected", "your support id is",
+	},
+}
+
+var wave3K2JSONErrOpts = waveJSONErrorOpts{
+	CheckMessageMaxKeys:    3,
+	ExtraMessageSubstrings: []string{"no api key", "invalid api key"},
+}
+
+var wave3K2FinalizeOpts = waveFinalizeOpts{MaxRecords: wave3K2MaxRecords}
+
+func wave3K2ExtractPortalDocsHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	sourceLabel := "GSA Site Scanning"
+	if mode == "usps_docs_html" {
+		sourceLabel = "USPS Developer Portal"
+	}
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
+		return nil
+	}
+	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
+	if bodyMD == "" {
+		return nil
+	}
+	return &DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       title,
+		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: " + sourceLabel + "\n\n" + bodyMD,
+	}
+}
 
 // registerBuiltinHTMLModesWave3RegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3RegulatorsHealth() {
@@ -166,7 +216,7 @@ func Wave3RegulatorsHealthRunHTML(mode, rawHTML, baseURL, extractorID string) *D
 	if !wave3K2MatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3K2HasCommonNegativeShell(rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3K2NegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -183,8 +233,8 @@ func Wave3RegulatorsHealthRunHTML(mode, rawHTML, baseURL, extractorID string) *D
 		res = wave3K2ExtractEveryCRSHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "gov_wp_newsroom_html":
 		res = wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "gsa_site_scanning_html":
-		res = wave3K2ExtractGSAHTML(rawHTML, probeLower, baseURL, extractorID)
+	case "gsa_site_scanning_html", "usps_docs_html":
+		res = wave3K2ExtractPortalDocsHTML(mode, rawHTML, baseURL, extractorID)
 	case "va_facilities_html":
 		res = wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "healthcare_gov_html":
@@ -193,8 +243,6 @@ func Wave3RegulatorsHealthRunHTML(mode, rawHTML, baseURL, extractorID string) *D
 		res = wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "medicaid_nadac_html":
 		res = wave3K2ExtractMedicaidHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "usps_docs_html":
-		res = wave3K2ExtractUSPSDocsHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "sba_dsbs_loans_html":
 		res = wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
 	}
@@ -228,13 +276,13 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	if mode == "cms_mrf_json" {
 		if archFmt := wave3K2DetectArchiveFormat(raw); archFmt != "" {
 			doc := wave3K2FormatCMSArchiveDoc(archFmt, len(raw), origURL)
-			return wave3K2FinalizeDoc(doc), true
+			return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
 		}
 		doc, handled := wave3K2FormatCMSMRFJSON(raw, origURL)
 		if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 			return nil, false
 		}
-		return wave3K2FinalizeDoc(doc), true
+		return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
 	}
 
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
@@ -271,7 +319,7 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3K2FinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
 }
 
 // FormatWave3RegulatorsHealthJSONMode formats a Category K Part 2 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -296,7 +344,7 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	if mode == "cms_mrf_csv" {
 		if archFmt := wave3K2DetectArchiveFormat([]byte(rawBody)); archFmt != "" {
 			doc := wave3K2FormatCMSArchiveDoc(archFmt, len(rawBody), origURL)
-			return wave3K2FinalizeDoc(doc), true
+			return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
 		}
 	}
 
@@ -317,7 +365,7 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3K2FinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
 }
 
 // FormatWave3RegulatorsHealthTextMode formats a Category K Part 2 text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -402,217 +450,10 @@ func wave3K2MatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3K2IsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3K2IsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3K2RxNotFoundTitle.MatchString(t) ||
-		wave3K2RxMaintTitle.MatchString(t) ||
-		wave3K2RxErrorTitle.MatchString(t)
-}
-
-func wave3K2IsGenericTitle(title string) bool {
-	return wave3K2RxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3K2HasWAFOrChallengeMarkers(lower string) bool {
-	for _, marker := range []string{
-		"var dd=",
-		"var dd =",
-		"dd={'rt'",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"please enable js and disable any ad blocker",
-		"cf-browser-verification",
-		"cf-turnstile",
-		"cf-mitigated",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"<title>access denied</title>",
-		"<title>403 forbidden</title>",
-		"<title>error 403</title>",
-		"<title>not acceptable</title>",
-		"window.kpsdk",
-		"kp_uidz",
-		"_incapsula_resource",
-		"incapsula incident",
-		"x-amzn-waf-action",
-		"the requested url was rejected",
-		"your support id is",
-	} {
-		if strings.Contains(lower, marker) {
-			return true
-		}
-	}
-	return false
-}
-
-func wave3K2HasCommonNegativeShell(rawHTML, probeLower, urlLower string) bool {
-	if wave3K2IsNegativeURL(urlLower) {
-		return true
-	}
-	if wave3K2HasWAFOrChallengeMarkers(probeLower) {
-		return true
-	}
-	title := extractTitleLinearQuick(rawHTML)
-	if wave3K2IsNegativeTitle(title) {
-		return true
-	}
-	hasSPAShell := wave3HasEmptyRootDivShell(rawHTML, probeLower, false) ||
-		strings.Contains(probeLower, `<app-root></app-root>`)
-	if !hasSPAShell && len(rawHTML) > 65536 && len(rawHTML) <= 262144 {
-		tail := rawHTML[65400:]
-		hasSPAShell = indexFoldASCIIExtract(tail, `<app-root></app-root>`) >= 0
-	}
-	hasTailRealMarkers := len(rawHTML) > 65536 &&
-		(indexFoldASCIIExtract(rawHTML[65536:], "<h1") >= 0 ||
-			indexFoldASCIIExtract(rawHTML[65536:], "<article") >= 0 ||
-			indexFoldASCIIExtract(rawHTML[65536:], "<table") >= 0)
-	if hasSPAShell &&
-		!hasJSONLDScriptToken(rawHTML) &&
-		!strings.Contains(probeLower, "<h1") &&
-		!strings.Contains(probeLower, "<article") &&
-		!strings.Contains(probeLower, "<table") &&
-		!hasTailRealMarkers {
-		return true
-	}
-	if len(rawHTML) < 4096 &&
-		(strings.Contains(probeLower, "scheduled maintenance") ||
-			strings.Contains(probeLower, "under maintenance") ||
-			strings.Contains(probeLower, "system maintenance") ||
-			strings.Contains(probeLower, "temporarily unavailable") ||
-			strings.Contains(probeLower, "service unavailable")) {
-		return true
-	}
-	return false
-}
-
-func wave3K2IsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "errorCode", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"error_code", "statusCode", "status_code", "status"} {
-		if f, ok := wave3K2FloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	if code := wave3K2Plain(obj["code"], 80); strings.HasPrefix(code, "rest_") {
-		return true
-	}
-	if msg := wave3K2Plain(obj["message"], 200); msg != "" && len(obj) <= 3 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "unauthorized") || strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "no api key") || strings.Contains(lm, "invalid api key") ||
-			strings.Contains(lm, "invalid_token") || strings.Contains(lm, "access token") ||
-			strings.Contains(lm, "forbidden") || strings.Contains(lm, "api_key_missing") {
-			return true
-		}
-	}
-	return false
-}
-
 // ── Shared Formatting & DOM Helpers ─────────────────────────────────────────────────────────────
 
 func wave3K2IntPtr(n int) *int    { return &n }
 func wave3K2BoolPtr(b bool) *bool { return &b }
-
-func wave3K2FinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3K2MaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3K2IntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3K2MaxRecords]
-		doc.Returned = wave3K2IntPtr(len(doc.Records))
-		doc.Truncated = wave3K2BoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
-
-func wave3K2CleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3K2RxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-	}
-	return strings.TrimSpace(wave3K2RxSpaceCollapse.ReplaceAllString(s, " "))
-}
 
 func wave3K2Plain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3K2StringVal(v), maxLen)
@@ -687,13 +528,6 @@ func wave3K2FloatVal(v any) (float64, bool) {
 	}
 }
 
-func wave3K2Map(v any) map[string]any {
-	if m, ok := v.(map[string]any); ok {
-		return m
-	}
-	return nil
-}
-
 func wave3K2Slice(v any) []any {
 	if s, ok := v.([]any); ok {
 		return s
@@ -707,34 +541,6 @@ func wave3K2AddLink(links *[]string, seen map[string]bool, raw, base string) {
 		seen[u] = true
 		*links = append(*links, u)
 	}
-}
-
-func wave3K2ExtractH1(rawHTML string) string {
-	inner, ok := findElementInnerLinearDeclHTML(rawHTML, "h1", nil, 0)
-	if !ok {
-		return ""
-	}
-	return wave3K2CleanText(inner)
-}
-
-func wave3K2ExtractMeta(rawHTML, key string) string {
-	target := strings.ToLower(strings.TrimSpace(key))
-	pos := 0
-	for i := 0; i < 64 && pos < len(rawHTML); i++ {
-		open, ok := findOpenTagLinearDeclHTML(rawHTML, "meta", nil, pos)
-		if !ok {
-			break
-		}
-		pos = open.openEnd
-		nameVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "name")
-		propVal, _ := getAttrValueLinearDeclHTML(open.attrStr, "property")
-		if strings.EqualFold(strings.TrimSpace(nameVal), target) || strings.EqualFold(strings.TrimSpace(propVal), target) {
-			if content, okC := getAttrValueLinearDeclHTML(open.attrStr, "content"); okC {
-				return wave3K2CleanText(content)
-			}
-		}
-	}
-	return ""
 }
 
 func wave3K2ExtractMainHTML(rawHTML, baseURL string) string {
@@ -779,21 +585,18 @@ func wave3K2FragToMD(frag, baseURL string) string {
 }
 
 func wave3K2ExtractLinks(frag, baseURL string, maxLinks int) []struct{ Text, URL string } {
-	matches := wave3K2RxHref.FindAllStringSubmatch(frag, maxLinks*3)
+	anchors := waveCommonExtractAnchors(frag, maxLinks*3)
 	out := make([]struct{ Text, URL string }, 0, maxLinks)
 	seen := make(map[string]bool)
-	for _, m := range matches {
+	for _, a := range anchors {
 		if len(out) >= maxLinks {
 			break
 		}
-		if len(m) < 3 {
-			continue
-		}
-		u := SanitizeSchemaHTTPSURL(stdhtml.UnescapeString(strings.TrimSpace(m[1])), baseURL)
+		u := SanitizeSchemaHTTPSURL(stdhtml.UnescapeString(strings.TrimSpace(a[0])), baseURL)
 		if u == "" || seen[u] {
 			continue
 		}
-		txt := wave3K2CleanText(m[2])
+		txt := waveCommonCleanText(a[1])
 		if txt == "" {
 			continue
 		}
@@ -817,7 +620,10 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 	if len(lowerProbe) > 65536 {
 		lowerProbe = lowerProbe[:65536]
 	}
-	if isLikelyHTMLSoft404(rawBody) || wave3K2HasWAFOrChallengeMarkers(lowerProbe) {
+	if isLikelyHTMLSoft404(rawBody) ||
+		containsAnyFoldASCIIExtract(lowerProbe, "challenge-platform", "cf-turnstile", "you don't have permission to access") ||
+		containsAnyFoldASCIIExtract(lowerProbe, waveDefaultHardWAFMarkers...) ||
+		containsAnyFoldASCIIExtract(lowerProbe, wave3K2NegShellOpts.HardBodyMarkers...) {
 		return nil, false
 	}
 	if !strings.Contains(lowerProbe, "<rss") && !strings.Contains(lowerProbe, "<feed") && !strings.Contains(lowerProbe, "<channel") {
@@ -848,7 +654,7 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 	seenLink := make(map[string]bool)
 
 	for _, blk := range blocks {
-		itemTitle := wave3K2CleanText(extractXMLTagTextGo(blk, "title"))
+		itemTitle := waveCommonCleanText(extractXMLTagTextGo(blk, "title"))
 		itemLink := strings.TrimSpace(extractXMLTagTextGo(blk, "link"))
 		if itemLink == "" {
 			if open, ok := findOpenTagLinearDeclHTML(blk, "link", nil, 0); ok {
@@ -860,13 +666,13 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 		if itemLink == "" {
 			itemLink = strings.TrimSpace(extractXMLTagTextGo(blk, "guid"))
 		}
-		pubDate := wave3K2CleanText(wave3K2FirstNonEmpty(
+		pubDate := waveCommonCleanText(wave3K2FirstNonEmpty(
 			extractXMLTagTextGo(blk, "pubDate"),
 			extractXMLTagTextGo(blk, "published"),
 			extractXMLTagTextGo(blk, "updated"),
 			extractXMLTagTextGo(blk, "dc:date"),
 		))
-		desc := wave3K2CleanText(wave3K2FirstNonEmpty(
+		desc := waveCommonCleanText(wave3K2FirstNonEmpty(
 			extractXMLTagTextGo(blk, "description"),
 			extractXMLTagTextGo(blk, "summary"),
 		))
@@ -930,24 +736,24 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 }
 
 func wave3K2ExtractGAOHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	ogTitle := wave3K2ExtractMeta(rawHTML, "og:title")
+	h1 := waveCommonExtractH1(rawHTML)
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
 	rawTitle := extractTitleLinearQuick(rawHTML)
 	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
 	title = strings.TrimSpace(strings.TrimSuffix(title, "| U.S. GAO"))
 	title = strings.TrimSpace(strings.TrimSuffix(title, "- U.S. GAO"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 
 	reportID := wave3K2RxGAOID.FindString(baseURL + " " + title + " " + probeLower)
 	reportID = strings.ToUpper(reportID)
 	pubDate := wave3K2FirstNonEmpty(
-		wave3K2ExtractMeta(rawHTML, "article:published_time"),
-		wave3K2ExtractMeta(rawHTML, "dc.date"),
-		wave3K2RxISODate.FindString(probeLower),
+		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
+		waveCommonExtractMetaBounded(rawHTML, "dc.date"),
+		waveCommonFindISODateInText(probeLower, false),
 	)
-	desc := wave3K2ExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
 	if bodyMD == "" && desc == "" {
 		return nil
@@ -998,12 +804,12 @@ func wave3K2ExtractGAOHTML(rawHTML, probeLower, baseURL, extractorID string) *De
 }
 
 func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	ogTitle := wave3K2ExtractMeta(rawHTML, "og:title")
+	h1 := waveCommonExtractH1(rawHTML)
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
 	rawTitle := extractTitleLinearQuick(rawHTML)
 	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
 	title = strings.TrimSpace(strings.TrimSuffix(title, "| Congressional Budget Office"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 
@@ -1012,11 +818,11 @@ func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *De
 		pubID = pm[1]
 	}
 	pubDate := wave3K2FirstNonEmpty(
-		wave3K2ExtractMeta(rawHTML, "article:published_time"),
-		wave3K2ExtractMeta(rawHTML, "dc.date"),
-		wave3K2RxISODate.FindString(probeLower),
+		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
+		waveCommonExtractMetaBounded(rawHTML, "dc.date"),
+		waveCommonFindISODateInText(probeLower, false),
 	)
-	desc := wave3K2ExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
 	if bodyMD == "" && desc == "" {
 		return nil
@@ -1069,8 +875,8 @@ func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *De
 // ── #291 EveryCRSReport (JSON, CSV, HTML) ───────────────────────────────────────────────────────
 
 func wave3K2FormatEveryCRSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 	number := wave3K2Plain(obj["number"], 64)
@@ -1090,7 +896,7 @@ func wave3K2FormatEveryCRSJSON(parsed any, origURL string) (*DeclarativeFormatte
 	seen := make(map[string]bool)
 
 	for idx, v := range versions {
-		vm := wave3K2Map(v)
+		vm := waveCommonAsMap(v)
 		if vm == nil {
 			continue
 		}
@@ -1106,7 +912,7 @@ func wave3K2FormatEveryCRSJSON(parsed any, origURL string) (*DeclarativeFormatte
 		}
 		var fmtNames []string
 		for _, f := range wave3K2Slice(vm["formats"]) {
-			fm := wave3K2Map(f)
+			fm := waveCommonAsMap(f)
 			if fm == nil {
 				continue
 			}
@@ -1271,11 +1077,11 @@ func wave3K2FormatEveryCRSCSV(rawBody, origURL string) (*DeclarativeFormattedDoc
 }
 
 func wave3K2ExtractEveryCRSHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
+	h1 := waveCommonExtractH1(rawHTML)
 	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), rawTitle)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), rawTitle)
 	title = strings.TrimSpace(strings.TrimSuffix(title, "- EveryCRSReport.com"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	reportID := wave3K2RxCRSID.FindString(baseURL + " " + title)
@@ -1320,7 +1126,7 @@ func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormat
 	var posts []map[string]any
 	switch tv := parsed.(type) {
 	case map[string]any:
-		if wave3K2IsGenericJSONError(tv) {
+		if waveCommonIsJSONError(tv, &wave3K2JSONErrOpts) {
 			return nil, false
 		}
 		if _, hasTitle := tv["title"]; !hasTitle {
@@ -1334,7 +1140,7 @@ func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormat
 			return nil, false
 		}
 		for _, el := range tv {
-			if m := wave3K2Map(el); m != nil {
+			if m := waveCommonAsMap(el); m != nil {
 				posts = append(posts, m)
 			}
 		}
@@ -1347,20 +1153,20 @@ func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormat
 
 	if len(posts) == 1 {
 		p := posts[0]
-		titleObj := wave3K2Map(p["title"])
+		titleObj := waveCommonAsMap(p["title"])
 		titleRaw := ""
 		if titleObj != nil {
-			titleRaw = wave3K2CleanText(wave3K2StringVal(titleObj["rendered"]))
+			titleRaw = waveCommonCleanText(wave3K2StringVal(titleObj["rendered"]))
 		} else {
-			titleRaw = wave3K2CleanText(wave3K2StringVal(p["title"]))
+			titleRaw = waveCommonCleanText(wave3K2StringVal(p["title"]))
 		}
 		if titleRaw == "" {
 			return nil, false
 		}
 		link := SanitizeSchemaHTTPSURL(p["link"], origURL)
 		date := wave3K2Plain(wave3K2FirstNonEmpty(wave3K2StringVal(p["date_gmt"]), wave3K2StringVal(p["date"])), 48)
-		contentObj := wave3K2Map(p["content"])
-		excerptObj := wave3K2Map(p["excerpt"])
+		contentObj := waveCommonAsMap(p["content"])
+		excerptObj := waveCommonAsMap(p["excerpt"])
 		contentHTML := ""
 		if contentObj != nil {
 			contentHTML = wave3K2StringVal(contentObj["rendered"])
@@ -1415,12 +1221,12 @@ func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormat
 		if len(records) >= wave3K2MaxRecords {
 			break
 		}
-		titleObj := wave3K2Map(p["title"])
+		titleObj := waveCommonAsMap(p["title"])
 		titleRaw := ""
 		if titleObj != nil {
-			titleRaw = wave3K2CleanText(wave3K2StringVal(titleObj["rendered"]))
+			titleRaw = waveCommonCleanText(wave3K2StringVal(titleObj["rendered"]))
 		} else {
-			titleRaw = wave3K2CleanText(wave3K2StringVal(p["title"]))
+			titleRaw = waveCommonCleanText(wave3K2StringVal(p["title"]))
 		}
 		if titleRaw == "" {
 			continue
@@ -1460,11 +1266,11 @@ func wave3K2FormatGovWPPostsJSON(parsed any, origURL string) (*DeclarativeFormat
 }
 
 func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	ogTitle := wave3K2ExtractMeta(rawHTML, "og:title")
+	h1 := waveCommonExtractH1(rawHTML)
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
 	rawTitle := extractTitleLinearQuick(rawHTML)
 	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	if strings.Contains(probeLower, "nothing found") && len(rawHTML) < 16384 {
@@ -1472,10 +1278,10 @@ func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *
 	}
 	agency := wave3K2GovAgencyName(baseURL)
 	pubDate := wave3K2FirstNonEmpty(
-		wave3K2ExtractMeta(rawHTML, "article:published_time"),
-		wave3K2ExtractMeta(rawHTML, "article:modified_time"),
+		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
+		waveCommonExtractMetaBounded(rawHTML, "article:modified_time"),
 	)
-	desc := wave3K2ExtractMeta(rawHTML, "description")
+	desc := waveCommonExtractMetaBounded(rawHTML, "description")
 	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
 	if bodyMD == "" && desc == "" {
 		return nil
@@ -1507,15 +1313,15 @@ func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *
 // ── #293 GSA Site Scanning ──────────────────────────────────────────────────────────────────────
 
 func wave3K2FormatGSASiteScanningJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 
 	var items []map[string]any
 	if rawItems := wave3K2Slice(obj["items"]); rawItems != nil {
 		for _, el := range rawItems {
-			if m := wave3K2Map(el); m != nil {
+			if m := waveCommonAsMap(el); m != nil {
 				items = append(items, m)
 			}
 		}
@@ -1591,28 +1397,11 @@ func wave3K2FormatGSASiteScanningJSON(parsed any, origURL string) (*DeclarativeF
 	}, true
 }
 
-func wave3K2ExtractGSAHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: GSA Site Scanning\n\n" + bodyMD,
-	}
-}
-
 // ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
 
 func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 
@@ -1620,7 +1409,7 @@ func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeForm
 	switch d := obj["data"].(type) {
 	case []any:
 		for _, el := range d {
-			if m := wave3K2Map(el); m != nil {
+			if m := waveCommonAsMap(el); m != nil {
 				rawFacilities = append(rawFacilities, m)
 			}
 		}
@@ -1641,7 +1430,7 @@ func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeForm
 			break
 		}
 		facID := wave3K2Plain(fac["id"], 64)
-		attrs := wave3K2Map(fac["attributes"])
+		attrs := waveCommonAsMap(fac["attributes"])
 		if attrs == nil {
 			attrs = fac
 		}
@@ -1656,12 +1445,12 @@ func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeForm
 			wave3K2AddLink(&links, seen, website, origURL)
 		}
 		phone := ""
-		if ph := wave3K2Map(attrs["phone"]); ph != nil {
+		if ph := waveCommonAsMap(attrs["phone"]); ph != nil {
 			phone = wave3K2Plain(ph["main"], 48)
 		}
 		addrStr := ""
-		if addr := wave3K2Map(attrs["address"]); addr != nil {
-			if phys := wave3K2Map(addr["physical"]); phys != nil {
+		if addr := waveCommonAsMap(attrs["address"]); addr != nil {
+			if phys := waveCommonAsMap(addr["physical"]); phys != nil {
 				addrStr = strings.TrimSpace(strings.Join([]string{
 					wave3K2Plain(phys["address1"], 120),
 					wave3K2Plain(phys["city"], 64),
@@ -1672,7 +1461,7 @@ func wave3K2FormatVAFacilitiesJSON(parsed any, origURL string) (*DeclarativeForm
 			}
 		}
 		opStatus := ""
-		if osMap := wave3K2Map(attrs["operatingStatus"]); osMap != nil {
+		if osMap := waveCommonAsMap(attrs["operatingStatus"]); osMap != nil {
 			opStatus = wave3K2Plain(osMap["code"], 40)
 		}
 
@@ -1719,10 +1508,10 @@ func wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID st
 	if strings.Contains(probeLower, `id="react-root"`) && !strings.Contains(probeLower, "<h1") && !strings.Contains(probeLower, "<article") {
 		return nil
 	}
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
 	title = strings.TrimSpace(strings.TrimSuffix(title, "| Veterans Affairs"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	if strings.Contains(probeLower, "page-react.html") && h1 == "" {
@@ -1742,8 +1531,8 @@ func wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID st
 // ── #295 HealthCare.gov Marketplace ─────────────────────────────────────────────────────────────
 
 func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 
@@ -1756,7 +1545,7 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			pm := wave3K2Map(el)
+			pm := waveCommonAsMap(el)
 			if pm == nil {
 				continue
 			}
@@ -1765,7 +1554,7 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 			metal := wave3K2Plain(pm["metal_level"], 32)
 			ptype := wave3K2Plain(pm["type"], 32)
 			issuerName := ""
-			if iss := wave3K2Map(pm["issuer"]); iss != nil {
+			if iss := waveCommonAsMap(pm["issuer"]); iss != nil {
 				issuerName = wave3K2Plain(iss["name"], 120)
 			}
 			prem := wave3K2Plain(pm["premium"], 24)
@@ -1809,7 +1598,7 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 		}, true
 	}
 
-	if singlePlan := wave3K2Map(obj["plan"]); singlePlan != nil {
+	if singlePlan := waveCommonAsMap(obj["plan"]); singlePlan != nil {
 		id := wave3K2Plain(singlePlan["id"], 64)
 		name := wave3K2Plain(singlePlan["name"], 200)
 		if id == "" && name == "" {
@@ -1852,7 +1641,7 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			sm := wave3K2Map(el)
+			sm := waveCommonAsMap(el)
 			if sm == nil {
 				continue
 			}
@@ -1886,7 +1675,7 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			cm := wave3K2Map(el)
+			cm := waveCommonAsMap(el)
 			if cm == nil {
 				continue
 			}
@@ -1918,10 +1707,10 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 }
 
 func wave3K2ExtractHealthcareGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
 	title = strings.TrimSpace(strings.TrimSuffix(title, "| HealthCare.gov"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
@@ -1931,7 +1720,7 @@ func wave3K2ExtractHealthcareGovHTML(rawHTML, probeLower, baseURL, extractorID s
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3K2ExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: HealthCare.gov\n\n" + bodyMD,
 	}
 }
@@ -1980,7 +1769,10 @@ func wave3K2FormatCMSHPTTxt(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 	if len(lowerHead) > 4096 {
 		lowerHead = lowerHead[:4096]
 	}
-	if isLikelyHTMLSoft404(rawBody) || wave3K2HasWAFOrChallengeMarkers(lowerHead) {
+	if isLikelyHTMLSoft404(rawBody) ||
+		containsAnyFoldASCIIExtract(lowerHead, "challenge-platform", "cf-turnstile", "you don't have permission to access") ||
+		containsAnyFoldASCIIExtract(lowerHead, waveDefaultHardWAFMarkers...) ||
+		containsAnyFoldASCIIExtract(lowerHead, wave3K2NegShellOpts.HardBodyMarkers...) {
 		return nil, false
 	}
 
@@ -2268,7 +2060,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					desc := wave3K2Plain(item["description"], 200)
 					codeStr, codeType := "", ""
 					for _, ci := range wave3K2Slice(item["code_information"]) {
-						cm := wave3K2Map(ci)
+						cm := waveCommonAsMap(ci)
 						if cm == nil {
 							continue
 						}
@@ -2280,7 +2072,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					}
 					gross, cash, minChg, maxChg := "", "", "", ""
 					for _, sc := range wave3K2Slice(item["standard_charges"]) {
-						sm := wave3K2Map(sc)
+						sm := waveCommonAsMap(sc)
 						if sm == nil {
 							continue
 						}
@@ -2324,7 +2116,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					}
 					var planNames []string
 					for _, rp := range wave3K2Slice(entry["reporting_plans"]) {
-						pm := wave3K2Map(rp)
+						pm := waveCommonAsMap(rp)
 						if pm == nil {
 							continue
 						}
@@ -2334,7 +2126,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 					}
 					var fileURLs []string
 					for _, inf := range wave3K2Slice(entry["in_network_files"]) {
-						fm := wave3K2Map(inf)
+						fm := waveCommonAsMap(inf)
 						if fm == nil {
 							continue
 						}
@@ -2345,7 +2137,7 @@ func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedD
 							}
 						}
 					}
-					if aa := wave3K2Map(entry["allowed_amount_file"]); aa != nil {
+					if aa := waveCommonAsMap(entry["allowed_amount_file"]); aa != nil {
 						if loc := SanitizeSchemaHTTPSURL(aa["location"], origURL); loc != "" {
 							wave3K2AddLink(&links, seenLinks, loc, origURL)
 						}
@@ -2640,9 +2432,9 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 }
 
 func wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	var links []string
@@ -2660,7 +2452,7 @@ func wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID string
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3K2ExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Category**: CMS Price Transparency\n\n" + bodyMD,
 		Links:       links,
 	}
@@ -2671,7 +2463,7 @@ func wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID string
 func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*DeclarativeFormattedDoc, bool) {
 	switch tv := parsed.(type) {
 	case map[string]any:
-		if wave3K2IsGenericJSONError(tv) {
+		if waveCommonIsJSONError(tv, &wave3K2JSONErrOpts) {
 			return nil, false
 		}
 		// DKAN Datastore query response (`{"results":[...], "count":..., "schema":...}`)
@@ -2679,7 +2471,7 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 			if len(rawResults) == 0 {
 				return nil, false
 			}
-			firstRow := wave3K2Map(rawResults[0])
+			firstRow := waveCommonAsMap(rawResults[0])
 			if firstRow == nil {
 				return nil, false
 			}
@@ -2705,7 +2497,7 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 				if len(records) >= wave3K2MaxRecords {
 					break
 				}
-				rm := wave3K2Map(el)
+				rm := waveCommonAsMap(el)
 				if rm == nil {
 					continue
 				}
@@ -2746,8 +2538,8 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 		desc := wave3K2Plain(tv["description"], 1600)
 		modified := wave3K2Plain(tv["modified"], 64)
 		pubName := ""
-		if pub := wave3K2Map(tv["publisher"]); pub != nil {
-			if pd := wave3K2Map(pub["data"]); pd != nil {
+		if pub := waveCommonAsMap(tv["publisher"]); pub != nil {
+			if pd := waveCommonAsMap(pub["data"]); pd != nil {
 				pubName = wave3K2Plain(pd["name"], 120)
 			} else {
 				pubName = wave3K2Plain(pub["name"], 120)
@@ -2757,12 +2549,12 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 		seen := make(map[string]bool)
 		var distRows [][]string
 		for _, d := range wave3K2Slice(tv["distribution"]) {
-			dm := wave3K2Map(d)
+			dm := waveCommonAsMap(d)
 			if dm == nil {
 				continue
 			}
 			inner := dm
-			if dd := wave3K2Map(dm["data"]); dd != nil {
+			if dd := waveCommonAsMap(dm["data"]); dd != nil {
 				inner = dd
 			}
 			dl := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(inner["downloadURL"], inner["accessURL"]), origURL)
@@ -2812,7 +2604,7 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			dm := wave3K2Map(el)
+			dm := waveCommonAsMap(el)
 			if dm == nil {
 				continue
 			}
@@ -2841,11 +2633,11 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 }
 
 func wave3K2ExtractMedicaidHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	ogTitle := wave3K2ExtractMeta(rawHTML, "og:title")
+	h1 := waveCommonExtractH1(rawHTML)
+	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
 	rawTitle := extractTitleLinearQuick(rawHTML)
 	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	// Reject unhydrated DKAN React shell when title is generic "CMS Medicaid Data" and there is no real dataset content.
@@ -2859,7 +2651,7 @@ func wave3K2ExtractMedicaidHTML(rawHTML, probeLower, baseURL, extractorID string
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3K2ExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: data.medicaid.gov\n\n" + bodyMD,
 	}
 }
@@ -2870,10 +2662,10 @@ func wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractor
 		strings.Contains(probeLower, `<div id="root">`) && !strings.Contains(probeLower, "<h1") && !strings.Contains(probeLower, "<table") {
 		return nil
 	}
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
+	h1 := waveCommonExtractH1(rawHTML)
+	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
 	title = strings.TrimSpace(strings.TrimSuffix(title, "| SBA open data"))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
+	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
 		return nil
 	}
 	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
@@ -2883,7 +2675,7 @@ func wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractor
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3K2ExtractMeta(rawHTML, "description"),
+		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
 		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: U.S. Small Business Administration (SBA)\n\n" + bodyMD,
 	}
 }
@@ -2891,12 +2683,12 @@ func wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractor
 // ── #298 USPS Addresses v3 & #299 Official Carrier Tracking ─────────────────────────────────────
 
 func wave3K2FormatUSPSAddressesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 
-	if addr := wave3K2Map(obj["address"]); addr != nil {
+	if addr := waveCommonAsMap(obj["address"]); addr != nil {
 		street := wave3K2Plain(addr["streetAddress"], 140)
 		sec := wave3K2Plain(addr["secondaryAddress"], 80)
 		city := wave3K2Plain(addr["city"], 80)
@@ -2917,7 +2709,7 @@ func wave3K2FormatUSPSAddressesJSON(parsed any, origURL string) (*DeclarativeFor
 		if fullZip != "" {
 			bullets = append(bullets, "- **ZIP**: `"+sanitizeDeclInlineCodeVal(fullZip)+"`")
 		}
-		if add := wave3K2Map(obj["additionalInfo"]); add != nil {
+		if add := waveCommonAsMap(obj["additionalInfo"]); add != nil {
 			if dpv := wave3K2Plain(add["DPVConfirmation"], 16); dpv != "" {
 				bullets = append(bullets, "- **DPV Confirmation**: `"+sanitizeDeclInlineCodeVal(dpv)+"`")
 			}
@@ -2963,26 +2755,9 @@ func wave3K2FormatUSPSAddressesJSON(parsed any, origURL string) (*DeclarativeFor
 	}, true
 }
 
-func wave3K2ExtractUSPSDocsHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := wave3K2ExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, wave3K2ExtractMeta(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	if title == "" || wave3K2IsNegativeTitle(title) || wave3K2IsGenericTitle(title) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: USPS Developer Portal\n\n" + bodyMD,
-	}
-}
-
 func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3K2Map(parsed)
-	if obj == nil || wave3K2IsGenericJSONError(obj) {
+	obj := waveCommonAsMap(parsed)
+	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
 		return nil, false
 	}
 
@@ -2999,7 +2774,7 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			em := wave3K2Map(ev)
+			em := waveCommonAsMap(ev)
 			if em == nil {
 				continue
 			}
@@ -3056,12 +2831,12 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 	}
 
 	// 2. UPS Track v1 (`trackResponse.shipment[0].package[0]`)
-	if tr := wave3K2Map(obj["trackResponse"]); tr != nil {
+	if tr := waveCommonAsMap(obj["trackResponse"]); tr != nil {
 		ships := wave3K2Slice(tr["shipment"])
 		if len(ships) == 0 {
 			return nil, false
 		}
-		ship := wave3K2Map(ships[0])
+		ship := waveCommonAsMap(ships[0])
 		if ship == nil {
 			return nil, false
 		}
@@ -3069,18 +2844,18 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 		if len(pkgs) == 0 {
 			return nil, false
 		}
-		pkg := wave3K2Map(pkgs[0])
+		pkg := waveCommonAsMap(pkgs[0])
 		if pkg == nil {
 			return nil, false
 		}
 		tn := wave3K2Plain(pkg["trackingNumber"], 64)
 		curStatus := ""
-		if cs := wave3K2Map(pkg["currentStatus"]); cs != nil {
+		if cs := waveCommonAsMap(pkg["currentStatus"]); cs != nil {
 			curStatus = wave3K2Plain(cs["description"], 120)
 		}
 		delivDate := ""
 		if dd := wave3K2Slice(pkg["deliveryDate"]); len(dd) > 0 {
-			if dm := wave3K2Map(dd[0]); dm != nil {
+			if dm := waveCommonAsMap(dd[0]); dm != nil {
 				delivDate = wave3K2Plain(dm["date"], 32)
 			}
 		}
@@ -3091,21 +2866,21 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			am := wave3K2Map(act)
+			am := waveCommonAsMap(act)
 			if am == nil {
 				continue
 			}
 			dt := strings.TrimSpace(wave3K2Plain(am["date"], 16) + " " + wave3K2Plain(am["time"], 16))
 			stDesc := ""
-			if sm := wave3K2Map(am["status"]); sm != nil {
+			if sm := waveCommonAsMap(am["status"]); sm != nil {
 				stDesc = wave3K2Plain(sm["description"], 160)
 			}
 			if curStatus == "" {
 				curStatus = stDesc
 			}
 			locStr := ""
-			if lm := wave3K2Map(am["location"]); lm != nil {
-				if addr := wave3K2Map(lm["address"]); addr != nil {
+			if lm := waveCommonAsMap(am["location"]); lm != nil {
+				if addr := waveCommonAsMap(lm["address"]); addr != nil {
 					locStr = strings.Trim(strings.Join([]string{
 						wave3K2Plain(addr["city"], 64),
 						wave3K2Plain(addr["stateProvince"], 16),
@@ -3153,12 +2928,12 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 	}
 
 	// 3. FedEx Track v1 (`output.completeTrackResults[0].trackResults[0]`)
-	if outMap := wave3K2Map(obj["output"]); outMap != nil {
+	if outMap := waveCommonAsMap(obj["output"]); outMap != nil {
 		complete := wave3K2Slice(outMap["completeTrackResults"])
 		if len(complete) == 0 {
 			return nil, false
 		}
-		c0 := wave3K2Map(complete[0])
+		c0 := waveCommonAsMap(complete[0])
 		if c0 == nil {
 			return nil, false
 		}
@@ -3166,16 +2941,16 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 		if len(trs) == 0 {
 			return nil, false
 		}
-		tr0 := wave3K2Map(trs[0])
-		if tr0 == nil || wave3K2Map(tr0["error"]) != nil {
+		tr0 := waveCommonAsMap(trs[0])
+		if tr0 == nil || waveCommonAsMap(tr0["error"]) != nil {
 			return nil, false
 		}
 		tn := ""
-		if tni := wave3K2Map(tr0["trackingNumberInfo"]); tni != nil {
+		if tni := waveCommonAsMap(tr0["trackingNumberInfo"]); tni != nil {
 			tn = wave3K2Plain(tni["trackingNumber"], 64)
 		}
 		status := ""
-		if lsd := wave3K2Map(tr0["latestStatusDetail"]); lsd != nil {
+		if lsd := waveCommonAsMap(tr0["latestStatusDetail"]); lsd != nil {
 			status = wave3K2Plain(firstNonNilSchemaGo(lsd["statusByLocale"], lsd["description"]), 120)
 		}
 		var rows [][]string
@@ -3184,14 +2959,14 @@ func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeF
 			if len(records) >= wave3K2MaxRecords {
 				break
 			}
-			sem := wave3K2Map(se)
+			sem := waveCommonAsMap(se)
 			if sem == nil {
 				continue
 			}
 			dt := wave3K2Plain(sem["date"], 48)
 			desc := wave3K2Plain(sem["eventDescription"], 160)
 			locStr := ""
-			if sl := wave3K2Map(sem["scanLocation"]); sl != nil {
+			if sl := waveCommonAsMap(sem["scanLocation"]); sl != nil {
 				locStr = strings.Trim(strings.Join([]string{
 					wave3K2Plain(sl["city"], 64),
 					wave3K2Plain(sl["stateOrProvinceCode"], 16),

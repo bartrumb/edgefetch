@@ -23,19 +23,54 @@ const (
 )
 
 var (
-	wave3SecRxNotFoundTitle = newLazyRegexp(`(?i)(?:^|\b)(?:404|410|406|page\s+not\s+found|not\s+found|error\s*404|we\s+couldn'?t\s+find\s+that\s+page|access\s+denied|request\s+(?:rejected|blocked)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment|403\s+forbidden|forbidden|403\s+error|bad\s+gateway|502\s+bad\s+gateway)(?:\b|$)`)
-	wave3SecRxMaintTitle    = newLazyRegexp(`(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|site\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)`)
-	wave3SecRxErrorTitle    = newLazyRegexp(`(?i)^(?:(?:(?:400|401|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|(?:400|401|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$|^.*(?:\s*[|\-\x{2013}\x{2014}:]\s*error)$`)
-	wave3SecRxGenericTitle  = newLazyRegexp(`(?i)^(?:loading\.{0,3}|home|welcome|search|crt\.sh|bgp\.he\.net|cve\s+record)$`)
-	wave3SecRxHTMLTag       = newLazyRegexp(`<[^>]+>`)
-	wave3SecRxSpaceCollapse = newLazyRegexp(`[ \t\r\n]+`)
-	wave3SecRxCVE           = newLazyRegexp(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
-	wave3SecRxEDBID         = newLazyRegexp(`(?i)(?:/exploits/|EDB-ID\s*:?\s*)(\d{1,8})`)
-	wave3SecRxASN           = newLazyRegexp(`(?i)\bAS\d{1,10}\b`)
-	wave3SecRxISODate       = newLazyRegexp(`\b(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?)\b`)
-	wave3SecRxCSAFURL       = newLazyRegexp(`https://(?:github\.com|raw\.githubusercontent\.com)/cisagov/CSAF/[^\s"'<>]+?\.json`)
-	wave3SecRxPreCode       = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
+	wave3SecRxCVE     = newLazyRegexp(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
+	wave3SecRxEDBID   = newLazyRegexp(`(?i)(?:/exploits/|EDB-ID\s*:?\s*)(\d{1,8})`)
+	wave3SecRxASN     = newLazyRegexp(`(?i)\bAS\d{1,10}\b`)
+	wave3SecRxCSAFURL = newLazyRegexp(`https://(?:github\.com|raw\.githubusercontent\.com)/cisagov/CSAF/[^\s"'<>]+?\.json`)
+	wave3SecRxPreCode = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
 )
+
+var wave3SecTitleOpts = waveNegativeTitleOpts{
+	ExtraNotFoundWordTokens: []string{
+		"406", "forbidden", "bad gateway", "502 bad gateway",
+	},
+	ExtraGenericTitles: []string{
+		"search", "crt.sh", "bgp.he.net", "cve record",
+	},
+}
+
+var wave3SecNegShellOpts = waveNegativeShellOpts{
+	URL: waveNegativeURLOpts{
+		RejectPageNotFound: true,
+		RejectError1:       true,
+		RejectErrorAspx:    true,
+		RejectLoginPaths:   true,
+	},
+	Title:                 wave3SecTitleOpts,
+	CheckOGURL404:         true,
+	SPAShellMaxBytes:      0,
+	UseRootDivRegex:       true,
+	IncludeMainContentDiv: true,
+	CheckAppRootPrefix:    true,
+	FullScanRichBodyMaxB:  -1,
+	HardBodyMarkers: []string{
+		"just a moment...", "error from cloudfront",
+		"the request could not be satisfied", "the requested url was rejected",
+		"your support id is", "var dd=", "var dd =", "dd={'rt'",
+		"geo.captcha-delivery.com", "captcha-delivery.com",
+		"vercel security checkpoint", "anubis_version", "anubis_challenge",
+		"cae-xauth-err", "scheduled maintenance", "down for maintenance",
+		"temporarily unavailable", "502 bad gateway",
+	},
+}
+
+var wave3SecJSONErrOpts = waveJSONErrorOpts{
+	CheckStatusFailWords: true,
+	CheckTypeError:       true,
+	CheckMessageMaxKeys:  4,
+}
+
+var wave3SecFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3SecMaxRecords}
 
 // registerBuiltinHTMLModesWave3SecurityIntel registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3SecurityIntel() {
@@ -183,7 +218,7 @@ func Wave3SecurityIntelRunHTML(mode, rawHTML, baseURL, extractorID string) *Decl
 	if !wave3SecMatchesModePrefilter(mode, probeLower, urlLower) {
 		return nil
 	}
-	if wave3SecHasCommonNegativeShell(rawHTML, probeLower, urlLower) {
+	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3SecNegShellOpts) {
 		return nil
 	}
 	if extractorID == "" {
@@ -274,7 +309,7 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3SecFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3SecFinalizeOpts), true
 }
 
 // FormatWave3SecurityIntelJSONMode formats a Category M JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -323,7 +358,7 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	return wave3SecFinalizeDoc(doc), true
+	return waveCommonFinalizeDoc(doc, wave3SecFinalizeOpts), true
 }
 
 // FormatWave3SecurityIntelTextMode formats a Category M text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -388,187 +423,8 @@ func wave3SecMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 	}
 }
 
-func wave3SecIsNegativeURL(urlLower string) bool {
-	if urlLower == "" {
-		return false
-	}
-	if strings.Contains(urlLower, "/404") ||
-		strings.Contains(urlLower, "/not-found") ||
-		strings.Contains(urlLower, "/page-not-found") ||
-		strings.Contains(urlLower, "/maintenance") ||
-		strings.Contains(urlLower, "error=true") ||
-		strings.Contains(urlLower, "error=1") {
-		return true
-	}
-	pathOnly := urlLower
-	if idx := strings.Index(pathOnly, "://"); idx >= 0 {
-		rest := pathOnly[idx+3:]
-		if slash := strings.IndexByte(rest, '/'); slash >= 0 {
-			pathOnly = rest[slash:]
-		} else {
-			pathOnly = "/"
-		}
-	}
-	if cut := strings.IndexAny(pathOnly, "?#"); cut >= 0 {
-		pathOnly = pathOnly[:cut]
-	}
-	return strings.HasSuffix(pathOnly, "/error") ||
-		strings.Contains(pathOnly, "/error/") ||
-		strings.HasSuffix(pathOnly, "/error.html") ||
-		strings.HasSuffix(pathOnly, "/error.htm") ||
-		strings.HasSuffix(pathOnly, "/error.aspx") ||
-		strings.HasSuffix(pathOnly, "/login") ||
-		strings.Contains(pathOnly, "/login/")
-}
-
-func wave3SecIsNegativeTitle(title string) bool {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return false
-	}
-	return wave3SecRxNotFoundTitle.MatchString(t) ||
-		wave3SecRxMaintTitle.MatchString(t) ||
-		wave3SecRxErrorTitle.MatchString(t)
-}
-
-func wave3SecIsGenericTitle(title string) bool {
-	return wave3SecRxGenericTitle.MatchString(strings.TrimSpace(title))
-}
-
-func wave3SecHasCommonNegativeShell(rawHTML, probeLower, urlLower string) bool {
-	if wave3SecIsNegativeURL(urlLower) {
-		return true
-	}
-	for _, marker := range []string{
-		"cf-browser-verification",
-		"cf-turnstile",
-		"challenge-platform",
-		"_cf_chl_opt",
-		"cf_chl_opt",
-		"attention required! | cloudflare",
-		"just a moment...",
-		"errors.edgesuite.net",
-		"error from cloudfront",
-		"the request could not be satisfied",
-		"you don't have permission to access",
-		"the requested url was rejected",
-		"your support id is",
-		"var dd=",
-		"var dd =",
-		"dd={'rt'",
-		"geo.captcha-delivery.com",
-		"captcha-delivery.com",
-		"vercel security checkpoint",
-		"anubis_version",
-		"anubis_challenge",
-		"cae-xauth-err",
-		"scheduled maintenance",
-		"down for maintenance",
-		"temporarily unavailable",
-		"502 bad gateway",
-	} {
-		if strings.Contains(probeLower, marker) {
-			return true
-		}
-	}
-	title := extractTitleLinearQuick(rawHTML)
-	if wave3SecIsNegativeTitle(title) {
-		return true
-	}
-	if canon := strings.ToLower(extractMetaContentDeclHTML(rawHTML, "og:url")); strings.HasSuffix(canon, "/404") || strings.Contains(canon, "/404?") {
-		return true
-	}
-	rawLower := asciiLowerExtractString(rawHTML)
-	hasRealBodyMarkers := hasJSONLDScriptToken(rawHTML) ||
-		strings.Contains(rawLower, "<h1") ||
-		strings.Contains(rawLower, "<article") ||
-		strings.Contains(rawLower, "<table")
-	if (strings.Contains(rawLower, "<app-root></app-root>") || strings.Contains(rawLower, "<app-root>")) &&
-		!hasRealBodyMarkers {
-		return true
-	}
-	if wave3HasEmptyRootDivShell(rawHTML, probeLower, true) && !hasRealBodyMarkers {
-		return true
-	}
-	return false
-}
-
-func wave3SecIsGenericJSONError(obj map[string]any) bool {
-	if obj == nil {
-		return true
-	}
-	if succ, ok := obj["success"].(bool); ok && !succ {
-		return true
-	}
-	for _, k := range []string{"error", "errors", "error_message", "errorMessage", "error_description", "fault"} {
-		if v, exists := obj[k]; exists && v != nil {
-			switch tv := v.(type) {
-			case string:
-				if strings.TrimSpace(tv) != "" {
-					return true
-				}
-			case []any:
-				if len(tv) > 0 {
-					return true
-				}
-			case map[string]any:
-				if len(tv) > 0 {
-					return true
-				}
-			case bool:
-				if tv {
-					return true
-				}
-			}
-		}
-	}
-	for _, k := range []string{"errorCode", "error_code", "statusCode", "status_code", "status-code"} {
-		if f, ok := wave3SecFloatVal(obj[k]); ok && f >= 400 {
-			return true
-		}
-	}
-	if st := strings.ToUpper(wave3SecPlain(obj["status"], 48)); st == "ERROR" || st == "NOT_FOUND" || st == "PERMISSION_DENIED" || st == "UNAUTHENTICATED" || st == "UNAUTHORIZED" {
-		return true
-	}
-	if typ := strings.ToLower(wave3SecPlain(obj["type"], 32)); typ == "error" {
-		return true
-	}
-	if msg := wave3SecPlain(obj["message"], 240); msg != "" && len(obj) <= 4 {
-		lm := strings.ToLower(msg)
-		if strings.Contains(lm, "not found") ||
-			strings.Contains(lm, "invalid") ||
-			strings.Contains(lm, "unauthorized") ||
-			strings.Contains(lm, "forbidden") ||
-			strings.Contains(lm, "rate limit") {
-			return true
-		}
-	}
-	return false
-}
-
 func wave3SecIntPtr(n int) *int    { return &n }
 func wave3SecBoolPtr(b bool) *bool { return &b }
-
-func wave3SecFinalizeDoc(doc *DeclarativeFormattedDoc) *DeclarativeFormattedDoc {
-	if doc == nil {
-		return nil
-	}
-	if len(doc.Records) > wave3SecMaxRecords {
-		if doc.Total == nil {
-			doc.Total = wave3SecIntPtr(len(doc.Records))
-		}
-		doc.Records = doc.Records[:wave3SecMaxRecords]
-		doc.Returned = wave3SecIntPtr(len(doc.Records))
-		doc.Truncated = wave3SecBoolPtr(true)
-		if doc.NextCursor == "" {
-			doc.NextCursor = strconv.Itoa(len(doc.Records))
-		}
-	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
-		return sanitized
-	}
-	return nil
-}
 
 func wave3SecFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePostFetchResult {
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
@@ -586,25 +442,6 @@ func wave3SecFinalizePostFetch(res *DeclarativePostFetchResult) *DeclarativePost
 		}
 	}
 	return res
-}
-
-func wave3SecCleanText(s string) string {
-	if s == "" {
-		return ""
-	}
-	if strings.IndexByte(s, '<') >= 0 {
-		s = wave3SecRxHTMLTag.ReplaceAllString(s, " ")
-	}
-	if strings.IndexByte(s, '&') >= 0 {
-		s = stdhtml.UnescapeString(s)
-		if strings.IndexByte(s, '<') >= 0 {
-			s = wave3SecRxHTMLTag.ReplaceAllString(s, " ")
-		}
-	}
-	if !strings.ContainsAny(s, "\t\r\n") && !strings.Contains(s, "  ") {
-		return strings.TrimSpace(s)
-	}
-	return strings.TrimSpace(wave3SecRxSpaceCollapse.ReplaceAllString(s, " "))
 }
 
 func wave3SecStringVal(v any) string {
@@ -688,8 +525,8 @@ func wave3SecNormalizeDate(raw string) string {
 	if len(s) >= 10 && s[4] == '-' && s[7] == '-' {
 		return s[:10]
 	}
-	if m := wave3SecRxISODate.FindStringSubmatch(s); len(m) >= 2 {
-		return m[1][:10]
+	if iso := waveCommonFindISODateInText(s, true); len(iso) >= 10 {
+		return iso[:10]
 	}
 	return s
 }
@@ -700,28 +537,6 @@ func wave3SecAddLink(links *[]string, seen map[string]bool, raw, base string) {
 		seen[u] = true
 		*links = append(*links, u)
 	}
-}
-
-func wave3SecExtractTitle(doc *HTMLDoc, rawHTML string) string {
-	if doc != nil {
-		if h1 := SanitizeSchemaPlainField(wave3SecCleanText(doc.Text("h1")), 240); h1 != "" && !wave3SecIsGenericTitle(h1) {
-			return h1
-		}
-	}
-	if og := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240); og != "" && !wave3SecIsGenericTitle(og) {
-		return og
-	}
-	if t := SanitizeSchemaPlainField(extractTitleLinearQuick(rawHTML), 240); t != "" && !wave3SecIsGenericTitle(t) {
-		return t
-	}
-	return ""
-}
-
-func wave3SecExtractMetaDesc(rawHTML string) string {
-	return wave3SecFirstNonEmpty(
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 600),
-		SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 600),
-	)
 }
 
 func wave3SecFragToMD(frag, baseURL string) string {
@@ -762,52 +577,6 @@ func wave3SecExtractCVEs(text string, max int) []string {
 	return out
 }
 
-func wave3SecExtractTableBlock(doc *HTMLDoc, selector string, maxRows int) (string, [][]string) {
-	if doc == nil {
-		return "", nil
-	}
-	rows := doc.TableRows(selector)
-	if len(rows) < 2 || len(rows[0]) == 0 {
-		return "", nil
-	}
-	cols := len(rows[0])
-	if cols > 6 {
-		cols = 6
-	}
-	hdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		hdr[i] = SanitizeSchemaPlainField(rows[0][i], 80)
-		if hdr[i] == "" {
-			hdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for _, r := range rows[1:] {
-		if len(dataRows) >= maxRows {
-			break
-		}
-		out := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				out[c] = SanitizeSchemaPlainField(r[c], 140)
-			}
-			if out[c] == "" {
-				out[c] = "-"
-			} else {
-				nonEmpty = true
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, out)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", nil
-	}
-	return formatDeclarativeGFMTable(hdr, dataRows), dataRows
-}
-
 // ── #315 CISA KEV (JSON / CSV / HTML) ────────────────────────────────────────────────────────────
 
 func wave3SecCVEFilterParam(origURL string) string {
@@ -828,7 +597,7 @@ func wave3SecCVEFilterParam(origURL string) string {
 
 func wave3SecFormatCISAKEVJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	vulns, okV := obj["vulnerabilities"].([]any)
@@ -1084,16 +853,16 @@ func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *Declarati
 
 	h1 := ""
 	if h1Inner, okH1 := findElementInnerLinearDeclHTML(slimHTML, "h1", nil, 0); okH1 {
-		h1 = SanitizeSchemaPlainField(wave3SecCleanText(h1Inner), 240)
-		if wave3SecIsGenericTitle(h1) {
+		h1 = SanitizeSchemaPlainField(waveCommonCleanText(h1Inner), 240)
+		if waveCommonIsGenericTitle(h1, &wave3SecTitleOpts) {
 			h1 = ""
 		}
 	}
 	ogTitle := SanitizeSchemaPlainField(extractMetaContentDeclHTML(headProbe, "og:title"), 240)
-	if wave3SecIsGenericTitle(ogTitle) {
+	if waveCommonIsGenericTitle(ogTitle, &wave3SecTitleOpts) {
 		ogTitle = ""
 	}
-	desc := wave3SecExtractMetaDesc(headProbe)
+	desc := waveCommonExtractMetaDesc(headProbe)
 	mainDoc := ExtractHTMLDocumentFull(slimHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
@@ -1102,11 +871,11 @@ func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *Declarati
 		SkipPlainText:           true,
 	})
 	mainTitle := SanitizeSchemaPlainField(mainDoc.Title, 240)
-	if wave3SecIsGenericTitle(mainTitle) {
+	if waveCommonIsGenericTitle(mainTitle, &wave3SecTitleOpts) {
 		mainTitle = ""
 	}
 	rawTitle := SanitizeSchemaPlainField(extractTitleLinearQuick(headProbe), 240)
-	if wave3SecIsGenericTitle(rawTitle) {
+	if waveCommonIsGenericTitle(rawTitle, &wave3SecTitleOpts) {
 		rawTitle = ""
 	}
 	title := wave3SecFirstNonEmpty(h1, ogTitle, mainTitle, rawTitle, "Known Exploited Vulnerabilities Catalog")
@@ -1149,7 +918,7 @@ func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *Declarati
 
 func wave3SecFormatFirstEPSSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	if st := wave3SecPlain(obj["status"], 32); st != "" && !strings.EqualFold(st, "OK") {
@@ -1251,7 +1020,7 @@ func wave3SecFormatFirstEPSSJSON(parsed any, origURL string) (*DeclarativeFormat
 
 func wave3SecFormatMitreAttackIndexJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	cols, okC := obj["collections"].([]any)
@@ -1702,15 +1471,15 @@ func wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeF
 
 func wave3SecExtractMitreAttackHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
-	desc := wave3SecExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	var bullets []string
 	if doc != nil {
 		for _, cardNode := range doc.Select(".card-data", 12) {
-			if c := SanitizeSchemaPlainField(wave3SecCleanText(cardNode.Text()), 180); c != "" {
+			if c := SanitizeSchemaPlainField(waveCommonCleanText(cardNode.Text()), 180); c != "" {
 				bullets = append(bullets, "- "+c)
 			}
 		}
@@ -1801,7 +1570,7 @@ func wave3SecFormatMitreCWEJSON(parsed any, origURL string) (*DeclarativeFormatt
 	}
 
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	var items []any
@@ -1910,7 +1679,7 @@ func wave3SecFormatMitreCWEJSON(parsed any, origURL string) (*DeclarativeFormatt
 
 func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
@@ -1928,7 +1697,7 @@ func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, ex
 				heading := strings.ReplaceAll(sid, "_", " ")
 				sectionBlocks = append(sectionBlocks, "## "+heading+"\n\n"+secMD)
 				if sid == "Description" && desc == "" {
-					desc = SanitizeSchemaPlainField(wave3SecCleanText(node.Text()), 320)
+					desc = SanitizeSchemaPlainField(waveCommonCleanText(node.Text()), 320)
 				}
 			}
 		}
@@ -1961,7 +1730,7 @@ func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, ex
 
 func wave3SecFormatCVEOrgJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	meta, okM := obj["cveMetadata"].(map[string]any)
@@ -2161,7 +1930,7 @@ func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string)
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
@@ -2179,7 +1948,7 @@ func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string)
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3SecExtractMetaDesc(rawHTML),
+		Description: waveCommonExtractMetaDesc(rawHTML),
 		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + bodyMD,
 	}
 }
@@ -2239,7 +2008,7 @@ func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) 
 	channelHead := rawBody[:firstItemIdx]
 	chanTitle := defaultTitle
 	if rawChanTitle := wave3SecExtractXMLTagLinear(channelHead, "title"); rawChanTitle != "" {
-		if ct := SanitizeSchemaPlainField(wave3SecCleanText(rawChanTitle), 160); ct != "" {
+		if ct := SanitizeSchemaPlainField(waveCommonCleanText(rawChanTitle), 160); ct != "" {
 			chanTitle = ct
 		}
 	}
@@ -2283,13 +2052,13 @@ func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) 
 			pos = itemStart + closeRel + cgt + 1
 		}
 
-		title := SanitizeSchemaPlainField(wave3SecCleanText(wave3SecExtractXMLTagLinear(body, "title")), 200)
+		title := SanitizeSchemaPlainField(waveCommonCleanText(wave3SecExtractXMLTagLinear(body, "title")), 200)
 		link := ""
 		if rawLink := wave3SecExtractXMLTagLinear(body, "link"); rawLink != "" {
 			link = SanitizeSchemaHTTPSURL(strings.TrimSpace(rawLink), origURL)
 			wave3SecAddLink(&links, seen, link, origURL)
 		}
-		pubDate := SanitizeSchemaPlainField(wave3SecCleanText(wave3SecExtractXMLTagLinear(body, "pubdate")), 48)
+		pubDate := SanitizeSchemaPlainField(waveCommonCleanText(wave3SecExtractXMLTagLinear(body, "pubdate")), 48)
 		descRaw := wave3SecExtractXMLTagLinear(body, "description")
 		if title == "" && link == "" {
 			continue
@@ -2365,11 +2134,11 @@ func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) 
 
 func wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
-	desc := wave3SecExtractMetaDesc(rawHTML)
+	desc := waveCommonExtractMetaDesc(rawHTML)
 	mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
@@ -2418,7 +2187,7 @@ func wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID string) *De
 
 func wave3SecFormatVendorCSAFJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 
@@ -2912,7 +2681,7 @@ func wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID stri
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
@@ -2931,7 +2700,7 @@ func wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID stri
 	snippet := ""
 	if pm := wave3SecRxPreCode.FindStringSubmatch(rawHTML); len(pm) >= 2 {
 		rawCode := wave3SecFirstNonEmpty(pm[1], pm[2])
-		cleanCode := strings.TrimSpace(stdhtml.UnescapeString(wave3SecRxHTMLTag.ReplaceAllString(rawCode, "")))
+		cleanCode := strings.TrimSpace(stdhtml.UnescapeString(waveCommonStripHTMLTags(rawCode, false)))
 		if len(cleanCode) > wave3SecMaxSnippetByte {
 			cleanCode = truncateUTF8SafeFullDocGo(cleanCode, wave3SecMaxSnippetByte) + "\n..."
 		}
@@ -2966,7 +2735,7 @@ func wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID stri
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3SecExtractMetaDesc(rawHTML),
+		Description: waveCommonExtractMetaDesc(rawHTML),
 		Markdown:    md.String(),
 		Records:     []map[string]any{rec},
 	}
@@ -2983,7 +2752,7 @@ func wave3SecMinInt(a, b int) int {
 
 func wave3SecFormatCertTransparencyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if obj, isObj := parsed.(map[string]any); isObj {
-		if wave3SecIsGenericJSONError(obj) {
+		if waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 			return nil, false
 		}
 		return nil, false
@@ -3104,11 +2873,11 @@ func wave3SecExtractCertTransparencyHTML(rawHTML, baseURL, extractorID string) *
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)
-	tblMD, rows := wave3SecExtractTableBlock(doc, "table", wave3SecMaxRecords)
+	tblMD, rows := waveCommonExtractTableBlock(doc, "table", wave3SecMaxRecords, true)
 	if tblMD == "" || len(rows) == 0 {
 		return nil
 	}
-	title := wave3SecFirstNonEmpty(wave3SecExtractTitle(doc, rawHTML), "crt.sh Certificate Search")
+	title := wave3SecFirstNonEmpty(waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false), "crt.sh Certificate Search")
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
@@ -3122,7 +2891,7 @@ func wave3SecExtractCertTransparencyHTML(rawHTML, baseURL, extractorID string) *
 
 func wave3SecFormatRDAPBootstrapJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	services, okS := obj["services"].([]any)
@@ -3227,7 +2996,7 @@ func wave3SecExtractVCardField(vcardAny any) (org, email string) {
 
 func wave3SecFormatRDAPJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	if errCode, okEC := wave3SecFloatVal(obj["errorCode"]); okEC && errCode >= 400 {
@@ -3386,7 +3155,7 @@ func wave3SecFormatRDAPJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 
 func wave3SecFormatBGPASNRipeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
-	if !ok || wave3SecIsGenericJSONError(obj) {
+	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
 		return nil, false
 	}
 	if st := strings.ToLower(wave3SecPlain(obj["status"], 24)); st != "" && st != "ok" {
@@ -3520,7 +3289,7 @@ func wave3SecExtractBGPHEHTML(rawHTML, _ /* probeLower */, baseURL, extractorID 
 		return nil
 	}
 	doc := ParseHTMLDoc(rawHTML, wave3SecBGPHEMaxBytes)
-	title := wave3SecExtractTitle(doc, rawHTML)
+	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3SecTitleOpts, false, false)
 	if title == "" {
 		return nil
 	}
@@ -3534,7 +3303,7 @@ func wave3SecExtractBGPHEHTML(rawHTML, _ /* probeLower */, baseURL, extractorID 
 			asInfoMD = wave3SecFragToMD(asInfoNode.HTML(), baseURL)
 		}
 	}
-	tblMD, rows := wave3SecExtractTableBlock(doc, "table", wave3SecMaxRecords)
+	tblMD, rows := waveCommonExtractTableBlock(doc, "table", wave3SecMaxRecords, true)
 	if asInfoMD == "" && tblMD == "" {
 		mainDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 			BaseURL:                 baseURL,
@@ -3567,7 +3336,7 @@ func wave3SecExtractBGPHEHTML(rawHTML, _ /* probeLower */, baseURL, extractorID 
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Description: wave3SecExtractMetaDesc(rawHTML),
+		Description: waveCommonExtractMetaDesc(rawHTML),
 		Markdown:    md.String(),
 		Records:     []map[string]any{rec},
 		Total:       wave3SecIntPtr(wave3SecMaxInt(1, len(rows))),

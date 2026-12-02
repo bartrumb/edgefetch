@@ -16,6 +16,8 @@ const wave2Only = args.includes('--wave2-only');
 const includeWave2 = wave2Only || args.includes('--wave2') || args.includes('--include-wave2') || process.env.EDGEFETCH_E2E_WAVE2 === '1';
 const jsonArg = args.find((a) => a.startsWith('--coverage-json='));
 const jsonOutPath = jsonArg ? jsonArg.slice('--coverage-json='.length) : process.env.EDGEFETCH_COVERAGE_JSON || null;
+const filterArg = args.find((a) => a.startsWith('--filter='));
+const filterSubstr = filterArg ? filterArg.slice('--filter='.length) : null;
 
 function resolveRealPath(p) {
   if (typeof realpathSync.native === 'function') {
@@ -120,6 +122,7 @@ const suiteSpecs = [
   ['test/node-relay.test.ts', 'node-relay.test.mjs'],
   ['test/hub-parity.test.ts', 'hub-parity.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
+  ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
 ];
 
 try {
@@ -141,13 +144,14 @@ try {
     'wave3-b6-gtin-media-finance-social.test.mjs',
   ]);
   const isPerfIsolated = (outName) => perfIsolatedOutNames.has(outName);
+  const activeSpecs = filterSubstr ? suiteSpecs.filter(([e, o]) => e.includes(filterSubstr) || o.includes(filterSubstr)) : suiteSpecs;
   const nodeTestFiles = wave2Only
     ? []
-    : suiteSpecs.filter(([, o]) => !isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
-  const perfIsolatedFiles = wave2Only ? [] : suiteSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
+    : activeSpecs.filter(([, o]) => !isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
+  const perfIsolatedFiles = wave2Only ? [] : activeSpecs.filter(([, o]) => isPerfIsolated(o)).map(([, o]) => join(dir, o));
   const adapterSuiteFiles = wave2Only
     ? []
-    : suiteSpecs.filter(([, o]) => isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
+    : activeSpecs.filter(([, o]) => isAdapterSuite(o) && !isPerfIsolated(o)).map(([, o]) => join(dir, o));
   const wave2Outfile = join(dir, 'workerd-wave2-entry.mjs');
   const wave2Dir = resolve('test/e2e-wave2');
   const wave2TestFiles =
@@ -161,19 +165,23 @@ try {
   const buildTasks = [];
   if (!wave2Only) {
     buildTasks.push(
-      ...suiteSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
-      build({
-        entryPoints: ['test/workerd-harness-entry.ts'],
-        bundle: true,
-        platform: 'neutral',
-        mainFields: ['module', 'main'],
-        conditions: ['workerd', 'worker', 'browser'],
-        format: 'esm',
-        loader: textAssetLoaders,
-        plugins: [workerdWasmPlugin],
-        external: ['cloudflare:workers', 'node:*'],
-        outfile: workerOutfile,
-      }),
+      ...activeSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
+      ...(filterSubstr
+        ? []
+        : [
+            build({
+              entryPoints: ['test/workerd-harness-entry.ts'],
+              bundle: true,
+              platform: 'neutral',
+              mainFields: ['module', 'main'],
+              conditions: ['workerd', 'worker', 'browser'],
+              format: 'esm',
+              loader: textAssetLoaders,
+              plugins: [workerdWasmPlugin],
+              external: ['cloudflare:workers', 'node:*'],
+              outfile: workerOutfile,
+            }),
+          ]),
     );
   }
   if (wave2TestFiles.length > 0) {
@@ -201,24 +209,28 @@ try {
   let testErr = null;
   try {
     if (!wave2Only) {
-      execFileSync(
-        process.execPath,
-        ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
-        {
-          stdio: 'inherit',
-          env: childEnv,
-        },
-      );
+      if (nodeTestFiles.length > 0) {
+        execFileSync(
+          process.execPath,
+          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
+          {
+            stdio: 'inherit',
+            env: childEnv,
+          },
+        );
+      }
       if (perfIsolatedFiles.length > 0) {
         execFileSync(process.execPath, ['--test', '--test-concurrency=1', '--test-force-exit', ...perfIsolatedFiles], {
           stdio: 'inherit',
           env: childEnv,
         });
       }
-      execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
-        stdio: 'inherit',
-        env: childEnv,
-      });
+      if (!filterSubstr) {
+        execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
+          stdio: 'inherit',
+          env: childEnv,
+        });
+      }
       if (adapterSuiteFiles.length > 0) {
         execFileSync(
           process.execPath,

@@ -38,10 +38,10 @@
     },
     "uniqueGoExtractorFunctions": 609,
     "extractPackageStats": {
-      "files": 81,
-      "functions": 2939,
-      "loc": 172565,
-      "bytes": 5214162
+      "files": 82,
+      "functions": 2952,
+      "loc": 173211,
+      "bytes": 5233626
     },
     "catalogPackageStats": {
       "files": 20,
@@ -5537,8 +5537,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6012,
-      "endLine": 6059,
+      "startLine": 6015,
+      "endLine": 6062,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5628,8 +5628,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5908,
-      "endLine": 6010,
+      "startLine": 5911,
+      "endLine": 6013,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5750,8 +5750,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5908,
-      "endLine": 6010,
+      "startLine": 5911,
+      "endLine": 6013,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6335,8 +6335,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6061,
-      "endLine": 6088,
+      "startLine": 6064,
+      "endLine": 6091,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6414,8 +6414,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6090,
-      "endLine": 6207,
+      "startLine": 6093,
+      "endLine": 6210,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -109948,8 +109948,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5502,
-      "endLine": 5530,
+      "startLine": 5505,
+      "endLine": 5533,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [

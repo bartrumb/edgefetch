@@ -82,6 +82,9 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go vet ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go vet ./...
 
+      - name: Verify Adapter Inventory Freshness
+        run: go run ./cmd/adapterinv --check
+
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2

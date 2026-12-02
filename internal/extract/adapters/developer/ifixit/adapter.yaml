@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: iFixit Repair Guides & Wikis (#343)
+id: ifixit
+name: iFixit Repair Guides & Wikis
+category: developer
+description: "Extracts repair guides, steps, tools, parts, and category wikis from ifixit.com /api/2.0/ JSON endpoints with HTML fallback."
+domains:
+  - ifixit.com
+  - www.ifixit.com
+auth_mode: pub
+exampleUrls:
+  - "https://www.ifixit.com/api/2.0/guides/1"
+  - "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"
+  - "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
+
+routes:
+  - match:
+      hosts:
+        - ifixit.com
+        - www.ifixit.com
+      exactSegments: true
+      pathSegments:
+        - api
+        - "2.0"
+        - guides
+        - param: guideId
+          charset: digits
+          minLen: 1
+          maxLen: 16
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/ifixit_json
+
+  - match:
+      hosts:
+        - ifixit.com
+        - www.ifixit.com
+      exactSegments: false
+      pathSegments:
+        - api
+        - "2.0"
+        - wikis
+        - param: ns
+          charset: url_seg
+          minLen: 1
+          maxLen: 40
+        - param: name
+          charset: safe_subpath
+          greedy: true
+          minLen: 1
+          maxLen: 200
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/ifixit_json
+
+htmlRoutes:
+  - id: ifixit
+    match:
+      hosts:
+        - ifixit.com
+        - www.ifixit.com
+      exactSegments: false
+    uses: legacy/ifixit_html

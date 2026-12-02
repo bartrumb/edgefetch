@@ -424,7 +424,7 @@
       }
     },
     "fixturesTotalFiles": 454,
-    "fixturesVerifiedCases": 459
+    "fixturesVerifiedCases": 460
   },
   "topMissingPrimitives": [
     {
@@ -13367,7 +13367,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bosch-ebike-help-html.json",
+          "file": "internal/extract/adapters/developer/bosch-ebike-help/fixtures/bosch-ebike-help-html.json",
           "adapterId": "bosch-ebike-help",
           "caseIndex": 0,
           "caseName": "primary",
@@ -14097,7 +14097,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bugzilla.json",
+          "file": "internal/extract/adapters/developer/bugzilla/fixtures/default.json",
           "adapterId": "bugzilla",
           "caseIndex": 0,
           "caseName": "primary",
@@ -16525,7 +16525,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/changelog-roadmap-pack.json",
+          "file": "internal/extract/adapters/developer/changelog-roadmap-pack/fixtures/default.json",
           "adapterId": "changelog-roadmap-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -22857,7 +22857,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/docs-rs.json",
+          "file": "internal/extract/adapters/developer/docs-rs/fixtures/default.json",
           "adapterId": "docs-rs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -27284,7 +27284,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/exploit-db.json",
+          "file": "internal/extract/adapters/developer/exploit-db/fixtures/default.json",
           "adapterId": "exploit-db",
           "caseIndex": 0,
           "caseName": "primary",
@@ -30255,7 +30255,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/fox-ridefox.json",
+          "file": "internal/extract/adapters/developer/fox-ridefox/fixtures/default.json",
           "adapterId": "fox-ridefox",
           "caseIndex": 0,
           "caseName": "primary",
@@ -30809,7 +30809,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/freshdesk-portal.json",
+          "file": "internal/extract/adapters/developer/freshdesk-portal/fixtures/default.json",
           "adapterId": "freshdesk-portal",
           "caseIndex": 0,
           "caseName": "primary",
@@ -35161,7 +35161,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/helpscout-docs.json",
+          "file": "internal/extract/adapters/developer/helpscout-docs/fixtures/default.json",
           "adapterId": "helpscout-docs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -36059,7 +36059,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hubspot-cms.json",
+          "file": "internal/extract/adapters/developer/hubspot-cms/fixtures/default.json",
           "adapterId": "hubspot-cms",
           "caseIndex": 0,
           "caseName": "primary",
@@ -37663,7 +37663,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/intercom-help.json",
+          "file": "internal/extract/adapters/developer/intercom-help/fixtures/default.json",
           "adapterId": "intercom-help",
           "caseIndex": 0,
           "caseName": "primary",
@@ -38120,7 +38120,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/javadoc-dokka.json",
+          "file": "internal/extract/adapters/developer/javadoc-dokka/fixtures/default.json",
           "adapterId": "javadoc-dokka",
           "caseIndex": 0,
           "caseName": "primary",
@@ -39470,7 +39470,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/kb-platform-pack.json",
+          "file": "internal/extract/adapters/developer/kb-platform-pack/fixtures/default.json",
           "adapterId": "kb-platform-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -50588,7 +50588,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/park-tool.json",
+          "file": "internal/extract/adapters/developer/park-tool/fixtures/default.json",
           "adapterId": "park-tool",
           "caseIndex": 0,
           "caseName": "primary",
@@ -53737,7 +53737,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ansible-puppet-forge.json",
+          "file": "internal/extract/adapters/developer/ansible-puppet-forge/fixtures/default.json",
           "adapterId": "ansible-puppet-forge",
           "caseIndex": 0,
           "caseName": "primary",
@@ -54339,7 +54339,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/readthedocs-sphinx.json",
+          "file": "internal/extract/adapters/developer/readthedocs-sphinx/fixtures/default.json",
           "adapterId": "readthedocs-sphinx",
           "caseIndex": 0,
           "caseName": "primary",
@@ -56385,7 +56385,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/salesforce-knowledge.json",
+          "file": "internal/extract/adapters/developer/salesforce-knowledge/fixtures/default.json",
           "adapterId": "salesforce-knowledge",
           "caseIndex": 0,
           "caseName": "primary",
@@ -58329,7 +58329,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-software-app.json",
+          "file": "internal/extract/adapters/developer/schema-software-app/fixtures/default.json",
           "adapterId": "schema-software-app",
           "caseIndex": 0,
           "caseName": "primary",
@@ -59143,7 +59143,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/servicenow-kb.json",
+          "file": "internal/extract/adapters/developer/servicenow-kb/fixtures/default.json",
           "adapterId": "servicenow-kb",
           "caseIndex": 0,
           "caseName": "primary",
@@ -62097,7 +62097,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/specialized-turbo-support.json",
+          "file": "internal/extract/adapters/developer/specialized-turbo-support/fixtures/default.json",
           "adapterId": "specialized-turbo-support",
           "caseIndex": 0,
           "caseName": "primary",
@@ -63305,7 +63305,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sram-docs.json",
+          "file": "internal/extract/adapters/developer/sram-docs/fixtures/default.json",
           "adapterId": "sram-docs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -65118,7 +65118,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/atlassian-statuspage.json",
+          "file": "internal/extract/adapters/developer/atlassian-statuspage/fixtures/default.json",
           "adapterId": "atlassian-statuspage",
           "caseIndex": 0,
           "caseName": "primary",
@@ -73421,7 +73421,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/wordpress-org-plugins.json",
+          "file": "internal/extract/adapters/developer/wordpress-org-plugins/fixtures/default.json",
           "adapterId": "wordpress-org-plugins",
           "caseIndex": 0,
           "caseName": "primary",
@@ -74217,7 +74217,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/aem.json",
+          "file": "internal/extract/adapters/developer/aem/fixtures/default.json",
           "adapterId": "aem",
           "caseIndex": 0,
           "caseName": "primary",
@@ -74446,7 +74446,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/algolia.json",
+          "file": "internal/extract/adapters/developer/algolia/fixtures/default.json",
           "adapterId": "algolia",
           "caseIndex": 0,
           "caseName": "primary",
@@ -74584,7 +74584,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/browser-addons-amo-cws.json",
+          "file": "internal/extract/adapters/developer/browser-addons-amo-cws/fixtures/default.json",
           "adapterId": "browser-addons-amo-cws",
           "caseIndex": 0,
           "caseName": "primary",
@@ -75484,7 +75484,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/artifact-hub.json",
+          "file": "internal/extract/adapters/developer/artifact-hub/fixtures/default.json",
           "adapterId": "artifact-hub",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76347,7 +76347,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bgp-asn.json",
+          "file": "internal/extract/adapters/developer/bgp-asn/fixtures/default.json",
           "adapterId": "bgp-asn",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76877,7 +76877,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bitbucket-cloud.json",
+          "file": "internal/extract/adapters/developer/bitbucket-cloud/fixtures/default.json",
           "adapterId": "bitbucket-cloud",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77258,7 +77258,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bosch-ebike-help.json",
+          "file": "internal/extract/adapters/developer/bosch-ebike-help/fixtures/default.json",
           "adapterId": "bosch-ebike-help",
           "caseIndex": 0,
           "caseName": "primary",
@@ -77962,7 +77962,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/bundlephobia-packagephobia.json",
+          "file": "internal/extract/adapters/developer/bundlephobia-packagephobia/fixtures/default.json",
           "adapterId": "bundlephobia-packagephobia",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78841,7 +78841,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/certificate-transparency.json",
+          "file": "internal/extract/adapters/developer/certificate-transparency/fixtures/default.json",
           "adapterId": "certificate-transparency",
           "caseIndex": 0,
           "caseName": "primary",
@@ -79380,7 +79380,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cisa-kev.json",
+          "file": "internal/extract/adapters/developer/cisa-kev/fixtures/default.json",
           "adapterId": "cisa-kev",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80131,7 +80131,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/confluence-public.json",
+          "file": "internal/extract/adapters/developer/confluence-public/fixtures/default.json",
           "adapterId": "confluence-public",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81075,7 +81075,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/coveo.json",
+          "file": "internal/extract/adapters/developer/coveo/fixtures/default.json",
           "adapterId": "coveo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81459,7 +81459,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cve-org.json",
+          "file": "internal/extract/adapters/developer/cve-org/fixtures/default.json",
           "adapterId": "cve-org",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82097,7 +82097,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/deps-dev.json",
+          "file": "internal/extract/adapters/developer/deps-dev/fixtures/default.json",
           "adapterId": "deps-dev",
           "caseIndex": 0,
           "caseName": "primary",
@@ -83831,7 +83831,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/endoflife-date.json",
+          "file": "internal/extract/adapters/developer/endoflife-date/fixtures/default.json",
           "adapterId": "endoflife-date",
           "caseIndex": 0,
           "caseName": "primary",
@@ -86077,7 +86077,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/first-epss.json",
+          "file": "internal/extract/adapters/developer/first-epss/fixtures/default.json",
           "adapterId": "first-epss",
           "caseIndex": 0,
           "caseName": "primary",
@@ -87964,7 +87964,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/headless-cms-delivery.json",
+          "file": "internal/extract/adapters/developer/headless-cms-delivery/fixtures/default.json",
           "adapterId": "headless-cms-delivery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -88555,7 +88555,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ifixit.json",
+          "file": "internal/extract/adapters/developer/ifixit/fixtures/default.json",
           "adapterId": "ifixit",
           "caseIndex": 0,
           "caseName": "primary",
@@ -88933,7 +88933,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/jira-public.json",
+          "file": "internal/extract/adapters/developer/jira-public/fixtures/default.json",
           "adapterId": "jira-public",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89462,7 +89462,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/kaggle.json",
+          "file": "internal/extract/adapters/developer/kaggle/fixtures/default.json",
           "adapterId": "kaggle",
           "caseIndex": 0,
           "caseName": "primary",
@@ -89662,7 +89662,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/khoros-lithium.json",
+          "file": "internal/extract/adapters/developer/khoros-lithium/fixtures/default.json",
           "adapterId": "khoros-lithium",
           "caseIndex": 0,
           "caseName": "primary",
@@ -90608,7 +90608,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/libraries-io.json",
+          "file": "internal/extract/adapters/developer/libraries-io/fixtures/default.json",
           "adapterId": "libraries-io",
           "caseIndex": 0,
           "caseName": "primary",
@@ -91272,7 +91272,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mcp-registry.json",
+          "file": "internal/extract/adapters/developer/mcp-registry/fixtures/default.json",
           "adapterId": "mcp-registry",
           "caseIndex": 0,
           "caseName": "primary",
@@ -91743,7 +91743,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mitre-cwe-capec.json",
+          "file": "internal/extract/adapters/developer/mitre-cwe-capec/fixtures/default.json",
           "adapterId": "mitre-cwe-capec",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94172,7 +94172,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/notion-public-site.json",
+          "file": "internal/extract/adapters/developer/notion-public-site/fixtures/default.json",
           "adapterId": "notion-public-site",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94720,7 +94720,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nuget-gallery.json",
+          "file": "internal/extract/adapters/developer/nuget-gallery/fixtures/default.json",
           "adapterId": "nuget-gallery",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95252,7 +95252,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/vscode-open-vsx.json",
+          "file": "internal/extract/adapters/developer/vscode-open-vsx/fixtures/default.json",
           "adapterId": "vscode-open-vsx",
           "caseIndex": 0,
           "caseName": "primary",
@@ -95391,7 +95391,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/api-docs-portals.json",
+          "file": "internal/extract/adapters/developer/api-docs-portals/fixtures/default.json",
           "adapterId": "api-docs-portals",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97209,7 +97209,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/lang-registry-pack.json",
+          "file": "internal/extract/adapters/developer/lang-registry-pack/fixtures/default.json",
           "adapterId": "lang-registry-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -97675,7 +97675,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/rdap.json",
+          "file": "internal/extract/adapters/developer/rdap/fixtures/default.json",
           "adapterId": "rdap",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98042,7 +98042,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/repology.json",
+          "file": "internal/extract/adapters/developer/repology/fixtures/default.json",
           "adapterId": "repology",
           "caseIndex": 0,
           "caseName": "primary",
@@ -100802,7 +100802,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mcp-directories.json",
+          "file": "internal/extract/adapters/developer/mcp-directories/fixtures/default.json",
           "adapterId": "mcp-directories",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101050,7 +101050,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/os-package-pack.json",
+          "file": "internal/extract/adapters/developer/os-package-pack/fixtures/default.json",
           "adapterId": "os-package-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -101174,7 +101174,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sourceforge-launchpad.json",
+          "file": "internal/extract/adapters/developer/sourceforge-launchpad/fixtures/default.json",
           "adapterId": "sourceforge-launchpad",
           "caseIndex": 0,
           "caseName": "primary",
@@ -102171,7 +102171,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/status-page-pack.json",
+          "file": "internal/extract/adapters/developer/status-page-pack/fixtures/default.json",
           "adapterId": "status-page-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106659,7 +106659,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/vendor-csaf.json",
+          "file": "internal/extract/adapters/developer/vendor-csaf/fixtures/default.json",
           "adapterId": "vendor-csaf",
           "caseIndex": 0,
           "caseName": "primary",
@@ -107223,7 +107223,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/web-compat-data.json",
+          "file": "internal/extract/adapters/developer/web-compat-data/fixtures/default.json",
           "adapterId": "web-compat-data",
           "caseIndex": 0,
           "caseName": "primary",
@@ -108625,7 +108625,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/apis-guru.json",
+          "file": "internal/extract/adapters/developer/apis-guru/fixtures/default.json",
           "adapterId": "apis-guru",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109115,7 +109115,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cisa-advisories-ics.json",
+          "file": "internal/extract/adapters/developer/cisa-advisories-ics/fixtures/default.json",
           "adapterId": "cisa-advisories-ics",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109993,7 +109993,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/edge-cloud-changelogs.json",
+          "file": "internal/extract/adapters/developer/edge-cloud-changelogs/fixtures/default.json",
           "adapterId": "edge-cloud-changelogs",
           "caseIndex": 0,
           "caseName": "primary",
@@ -110914,7 +110914,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/gerrit.json",
+          "file": "internal/extract/adapters/developer/gerrit/fixtures/default.json",
           "adapterId": "gerrit",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112592,7 +112592,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/mitre-attack.json",
+          "file": "internal/extract/adapters/developer/mitre-attack/fixtures/default.json",
           "adapterId": "mitre-attack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -113670,7 +113670,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/security-txt.json",
+          "file": "internal/extract/adapters/developer/security-txt/fixtures/default.json",
           "adapterId": "security-txt",
           "caseIndex": 0,
           "caseName": "primary",

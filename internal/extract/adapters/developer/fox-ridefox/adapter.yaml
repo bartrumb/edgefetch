@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: FOX RideFOX Tech & Suspension (#341)
+id: fox-ridefox
+name: FOX RideFOX Suspension & Tech Docs
+category: developer
+description: "Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID codes, and manual PDF links from tech.ridefox.com and ridefox.com."
+domains:
+  - tech.ridefox.com
+  - ridefox.com
+  - www.ridefox.com
+auth_mode: html
+exampleUrls:
+  - "https://tech.ridefox.com/bike/search/code/DKC6"
+  - "https://ridefox.com/pages/bike"
+
+htmlRoutes:
+  - id: fox-ridefox
+    match:
+      exactSegments: false
+    uses: legacy/fox_ridefox_html

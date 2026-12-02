@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Park Tool Repair Help & Specs (#342)
+id: park-tool
+name: Park Tool Repair Help & Tool Specs
+category: developer
+description: "Extracts ordered bicycle repair steps, required tools, HowTo JSON-LD, and tool specification tables from parktool.com repair help and product pages."
+domains:
+  - parktool.com
+  - www.parktool.com
+auth_mode: html
+exampleUrls:
+  - "https://www.parktool.com/en-us/blog/repair-help/rear-derailleur-adjustment"
+  - "https://www.parktool.com/en-us/product/chain-checker-cc-4"
+
+htmlRoutes:
+  - id: park-tool
+    match:
+      exactSegments: false
+    uses: legacy/park_tool_html

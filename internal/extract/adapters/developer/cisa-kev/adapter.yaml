@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: CISA Known Exploited Vulnerabilities (KEV) (#315)
+id: cisa-kev
+name: CISA Known Exploited Vulnerabilities (KEV) Catalog
+category: developer
+description: "Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) catalog with optional ?cve= filtering plus SSR catalog HTML extraction."
+domains:
+  - cisa.gov
+universalEngine: true
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+  - "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+
+routes:
+  - match:
+      hosts:
+        - www.cisa.gov
+        - cisa.gov
+      exactSegments: true
+      pathEquals:
+        - /sites/default/files/feeds/known_exploited_vulnerabilities.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/cisa_kev_json
+
+  - match:
+      hosts:
+        - www.cisa.gov
+        - cisa.gov
+      exactSegments: true
+      pathEquals:
+        - /sites/default/files/csv/known_exploited_vulnerabilities.csv
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 4194304
+    uses: legacy/cisa_kev_csv
+
+htmlRoutes:
+  - id: cisa-kev
+    match:
+      hosts:
+        - www.cisa.gov
+        - cisa.gov
+      exactSegments: true
+      pathEquals:
+        - /known-exploited-vulnerabilities-catalog
+    uses: legacy/cisa_kev_html

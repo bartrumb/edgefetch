@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Artifact Hub (#335)
+id: artifact-hub
+name: Artifact Hub
+category: developer
+description: "Extracts Kubernetes Helm chart, operator, and CNCF package versions, repositories, security reports, and READMEs from artifacthub.io v1 API and package URLs."
+domains:
+  - artifacthub.io
+auth_mode: pub
+exampleUrls:
+  - "https://artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx"
+  - "https://artifacthub.io/packages/helm/ingress-nginx/ingress-nginx"
+
+routes:
+  - match:
+      hosts:
+        - artifacthub.io
+      pathPrefix: /api/v1/packages/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/artifact_hub_json
+
+  - match:
+      hosts:
+        - artifacthub.io
+      exactSegments: true
+      pathSegments:
+        - packages
+        - param: kind
+          charset: slug
+        - param: repo
+          charset: pkg
+        - param: pkg
+          charset: pkg
+    twin:
+      fetchUrl: "https://artifacthub.io/api/v1/packages/{kind}/{repo}/{pkg}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/artifact_hub_json
+
+htmlRoutes:
+  - id: artifact-hub
+    match:
+      hosts:
+        - artifacthub.io
+      exactSegments: false
+    uses: legacy/artifact_hub_html

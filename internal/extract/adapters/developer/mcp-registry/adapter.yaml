@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Official MCP Registry (#177)
+id: mcp-registry
+name: Official Model Context Protocol (MCP) Registry
+category: developer
+description: "Extracts official MCP server listings, remotes, and packages from registry.modelcontextprotocol.io tagged trustTier=official, untrusted=false."
+domains:
+  - registry.modelcontextprotocol.io
+auth_mode: pub
+exampleUrls:
+  - "https://registry.modelcontextprotocol.io/v0/servers?limit=5"
+
+routes:
+  - match:
+      hosts:
+        - registry.modelcontextprotocol.io
+      anyOf:
+        - pathPrefix: /v0/
+        - pathPrefix: /v0.1/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/mcp_registry_json

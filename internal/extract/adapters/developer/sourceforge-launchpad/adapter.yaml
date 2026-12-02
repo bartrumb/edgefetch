@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: SourceForge & Launchpad (#328)
+id: sourceforge-launchpad
+name: SourceForge & Launchpad
+category: developer
+description: "Extracts open-source project metadata, categories, licenses, and release details from SourceForge REST API/HTML and Launchpad 1.0 REST API/SSR pages."
+domains:
+  - sourceforge.net
+  - api.launchpad.net
+  - launchpad.net
+auth_mode: pub
+exampleUrls:
+  - "https://sourceforge.net/rest/p/sevenzip"
+  - "https://sourceforge.net/projects/sevenzip/"
+  - "https://api.launchpad.net/1.0/ubuntu"
+  - "https://launchpad.net/ubuntu"
+
+routes:
+  - match:
+      hosts:
+        - sourceforge.net
+      pathPrefix: /rest/p/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/sourceforge_json
+
+  - match:
+      hosts:
+        - sourceforge.net
+      exactSegments: true
+      pathSegments:
+        - projects
+        - param: proj
+          charset: pkg
+    twin:
+      fetchUrl: "https://sourceforge.net/rest/p/{proj}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/sourceforge_json
+
+  - match:
+      hosts:
+        - api.launchpad.net
+      pathPrefix: /1.0/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/launchpad_json
+
+htmlRoutes:
+  - id: sourceforge-launchpad
+    match:
+      hosts:
+        - sourceforge.net
+        - launchpad.net
+      exactSegments: false
+    uses: legacy/sourceforge_launchpad_html

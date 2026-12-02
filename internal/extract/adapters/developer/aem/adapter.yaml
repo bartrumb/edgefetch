@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Adobe Experience Manager (AEM)
+id: aem
+name: Adobe Experience Manager (AEM)
+category: developer
+description: "Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling model twins, with clean HTML fallback when disabled or on 404/403."
+domains:
+  - wknd.site
+universalEngine: true
+auth_mode: pub
+exampleUrls:
+  - "https://wknd.site/content/wknd/us/en.html"
+  - "https://wknd.site/content/wknd/us/en.model.json"
+
+routes:
+  - match:
+      excludeHosts:
+        - www.govinfo.gov
+        - govinfo.gov
+      pathSuffix: .model.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/aem_model
+
+  - match:
+      excludeHosts:
+        - www.govinfo.gov
+        - govinfo.gov
+      pathSuffix: .infinity.json
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+    uses: legacy/aem_model
+
+  - match:
+      excludeHosts:
+        - www.govinfo.gov
+        - govinfo.gov
+      pathSuffix: .html
+      pathSegments:
+        - content
+        - param: siteSeg
+          charset: url_seg
+          reserved:
+            - pkg
+            - dam
+          minLen: 1
+          maxLen: 120
+        - param: pagePath
+          charset: safe_subpath
+          stripSuffix: .html
+          greedy: true
+          minLen: 1
+          maxLen: 400
+    twin:
+      fetchUrl: "https://{host}/content/{siteSeg}/{pagePath}.model.json"
+      rawPathParams:
+        - pagePath
+      kind: json
+      accept: application/json
+    uses: legacy/aem_model
+
+htmlRoutes:
+  - id: aem
+    match:
+      exactSegments: false
+    uses: legacy/aem_html

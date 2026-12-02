@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Help Scout Docs
+id: helpscout-docs
+name: Help Scout Docs
+category: developer
+description: "Extracts Help Scout Docs knowledge base articles and collections from server-rendered HTML and BreadcrumbList JSON-LD."
+domains:
+  - docs.helpscout.com
+universalEngine: true
+auth_mode: html
+exampleUrls:
+  - "https://docs.helpscout.com/article/666-use-dkim-to-help-with-email-delivery"
+  - "https://docs.helpscout.com/collection/1543-getting-started"
+
+htmlRoutes:
+  - id: helpscout-docs
+    match:
+      exactSegments: false
+    uses: legacy/helpscout_docs_html

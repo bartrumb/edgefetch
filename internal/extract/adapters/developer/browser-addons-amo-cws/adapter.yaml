@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Firefox AMO & Chrome Web Store (#334)
+id: browser-addons-amo-cws
+name: Firefox AMO & Chrome Web Store
+category: developer
+description: "Extracts browser extension metadata, versions, permissions, and user ratings from Firefox Add-ons v5 JSON API and Chrome Web Store detail HTML (full 2 MiB scan)."
+domains:
+  - addons.mozilla.org
+  - chromewebstore.google.com
+auth_mode: pub
+exampleUrls:
+  - "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/"
+  - "https://chromewebstore.google.com/detail/bitwarden-password-manage/nngceckbapebfimnlniiiahkandclblb"
+
+routes:
+  - match:
+      hosts:
+        - addons.mozilla.org
+      pathPrefix: /api/v5/addons/addon/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/amo_addon_json
+
+  - match:
+      hosts:
+        - addons.mozilla.org
+      optionalLeadingLocale: true
+      exactSegments: true
+      pathSegments:
+        - firefox
+        - addon
+        - param: slug
+          charset: pkg
+    twin:
+      fetchUrl: "https://addons.mozilla.org/api/v5/addons/addon/{slug}/"
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+    uses: legacy/amo_addon_json
+
+htmlRoutes:
+  - id: browser-addons-amo-cws
+    match:
+      hosts:
+        - chromewebstore.google.com
+      pathPrefix: /detail/
+    uses: legacy/chrome_web_store_html

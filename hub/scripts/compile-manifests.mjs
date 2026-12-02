@@ -23,10 +23,13 @@ import {
   PURE_DATA_HTML_MODES,
   renderAdapterReadme,
   scopeDisplayName,
+  VALID_CHARSETS,
   VALID_COMMERCE_MODES,
   VALID_JSON_MODES,
+  VALID_PARAM_TRANSFORMS,
   VALID_TEXT_MODES,
   VALID_UNIVERSAL_ENGINES,
+  VALID_V1_FORMATS,
   validateDslV2Spec,
   validateManifestTemplateLiteralsJs,
   validateRouteUsesSpec,
@@ -926,8 +929,20 @@ function assertAllowedKeys(obj, allowSet, ctxPath) {
   }
 }
 
+const VALID_CHARSET_SET = new Set(VALID_CHARSETS);
+const VALID_PARAM_TRANSFORM_SET = new Set(VALID_PARAM_TRANSFORMS);
+const VALID_V1_FORMAT_SET = new Set(VALID_V1_FORMATS);
+
+function assertOptionalEnum(val, allowSet, ctxPath, fieldName) {
+  if (val === undefined) return;
+  if (typeof val !== 'string' || !allowSet.has(val)) {
+    throw new Error(`${ctxPath}.${fieldName}: invalid value "${String(val)}"${formatDidYouMean(val, allowSet)}`);
+  }
+}
+
 function validateMatch(match, ctxPath) {
   assertAllowedKeys(match, SCHEMA_KEYS.match, ctxPath);
+  assertOptionalEnum(match.allSegmentsCharset, VALID_CHARSET_SET, ctxPath, 'allSegmentsCharset');
   for (const [i, sub] of (match.anyOf ?? []).entries()) {
     validateMatch(sub, `${ctxPath}.anyOf[${i}]`);
   }
@@ -942,6 +957,8 @@ function validateMatch(match, ctxPath) {
     if (match.scanSegment.scanLast !== undefined && typeof match.scanSegment.scanLast !== 'boolean') {
       throw new Error(`${ctxPath}.scanSegment.scanLast: must be boolean`);
     }
+    assertOptionalEnum(match.scanSegment.charset, VALID_CHARSET_SET, `${ctxPath}.scanSegment`, 'charset');
+    assertOptionalEnum(match.scanSegment.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.scanSegment`, 'transform');
   }
   if (match.splitOnSegment) {
     assertAllowedKeys(match.splitOnSegment, SCHEMA_KEYS.splitOnSegment, `${ctxPath}.splitOnSegment`);
@@ -952,6 +969,8 @@ function validateMatch(match, ctxPath) {
     if (typeof seg.param !== 'string' || !seg.param) {
       throw new Error(`${ctxPath}.pathSegments[${i}]: missing param name`);
     }
+    assertOptionalEnum(seg.charset, VALID_CHARSET_SET, `${ctxPath}.pathSegments[${i}]`, 'charset');
+    assertOptionalEnum(seg.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.pathSegments[${i}]`, 'transform');
     for (const listKey of ['reserved', 'allowValues']) {
       if (seg[listKey] !== undefined) {
         if (!Array.isArray(seg[listKey]) || !seg[listKey].every((x) => typeof x === 'string')) {
@@ -962,22 +981,29 @@ function validateMatch(match, ctxPath) {
   }
   for (const [i, qp] of (match.queryParams ?? []).entries()) {
     assertAllowedKeys(qp, SCHEMA_KEYS.queryParam, `${ctxPath}.queryParams[${i}]`);
+    assertOptionalEnum(qp.charset, VALID_CHARSET_SET, `${ctxPath}.queryParams[${i}]`, 'charset');
+    assertOptionalEnum(qp.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.queryParams[${i}]`, 'transform');
   }
   if (match.derivedParams) {
     for (const [dk, dv] of Object.entries(match.derivedParams)) {
       assertAllowedKeys(dv, SCHEMA_KEYS.derivedParam, `${ctxPath}.derivedParams.${dk}`);
+      assertOptionalEnum(dv.transform, VALID_PARAM_TRANSFORM_SET, `${ctxPath}.derivedParams.${dk}`, 'transform');
     }
   }
 }
 
 function validateExtract(ext, ctxPath) {
   assertAllowedKeys(ext, SCHEMA_KEYS.extract, ctxPath);
+  assertOptionalEnum(ext.commerceMode, VALID_COMMERCE_MODES, ctxPath, 'commerceMode');
+  assertOptionalEnum(ext.jsonMode, VALID_JSON_MODES, ctxPath, 'jsonMode');
+  assertOptionalEnum(ext.textMode, VALID_TEXT_MODES, ctxPath, 'textMode');
   if (ext.fallbackExtract) {
     validateExtract(ext.fallbackExtract, `${ctxPath}.fallbackExtract`);
   }
   if (ext.vars) {
     for (const [vk, vs] of Object.entries(ext.vars)) {
       assertAllowedKeys(vs, SCHEMA_KEYS.varSpec, `${ctxPath}.vars.${vk}`);
+      assertOptionalEnum(vs.format, VALID_V1_FORMAT_SET, `${ctxPath}.vars.${vk}`, 'format');
     }
   }
   for (const [i, ml] of (ext.metaLine ?? []).entries()) {
@@ -1000,6 +1026,7 @@ function validateExtract(ext, ctxPath) {
     if (sec.itemVars) {
       for (const [ivk, ivs] of Object.entries(sec.itemVars)) {
         assertAllowedKeys(ivs, SCHEMA_KEYS.varSpec, `${ctxPath}.sections[${i}].itemVars.${ivk}`);
+        assertOptionalEnum(ivs.format, VALID_V1_FORMAT_SET, `${ctxPath}.sections[${i}].itemVars.${ivk}`, 'format');
       }
     }
   }
@@ -1628,6 +1655,7 @@ export function getCanonicalAdapterSchemaJson() {
     validCatalogPlatforms: VALID_CATALOG_PLATFORMS,
     validHtmlModes: VALID_HTML_MODES,
     schemaKeys: SCHEMA_KEYS,
+    repoRoot,
   });
   return `${JSON.stringify(schemaObj, null, 2)}\n`;
 }

@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: DataCite (#313)
+id: datacite
+name: DataCite DOI & Commons Registry
+category: research-health
+description: "Extracts DataCite JSON:API DOI metadata (titles, creators, publisher, resourceType, descriptions) from api.datacite.org and commons.datacite.org (without claiming doi.org)."
+domains:
+  - api.datacite.org
+  - commons.datacite.org
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://api.datacite.org/dois/10.5281/zenodo.24485086"
+  - "https://api.datacite.org/dois/10.24406/publica-2155"
+
+routes:
+  - match:
+      hosts:
+        - api.datacite.org
+      anyOf:
+        - pathSegments:
+            - dois
+            - param: doi
+              charset: doi_rest
+              greedy: true
+              minLen: 8
+              maxLen: 240
+        - exactSegments: true
+          pathEquals:
+            - /dois
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/datacite_json
+
+  - match:
+      hosts:
+        - commons.datacite.org
+      pathSegments:
+        - doi.org
+        - param: doi
+          charset: doi_rest
+          greedy: true
+          minLen: 8
+          maxLen: 240
+    twin:
+      fetchUrl: "https://api.datacite.org/dois/{doi}"
+      rawPathParams:
+        - doi
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/datacite_json
+
+htmlRoutes:
+  - id: datacite
+    match:
+      hosts:
+        - commons.datacite.org
+      exactSegments: false
+    uses: legacy/datacite_html

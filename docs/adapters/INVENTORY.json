@@ -57316,7 +57316,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-dataset.json",
+          "file": "internal/extract/adapters/research-health/schema-dataset/fixtures/default.json",
           "adapterId": "schema-dataset",
           "caseIndex": 0,
           "caseName": "primary",
@@ -57888,7 +57888,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/schema-medical.json",
+          "file": "internal/extract/adapters/research-health/schema-medical/fixtures/default.json",
           "adapterId": "schema-medical",
           "caseIndex": 0,
           "caseName": "primary",
@@ -59571,7 +59571,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/sheldon-brown.json",
+          "file": "internal/extract/adapters/research-health/sheldon-brown/fixtures/default.json",
           "adapterId": "sheldon-brown",
           "caseIndex": 0,
           "caseName": "primary",
@@ -63468,7 +63468,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ssrn-nber.json",
+          "file": "internal/extract/adapters/research-health/ssrn-nber/fixtures/default.json",
           "adapterId": "ssrn-nber",
           "caseIndex": 0,
           "caseName": "primary",
@@ -74333,7 +74333,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/airnow.json",
+          "file": "internal/extract/adapters/research-health/airnow/fixtures/default.json",
           "adapterId": "airnow",
           "caseIndex": 0,
           "caseName": "primary",
@@ -76734,7 +76734,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/biorxiv-medrxiv.json",
+          "file": "internal/extract/adapters/research-health/biorxiv-medrxiv/fixtures/default.json",
           "adapterId": "biorxiv-medrxiv",
           "caseIndex": 0,
           "caseName": "primary",
@@ -78592,7 +78592,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cdc-wonder-healthdata.json",
+          "file": "internal/extract/adapters/research-health/cdc-wonder-healthdata/fixtures/default.json",
           "adapterId": "cdc-wonder-healthdata",
           "caseIndex": 0,
           "caseName": "primary",
@@ -79634,7 +79634,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cms-data.json",
+          "file": "internal/extract/adapters/research-health/cms-data/fixtures/default.json",
           "adapterId": "cms-data",
           "caseIndex": 0,
           "caseName": "primary",
@@ -80697,7 +80697,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/core-ac.json",
+          "file": "internal/extract/adapters/research-health/core-ac/fixtures/default.json",
           "adapterId": "core-ac",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81699,7 +81699,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/datacite.json",
+          "file": "internal/extract/adapters/research-health/datacite/fixtures/default.json",
           "adapterId": "datacite",
           "caseIndex": 0,
           "caseName": "primary",
@@ -81817,7 +81817,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dblp.json",
+          "file": "internal/extract/adapters/research-health/dblp/fixtures/default.json",
           "adapterId": "dblp",
           "caseIndex": 0,
           "caseName": "primary",
@@ -82571,7 +82571,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/doe-osti.json",
+          "file": "internal/extract/adapters/research-health/doe-osti/fixtures/default.json",
           "adapterId": "doe-osti",
           "caseIndex": 0,
           "caseName": "primary",
@@ -84106,7 +84106,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/epa-envirofacts-echo.json",
+          "file": "internal/extract/adapters/research-health/epa-envirofacts-echo/fixtures/default.json",
           "adapterId": "epa-envirofacts-echo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -88097,7 +88097,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/healthcare-gov-marketplace.json",
+          "file": "internal/extract/adapters/research-health/healthcare-gov-marketplace/fixtures/default.json",
           "adapterId": "healthcare-gov-marketplace",
           "caseIndex": 0,
           "caseName": "primary",
@@ -91405,7 +91405,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/medicaid-nadac.json",
+          "file": "internal/extract/adapters/research-health/medicaid-nadac/fixtures/default.json",
           "adapterId": "medicaid-nadac",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92358,7 +92358,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nasa-ads.json",
+          "file": "internal/extract/adapters/research-health/nasa-ads/fixtures/default.json",
           "adapterId": "nasa-ads",
           "caseIndex": 0,
           "caseName": "primary",
@@ -92501,7 +92501,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nasa-apis.json",
+          "file": "internal/extract/adapters/research-health/nasa-apis/fixtures/default.json",
           "adapterId": "nasa-apis",
           "caseIndex": 0,
           "caseName": "primary",
@@ -93662,7 +93662,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nih-reporter.json",
+          "file": "internal/extract/adapters/research-health/nih-reporter/fixtures/default.json",
           "adapterId": "nih-reporter",
           "caseIndex": 0,
           "caseName": "primary",
@@ -93772,7 +93772,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/noaa-ncei-cdo.json",
+          "file": "internal/extract/adapters/research-health/noaa-ncei-cdo/fixtures/default.json",
           "adapterId": "noaa-ncei-cdo",
           "caseIndex": 0,
           "caseName": "primary",
@@ -93901,7 +93901,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/noaa-tides-currents.json",
+          "file": "internal/extract/adapters/research-health/noaa-tides-currents/fixtures/default.json",
           "adapterId": "noaa-tides-currents",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94317,7 +94317,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nppes-npi.json",
+          "file": "internal/extract/adapters/research-health/nppes-npi/fixtures/default.json",
           "adapterId": "nppes-npi",
           "caseIndex": 0,
           "caseName": "primary",
@@ -94580,7 +94580,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/nsf-awards.json",
+          "file": "internal/extract/adapters/research-health/nsf-awards/fixtures/default.json",
           "adapterId": "nsf-awards",
           "caseIndex": 0,
           "caseName": "primary",
@@ -96048,7 +96048,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/orcid.json",
+          "file": "internal/extract/adapters/research-health/orcid/fixtures/default.json",
           "adapterId": "orcid",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98198,7 +98198,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/research-repo-pack.json",
+          "file": "internal/extract/adapters/research-health/research-repo-pack/fixtures/default.json",
           "adapterId": "research-repo-pack",
           "caseIndex": 0,
           "caseName": "primary",
@@ -98715,7 +98715,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/ror.json",
+          "file": "internal/extract/adapters/research-health/ror/fixtures/default.json",
           "adapterId": "ror",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99172,7 +99172,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/rxnorm-rxnav.json",
+          "file": "internal/extract/adapters/research-health/rxnorm-rxnav/fixtures/default.json",
           "adapterId": "rxnorm-rxnav",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99434,7 +99434,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/hrsa-samhsa-locator.json",
+          "file": "internal/extract/adapters/research-health/hrsa-samhsa-locator/fixtures/default.json",
           "adapterId": "hrsa-samhsa-locator",
           "caseIndex": 0,
           "caseName": "primary",
@@ -99931,7 +99931,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/semantic-scholar.json",
+          "file": "internal/extract/adapters/research-health/semantic-scholar/fixtures/default.json",
           "adapterId": "semantic-scholar",
           "caseIndex": 0,
           "caseName": "primary",
@@ -104816,7 +104816,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/unpaywall.json",
+          "file": "internal/extract/adapters/research-health/unpaywall/fixtures/default.json",
           "adapterId": "unpaywall",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105220,7 +105220,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usda-nass-fdc.json",
+          "file": "internal/extract/adapters/research-health/usda-nass-fdc/fixtures/default.json",
           "adapterId": "usda-nass-fdc",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105580,7 +105580,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usgs-earthquakes.json",
+          "file": "internal/extract/adapters/research-health/usgs-earthquakes/fixtures/default.json",
           "adapterId": "usgs-earthquakes",
           "caseIndex": 0,
           "caseName": "primary",
@@ -105727,7 +105727,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/usgs-water.json",
+          "file": "internal/extract/adapters/research-health/usgs-water/fixtures/default.json",
           "adapterId": "usgs-water",
           "caseIndex": 0,
           "caseName": "primary",
@@ -106374,7 +106374,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/va-lighthouse-facilities.json",
+          "file": "internal/extract/adapters/research-health/va-lighthouse-facilities/fixtures/default.json",
           "adapterId": "va-lighthouse-facilities",
           "caseIndex": 0,
           "caseName": "primary",
@@ -107084,7 +107084,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/weather-gov.json",
+          "file": "internal/extract/adapters/research-health/weather-gov/fixtures/default.json",
           "adapterId": "weather-gov",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109312,7 +109312,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/cms-price-transparency.json",
+          "file": "internal/extract/adapters/research-health/cms-price-transparency/fixtures/default.json",
           "adapterId": "cms-price-transparency",
           "caseIndex": 0,
           "caseName": "primary",
@@ -109684,7 +109684,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/dailymed.json",
+          "file": "internal/extract/adapters/research-health/dailymed/fixtures/default.json",
           "adapterId": "dailymed",
           "caseIndex": 0,
           "caseName": "primary",
@@ -112471,7 +112471,7 @@
       },
       "fixtures": [
         {
-          "file": "hub/test/fixtures/adapters/medlineplus.json",
+          "file": "internal/extract/adapters/research-health/medlineplus/fixtures/default.json",
           "adapterId": "medlineplus",
           "caseIndex": 0,
           "caseName": "primary",

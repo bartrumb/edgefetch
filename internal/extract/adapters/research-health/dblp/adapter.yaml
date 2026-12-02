@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: DBLP (#306)
+id: dblp
+name: DBLP Computer Science Bibliography
+category: research-health
+description: "Extracts DBLP publication/author search API JSON, direct /rec/*.xml records, and /rec/*.html pages while honoring Crawl-delay: 4 and rejecting Anubis PoW challenges."
+domains:
+  - dblp.org
+  - www.dblp.org
+auth_mode: pub
+min_interval_ms: 4000
+max_concurrent: 1
+strict_robots: true
+exampleUrls:
+  - "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2"
+  - "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"
+
+routes:
+  - match:
+      hosts:
+        - dblp.org
+        - www.dblp.org
+      anyOf:
+        - pathPrefix: /search/publ/api
+        - pathPrefix: /search/author/api
+        - pathPrefix: /search/venue/api
+    twin:
+      fetchUrl: "{requestUrl}"
+      setQueryParams:
+        format: json
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/dblp_json
+
+  - match:
+      hosts:
+        - dblp.org
+        - www.dblp.org
+      pathPrefix: /rec/
+      pathSuffix: .xml
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: application/xml
+      maxBytes: 2097152
+    uses: legacy/dblp_xml
+
+htmlRoutes:
+  - id: dblp
+    match:
+      hosts:
+        - dblp.org
+        - www.dblp.org
+      exactSegments: false
+    uses: legacy/dblp_html

@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: HRSA & SAMHSA Treatment Locator (#101)
+id: hrsa-samhsa-locator
+name: HRSA & SAMHSA Treatment Locator
+category: research-health
+description: "SAMHSA FindTreatment.gov locator JSON export API adapter with HRSA/SAMHSA portal HTML fallback."
+domains:
+  - data.hrsa.gov
+  - findahealthcenter.hrsa.gov
+  - findtreatment.gov
+  - www.findtreatment.gov
+auth_mode: pub
+# The example passes sAddr as "lat,long" (Penn Station, NYC 10001). A bare ZIP such as sAddr=10001 is not geocoded
+# reliably by the locator: it has returned both an empty result set ({"recordCount":0,"rows":[]}, which the adapter
+# rejects by design so it falls back to generic JSON as empty_shell) and Arlington, VA facilities 0.1 miles away.
+exampleUrls:
+  - "https://findtreatment.gov/locator/exportsAsJson/v2?sAddr=40.7506%2C-73.9972&sType=SA&limitValue=5000&limitType=2&pageSize=2&page=1"
+  - "https://data.hrsa.gov/tools/web-services"
+
+routes:
+  - match:
+      hosts:
+        - findtreatment.gov
+        - www.findtreatment.gov
+      pathPrefix: /locator/exportsAsJson/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/samhsa_locator_json
+
+htmlRoutes:
+  - id: hrsa-samhsa-locator
+    match:
+      hosts:
+        - data.hrsa.gov
+        - findahealthcenter.hrsa.gov
+        - findtreatment.gov
+        - www.findtreatment.gov
+      exactSegments: false
+    uses: legacy/hrsa_samhsa_html

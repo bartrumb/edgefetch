@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: EPA Envirofacts & ECHO (#108)
+id: epa-envirofacts-echo
+name: EPA Envirofacts & ECHO
+category: research-health
+description: "US EPA Envirofacts REST API (data.epa.gov/efservice), ECHO REST services, and echo.epa.gov HTML facility fallback with strict robots.txt politeness."
+domains:
+  - data.epa.gov
+  - enviro.epa.gov
+  - echo.epa.gov
+  - echodata.epa.gov
+auth_mode: pub
+strict_robots: true
+min_interval_ms: 10000
+exampleUrls:
+  - "https://data.epa.gov/efservice/tri_facility/state_abbr/DC/rows/0:2/JSON"
+  - "https://echo.epa.gov/detailed-facility-report?fid=110000350174"
+
+routes:
+  - match:
+      hosts:
+        - data.epa.gov
+      pathPrefix: /efservice/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/epa_envirofacts_json
+
+  - match:
+      hosts:
+        - enviro.epa.gov
+      pathPrefix: /enviro/efservice/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/epa_envirofacts_json
+
+  - match:
+      hosts:
+        - echodata.epa.gov
+      pathPrefix: /echo/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 4194304
+    uses: legacy/epa_envirofacts_json
+
+htmlRoutes:
+  - id: epa-envirofacts-echo
+    match:
+      hosts:
+        - echo.epa.gov
+      exactSegments: false
+    uses: legacy/epa_echo_html

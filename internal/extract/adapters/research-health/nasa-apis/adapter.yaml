@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: NASA Open APIs (#107)
+id: nasa-apis
+name: NASA Open APIs & Image Library
+category: research-health
+description: "NASA api.nasa.gov (APOD, NeoWs, EPIC with DEMO_KEY fallback or configured NASA_API_KEY) and keyless images-api.nasa.gov search."
+domains:
+  - api.nasa.gov
+  - images-api.nasa.gov
+auth_mode: key
+exampleUrls:
+  - "https://api.nasa.gov/neo/rest/v1/feed/today?detailed=false"
+  - "https://api.nasa.gov/planetary/apod?date=2024-07-04"
+  - "https://images-api.nasa.gov/search?q=apollo+11&page_size=2"
+
+routes:
+  - match:
+      hosts:
+        - api.nasa.gov
+      anyOf:
+        - pathPrefix: /planetary/apod
+        - pathPrefix: /neo/
+        - pathPrefix: /EPIC/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: key
+      maxBytes: 4194304
+    uses: legacy/nasa_apis_json
+
+  - match:
+      hosts:
+        - images-api.nasa.gov
+      anyOf:
+        - pathPrefix: /search
+        - pathPrefix: /asset/
+        - pathPrefix: /metadata/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 4194304
+    uses: legacy/nasa_apis_json

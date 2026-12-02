@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: NPPES NPI Registry (#95)
+id: nppes-npi
+name: NPPES NPI Registry
+category: research-health
+description: "CMS National Plan and Provider Enumeration System (NPPES) NPI Registry v2.1 JSON API adapter with Angular SPA shell rejection."
+domains:
+  - npiregistry.cms.hhs.gov
+auth_mode: pub
+exampleUrls:
+  - "https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126"
+  - "https://npiregistry.cms.hhs.gov/provider-view/1003000126"
+
+routes:
+  - match:
+      pathEquals:
+        - /api
+        - /api/
+    twin:
+      fetchUrl: "{requestUrl}"
+      defaultQueryParams:
+        version: "2.1"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/nppes_npi_json
+
+  - match:
+      exactSegments: true
+      pathSegments:
+        - provider-view
+        - param: npi
+          charset: digits
+          minLen: 10
+          maxLen: 10
+    twin:
+      fetchUrl: "https://npiregistry.cms.hhs.gov/api/?version=2.1&number={npi}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/nppes_npi_json
+
+htmlRoutes:
+  - id: nppes-npi
+    match:
+      pathPrefix: /provider-view/
+      exactSegments: false
+    uses: legacy/nppes_npi_html

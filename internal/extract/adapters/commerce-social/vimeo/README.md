@@ -19,14 +19,16 @@ Extracts Vimeo video and player embed metadata via Vimeo oEmbed JSON and VideoOb
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vimeo#twin-0` | hosts: `vimeo.com, www.vimeo.com`, equals: `/api/oembed.json` | `legacy/vimeo_oembed_json` ([wave2dFormatVimeoOEmbedJSON](../../../wave2d_media_video.go#L1298-L1390)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `twin` | `vimeo#twin-1` | hosts: `vimeo.com, www.vimeo.com`, `/{videoId}` | `legacy/vimeo_oembed_json` ([wave2dFormatVimeoOEmbedJSON](../../../wave2d_media_video.go#L1298-L1390)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `twin` | `vimeo#twin-2` | hosts: `player.vimeo.com`, `/video/{videoId}` | `legacy/vimeo_oembed_json` ([wave2dFormatVimeoOEmbedJSON](../../../wave2d_media_video.go#L1298-L1390)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `html` | `vimeo` | `*` | `legacy/vimeo_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2743-L2839)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
+| `twin` | `vimeo#twin-0` | hosts: `vimeo.com, www.vimeo.com`, equals: `/api/oembed.json` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `vimeo#twin-1` | hosts: `vimeo.com, www.vimeo.com`, `/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `vimeo#twin-2` | hosts: `player.vimeo.com`, `/video/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `vimeo` | `*` | `legacy/vimeo_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2115-L2211)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-0.json`](./fixtures/route-0.json)
+- [`fixtures/route-2.json`](./fixtures/route-2.json)
 
 ```bash
 npm --prefix hub run adapter:test -- vimeo

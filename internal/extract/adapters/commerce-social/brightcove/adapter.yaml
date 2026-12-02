@@ -12,6 +12,7 @@ requires_page_key_opt_in: true
 exampleUrls:
   - "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
   - "https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001"
+dsl: 2
 
 routes:
   - match:
@@ -38,7 +39,71 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/brightcove_playback_json
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireVars: [ hasVideo ]
+      source:
+        kind: json
+      vars:
+        rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
+        vidId: { paths: [ id ], sliceMax: 48, trim: true }
+        hasVideo: { coalesceVars: [ rawTitle, vidId ] }
+        fallbackTitle: { template: "Brightcove Video {vidId}", whenVars: [ vidId ] }
+        title: { coalesceVars: [ rawTitle, fallbackTitle ] }
+        accId: { paths: [ account_id ], sliceMax: 32, trim: true }
+        desc: { paths: [ long_description, description ], sliceMax: 2000, trim: true }
+        descMeta: { paths: [ long_description, description ], sliceMax: 300, trim: true }
+        pubDate:
+          paths: [ published_at, created_at ]
+          steps:
+            - op: formatDate
+              date: { output: isoDateKeepTime }
+        durMs:
+          paths: [ duration ]
+          steps:
+            - op: when
+              when: { op: gt, num: 0 }
+              then: "{duration}"
+              else: ""
+            - op: formatDuration
+              duration: { inputUnit: ms, style: clock }
+            - { op: trimPrefix, prefix: "0" }
+        tags: { paths: [ tags ], join: ", ", limit: 12 }
+        posterUrl: { paths: [ poster ], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Video ID, template: "`{vidId}`", whenVar: vidId }
+          - { label: Account ID, template: "`{accId}`", whenVar: accId }
+          - { label: Duration, template: "{durMs}", whenVar: durMs }
+          - { label: Published, template: "{pubDate}", whenVar: pubDate }
+          - { label: Tags, template: "{tags}", whenVar: tags }
+        bodyVar: desc
+        linksVars: [ posterUrl ]
+        sections:
+          - heading: Streams
+            arrayPath: sources
+            limit: 25
+            requireItemVar: srcUrl
+            collectLinkVars: [ posterUrl, srcUrl ]
+            itemVars:
+              srcUrl: { paths: [ src ], requireHttps: true }
+              ctype: { paths: [ type, container ], sliceMax: 80, trim: true, default: stream }
+            columns:
+              - { header: Type, template: "{ctype}" }
+              - { header: Source, template: "{srcUrl}" }
+        recordFields:
+          source: brightcove
+          title: "{title}"
+          videoId: "{vidId}"
+          accountId: "{accId}"
+          duration: "{durMs}"
+          publishedAt: "{pubDate}"
+        pagination:
+          defaultTotal: 1
 
 htmlRoutes:
   - id: brightcove

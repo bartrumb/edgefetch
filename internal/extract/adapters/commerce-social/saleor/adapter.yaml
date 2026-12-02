@@ -25,6 +25,7 @@ routes:
       contentType: application/json
       requestBody: "{\"query\":\"query EdgeFetchProducts { products(first: 25, channel: \\\"default\\\") { pageInfo { hasNextPage endCursor } edges { node { id slug name description category { name slug } thumbnail { url alt } pricing { priceRange { start { gross { amount currency } } stop { gross { amount currency } } } } variants { id name sku quantityAvailable pricing { price { gross { amount currency } } } } } } } }\"}"
     uses: legacy/saleor_graphql
+    justification: "Shared Go GraphQL storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: saleor

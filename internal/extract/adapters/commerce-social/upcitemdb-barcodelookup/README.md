@@ -19,9 +19,9 @@ Extracts GTIN/UPC/EAN product identity, brand, category, and pricing from UPCite
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `upcitemdb-barcodelookup#twin-0` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` |
-| `twin` | `upcitemdb-barcodelookup#twin-1` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` |
-| `twin` | `upcitemdb-barcodelookup#twin-2` | query: `barcode` \| query: `barcode` | `legacy/barcodelookup_json` ([wave3GTINFormatBarcodeLookupJSON](../../../wave3_gtin_identity.go#L1276-L1408)) | Migrate me: `already-expressible` |
+| `twin` | `upcitemdb-barcodelookup#twin-0` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` — Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs. |
+| `twin` | `upcitemdb-barcodelookup#twin-1` | query: `upc` \| query: `upc` | `legacy/upcitemdb_json` ([wave3GTINFormatUPCItemDBJSON](../../../wave3_gtin_identity.go#L1119-L1274)) | Migrate me: `already-expressible` — Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs. |
+| `twin` | `upcitemdb-barcodelookup#twin-2` | query: `barcode` \| query: `barcode` | `legacy/barcodelookup_json` ([wave3GTINFormatBarcodeLookupJSON](../../../wave3_gtin_identity.go#L1276-L1408)) | Migrate me: `already-expressible` — Keyed API (BARCODELOOKUP_API_KEY) without committed live fixture; validates strict mod-10 GTIN check digits. |
 | `html` | `upcitemdb-barcodelookup` | hosts: `www.upcitemdb.com, upcitemdb.com, www.barcodelookup.com, barcodelookup.com` | `legacy/upcitemdb_barcodelookup_html` ([wave3GTINExtractUPCItemDBBarcodeLookupHTML](../../../wave3_gtin_identity.go#L1410-L1496)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation. |
 
 ## Fixtures & Testing

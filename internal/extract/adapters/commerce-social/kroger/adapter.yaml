@@ -34,6 +34,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/kroger_json
+    justification: "Keyed OAuth2 Kroger Products API missing live fixture on route[1]."
 
   - match:
       hosts:
@@ -45,3 +46,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/kroger_json
+    justification: "Keyed OAuth2 Kroger Products API missing live fixture on route[1]."

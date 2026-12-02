@@ -19,9 +19,9 @@ Polite MusicBrainz WS2 JSON and Cover Art Archive release JSON adapter (1 req/s+
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `musicbrainz-coverart#twin-0` | hosts: `musicbrainz.org`, prefix: `/ws/2/` | `legacy/musicbrainz_json` ([wave3MediaFormatMusicBrainzJSON](../../../wave3_media_lyrics.go#L1407-L1595)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `musicbrainz-coverart#twin-1` | `/release/{mbid}` \| `/release-group/{mbid}` | `legacy/coverart_archive_json` ([wave3MediaFormatCoverArtJSON](../../../wave3_media_lyrics.go#L1597-L1675)) | Migrate me: `already-expressible` |
-| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | `legacy/musicbrainz_html` ([wave3MediaExtractMusicBrainzHTML](../../../wave3_media_lyrics.go#L1677-L1725)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge. |
+| `twin` | `musicbrainz-coverart#twin-0` | hosts: `musicbrainz.org`, prefix: `/ws/2/` | `legacy/musicbrainz_json` ([wave3MediaFormatMusicBrainzJSON](../../../wave3_media_lyrics.go#L1404-L1592)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Disallowed by musicbrainz.org/robots.txt (Disallow: /ws/2/) so live fixture cannot be politely recorded; emits typed []string tags in records. |
+| `twin` | `musicbrainz-coverart#twin-1` | `/release/{mbid}` \| `/release-group/{mbid}` | `legacy/coverart_archive_json` ([wave3MediaFormatCoverArtJSON](../../../wave3_media_lyrics.go#L1594-L1672)) | Migrate me: `already-expressible` — Emits typed boolean front and []string types slice in records[] not expressible in string-valued DSL v2 recordFields. |
+| `html` | `musicbrainz-coverart` | hosts: `musicbrainz.org` | `legacy/musicbrainz_html` ([wave3MediaExtractMusicBrainzHTML](../../../wave3_media_lyrics.go#L1674-L1722)) | Migrate me: `needs-primitive:html-table-kv` — Twin-first MusicBrainz adapter; live HTML pages gate behind /__meb_verify browser PoW challenge. |
 
 ## Fixtures & Testing
 

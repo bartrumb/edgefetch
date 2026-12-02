@@ -5,7 +5,7 @@ Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) an
 
 - **ID:** `peertube`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `video.blender.org`, `tilvids.com`, `framatube.org`
@@ -20,16 +20,19 @@ Upgrades PeerTube video permalinks (/w/{videoId} and /videos/watch/{videoId}) an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `peertube#twin-0` | `/api/v1/videos/{videoId}` | `legacy/peertube_json` ([wave3CommFormatPeerTubeJSON](../../../wave3_community.go#L1706-L1845)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `peertube#twin-1` | `/api/v1/videos/{videoId}/captions` | `legacy/peertube_json` ([wave3CommFormatPeerTubeJSON](../../../wave3_community.go#L1706-L1845)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `peertube#twin-2` | `/w/{videoId}` | `legacy/peertube_json` ([wave3CommFormatPeerTubeJSON](../../../wave3_community.go#L1706-L1845)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `peertube#twin-3` | `/videos/watch/{videoId}` | `legacy/peertube_json` ([wave3CommFormatPeerTubeJSON](../../../wave3_community.go#L1706-L1845)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `peertube#twin-0` | `/api/v1/videos/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `peertube#twin-1` | `/api/v1/videos/{videoId}/captions` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `peertube#twin-2` | `/w/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `peertube#twin-3` | `/videos/watch/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `peertube` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html.json`](./fixtures/html.json)
+- [`fixtures/route-0.json`](./fixtures/route-0.json)
+- [`fixtures/route-1.json`](./fixtures/route-1.json)
+- [`fixtures/route-3.json`](./fixtures/route-3.json)
 
 ```bash
 npm --prefix hub run adapter:test -- peertube

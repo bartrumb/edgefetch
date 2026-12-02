@@ -26,3 +26,4 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/foursquare_places_json
+    justification: "Emits typed float64 rating and distanceMeters in records[] and joins nested location/category objects."

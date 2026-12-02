@@ -30,6 +30,7 @@ routes:
         fmt: json
       maxBytes: 2097152
     uses: legacy/musicbrainz_json
+    justification: "Disallowed by musicbrainz.org/robots.txt (Disallow: /ws/2/) so live fixture cannot be politely recorded; emits typed []string tags in records."
 
   - match:
       hosts:
@@ -55,6 +56,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/coverart_archive_json
+    justification: "Emits typed boolean front and []string types slice in records[] not expressible in string-valued DSL v2 recordFields."
 
 htmlRoutes:
   - id: musicbrainz-coverart

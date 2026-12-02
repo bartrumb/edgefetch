@@ -27,6 +27,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/searchspring_search
+    justification: "Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: searchspring

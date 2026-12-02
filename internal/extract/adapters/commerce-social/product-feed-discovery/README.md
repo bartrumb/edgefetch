@@ -5,7 +5,7 @@ Universal XML/Atom/RSS parser for storefront product discovery endpoints (/produ
 
 - **ID:** `product-feed-discovery`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.gymshark.com`, `henryrose.com`, `janji.com`
@@ -20,7 +20,7 @@ Universal XML/Atom/RSS parser for storefront product discovery endpoints (/produ
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `product-feed-discovery` | equals: `/products.atom, /feed, /feed/` \| prefix: `/sitemap_products_` | `legacy/product_feed_discovery_xml` ([wave2dRetailFormatProductFeedDiscoveryXML](../../../wave2d_retail.go#L1523-L1788)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
+| `twin` | `product-feed-discovery` | equals: `/products.atom, /feed, /feed/` \| prefix: `/sitemap_products_` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 

@@ -146,7 +146,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	// #381 spotify-web-api: /oembed is pub, /v1/ is key, open.spotify.com/track/ uses htmlRoutes
 	sp := byID["spotify-web-api"]
 	tmSpOembed, okSpOembed := wave3MediaResolveManifest(t, sp, "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk")
-	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.ExtractMode() != "spotify_oembed_json" {
+	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.route.DSLV2 == nil {
 		t.Fatalf("spotify oembed route failed: ok=%v tm=%+v", okSpOembed, tmSpOembed)
 	}
 	tmSpAPI, okSpAPI := wave3MediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")

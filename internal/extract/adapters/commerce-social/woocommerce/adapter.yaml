@@ -36,6 +36,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/woocommerce_catalog_page
+    justification: "Shared multi-platform internal/catalog WooCommerce Store API v1 catalog engine (and lacks twin fixture)."
 
   # 2. Public Store API v1 single product endpoint (/wp-json/wc/store/v1/products/<pid>)
   - match:
@@ -54,6 +55,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/woocommerce_product
+    justification: "Shared multi-platform internal/catalog WooCommerce Store API v1 product engine (and lacks twin fixture)."
 
 # Post-fetch WooCommerce HTML storefront product extractor
 htmlRoutes:

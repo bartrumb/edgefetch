@@ -19,8 +19,8 @@ Opt-in page-key adapter for Medusa /store/products API twins with Next.js RSC, J
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medusa#twin-0` | `/store/products` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `medusa#twin-1` | `/store/products/{id}` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `medusa#twin-0` | `/store/products` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture). |
+| `twin` | `medusa#twin-1` | `/store/products/{id}` | `legacy/medusa_product` ([FormatMedusaProductJSON](../../../../catalog/wave2b_commerce.go#L1147-L1363)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture). |
 | `html` | `medusa` | `*` | `legacy/medusa_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal MedusaJS storefront HTML engine parsing Next.js RSC and product JSON-LD state. |
 
 ## Fixtures & Testing

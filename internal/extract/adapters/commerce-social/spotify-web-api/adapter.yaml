@@ -13,6 +13,7 @@ exampleUrls:
   - "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk"
   - "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"
   - "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk"
+dsl: 2
 
 routes:
   - match:
@@ -27,6 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/spotify_api_json
+    justification: "Keyed OAuth Bearer API (SPOTIFY_ACCESS_TOKEN) without committed live fixture and emits typed []string artists in records."
 
   - match:
       hosts:
@@ -39,7 +41,24 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 524288
-    uses: legacy/spotify_oembed_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ title ] }
+      source: { kind: json }
+      vars:
+        title: { paths: [ title ], sliceMax: 240, trim: true }
+        provider: { paths: [ provider_name ], sliceMax: 64, trim: true, default: Spotify }
+        oType: { paths: [ type ], sliceMax: 32, trim: true }
+        iframeUrl: { paths: [ iframe_url ], steps: [ { op: resolveUrl } ] }
+        thumbUrl: { paths: [ thumbnail_url ], steps: [ { op: resolveUrl } ] }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Provider, template: "{provider}" }
+          - { label: Type, template: "{oType}", whenVar: oType }
+          - { label: Embed URL, template: "{iframeUrl}", whenVar: iframeUrl }
+          - { label: Thumbnail, template: "{thumbUrl}", whenVar: thumbUrl }
+        linksVars: [ iframeUrl, thumbUrl ]
+        recordFields: { title: "{title}", provider: "{provider}", embedUrl: "{iframeUrl}" }
 
 htmlRoutes:
   - id: spotify-web-api

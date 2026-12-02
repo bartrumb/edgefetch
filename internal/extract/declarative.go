@@ -5468,9 +5468,6 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 	if IsWave3GovTextMode(ext.TextMode) {
 		return FormatWave3GovTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
-	if IsWave3PropRestIRTextMode(ext.TextMode) {
-		return FormatWave3PropRestIRTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
-	}
 	if IsWave3TradeTextMode(ext.TextMode) {
 		return FormatWave3TradeTextDoc(ext.TextMode, rawBody, m.params, m.origURL)
 	}
@@ -6334,9 +6331,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	}
 	if IsWave3CyclingOEMsJSONMode(ext.JSONMode) {
 		return FormatWave3CyclingOEMsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
-	if IsWave3ResaleJSONMode(ext.JSONMode) {
-		return FormatWave3ResaleJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
 	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
 		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)

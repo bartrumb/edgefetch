@@ -15,6 +15,7 @@ exampleUrls:
   - "https://fast.wistia.com/embed/medias/29b0fbf547.json"
   - "https://fast.wistia.com/embed/iframe/29b0fbf547"
   - "https://wistia.com/blog/video-marketing-statistics"
+dsl: 2
 
 routes:
   - match:
@@ -35,7 +36,51 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/wistia_media_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ hasMedia ] }
+      source: { kind: json, json: { rootPath: media } }
+      vars:
+        rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
+        hashedId: { paths: [ hashedId ], sliceMax: 48, trim: true }
+        hasMedia: { coalesceVars: [ rawTitle, hashedId ] }
+        fbTitle: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
+        title: { coalesceVars: [ rawTitle, fbTitle ] }
+        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
+        descMeta: { paths: [ description, seoDescription ], steps: [ { op: stripTags }, { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+        pubDate: { paths: [ createdAt ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
+        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Media ID, template: "`{hashedId}`", whenVar: hashedId }
+          - { label: Duration, template: "{dur}", whenVar: dur }
+          - { label: Created, template: "{pubDate}", whenVar: pubDate }
+        bodyVar: desc
+        sections:
+          - heading: Assets
+            arrayPath: assets
+            limit: 25
+            requireItemVar: hasAsset
+            collectLinkVars: [ aurl ]
+            itemVars:
+              atype: { paths: [ type ], sliceMax: 80, trim: true }
+              atypeCell: { coalesceVars: [ atype ], default: asset }
+              aurl: { paths: [ url ], requireHttps: true }
+              hasAsset: { coalesceVars: [ atype, aurl ] }
+              wRaw: { paths: [ width ] }
+              hRaw: { paths: [ height ] }
+              wPos: { paths: [ width ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{wRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              hPos: { paths: [ height ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{hRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              dim: { template: "{wPos}x{hPos}", whenVars: [ wPos, hPos ] }
+            columns:
+              - { header: Type, template: "{atypeCell}" }
+              - { header: Resolution, template: "{dim}" }
+              - { header: URL, template: "{aurl}" }
+            recordFields: { source: wistia, hashedId: "{hashedId}", type: "{atype}", resolution: "{dim}", url: "{aurl}" }
+        recordFields: { source: wistia, title: "{title}", hashedId: "{hashedId}" }
+        pagination: { totalFromCollection: true, defaultTotal: 1 }
 
   - match:
       hosts:
@@ -53,7 +98,51 @@ routes:
       fetchUrl: "https://{host}/embed/medias/{mediaId}.json"
       kind: json
       accept: application/json
-    uses: legacy/wistia_media_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ hasMedia ] }
+      source: { kind: json, json: { rootPath: media } }
+      vars:
+        rawTitle: { paths: [ name ], sliceMax: 280, trim: true }
+        hashedId: { paths: [ hashedId ], sliceMax: 48, trim: true }
+        hasMedia: { coalesceVars: [ rawTitle, hashedId ] }
+        fbTitle: { template: "Wistia Media {hashedId}", whenVars: [ hashedId ] }
+        title: { coalesceVars: [ rawTitle, fbTitle ] }
+        desc: { paths: [ description, seoDescription ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
+        descMeta: { paths: [ description, seoDescription ], steps: [ { op: stripTags }, { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+        pubDate: { paths: [ createdAt ], steps: [ { op: formatDate, date: { output: isoDateTime } } ] }
+        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Media ID, template: "`{hashedId}`", whenVar: hashedId }
+          - { label: Duration, template: "{dur}", whenVar: dur }
+          - { label: Created, template: "{pubDate}", whenVar: pubDate }
+        bodyVar: desc
+        sections:
+          - heading: Assets
+            arrayPath: assets
+            limit: 25
+            requireItemVar: hasAsset
+            collectLinkVars: [ aurl ]
+            itemVars:
+              atype: { paths: [ type ], sliceMax: 80, trim: true }
+              atypeCell: { coalesceVars: [ atype ], default: asset }
+              aurl: { paths: [ url ], requireHttps: true }
+              hasAsset: { coalesceVars: [ atype, aurl ] }
+              wRaw: { paths: [ width ] }
+              hRaw: { paths: [ height ] }
+              wPos: { paths: [ width ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{wRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              hPos: { paths: [ height ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{hRaw}", else: "" }, { op: formatNumber, number: { decimals: 0 } } ] }
+              dim: { template: "{wPos}x{hPos}", whenVars: [ wPos, hPos ] }
+            columns:
+              - { header: Type, template: "{atypeCell}" }
+              - { header: Resolution, template: "{dim}" }
+              - { header: URL, template: "{aurl}" }
+            recordFields: { source: wistia, hashedId: "{hashedId}", type: "{atype}", resolution: "{dim}", url: "{aurl}" }
+        recordFields: { source: wistia, title: "{title}", hashedId: "{hashedId}" }
+        pagination: { totalFromCollection: true, defaultTotal: 1 }
 
 htmlRoutes:
   - id: wistia

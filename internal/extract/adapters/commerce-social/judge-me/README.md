@@ -18,7 +18,7 @@ Extracts public Judge.me product reviews widget JSON and HTML-in-JSON payloads w
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `judge-me` | hosts: `api.judge.me, judge.me, cache.judge.me`, equals: `/reviews/reviews_for_widget, /api/v1/widgets/product_review, /api/v1/reviews` | `legacy/judgeme_reviews` ([formatJudgeMeReviewsJSON](../../../wave2b_search_reviews_locators.go#L1166-L1308)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `judge-me` | hosts: `api.judge.me, judge.me, cache.judge.me`, equals: `/reviews/reviews_for_widget, /api/v1/widgets/product_review, /api/v1/reviews` | `legacy/judgeme_reviews` ([formatJudgeMeReviewsJSON](../../../wave2b_search_reviews_locators.go#L1166-L1308)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dual-shape Judge.me formatter parsing embedded HTML .jdgm-rev DOM review fragments inside JSON responses. |
 | `html` | `judge-me` | `*` | `legacy/judgeme_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing

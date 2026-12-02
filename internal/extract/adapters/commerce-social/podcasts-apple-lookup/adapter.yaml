@@ -29,6 +29,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/apple_podcast_lookup_json
+    justification: "Emits typed numeric episodeCount (int) in records[] and separates results[0] collection metadata from results[1:] episode rows."
 
 htmlRoutes:
   - id: podcasts-apple-lookup

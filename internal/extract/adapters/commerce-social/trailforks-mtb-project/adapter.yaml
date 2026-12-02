@@ -35,6 +35,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/trailforks_api_json
+    justification: "Keyed Trailforks/MTB Project API missing live fixture on route[0]."
 
   # Trailforks public trail page -> authenticated API v1 twin (falls back to HTML when key is unconfigured)
   - match:
@@ -55,6 +56,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/trailforks_api_json
+    justification: "Keyed Trailforks/MTB Project API missing live fixture on route[0]."
 
 htmlRoutes:
   - id: trailforks-mtb-project

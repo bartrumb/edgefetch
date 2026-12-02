@@ -36,6 +36,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/rebuy_searchanise_json
+    justification: "Dual-provider Searchanise/Rebuy formatter emitting compact |---|---| table separators and nil truncated pointer when unpaginated."
 
 htmlRoutes:
   - id: rebuy-searchanise

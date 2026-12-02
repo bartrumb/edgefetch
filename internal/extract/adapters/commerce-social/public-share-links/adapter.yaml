@@ -58,6 +58,7 @@ routes:
       accept: text/plain
       maxBytes: 2097152
     uses: legacy/public_share_csv
+    justification: "Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture."
 
   - match:
       hosts:
@@ -86,6 +87,7 @@ routes:
       accept: text/plain
       maxBytes: 2097152
     uses: legacy/public_share_csv
+    justification: "Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture."
 
 htmlRoutes:
   - id: public-share-links

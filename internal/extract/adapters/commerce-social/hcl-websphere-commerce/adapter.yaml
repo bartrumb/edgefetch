@@ -32,6 +32,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/hcl_wcs_product
+    justification: "Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
   - match:
       pathSegments:
@@ -53,6 +54,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/hcl_wcs_product
+    justification: "Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
 htmlRoutes:
   - id: hcl-websphere-commerce

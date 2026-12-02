@@ -14,6 +14,7 @@ exampleUrls:
   - "https://video.blender.org/w/v3kudnbEWnLVG5Fzormny6"
   - "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6"
   - "https://tilvids.com/api/v1/videos/6PsLUGoGiV9isoaHmht6Eu"
+dsl: 2
 
 routes:
   - match:
@@ -31,7 +32,42 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/peertube_json
+    dslV2:
+      guard: { rejectIfFieldTruthy: error, requireVars: [ name ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ name ], sliceMax: 240, trim: true }
+        desc: { paths: [ description, truncatedDescription ], trim: true, steps: [ { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
+        shortUUID: { paths: [ shortUUID ], sliceMax: 40, trim: true }
+        uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
+        vidUrl: { paths: [ url ], steps: [ { op: resolveUrl } ] }
+        pub: { paths: [ originallyPublishedAt, publishedAt ], steps: [ { op: formatDate } ] }
+        dur: { paths: [ duration ], sliceMax: 24, trim: true }
+        views: { paths: [ views ], sliceMax: 24, trim: true }
+        likes: { paths: [ likes ], sliceMax: 24, trim: true }
+        channel: { paths: [ channel.displayName, channel.name ], sliceMax: 100, trim: true }
+        acct: { paths: [ account.displayName, account.name ], sliceMax: 100, trim: true }
+        author: { coalesceVars: [ channel, acct ] }
+        cat: { paths: [ category.label ], excludeEquals: Unknown, sliceMax: 60, trim: true }
+        lic: { paths: [ licence.label ], excludeEquals: Unknown, sliceMax: 80, trim: true }
+      emit:
+        titleTemplate: "{name}"
+        authorVar: author
+        publishedTimeVar: pub
+        bullets:
+          - { label: Platform, template: PeerTube }
+          - { label: Channel, template: "{channel}", whenVar: channel }
+          - { label: Published, template: "{pub}", whenVar: pub }
+          - { label: "Duration (s)", template: "{dur}", whenVar: dur }
+          - { label: Views, template: "{views}", whenVar: views }
+          - { label: Likes, template: "{likes}", whenVar: likes }
+          - { label: Category, template: "{cat}", whenVar: cat }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Watch URL, template: "{vidUrl}", whenVar: vidUrl }
+          - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+        bodyVar: desc
+        linksVars: [ vidUrl ]
+        recordFields: { name: "{name}", shortUUID: "{shortUUID}", uuid: "{uuid}", channel: "{channel}", publishedAt: "{pub}" }
   - match:
       exactSegments: true
       pathSegments:
@@ -48,7 +84,32 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/peertube_json
+    dslV2:
+      guard: { rejectIfFieldTruthy: error }
+      source: { kind: json }
+      vars:
+        capHdr: { literal: "## Captions", markdownFormatted: true }
+      emit:
+        titleTemplate: "PeerTube Video Captions"
+        bullets:
+          - { label: Platform, template: PeerTube }
+          - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+        sections:
+          - { textVar: capHdr }
+          - arrayPath: data
+            limit: 50
+            failIfEmptyRows: true
+            requireItemVar: hasCap
+            keepEmptyRecordFields: true
+            itemTemplate: "**{langCell}**: `{capPath}`"
+            itemVars:
+              langLbl: { paths: [ language.label ], sliceMax: 60, trim: true }
+              langId: { paths: [ language.id ], sliceMax: 24, trim: true }
+              lang: { coalesceVars: [ langLbl, langId ] }
+              langCell: { coalesceVars: [ lang ], default: Unknown }
+              capPath: { paths: [ captionPath ], sliceMax: 300, trim: true }
+              hasCap: { coalesceVars: [ lang, capPath ] }
+            recordFields: { language: "{lang}", captionPath: "{capPath}" }
   - match:
       exactSegments: true
       pathSegments:
@@ -62,7 +123,42 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/peertube_json
+    dslV2:
+      guard: { rejectIfFieldTruthy: error, requireVars: [ name ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ name ], sliceMax: 240, trim: true }
+        desc: { paths: [ description, truncatedDescription ], trim: true, steps: [ { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
+        shortUUID: { paths: [ shortUUID ], sliceMax: 40, trim: true }
+        uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
+        vidUrl: { paths: [ url ], steps: [ { op: resolveUrl } ] }
+        pub: { paths: [ originallyPublishedAt, publishedAt ], steps: [ { op: formatDate } ] }
+        dur: { paths: [ duration ], sliceMax: 24, trim: true }
+        views: { paths: [ views ], sliceMax: 24, trim: true }
+        likes: { paths: [ likes ], sliceMax: 24, trim: true }
+        channel: { paths: [ channel.displayName, channel.name ], sliceMax: 100, trim: true }
+        acct: { paths: [ account.displayName, account.name ], sliceMax: 100, trim: true }
+        author: { coalesceVars: [ channel, acct ] }
+        cat: { paths: [ category.label ], excludeEquals: Unknown, sliceMax: 60, trim: true }
+        lic: { paths: [ licence.label ], excludeEquals: Unknown, sliceMax: 80, trim: true }
+      emit:
+        titleTemplate: "{name}"
+        authorVar: author
+        publishedTimeVar: pub
+        bullets:
+          - { label: Platform, template: PeerTube }
+          - { label: Channel, template: "{channel}", whenVar: channel }
+          - { label: Published, template: "{pub}", whenVar: pub }
+          - { label: "Duration (s)", template: "{dur}", whenVar: dur }
+          - { label: Views, template: "{views}", whenVar: views }
+          - { label: Likes, template: "{likes}", whenVar: likes }
+          - { label: Category, template: "{cat}", whenVar: cat }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Watch URL, template: "{vidUrl}", whenVar: vidUrl }
+          - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+        bodyVar: desc
+        linksVars: [ vidUrl ]
+        recordFields: { name: "{name}", shortUUID: "{shortUUID}", uuid: "{uuid}", channel: "{channel}", publishedAt: "{pub}" }
   - match:
       exactSegments: true
       pathSegments:
@@ -77,7 +173,42 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/peertube_json
+    dslV2:
+      guard: { rejectIfFieldTruthy: error, requireVars: [ name ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ name ], sliceMax: 240, trim: true }
+        desc: { paths: [ description, truncatedDescription ], trim: true, steps: [ { op: truncate, maxChars: 2000 } ], markdownFormatted: true }
+        shortUUID: { paths: [ shortUUID ], sliceMax: 40, trim: true }
+        uuid: { paths: [ uuid ], sliceMax: 64, trim: true }
+        vidUrl: { paths: [ url ], steps: [ { op: resolveUrl } ] }
+        pub: { paths: [ originallyPublishedAt, publishedAt ], steps: [ { op: formatDate } ] }
+        dur: { paths: [ duration ], sliceMax: 24, trim: true }
+        views: { paths: [ views ], sliceMax: 24, trim: true }
+        likes: { paths: [ likes ], sliceMax: 24, trim: true }
+        channel: { paths: [ channel.displayName, channel.name ], sliceMax: 100, trim: true }
+        acct: { paths: [ account.displayName, account.name ], sliceMax: 100, trim: true }
+        author: { coalesceVars: [ channel, acct ] }
+        cat: { paths: [ category.label ], excludeEquals: Unknown, sliceMax: 60, trim: true }
+        lic: { paths: [ licence.label ], excludeEquals: Unknown, sliceMax: 80, trim: true }
+      emit:
+        titleTemplate: "{name}"
+        authorVar: author
+        publishedTimeVar: pub
+        bullets:
+          - { label: Platform, template: PeerTube }
+          - { label: Channel, template: "{channel}", whenVar: channel }
+          - { label: Published, template: "{pub}", whenVar: pub }
+          - { label: "Duration (s)", template: "{dur}", whenVar: dur }
+          - { label: Views, template: "{views}", whenVar: views }
+          - { label: Likes, template: "{likes}", whenVar: likes }
+          - { label: Category, template: "{cat}", whenVar: cat }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Watch URL, template: "{vidUrl}", whenVar: vidUrl }
+          - { label: Source, template: "{requestUrl}", whenVar: requestUrl }
+        bodyVar: desc
+        linksVars: [ vidUrl ]
+        recordFields: { name: "{name}", shortUUID: "{shortUUID}", uuid: "{uuid}", channel: "{channel}", publishedAt: "{pub}" }
 
 htmlRoutes:
   - id: peertube

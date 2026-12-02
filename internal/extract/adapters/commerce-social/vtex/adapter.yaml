@@ -20,6 +20,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vtex_product
+    justification: "Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathPrefix: /api/catalog_system/pub/products/search/
@@ -29,6 +30,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vtex_product
+    justification: "Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathSegments:
@@ -46,6 +48,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vtex_product
+    justification: "Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
 htmlRoutes:
   - id: vtex

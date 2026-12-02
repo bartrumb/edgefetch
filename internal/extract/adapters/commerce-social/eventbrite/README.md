@@ -18,8 +18,8 @@ Extracts Eventbrite event details via the official Eventbrite v3 API when config
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `eventbrite#twin-0` | hosts: `www.eventbriteapi.com`, prefix: `/v3/` | `legacy/eventbrite_json` ([wave2dLocalFormatEventbriteJSON](../../../wave2d_local.go#L1278-L1387)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `eventbrite#twin-1` | hosts: `eventbrite.com, www.eventbrite.com`, `/e/{eventId}` | `legacy/eventbrite_json` ([wave2dLocalFormatEventbriteJSON](../../../wave2d_local.go#L1278-L1387)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `eventbrite#twin-0` | hosts: `www.eventbriteapi.com`, prefix: `/v3/` | `legacy/eventbrite_json` ([wave2dLocalFormatEventbriteJSON](../../../wave2d_local.go#L1278-L1387)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]. |
+| `twin` | `eventbrite#twin-1` | hosts: `eventbrite.com, www.eventbrite.com`, `/e/{eventId}` | `legacy/eventbrite_json` ([wave2dLocalFormatEventbriteJSON](../../../wave2d_local.go#L1278-L1387)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]. |
 | `html` | `eventbrite` | hosts: `eventbrite.com, www.eventbrite.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

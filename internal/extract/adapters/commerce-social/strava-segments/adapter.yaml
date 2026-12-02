@@ -34,6 +34,7 @@ routes:
       maxBytes: 1048576
       auth_mode: key
     uses: legacy/strava_segments_json
+    justification: "Keyed OAuth Bearer API (STRAVA_ACCESS_TOKEN) without committed live fixture."
 
 htmlRoutes:
   - id: strava-segments

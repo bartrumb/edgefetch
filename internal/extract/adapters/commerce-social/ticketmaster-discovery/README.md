@@ -18,8 +18,8 @@ Extracts Ticketmaster events, venues, and attractions via the official Ticketmas
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ticketmaster-discovery#twin-0` | hosts: `app.ticketmaster.com`, prefix: `/discovery/v2/` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ticketmaster-discovery#twin-1` | hosts: `ticketmaster.com, www.ticketmaster.com`, scan: `{eventId}` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `ticketmaster-discovery#twin-0` | hosts: `app.ticketmaster.com`, prefix: `/discovery/v2/` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]. |
+| `twin` | `ticketmaster-discovery#twin-1` | hosts: `ticketmaster.com, www.ticketmaster.com`, scan: `{eventId}` | `legacy/ticketmaster_json` ([wave2dLocalFormatTicketmasterJSON](../../../wave2d_local.go#L1490-L1598)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]. |
 | `html` | `ticketmaster-discovery` | hosts: `ticketmaster.com, www.ticketmaster.com` | `legacy/ticketmaster_html` ([wave2dLocalRunEventHTML](../../../wave2d_local.go#L2357-L2368)) | Migrate me: `needs-primitive:hydration-balanced-json` — Key-gated Ticketmaster Discovery adapter lacking a recorded HTML fixture for HTML migration. |
 
 ## Fixtures & Testing

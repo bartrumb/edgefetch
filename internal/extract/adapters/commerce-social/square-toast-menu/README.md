@@ -19,7 +19,7 @@ Extracts Square Online restaurant __BOOTSTRAP_STATE__ menus and Toast order.toas
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `square-toast-menu` | `*` | `legacy/square_toast_menu_html` ([wave3PRIRExtractSquareToastMenuHTML](../../../wave3_prop_rest_ir.go#L716-L869)) | `needs-code:complex-graph-or-state-machine` — Dual-engine restaurant menu parser across Square __BOOTSTRAP_STATE__ and Toast data-testid DOM. |
+| `html` | `square-toast-menu` | `*` | `legacy/square_toast_menu_html` ([wave3PRIRExtractSquareToastMenuHTML](../../../wave3_prop_rest_ir.go#L681-L834)) | `needs-code:complex-graph-or-state-machine` — Dual-engine restaurant menu parser across Square __BOOTSTRAP_STATE__ and Toast data-testid DOM. |
 
 ## Fixtures & Testing
 

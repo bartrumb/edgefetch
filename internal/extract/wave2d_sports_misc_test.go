@@ -61,9 +61,7 @@ func TestWave2dSportsMiscDispatchModePredicates(t *testing.T) {
 		"mlb_statsapi_json",
 		"nhl_api_json",
 		"strava_segments_json",
-		"speakerdeck_oembed_json",
 		"typeform_json",
-		"calendly_booking_json",
 	}
 	for _, m := range jsonModes {
 		if !IsWave2dSportsMiscJSONMode(m) {
@@ -277,21 +275,41 @@ func TestWave2dSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 		t.Fatalf("HTML Sign-in page must be rejected by public_share_csv")
 	}
 
-	// 4. Calendly unavailability_reason rejection + 26 event types cap
-	if _, okUR := FormatWave2dSportsMiscJSONMode("calendly_booking_json", []byte(`{"name":"Acme Sales","unavailability_reason":{"code":"profile_no_active"}}`), nil, "https://calendly.com/api/booking/profiles/acmesales"); okUR {
-		t.Fatalf("Calendly unavailability_reason JSON must be rejected")
+	// 4. Calendly dsl:2 unavailability_reason rejection + 26 event types cap + SpeakerDeck dsl:2 oEmbed
+	pbRaw, errPB := os.ReadFile(resolveManifestPath("public-booking"))
+	if errPB != nil {
+		t.Fatalf("read public-booking.yaml: %v", errPB)
+	}
+	pbManifest, errPBM := ParseDeclarativeYAMLManifest(pbRaw)
+	if errPBM != nil {
+		t.Fatalf("parse public-booking.yaml: %v", errPBM)
+	}
+	if _, okUR := FormatTwinOnManifest(pbManifest, "https://calendly.com/api/booking/profiles/acmesales", `{"name":"Acme Sales","unavailability_reason":{"code":"profile_no_active"}}`, "https://calendly.com/api/booking/profiles/acmesales"); okUR {
+		t.Fatalf("Calendly dsl:2 unavailability_reason JSON must be rejected")
 	}
 	var calItems []string
 	for i := 1; i <= 26; i++ {
 		calItems = append(calItems, fmt.Sprintf(`{"name":"Meeting %d","slug":"meeting-%d","uuid":"uuid-%d","duration":30}`, i, i, i))
 	}
-	rawCal, okCal := FormatWave2dSportsMiscJSONMode("calendly_booking_json", []byte(`[`+strings.Join(calItems, ",")+`]`), map[string]string{"profile": "demo"}, "https://calendly.com/api/booking/profiles/demo/event_types")
-	if !okCal {
-		t.Fatalf("calendly_booking_json failed")
+	calURL := "https://calendly.com/api/booking/profiles/demo/event_types"
+	docCal, okCal := FormatTwinOnManifest(pbManifest, calURL, `[`+strings.Join(calItems, ",")+`]`, calURL)
+	if !okCal || docCal == nil {
+		t.Fatalf("public-booking dsl:2 failed")
 	}
-	docCal := wave2dSportsDecodeFormattedDoc(t, rawCal)
 	if len(docCal.Records) != 25 || docCal.Total == nil || *docCal.Total != 26 || docCal.Truncated == nil || !*docCal.Truncated {
-		t.Fatalf("calendly_booking_json 25-cap mismatch: len=%d total=%v trunc=%v", len(docCal.Records), docCal.Total, docCal.Truncated)
+		t.Fatalf("public-booking dsl:2 25-cap mismatch: len=%d total=%v trunc=%v", len(docCal.Records), docCal.Total, docCal.Truncated)
+	}
+	sdRaw, errSD := os.ReadFile(resolveManifestPath("slide-decks"))
+	if errSD != nil {
+		t.Fatalf("read slide-decks.yaml: %v", errSD)
+	}
+	sdManifest, errSDM := ParseDeclarativeYAMLManifest(sdRaw)
+	if errSDM != nil {
+		t.Fatalf("parse slide-decks.yaml: %v", errSDM)
+	}
+	sdURL := "https://speakerdeck.com/csswizardry/well-thats-weird"
+	if docSD, okSD := FormatTwinOnManifest(sdManifest, sdURL, `{"title":"Well, That's Weird","author_name":"Harry Roberts","author_url":"https://speakerdeck.com/csswizardry","provider_name":"Speaker Deck","width":710,"height":399,"ratio":1.77,"html":"<iframe src=\"https://speakerdeck.com/player/abc\"></iframe>"}`, sdURL); !okSD || docSD == nil || !strings.Contains(docSD.Markdown, "710x399") {
+		t.Fatalf("slide-decks dsl:2 failed: ok=%v doc=%+v", okSD, docSD)
 	}
 }
 
@@ -437,7 +455,9 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 			}
 			var doc *DeclarativeFormattedDoc
 			var okDoc bool
-			if m.RouteExtractTextMode() != "" {
+			if m.route.DSLV2 != nil {
+				doc, okDoc = m.Format(fx.MockPayload)
+			} else if m.RouteExtractTextMode() != "" {
 				doc, okDoc = FormatWave2dSportsMiscTextDoc(m.RouteExtractTextMode(), fx.MockPayload, m.params, fx.InputURL)
 			} else {
 				doc, okDoc = FormatWave2dSportsMiscJSONDoc(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
@@ -460,7 +480,11 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 					}
 					continue
 				}
-				if m.RouteExtractTextMode() != "" {
+				if m.route.DSLV2 != nil {
+					if _, okNeg := m.Format(nc.Payload); okNeg {
+						t.Fatalf("%s:%s negative dsl:2 case returned active output", slug, nc.Name)
+					}
+				} else if m.RouteExtractTextMode() != "" {
 					if _, okNeg := FormatWave2dSportsMiscTextDoc(m.RouteExtractTextMode(), nc.Payload, m.params, fx.InputURL); okNeg {
 						t.Fatalf("%s:%s negative text case returned active output", slug, nc.Name)
 					}
@@ -510,7 +534,9 @@ func TestWave2dSportsMiscFixtures(t *testing.T) {
 					t.Fatalf("%s failed API twin resolution for %s", slug, fx.ApiUrl)
 				}
 				var okDoc bool
-				if IsWave2UpgradedJSONMode(mAPI.ExtractMode()) {
+				if mAPI.route.DSLV2 != nil {
+					_, okDoc = mAPI.Format(fx.MockApiPayload)
+				} else if IsWave2UpgradedJSONMode(mAPI.ExtractMode()) {
 					_, okDoc = FormatWave2UpgradedJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)
 				} else {
 					_, okDoc = FormatWave2dSportsMiscJSONDoc(mAPI.ExtractMode(), []byte(fx.MockApiPayload), mAPI.params, fx.ApiUrl)

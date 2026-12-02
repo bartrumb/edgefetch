@@ -33,6 +33,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/nhl_api_json
+    justification: "Multi-endpoint NHL API dispatcher flattening nested gameWeek[].games[] and localized {default} objects across schedule/standings/boxscore."
 
 htmlRoutes:
   - id: nhl-api

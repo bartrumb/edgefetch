@@ -19,7 +19,7 @@ Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `shopify-storefront-graphql` | `/api/{apiVersion}/graphql.json`, query: `handle` | `legacy/shopify_storefront_graphql_json` ([round2FormatShopifyStorefront](../../../round2_platforms_json.go#L546-L736)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `shopify-storefront-graphql` | `/api/{apiVersion}/graphql.json`, query: `handle` | `legacy/shopify_storefront_graphql_json` ([round2FormatShopifyStorefront](../../../round2_platforms_json.go#L546-L736)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go Storefront GraphQL formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 
 ## Fixtures & Testing
 

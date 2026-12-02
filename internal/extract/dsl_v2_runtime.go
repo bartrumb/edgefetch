@@ -125,7 +125,7 @@ func isKnownJSONModeGo(mode string) bool {
 		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
 		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
 		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) || IsWave3CyclingOEMsJSONMode(mode) ||
-		IsWave3ResaleJSONMode(mode) || IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
+		IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
 		IsWave3FinanceJSONMode(mode) || IsWave3SocialCreatorJSONMode(mode)
 }
 
@@ -141,7 +141,7 @@ func isKnownTextModeGo(mode string) bool {
 	return IsWave2cMoneyTextMode(mode) || IsWave2cHealthTransportTextMode(mode) || IsWave2cScienceTextMode(mode) ||
 		IsWave2dRetailTextMode(mode) || IsWave2dMediaVideoTextMode(mode) || IsWave2dDevTextMode(mode) ||
 		IsWave2dLocalTextMode(mode) || IsWave2dSportsMiscTextMode(mode) || IsWave3GovTextMode(mode) ||
-		IsWave3PropRestIRTextMode(mode) || IsWave3TradeTextMode(mode) || IsWave3RegulatorsHealthTextMode(mode) ||
+		IsWave3TradeTextMode(mode) || IsWave3RegulatorsHealthTextMode(mode) ||
 		IsWave3ScholarlyTextMode(mode) || isWave3SecurityIntelTextMode(mode) || IsWave3DevInfraTextMode(mode) ||
 		IsWave3GTINIdentityTextMode(mode) || IsWave3MediaLyricsTextMode(mode) || IsWave3FinanceTextMode(mode)
 }

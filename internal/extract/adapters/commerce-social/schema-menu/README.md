@@ -18,7 +18,7 @@ Universal Schema.org Menu extractor that matches only when Menu, MenuSection, Me
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-menu` | `*` | `legacy/schema_menu_html` ([wave3PRIRExtractSchemaMenuHTML](../../../wave3_prop_rest_ir.go#L1016-L1057)) | `needs-code:complex-graph-or-state-machine` — Recursive Schema.org Menu -> hasMenuSection -> hasMenuItem graph walker with Restaurant non-hijack guard. |
+| `html` | `schema-menu` | `*` | `legacy/schema_menu_html` ([wave3PRIRExtractSchemaMenuHTML](../../../wave3_prop_rest_ir.go#L981-L1022)) | `needs-code:complex-graph-or-state-machine` — Recursive Schema.org Menu -> hasMenuSection -> hasMenuItem graph walker with Restaurant non-hijack guard. |
 
 ## Fixtures & Testing
 

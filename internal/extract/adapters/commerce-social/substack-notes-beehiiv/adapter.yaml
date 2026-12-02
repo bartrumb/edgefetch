@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/beehiiv_api_json
+    justification: "Keyed Bearer API (BEEHIIV_API_KEY) without committed live fixture."
 
 htmlRoutes:
   - id: substack-notes-beehiiv

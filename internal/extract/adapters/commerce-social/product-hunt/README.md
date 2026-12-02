@@ -18,7 +18,7 @@ Extracts Product Hunt launches, makers, topics, and vote counts via official Gra
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `product-hunt` | hosts: `api.producthunt.com`, equals: `/v2/api/graphql` | `legacy/product_hunt_json` ([wave3SocialFormatProductHuntJSON](../../../wave3_social_creator.go#L1933-L2112)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `product-hunt` | hosts: `api.producthunt.com`, equals: `/v2/api/graphql` | `legacy/product_hunt_json` ([wave3SocialFormatProductHuntJSON](../../../wave3_social_creator.go#L1933-L2112)) | Migrate me: `needs-primitive:multi-shape-dispatch` — GraphQL twin emitting typed []string makers and topics arrays in records[] across single-post and list shapes. |
 | `html` | `product-hunt` | prefix: `/posts/` \| prefix: `/products/` | `legacy/product_hunt_html` ([wave3SocialExtractProductHuntHTML](../../../wave3_social_creator.go#L2114-L2192)) | Migrate me: `needs-primitive:hydration-balanced-json` — Key-gated Product Hunt GraphQL adapter lacking a recorded HTML fixture for HTML migration. |
 
 ## Fixtures & Testing

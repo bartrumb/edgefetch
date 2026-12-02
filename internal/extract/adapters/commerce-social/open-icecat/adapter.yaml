@@ -49,6 +49,7 @@ routes:
       auth_mode: pub
       maxBytes: 4194304
     uses: legacy/open_icecat_json
+    justification: "Validates strict GS1 mod-10 GTIN check digits and flattens 2-level FeaturesGroups[].Features[] with parent group names."
 
 htmlRoutes:
   - id: open-icecat

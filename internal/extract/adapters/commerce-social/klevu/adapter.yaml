@@ -29,6 +29,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/klevu
+    justification: "Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: klevu

@@ -31,6 +31,7 @@ routes:
       auth_mode: key
       maxBytes: 1048576
     uses: legacy/carrier_tracking_json
+    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       auth_mode: key
       maxBytes: 1048576
     uses: legacy/carrier_tracking_json
+    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."
 
   - match:
       hosts:
@@ -69,3 +71,4 @@ routes:
       auth_mode: key
       maxBytes: 1048576
     uses: legacy/carrier_tracking_json
+    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."

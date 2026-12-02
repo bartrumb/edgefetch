@@ -10,8 +10,6 @@ import (
 
 const (
 	wave3PRIRMaxHTMLBytes = 2 * 1024 * 1024
-	wave3PRIRMaxJSONBytes = 4 * 1024 * 1024
-	wave3PRIRMaxTextBytes = 2 * 1024 * 1024
 	wave3PRIRMaxRecords   = 30
 )
 
@@ -66,8 +64,6 @@ var wave3PRIRNegShellOpts = waveNegativeShellOpts{
 	},
 }
 
-var wave3PRIRFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3PRIRMaxRecords}
-
 // registerBuiltinHTMLModesWave3PropRestIr registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3PropRestIr() {
 	for _, mode := range []string{
@@ -102,11 +98,6 @@ func IsWave3PropRestIRHTMLMode(mode string) bool {
 	}
 }
 
-// IsWave3PropRestIRTextMode reports whether mode is handled by Categories F/G/H text/RSS XML formatters (#261).
-func IsWave3PropRestIRTextMode(mode string) bool {
-	return mode == "company_newsroom_rss_xml"
-}
-
 func wave3PRIRDefaultExtractorID(mode string) string {
 	switch mode {
 	case "multifamily_portals_html":
@@ -121,7 +112,7 @@ func wave3PRIRDefaultExtractorID(mode string) string {
 		return "q4-ir"
 	case "ir_portal_pack_html":
 		return "ir-portal-pack"
-	case "company_newsrooms_html", "company_newsroom_rss_xml":
+	case "company_newsrooms_html":
 		return "company-newsrooms"
 	default:
 		return ""
@@ -219,32 +210,6 @@ func RunWave3PropRestIRHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 		return "", false
 	}
 	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-// FormatWave3PropRestIRTextDoc formats Category H RSS/Atom XML feeds (`company_newsroom_rss_xml`) into DeclarativeFormattedDoc.
-func FormatWave3PropRestIRTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if !IsWave3PropRestIRTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3PRIRMaxTextBytes {
-		return nil, false
-	}
-	source := wave3PRIRDefaultExtractorID(mode)
-	doc, handled := wave3PRIRFormatRSSXML(rawBody, origURL, source)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3PRIRFinalizeOpts), true
-}
-
-// FormatWave3PropRestIRTextMode formats Category H RSS/Atom XML feeds and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3PropRestIRTextMode(mode, rawBody string, params map[string]string, origURL string) (string, bool) {
-	doc, ok := FormatWave3PropRestIRTextDoc(mode, rawBody, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
 	if err != nil {
 		return "", false
 	}
@@ -1175,79 +1140,6 @@ func wave3PRIRExtractQ4IRHTML(rawHTML, baseURL, extractorID string) *Declarative
 		Links:       links,
 		Records:     records,
 	})
-}
-
-// ── #260 ir-portal-pack & #261 company-newsrooms Shared RSS Formatter ─────────────────────────────
-
-func wave3PRIRFormatRSSXML(rawBody, origURL, source string) (*DeclarativeFormattedDoc, bool) {
-	lowerHead := asciiLowerExtractString(rawBody[:minInt(len(rawBody), 1200)])
-	if !strings.Contains(lowerHead, "<rss") && !strings.Contains(lowerHead, "<feed") && !strings.Contains(lowerHead, "<rdf:rdf") {
-		return nil, false
-	}
-	feedDoc, feedLinks := FormatFeedXMLToMarkdown(rawBody, origURL)
-	if feedDoc == nil || strings.TrimSpace(feedDoc.Markdown) == "" {
-		return nil, false
-	}
-
-	var records []map[string]any
-	lowerXML := asciiLowerExtractString(rawBody)
-	openTag, closeTag := "<item", "</item>"
-	if !strings.Contains(lowerXML, "<item") && strings.Contains(lowerXML, "<entry") {
-		openTag, closeTag = "<entry", "</entry>"
-	}
-	pos := 0
-	for len(records) < wave3PRIRMaxRecords {
-		rel := strings.Index(lowerXML[pos:], openTag)
-		if rel < 0 {
-			break
-		}
-		start := pos + rel
-		gt := strings.IndexByte(lowerXML[start:], '>')
-		if gt < 0 {
-			break
-		}
-		bodyStart := start + gt + 1
-		endRel := strings.Index(lowerXML[bodyStart:], closeTag)
-		if endRel < 0 {
-			break
-		}
-		block := rawBody[bodyStart : bodyStart+endRel]
-		pos = bodyStart + endRel + len(closeTag)
-
-		itTitle := SanitizeSchemaPlainField(waveCommonCleanText(matchFirstXMLTagFmtGo(block, []string{"title"})), 240)
-		itLink := SanitizeSchemaHTTPSURL(matchFirstXMLTagFmtGo(block, []string{"link", "guid"}), origURL)
-		itDate := SanitizeSchemaPlainField(matchFirstXMLTagFmtGo(block, []string{"pubDate", "published", "updated", "dc:date"}), 64)
-		itDesc := SanitizeSchemaPlainField(waveCommonCleanText(matchFirstXMLTagFmtGo(block, []string{"description", "summary"})), 300)
-		if itTitle == "" {
-			continue
-		}
-		rec := map[string]any{"title": itTitle, "source": source}
-		if itLink != "" {
-			rec["url"] = itLink
-		}
-		if itDate != "" {
-			rec["publishedAt"] = itDate
-		}
-		if itDesc != "" {
-			rec["description"] = itDesc
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := feedDoc.Title
-	if title == "" {
-		title = "Press Releases Feed"
-	}
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: feedDoc.Description,
-		Markdown:    feedDoc.Markdown,
-		Links:       feedLinks,
-		Records:     records,
-	}, true
 }
 
 // ── #260 ir-portal-pack ───────────────────────────────────────────────────────────────────────────

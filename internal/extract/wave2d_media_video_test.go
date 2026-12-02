@@ -22,15 +22,10 @@ func wave2dTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawU
 
 func TestWave2dMediaVideoModePredicates(t *testing.T) {
 	jsonModes := []string{
-		"wp_vip_posts_json",
 		"nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
 		"apple_podcast_lookup_json",
-		"vimeo_oembed_json",
-		"wistia_media_json",
-		"brightcove_playback_json",
-		"jwplayer_json",
 		"twitch_kick_json",
 		"rumble_odysee_json",
 	}
@@ -213,21 +208,36 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 		t.Fatalf("medium_json must reject success=false error payloads")
 	}
 
-	// #149 wp_vip_posts_json single + >25 cap + error reject
+	loadManifest := func(id string) *DeclarativeAdapterManifest {
+		raw, err := os.ReadFile(resolveManifestPath(id))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", id, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", id, err)
+		}
+		return m
+	}
+
+	// #149 wordpress-vip-newspack dsl:2 single + >25 cap + error reject
+	wpManifest := loadManifest("wordpress-vip-newspack")
 	wpSingle := `{"id":516249,"date_gmt":"2026-11-20T12:00:00","slug":"cal-funders","link":"https://calmatters.org/commentary/2026/11/cal-funders/","title":{"rendered":"California Funders Give Bravely"},"excerpt":{"rendered":"<p>Summary here.</p>"},"content":{"rendered":"<p>Full article body text.</p>","protected":false},"yoast_head_json":{"author":"Jane Reporter"}}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("wp_vip_posts_json", []byte(wpSingle), nil, "https://calmatters.org/wp-json/wp/v2/posts/516249"); !ok || !strings.Contains(d.Markdown, "California Funders Give Bravely") || d.Author != "Jane Reporter" {
-		t.Fatalf("wp_vip_posts_json single failed: ok=%v d=%+v", ok, d)
+	wpSingleURL := "https://calmatters.org/wp-json/wp/v2/posts/516249"
+	if d, ok := FormatTwinOnManifest(wpManifest, wpSingleURL, wpSingle, wpSingleURL); !ok || !strings.Contains(d.Markdown, "California Funders Give Bravely") || d.Author != "Jane Reporter" {
+		t.Fatalf("wordpress-vip-newspack dsl:2 single failed: ok=%v d=%+v", ok, d)
 	}
 	var wpItems []string
 	for i := 1; i <= 30; i++ {
 		wpItems = append(wpItems, fmt.Sprintf(`{"id":%d,"date_gmt":"2026-11-20T12:00:00","slug":"p-%d","link":"https://calmatters.org/p-%d/","title":{"rendered":"Post %d"}}`, i, i, i, i))
 	}
-	wpArrDoc, wpArrOK := FormatWave2dMediaVideoJSONDoc("wp_vip_posts_json", []byte("["+strings.Join(wpItems, ",")+"]"), nil, "https://calmatters.org/wp-json/wp/v2/posts")
+	wpArrURL := "https://calmatters.org/wp-json/wp/v2/posts"
+	wpArrDoc, wpArrOK := FormatTwinOnManifest(wpManifest, wpArrURL, "["+strings.Join(wpItems, ",")+"]", wpArrURL)
 	if !wpArrOK || len(wpArrDoc.Records) != 25 || *wpArrDoc.Total != 30 || !*wpArrDoc.Truncated || wpArrDoc.NextCursor != "25" {
-		t.Fatalf("wp_vip_posts_json 25-record cap failed: ok=%v doc=%+v", wpArrOK, wpArrDoc)
+		t.Fatalf("wordpress-vip-newspack dsl:2 25-record cap failed: ok=%v doc=%+v", wpArrOK, wpArrDoc)
 	}
-	if _, wpErr := FormatWave2dMediaVideoJSONDoc("wp_vip_posts_json", []byte(`{"code":"rest_post_invalid_id","message":"Invalid post ID.","data":{"status":404}}`), nil, "https://calmatters.org/wp-json/wp/v2/posts/0"); wpErr {
-		t.Fatalf("wp_vip_posts_json must reject REST 404 envelope")
+	if _, wpErr := FormatTwinOnManifest(wpManifest, "https://calmatters.org/wp-json/wp/v2/posts/0", `{"code":"rest_post_invalid_id","message":"Invalid post ID.","data":{"status":404}}`, "https://calmatters.org/wp-json/wp/v2/posts/0"); wpErr {
+		t.Fatalf("wordpress-vip-newspack dsl:2 must reject REST 404 envelope")
 	}
 
 	// #150 nyt_api_json
@@ -251,31 +261,39 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 		t.Fatalf("apple_podcast_lookup_json failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #157 vimeo_oembed_json
+	// #157 vimeo dsl:2
+	vimeoManifest := loadManifest("vimeo")
 	vimeoPayload := `{"type":"video","title":"The New Vimeo Player","author_name":"Vimeo","author_url":"https://vimeo.com/staff","video_id":76979871,"duration":62,"upload_date":"2013-10-15 11:00:00","description":"Official demo video."}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("vimeo_oembed_json", []byte(vimeoPayload), nil, "https://vimeo.com/76979871"); !ok || !strings.Contains(d.Markdown, "76979871") || strings.Contains(d.Markdown, "<iframe") {
-		t.Fatalf("vimeo_oembed_json failed: ok=%v d=%+v", ok, d)
+	if d, ok := FormatTwinOnManifest(vimeoManifest, "https://vimeo.com/76979871", vimeoPayload, "https://vimeo.com/76979871"); !ok || !strings.Contains(d.Markdown, "76979871") || strings.Contains(d.Markdown, "<iframe") {
+		t.Fatalf("vimeo dsl:2 failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #158 wistia_media_json
+	// #158 wistia dsl:2
+	wistiaManifest := loadManifest("wistia")
 	wistiaPayload := `{"media":{"hashedId":"29b0fbf547","name":"Wistia Launch Video","duration":95.4,"createdAt":1700000000,"description":"<p>Product walkthrough.</p>","assets":[{"type":"OriginalFile","width":1920,"height":1080,"url":"https://embed-ssl.wistia.com/deliveries/demo.mp4"}]}}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("wistia_media_json", []byte(wistiaPayload), nil, "https://fast.wistia.com/embed/medias/29b0fbf547.json"); !ok || !strings.Contains(d.Markdown, "29b0fbf547") {
-		t.Fatalf("wistia_media_json failed: ok=%v d=%+v", ok, d)
+	wistiaURL := "https://fast.wistia.com/embed/medias/29b0fbf547.json"
+	if d, ok := FormatTwinOnManifest(wistiaManifest, wistiaURL, wistiaPayload, wistiaURL); !ok || !strings.Contains(d.Markdown, "29b0fbf547") {
+		t.Fatalf("wistia dsl:2 failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #159 brightcove_playback_json + error array reject
+	// #159 brightcove dsl:2 + error array reject
+	bcManifest := loadManifest("brightcove")
 	bcPayload := `{"id":"4093643993001","account_id":"1752604059001","name":"Tiger Video","description":"Brightcove sample clip","duration":31200,"published_at":"2015-03-05T15:12:00Z","tags":["nature"],"sources":[{"type":"application/x-mpegURL","src":"https://manifest.prod.boltdns.net/sample.m3u8"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("brightcove_playback_json", []byte(bcPayload), nil, "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"); !ok || !strings.Contains(d.Markdown, "Tiger Video") {
-		t.Fatalf("brightcove_playback_json failed: ok=%v d=%+v", ok, d)
+	bcURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
+	if d, ok := FormatTwinOnManifest(bcManifest, bcURL, bcPayload, bcURL); !ok || !strings.Contains(d.Markdown, "Tiger Video") {
+		t.Fatalf("brightcove dsl:2 failed: ok=%v d=%+v", ok, d)
 	}
-	if _, bcErr := FormatWave2dMediaVideoJSONDoc("brightcove_playback_json", []byte(`[{"error_code":"VIDEO_NOT_FOUND"}]`), nil, "https://edge.api.brightcove.com/playback/v1/accounts/1/videos/2"); bcErr {
-		t.Fatalf("brightcove_playback_json must reject error array")
+	bcBadURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
+	if _, bcErr := FormatTwinOnManifest(bcManifest, bcBadURL, `[{"error_code":"VIDEO_NOT_FOUND"}]`, bcBadURL); bcErr {
+		t.Fatalf("brightcove dsl:2 must reject error array")
 	}
 
-	// #160 jwplayer_json
+	// #160 jwplayer dsl:2
+	jwManifest := loadManifest("jwplayer")
 	jwPayload := `{"title":"JW Sample Playlist","playlist":[{"mediaid":"1b02B03R","title":"JW Sample Video","description":"Demo clip","duration":45,"pubdate":1700000000,"link":"https://cdn.jwplayer.com/previews/1b02B03R"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("jwplayer_json", []byte(jwPayload), nil, "https://cdn.jwplayer.com/v2/media/1b02B03R"); !ok || !strings.Contains(d.Markdown, "1b02B03R") {
-		t.Fatalf("jwplayer_json failed: ok=%v d=%+v", ok, d)
+	jwURL := "https://cdn.jwplayer.com/v2/media/1b02B03R"
+	if d, ok := FormatTwinOnManifest(jwManifest, jwURL, jwPayload, jwURL); !ok || !strings.Contains(d.Markdown, "1b02B03R") {
+		t.Fatalf("jwplayer dsl:2 failed: ok=%v d=%+v", ok, d)
 	}
 
 	// #161 twitch_kick_json (Kick v2 + Twitch Helix)

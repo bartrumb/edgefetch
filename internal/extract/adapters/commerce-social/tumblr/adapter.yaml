@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/tumblr_api_json
+    justification: "Keyed Tumblr v2 API (TUMBLR_API_KEY) without committed live fixture and reconstructs NPF content blocks."
 
 htmlRoutes:
   - id: tumblr

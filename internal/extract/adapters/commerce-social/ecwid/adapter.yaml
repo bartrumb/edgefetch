@@ -32,6 +32,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/ecwid_v3_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture)."
 
   - match:
       hosts:
@@ -55,6 +56,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/ecwid_v3_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[1] lacks live fixture)."
 
 htmlRoutes:
   - id: ecwid

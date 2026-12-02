@@ -20,7 +20,7 @@ Extracts video, channel, playlist, and search metadata from official YouTube Dat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `youtube-data-api` | hosts: `www.googleapis.com`, `/youtube/v3/{resource}` | `legacy/youtube_data_api_json` ([wave3SocialFormatYouTubeJSON](../../../wave3_social_creator.go#L565-L846)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `youtube-data-api` | hosts: `www.googleapis.com`, `/youtube/v3/{resource}` | `legacy/youtube_data_api_json` ([wave3SocialFormatYouTubeJSON](../../../wave3_social_creator.go#L565-L846)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-entity YouTube Data API v3 formatter synthesizing per-kind watch/channel/playlist URLs and nil truncated pointer on partial pages. |
 
 ## Fixtures & Testing
 

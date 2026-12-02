@@ -31,6 +31,7 @@ routes:
       kind: text
       accept: application/json
     uses: legacy/medium_xssi_json
+    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -47,6 +48,7 @@ routes:
       kind: text
       accept: application/json
     uses: legacy/medium_xssi_json
+    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -68,6 +70,7 @@ routes:
       kind: text
       accept: application/json
     uses: legacy/medium_xssi_json
+    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -79,6 +82,7 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/medium_rss_xml
+    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks committed route[3] fixture."
 
 htmlRoutes:
   - id: medium

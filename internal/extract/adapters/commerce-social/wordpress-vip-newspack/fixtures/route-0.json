@@ -1,0 +1,11 @@
+{
+  "adapterId": "wordpress-vip-newspack",
+  "mode": "twin",
+  "inputUrl": "https://missionlocal.org/wp-json/wp/v2/posts?per_page=2&_fields=id,slug,date,date_gmt,link,title",
+  "expectedFetchUrl": "https://missionlocal.org/wp-json/wp/v2/posts?per_page=2&_fields=id,slug,date,date_gmt,link,title",
+  "mockPayload": "[{\"id\":888716,\"date\":\"2026-12-02T09:00:00\",\"date_gmt\":\"2026-12-02T17:00:00\",\"slug\":\"the-big-question-whats-the-most-important-virtue-to-teach-kids\",\"link\":\"https:\\/\\/missionlocal.org\\/2026\\/12\\/the-big-question-whats-the-most-important-virtue-to-teach-kids\\/\",\"title\":{\"rendered\":\"The Big Question: What\\u2019s the most important virtue to teach kids?\"}},{\"id\":889609,\"date\":\"2026-12-02T06:00:00\",\"date_gmt\":\"2026-12-02T14:00:00\",\"slug\":\"xmas-arriving\",\"link\":\"https:\\/\\/missionlocal.org\\/2026\\/12\\/xmas-arriving\\/\",\"title\":{\"rendered\":\"Xmas arriving\"}}]",
+  "expectTitleIncludes": "WordPress VIP / Newspack Posts",
+  "expectMarkdownIncludes": [
+    "# WordPress VIP / Newspack Posts"
+  ]
+}

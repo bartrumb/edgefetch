@@ -30,6 +30,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/stockist_locations
+    justification: "Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
   - match:
       hosts:
@@ -49,6 +50,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/stockist_locations
+    justification: "Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
 htmlRoutes:
   - id: stockist

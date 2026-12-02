@@ -18,9 +18,9 @@ Extracts VTEX storefront product JSON from /api/catalog_system/pub/products/sear
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vtex#twin-0` | equals: `/api/catalog_system/pub/products/search` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `vtex#twin-1` | prefix: `/api/catalog_system/pub/products/search/` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `vtex#twin-2` | `/api/catalog_system/pub/products/variations/{productId}` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `vtex#twin-0` | equals: `/api/catalog_system/pub/products/search` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
+| `twin` | `vtex#twin-1` | prefix: `/api/catalog_system/pub/products/search/` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
+| `twin` | `vtex#twin-2` | `/api/catalog_system/pub/products/variations/{productId}` | `legacy/vtex_product` ([FormatVTEXProductJSON](../../../../catalog/wave2a_commerce.go#L280-L467)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go VTEX catalog formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
 | `html` | `vtex` | `*` | `legacy/vtex_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal VTEX IO/Legacy storefront HTML engine decoding __STATE__ Apollo cache graphs. |
 
 ## Fixtures & Testing

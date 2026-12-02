@@ -25,6 +25,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/eventbrite_json
+    justification: "Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/eventbrite_json
+    justification: "Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]."
 
 htmlRoutes:
   - id: eventbrite

@@ -34,6 +34,7 @@ routes:
         Range: "bytes=0-262143"
       maxBytes: 524288
     uses: legacy/imdb_datasets_tsv
+    justification: "Parses arbitrary dynamic TSV header columns on datasets.imdbws.com and emits typed boolean nonCommercialLicense in records[]."
 
 htmlRoutes:
   - id: imdb-datasets

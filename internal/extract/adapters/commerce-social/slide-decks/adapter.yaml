@@ -14,6 +14,7 @@ strict_robots: true
 exampleUrls:
   - "https://www.slideshare.net/slideshow/slideshare-rebrand-announcement-deck-2025/283262633"
   - "https://speakerdeck.com/csswizardry/well-thats-weird"
+dsl: 2
 
 routes:
   - match:
@@ -49,7 +50,32 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/speakerdeck_oembed_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ title ] }
+      source: { kind: json }
+      vars:
+        title: { paths: [ title ], sliceMax: 240, trim: true }
+        author: { paths: [ author_name ], sliceMax: 140, trim: true }
+        authorUrl: { paths: [ author_url ], requireHttps: true }
+        provider: { paths: [ provider_name ], sliceMax: 64, trim: true, default: "Speaker Deck" }
+        width: { paths: [ width ], sliceMax: 16, trim: true }
+        height: { paths: [ height ], sliceMax: 16, trim: true }
+        dims: { template: "{width}x{height}", whenVars: [ width, height ] }
+        ratio: { paths: [ ratio ], format: raw_scalar, sliceMax: 24, trim: true }
+        playerRaw: { paths: [ html ], steps: [ { op: split, sep: "src=\"", index: 1 }, { op: split, sep: "\"", index: 0 } ], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        authorVar: author
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Author URL, template: "{authorUrl}", whenVar: authorUrl }
+          - { label: Provider, template: "{provider}" }
+          - { label: Dimensions, template: "{dims}", whenVar: dims }
+          - { label: Aspect Ratio, template: "{ratio}", whenVar: ratio }
+          - { label: Player Embed, template: "{playerRaw}", whenVar: playerRaw }
+        linksVars: [ requestUrl, authorUrl, playerRaw ]
+        recordFields: { source: slide-decks, platform: speakerdeck, title: "{title}", author: "{author}", authorUrl: "{authorUrl}", playerUrl: "{playerRaw}" }
+        pagination: { defaultTotal: 1 }
 
   - match:
       hosts:
@@ -62,7 +88,32 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/speakerdeck_oembed_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ title ] }
+      source: { kind: json }
+      vars:
+        title: { paths: [ title ], sliceMax: 240, trim: true }
+        author: { paths: [ author_name ], sliceMax: 140, trim: true }
+        authorUrl: { paths: [ author_url ], requireHttps: true }
+        provider: { paths: [ provider_name ], sliceMax: 64, trim: true, default: "Speaker Deck" }
+        width: { paths: [ width ], sliceMax: 16, trim: true }
+        height: { paths: [ height ], sliceMax: 16, trim: true }
+        dims: { template: "{width}x{height}", whenVars: [ width, height ] }
+        ratio: { paths: [ ratio ], format: raw_scalar, sliceMax: 24, trim: true }
+        playerRaw: { paths: [ html ], steps: [ { op: split, sep: "src=\"", index: 1 }, { op: split, sep: "\"", index: 0 } ], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        authorVar: author
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Author URL, template: "{authorUrl}", whenVar: authorUrl }
+          - { label: Provider, template: "{provider}" }
+          - { label: Dimensions, template: "{dims}", whenVar: dims }
+          - { label: Aspect Ratio, template: "{ratio}", whenVar: ratio }
+          - { label: Player Embed, template: "{playerRaw}", whenVar: playerRaw }
+        linksVars: [ requestUrl, authorUrl, playerRaw ]
+        recordFields: { source: slide-decks, platform: speakerdeck, title: "{title}", author: "{author}", authorUrl: "{authorUrl}", playerUrl: "{playerRaw}" }
+        pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: slide-decks

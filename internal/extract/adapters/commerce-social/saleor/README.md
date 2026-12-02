@@ -18,7 +18,7 @@ Extracts Saleor Storefront bounded /graphql/ product queries (including EditorJS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `saleor` | equals: `/graphql, /graphql/` | `legacy/saleor_graphql` ([FormatSaleorGraphQLJSON](../../../../catalog/wave2b_commerce.go#L1366-L1558)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `saleor` | equals: `/graphql, /graphql/` | `legacy/saleor_graphql` ([FormatSaleorGraphQLJSON](../../../../catalog/wave2b_commerce.go#L1366-L1558)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go GraphQL storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 | `html` | `saleor` | `*` | `legacy/saleor_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Saleor storefront HTML engine parsing Next.js/Apollo SSR product graphs. |
 
 ## Fixtures & Testing

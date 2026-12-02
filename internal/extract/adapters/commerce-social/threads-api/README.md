@@ -18,7 +18,7 @@ Extracts Threads profiles, posts, replies, and search results via official graph
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `threads-api` | hosts: `graph.threads.net`, prefix: `/v1.0/` | `legacy/threads_api_json` ([wave3SocialFormatThreadsJSON](../../../wave3_social_creator.go#L850-L1018)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `threads-api` | hosts: `graph.threads.net`, prefix: `/v1.0/` | `legacy/threads_api_json` ([wave3SocialFormatThreadsJSON](../../../wave3_social_creator.go#L850-L1018)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Preserves multi-line post/biography newlines in record fields and exact R7 title/record sanitization required by unit tests. |
 | `html` | `threads-api` | hosts: `www.threads.net, threads.net, www.threads.com, threads.com` | `legacy/threads_html` ([wave3SocialExtractThreadsHTML](../../../wave3_social_creator.go#L1020-L1092)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing

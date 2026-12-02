@@ -30,6 +30,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/tvmaze_json
+    justification: "Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]."
 
   - match:
       hosts:
@@ -68,6 +69,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/tvmaze_json
+    justification: "Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]."
 
 htmlRoutes:
   - id: tvmaze

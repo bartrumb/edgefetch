@@ -35,6 +35,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/yotpo_reviews
+    justification: "Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: yotpo

@@ -5,7 +5,7 @@ Extracts public Calendly event types via queryless /api/booking/profiles/{profil
 
 - **ID:** `public-booking`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `calendly.com`, `www.calendly.com`, `acuityscheduling.com`, `app.acuityscheduling.com`
 
@@ -19,14 +19,15 @@ Extracts public Calendly event types via queryless /api/booking/profiles/{profil
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-booking#twin-0` | hosts: `calendly.com, www.calendly.com`, `/{profile}` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2321-L2458)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `public-booking#twin-1` | hosts: `calendly.com, www.calendly.com`, prefix: `/api/booking/profiles/` | `legacy/calendly_booking_json` ([wave2dSportsFormatCalendlyJSON](../../../wave2d_sports_misc.go#L2321-L2458)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `public-booking#twin-0` | hosts: `calendly.com, www.calendly.com`, `/{profile}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `public-booking#twin-1` | hosts: `calendly.com, www.calendly.com`, prefix: `/api/booking/profiles/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `public-booking` | hosts: `calendly.com, www.calendly.com, acuityscheduling.com, app.acuityscheduling.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html.json`](./fixtures/html.json)
+- [`fixtures/route-1.json`](./fixtures/route-1.json)
 
 ```bash
 npm --prefix hub run adapter:test -- public-booking

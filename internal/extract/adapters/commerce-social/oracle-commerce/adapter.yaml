@@ -27,6 +27,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/oracle_commerce_product
+    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathSegments:
@@ -42,6 +43,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/oracle_commerce_product
+    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathEquals:
@@ -51,6 +53,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/oracle_commerce_product
+    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
 htmlRoutes:
   - id: oracle-commerce

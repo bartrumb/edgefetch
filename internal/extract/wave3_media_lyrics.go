@@ -215,7 +215,6 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json",
-		"spotify_oembed_json",
 		"setlist_fm_json",
 		"lastfm_json",
 		"steam_store_json",
@@ -245,7 +244,7 @@ func wave3MediaDefaultExtractorID(mode string) string {
 		return "discogs"
 	case "podcast_index_html", "podcast_index_json":
 		return "podcast-index"
-	case "spotify_html", "spotify_api_json", "spotify_oembed_json":
+	case "spotify_html", "spotify_api_json":
 		return "spotify-web-api"
 	case "setlist_lastfm_html", "setlist_fm_json", "lastfm_json":
 		return "setlist-lastfm"
@@ -369,8 +368,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
 	case "spotify_api_json":
 		doc, handled = wave3MediaFormatSpotifyAPIJSON(parsed, origURL)
-	case "spotify_oembed_json":
-		doc, handled = wave3MediaFormatSpotifyOEmbedJSON(parsed, origURL)
 	case "setlist_fm_json":
 		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
 	case "lastfm_json":
@@ -2102,7 +2099,7 @@ func wave3MediaFormatPodcastIndexJSON(parsed any, origURL string) (*DeclarativeF
 	return nil, false
 }
 
-// ── #381 Spotify (`spotify_api_json`, `spotify_oembed_json`, `spotify_html`) ─────────────────────
+// ── #381 Spotify (`spotify_api_json`, `spotify_html`) ───────────────────────────────────────────
 
 func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -2208,51 +2205,6 @@ func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFor
 		Markdown:      strings.Join(blocks, "\n\n"),
 		Links:         links,
 		Records:       []map[string]any{rec},
-	}, true
-}
-
-func wave3MediaFormatSpotifyOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-	title := wave3MediaPlain(obj["title"], 240)
-	if title == "" {
-		return nil, false
-	}
-	provider := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["provider_name"], 64), "Spotify")
-	oType := wave3MediaPlain(obj["type"], 32)
-	iframeURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["iframe_url"]), origURL)
-	thumbURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["thumbnail_url"]), origURL)
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3MediaAddLink(&links, seen, iframeURL, origURL)
-	wave3MediaAddLink(&links, seen, thumbURL, origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **Provider**: "+escapeDeclMarkdownBrackets(provider))
-	if oType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(oType))
-	}
-	if iframeURL != "" {
-		bullets = append(bullets, "- **Embed URL**: "+iframeURL)
-	}
-	if thumbURL != "" {
-		bullets = append(bullets, "- **Thumbnail**: "+thumbURL)
-	}
-	rec := map[string]any{
-		"title":    title,
-		"provider": provider,
-	}
-	if iframeURL != "" {
-		rec["embedUrl"] = iframeURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:    links,
-		Records:  []map[string]any{rec},
 	}, true
 }
 

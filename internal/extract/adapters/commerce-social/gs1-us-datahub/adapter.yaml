@@ -29,6 +29,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/gs1_us_json
+    justification: "Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN across heterogeneous brand/packaging payloads."
 
 htmlRoutes:
   - id: gs1-us-datahub

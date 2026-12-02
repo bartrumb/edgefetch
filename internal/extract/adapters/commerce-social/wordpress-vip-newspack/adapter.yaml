@@ -13,6 +13,7 @@ auth_mode: pub
 exampleUrls:
   - "https://calmatters.org/wp-json/wp/v2/posts/516249"
   - "https://calmatters.org/commentary/2026/11/californias-philanthropic-funders-give-bravely/"
+dsl: 2
 
 routes:
   - match:
@@ -26,7 +27,37 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/wp_vip_posts_json
+    dslV2:
+      source:
+        kind: json
+        json: { wrapRootArrayAs: posts }
+      emit:
+        titleTemplate: "WordPress VIP / Newspack Posts"
+        sections:
+          - arrayPath: posts
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: title
+            collectLinkVars: [ linkUrl ]
+            itemVars:
+              id: { paths: [ id ], sliceMax: 32, trim: true }
+              title: { paths: [ title.rendered ], steps: [ { op: stripTags } ], sliceMax: 240, trim: true }
+              slug: { paths: [ slug ], sliceMax: 160, trim: true }
+              pubDate: { paths: [ date_gmt, date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+              linkUrl: { paths: [ link ], requireHttps: true }
+              urlCell: { coalesceVars: [ linkUrl, slug ] }
+            columns:
+              - { header: Title, template: "{title}" }
+              - { header: Published, template: "{pubDate}" }
+              - { header: URL, template: "{urlCell}" }
+            recordFields:
+              source: wordpress-vip-newspack
+              id: "{id}"
+              slug: "{slug}"
+              title: "{title}"
+              publishedAt: "{pubDate}"
+              url: "{linkUrl}"
+        pagination: { totalFromCollection: true, cursorMode: offset }
 
   - match:
       exactSegments: true
@@ -43,7 +74,36 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/wp_vip_posts_json
+    dslV2:
+      guard: { rejectJsonError: true, rejectIfAnyFieldTruthy: [ code, content.protected ], requireVars: [ title ] }
+      source: { kind: json }
+      vars:
+        id: { paths: [ id ], sliceMax: 32, trim: true }
+        slug: { paths: [ slug ], sliceMax: 200, trim: true }
+        slugRec: { paths: [ slug ], sliceMax: 160, trim: true }
+        titleHtml: { paths: [ title.rendered ], steps: [ { op: stripTags } ], sliceMax: 320, trim: true }
+        title: { coalesceVars: [ titleHtml, slug ] }
+        author: { paths: [ yoast_head_json.author ], sliceMax: 160, trim: true }
+        pubDate: { paths: [ date_gmt, date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+        excerpt: { paths: [ excerpt.rendered ], steps: [ { op: stripTags } ], sliceMax: 400, trim: true }
+        bodyMd: { paths: [ content.rendered ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 12000 } ], markdownFormatted: true }
+        linkRaw: { paths: [ link ], requireHttps: true }
+        reqUrl: { literal: "{requestUrl}", requireHttps: true }
+        linkUrl: { coalesceVars: [ linkRaw, reqUrl ] }
+        bodyOrExcerpt: { coalesceVars: [ bodyMd, excerpt ], markdownFormatted: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: excerpt
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{pubDate}", whenVar: pubDate }
+          - { label: URL, template: "{linkUrl}", whenVar: linkUrl }
+        bodyVar: bodyOrExcerpt
+        linksVars: [ linkUrl ]
+        recordFields: { source: wordpress-vip-newspack, id: "{id}", slug: "{slugRec}", title: "{title}", publishedAt: "{pubDate}", url: "{linkUrl}" }
+        pagination: { defaultTotal: 1 }
 
   - match:
       exactSegments: true
@@ -60,7 +120,36 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/wp_vip_posts_json
+    dslV2:
+      guard: { rejectJsonError: true, rejectIfAnyFieldTruthy: [ code, content.protected ], requireVars: [ title ] }
+      source: { kind: json }
+      vars:
+        id: { paths: [ id ], sliceMax: 32, trim: true }
+        slug: { paths: [ slug ], sliceMax: 200, trim: true }
+        slugRec: { paths: [ slug ], sliceMax: 160, trim: true }
+        titleHtml: { paths: [ title.rendered ], steps: [ { op: stripTags } ], sliceMax: 320, trim: true }
+        title: { coalesceVars: [ titleHtml, slug ] }
+        author: { paths: [ yoast_head_json.author ], sliceMax: 160, trim: true }
+        pubDate: { paths: [ date_gmt, date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+        excerpt: { paths: [ excerpt.rendered ], steps: [ { op: stripTags } ], sliceMax: 400, trim: true }
+        bodyMd: { paths: [ content.rendered ], steps: [ { op: htmlToMd }, { op: truncate, maxChars: 12000 } ], markdownFormatted: true }
+        linkRaw: { paths: [ link ], requireHttps: true }
+        reqUrl: { literal: "{requestUrl}", requireHttps: true }
+        linkUrl: { coalesceVars: [ linkRaw, reqUrl ] }
+        bodyOrExcerpt: { coalesceVars: [ bodyMd, excerpt ], markdownFormatted: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: excerpt
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Published, template: "{pubDate}", whenVar: pubDate }
+          - { label: URL, template: "{linkUrl}", whenVar: linkUrl }
+        bodyVar: bodyOrExcerpt
+        linksVars: [ linkUrl ]
+        recordFields: { source: wordpress-vip-newspack, id: "{id}", slug: "{slugRec}", title: "{title}", publishedAt: "{pubDate}", url: "{linkUrl}" }
+        pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: wordpress-vip-newspack

@@ -18,7 +18,7 @@ Extracts place search results, venue details, and tips from the official Foursqu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `foursquare-places` | equals: `/v3/places/search` \| prefix: `/v3/places/` | `legacy/foursquare_places_json` ([wave2dLocalFormatFoursquarePlacesJSON](../../../wave2d_local.go#L1062-L1197)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `foursquare-places` | equals: `/v3/places/search` \| prefix: `/v3/places/` | `legacy/foursquare_places_json` ([wave2dLocalFormatFoursquarePlacesJSON](../../../wave2d_local.go#L1062-L1197)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 rating and distanceMeters in records[] and joins nested location/category objects. |
 
 ## Fixtures & Testing
 

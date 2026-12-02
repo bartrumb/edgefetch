@@ -172,18 +172,28 @@ func TestWave3CommunityJSONModes(t *testing.T) {
 		t.Fatalf("lemmy_json must reject error")
 	}
 
-	// 4. peertube_json (video + captions)
+	// 4. peertube dsl:2 (video + captions)
+	ptRaw, errPT := os.ReadFile(resolveManifestPath("peertube"))
+	if errPT != nil {
+		t.Fatalf("read peertube.yaml: %v", errPT)
+	}
+	ptManifest, errPTM := ParseDeclarativeYAMLManifest(ptRaw)
+	if errPTM != nil {
+		t.Fatalf("parse peertube.yaml: %v", errPTM)
+	}
 	ptJSON := `{"id":59309,"uuid":"eb2c8482-d8aa-4e21-893f-868d1df60869","shortUUID":"v3kudnbEWnLVG5Fzormny6","url":"https://video.blender.org/videos/watch/eb2c8482-d8aa-4e21-893f-868d1df60869","name":"PAINT features + Bye 2026 - Blender Today LIVE #294","description":"Weekly Blender development show.","duration":2712,"views":4210,"likes":315,"publishedAt":"2026-11-25T16:00:00.000Z","channel":{"displayName":"Blender Today"},"category":{"label":"Science & Technology"},"licence":{"label":"CC-BY"}}`
-	ptDoc, ok := FormatWave3CommunityJSONDoc("peertube_json", []byte(ptJSON), nil, "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6")
+	ptURL := "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6"
+	ptDoc, ok := FormatTwinOnManifest(ptManifest, ptURL, ptJSON, ptURL)
 	if !ok || ptDoc == nil || !strings.Contains(ptDoc.Markdown, "Blender Today") || !strings.Contains(ptDoc.Markdown, "CC-BY") {
-		t.Fatalf("peertube_json failed: ok=%v doc=%+v", ok, ptDoc)
+		t.Fatalf("peertube dsl:2 failed: ok=%v doc=%+v", ok, ptDoc)
 	}
 	ptCapJSON := `{"total":1,"data":[{"language":{"id":"en","label":"English"},"captionPath":"/lazy-static/video-captions/abc.vtt"}]}`
-	if capDoc, okCap := FormatWave3CommunityJSONDoc("peertube_json", []byte(ptCapJSON), nil, "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6/captions"); !okCap || !strings.Contains(capDoc.Markdown, "English") {
-		t.Fatalf("peertube_json captions failed: ok=%v doc=%+v", okCap, capDoc)
+	ptCapURL := "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6/captions"
+	if capDoc, okCap := FormatTwinOnManifest(ptManifest, ptCapURL, ptCapJSON, ptCapURL); !okCap || !strings.Contains(capDoc.Markdown, "English") {
+		t.Fatalf("peertube dsl:2 captions failed: ok=%v doc=%+v", okCap, capDoc)
 	}
-	if _, okEmptyCap := FormatWave3CommunityJSONDoc("peertube_json", []byte(`{"total":0,"data":[]}`), nil, "https://video.blender.org/api/v1/videos/v3kudnbEWnLVG5Fzormny6/captions"); okEmptyCap {
-		t.Fatalf("peertube_json empty captions must return false")
+	if _, okEmptyCap := FormatTwinOnManifest(ptManifest, ptCapURL, `{"total":0,"data":[]}`, ptCapURL); okEmptyCap {
+		t.Fatalf("peertube dsl:2 empty captions must return false")
 	}
 
 	// 5. fediverse_pack_json (Misskey note + ActivityPub Page)

@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -43,6 +44,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -62,6 +64,7 @@ routes:
         json: "1"
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -74,6 +77,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
 htmlRoutes:
   - id: steam-store

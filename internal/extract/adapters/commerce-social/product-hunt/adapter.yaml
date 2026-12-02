@@ -31,6 +31,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/product_hunt_json
+    justification: "GraphQL twin emitting typed []string makers and topics arrays in records[] across single-post and list shapes."
 
 htmlRoutes:
   - id: product-hunt

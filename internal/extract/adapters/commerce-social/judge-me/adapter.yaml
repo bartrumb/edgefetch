@@ -28,6 +28,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/judgeme_reviews
+    justification: "Dual-shape Judge.me formatter parsing embedded HTML .jdgm-rev DOM review fragments inside JSON responses."
 
 htmlRoutes:
   - id: judge-me

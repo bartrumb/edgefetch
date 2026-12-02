@@ -47,6 +47,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/okendo_reviews
+    justification: "Computes floating-point average rating arithmetic (ratingAndReviewValuesTotal / ratingAndReviewCount) from aggregate summary fields."
 
 htmlRoutes:
   - id: okendo

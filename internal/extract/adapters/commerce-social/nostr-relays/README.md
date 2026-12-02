@@ -20,7 +20,7 @@ Extracts Nostr relay NIP-11 metadata and bounded read-only NIP-01 event envelope
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | `legacy/nostr_relay_json` ([wave3SocialFormatNostrJSON](../../../wave3_social_creator.go#L1740-L1929)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `nostr-relays` | hosts: `relay.damus.io, nos.lol, purplepag.es, relay.primal.net` | `legacy/nostr_relay_json` ([wave3SocialFormatNostrJSON](../../../wave3_social_creator.go#L1740-L1929)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go NIP-11/NIP-01 Nostr formatter called directly by nostr_njump_html (0 Go LOC removable) and emits int64 createdAt/kind records. |
 | `html` | `nostr-relays` | hosts: `njump.me` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

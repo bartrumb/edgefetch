@@ -32,6 +32,7 @@ routes:
       accept: application/nostr+json
       maxBytes: 1048576
     uses: legacy/nostr_relay_json
+    justification: "Shared Go NIP-11/NIP-01 Nostr formatter called directly by nostr_njump_html (0 Go LOC removable) and emits int64 createdAt/kind records."
 
 htmlRoutes:
   - id: nostr-relays

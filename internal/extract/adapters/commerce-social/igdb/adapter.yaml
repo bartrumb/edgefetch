@@ -29,6 +29,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/igdb_json
+    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
 
   - match:
       hosts:
@@ -51,6 +52,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/igdb_json
+    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
 
 htmlRoutes:
   - id: igdb

@@ -18,10 +18,10 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L776-L882)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2326-L2458)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
+| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L590-L696)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
+| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L590-L696)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
+| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L590-L696)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
+| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1698-L1830)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
 
 ## Fixtures & Testing
 

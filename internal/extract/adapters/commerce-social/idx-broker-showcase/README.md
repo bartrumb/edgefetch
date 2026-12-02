@@ -19,7 +19,7 @@ Extracts real estate property listings, MLS numbers, pricing, and RealEstateAgen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `idx-broker-showcase` | `*` | `legacy/idx_broker_showcase_html` ([wave3PRIRExtractIDXShowcaseHTML](../../../wave3_prop_rest_ir.go#L533-L712)) | Migrate me: `needs-primitive:html-select-all` — Dual-engine MLS listing and RealEstateAgent parser for IDX Broker and Showcase IDX portals. |
+| `html` | `idx-broker-showcase` | `*` | `legacy/idx_broker_showcase_html` ([wave3PRIRExtractIDXShowcaseHTML](../../../wave3_prop_rest_ir.go#L498-L677)) | Migrate me: `needs-primitive:html-select-all` — Dual-engine MLS listing and RealEstateAgent parser for IDX Broker and Showcase IDX portals. |
 
 ## Fixtures & Testing
 

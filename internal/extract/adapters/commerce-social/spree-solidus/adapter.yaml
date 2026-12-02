@@ -22,6 +22,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/spree_solidus_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
   - match:
       pathSegments:
@@ -38,6 +39,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/spree_solidus_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
 htmlRoutes:
   - id: spree-solidus

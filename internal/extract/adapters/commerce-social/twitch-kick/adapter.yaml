@@ -30,6 +30,7 @@ routes:
       accept: application/json
       auth_mode: key
     uses: legacy/twitch_kick_json
+    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -42,6 +43,7 @@ routes:
       accept: application/json
       auth_mode: key
     uses: legacy/twitch_kick_json
+    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -62,6 +64,7 @@ routes:
       accept: application/json
       auth_mode: pub
     uses: legacy/twitch_kick_json
+    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
 htmlRoutes:
   - id: twitch-kick

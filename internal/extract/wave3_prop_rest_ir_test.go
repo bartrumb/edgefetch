@@ -179,7 +179,7 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 		t.Fatalf("q4-ir dsl:2 empty result must return false")
 	}
 
-	// #260 ir-portal-pack dsl:2 XML + #261 company_newsroom_rss_xml
+	// #260 ir-portal-pack dsl:2 XML + #261 company-newsrooms dsl:2 XML
 	irRaw, errIR := os.ReadFile(resolveManifestPath("ir-portal-pack"))
 	if errIR != nil {
 		t.Fatalf("read ir-portal-pack.yaml: %v", errIR)
@@ -194,15 +194,24 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 	if !okIR || irRSSDoc == nil || !strings.Contains(irRSSDoc.Markdown, "Bowhead Reports Q3") {
 		t.Fatalf("ir-portal-pack dsl:2 XML failed: ok=%v doc=%+v", okIR, irRSSDoc)
 	}
-	cnRSSDoc, okCN := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss")
-	if !okCN || cnRSSDoc == nil || !strings.Contains(cnRSSDoc.Markdown, "Bowhead Reports Q3") {
-		t.Fatalf("company_newsroom_rss_xml failed: ok=%v doc=%+v", okCN, cnRSSDoc)
+	cnRaw, errCN := os.ReadFile(resolveManifestPath("company-newsrooms"))
+	if errCN != nil {
+		t.Fatalf("read company-newsrooms.yaml: %v", errCN)
 	}
-	if _, okEmptyRSS := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`, nil, "https://residence.prowly.com/rss"); okEmptyRSS {
+	cnManifest, errCNP := ParseDeclarativeYAMLManifest(cnRaw)
+	if errCNP != nil {
+		t.Fatalf("parse company-newsrooms.yaml: %v", errCNP)
+	}
+	cnURL := "https://residence.prowly.com/rss"
+	cnRSSDoc, okCN := FormatTwinOnManifest(cnManifest, cnURL, rssXML, cnURL)
+	if !okCN || cnRSSDoc == nil || !strings.Contains(cnRSSDoc.Markdown, "Bowhead Reports Q3") {
+		t.Fatalf("company-newsrooms dsl:2 XML failed: ok=%v doc=%+v", okCN, cnRSSDoc)
+	}
+	if _, okEmptyRSS := FormatTwinOnManifest(cnManifest, cnURL, `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`, cnURL); okEmptyRSS {
 		t.Fatalf("empty RSS feed must fail")
 	}
-	if encoded, okMode := FormatWave3PropRestIRTextMode("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss"); !okMode || !json.Valid([]byte(encoded)) {
-		t.Fatalf("FormatWave3PropRestIRTextMode failed")
+	if encoded, errEnc := json.Marshal(cnRSSDoc); errEnc != nil || !json.Valid(encoded) {
+		t.Fatalf("company-newsrooms dsl:2 XML JSON marshal failed: %v", errEnc)
 	}
 }
 

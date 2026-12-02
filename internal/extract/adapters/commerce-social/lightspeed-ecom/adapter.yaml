@@ -25,6 +25,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/lightspeed_ecom_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: lightspeed-ecom

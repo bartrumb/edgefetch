@@ -62,6 +62,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/dealer_locator_pack
+    justification: "Shared Go multi-vendor store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: dealer-locator-pack

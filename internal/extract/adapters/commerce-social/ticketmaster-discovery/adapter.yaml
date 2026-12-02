@@ -25,6 +25,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/ticketmaster_json
+    justification: "Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]."
 
   - match:
       hosts:
@@ -43,6 +44,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/ticketmaster_json
+    justification: "Keyed Discovery API (TICKETMASTER_API_KEY) missing live fixture on route[1]."
 
 htmlRoutes:
   - id: ticketmaster-discovery

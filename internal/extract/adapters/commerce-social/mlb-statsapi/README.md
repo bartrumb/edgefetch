@@ -20,7 +20,7 @@ Extracts public MLB schedule, team, game linescore, standings, and player data f
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mlb-statsapi` | prefix: `/api/v1/schedule` \| prefix: `/api/v1/teams` \| prefix: `/api/v1/game/` \| prefix: `/api/v1/standings` \| prefix: `/api/v1/people` | `legacy/mlb_statsapi_json` ([wave2dSportsFormatMLBJSON](../../../wave2d_sports_misc.go#L551-L1002)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `mlb-statsapi` | prefix: `/api/v1/schedule` \| prefix: `/api/v1/teams` \| prefix: `/api/v1/game/` \| prefix: `/api/v1/standings` \| prefix: `/api/v1/people` | `legacy/mlb_statsapi_json` ([wave2dSportsFormatMLBJSON](../../../wave2d_sports_misc.go#L551-L1002)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint MLB StatsAPI dispatcher flattening nested dates[].games[] and records[].teamRecords[] while propagating parent date/division. |
 | `html` | `mlb-statsapi` | hosts: `mlb.com, www.mlb.com` | `legacy/mlb_statsapi_html` ([wave2dSportsExtractGenericNewsSportsHTML](../../../wave2d_sports_misc.go#L2462-L2542)) | Migrate me: `needs-primitive:date-format` — Twin-first MLB adapter delegating HTML article fallback to Go Readability engine without HTML fixture. |
 
 ## Fixtures & Testing

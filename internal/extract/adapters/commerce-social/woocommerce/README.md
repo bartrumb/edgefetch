@@ -18,8 +18,8 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([formatCommerceTwinGo[case:woocommerce_catalog_page]](../../../declarative.go#L6064-L6091)) | Migrate me: `needs-primitive:lookup-switch` |
-| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([formatCommerceTwinGo[case:woocommerce_product]](../../../declarative.go#L6093-L6210)) | Migrate me: `needs-primitive:array-dedupe-merge` |
+| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([formatCommerceTwinGo[case:woocommerce_catalog_page]](../../../declarative.go#L6061-L6088)) | Migrate me: `needs-primitive:lookup-switch` — Shared multi-platform internal/catalog WooCommerce Store API v1 catalog engine (and lacks twin fixture). |
+| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([formatCommerceTwinGo[case:woocommerce_product]](../../../declarative.go#L6090-L6207)) | Migrate me: `needs-primitive:array-dedupe-merge` — Shared multi-platform internal/catalog WooCommerce Store API v1 product engine (and lacks twin fixture). |
 | `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L3487-L3711)) | Migrate me: `needs-primitive:hydration-balanced-json` — Universal WooCommerce storefront HTML engine with variation JSON and schema normalization. |
 
 ## Fixtures & Testing

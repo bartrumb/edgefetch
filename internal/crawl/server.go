@@ -39,18 +39,29 @@ type FetchCall struct {
 
 // FetchReply is the wire payload returned by `POST /fetch` and uploaded to `POST /agent/reply`.
 type FetchReply struct {
+	PackSeq    uint64      `json:"packSeq"`
 	Results    []Result    `json:"results"`
 	Summary    Summary     `json:"summary"`
 	DurationMs int64       `json:"durationMs"`
 	Trace      []TraceStep `json:"trace,omitempty"`
 }
 
-// CollectBatchTrace aggregates all per-result TraceStep entries across results in order (nil when empty).
+// CollectBatchTrace aggregates all per-result TraceStep entries across results in order (deduplicating adapter_pack steps; nil when empty).
 func CollectBatchTrace(results []Result) []TraceStep {
 	var out []TraceStep
+	var sawPackSeq map[uint64]bool
 	for _, r := range results {
-		if len(r.Trace) > 0 {
-			out = append(out, r.Trace...)
+		for _, st := range r.Trace {
+			if st.Step == "adapter_pack" {
+				if sawPackSeq == nil {
+					sawPackSeq = make(map[uint64]bool, 1)
+				}
+				if sawPackSeq[st.PackSeq] {
+					continue
+				}
+				sawPackSeq[st.PackSeq] = true
+			}
+			out = append(out, st)
 		}
 	}
 	return out
@@ -319,20 +330,33 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 	started := time.Now()
 	results := c.RunWithSink(cctx, call.Requests, call.Options, log, sink)
 	ended := time.Now()
+	activePackSeq := extract.ActiveAdapterPackSeq()
+	if activePackSeq > 0 {
+		for i := range results {
+			results[i].Trace = AppendAdapterPackTraceStep(results[i].Trace, activePackSeq)
+		}
+	}
+	batchTrace := CollectBatchTrace(results)
+	if len(batchTrace) == 0 && activePackSeq > 0 {
+		batchTrace = []TraceStep{{Step: "adapter_pack", PackSeq: activePackSeq}}
+	}
 	reply := FetchReply{
+		PackSeq:    activePackSeq,
 		Results:    results,
 		Summary:    Summarize(results),
 		DurationMs: ended.Sub(started).Milliseconds(),
-		Trace:      CollectBatchTrace(results),
+		Trace:      batchTrace,
 	}
 	log.Info("call",
 		slog.Int("requests", len(call.Requests)), slog.Int64("duration_ms", reply.DurationMs),
+		slog.Uint64("pack_seq", activePackSeq),
 		slog.Any("by_outcome", reply.Summary.ByOutcome), slog.Any("by_status", reply.Summary.ByStatus))
 
 	if hasTrace && c != nil && c.otelExp != nil {
 		batchAttrs := map[string]any{
 			"crawler.requests":    len(call.Requests),
 			"crawler.duration_ms": reply.DurationMs,
+			"edgefetch.pack_seq":  int64(activePackSeq),
 		}
 		if batchBypassHost := BatchRobotsBypassHostFromResults(results); batchBypassHost != "" {
 			batchAttrs["edgefetch.robots.bypassed"] = true
@@ -368,6 +392,7 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 				"http.response.status_code": r.Status,
 				"crawler.outcome":           string(r.Outcome),
 				"crawler.rendered":          r.Rendered,
+				"edgefetch.pack_seq":        int64(activePackSeq),
 				"net.dns_ms":                r.Timing.DNSMs,
 				"net.connect_ms":            r.Timing.ConnectMs,
 				"net.tls_ms":                r.Timing.TLSMs,
@@ -420,7 +445,12 @@ func NewAuthenticatedHandler(c *Crawler, allow func(*url.URL) error, bearerToken
 			writeHTTPError(w, http.StatusMethodNotAllowed, "method", "GET only")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		packSt := extract.ActiveAdapterPackStatus(time.Now().UTC())
+		body := map[string]any{"ok": true, "packSeq": packSt.PackSeq}
+		if packSt.PackExpired {
+			body["packExpired"] = true
+		}
+		writeJSON(w, http.StatusOK, body)
 	})
 
 	mux.HandleFunc("/fetch", func(w http.ResponseWriter, r *http.Request) {

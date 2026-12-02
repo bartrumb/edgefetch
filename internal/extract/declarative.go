@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -968,9 +969,10 @@ type declarativeRegistry struct {
 }
 
 var (
-	regOnce    sync.Once
-	defaultReg *declarativeRegistry
-	regInitErr error
+	regOnce      sync.Once
+	defaultReg   *declarativeRegistry
+	regInitErr   error
+	activeRegPtr atomic.Pointer[declarativeRegistry]
 )
 
 var approvedWildcardDomainPatternsGo = map[string]bool{
@@ -2089,7 +2091,12 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	return nil
 }
 
-func loadRegistry() *declarativeRegistry {
+// EmbeddedCompiledManifestJSON returns a fresh copy of the binary's embedded manifests/compiled.json baseline bytes.
+func EmbeddedCompiledManifestJSON() ([]byte, error) {
+	return embeddedManifestFS.ReadFile("manifests/compiled.json")
+}
+
+func loadBaselineRegistry() *declarativeRegistry {
 	regOnce.Do(func() {
 		reg := &declarativeRegistry{
 			byHost: make(map[string][]*DeclarativeAdapterManifest),
@@ -2104,6 +2111,7 @@ func loadRegistry() *declarativeRegistry {
 		if rErr != nil {
 			regInitErr = fmt.Errorf("read embedded manifests/compiled.json: %w", rErr)
 			defaultReg = reg
+			activeRegPtr.CompareAndSwap(nil, reg)
 			return
 		}
 		defer f.Close()
@@ -2126,11 +2134,23 @@ func loadRegistry() *declarativeRegistry {
 			}
 		}
 		defaultReg = reg
+		activeRegPtr.CompareAndSwap(nil, reg)
 	})
 	if regInitErr != nil {
 		panic("extract: " + regInitErr.Error())
 	}
 	return defaultReg
+}
+
+func loadRegistry() *declarativeRegistry {
+	base := loadBaselineRegistry()
+	if isRemotePacksKillSwitchActiveEnv() {
+		return base
+	}
+	if active := activeRegPtr.Load(); active != nil {
+		return active
+	}
+	return base
 }
 
 func loadRegistryFromFS(fsys fs.ReadDirFS) (*declarativeRegistry, error) {

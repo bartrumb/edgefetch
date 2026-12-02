@@ -18,8 +18,8 @@ Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([formatCommerceTwinGo[case:woocommerce_catalog_page]](../../../declarative.go#L6064-L6091)) | Migrate me: `needs-primitive:lookup-switch` |
-| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([formatCommerceTwinGo[case:woocommerce_product]](../../../declarative.go#L6093-L6210)) | Migrate me: `needs-primitive:array-dedupe-merge` |
+| `twin` | `woocommerce-catalog-page` | `/wp-json/wc/store/v1/products` | `legacy/woocommerce_catalog_page` ([formatCommerceTwinGo[case:woocommerce_catalog_page]](../../../declarative.go#L6084-L6111)) | Migrate me: `needs-primitive:lookup-switch` |
+| `twin` | `woocommerce-product` | `/wp-json/wc/store/v1/products/{pid}` | `legacy/woocommerce_product` ([formatCommerceTwinGo[case:woocommerce_product]](../../../declarative.go#L6113-L6230)) | Migrate me: `needs-primitive:array-dedupe-merge` |
 | `html` | `woocommerce` | `*` | `legacy/woocommerce_html` ([extractWooCommerceProductHTMLDeclHTML](../../../declarative_html.go#L3487-L3711)) | Migrate me: `needs-primitive:hydration-balanced-json` |
 
 ## Fixtures & Testing

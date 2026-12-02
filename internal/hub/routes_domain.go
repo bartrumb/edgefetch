@@ -414,10 +414,21 @@ func (h *RouteHandler) HandleBatchScrape(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, status, out)
 }
 
-func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (map[string]any, int) {
+func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (outBody map[string]any, outStatus int) {
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.batch_scrape", 1, nil)
 	statusOut := http.StatusOK
-	defer func() { span.End(statusOut < 400, "") }()
+	defer func() {
+		activePackSeq := extract.ActiveAdapterPackSeq()
+		if outBody != nil {
+			outBody["packSeq"] = activePackSeq
+			if activePackSeq > 0 {
+				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
+				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
+			}
+		}
+		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
+		span.End(statusOut < 400, "")
+	}()
 
 	urls := stringSliceField(payload["urls"])
 	if len(urls) == 0 || len(urls) > 50 {
@@ -506,11 +517,22 @@ func (h *RouteHandler) HandleCrawl(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
-func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (map[string]any, int) {
+func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any, hdr http.Header, ownerID, origin string) (outBody map[string]any, outStatus int) {
 	rawURL := strings.TrimSpace(strField(payload["url"]))
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.crawl", 1, map[string]any{"url.full": otel.SanitizeURL(rawURL)})
 	statusOut := http.StatusOK
-	defer func() { span.End(statusOut < 400, "") }()
+	defer func() {
+		activePackSeq := extract.ActiveAdapterPackSeq()
+		if outBody != nil {
+			outBody["packSeq"] = activePackSeq
+			if activePackSeq > 0 {
+				curTrace, _ := outBody["trace"].([]crawl.TraceStep)
+				outBody["trace"] = deduplicateAdapterPackTraceSteps(crawl.AppendAdapterPackTraceStep(curTrace, activePackSeq))
+			}
+		}
+		span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
+		span.End(statusOut < 400, "")
+	}()
 
 	rootU, err := url.Parse(rawURL)
 	if err != nil || rootU.Host == "" || h.allowURL(rootU) != nil {
@@ -592,6 +614,8 @@ func (h *RouteHandler) HandleCrawlByID(w http.ResponseWriter, r *http.Request, i
 
 func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request, kind, spanName, id string) {
 	_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, spanName, 1, nil)
+	activePackSeq := extract.ActiveAdapterPackSeq()
+	span.SetAttribute("edgefetch.pack_seq", int64(activePackSeq))
 	defer span.End(true, "")
 	if r.Method == http.MethodGet {
 		p, ok := h.requireScope(w, r, "crawl:read")
@@ -603,7 +627,11 @@ func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request
 			writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": kind + "_not_found"})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": rec.ID, "status": rec.Status, "total": rec.Total, "completed": rec.Completed, "collectionId": rec.CollectionID, "data": rec.Data, "errors": rec.Errors})
+		resp := map[string]any{"ok": true, "packSeq": activePackSeq, "id": rec.ID, "status": rec.Status, "total": rec.Total, "completed": rec.Completed, "collectionId": rec.CollectionID, "data": rec.Data, "errors": rec.Errors}
+		if activePackSeq > 0 {
+			resp["trace"] = []crawl.TraceStep{{Step: "adapter_pack", PackSeq: activePackSeq}}
+		}
+		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 	if r.Method == http.MethodDelete {

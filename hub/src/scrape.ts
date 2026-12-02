@@ -14,6 +14,11 @@ import {
   resolveAdapterPolicyForUrl,
 } from './adapter-policy';
 import {
+  appendAdapterPackTrace,
+  getActiveAdapterPackSeq,
+  type PackEnvFlags,
+} from './pack-verify';
+import {
   buildKeyRequiredResponse,
   computeCallerApiKeysScopeHash,
   hasExplicitCallerApiKeys,
@@ -9725,11 +9730,26 @@ export async function executeScrapeCall(params: {
   }
   };
   const rawScrapeResult = await (activeTracer ? activeTracer.run(runScrape) : runScrape());
+  const activePackSeq = getActiveAdapterPackSeq(params.env as unknown as PackEnvFlags);
+  setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);
   const recordsBudget = resolveScrapeMaxChars(params.payload);
-  const scrapeResult =
+  const budgetedResult =
     recordsBudget !== undefined && (Array.isArray(rawScrapeResult.body.records) || Array.isArray(rawScrapeResult.body.jobs))
       ? { ...rawScrapeResult, body: capInlineRecordsToBudget(rawScrapeResult.body, recordsBudget) }
       : rawScrapeResult;
+  const resolvedPackSeq =
+    typeof budgetedResult.body.packSeq === 'number' ? budgetedResult.body.packSeq : activePackSeq;
+  const mergedTrace =
+    resolvedPackSeq > 0 ? appendAdapterPackTrace(budgetedResult.body.trace, resolvedPackSeq) : budgetedResult.body.trace;
+  const scrapeBody: Record<string, unknown> = {
+    packSeq: resolvedPackSeq,
+    ...budgetedResult.body,
+    ...(Array.isArray(mergedTrace) && mergedTrace.length > 0 ? { trace: mergedTrace } : {}),
+  };
+  const scrapeResult = {
+    ...budgetedResult,
+    body: scrapeBody,
+  };
   if (
     scrapeResult.body.visibility !== 'private' &&
     isPrivateRequestPayload(params.payload, params.userId ?? 'owner')

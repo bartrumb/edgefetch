@@ -125,6 +125,7 @@ const suiteSpecs = [
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],
   ['test/schema-vs-compiler-mutations.test.ts', 'schema-vs-compiler-mutations.test.mjs'],
   ['test/part-c-compiler-schema-tooling.test.ts', 'part-c-compiler-schema-tooling.test.mjs'],
+  ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
 ];
 
 try {

@@ -1589,7 +1589,7 @@ test('V2-9: Worker Hub serves /health, /admin, /v1/capabilities, and /mcp over n
     const base = 'https://hub.example.com';
     const health = await hubWorker.fetch(new Request(`${base}/health`), env);
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true });
+    assert.deepEqual(await health.json(), { ok: true, packSeq: 0 });
 
     const capsRes = await hubWorker.fetch(
       new Request(`${base}/v1/capabilities`, {

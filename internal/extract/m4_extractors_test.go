@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -1922,7 +1921,7 @@ func TestM4PaylocityJobTitleAndLiveJobFixtures(t *testing.T) {
 		"workable":                  "workable.yaml",
 	}
 	for slug, yamlName := range fixtureToYAML {
-		yamlRaw, err := os.ReadFile(filepath.Join("manifests", yamlName))
+		yamlRaw, err := os.ReadFile(resolveManifestPath(yamlName))
 		if err != nil {
 			t.Fatalf("reading manifest %s: %v", yamlName, err)
 		}
@@ -1934,7 +1933,7 @@ func TestM4PaylocityJobTitleAndLiveJobFixtures(t *testing.T) {
 			t.Fatalf("sap-rmk-jibe.yaml HTMLRoutes[0].ID=%v, want sap-rmk-jibe", manifest.HTMLRoutes)
 		}
 
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("reading fixture %s.json: %v", slug, err)
 		}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile, USER_AGENT_PROFILES } from '../src/adapter-policy';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiKey } from '../src/api-keys';
@@ -155,7 +155,7 @@ test('Wave 2C Group B: Routing, policies, robots guardrails & usfs-blm-trails vs
 
 test('Wave 2C Group B: All 13 adapter fixtures pass positive & >=4 negative checks', () => {
   for (const slug of WAVE2C_SCIENCE_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       adapterId: string;
       mode: 'twin' | 'html';
       inputUrl: string;
@@ -599,7 +599,7 @@ test('Wave 2C Group B: RequestTracer emits edgefetch.adapter_id for remaining 6 
   ] as const;
 
   for (const slug of remainingTraceSlugs) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       inputUrl: string;
       expectedFetchUrl?: string;
       mockPayload: string;

@@ -721,7 +721,7 @@ test('Wave 2A M1B R3: no preemption by widget *_html modes, FAQPage UniversalSch
 
 test('Wave 2A all 20 M1B adapters fail closed on 404, /error redirect, 503 maintenance, and empty SPA shell', async () => {
   const { readFileSync } = await import('node:fs');
-  const { join, resolve } = await import('node:path');
+  const { resolveAdapterFixturePath } = await import('./helpers/adapter-layout.ts');
   const { executeScrapeCall } = await import('../src/scrape.ts');
 
   const wave2aIds = [
@@ -747,9 +747,8 @@ test('Wave 2A all 20 M1B adapters fail closed on 404, /error redirect, 503 maint
     'townnews-blox',
   ];
 
-  const fixturesDir = resolve('test', 'fixtures', 'adapters');
   for (const id of wave2aIds) {
-    const raw = readFileSync(join(fixturesDir, `${id}.json`), 'utf8');
+    const raw = readFileSync(resolveAdapterFixturePath(id), 'utf8');
     const fx = JSON.parse(raw) as {
       adapterId: string;
       inputUrl: string;

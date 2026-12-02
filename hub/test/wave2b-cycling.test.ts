@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, fetchWithOfficialApiKey, type StoredUserApiKeyRow } from '../src/api-keys';
@@ -417,7 +417,7 @@ test('Wave 2B M2A-3: strictRobots blocks external spaFallback on 403/WAF and all
   }
 
   // Check Specialized zero-JSON-LD PDP & BikeLeague empty #lab-state-content negative guard
-  const specFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'specialized.json'), 'utf8'));
+  const specFx = JSON.parse(readFileSync(resolveAdapterFixturePath('specialized'), 'utf8'));
   const specRes = await executeScrapeCall({
     payload: { url: specFx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},

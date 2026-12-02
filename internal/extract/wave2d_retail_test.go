@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -94,7 +93,7 @@ func TestWave2dRetailManifestSchemasAndRouting(t *testing.T) {
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("read manifests/%s.yaml: %v", slug, err)
 		}
@@ -146,10 +145,10 @@ func TestWave2dRetailManifestSchemasAndRouting(t *testing.T) {
 			t.Fatalf("%s.yaml upgraded contract mismatch: %+v", id, m)
 		}
 	}
-	if parsed["target"].MinIntervalMs < 2000 || parsed["target"].HTMLRoutes[0].Mode != "target_html" {
+	if parsed["target"].MinIntervalMs < 2000 || parsed["target"].HTMLRoutes[0].EffectiveMode() != "target_html" {
 		t.Fatalf("target.yaml mode/interval mismatch: %+v", parsed["target"])
 	}
-	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].Mode != "costco_sams_club_html" {
+	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].EffectiveMode() != "costco_sams_club_html" {
 		t.Fatalf("costco-sams-club.yaml mode/interval mismatch: %+v", parsed["costco-sams-club"])
 	}
 

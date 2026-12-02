@@ -11,6 +11,7 @@ import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 export const WAVE3_B2_CAT_D_IDS = [
   'schema-recipe',
@@ -127,7 +128,7 @@ export function registerWave3B2CatDTests(): void {
     resetOverflowRobotsCacheForTests();
 
     for (const slug of WAVE3_B2_CAT_D_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
         adapterId: string;
         mode: 'html';
         inputUrl: string;

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -43,7 +42,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 	privTokens := strings.Split(string(privPatBytes), "|")
 
 	for _, id := range catSIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -104,7 +103,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 		"financial-regulators-enforcement",
 		"sba-dsbs-loans",
 	} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -123,7 +122,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 	// Verify #387 fed-h15-datadownload routes + HTML routes
 	fed := byID["fed-h15-datadownload"]
 	tmFed, okFed := wave3FinResolveManifest(t, fed, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&filetype=csv")
-	if !okFed || tmFed.route.Twin.Kind != "text" || tmFed.route.Extract.TextMode != "fed_h15_csv" || tmFed.route.Twin.MaxBytes != 2097152 {
+	if !okFed || tmFed.route.Twin.Kind != "text" || tmFed.RouteExtractTextMode() != "fed_h15_csv" || tmFed.route.Twin.MaxBytes != 2097152 {
 		t.Fatalf("fed-h15-datadownload Output.aspx route failed: ok=%v tm=%+v", okFed, tmFed)
 	}
 
@@ -137,7 +136,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 		"https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL",
 	} {
 		tm, ok := wave3FinResolveManifest(t, ndl, u)
-		if !ok || tm.route.Extract.JSONMode != "nasdaq_data_link_json" || tm.AuthMode != "key" {
+		if !ok || tm.ExtractMode() != "nasdaq_data_link_json" || tm.AuthMode != "key" {
 			t.Fatalf("nasdaq-data-link route failed for %q: ok=%v tm=%+v", u, ok, tm)
 		}
 	}
@@ -155,13 +154,13 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 		"https://api.tiingo.com/tiingo/daily/aapl/prices",
 	} {
 		tm, ok := wave3FinResolveManifest(t, mq, u)
-		if !ok || tm.route.Extract.JSONMode != "market_quotes_json" {
+		if !ok || tm.ExtractMode() != "market_quotes_json" {
 			t.Fatalf("market-quotes-pack route failed for %q: ok=%v", u, ok)
 		}
 	}
 
 	// Verify #390 sec-xbrl-frames collision fix + sec-edgar coexistence
-	secEdgarRaw, err := os.ReadFile(filepath.Join("manifests", "sec-edgar.yaml"))
+	secEdgarRaw, err := os.ReadFile(resolveManifestPath("sec-edgar"))
 	if err != nil {
 		t.Fatalf("read sec-edgar.yaml: %v", err)
 	}
@@ -183,14 +182,14 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 			t.Fatalf("sec-edgar must NOT claim %q", xbrlURL)
 		}
 		tm, ok := wave3FinResolveManifest(t, secXBRL, xbrlURL)
-		if !ok || tm.route.Extract.JSONMode != "sec_xbrl_frames_json" || tm.route.Twin.MaxBytes != 4194304 || tm.UserAgentProfile != "sec-edgar" {
+		if !ok || tm.ExtractMode() != "sec_xbrl_frames_json" || tm.route.Twin.MaxBytes != 4194304 || tm.UserAgentProfile != "sec-edgar" {
 			t.Fatalf("sec-xbrl-frames route failed for %q: ok=%v tm=%+v", xbrlURL, ok, tm)
 		}
 	}
 
 	// Verify #392 ffiec-cdr JSON + HTML
 	ffiec := byID["ffiec-cdr"]
-	if tmF, okF := wave3FinResolveManifest(t, ffiec, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods"); !okF || tmF.route.Extract.JSONMode != "ffiec_cdr_json" || tmF.AuthMode != "key" {
+	if tmF, okF := wave3FinResolveManifest(t, ffiec, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods"); !okF || tmF.ExtractMode() != "ffiec_cdr_json" || tmF.AuthMode != "key" {
 		t.Fatalf("ffiec-cdr azure-api.us route failed: ok=%v tm=%+v", okF, tmF)
 	}
 
@@ -358,7 +357,7 @@ func TestWave3FinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 	}
 
 	for _, id := range ids {
-		fpath := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json")
+		fpath := resolveAdapterFixturePath(id)
 		raw, err := os.ReadFile(fpath)
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", fpath, err)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +51,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	claimedDomains := make(map[string]string)
 	for _, id := range catNIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -88,7 +87,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 
 	// Verify strict disjointness from existing baseline developer/feed manifests
 	for _, existingID := range []string{"github-gist", "gitlab-forgejo", "npm", "pypi", "crates-io", "osv-ghsa", "google-shopping-feed"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -109,13 +108,13 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	if !gerrit.UniversalEngine || gerrit.MinIntervalMs != 2000 {
 		t.Fatalf("gerrit must have universalEngine=true and min_interval_ms=2000: %+v", gerrit)
 	}
-	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.route.Extract.TextMode != "gerrit_json" {
+	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.RouteExtractTextMode() != "gerrit_json" {
 		t.Fatalf("gerrit /r/changes/ route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #330 bugzilla: must NOT rewrite /show_bug.cgi -> /rest/bug/
 	bz := byID["bugzilla"]
-	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.route.Extract.JSONMode != "bugzilla_json" {
+	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.ExtractMode() != "bugzilla_json" {
 		t.Fatalf("bugzilla /rest/bug/ route failed: ok=%v", ok)
 	}
 	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"); ok || tm != nil {
@@ -124,7 +123,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 
 	// #331 jira-public: must NOT rewrite /browse/ -> /rest/api/
 	jira := byID["jira-public"]
-	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.route.Extract.JSONMode != "jira_public_json" {
+	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"); !ok || tm.ExtractMode() != "jira_public_json" {
 		t.Fatalf("jira /rest/api/2/issue/ route failed: ok=%v", ok)
 	}
 	if tm, ok := wave3DevResolveManifest(t, jira, "https://jira.mariadb.org/browse/MDEV-30000"); ok || tm != nil {
@@ -148,13 +147,13 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	if tm, ok := wave3DevResolveManifest(t, forge, "https://forge.puppet.com/modules/puppetlabs/stdlib"); ok || tm != nil {
 		t.Fatalf("forge.puppet.com must fall through to htmlRoutes (forgeapi.puppet.com robots disallow): %+v", tm)
 	}
-	if tm, ok := wave3DevResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.route.Extract.JSONMode != "ansible_galaxy_json" {
+	if tm, ok := wave3DevResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.ExtractMode() != "ansible_galaxy_json" {
 		t.Fatalf("galaxy.ansible.com route failed: ok=%v", ok)
 	}
 
 	// #337 apis-guru: list.json Range + maxBytes=2097152 + textMode=apis_guru_list_bounded
 	ag := byID["apis-guru"]
-	if tm, ok := wave3DevResolveManifest(t, ag, "https://api.apis.guru/v2/list.json"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" || tm.route.Extract.TextMode != "apis_guru_list_bounded" {
+	if tm, ok := wave3DevResolveManifest(t, ag, "https://api.apis.guru/v2/list.json"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" || tm.RouteExtractTextMode() != "apis_guru_list_bounded" {
 		t.Fatalf("apis-guru list.json route failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -170,11 +169,11 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		"https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
 		"https://api.webstatus.dev/v1/features/aborting",
 	} {
-		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.route.Extract.JSONMode != "web_compat_json" {
+		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "web_compat_json" {
 			t.Fatalf("web-compat-data route failed for %s: ok=%v", u, ok)
 		}
 	}
-	if tm, ok := wave3DevResolveManifest(t, wcd, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !ok || tm.Kind != "text" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" || tm.route.Extract.TextMode != "web_compat_json" {
+	if tm, ok := wave3DevResolveManifest(t, wcd, "https://cdn.jsdelivr.net/npm/web-features/data.json"); !ok || tm.Kind != "text" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" || tm.RouteExtractTextMode() != "web_compat_json" {
 		t.Fatalf("web-compat-data web-features streaming route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3DevResolveManifest(t, wcd, "https://caniuse.com/css-grid"); ok || tm != nil {
@@ -438,7 +437,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 	}
 
 	for _, id := range catNIDs {
-		fxBytes, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		fxBytes, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}
@@ -450,7 +449,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			t.Fatalf("invalid fixture metadata for %s", id)
 		}
 
-		rawMan, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		rawMan, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -469,10 +468,10 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			}
 			var doc *DeclarativeFormattedDoc
 			var docOK bool
-			if tm.route.Extract.TextMode != "" {
-				doc, docOK = FormatWave3DevInfraTextDoc(tm.route.Extract.TextMode, fx.MockPayload, tm.params, fx.InputURL)
+			if tm.RouteExtractTextMode() != "" {
+				doc, docOK = FormatWave3DevInfraTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 			} else {
-				doc, docOK = FormatWave3DevInfraJSONDoc(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
+				doc, docOK = FormatWave3DevInfraJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 			}
 			if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 				t.Fatalf("%s: golden twin format failed", id)
@@ -489,7 +488,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			if len(man.HTMLRoutes) == 0 {
 				t.Fatalf("%s: missing htmlRoutes", id)
 			}
-			res := Wave3DevInfraRunHTML(man.HTMLRoutes[0].Mode, fx.MockPayload, fx.InputURL, id)
+			res := Wave3DevInfraRunHTML(man.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
 			if res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s: golden html extraction failed", id)
 			}
@@ -515,17 +514,17 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			if tm, ok := wave3DevResolveManifest(t, man, ncURL); ok && tm != nil {
 				var negDoc *DeclarativeFormattedDoc
 				var negOK bool
-				if tm.route.Extract.TextMode != "" {
-					negDoc, negOK = formatWave3DevInfraText(tm.route.Extract.TextMode, nc.Payload, tm.params, ncURL)
+				if tm.RouteExtractTextMode() != "" {
+					negDoc, negOK = formatWave3DevInfraText(tm.RouteExtractTextMode(), nc.Payload, tm.params, ncURL)
 				} else {
-					negDoc, negOK = formatWave3DevInfraJSON(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, ncURL)
+					negDoc, negOK = formatWave3DevInfraJSON(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL)
 				}
 				if negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
 					t.Fatalf("%s:%s twin negative case unexpectedly succeeded: %+v", id, nc.Name, negDoc)
 				}
 			}
 			for _, hr := range man.HTMLRoutes {
-				if negRes := Wave3DevInfraRunHTML(hr.Mode, nc.Payload, ncURL, id); negRes != nil {
+				if negRes := Wave3DevInfraRunHTML(hr.EffectiveMode(), nc.Payload, ncURL, id); negRes != nil {
 					t.Fatalf("%s:%s html negative case unexpectedly succeeded: %+v", id, nc.Name, negRes)
 				}
 			}

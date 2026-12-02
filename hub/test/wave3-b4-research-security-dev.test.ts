@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import {
   fetchWithOfficialApiKey,
@@ -173,7 +174,7 @@ test('Wave 3 B4 Fixtures: All 40 golden + >=4 negative cases pass via formatTwin
   };
 
   for (const slug of ALL_B4_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as B4Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as B4Fixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 

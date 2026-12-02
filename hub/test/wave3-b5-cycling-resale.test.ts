@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath, resolveManifestPath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
@@ -197,9 +198,9 @@ test('Wave 3 B5 Integration: All 27 adapter IDs registered, telemetry aligned, z
   // Rule 9: Zero private / internal names across all 27 B5 manifests, fixtures, and Go sources/tests
   const privateBrandRe = new RegExp(Buffer.from('c2hlcGhlcmR8c2hvcGRhd2d8anVpY2VkLj93aGVlbHM=', 'base64').toString('utf8'), 'i');
   for (const id of ALL_B5_IDS) {
-    const yamlText = readFileSync(resolve('..', 'internal', 'extract', 'manifests', `${id}.yaml`), 'utf8');
+    const yamlText = readFileSync(resolveManifestPath(id), 'utf8');
     assert.equal(privateBrandRe.test(yamlText), false, `Rule 9 violation in ${id}.yaml`);
-    const fxText = readFileSync(resolve('test', 'fixtures', 'adapters', `${id}.json`), 'utf8');
+    const fxText = readFileSync(resolveAdapterFixturePath(id), 'utf8');
     assert.equal(privateBrandRe.test(fxText), false, `Rule 9 violation in ${id}.json`);
   }
   for (const goRel of [
@@ -220,7 +221,7 @@ test('Wave 3 B5 Fixtures: All 27 golden + >=4 negative cases pass via formatTwin
   resetOverflowRobotsCacheForTests();
 
   for (const slug of ALL_B5_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as B5Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as B5Fixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -646,7 +647,7 @@ test('Wave 3 B5 Challenger Remediation Regressions: passive CF 200, h1+unclosed-
   const hostileHtml = `<!doctype html><html><head><title>Bike</title></head><body><h1>Bike</h1>${'<div class="x" '.repeat(6500)}</body></html>`;
   for (const id of ALL_B5_IDS) {
     if (id === 'reverb') continue; // twin-only manifest
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${id}.json`), 'utf8')) as B5Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(id), 'utf8')) as B5Fixture;
     const testUrl = id === 'cpsc-ebike-incidents' ? 'https://www.saferproducts.gov/PublicSearch?Term=ebike' : fx.inputUrl;
     assertFastUnscaledSync(`h1+unclosed-div-100k:${id}`, 75, () =>
       callCoreWasm('manifest_extract_html', {

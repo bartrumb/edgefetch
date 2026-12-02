@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -52,7 +51,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 	var allCatM []DeclarativeAdapterManifest
 
 	for _, id := range catMIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -86,7 +85,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// Verify full cross-manifest rules (Rule 7, PSL, duplicate domains) across Cat M + colliding baseline manifests
 	for _, existingID := range []string{"osv-ghsa", "nist-nvd", "gitlab-forgejo", "edge-cloud-changelogs", "google-shopping-feed"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -111,13 +110,13 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 	if !kev.UniversalEngine {
 		t.Fatalf("cisa-kev must set universalEngine: true")
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.route.Extract.JSONMode != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.ExtractMode() != "cisa_kev_json" {
 		t.Fatalf("cisa-kev JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || tm.route.Extract.TextMode != "cisa_kev_csv" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || tm.RouteExtractTextMode() != "cisa_kev_csv" {
 		t.Fatalf("cisa-kev CSV route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.route.Extract.JSONMode != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.ExtractMode() != "cisa_kev_json" {
 		t.Fatalf("cisa-kev bare cisa.gov JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
 	cisaAdv := byID["cisa-advisories-ics"]
@@ -137,7 +136,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		"https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 		"https://cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 	} {
-		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.route.Extract.TextMode != "cisa_advisories_rss" {
+		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.RouteExtractTextMode() != "cisa_advisories_rss" {
 			t.Fatalf("cisa-advisories-ics RSS route failed for %s: ok=%v tm=%+v", advXML, ok, tm)
 		}
 	}
@@ -155,16 +154,16 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #317 mitre-attack STIX Range route & index.json route
 	att := byID["mitre-attack"]
-	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.route.Extract.JSONMode != "mitre_attack_index_json" {
+	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.ExtractMode() != "mitre_attack_index_json" {
 		t.Fatalf("mitre-attack index.json route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ok || tm.route.Extract.TextMode != "mitre_attack_stix_bundle" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" {
+	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ok || tm.RouteExtractTextMode() != "mitre_attack_stix_bundle" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" {
 		t.Fatalf("mitre-attack STIX bundle route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #319 cve-org zero cross-domain twin
 	cve := byID["cve-org"]
-	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.route.Extract.JSONMode != "cve_org_json" {
+	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.ExtractMode() != "cve_org_json" {
 		t.Fatalf("cve-org API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SecResolveManifest(t, cve, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok || tm != nil {
@@ -173,10 +172,10 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #323 exploit-db GitLab CSV Range route must not match gitlab-forgejo
 	edb := byID["exploit-db"]
-	if tm, ok := wave3SecResolveManifest(t, edb, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); !ok || tm.route.Extract.TextMode != "exploit_db_csv" || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
+	if tm, ok := wave3SecResolveManifest(t, edb, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); !ok || tm.RouteExtractTextMode() != "exploit_db_csv" || tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
 		t.Fatalf("exploit-db GitLab CSV route failed: ok=%v tm=%+v", ok, tm)
 	}
-	gitlabRaw, _ := os.ReadFile(filepath.Join("manifests", "gitlab-forgejo.yaml"))
+	gitlabRaw, _ := os.ReadFile(resolveManifestPath("gitlab-forgejo"))
 	gitlabM, _ := ParseDeclarativeYAMLManifest(gitlabRaw)
 	if tm, ok := wave3SecResolveManifest(t, gitlabM, "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv"); ok || tm != nil {
 		t.Fatalf("gitlab-forgejo must NOT match exploit-db /-/raw/ CSV path")
@@ -401,7 +400,7 @@ func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {
 	}
 
 	for _, slug := range catMIDs {
-		rawFX, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		rawFX, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", slug, err)
 		}

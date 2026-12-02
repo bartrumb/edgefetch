@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +44,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	claimedDomains := make(map[string]string)
 	for _, id := range catJIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -81,7 +80,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// Verify strict disjointness from existing baseline manifests
 	for _, existingID := range []string{"census", "federal-register", "ecfr", "openfda", "usda-nass-fdc", "treasury-fiscal-data"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -99,16 +98,16 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #271 usitc-hts routes
 	hts := byID["usitc-hts"]
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.Extract.JSONMode != "usitc_hts_json" {
+	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.ExtractMode() != "usitc_hts_json" {
 		t.Fatalf("usitc-hts search route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.route.Extract.JSONMode != "usitc_hts_json" {
+	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.ExtractMode() != "usitc_hts_json" {
 		t.Fatalf("usitc-hts exportList route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #272 cbp-cross-rulings routes
 	cbp := byID["cbp-cross-rulings"]
-	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Extract.JSONMode != "cbp_cross_json" {
+	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.ExtractMode() != "cbp_cross_json" {
 		t.Fatalf("cbp-cross-rulings API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/search?term=bicycle"); ok || tm != nil {
@@ -117,13 +116,13 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #274 ustr-301 RSS route
 	ustr := byID["ustr-301"]
-	if tm, ok := wave3TradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.route.Extract.TextMode != "ustr_301_rss_xml" {
+	if tm, ok := wave3TradeResolveManifest(t, ustr, "https://ustr.gov/rss.xml"); !ok || tm.RouteExtractTextMode() != "ustr_301_rss_xml" {
 		t.Fatalf("ustr-301 rss route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #275 trade-gov-csl keyed API + HTML fallback
 	csl := byID["trade-gov-csl"]
-	if tm, ok := wave3TradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.Twin.AuthMode != "key" || tm.route.Extract.JSONMode != "trade_gov_csl_json" {
+	if tm, ok := wave3TradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.Twin.AuthMode != "key" || tm.ExtractMode() != "trade_gov_csl_json" {
 		t.Fatalf("trade-gov-csl API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3TradeResolveManifest(t, csl, "https://www.trade.gov/consolidated-screening-list"); ok || tm != nil {
@@ -137,7 +136,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 		"https://sanctionslistservice.ofac.treas.gov/api/publicationpreview/exports/sdn.xml",
 	} {
 		tm, ok := wave3TradeResolveManifest(t, ofac, sdnURL)
-		if !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Extract.TextMode != "ofac_sdn_xml" {
+		if !ok || tm.EffectiveMaxBytes() != 2097152 || tm.RouteExtractTextMode() != "ofac_sdn_xml" {
 			t.Fatalf("ofac-sdn route failed for %s: ok=%v tm=%+v", sdnURL, ok, tm)
 		}
 		if tm.route.Twin.Headers["Range"] != "bytes=0-2097151" {
@@ -310,7 +309,7 @@ func TestWave3TradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	}
 
 	for _, slug := range slugs {
-		rawFX, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		rawFX, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", slug, err)
 		}

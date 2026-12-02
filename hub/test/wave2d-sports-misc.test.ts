@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createInMemoryApiKeyVaultStore } from '../src/api-keys';
@@ -138,7 +139,7 @@ test('Wave 2D Category V: All 8 Sports & Misc adapter IDs registered in manifest
 
 test('Wave 2D Category V: All 8 golden fixtures pass positive & >=4 negative checks', () => {
   for (const slug of WAVE2D_SPORTS_MISC_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as SportsMiscFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as SportsMiscFixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -217,7 +218,7 @@ test('Wave 2D Category V: #195 ncaa-espn HTML + direct public API routes & zero 
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'ncaa-espn.json'), 'utf8')) as SportsMiscFixture;
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('ncaa-espn'), 'utf8')) as SportsMiscFixture;
 
   // 1. Pre-fetch detect_only retired; www.espn.com HTML must NEVER twin-rewrite to site.api.espn.com
   for (const u of [
@@ -270,7 +271,7 @@ test('Wave 2D Category V: #196 strava-segments key handling, zero secret leak, H
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'strava-segments.json'), 'utf8')) as SportsMiscFixture;
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('strava-segments'), 'utf8')) as SportsMiscFixture;
   const apiUrl = fx.apiUrl!;
   const bucket = createMemoryR2Bucket();
   const masterKey = 'wave2d_sports_strava_master_key_32!!';
@@ -417,7 +418,7 @@ test('Wave 2D Category V: End-to-end RequestTracer, negativeCases (all 8 fixture
   ] as const;
 
   for (const slug of remainingSlugs) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as SportsMiscFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as SportsMiscFixture;
     const fetchUrl = fx.expectedFetchUrl || fx.inputUrl;
     const contentType = slug === 'public-share-links' ? 'text/plain' : fx.mode === 'twin' ? 'application/json' : 'text/html';
 
@@ -512,7 +513,7 @@ test('Wave 2D Category V: End-to-end RequestTracer, negativeCases (all 8 fixture
 
   // Also verify strava-segments & ncaa-espn negativeCases end-to-end
   for (const slug of ['strava-segments', 'ncaa-espn'] as const) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as SportsMiscFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as SportsMiscFixture;
     for (const nc of fx.negativeCases) {
       const ncStatus = nc.status ?? 200;
       const ncFinal = nc.finalUrl || fx.inputUrl;

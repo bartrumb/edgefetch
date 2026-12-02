@@ -7,6 +7,7 @@ import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '..
 import { executeScrapeCall, lookupRevalidationCandidate } from '../src/scrape.ts';
 import { r2ArtifactKey, r2DerivedKey, SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout.ts';
 
 const sha256BytesHex = async (bytes: Uint8Array) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
@@ -83,7 +84,7 @@ function freshStores() {
 
 test('SWEEP-1: a URL a host HTML adapter claims never takes the generic R5 304 shortcut (keeps extractorId and adapter output)', async () => {
   const fixture = JSON.parse(
-    readFileSync(resolve('test/fixtures/adapters/hardware-farm-specs.json'), 'utf8'),
+    readFileSync(resolveAdapterFixturePath('hardware-farm-specs'), 'utf8'),
   ) as { inputUrl: string; mockPayload: string; expectMarkdownIncludes: string[] };
   const { metaDb, r2Bucket, cleanup } = freshStores();
   try {

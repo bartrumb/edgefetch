@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -109,7 +108,7 @@ func TestWave2dMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	}
 	manifests := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", slug, err)
 		}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
@@ -164,7 +164,7 @@ test('Wave 2D Group B: Routing isolation, WordPress/WooCommerce separation, news
 
 test('Wave 2D Group B: All 16 adapter fixtures pass positive & >=4 negative cases', () => {
   for (const slug of WAVE2D_MEDIA_VIDEO_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as AdapterFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as AdapterFixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -215,7 +215,7 @@ test('Wave 2D Group B: #153 medium anti-XSSI linear strip + HTML error rejection
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'medium.json'), 'utf8')) as AdapterFixture;
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('medium'), 'utf8')) as AdapterFixture;
   const sTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   let sRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
   await sTracer.withSpan('edgefetch.scrape', async () => {
@@ -293,7 +293,7 @@ test('Wave 2D Group B: #159 brightcove allowPageKeyTwins OFF->HTML fallback / ON
   resetIsolateBudgetForTests();
   resetOverflowRobotsCacheForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'brightcove.json'), 'utf8')) as AdapterFixture;
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('brightcove'), 'utf8')) as AdapterFixture;
   const playerUrl = 'https://players.brightcove.net/1752604059001/default_default/index.html?videoId=4093643993001';
 
   // Explicit opt-out (allowPageKeyTwins=false): edge.api.brightcove.com twin is disabled, players.brightcove.net falls back cleanly to brightcove_html
@@ -403,7 +403,7 @@ test('Wave 2D Group B: #150 nyt-api & #161 twitch-kick zero-leak key + Client-Id
     apiKey: nytSecret,
     vaultMasterKey: masterKey,
   });
-  const nytFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'nyt-api.json'), 'utf8')) as AdapterFixture;
+  const nytFx = JSON.parse(readFileSync(resolveAdapterFixturePath('nyt-api'), 'utf8')) as AdapterFixture;
   let seenNytQueryKey = '';
   const nytTracer = RequestTracer.fromRequest(new Request('https://hub.example.com/v1/scrape'));
   let nytRes!: Awaited<ReturnType<typeof executeScrapeCall>>;
@@ -505,7 +505,7 @@ test('Wave 2D Group B: RequestTracer emits edgefetch.adapter_id in executeScrape
   ] as const;
 
   for (const slug of remainingSlugs) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as AdapterFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as AdapterFixture;
     const fetchUrl = fx.expectedFetchUrl || fx.inputUrl;
     const ctype = fx.mode === 'html' ? 'text/html' : fx.mockPayload.trimStart().startsWith('<') ? 'application/rss+xml' : 'application/json';
 
@@ -570,7 +570,7 @@ test('Wave 2D Group B: End-to-end negativeCases across all 16 news & video fixtu
   const KEYED_MV = new Set(['nyt-api', 'twitch-kick']);
 
   for (const slug of WAVE2D_MEDIA_VIDEO_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as AdapterFixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as AdapterFixture;
     const defaultCt =
       fx.mode === 'html'
         ? 'text/html'

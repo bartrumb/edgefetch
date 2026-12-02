@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,26 +41,16 @@ func wave2UpgradedResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, r
 }
 
 func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
+	entries := readAllManifestYAMLsForTest(t)
 	var all []DeclarativeAdapterManifest
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".yaml") {
-			continue
-		}
-		raw, rErr := os.ReadFile(filepath.Join("manifests", ent.Name()))
-		if rErr != nil {
-			t.Fatalf("read %s: %v", ent.Name(), rErr)
-		}
-		m, pErr := ParseDeclarativeYAMLManifest(raw)
+		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
 		}
 		if m.AuthMode == "detect-only" || m.DetectOnly != nil {
-			t.Fatalf("%s still contains retired detect-only configuration (auth_mode=%q)", ent.Name(), m.AuthMode)
+			t.Fatalf("%s still contains retired detect-only configuration (auth_mode=%q)", ent.Label, m.AuthMode)
 		}
 		all = append(all, *m)
 		mCopy := *m
@@ -99,7 +88,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || tm != nil {
 		t.Fatalf("ncaa-espn must NOT rewrite www.espn.com HTML to site.api.espn.com, got %+v", tm)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.route.Extract.JSONMode != "ncaa_espn_json" {
+	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.ExtractMode() != "ncaa_espn_json" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -107,7 +96,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if finra == nil || finra.AuthMode != "pub" || finra.MinIntervalMs < 1000 || len(finra.Routes) < 3 || len(finra.HTMLRoutes) == 0 {
 		t.Fatalf("finra-brokercheck contract mismatch: %+v", finra)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.route.Extract.JSONMode != "finra_brokercheck_json" {
+	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.ExtractMode() != "finra_brokercheck_json" {
 		t.Fatalf("finra individual twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/firm/summary/79"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/firm/79" {
@@ -307,7 +296,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 		"state-court-portals",
 	}
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("read fixture %s: %v", slug, err)
 		}
@@ -325,7 +314,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			t.Fatalf("%s fixture needs >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))
 		}
 
-		manifestRaw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		manifestRaw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("read manifest %s.yaml: %v", slug, err)
 		}
@@ -339,7 +328,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			if !ok || (fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL) {
 				t.Fatalf("%s twin mismatch: ok=%v m=%+v", slug, ok, m)
 			}
-			out, okDoc := FormatWave2UpgradedJSONMode(m.route.Extract.JSONMode, []byte(fx.MockPayload), m.params, fx.InputURL)
+			out, okDoc := FormatWave2UpgradedJSONMode(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
 			if !okDoc {
 				t.Fatalf("%s FormatWave2UpgradedJSONMode failed", slug)
 			}
@@ -359,7 +348,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 					}
 					continue
 				}
-				if _, okNeg := FormatWave2UpgradedJSONMode(m.route.Extract.JSONMode, []byte(nc.Payload), m.params, fx.InputURL); okNeg {
+				if _, okNeg := FormatWave2UpgradedJSONMode(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
 					t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
 				}
 			}
@@ -370,7 +359,7 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 		if len(manifest.HTMLRoutes) == 0 {
 			t.Fatalf("%s manifest missing htmlRoutes", slug)
 		}
-		htmlMode := manifest.HTMLRoutes[0].Mode
+		htmlMode := manifest.HTMLRoutes[0].EffectiveMode()
 		outRaw, okHTML := RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
 		if !okHTML {
 			t.Fatalf("%s RunWave2UpgradedHTMLMode(%s) failed", slug, htmlMode)

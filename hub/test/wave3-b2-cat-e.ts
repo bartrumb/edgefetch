@@ -12,6 +12,7 @@ import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 export const WAVE3_B2_CAT_E_IDS = [
   'chambermaster-growthzone',
@@ -92,7 +93,7 @@ export function registerWave3B2CatETests(): void {
     resetOverflowRobotsCacheForTests();
 
     for (const slug of WAVE3_B2_CAT_E_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as CommunityFixture;
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as CommunityFixture;
       assert.equal(fx.adapterId, slug);
       assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 

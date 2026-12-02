@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -90,7 +89,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("read manifests/%s.yaml: %v", slug, err)
 		}
@@ -110,23 +109,12 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		parsed[slug] = m
 	}
 
-	// Validate ALL *.yaml manifests in internal/extract/manifests together to verify zero collisions & zero Rule 7 additions.
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
+	// Validate ALL *.yaml manifests across manifests/ and adapters/ together to verify zero collisions & zero Rule 7 additions.
 	var allManifests []DeclarativeAdapterManifest
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".yaml") {
-			continue
-		}
-		raw, rErr := os.ReadFile(filepath.Join("manifests", ent.Name()))
-		if rErr != nil {
-			t.Fatalf("read %s: %v", ent.Name(), rErr)
-		}
-		m, pErr := ParseDeclarativeYAMLManifest(raw)
+	for _, ent := range readAllManifestYAMLsForTest(t) {
+		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
 		}
 		allManifests = append(allManifests, *m)
 	}
@@ -216,7 +204,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 
 	// #190 dining-reservations: upgraded to auth_mode: html (order.toasttab.com unclaimed for B2 #257)
 	dr := parsed["dining-reservations"]
-	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].Mode != "dining_reservations_html" {
+	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].EffectiveMode() != "dining_reservations_html" {
 		t.Fatalf("dining-reservations.yaml upgraded contract mismatch: %+v", dr)
 	}
 	for _, d := range dr.Domains {
@@ -242,14 +230,6 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"); !ok || m.AuthMode != "pub" || m.RouteExtractTextMode() != "fhfa_hpi_csv" {
 		t.Fatalf("hud-fhfa fhfa CSV route failed: ok=%v m=%+v", ok, m)
 	}
-}
-
-func (m *DeclarativeTwinMatch) ExtractMode() string {
-	return m.route.Extract.JSONMode
-}
-
-func (m *DeclarativeTwinMatch) RouteExtractTextMode() string {
-	return m.route.Extract.TextMode
 }
 
 func TestWave2dLocalJSONAndTextFormatters(t *testing.T) {

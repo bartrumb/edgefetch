@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -48,7 +47,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 
 	byID := make(map[string]*DeclarativeAdapterManifest, len(catK2IDs))
 	for _, id := range catK2IDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -82,7 +81,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports/IN11532.html"); !ok || tm.FetchURL != "https://www.everycrsreport.com/reports/IN11532.json" {
 		t.Fatalf("everycrsreport .html twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.route.Extract.TextMode != "everycrs_csv" {
+	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.RouteExtractTextMode() != "everycrs_csv" {
 		t.Fatalf("everycrsreport /reports.csv route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -91,7 +90,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 	if tm, ok := wave3K2ResolveManifest(t, gwp, "https://www.whitehouse.gov/wp-json/wp/v2/posts"); ok || tm != nil {
 		t.Fatalf("gov-wordpress-newsrooms must exclude whitehouse.gov from /wp-json/: %+v", tm)
 	}
-	if tm, ok := wave3K2ResolveManifest(t, gwp, "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"); !ok || tm.route.Extract.JSONMode != "gov_wp_posts_json" {
+	if tm, ok := wave3K2ResolveManifest(t, gwp, "https://news.va.gov/wp-json/wp/v2/posts?per_page=1"); !ok || tm.ExtractMode() != "gov_wp_posts_json" {
 		t.Fatalf("gov-wordpress-newsrooms news.va.gov wp-json failed: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -125,34 +124,26 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 	}
 
 	// Full manifest set validation on disk + live registry precedence check for #298 vs #299 and #296 universalEngine!
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
+	allEntries := readAllManifestYAMLsForTest(t)
 	var allManifests []DeclarativeAdapterManifest
 	reg := &declarativeRegistry{byHost: make(map[string][]*DeclarativeAdapterManifest)}
 	seenIDs := make(map[string]bool)
 	twinOwners := make(map[string]string)
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".yaml") {
-			continue
-		}
-		raw, rErr := os.ReadFile(filepath.Join("manifests", ent.Name()))
-		if rErr != nil {
-			t.Fatalf("read %s: %v", ent.Name(), rErr)
-		}
-		m, pErr := ParseDeclarativeYAMLManifest(raw)
+	for _, ent := range allEntries {
+		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
 		}
 		allManifests = append(allManifests, *m)
-		mCopy := *m
-		if regErr := registerManifestInRegistry(reg, &mCopy, seenIDs, twinOwners); regErr != nil {
-			t.Fatalf("registerManifestInRegistry(%s): %v", ent.Name(), regErr)
-		}
 	}
 	if err := ValidateDeclarativeManifests(allManifests); err != nil {
 		t.Fatalf("ValidateDeclarativeManifests across all disk YAML files failed: %v", err)
+	}
+	for i := range allManifests {
+		mCopy := allManifests[i]
+		if regErr := registerManifestInRegistry(reg, &mCopy, seenIDs, twinOwners); regErr != nil {
+			t.Fatalf("registerManifestInRegistry(%s): %v", mCopy.ID, regErr)
+		}
 	}
 
 	// Verify #298 usps-addresses vs #299 carrier-tracking-official routing precedence on apis.usps.com!
@@ -385,7 +376,7 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 	}
 
 	for _, id := range catK2IDs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}
@@ -412,7 +403,7 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 		}
 
 		// Verify golden + negative payloads against Go extractor/formatter
-		mRaw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		mRaw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read manifest %s.yaml: %v", id, err)
 		}
@@ -422,7 +413,7 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 		}
 
 		if fx.Mode == "html" {
-			mode := m.HTMLRoutes[0].Mode
+			mode := m.HTMLRoutes[0].EffectiveMode()
 			out, ok := RunWave3RegulatorsHealthHTMLMode(mode, fx.MockPayload, fx.InputURL)
 			if !ok {
 				t.Fatalf("fixture %s golden HTML failed", id)
@@ -451,10 +442,10 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 			}
 			var out string
 			var okFmt bool
-			if tm.route.Extract.TextMode != "" {
-				out, okFmt = FormatWave3RegulatorsHealthTextMode(tm.route.Extract.TextMode, fx.MockPayload, tm.params, fx.InputURL)
+			if tm.RouteExtractTextMode() != "" {
+				out, okFmt = FormatWave3RegulatorsHealthTextMode(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 			} else {
-				out, okFmt = FormatWave3RegulatorsHealthJSONMode(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
+				out, okFmt = FormatWave3RegulatorsHealthJSONMode(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
 			}
 			if !okFmt {
 				t.Fatalf("fixture %s golden twin format failed", id)
@@ -469,10 +460,10 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 					continue
 				}
 				var okNeg bool
-				if tm.route.Extract.TextMode != "" {
-					_, okNeg = FormatWave3RegulatorsHealthTextMode(tm.route.Extract.TextMode, nc.Payload, tm.params, fx.InputURL)
+				if tm.RouteExtractTextMode() != "" {
+					_, okNeg = FormatWave3RegulatorsHealthTextMode(tm.RouteExtractTextMode(), nc.Payload, tm.params, fx.InputURL)
 				} else {
-					_, okNeg = FormatWave3RegulatorsHealthJSONMode(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, fx.InputURL)
+					_, okNeg = FormatWave3RegulatorsHealthJSONMode(tm.ExtractMode(), []byte(nc.Payload), tm.params, fx.InputURL)
 				}
 				if okNeg {
 					t.Fatalf("fixture %s negative case %q unexpectedly formatted", id, nc.Name)

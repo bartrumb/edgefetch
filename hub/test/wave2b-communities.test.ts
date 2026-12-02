@@ -9,6 +9,7 @@ import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 const WAVE2B_COMMUNITY_IDS = [
   'vanilla-forums',
@@ -49,7 +50,7 @@ test('Wave 2B M2B-2 Communities: All 3 adapter IDs registered in manifests and t
 test('Wave 2B M2B-2 #52 vanilla-forums: twin upgrade, bare /discussions non-hijack, 25-record cap, HTML fallback & negative rejection', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'vanilla-forums.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('vanilla-forums'), 'utf8'));
   const twin = resolveSiteExtractorTwin(fx.inputUrl);
   assert.ok(twin);
   assert.equal(twin.id, 'vanilla-forums');
@@ -124,7 +125,7 @@ test('Wave 2B M2B-2 #52 vanilla-forums: twin upgrade, bare /discussions non-hija
 test('Wave 2B M2B-2 #53 classic-forum-pack: Invision, vBulletin, phpBB extraction, soft-404 rejection & XenForo non-preemption', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'classic-forum-pack.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('classic-forum-pack'), 'utf8'));
   const res = await executeScrapeCall({
     payload: { url: fx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},
@@ -171,7 +172,7 @@ test('Wave 2B M2B-2 #53 classic-forum-pack: Invision, vBulletin, phpBB extractio
 test('Wave 2B M2B-2 #54 modern-community-pack: Higher Logic .messagetitle, Bettermode zero-JWT DOM, Circle offline & soft-404 rejection', async () => {
   resetIsolateBudgetForTests();
 
-  const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'modern-community-pack.json'), 'utf8'));
+  const fx = JSON.parse(readFileSync(resolveAdapterFixturePath('modern-community-pack'), 'utf8'));
   const res = await executeScrapeCall({
     payload: { url: fx.inputUrl, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},

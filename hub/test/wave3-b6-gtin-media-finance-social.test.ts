@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath, resolveManifestPath } from './helpers/adapter-layout';
 import { gzipSync } from 'node:zlib';
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile } from '../src/adapter-policy';
 import {
@@ -279,9 +280,9 @@ test('Wave 3 B6 Integration: All 33 adapter IDs registered, telemetry aligned, z
   // Rule 9: Zero private / internal names across all 33 B6 manifests, fixtures, and Go sources/tests
   const privateBrandRe = new RegExp(Buffer.from('c2hlcGhlcmR8c2hvcGRhd2d8anVpY2VkLj93aGVlbHM=', 'base64').toString('utf8'), 'i');
   for (const id of ALL_B6_IDS) {
-    const yamlText = readFileSync(resolve('..', 'internal', 'extract', 'manifests', `${id}.yaml`), 'utf8');
+    const yamlText = readFileSync(resolveManifestPath(id), 'utf8');
     assert.equal(privateBrandRe.test(yamlText), false, `Rule 9 violation in ${id}.yaml`);
-    const fxText = readFileSync(resolve('test', 'fixtures', 'adapters', `${id}.json`), 'utf8');
+    const fxText = readFileSync(resolveAdapterFixturePath(id), 'utf8');
     assert.equal(privateBrandRe.test(fxText), false, `Rule 9 violation in ${id}.json`);
   }
   for (const goRel of [
@@ -325,7 +326,7 @@ test('Wave 3 B6 Fixtures: All 33 golden + >=4 negative cases pass via formatTwin
   };
 
   for (const slug of ALL_B6_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as B6Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as B6Fixture;
     assert.equal(fx.adapterId, slug);
     assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -1025,7 +1026,7 @@ test('Wave 3 B6 Perf Budget: Hostile h1 + 100 KB unclosed <div across all B6 HTM
   for (const id of ALL_B6_IDS) {
     const adapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === id);
     if (!adapter || typeof adapter.extractHtml !== 'function') continue;
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${id}.json`), 'utf8')) as B6Fixture;
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(id), 'utf8')) as B6Fixture;
     const testUrl = adapter.exampleUrls[0] ?? fx.inputUrl;
     assertFastUnscaledSync(`h1+unclosed-div-100k:${id}`, 75, () =>
       callCoreWasm('manifest_extract_html', {

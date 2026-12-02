@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -46,7 +45,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	claimedDomains := make(map[string]string)
 
 	for _, id := range catQIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -82,7 +81,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// Disjointness from existing related manifests (wikidata-openlibrary, fcc-id, fcc-uls, fcc-ecfs, opendatasoft, socrata, openfoodfacts)
 	for _, existingID := range []string{"wikidata-openlibrary", "fcc-id", "fcc-uls", "fcc-ecfs", "opendatasoft", "socrata", "openfoodfacts"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -105,7 +104,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #368 gs1-us-datahub
 	gs1 := byID["gs1-us-datahub"]
-	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.Twin.AuthMode != "key" || tmGS1.route.Extract.JSONMode != "gs1_us_json" {
+	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.Twin.AuthMode != "key" || tmGS1.ExtractMode() != "gs1_us_json" {
 		t.Fatalf("gs1-us-datahub route failed: ok=%v tm=%+v", okGS1, tmGS1)
 	}
 
@@ -113,7 +112,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	ice := byID["open-icecat"]
 	for _, validGTIN := range []string{"12345678", "012000161155", "8710103792772", "00012000161155"} {
 		u := "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=" + validGTIN
-		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.route.Extract.JSONMode != "open_icecat_json" || tm.route.Twin.AuthMode != "pub" {
+		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.ExtractMode() != "open_icecat_json" || tm.route.Twin.AuthMode != "pub" {
 			t.Fatalf("open-icecat valid GTIN %q failed: ok=%v", validGTIN, ok)
 		}
 	}
@@ -126,13 +125,13 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #370 upcitemdb-barcodelookup: trial=pub, v1=key, barcodelookup=key, strict GTIN
 	upc := byID["upcitemdb-barcodelookup"]
-	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.route.Extract.JSONMode != "upcitemdb_json" {
+	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.ExtractMode() != "upcitemdb_json" {
 		t.Fatalf("upcitemdb trial failed: ok=%v tm=%+v", okTrial, tmTrial)
 	}
-	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.Twin.AuthMode != "key" || tmV1.route.Extract.JSONMode != "upcitemdb_json" {
+	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.Twin.AuthMode != "key" || tmV1.ExtractMode() != "upcitemdb_json" {
 		t.Fatalf("upcitemdb v1 failed: ok=%v tm=%+v", okV1, tmV1)
 	}
-	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.Twin.AuthMode != "key" || tmBL.route.Extract.JSONMode != "barcodelookup_json" {
+	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.Twin.AuthMode != "key" || tmBL.ExtractMode() != "barcodelookup_json" {
 		t.Fatalf("barcodelookup v3 failed: ok=%v tm=%+v", okBL, tmBL)
 	}
 	if tmBad, okBad := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=0140328726"); okBad || tmBad != nil {
@@ -141,16 +140,16 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #371 open-product-wikidata-gtin
 	opw := byID["open-product-wikidata-gtin"]
-	if tmOG, okOG := wave3GTINResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.route.Extract.TextMode != "opengtindb_text" {
+	if tmOG, okOG := wave3GTINResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.RouteExtractTextMode() != "opengtindb_text" {
 		t.Fatalf("opengtindb route failed: ok=%v tm=%+v", okOG, tmOG)
 	}
-	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.route.Extract.JSONMode != "wikidata_gtin_sparql_json" {
+	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.ExtractMode() != "wikidata_gtin_sparql_json" {
 		t.Fatalf("query.wikidata.org/sparql route failed: ok=%v tm=%+v", okWD, tmWD)
 	}
 
 	// #372 energy-star
 	es := byID["energy-star"]
-	if tmES1, okES1 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"); !okES1 || tmES1.route.Extract.JSONMode != "energy_star_json" {
+	if tmES1, okES1 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/resource/7p2p-wkbf.json?$limit=2"); !okES1 || tmES1.ExtractMode() != "energy_star_json" {
 		t.Fatalf("energy-star resource route failed: ok=%v tm=%+v", okES1, tmES1)
 	}
 	if tmES2, okES2 := wave3GTINResolveManifest(t, es, "https://data.energystar.gov/d/7p2p-wkbf"); !okES2 || tmES2.FetchURL != "https://data.energystar.gov/api/views/7p2p-wkbf.json" {
@@ -158,7 +157,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	}
 
 	// fcc-id enrichment manifest check
-	fccRaw, err := os.ReadFile(filepath.Join("manifests", "fcc-id.yaml"))
+	fccRaw, err := os.ReadFile(resolveManifestPath("fcc-id"))
 	if err != nil {
 		t.Fatalf("read fcc-id.yaml: %v", err)
 	}
@@ -166,7 +165,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseDeclarativeYAMLManifest(fcc-id.yaml): %v", err)
 	}
-	if len(fccM.HTMLRoutes) != 1 || fccM.HTMLRoutes[0].Mode != "fcc_id_html" {
+	if len(fccM.HTMLRoutes) != 1 || fccM.HTMLRoutes[0].EffectiveMode() != "fcc_id_html" {
 		t.Fatalf("fcc-id.yaml must upgrade htmlRoutes[0].mode to fcc_id_html, got %+v", fccM.HTMLRoutes)
 	}
 }
@@ -346,7 +345,7 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 		"prop65-warnings",
 	}
 	for _, id := range catQIDs {
-		rawFx, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		rawFx, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}
@@ -361,7 +360,7 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 			t.Fatalf("fixture %s.json must have >= 4 negativeCases, got %d", id, len(fx.NegativeCases))
 		}
 
-		rawMan, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		rawMan, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -380,10 +379,10 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 			}
 			var doc *DeclarativeFormattedDoc
 			var okDoc bool
-			if tm.route.Extract.JSONMode != "" {
-				doc, okDoc = FormatWave3GTINIdentityJSONDoc(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
-			} else if tm.route.Extract.TextMode != "" {
-				doc, okDoc = FormatWave3GTINIdentityTextDoc(tm.route.Extract.TextMode, fx.MockPayload, tm.params, fx.InputURL)
+			if tm.ExtractMode() != "" {
+				doc, okDoc = FormatWave3GTINIdentityJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
+			} else if tm.RouteExtractTextMode() != "" {
+				doc, okDoc = FormatWave3GTINIdentityTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 			}
 			if !okDoc || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 				t.Fatalf("%s: golden twin format failed", id)
@@ -400,7 +399,7 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			res := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].Mode, fx.MockPayload, fx.InputURL, id)
+			res := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
 			if res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s: golden HTML extraction returned nil/empty", id)
 			}
@@ -423,18 +422,18 @@ func TestWave3GTINFixturesGoldenAndNegative(t *testing.T) {
 				ncURL = nc.FinalURL
 			}
 			if tm, ok := wave3GTINResolveManifest(t, m, ncURL); ok && tm != nil {
-				if tm.route.Extract.JSONMode != "" {
-					if _, negOK := FormatWave3GTINIdentityJSONDoc(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, ncURL); negOK {
+				if tm.ExtractMode() != "" {
+					if _, negOK := FormatWave3GTINIdentityJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL); negOK {
 						t.Fatalf("%s negativeCase %q must NOT succeed in JSON formatter", id, nc.Name)
 					}
-				} else if tm.route.Extract.TextMode != "" {
-					if _, negOK := FormatWave3GTINIdentityTextDoc(tm.route.Extract.TextMode, nc.Payload, tm.params, ncURL); negOK {
+				} else if tm.RouteExtractTextMode() != "" {
+					if _, negOK := FormatWave3GTINIdentityTextDoc(tm.RouteExtractTextMode(), nc.Payload, tm.params, ncURL); negOK {
 						t.Fatalf("%s negativeCase %q must NOT succeed in text formatter", id, nc.Name)
 					}
 				}
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if resNeg := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].Mode, nc.Payload, ncURL, id); resNeg != nil {
+				if resNeg := Wave3GTINIdentityRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, ncURL, id); resNeg != nil {
 					t.Fatalf("%s negativeCase %q must NOT succeed in HTML extractor, got %+v", id, nc.Name, resNeg)
 				}
 			}

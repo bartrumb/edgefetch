@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -245,24 +244,13 @@ func TestWave2cIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		"hathitrust",
 	}
 
-	// Validate all manifests in internal/extract/manifests/*.yaml together for zero M2/H7 collisions!
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
+	// Validate all manifests across manifests/ and adapters/ together for zero M2/H7 collisions!
 	var allManifests []DeclarativeAdapterManifest
 	byID := make(map[string]*DeclarativeAdapterManifest)
-	for _, ent := range entries {
-		if ent.IsDir() || (!strings.HasSuffix(ent.Name(), ".yaml") && !strings.HasSuffix(ent.Name(), ".yml")) {
-			continue
-		}
-		raw, rErr := os.ReadFile(filepath.Join("manifests", ent.Name()))
-		if rErr != nil {
-			t.Fatalf("ReadFile(%s): %v", ent.Name(), rErr)
-		}
-		m, pErr := ParseDeclarativeYAMLManifest(raw)
+	for _, ent := range readAllManifestYAMLsForTest(t) {
+		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
 		}
 		allManifests = append(allManifests, *m)
 		byID[m.ID] = m
@@ -404,7 +392,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 	}
 
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", slug, err)
 		}
@@ -418,7 +406,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 		if len(fx.NegativeCases) < 4 {
 			t.Fatalf("%s.json has %d negativeCases, want >= 4", slug, len(fx.NegativeCases))
 		}
-		mRaw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		mRaw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("read manifest %s.yaml: %v", slug, err)
 		}
@@ -435,7 +423,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && match.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: fetchURL=%q, want %q", slug, match.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, docOK := FormatWave2cIpArchivesJSONDoc(match.route.Extract.JSONMode, []byte(fx.MockPayload), match.params, fx.InputURL)
+			doc, docOK := FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(fx.MockPayload), match.params, fx.InputURL)
 			if !docOK || doc == nil {
 				t.Fatalf("%s: positive FormatWave2cIpArchivesJSONDoc failed", slug)
 			}
@@ -446,13 +434,13 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 			}
 			for _, nc := range fx.NegativeCases {
 				if nc.FinalURL == "" {
-					if negDoc, negOK := FormatWave2cIpArchivesJSONDoc(match.route.Extract.JSONMode, []byte(nc.Payload), match.params, fx.InputURL); negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
+					if negDoc, negOK := FormatWave2cIpArchivesJSONDoc(match.ExtractMode(), []byte(nc.Payload), match.params, fx.InputURL); negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
 						t.Fatalf("%s:%s unexpectedly formatted negative twin payload", slug, nc.Name)
 					}
 				}
 			}
 		} else if fx.Mode == "html" {
-			hRaw, hOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].Mode, fx.MockPayload, fx.InputURL)
+			hRaw, hOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL)
 			if !hOK {
 				t.Fatalf("%s: positive HTML extraction failed", slug)
 			}
@@ -466,7 +454,7 @@ func TestWave2cIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 				if nc.FinalURL != "" {
 					u = nc.FinalURL
 				}
-				if negRaw, negOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].Mode, nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
+				if negRaw, negOK := RunWave2cIpArchivesHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, u); negOK && strings.TrimSpace(negRaw) != "" {
 					t.Fatalf("%s:%s unexpectedly formatted negative HTML payload", slug, nc.Name)
 				}
 			}

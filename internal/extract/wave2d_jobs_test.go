@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -31,7 +30,7 @@ func wave2dJobsTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, r
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, hr := range m.HTMLRoutes {
 		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			return hr.Mode, true
+			return hr.EffectiveMode(), true
 		}
 	}
 	return "", false
@@ -122,7 +121,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("failed reading %s.yaml: %v", slug, err)
 		}
@@ -169,7 +168,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if !mm.UniversalEngine {
 		t.Fatalf("midmarket-career-portals must set universalEngine: true")
 	}
-	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.route.Extract.JSONMode != "adp_wfn_json" {
+	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.ExtractMode() != "adp_wfn_json" {
 		t.Fatalf("adp twin mismatch: ok=%v", ok)
 	}
 	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "midmarket_career_html" {
@@ -401,7 +400,7 @@ func TestWave2dJobsFixtures(t *testing.T) {
 	}
 
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("reading fixture %s: %v", slug, err)
 		}
@@ -416,7 +415,7 @@ func TestWave2dJobsFixtures(t *testing.T) {
 			t.Fatalf("%s must have >= 4 negativeCases, got %d", slug, len(fx.NegativeCases))
 		}
 
-		manifestRaw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		manifestRaw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("reading manifest %s.yaml: %v", slug, err)
 		}
@@ -433,7 +432,7 @@ func TestWave2dJobsFixtures(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s FetchURL=%q, want %q", slug, m.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, okDoc := FormatWave2dJobsJSONDoc(m.route.Extract.JSONMode, []byte(fx.MockPayload), m.params, fx.InputURL)
+			doc, okDoc := FormatWave2dJobsJSONDoc(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
 			if !okDoc || doc == nil {
 				t.Fatalf("%s FormatWave2dJobsJSONDoc failed", slug)
 			}
@@ -452,7 +451,7 @@ func TestWave2dJobsFixtures(t *testing.T) {
 					}
 					continue
 				}
-				if _, okNeg := FormatWave2dJobsJSONDoc(m.route.Extract.JSONMode, []byte(nc.Payload), m.params, fx.InputURL); okNeg {
+				if _, okNeg := FormatWave2dJobsJSONDoc(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
 					t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
 				}
 			}

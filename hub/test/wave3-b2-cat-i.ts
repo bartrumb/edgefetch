@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
@@ -146,7 +147,7 @@ export function registerWave3B2CatITests(): void {
     resetOverflowRobotsCacheForTests();
 
     for (const slug of WAVE3_B2_CAT_I_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
         adapterId: string;
         mode: 'twin' | 'html';
         allowPageKeyTwins?: boolean;

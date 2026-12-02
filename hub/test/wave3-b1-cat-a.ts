@@ -13,6 +13,7 @@ import { RequestTracer } from '../src/otel';
 import { executeScrapeCall, isTrustedTwinRedirectUrl } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 export const WAVE3_B1_CAT_A_IDS = [
   'civicplus',
@@ -149,7 +150,7 @@ export function registerWave3B1CatATests(): void {
     resetOverflowRobotsCacheForTests();
 
     for (const slug of WAVE3_B1_CAT_A_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as GovFixture;
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as GovFixture;
       assert.equal(fx.adapterId, slug);
       assert.ok(fx.negativeCases.length >= 4, `${slug} must have >= 4 negativeCases`);
 
@@ -400,7 +401,7 @@ export function registerWave3B1CatATests(): void {
     );
 
     // #212 Public BidNet solicitation with header .loginWindow succeeds as active; gated detail classifies as login_wall
-    const bidFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'public-bid-portals.json'), 'utf8')) as GovFixture;
+    const bidFx = JSON.parse(readFileSync(resolveAdapterFixturePath('public-bid-portals'), 'utf8')) as GovFixture;
     const gated = bidFx.negativeCases.find((c) => c.name === 'login-wall-gated-detail')!;
     const gatedRes = await executeScrapeCall({
       payload: { url: bidFx.inputUrl, discoverLlmsTxt: false, noCache: true },
@@ -663,7 +664,7 @@ export function registerWave3B1CatATests(): void {
     }
 
     // Confirm 82w positive BidNet fixture stays active in both executeScrapeCall and executeExtractCall
-    const bidFx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'public-bid-portals.json'), 'utf8')) as GovFixture;
+    const bidFx = JSON.parse(readFileSync(resolveAdapterFixturePath('public-bid-portals'), 'utf8')) as GovFixture;
     const mockPositiveBidFetch = async (_t: unknown, body: string) => {
       const req = (JSON.parse(body) as { requests: Array<{ id: string; url: string }> }).requests[0]!;
       return {

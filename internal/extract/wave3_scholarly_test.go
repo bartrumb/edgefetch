@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +52,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	claimedDomains := make(map[string]string)
 
 	for _, id := range catLIDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -92,7 +91,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"arxiv", "doi-crossref", "openalex", "pubmed-pmc", "nasa-apis",
 		"clinicaltrials", "dailymed", "medlineplus", "pubchem", "rxnorm-rxnav", "schema-course",
 	} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -111,7 +110,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	// #301 semantic-scholar
 	s2 := byID["semantic-scholar"]
 	if tm, ok := wave3ScholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
-		tm.route.Extract.JSONMode != "semantic_scholar_json" ||
+		tm.ExtractMode() != "semantic_scholar_json" ||
 		!strings.HasPrefix(tm.FetchURL, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776") {
 		t.Fatalf("semantic-scholar paper twin failed: ok=%v tm=%+v", ok, tm)
 	}
@@ -123,7 +122,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=personal.user@gmail.com",
 	} {
 		tm, ok := wave3ScholarlyResolveManifest(t, upw, u)
-		if !ok || tm.route.Extract.JSONMode != "unpaywall_json" {
+		if !ok || tm.ExtractMode() != "unpaywall_json" {
 			t.Fatalf("unpaywall resolve failed for %s: ok=%v tm=%+v", u, ok, tm)
 		}
 		if !strings.Contains(tm.FetchURL, "email=bot%40edgefetch.dev") || strings.Contains(tm.FetchURL, "gmail.com") {
@@ -155,10 +154,10 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #306 dblp: /search/publ/api -> JSON, /rec/*.xml -> XML, /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.Extract.JSONMode != "dblp_json" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.ExtractMode() != "dblp_json" {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.Extract.TextMode != "dblp_xml" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.RouteExtractTextMode() != "dblp_xml" {
 		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {
@@ -167,7 +166,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 
 	// #307 biorxiv-medrxiv: Rule 7 — www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
 	bio := byID["biorxiv-medrxiv"]
-	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.route.Extract.JSONMode != "biorxiv_medrxiv_json" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://api.biorxiv.org/details/medrxiv/10.1101/2020.05.28.20116129/na/json"); !ok || tm.ExtractMode() != "biorxiv_medrxiv_json" {
 		t.Fatalf("biorxiv-medrxiv direct API failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, bio, "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1"); ok || tm != nil {
@@ -441,7 +440,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 	}
 
 	for _, id := range catLIDs {
-		rawManifest, err := os.ReadFile(filepath.Join("manifests", id+".yaml"))
+		rawManifest, err := os.ReadFile(resolveManifestPath(id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", id, err)
 		}
@@ -450,7 +449,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			t.Fatalf("parse %s.yaml: %v", id, err)
 		}
 
-		rawFx, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		rawFx, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}
@@ -472,10 +471,10 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			var rawDoc string
 			var fmtOK bool
-			if tm.route.Extract.JSONMode != "" {
-				rawDoc, fmtOK = FormatWave3ScholarlyJSONMode(tm.route.Extract.JSONMode, []byte(fx.MockPayload), tm.params, fx.InputURL)
-			} else if tm.route.Extract.TextMode != "" {
-				rawDoc, fmtOK = FormatWave3ScholarlyTextMode(tm.route.Extract.TextMode, fx.MockPayload, tm.params, fx.InputURL)
+			if tm.ExtractMode() != "" {
+				rawDoc, fmtOK = FormatWave3ScholarlyJSONMode(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
+			} else if tm.RouteExtractTextMode() != "" {
+				rawDoc, fmtOK = FormatWave3ScholarlyTextMode(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
 			}
 			if !fmtOK {
 				t.Fatalf("%s: golden formatter failed", id)
@@ -493,7 +492,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes for mode=html", id)
 			}
-			rawOut, ok := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].Mode, fx.MockPayload, fx.InputURL)
+			rawOut, ok := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL)
 			if !ok {
 				t.Fatalf("%s: golden HTML extractor failed", id)
 			}
@@ -518,7 +517,7 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			if nc.FinalURL != "" {
 				if len(m.HTMLRoutes) > 0 {
-					if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].Mode, nc.Payload, nc.FinalURL); negOK {
+					if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, nc.FinalURL); negOK {
 						t.Fatalf("%s:%s redirect HTML unexpectedly succeeded", id, nc.Name)
 					}
 				}
@@ -526,13 +525,13 @@ func TestWave3ScholarlyFixturesGoldenAndNegative(t *testing.T) {
 			}
 			trim := strings.TrimSpace(nc.Payload)
 			if strings.HasPrefix(trim, "{") || strings.HasPrefix(trim, "[") {
-				if tm, ok := wave3ScholarlyResolveManifest(t, m, ncURL); ok && tm.route.Extract.JSONMode != "" {
-					if _, negOK := FormatWave3ScholarlyJSONMode(tm.route.Extract.JSONMode, []byte(nc.Payload), tm.params, ncURL); negOK {
+				if tm, ok := wave3ScholarlyResolveManifest(t, m, ncURL); ok && tm.ExtractMode() != "" {
+					if _, negOK := FormatWave3ScholarlyJSONMode(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL); negOK {
 						t.Fatalf("%s:%s negative JSON unexpectedly succeeded", id, nc.Name)
 					}
 				}
 			} else if len(m.HTMLRoutes) > 0 {
-				if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].Mode, nc.Payload, ncURL); negOK {
+				if _, negOK := RunWave3ScholarlyHTMLMode(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, ncURL); negOK {
 					t.Fatalf("%s:%s negative HTML unexpectedly succeeded", id, nc.Name)
 				}
 			}

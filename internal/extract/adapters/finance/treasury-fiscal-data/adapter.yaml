@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: U.S. Treasury Fiscal Data (#78)
+id: treasury-fiscal-data
+name: U.S. Treasury Fiscal Data
+category: finance
+description: Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasury.gov JSON endpoints with metadata-labeled GFM tables and HTML fallback.
+domains:
+  - fiscaldata.treasury.gov
+  - api.fiscaldata.treasury.gov
+auth_mode: pub
+exampleUrls:
+  - "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny"
+  - "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?page[size]=1"
+
+routes:
+  - match:
+      hosts:
+        - api.fiscaldata.treasury.gov
+      pathPrefix: /services/api/fiscal_service/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/treasury_fiscal_json
+
+  - match:
+      hosts:
+        - fiscaldata.treasury.gov
+      pathPrefix: /datasets/debt-to-the-penny
+    twin:
+      fetchUrl: "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page[size]=1"
+      kind: json
+      accept: application/json
+      auth_mode: pub
+      maxBytes: 2097152
+    uses: legacy/treasury_fiscal_json
+
+htmlRoutes:
+  - id: treasury-fiscal-data
+    match:
+      hosts:
+        - fiscaldata.treasury.gov
+      exactSegments: false
+    uses: legacy/treasury_fiscal_html

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
@@ -134,7 +134,7 @@ test('Wave 2C Cat K: Routing, path-scoping, policies & robots guardrails for #87
 
 test('Wave 2C Cat K: All 8 adapter fixtures pass positive & >=4 negative checks', () => {
   for (const slug of WAVE2C_ECON_IDS) {
-    const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+    const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
       adapterId: string;
       mode: 'twin' | 'html';
       inputUrl: string;

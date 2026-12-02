@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: Federal Reserve H.15 Selected Interest Rates (#387)
+id: fed-h15-datadownload
+name: Federal Reserve H.15 Selected Interest Rates
+category: finance
+description: "Extracts Federal Reserve H.15 Selected Interest Rates CSV data downloads and release/selection HTML tables (#h15table)."
+domains:
+  - www.federalreserve.gov
+  - federalreserve.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&from=&to=&filetype=csv&label=include&layout=seriescolumn"
+  - "https://www.federalreserve.gov/releases/h15/"
+  - "https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15"
+
+routes:
+  - match:
+      hosts:
+        - www.federalreserve.gov
+        - federalreserve.gov
+      pathPrefix: /datadownload/Output.aspx
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: text
+      accept: text/plain
+      maxBytes: 2097152
+    uses: legacy/fed_h15_csv
+
+htmlRoutes:
+  - id: fed-h15-datadownload
+    match:
+      hosts:
+        - www.federalreserve.gov
+        - federalreserve.gov
+      pathPrefix: /releases/h15
+    uses: legacy/fed_h15_html
+
+  - id: fed-h15-datadownload
+    match:
+      hosts:
+        - www.federalreserve.gov
+        - federalreserve.gov
+      pathPrefix: /datadownload/Choose.aspx
+    uses: legacy/fed_h15_html

@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: FINRA BrokerCheck (#83)
+id: finra-brokercheck
+name: FINRA BrokerCheck
+category: finance
+description: "Extracts FINRA BrokerCheck individual broker and firm registration, employment, exam, and disclosure records via same-eTLD+1 api.brokercheck.finra.org."
+domains:
+  - brokercheck.finra.org
+  - api.brokercheck.finra.org
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://brokercheck.finra.org/individual/summary/810315"
+  - "https://brokercheck.finra.org/firm/summary/79"
+  - "https://api.brokercheck.finra.org/search/firm/79"
+routes:
+  - match:
+      hosts:
+        - brokercheck.finra.org
+      pathSegments:
+        - individual
+        - summary
+        - param: crd
+          charset: digits
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://api.brokercheck.finra.org/search/individual/{crd}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/finra_brokercheck_json
+  - match:
+      hosts:
+        - brokercheck.finra.org
+      pathSegments:
+        - firm
+        - summary
+        - param: crd
+          charset: digits
+          minLen: 1
+          maxLen: 12
+    twin:
+      fetchUrl: "https://api.brokercheck.finra.org/search/firm/{crd}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/finra_brokercheck_json
+  - match:
+      hosts:
+        - api.brokercheck.finra.org
+      pathPrefix: /search/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/finra_brokercheck_json
+htmlRoutes:
+  - id: finra-brokercheck
+    match:
+      hosts:
+        - brokercheck.finra.org
+    uses: legacy/finra_brokercheck_html

@@ -13,6 +13,7 @@ import { resetOverflowRobotsCacheForTests } from '../src/overflow';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
 import { executeExtractCall } from '../src/search-index';
 import { resetIsolateBudgetForTests } from '../src/wasm-bridge';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 
 export const WAVE3_B2_CAT_FGH_IDS = [
   'appfolio-listings',
@@ -120,7 +121,7 @@ export function registerWave3B2CatFGHTests(): void {
     resetOverflowRobotsCacheForTests();
 
     for (const slug of WAVE3_B2_CAT_FGH_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
         adapterId: string;
         mode: 'twin' | 'html';
         inputUrl: string;

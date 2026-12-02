@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -318,21 +316,10 @@ func TestWave2cHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 	parsedByID := make(map[string]*DeclarativeAdapterManifest)
 	var allManifests []DeclarativeAdapterManifest
 
-	entries, err := os.ReadDir("manifests")
-	if err != nil {
-		t.Fatalf("ReadDir(manifests): %v", err)
-	}
-	for _, ent := range entries {
-		if !strings.HasSuffix(ent.Name(), ".yaml") {
-			continue
-		}
-		raw, rErr := os.ReadFile(filepath.Join("manifests", ent.Name()))
-		if rErr != nil {
-			t.Fatalf("ReadFile(%s): %v", ent.Name(), rErr)
-		}
-		m, pErr := ParseDeclarativeYAMLManifest(raw)
+	for _, ent := range readAllManifestYAMLsForTest(t) {
+		m, pErr := ParseDeclarativeYAMLManifest(ent.Raw)
 		if pErr != nil {
-			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Name(), pErr)
+			t.Fatalf("ParseDeclarativeYAMLManifest(%s): %v", ent.Label, pErr)
 		}
 		allManifests = append(allManifests, *m)
 		parsedByID[m.ID] = m

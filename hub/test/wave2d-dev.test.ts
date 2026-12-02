@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { readAdapterFixture } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { handleAdminRoute } from '../src/admin';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
@@ -91,21 +90,7 @@ function createMemoryR2Bucket() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 function loadWave2dDevFixture(slug: string): AdapterFixture {
-  const legacyPath = resolve('test', 'fixtures', 'adapters', `${slug}.json`);
-  if (existsSync(legacyPath)) {
-    return JSON.parse(readFileSync(legacyPath, 'utf8')) as AdapterFixture;
-  }
-  const adaptersRoot = resolve('..', 'internal', 'extract', 'adapters');
-  if (existsSync(adaptersRoot)) {
-    for (const cat of readdirSync(adaptersRoot, { withFileTypes: true })) {
-      if (!cat.isDirectory() || cat.name === 'all') continue;
-      const colocated = join(adaptersRoot, cat.name, slug, 'fixtures', 'default.json');
-      if (existsSync(colocated)) {
-        return JSON.parse(readFileSync(colocated, 'utf8')) as AdapterFixture;
-      }
-    }
-  }
-  throw new Error(`Missing adapter fixture for ${slug}`);
+  return readAdapterFixture<AdapterFixture>(slug);
 }
 
 test('Wave 2D Group A: All 14 Developer Ecosystem adapter IDs registered in manifests and telemetry allowlists', () => {

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -44,7 +43,7 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	byID := make(map[string]*DeclarativeAdapterManifest)
 	claimed := make(map[string]string)
 	for _, spec := range catO2IDs {
-		raw, err := os.ReadFile(filepath.Join("manifests", spec.id+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(spec.id))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", spec.id, err)
 		}
@@ -88,7 +87,7 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 
 	// Verify strict disjointness of #350-#357 against existing cycling & law manifests.
 	for _, existingID := range []string{"ebike-state-laws", "cpsc-ebike-battery", "cornell-lii", "state-legislatures", "specialized", "bike-index"} {
-		raw, err := os.ReadFile(filepath.Join("manifests", existingID+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)
 		}
@@ -105,7 +104,7 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	}
 
 	// #358 cpsc-ebike-incidents path/query-disjointness with cpsc-recalls.yaml.
-	rawRecalls, err := os.ReadFile(filepath.Join("manifests", "cpsc-recalls.yaml"))
+	rawRecalls, err := os.ReadFile(resolveManifestPath("cpsc-recalls"))
 	if err != nil {
 		t.Fatalf("read cpsc-recalls.yaml: %v", err)
 	}
@@ -115,7 +114,7 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	}
 	incM := byID["cpsc-ebike-incidents"]
 
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.Extract.JSONMode != "cpsc_ebike_incidents_json" {
+	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.ExtractMode() != "cpsc_ebike_incidents_json" {
 		t.Fatalf("cpsc-ebike-incidents ProductType route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=ebike"); !ok || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike" {
@@ -275,7 +274,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 	}
 
 	for id, mode := range modeForID {
-		raw, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", id+".json"))
+		raw, err := os.ReadFile(resolveAdapterFixturePath(id))
 		if err != nil {
 			t.Fatalf("read fixture %s.json: %v", id, err)
 		}
@@ -385,7 +384,7 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 	}
 
 	// #358 cpsc-ebike-incidents multi-word (%20) ProductType & ProductDescription
-	rawInc, err := os.ReadFile(filepath.Join("manifests", "cpsc-ebike-incidents.yaml"))
+	rawInc, err := os.ReadFile(resolveManifestPath("cpsc-ebike-incidents"))
 	if err != nil {
 		t.Fatalf("read cpsc-ebike-incidents.yaml: %v", err)
 	}

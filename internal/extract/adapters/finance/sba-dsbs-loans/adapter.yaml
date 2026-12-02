@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: SBA DSBS & 7(a)/504 Loans (#300)
+id: sba-dsbs-loans
+name: "SBA DSBS & 7(a)/504 Loan Datasets (DKAN)"
+category: finance
+description: "Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while rejecting empty React SPA shells on search.certifications.sba.gov."
+domains:
+  - data.sba.gov
+  - search.certifications.sba.gov
+  - dsbs.sba.gov
+auth_mode: pub
+min_interval_ms: 1000
+exampleUrls:
+  - "https://data.sba.gov/api/1/metastore/schemas/dataset/items/SBA-OCA-CKAN-002"
+  - "https://data.sba.gov/dataset/sba-foia-quarterly-reports"
+
+routes:
+  - match:
+      hosts:
+        - data.sba.gov
+      pathPrefix: /api/1/metastore/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/sba_dkan_json
+
+  - match:
+      hosts:
+        - data.sba.gov
+      pathPrefix: /api/1/datastore/query/
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    uses: legacy/sba_dkan_json
+
+htmlRoutes:
+  - id: sba-dsbs-loans
+    match:
+      exactSegments: false
+    uses: legacy/sba_dsbs_loans_html

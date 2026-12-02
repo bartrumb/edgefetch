@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +30,7 @@ func wave3JobsTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, ra
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	for _, hr := range m.HTMLRoutes {
 		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			return hr.Mode, true
+			return hr.EffectiveMode(), true
 		}
 	}
 	return "", false
@@ -109,7 +108,7 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
 	for _, slug := range slugs {
-		raw, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		raw, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("failed reading %s.yaml: %v", slug, err)
 		}
@@ -133,7 +132,7 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	}
 
 	// Verify sap-rmk-jibe.yaml excludes the exact jobs.*.com hosts claimed by Cat C manifests on all routes & htmlRoutes
-	sapRaw, err := os.ReadFile(filepath.Join("manifests", "sap-rmk-jibe.yaml"))
+	sapRaw, err := os.ReadFile(resolveManifestPath("sap-rmk-jibe"))
 	if err != nil {
 		t.Fatalf("failed reading sap-rmk-jibe.yaml: %v", err)
 	}
@@ -182,7 +181,7 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	if !bh.UniversalEngine {
 		t.Fatalf("bullhorn-career-portal must set universalEngine: true")
 	}
-	if tm, ok := wave3JobsTestResolveManifest(t, bh, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)"); !ok || tm.route.Extract.JSONMode != "bullhorn_joborder_json" {
+	if tm, ok := wave3JobsTestResolveManifest(t, bh, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)"); !ok || tm.ExtractMode() != "bullhorn_joborder_json" {
 		t.Fatalf("bullhorn twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -191,7 +190,7 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	if !tal.UniversalEngine {
 		t.Fatalf("taleo-full must set universalEngine: true")
 	}
-	if tm, ok := wave3JobsTestResolveManifest(t, tal, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); !ok || tm.Method != "POST" || tm.route.Extract.JSONMode != "taleo_searchjobs_json" {
+	if tm, ok := wave3JobsTestResolveManifest(t, tal, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); !ok || tm.Method != "POST" || tm.ExtractMode() != "taleo_searchjobs_json" {
 		t.Fatalf("taleo POST searchjobs twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 	if mode, ok := wave3JobsTestMatchHTMLRoute(t, tal, "https://chicago.taleo.net/careersection/100/jobsearch.ftl"); !ok || mode != "taleo_full_html" {
@@ -212,7 +211,7 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 
 	// #231 smb-ats-full: Manatal API + jobs.manatal.com upgrade
 	smb := parsed["smb-ats-full"]
-	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok || tm.route.Extract.JSONMode != "manatal_jobs_json" {
+	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok || tm.ExtractMode() != "manatal_jobs_json" {
 		t.Fatalf("manatal API twin mismatch: ok=%v", ok)
 	}
 	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://jobs.manatal.com/manatal"); !ok || tm.FetchURL != "https://api.manatal.com/open/v3/career-page/manatal/jobs/" {
@@ -362,7 +361,7 @@ func TestWave3JobsPublicFixtures(t *testing.T) {
 	}
 
 	for _, slug := range slugs {
-		rawFX, err := os.ReadFile(filepath.Join("..", "..", "hub", "test", "fixtures", "adapters", slug+".json"))
+		rawFX, err := os.ReadFile(resolveAdapterFixturePath(slug))
 		if err != nil {
 			t.Fatalf("failed reading fixture %s.json: %v", slug, err)
 		}
@@ -377,7 +376,7 @@ func TestWave3JobsPublicFixtures(t *testing.T) {
 			t.Fatalf("%s.json has %d negativeCases, want >= 4", slug, len(fx.NegativeCases))
 		}
 
-		rawManifest, err := os.ReadFile(filepath.Join("manifests", slug+".yaml"))
+		rawManifest, err := os.ReadFile(resolveManifestPath(slug))
 		if err != nil {
 			t.Fatalf("failed reading manifest %s.yaml: %v", slug, err)
 		}

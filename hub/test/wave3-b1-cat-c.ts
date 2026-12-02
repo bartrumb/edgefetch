@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
@@ -72,7 +72,7 @@ export function registerWave3B1CatCTests(): void {
 
   test('Wave 3 B1 Category C: All 8 golden fixtures pass positive & >=4 negative checks', () => {
     for (const slug of WAVE3_B1_CAT_C_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
         adapterId: string;
         mode: 'twin' | 'html';
         inputUrl: string;
@@ -154,7 +154,7 @@ export function registerWave3B1CatCTests(): void {
 
     // 2. All 8 fixtures positive + negative end-to-end via executeScrapeCall & executeExtractCall
     for (const slug of WAVE3_B1_CAT_C_IDS) {
-      const fx = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', `${slug}.json`), 'utf8')) as {
+      const fx = JSON.parse(readFileSync(resolveAdapterFixturePath(slug), 'utf8')) as {
         mode: 'twin' | 'html';
         inputUrl: string;
         expectedFetchUrl?: string;

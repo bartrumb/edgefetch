@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
 import test from 'node:test';
+import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
 import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
@@ -218,7 +218,7 @@ test('Wave 2B M2A-2: Trustpilot robots.txt disallow vs respectRobots=false extra
   assert.equal(tpBlocked.body.outcome, 'robots_disallow');
 
   // Trustpilot extracts cleanly when respectRobots=false (or offline fixture)
-  const tpHtml = JSON.parse(readFileSync(resolve('test', 'fixtures', 'adapters', 'trustpilot.json'), 'utf8')).mockPayload as string;
+  const tpHtml = JSON.parse(readFileSync(resolveAdapterFixturePath('trustpilot'), 'utf8')).mockPayload as string;
   const tpAllowed = await executeScrapeCall({
     payload: { url: 'https://www.trustpilot.com/review/shopify.com', respectRobots: false, formats: ['markdown', 'records'], discoverLlmsTxt: false },
     env: {},
@@ -488,9 +488,8 @@ test('Wave 2B M2A-2: Merchant HTML non-preemption & all 11 adapters fail closed 
   assert.equal(shopifyRes.status, 200);
   assert.equal(shopifyRes.body.extractorId, 'shopify');
 
-  const fixturesDir = resolve('test', 'fixtures', 'adapters');
   for (const id of WAVE2B_SRL_IDS) {
-    const raw = readFileSync(join(fixturesDir, `${id}.json`), 'utf8');
+    const raw = readFileSync(resolveAdapterFixturePath(id), 'utf8');
     const fx = JSON.parse(raw) as {
       adapterId: string;
       inputUrl: string;

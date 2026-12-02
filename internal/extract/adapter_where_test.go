@@ -25,15 +25,16 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	if rubyRep.WinningTwin.FetchURL != "https://rubygems.org/api/v1/gems/rails.json" {
 		t.Fatalf("unexpected FetchURL: %q", rubyRep.WinningTwin.FetchURL)
 	}
-	if rubyRep.WinningTwin.ManifestPath != "internal/extract/manifests/rubygems.yaml" {
-		t.Fatalf("unexpected ManifestPath: %q", rubyRep.WinningTwin.ManifestPath)
+	wantRubyPath := "internal/extract/" + filepath.ToSlash(resolveManifestPath("rubygems"))
+	if rubyRep.WinningTwin.ManifestPath != wantRubyPath {
+		t.Fatalf("unexpected ManifestPath: got %q, want %q", rubyRep.WinningTwin.ManifestPath, wantRubyPath)
 	}
 	txt := FormatAdapterWhereText(rubyRep)
 	if !strings.Contains(txt, "Pure Data (YAML DSL v1") || !strings.Contains(txt, "https://rubygems.org/api/v1/gems/rails.json") {
 		t.Fatalf("unexpected formatted text:\n%s", txt)
 	}
 
-	// 2. Legacy filename != manifest.id check: npmjs.com -> npm-registry -> internal/extract/manifests/npm.yaml
+	// 2. Legacy filename != manifest.id check: npmjs.com -> npm-registry -> adapter.yaml or manifests/npm.yaml
 	npmRep, err := WhereAdapter("https://www.npmjs.com/package/react", AdapterWhereOptions{RepoRoot: repoRoot})
 	if err != nil {
 		t.Fatalf("WhereAdapter(npmjs URL): %v", err)
@@ -41,8 +42,9 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	if npmRep.WinningTwin == nil || npmRep.WinningTwin.AdapterID != "npm-registry" {
 		t.Fatalf("expected npm-registry winning twin, got %#v", npmRep.WinningTwin)
 	}
-	if npmRep.WinningTwin.ManifestPath != "internal/extract/manifests/npm.yaml" {
-		t.Fatalf("expected ManifestPath=internal/extract/manifests/npm.yaml, got %q", npmRep.WinningTwin.ManifestPath)
+	wantNpmPath := "internal/extract/" + filepath.ToSlash(resolveManifestPath("npm-registry"))
+	if npmRep.WinningTwin.ManifestPath != wantNpmPath {
+		t.Fatalf("expected ManifestPath=%s, got %q", wantNpmPath, npmRep.WinningTwin.ManifestPath)
 	}
 
 	// 3. Go-backed URL trace with INVENTORY.json Go symbol resolution
